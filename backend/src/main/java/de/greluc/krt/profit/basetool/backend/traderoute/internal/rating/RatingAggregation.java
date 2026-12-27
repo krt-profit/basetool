@@ -41,14 +41,14 @@ import org.jetbrains.annotations.NotNull;
  * Adds the members' reports up, one vote per member (REQ-TRADE-124 to REQ-TRADE-126). Equal reports
  * in equal order give equal aggregates.
  *
- * @param minMembers from how many members on an aggregate is conclusive
+ * @param minMembers from how many members on an object has an aggregate, and that a distribution
  */
 record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
 
   private static final int PERCENT = 100;
 
   /**
-   * Aggregates every object somebody reported on.
+   * Aggregates every object enough members reported on.
    *
    * @param reports the counting reports
    * @param at the time the aggregates stand for
@@ -63,9 +63,14 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
                     RatingReport::object, LinkedHashMap::new, Collectors.toList()));
     return new RouteRatings(
         byObject.entrySet().stream()
+            .filter(entry -> isEnough(entry.getValue()))
             .collect(
                 Collectors.toMap(
                     Map.Entry::getKey, entry -> aggregate(entry.getKey(), entry.getValue(), at))));
+  }
+
+  private boolean isEnough(@NotNull List<RatingReport> reports) {
+    return minMembers.allowValue(reports.stream().map(RatingReport::memberId).distinct().count());
   }
 
   @NotNull
@@ -83,11 +88,18 @@ record RatingAggregation(@NotNull TradeRouteProperties.MinMembers minMembers) {
         object,
         rounded(mean, object.scale() == RatingScale.AVAILABILITY ? 0 : 1),
         votes.size(),
-        votes.size() >= minMembers.of(object.scale()),
         ageInDays(reports, at),
-        object.scale().steps().stream()
-            .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 0)))
-            .toList());
+        minMembers.allowDistribution(votes.size())
+            ? distribution(object.scale(), votes, total)
+            : null);
+  }
+
+  @NotNull
+  private static List<RatingShare> distribution(
+      @NotNull RatingScale scale, @NotNull List<MemberVote> votes, double total) {
+    return scale.steps().stream()
+        .map(step -> new RatingShare(step, rounded(PERCENT * weightOf(step, votes) / total, 0)))
+        .toList();
   }
 
   private static double weightOf(int step, @NotNull List<MemberVote> votes) {

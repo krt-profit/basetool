@@ -46,7 +46,7 @@ class MissionRouteFreeze implements MissionStatusObserver {
   }
 
   /**
-   * Refuses what computes, stores or adds a route while the mission is over.
+   * Refuses what computes, stores, adds or flies a route while the mission is over.
    *
    * @param mission the mission
    * @return the same mission

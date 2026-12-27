@@ -43,8 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Last membership lost: org-stamped shared rows fall back to {@code NULL}.
  * </ul>
  *
- * <p>Rows are only re-stamped, never merged; private stock is never touched. Every method requires
- * an open transaction ({@link Propagation#MANDATORY}) from the org-unit membership service.
+ * <p>Rows are only re-stamped, never merged; private stock is never touched. A re-stamp that
+ * changed a row tells the open Lager pages and starmaps once. Every method requires an open
+ * transaction ({@link Propagation#MANDATORY}) from the org-unit membership service.
  */
 @Slf4j
 @Service
@@ -55,6 +56,7 @@ public class InventoryOrgUnitReconciler implements FirstMembershipObserver {
 
   private final InventoryItemRepository inventoryItemRepository;
   private final AuditRecorder auditRecorder;
+  private final LagerLiveSync liveSync;
 
   /**
    * Moves the user's ownerless shared inventory into their first org unit so it appears in its
@@ -77,6 +79,7 @@ public class InventoryOrgUnitReconciler implements FirstMembershipObserver {
           AuditDetails.of("trigger", "GAINED_FIRST")
               .with("orgUnit", firstOrgUnit.getId())
               .with("rows", restamped));
+      liveSync.stockChanged();
     }
   }
 
@@ -98,6 +101,7 @@ public class InventoryOrgUnitReconciler implements FirstMembershipObserver {
           null,
           userId,
           AuditDetails.of("trigger", "LOST_LAST").with("orgUnit", "NULL").with("rows", restamped));
+      liveSync.stockChanged();
     }
   }
 

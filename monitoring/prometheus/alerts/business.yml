@@ -93,6 +93,42 @@ groups:
           summary: "Commodity price sync stale >3h"
           description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. The price list could not be read, was empty or cut off, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
 
+      - alert: TradeRouteSnapshotStale
+        expr: (basetool_traderoute_snapshot_age_seconds > 7200 and on(instance) basetool_traderoute_enabled == 1) or (basetool_traderoute_enabled == 1 unless on(instance) basetool_traderoute_snapshot_age_seconds)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Route data stale >2h ({{ $labels.instance }})"
+          description: "The backend replica {{ $labels.instance }} has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. New searches and edit steps on it have already been failing for up to about 2 hours, since 15 minutes after the last good read at the latest; TradeRouteJobFailures does not see that, because no job starts. The panel 'Snapshot age per replica' of the dashboard Trade routes shows it earlier, above 15 minutes, and so does the backend log, every minute: 'Could not build the route data'."
+
+      - alert: TradeRouteJobFailures
+        expr: sum(increase(basetool_traderoute_jobs_total{outcome=~"failed|lease_expired"}[30m])) / sum(increase(basetool_traderoute_jobs_total[30m])) > 0.05 and on() max(basetool_traderoute_enabled) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Trade route jobs failing (>5%)"
+          description: "More than 5 % of the route jobs of the last 30 minutes broke off with an error or lost their worker. The members see no route. Look for 'Route computation' in the backend log; many lost workers without an error point to restarts or to an unreachable Redis."
+
+      - alert: TradeRouteSearchLaneSaturated
+        expr: sum(increase(basetool_traderoute_job_refusals_total{reason="search_lane_full"}[15m])) > 20 and on() max(basetool_traderoute_enabled) == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Trade route searches refused, the lane is full"
+          description: "More than 20 trade route searches over up to 5 stops were refused per 15 minutes, for 15 minutes, because both slots and the queue were full. Compare the refusals and the durations on the dashboard Trade routes; traderoute.jobs.short-queue sets how many searches may wait."
+
+      - alert: TradeRouteDeadlineHits
+        expr: sum(increase(basetool_traderoute_jobs_total{lane="search",length="short",outcome="deadline"}[1h])) / sum(increase(basetool_traderoute_jobs_total{lane="search",length="short"}[1h])) > 0.25 and on() sum(increase(basetool_traderoute_jobs_total{lane="search",length="short"}[1h])) >= 10 and on() max(basetool_traderoute_enabled) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Short trade route searches hit the deadline (>25%)"
+          description: "More than 25 % of the trade route searches over up to 5 stops within the last hour, at least 10 of them, were cut by the deadline. The members get the best route found by then, not the best one. Compare the p95 duration on the dashboard Trade routes with the CPU of the backend."
+
       - alert: LoanerMatrixReadStale
         expr: ((time() - (basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"} > 0)) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1)) or (absent(basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1))
         for: 10m
@@ -110,6 +146,15 @@ groups:
         annotations:
           summary: "Loaner matrix revision waiting >7d ({{ $labels.reason }})"
           description: "A kept revision of the RSI loaner article has waited more than 7 days since it was first read ({{ $labels.reason }}: open_texts means texts still wait for a confirmation, row_threshold means it drops more than half of the applied revision's rows and waits for an administrator). The applied revision stays in force. Confirm the open texts, or check the drop and apply the revision, on the loaner matrix page."
+
+      - alert: LoadoutReportWaiting
+        expr: max(basetool_loadout_report_oldest_open_seconds) > 604800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loadout report waiting >7d"
+          description: "A report about a loadout has been open for more than 7 days (REQ-LOADOUT-054). Until an administrator closes it, the reported share runs on. An administrator reads the open reports and confirms or rejects them, and ends the share where that is right."
 
       - alert: LoanerMassRemoval
         expr: sum(increase(basetool_loaner_changes_total{change="removed",trigger=~"concept_mark|revision|mapping|override|pair_override|ship_type_merge"}[1h])) > 20
@@ -137,12 +182,12 @@ groups:
           description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
 
       - alert: LoanerWritesRefused
-        expr: sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[15m])) > 5
+        expr: sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[15m]) or increase(basetool_ship_lock_refusals_total[15m])) > 5
         labels:
           severity: warning
         annotations:
-          summary: "Loaner writes refused (>5 in 15m)"
-          description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s the writes wait. Nothing was written; the members saw the catalogue-update message. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* audit events."
+          summary: "Ship or loaner writes refused (>5 in 15m)"
+          description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
 
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3
@@ -251,6 +296,15 @@ groups:
           summary: "No weapon carries its values per fire mode"
           description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
 
+      - alert: WeaponWithSeveralFireModes
+        expr: max(basetool_catalogue_weapons_several_fire_modes) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ship guns with several fire modes ({{ $value }})"
+          description: "The catalogue holds ship guns with more than one fire mode (REQ-LOADOUT-054). The loadout calculator counts the first mode only and names the gun, so its sums leave the other modes out (REQ-LCALC-004). Check the guns' entries in game_item_weapon_mode after the last P4K import, and decide whether the calculator needs a choice of the fire mode."
+
       - alert: P4kItemFactsMissing
         expr: max(basetool_catalogue_items_with_facts) == 0 and on() max(basetool_catalogue_items_with_stats{source="P4K"}) > 0
         for: 48h
@@ -278,7 +332,7 @@ groups:
           summary: "No projectile fire mode carries its flight distance"
           description: "For two days fire-mode entries state a projectile's damage but none its flight distance, so the blueprint recipe view shows no range for any projectile weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import reads it from nominalFlightDistance of the reduced catalogue's projections.weaponCombatBases rows of model nominalBullet. Re-apply the current Build, which REQ-P4K-004 allows; if it stays missing, check that the export states nominalFlightDistance and that P4kReducedWeaponModes reads it."
       - alert: ScheduledJobStale
-        expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task=~"notification_retention|default_blueprint_provisioning|rejected_registration_retention|audit_retention|exchange_change_retention|exchange_connection_retention|name_retention|erasure_register|job_order_exchange_window|loaner_reconcile|exchange_catalog_snapshot_build|exchange_catalog_snapshot_retention|uex_jump_point_sync|uex_distance_sync|stop_rating_cleanup|traderoute_flight_cleanup"} > 0)) > 93600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="notification_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="notification_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="default_blueprint_provisioning"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="default_blueprint_provisioning"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="rejected_registration_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="rejected_registration_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="audit_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="audit_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_change_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_change_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_connection_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_connection_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="name_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="name_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="erasure_register"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="erasure_register"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_window"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_window"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_reconcile"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="loaner_reconcile"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_build"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_build"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="uex_jump_point_sync"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="uex_jump_point_sync"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="uex_distance_sync"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="uex_distance_sync"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="stop_rating_cleanup"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="stop_rating_cleanup"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="traderoute_flight_cleanup"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"} == 1))
+        expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task=~"notification_retention|default_blueprint_provisioning|rejected_registration_retention|audit_retention|exchange_change_retention|exchange_connection_retention|name_retention|erasure_register|job_order_exchange_window|loaner_reconcile|exchange_catalog_snapshot_build|exchange_catalog_snapshot_retention|uex_jump_point_sync|uex_distance_sync|loadout_report_cleanup|stop_rating_cleanup|traderoute_flight_cleanup"} > 0)) > 93600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="notification_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="notification_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="default_blueprint_provisioning"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="default_blueprint_provisioning"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="rejected_registration_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="rejected_registration_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="audit_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="audit_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_change_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_change_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_connection_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_connection_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="name_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="name_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="erasure_register"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="erasure_register"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_window"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_window"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_reconcile"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="loaner_reconcile"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_build"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_build"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="uex_jump_point_sync"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="uex_jump_point_sync"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="uex_distance_sync"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="uex_distance_sync"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="loadout_report_cleanup"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="loadout_report_cleanup"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="stop_rating_cleanup"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="stop_rating_cleanup"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="traderoute_flight_cleanup"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="traderoute_flight_cleanup"} == 1))
         for: 10m
         labels:
           severity: warning
@@ -375,7 +429,7 @@ groups:
           description: "More than 30 change sets of over 100 ops were refused 503 RELAY_BUSY in 15 minutes, for 15 minutes: the four slots of the exchangeLargeChangeSets bulkhead stay taken (REQ-XCH-023). Typical after a client release or on a launch day, when many members send their first sync at once; the clients retry after 10 s and nothing is lost. Check the backend's CPU and the p99 of POST /exchange/v1/me/stock/changes; only with headroom there raise resilience4j.bulkhead.instances.exchangeLargeChangeSets.max-concurrent-calls in the gateway."
 
       - alert: ExchangeClientRefusalsSpike
-        expr: sum by (client_id) (increase(basetool_ingest_exchange_refused_total{client_id!~"none|unknown|unregistered", reason!~"rate_limited|quota_exceeded|idempotency_in_progress|relay_busy"}[15m])) > 30
+        expr: sum by (client_id) (increase(basetool_ingest_exchange_refused_total{client_id!~"none|unknown|unregistered", reason!~"rate_limited|quota_exceeded|idempotency_in_progress|relay_busy|daily_cap|exchange_slot_busy"}[15m])) > 30
         for: 10m
         labels:
           severity: warning
@@ -713,6 +767,22 @@ groups:
           summary: "409 optimistic-lock conflict spike"
           description: "The backend is returning 409 optimistic-lock conflicts at an elevated rate — a likely locking/version-propagation regression."
 
+      - alert: BackendWriteQueryTimeouts
+        expr: sum(increase(basetool_http_error_total{code="QUERY_TIMEOUT"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Writes ended by the query timeout (backend)"
+          description: "In the last 15 minutes the general query timeout (30 s) ended a statement of a request that can write. Nothing was saved and the user was asked to try again (409 PESSIMISTIC_LOCK), so no 5xx shows it. A single wait for a lock ends sooner (BackendLockWaitsEnded), so either the write waited for several locks one after the other, or its own statement is slow. The backend's WARN line 'A write ran into the query timeout' names the route and the correlation id; look for a patch change, a catalogue import or a long statement at that time."
+
+      - alert: BackendLockWaitsEnded
+        expr: sum(increase(basetool_http_error_total{code="PESSIMISTIC_LOCK"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Requests ended by a lock wait (backend)"
+          description: "In the last 15 minutes the backend answered a request 409 PESSIMISTIC_LOCK: a lock wait ran into the general lock timeout (25 s) or a shorter bound of its own, or PostgreSQL ended a deadlock. The backend saved nothing; a web user has usually seen the page's timeout message before. The backend's WARN line 'Pessimistic locking conflict' names the route and the correlation id; look for a patch change, a catalogue import or another long transaction at that time."
+
       - alert: IdentityProviderUnavailable
         expr: >-
           (
@@ -950,6 +1020,15 @@ groups:
           summary: "Last P4K import read unknown grades or classes ({{ $value }})"
           description: "The last P4K APPLY read item grade or itemClass values the Basetool does not know and stored them as no value. Check the run's change report (UNKNOWN_VALUE rows) and extend the mapping (REQ-OBS-022, REQ-P4K-018, REQ-P4K-019)."
 
+      - alert: PortTypeUnknown
+        expr: max(basetool_catalogue_port_types_unknown) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P4K import brought unknown port types ({{ $value }})"
+          description: "The last P4K APPLY brought port types on neither list of REQ-LOADOUT-029, so ports of these types are no slot on the loadout page (REQ-LOADOUT-054). The UNKNOWN_VALUE rows with the field types in the run's change report name them. Put each type on the list of slots or on the list of the types left out."
+
       - alert: P4kImportItemClassNullShareRose
         expr: max(basetool_p4k_import_last_run_item_class_null_ratio_change{job="basetool-backend"}) > 0.05
         for: 10m
@@ -1009,6 +1088,24 @@ groups:
         annotations:
           summary: "scmdb list not the imported build's for >7d"
           description: "For more than 7 days the scmdb list in force has not been the one for the imported P4K build: scmdb published no list for that build, or the reads failed. The last list stays in force and an APPLY maps it onto the new build, so a correction can name a value CIG has moved. Check the scmdb panel on the P4K import page and https://github.com/KrovaxCode/SCMDB_DATA, read the list again there, and disable a correction that no longer fits (REQ-OBS-022, REQ-P4K-097)."
+
+      - alert: LoadoutCalculatorSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(basetool_loadout_calculation_seconds_bucket{outcome="succeeded"}[15m]))) > 0.3 and on() sum(increase(basetool_loadout_calculation_seconds_count{outcome="succeeded"}[15m])) >= 20
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loadout calculator p95 >300ms"
+          description: "The loadout calculator answered slower than 300 ms at the 95th percentile for 15 minutes, with at least 20 calculations in 15 minutes (REQ-LCALC-007, REQ-LOADOUT-054). The loadout page shows its values late after every change. Compare the durations and the number of calculations on the dashboard Loadouts with the CPU and the database of the backend."
+
+      - alert: LoadoutCalculatorFailures
+        expr: sum(increase(basetool_loadout_calculation_seconds_count{outcome="failed"}[30m])) / sum(increase(basetool_loadout_calculation_seconds_count[30m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loadout calculations failing (>5%)"
+          description: "More than 5 % of the loadout calculations of the last 30 minutes broke off with an error (REQ-LOADOUT-054). Requests the calculator refuses do not count as errors. The members see no values for their loadout. Look for the exception of /api/v1/loadouts in the backend log."
 
       - alert: StoragePlaceUnconfirmed
         expr: max(basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds{job="basetool-backend"}) > 604800
@@ -1333,7 +1430,7 @@ groups:
 
       - alert: ExchangeGateRefusing
         expr: >-
-          sum by (reason) (rate(basetool_exchange_gate_refused_total[10m])) > 0
+          sum by (reason) (rate(basetool_exchange_gate_refused_total{reason!~"further_scope_missing|trade_route_not_permitted"}[10m])) > 0
         for: 15m
         labels:
           severity: warning

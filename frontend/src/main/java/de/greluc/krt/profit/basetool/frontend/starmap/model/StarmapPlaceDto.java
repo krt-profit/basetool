@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param monitored whether the place is monitored, or {@code null} when unknown
  * @param faction the faction, or {@code null}
  * @param jurisdiction the jurisdiction, or {@code null}
+ * @param jurisdictionDe the German name of the jurisdiction, or {@code null}
  * @param description the game's English description, or {@code null}
  * @param descriptionDe the game's German description, or {@code null}
  * @param equipment its equipment and who states it
@@ -53,6 +54,7 @@ public record StarmapPlaceDto(
     @Nullable Boolean monitored,
     @Nullable String faction,
     @Nullable String jurisdiction,
+    @Nullable String jurisdictionDe,
     @Nullable String description,
     @Nullable String descriptionDe,
     List<MapEquipmentFact> equipment,

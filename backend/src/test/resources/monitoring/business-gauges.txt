@@ -10,6 +10,7 @@ GAUGE|basetool.catalogue.items.with.stats|{source=SCWIKI}|null
 GAUGE|basetool.catalogue.port.types.unknown|{}|null
 GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=stated}|null
 GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=unstated}|null
+GAUGE|basetool.catalogue.weapons.several.fire.modes|{}|null
 GAUGE|basetool.catalogue.weapons.with.fire.modes|{}|null
 GAUGE|basetool.deletion.request.pending.count|{}|null
 GAUGE|basetool.deletion.request.pending.oldest.age|{}|seconds
@@ -18,8 +19,15 @@ GAUGE|basetool.job.order.invalid.responsibility|{}|null
 GAUGE|basetool.job.order.open.count|{status=IN_PROGRESS}|null
 GAUGE|basetool.job.order.open.count|{status=OPEN}|null
 GAUGE|basetool.job.order.open.oldest.age|{}|seconds
+GAUGE|basetool.loadout.disputed.values|{}|null
+GAUGE|basetool.loadout.report.oldest.open|{}|seconds
+GAUGE|basetool.loadout.reports|{kind=share, state=closed}|null
+GAUGE|basetool.loadout.reports|{kind=share, state=open}|null
+GAUGE|basetool.loadout.reports|{kind=value, state=closed}|null
+GAUGE|basetool.loadout.reports|{kind=value, state=open}|null
 GAUGE|basetool.loadouts|{state=active}|null
 GAUGE|basetool.loadouts|{state=dormant}|null
+GAUGE|basetool.loadouts|{state=shared}|null
 GAUGE|basetool.loadouts|{state=stale}|null
 GAUGE|basetool.loadouts|{state=total}|null
 GAUGE|basetool.loaner.matrix.flags|{kind=mapping_resting}|null
@@ -217,6 +225,7 @@ GAUGE|basetool.registration.pending.oldest.age|{}|seconds
 GAUGE|basetool.reputation.sharing.members|{}|null
 GAUGE|basetool.reputation.standings|{}|null
 GAUGE|basetool.scheduled.job.enabled|{task=business_metrics}|null
+GAUGE|basetool.sharing.bans|{}|null
 GAUGE|basetool.starmap.objects|{kind=ASTEROID_BASE}|null
 GAUGE|basetool.starmap.objects|{kind=CELESTIAL_BODY}|null
 GAUGE|basetool.starmap.objects|{kind=GATEWAY}|null

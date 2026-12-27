@@ -39,9 +39,9 @@ public record LoadoutLabelRequest(
     @Nullable @ErkulLink String erkulUrl,
     @NotNull @Min(0) Long labelVersion) {
 
-  /** Strips both texts. */
+  /** Strips and composes both texts. */
   public LoadoutLabelRequest {
-    name = StringNormalization.trimToNull(name);
-    erkulUrl = StringNormalization.trimToNull(erkulUrl);
+    name = StringNormalization.stripAndCompose(name);
+    erkulUrl = StringNormalization.stripAndCompose(erkulUrl);
   }
 }

@@ -22,8 +22,8 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import {
     aggregateText,
-    distribution,
     ownReport,
+    shareBars,
     stackedBar,
     stepName,
 } from '/js/traderoute/rating-markup.js';
@@ -31,7 +31,7 @@ import { bugsOf, dangerOf, objectKey, placeAddress } from '/js/traderoute/rating
 import { decimal, time } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RatedPlace, RatingObject, StopRatings, TerminalChoice } from '/js/traderoute/rating-objects.js' */
+/** @import { RatedPlace, RatingObject, RatingShare, StopRatings, TerminalChoice } from '/js/traderoute/rating-objects.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { OwnStopRating } from '/js/traderoute/route-reads.js' */
 
@@ -46,7 +46,7 @@ export function whereabouts({ kind, bodyName, systemName }) {
 }
 
 /**
- * Renders an aggregate, or that nobody reported.
+ * Renders an aggregate, or that too few members reported.
  *
  * @param {StopRatings} ratings the aggregates
  * @param {RatingObject} object what they rate
@@ -57,6 +57,25 @@ function shownValue(ratings, object) {
     return rating
         ? aggregateText(rating)
         : krtHtml`<span class="text-muted">${routeText('rating.none')}</span>`;
+}
+
+/**
+ * Renders how the reports on an object spread, or from how many members on that is shown.
+ *
+ * @param {StopRatings} ratings the aggregates
+ * @param {RatingObject} object what they rate
+ * @param {(object: RatingObject, shares: RatingShare[]) => KrtHtml} draw draws the shares
+ * @returns {KrtHtml | null} the shares or the line in their place, or null without an aggregate
+ */
+function shownShares(ratings, object, draw) {
+    const rating = ratings.of(object);
+    if (!rating) return null;
+    return rating.distribution
+        ? draw(object, rating.distribution)
+        : krtHtml`<p class="form-hint" data-testid="rating-no-shares">${routeText(
+              'rating.noShares',
+              ratings.distributionMembers,
+          )}</p>`;
 }
 
 /**
@@ -161,12 +180,12 @@ function ratedObject(object, name, { ratings, admin }) {
     const rating = ratings.of(object);
     return krtHtml`<div class="rating-object"><p class="rating-value">${shownValue(ratings, object)} ${
         rating ? resetButton(object, name, admin) : null
-    }</p>${rating ? distribution(rating) : null}${ownReport(ratings.ownOf(object))}</div>`;
+    }</p>${shownShares(ratings, object, shareBars)}${ownReport(ratings.ownOf(object))}</div>`;
 }
 
 /**
  * Renders what is known about the availability of a terminal's commodities. The lines that carry a
- * report stand first; the fold keeps the others.
+ * value or a report of the member stand first; the fold keeps the others.
  *
  * @param {string} terminalId the terminal
  * @param {PlaceView} view what it is drawn from
@@ -186,7 +205,7 @@ function availabilities(terminalId, view) {
     return krtHtml`<div class="rating-object">${
         reported.length > 0
             ? goodsList(reported, view)
-            : krtHtml`<p class="text-muted">${routeText('rating.noReports')}</p>`
+            : krtHtml`<p class="text-muted" data-testid="rating-few">${routeText('rating.none')}</p>`
     }</div>${
         others.length > 0
             ? krtHtml`<details class="route-group" data-testid="rating-fold"><summary><span class="route-group__name">${routeText(
@@ -213,9 +232,7 @@ function goodsList(lines, { ratings, admin }) {
         )} <button type="button" class="btn btn-ghost btn-xs" data-rating-report="${objectKey(object)}" aria-label="${routeText(
             'report.of',
             name,
-        )}">${routeText('report')}</button>${rating ? resetButton(object, name, admin) : null}</p>${
-            rating ? stackedBar(rating) : null
-        }${ownReport(ratings.ownOf(object))}</li>`;
+        )}">${routeText('report')}</button>${rating ? resetButton(object, name, admin) : null}</p>${shownShares(ratings, object, stackedBar)}${ownReport(ratings.ownOf(object))}</li>`;
     })}</ul>`;
 }
 

@@ -32,6 +32,9 @@ export const LEAST_STOPS_OF_INDEX = 6;
 /** The tile a chip jumps to and the chip that follows the scrolling. */
 const TILE = '[data-route-stop-tile]';
 
+/** How far a tile may lie off the place of a jump, in pixels: browsers scroll to whole ones. */
+const ROUNDING = 1;
+
 /** @typedef {'mark' | 'warning' | 'change'} Signal */
 
 /**
@@ -57,9 +60,10 @@ export function signalOf({ terminalId, violations = [], inserted }, { marks = []
  * Renders the bar.
  *
  * @param {Route} route the route
+ * @param {number} [done] how many stops at the start are behind the convoy of a flight
  * @returns {KrtHtml | null} one chip per stop, or null for a short route
  */
-export function stopIndex(route) {
+export function stopIndex(route, done = 0) {
     const { stops = [] } = route;
     if (stops.length < LEAST_STOPS_OF_INDEX) return null;
     return krtHtml`<nav class="route-index" aria-label="${routeText('index')}">${stops.map(
@@ -68,13 +72,14 @@ export function stopIndex(route) {
             const name = [
                 routeText('index.stop', index + 1, stop.terminalName ?? ''),
                 stop.pinned && routeText('index.pinned'),
+                index < done && routeText('index.done'),
                 signal && routeText(`index.${signal}`),
             ]
                 .filter(Boolean)
                 .join(', ');
             return krtHtml`<button type="button" class="route-index__chip" data-route-jump="${index}" aria-label="${name}"${
                 stop.pinned ? krtHtml` data-pinned` : ''
-            }${signal ? krtHtml` data-signal="${signal}"` : ''}>${index + 1}</button>`;
+            }${index < done ? krtHtml` data-done` : ''}${signal ? krtHtml` data-signal="${signal}"` : ''}>${index + 1}</button>`;
         },
     )}</nav>`;
 }
@@ -82,36 +87,58 @@ export function stopIndex(route) {
 /**
  * Finds the stop at the top of the visible timeline.
  *
- * @param {number[]} tops the distance of each tile's top edge from the bar's lower edge
- * @returns {number} the last tile that reached the bar, or the first one
+ * @param {number[]} tops the distance of each tile's top edge from the place a jump brings it to
+ * @returns {number} the last tile that reached this place, or the first one
  */
 export function currentStop(tops) {
-    const below = tops.findIndex((top) => top > 1);
+    const below = tops.findIndex((top) => top > ROUNDING);
     if (below < 0) return Math.max(0, tops.length - 1);
     return Math.max(0, below - 1);
+}
+
+/**
+ * Measures how far a tile lies below the place a jump brings it to, which its scroll margin and the
+ * scroll padding of the page set.
+ *
+ * @param {Element} tile the tile
+ * @returns {number} the distance in pixels, negative above it
+ */
+function belowJump(tile) {
+    const { scrollMarginTop } = window.getComputedStyle(tile);
+    const { scrollPaddingTop } = window.getComputedStyle(document.documentElement);
+    const place = (parseFloat(scrollMarginTop) || 0) + (parseFloat(scrollPaddingTop) || 0);
+    return tile.getBoundingClientRect().top - place;
 }
 
 /**
  * Lets the bar of a result follow the scrolling and jump.
  *
  * @param {HTMLElement} result the element the result is drawn in
+ * @param {EventTarget} [scroller] what scrolls the timeline, the page when left out
  * @returns {() => void} marks the chip of the current stop, for the time after a redraw
  */
-export function bindStopIndex(result) {
+export function bindStopIndex(result, scroller = window) {
     const bar = () => /** @type {HTMLElement | null} */ (result.querySelector('.route-index'));
     const tiles = () => [...result.querySelectorAll(TILE)];
+    /** The tile a chip brought up last, and where the page stood then. */
+    let jump = /** @type {{ tile: Element, at: number } | null} */ (null);
+    /** A tile near the end of the page stays below the bar, so it counts until the page scrolls on. */
+    const jumpedTo = () => {
+        if (jump?.at !== window.scrollY) jump = null;
+        return jump ? tiles().indexOf(jump.tile) : -1;
+    };
     const follow = () => {
         const nav = bar();
         if (!nav || nav.offsetParent === null) return;
-        const edge = nav.getBoundingClientRect().bottom;
-        const current = currentStop(tiles().map((tile) => tile.getBoundingClientRect().top - edge));
+        const jumped = jumpedTo();
+        const current = jumped < 0 ? currentStop(tiles().map(belowJump)) : jumped;
         nav.querySelectorAll('[data-route-jump]').forEach((chip, index) => {
             if (index === current) chip.setAttribute('aria-current', 'true');
             else chip.removeAttribute('aria-current');
         });
     };
     let waiting = false;
-    window.addEventListener(
+    scroller.addEventListener(
         'scroll',
         () => {
             if (waiting) return;
@@ -129,8 +156,10 @@ export function bindStopIndex(result) {
         const tile = /** @type {HTMLElement | undefined} */ (
             tiles()[Number(chip.getAttribute('data-route-jump'))]
         );
-        tile?.scrollIntoView({ behavior: 'auto', block: 'start' });
-        tile?.focus({ preventScroll: true });
+        if (!tile) return;
+        tile.scrollIntoView({ behavior: 'auto', block: 'start' });
+        jump = { tile, at: window.scrollY };
+        tile.focus({ preventScroll: true });
         follow();
     });
     return follow;

@@ -247,9 +247,9 @@ class BackendPropertiesValidationTest {
   }
 
   /**
-   * The TTL is the window in which a revoked role, permission, approval or membership stays
-   * effective on an already-issued token. Anything past {@link AuthoritiesCacheProperties#MAX_TTL}
-   * widens that window beyond what the access model assumes, so a mistyped value must not start.
+   * The TTL is the window in which a removed membership or a role's changed permission set stays
+   * without effect. Anything past {@link AuthoritiesCacheProperties#MAX_TTL} widens that window
+   * beyond what the access model assumes, so a mistyped value must not start.
    */
   @Test
   void shouldFail_WhenAuthoritiesCacheTtlExceedsCeiling() {

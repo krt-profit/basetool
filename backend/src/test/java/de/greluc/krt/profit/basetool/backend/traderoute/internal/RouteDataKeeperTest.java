@@ -99,7 +99,7 @@ class RouteDataKeeperTest {
     final String version = inUse.version();
     when(reader.read()).thenReturn(AFTER);
 
-    keeper.onDataChanged();
+    announceChange();
 
     assertThat(keeper.current().catalogue()).isEqualTo(AFTER);
     assertThat(keeper.current().version()).isNotEqualTo(version);
@@ -112,12 +112,10 @@ class RouteDataKeeperTest {
   void ratingsBelongToTheDataVersion() {
     final String unrated = keeper.current().version();
     RatingObject place = RatingObject.danger(new UUID(1, 1));
-    rated =
-        new RouteRatings(
-            Map.of(place, new RatingAggregate(place, BigDecimal.ONE, 1, false, 0, List.of())));
+    rated = new RouteRatings(Map.of(place, new RatingAggregate(place, BigDecimal.ONE, 3, 0, null)));
 
     assertThat(keeper.current().ratings()).isEqualTo(RouteRatings.NONE);
-    keeper.onDataChanged();
+    announceChange();
 
     assertThat(keeper.current().ratings()).isEqualTo(rated);
     assertThat(keeper.current().version()).isNotEqualTo(unrated);
@@ -128,7 +126,7 @@ class RouteDataKeeperTest {
     RouteData first = keeper.current();
     when(reader.read()).thenReturn(catalogue("100"));
 
-    keeper.onDataChanged();
+    announceChange();
 
     assertThat(keeper.current()).isSameAs(first);
     verify(liveSync, never()).dataVersionBuilt();
@@ -174,6 +172,12 @@ class RouteDataKeeperTest {
     assertThat(keeper.current().pricesSyncedAt()).isNull();
   }
 
+  /** Calls the listeners in the order of a committed change. */
+  private void announceChange() {
+    keeper.onDataChanging();
+    keeper.onDataChanged();
+  }
+
   private RouteDataKeeper replica() {
     return new RouteDataKeeper(
         reader,
@@ -211,7 +215,7 @@ class RouteDataKeeperTest {
   void aChangeDuringTheReadLeadsToAnotherRead() {
     when(reader.read())
         .thenAnswer(_ -> {
-          keeper.onDataChanged();
+          announceChange();
           return BEFORE;
         })
         .thenReturn(AFTER);
@@ -226,7 +230,7 @@ class RouteDataKeeperTest {
     keeper.current();
     when(reader.read()).thenThrow(new IllegalStateException("down")).thenReturn(AFTER);
 
-    keeper.onDataChanged();
+    announceChange();
 
     assertThat(keeper.current().catalogue()).isEqualTo(AFTER);
   }
@@ -249,7 +253,7 @@ class RouteDataKeeperTest {
   void nothingIsBuiltByAChangeOrTheCheckWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
-    keeper.onDataChanged();
+    announceChange();
     keeper.check();
 
     verify(reader, never()).read();
@@ -265,6 +269,33 @@ class RouteDataKeeperTest {
     keeper.current();
 
     verify(reader, times(2)).read();
+  }
+
+  @Test
+  void theReadTimeIsThatOfTheLastReadAndGoesWithTheData() {
+    assertThat(keeper.readAt()).isEmpty();
+    keeper.current();
+    assertThat(keeper.readAt()).contains(START);
+
+    Instant later = START.plus(Duration.ofMinutes(15));
+    when(clock.instant()).thenReturn(later);
+    keeper.current();
+    assertThat(keeper.readAt()).contains(later);
+
+    when(tool.isEnabled()).thenReturn(false);
+    keeper.check();
+    assertThat(keeper.readAt()).isEmpty();
+  }
+
+  @Test
+  void aFailedReadLeavesTheReadTimeOfTheDataInUse() {
+    keeper.current();
+    when(clock.instant()).thenReturn(START.plus(Duration.ofHours(3)));
+    when(reader.read()).thenThrow(new IllegalStateException("down"));
+
+    keeper.check();
+
+    assertThat(keeper.readAt()).contains(START);
   }
 
   @Test

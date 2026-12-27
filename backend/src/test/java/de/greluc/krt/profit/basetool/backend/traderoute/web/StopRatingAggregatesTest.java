@@ -35,6 +35,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,14 +67,17 @@ class StopRatingAggregatesTest {
 
   private final UUID terminal = UUID.randomUUID();
   private MockMvc mockMvc;
-  private UUID reporter;
+  private List<UUID> reporters;
   private UUID reader;
 
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     HangarFixtures accounts = HangarFixtures.of(context).withTag("Aggregates" + UUID.randomUUID());
-    reporter = accounts.member("reporter").getId();
+    reporters =
+        Stream.of("first", "second", "third", "fourth", "fifth")
+            .map(name -> accounts.member(name).getId())
+            .toList();
     reader = accounts.member("reader").getId();
     settings.putSettingValue(SWITCH, "true");
     jdbc.update("INSERT INTO terminal (id, name) VALUES (?, 'Aggregate desk')", terminal);
@@ -83,7 +87,7 @@ class StopRatingAggregatesTest {
   void removeWhatWasCommitted() {
     settings.putSettingValue(SWITCH, "false");
     jdbc.update("DELETE FROM terminal WHERE id = ?", terminal);
-    for (UUID account : List.of(reporter, reader)) {
+    for (UUID account : Stream.concat(reporters.stream(), Stream.of(reader)).toList()) {
       jdbc.update("DELETE FROM user_roles WHERE user_id = ?", account);
       jdbc.update("DELETE FROM app_user WHERE id = ?", account);
     }
@@ -93,14 +97,17 @@ class StopRatingAggregatesTest {
   @Test
   void theOthersReadTheAggregateAndNothingOfTheReportOrItsMember() throws Exception {
     Instant reportedAt = Instant.now().minus(1, ChronoUnit.HOURS);
-    jdbc.update(
-        "INSERT INTO trade_route_stop_rating (id, user_id, scale, terminal_id, rating, reported_at,"
-            + " report_day, origin) VALUES (?, ?, 'BUGS', ?, 4, ?, ?, 'some-client')",
-        UUID.randomUUID(),
-        reporter,
-        terminal,
-        Timestamp.from(reportedAt),
-        LocalDate.ofInstant(reportedAt, ZoneOffset.UTC));
+    for (UUID reporter : reporters) {
+      jdbc.update(
+          "INSERT INTO trade_route_stop_rating (id, user_id, scale, terminal_id, rating,"
+              + " reported_at, report_day, origin)"
+              + " VALUES (?, ?, 'BUGS', ?, 4, ?, ?, 'some-client')",
+          UUID.randomUUID(),
+          reporter,
+          terminal,
+          Timestamp.from(reportedAt),
+          LocalDate.ofInstant(reportedAt, ZoneOffset.UTC));
+    }
     events.publishEvent(new TradeCatalogueChangedEvent());
 
     String body =
@@ -118,7 +125,14 @@ class StopRatingAggregatesTest {
 
     JsonNode answer = json.readTree(body);
     assertThat(answer.propertyNames())
-        .containsExactlyInAnyOrder("dataVersion", "own", "ratings", "reportable", "rules");
+        .containsExactlyInAnyOrder(
+            "dataVersion",
+            "own",
+            "ratings",
+            "reportable",
+            "rules",
+            "minimumMembers",
+            "distributionMembers");
     assertThat(answer.path("own")).isEmpty();
     JsonNode rating =
         answer
@@ -128,14 +142,15 @@ class StopRatingAggregatesTest {
             .findFirst()
             .orElseThrow();
     assertThat(rating.propertyNames())
-        .containsExactlyInAnyOrder(
-            "object", "value", "members", "conclusive", "ageDays", "distribution");
+        .containsExactlyInAnyOrder("object", "value", "members", "ageDays", "distribution");
     assertThat(rating.path("object").propertyNames())
         .containsExactlyInAnyOrder("scale", "placeId", "terminalId", "commodityId", "side");
     assertThat(rating.path("distribution").path(0).propertyNames())
         .containsExactlyInAnyOrder("value", "percent");
-    assertThat(rating.path("members").asInt()).isOne();
-    assertThat(body).doesNotContain(reporter.toString(), "some-client");
+    assertThat(rating.path("members").asInt()).isEqualTo(reporters.size());
+    assertThat(body)
+        .doesNotContain(reporters.stream().map(UUID::toString).toList())
+        .doesNotContain("some-client");
   }
 
   private static String terminalOf(JsonNode rating) {

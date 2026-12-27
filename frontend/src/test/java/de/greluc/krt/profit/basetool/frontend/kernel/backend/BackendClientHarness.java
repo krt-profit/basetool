@@ -33,8 +33,10 @@ import okhttp3.mockwebserver.RecordedRequest;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.support.NoOpCacheManager;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
 
 /**
  * Drives a typed backend client against a {@link MockWebServer} through a real {@link
@@ -64,29 +66,33 @@ public final class BackendClientHarness implements AutoCloseable {
    */
   @NotNull
   public static BackendClientHarness start() {
-    return start(BackendCallPolicyFixture.create());
+    return start(BackendCallPolicyFixture.create(), HttpClient.create());
   }
 
   /**
    * Starts a stub backend whose client gives a call without an explicit response budget the given
-   * time.
+   * time, both as the transport's response timeout and as the call policy's time limit.
    *
    * @param callBudget the ordinary call budget
    * @return the running harness
    */
   @NotNull
   public static BackendClientHarness start(@NotNull Duration callBudget) {
-    return start(BackendCallPolicyFixture.withCallBudget(callBudget));
+    return start(
+        BackendCallPolicyFixture.withCallBudget(callBudget),
+        HttpClient.create().responseTimeout(callBudget));
   }
 
   /**
    * Starts a stub backend and builds a {@link BackendApiClient} under the given call policy.
    *
    * @param callPolicy the resilience state every call runs through
+   * @param transport the HTTP client the calls are sent with
    * @return the running harness
    */
   @NotNull
-  private static BackendClientHarness start(@NotNull BackendCallPolicy callPolicy) {
+  private static BackendClientHarness start(
+      @NotNull BackendCallPolicy callPolicy, @NotNull HttpClient transport) {
     MockWebServer server = new MockWebServer();
     try {
       server.start();
@@ -99,6 +105,7 @@ public final class BackendClientHarness implements AutoCloseable {
             .build();
     WebClient webClient =
         WebClient.builder()
+            .clientConnector(new ReactorClientHttpConnector(transport))
             .exchangeStrategies(strategies)
             .baseUrl(server.url("/").toString())
             .build();

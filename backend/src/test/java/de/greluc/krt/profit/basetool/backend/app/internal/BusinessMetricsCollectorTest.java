@@ -65,9 +65,13 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ActiveLoadoutRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.DisputedValueRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCalculator;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutConditionCounts;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutValueReportRepository;
 import de.greluc.krt.profit.basetool.backend.materialexchange.api.MaterialExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeOfferRepository;
@@ -87,6 +91,9 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepo
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharingRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationBusinessGauges;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.internal.SharingBanRepository;
+import de.greluc.krt.profit.basetool.backend.sharing.internal.SharingBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapResponse;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapService;
@@ -120,7 +127,13 @@ class BusinessMetricsCollectorTest {
   @Mock private BlueprintExternalAliasRepository blueprintAliases;
   @Mock private LoadoutRepository loadouts;
   @Mock private ActiveLoadoutRepository activeLoadouts;
+  @Mock private LoadoutShareReportRepository loadoutShareReports;
+  @Mock private LoadoutValueReportRepository loadoutValueReports;
+  @Mock private DisputedValueRepository disputedValues;
+  @Mock private LoadoutCalculator loadoutCalculator;
   @Mock private LoadoutConditionCounts loadoutConditions;
+  @Mock private ShareCodes shareCodes;
+  @Mock private SharingBanRepository sharingBans;
   @Mock private MemberReputationRepository memberReputations;
   @Mock private MemberReputationSharingRepository memberReputationSharings;
   @Mock private BankBookingRequestRepository bankBookingRequestRepository;
@@ -155,7 +168,7 @@ class BusinessMetricsCollectorTest {
     lenient()
         .when(loadoutConditions.current())
         .thenReturn(new LoadoutConditionCounts.Counts(Instant.EPOCH, 0, 0));
-    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of()));
+    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of(), 10));
     registry = new SimpleMeterRegistry();
     collector =
         new BusinessMetricsCollector(
@@ -164,7 +177,17 @@ class BusinessMetricsCollectorTest {
                 new IdentityBusinessGauges(userRepository, erasedAccountRepository),
                 new DeletionRequestBusinessGauges(deletionRequestRepository),
                 new BlueprintAliasBusinessGauges(blueprintAliases),
-                new LoadoutBusinessGauges(loadouts, activeLoadouts, loadoutConditions),
+                new LoadoutBusinessGauges(
+                    loadouts,
+                    activeLoadouts,
+                    loadoutConditions,
+                    shareCodes,
+                    loadoutShareReports,
+                    loadoutValueReports,
+                    disputedValues,
+                    loadoutCalculator,
+                    Clock.systemUTC()),
+                new SharingBusinessGauges(sharingBans),
                 new ReputationBusinessGauges(memberReputations, memberReputationSharings),
                 new BankBusinessGauges(bankBookingRequestRepository),
                 new JobOrderBusinessGauges(jobOrderRepository),

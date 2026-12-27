@@ -146,6 +146,41 @@ test('the stop counts end at the limit of a search', async () => {
     assert.deepEqual(await offered(3), ['2', '3']);
 });
 
+test('the time limit ends where a request may not name a longer one', async () => {
+    const page = await formWith({ ships: [TYPE] });
+
+    assert.equal(page.document.getElementById('route-time-limit').getAttribute('max'), '100000');
+});
+
+test('a kept number above the limit of today is cut to it, and the form says so', async () => {
+    const page = await formWith({
+        ships: [TYPE],
+        maxStops: 9,
+        objective: 'MAX_PROFIT',
+        timeLimitMinutes: 250_000,
+    });
+    const lines = () =>
+        page.document
+            .querySelectorAll('[data-route-cut]')
+            .filter((line) => !line.hidden)
+            .map((line) => line.textContent);
+
+    assert.equal(page.document.getElementById('route-time-limit').value, '100000');
+    assert.equal(
+        page.document.querySelector('[data-route-set="maxStops"][aria-pressed="true"]').textContent,
+        '6',
+    );
+    assert.deepEqual(lines(), ['cut.maxStops<6|{1}>', 'cut.timeLimitMinutes<100.000|{1}>']);
+
+    await page.press('[data-route-set="maxStops"][data-value="4"]');
+    assert.deepEqual(lines(), ['cut.timeLimitMinutes<100.000|{1}>']);
+    await choose(page, '#route-time-limit', '90');
+    assert.deepEqual(lines(), []);
+    await choose(page, '#route-planned-runs', '500');
+    assert.deepEqual(lines(), ['cut.plannedRuns<100|{1}>']);
+    assert.equal(page.kept().draft.timeLimitMinutes, 90);
+});
+
 test('the limits on ratings are those a request may name', async () => {
     const page = await formWith({ ships: [TYPE] });
     const means = ['', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5'];
@@ -325,6 +360,31 @@ test('a ship that is gone itself says nothing of its loadout', async () => {
 
     assert.equal(ships.loadoutGone({ hangarShipId: 'mine', loadout: chosen }), true);
     assert.equal(ships.loadoutGone({ hangarShipId: 'sold', loadout: chosen }), false);
+});
+
+test('a ship with frozen values is described with the drive that counts', async () => {
+    const drive = (...estimates) => ({ source: 'FACTORY', crafted: false, estimates, values: {} });
+    const marksOf = async (known, frozen, chosen = {}) => {
+        const values = { scu: 46, containerSizes: [], scuEstimated: false, drive: frozen };
+        const page = await formWith(
+            { ships: [{ ...TYPE, values, ...chosen }] },
+            {
+                'GET /api/proxy/trade-routes/choices/ships': () => ({
+                    body: { own: [], types: [{ ...SHIPS.types[0], drive: known }] },
+                }),
+            },
+        );
+        const { textContent } = page.document.querySelector('[data-route-ship]');
+        return textContent.match(/mark\.drive\w+/g) ?? [];
+    };
+    const unknown = ['mark.driveUnknown'];
+    const estimated = ['mark.driveEstimated'];
+
+    assert.deepEqual(await marksOf('KNOWN', null), unknown);
+    assert.deepEqual(await marksOf('KNOWN', drive('SUBSTITUTE_VALUES')), estimated);
+    assert.deepEqual(await marksOf('UNKNOWN', drive()), []);
+    assert.deepEqual(await marksOf('ESTIMATED', drive()), []);
+    assert.deepEqual(await marksOf('UNKNOWN', null, { quantumDriveId: 'x' }), []);
 });
 
 test('a ship can be chosen while one of its loadouts has room', async () => {

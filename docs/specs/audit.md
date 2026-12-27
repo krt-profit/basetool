@@ -671,7 +671,7 @@ The coverage list holds the **Katalog** area
     `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), or, for a correction's case, the
     keep above or `CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`, REQ-P4K-095); the hide of a
     storage case
-    `STORAGE_REGISTRATION_GONE` carries `placesHidden`, and each place it hides records its own
+    (`STORAGE_REGISTRATION_GONE` or `STORAGE_PLACE_OBJECT_GONE`) carries `placesHidden`, and each place it hides records its own
     `CATALOGUE_LOCATION_UPDATED` naming `hidden` (REQ-P4K-088), and
     `CATALOGUE_P4K_REVIEW_APPLIED` and
     `CATALOGUE_P4K_REVIEW_REPAIR_QUEUED` and `CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED` (REQ-P4K-049), one event per decision; the APPLY event carries `adminCategoriesRetired`. The types exist; the sweep and review flows of REQ-P4K-012 and REQ-P4K-016
@@ -937,9 +937,11 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 
 #### The trade-route area (REQ-TRADE-170)
 
-> **Status: the vocabulary is built, the writes are not** ([`trade-routes.md`](trade-routes.md),
+> **Status: the vocabulary is built, some writes are open** ([`trade-routes.md`](trade-routes.md),
 > REQ-TRADE-170…175). The area, its types and the types of the **Missionen** entry exist, with their
-> filter entries and labels; so far only the area's export and purge record a row.
+> filter entries and labels. Saved routes, shares, the reset of ratings, the cleanup of reports, the
+> purge when an account is deleted, the tool switch, the area's export and its own purge record a
+> row. Open are unit routes, mission routes, mission flights and the client id of an exchange write.
 
 The coverage list gains the **Handelsrouten** area and entries in two existing areas:
 
@@ -949,9 +951,9 @@ The coverage list gains the **Handelsrouten** area and entries in two existing a
   (`UNIT_ROUTE_CREATED`, `UNIT_ROUTE_LABEL_CHANGED`, `UNIT_ROUTE_CONTENT_REPLACED`,
   `UNIT_ROUTE_DELETED`, the owning unit as `kind:id`), the tool switch
   (`TRADE_ROUTE_SETTINGS_CHANGED`), the admin reset of stop ratings (`STOP_RATINGS_RESET`: scale,
-  object, number removed), the daily rating cleanup as a system summary
-  (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change; a run that deleted nothing records
-  nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
+  object, number removed when at least three members had reported), the daily
+  rating cleanup as a system summary (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change;
+  a run that deleted nothing records nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
   shares, unit routes left without a contributor), and `TRADE_ROUTE_AUDIT_EXPORTED` /
   `TRADE_ROUTE_AUDIT_PURGED`. The subject label of a route is its stop sequence of UEX terminal names,
   never its name; name, note and share code never enter a row (REQ-TRADE-171). A client's write names
@@ -989,7 +991,7 @@ exhaustive domain switches carry the new case.
 > **Status: in progress** ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-045,
 > REQ-LOADOUT-046). Recorded today: `LOADOUT_CREATED`, `LOADOUT_DELETED`, `LOADOUT_LABEL_CHANGED`,
 > `LOADOUT_EQUIPMENT_CHANGED`, `LOADOUT_ACTIVE_CHANGED`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (`ships`, `members`, `patchChange`),
-> `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
+> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER`, `ADMIN` or `BAN`), `LOADOUT_REPORTS_CLOSED` (`kind`, `outcome`, `reports`, and `value` for a value of the calculator), `LOADOUT_REPORT_CLEANUP_FINISHED` (`reports`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
 > write it records.
 
 The coverage list gains the **Loadouts** area and entries in three existing areas:
@@ -1001,9 +1003,9 @@ The coverage list gains the **Loadouts** area and entries in three existing area
 - **Missionen**: the owner's choice of a loadout for a mission (`MISSION_UNIT_LOADOUT_CHOSEN`).
 - **Handelsrouten**: `SHARED_ROUTE_REVOKED` names a sharing ban as its cause.
 - **Hangar**: events that change, delete or end a ship or loaner carry the numbers of loadouts, active
-  marks and shares concerned: `loadouts` and `activeMarks` on `HANGAR_SHIP_UPDATED` (a type change or a
+  marks and shares concerned: `loadouts`, `activeMarks` and `shares` on `HANGAR_SHIP_UPDATED` (a type change or a
   concept mark), `HANGAR_SHIP_DELETED`, `HANGAR_EMPTIED`, `HANGAR_SHIPS_WIPED_BY_PATCH` and
-  `HANGAR_LOANERS_RECONCILED`, only when a loadout is concerned; the shares join with sharing.
+  `HANGAR_LOANERS_RECONCILED`, only when a loadout is concerned.
 
 **Deliberately not audited** (REQ-LOADOUT-046): writes of private notes (`LoadoutNoteService`), since a row would tell admins
 that they exist; making a report, since a row would outlive it with the reporter's name; an
@@ -1302,7 +1304,8 @@ records**: an audit-insert failure must roll the mutation back. Three rules keep
 "event" from breaking that ([plan §5.3](../archive/DOMAIN_MODULARISATION_PLAN.md)):
 
 1. **No after-commit or asynchronous method records an audit row.** A method annotated
-   `@TransactionalEventListener` or `@Async` (or on an `@Async` class) never calls
+   `@TransactionalEventListener` or `@Async` (or on an `@Async` class), or one that hands a step to
+   `FirstAtCommit`, never calls
    `AuditService.record` or `BankAuditService.record`, directly or through any method of its own
    class it reaches, lambdas and method references included. Audit stays a direct, synchronous,
    `MANDATORY` call from the business transaction.

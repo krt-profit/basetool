@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
@@ -46,17 +47,26 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
@@ -72,6 +82,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.access.AccessDeniedException;
 
 /** What a mission route's jobs compute with and tell whom (REQ-TRADE-100 to REQ-TRADE-105). */
 class MissionRouteJobsTest {
@@ -88,6 +99,15 @@ class MissionRouteJobsTest {
   private static final RouteStopTimes TIMES =
       new RouteStopTimes(new KindMinutes(3, 3, 3, 3), new KindMinutes(1, 1, 1, 1));
 
+  private static final TradeRouteProperties TWO_STOPS_AT_MOST =
+      TradeRouteSettings.withLimits(2, 10);
+  private static final RouteWorld WORLD =
+      new RouteWorld()
+          .terminals("A", "B", "C")
+          .sells("A", "ore", 100)
+          .buys("B", "ore", 150)
+          .ship(100, null);
+
   private final MissionRouteRepository routes = mock(MissionRouteRepository.class);
   private final MissionRouteBoard missions = mock(MissionRouteBoard.class);
   private final FleetBoards fleets = mock(FleetBoards.class);
@@ -96,7 +116,15 @@ class MissionRouteJobsTest {
   private final RouteEdits edits = mock(RouteEdits.class);
   private final ShipDrives drives = mock(ShipDrives.class);
   private final MissionRouteJobs jobs =
-      new MissionRouteJobs(routes, missions, fleets, reopening, searches, edits, drives);
+      new MissionRouteJobs(
+          routes,
+          missions,
+          fleets,
+          reopening,
+          searches,
+          edits,
+          new TypeDrives(drives),
+          WORLD.resolver(TWO_STOPS_AT_MOST));
 
   private final FleetShip alpha = ship("Alpha", HANGAR_SHIP, CRAFTED, null);
   private final FleetShip bravo = ship("Bravo", null, null, null);
@@ -143,7 +171,7 @@ class MissionRouteJobsTest {
 
     jobs.open(CALLER, MISSION, ROUTE);
 
-    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, Set.of(0)));
+    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))));
     assertThat(opened().content().getShips().getFirst().values().drive()).isNull();
   }
 
@@ -167,7 +195,7 @@ class MissionRouteJobsTest {
 
     jobs.open(CALLER, MISSION, ROUTE);
 
-    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, Set.of(0)));
+    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))));
     assertThat(opened().content().getShips())
         .extracting(ship -> ship.values().drive())
         .containsExactly(null, CRAFTED);
@@ -195,7 +223,7 @@ class MissionRouteJobsTest {
 
     jobs.open(CALLER, MISSION, ROUTE);
 
-    assertThat(echo().concealed()).isEmpty();
+    assertThat(echo().concealed()).isEqualTo(ConcealedDrives.NONE);
     assertThat(opened().content().getRequest().ships())
         .containsExactly(alpha.entry(null, 0, chosen).withValues(hold(null)));
   }
@@ -220,7 +248,7 @@ class MissionRouteJobsTest {
 
     assertThat(opened().content().getRequest().ships())
         .containsExactly(alpha.entry(7_000L, 2, null));
-    assertThat(echo().concealed()).containsExactly(0);
+    assertThat(echo().concealed().entries()).containsExactly(0);
   }
 
   @Test
@@ -244,7 +272,10 @@ class MissionRouteJobsTest {
     jobs.open(CALLER, MISSION, ROUTE);
 
     assertThat(echo())
-        .isEqualTo(isTold ? RouteEcho.FULL : new RouteEcho(RouteJobKind.CHECK, Set.of(0)));
+        .isEqualTo(
+            isTold
+                ? RouteEcho.FULL
+                : new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))));
     assertThat(opened().content().getShips().getFirst().values().drive())
         .isEqualTo(isTold ? CRAFTED : null);
   }
@@ -267,7 +298,7 @@ class MissionRouteJobsTest {
     MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
     route.store(
         route.getContent(),
-        List.of(new FleetMember(swapped.unit().id(), "Alpha", HANGAR_SHIP, 7_000L, 2, null)),
+        List.of(new FleetMember(swapped.unit().id(), "Alpha", HANGAR_SHIP, true, 7_000L, 2, null)),
         Instant.EPOCH);
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(swapped)));
     readAs(LoadoutReach.OWN, HANGAR_SHIP);
@@ -275,14 +306,14 @@ class MissionRouteJobsTest {
     jobs.open(CALLER, MISSION, ROUTE);
 
     assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(CRAFTED);
-    assertThat(echo().concealed()).containsExactly(0);
+    assertThat(echo().concealed().entries()).containsExactly(0);
   }
 
   @Test
   void aPlanStoredForAnotherShipTellsItsOwnerNothingOfTheOneItWasComputedWith() {
     FleetShip swapped =
         new FleetShip(
-            new RouteUnit(alpha.unit().id(), "Alpha", SHIP_TYPE, OWN_SHIP, null, true, false),
+            new RouteUnit(alpha.unit().id(), "Alpha", SHIP_TYPE, OWN_SHIP, null, false),
             "Hauler",
             null,
             OWN_SHIP,
@@ -299,7 +330,8 @@ class MissionRouteJobsTest {
                 RouteWorld.request(3, false).withShips(List.of(entry)).withStopTimes(TIMES),
                 List.of(new RouteJobShip(SHIP_TYPE, null, 72, hold(chosen), null)),
                 new RandomRoutes().route(),
-                "before"),
+                "before",
+                MemberHoldings.NONE),
             List.of(alpha.unit().id()),
             new FleetBoard(List.of(swapped)));
     routes
@@ -354,7 +386,7 @@ class MissionRouteJobsTest {
         .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, false, sight(reach)));
     FleetShip swapped =
         new FleetShip(
-            new RouteUnit(alpha.unit().id(), "Alpha", UUID.randomUUID(), null, null, false, false),
+            new RouteUnit(alpha.unit().id(), "Alpha", UUID.randomUUID(), null, null, false),
             "Other",
             null,
             null,
@@ -390,6 +422,19 @@ class MissionRouteJobsTest {
     RouteRequest asked = opened().content().getRequest();
     assertThat(asked.ships()).containsExactly(bravo.entry(5L, 1, null));
     assertThat(asked.stopTimes()).isEqualTo(longer);
+  }
+
+  @Test
+  void aCallerWhoMayNotManageTheMissionStartsNoJob() {
+    when(missions.manageable(MISSION)).thenThrow(new AccessDeniedException("refused"));
+
+    assertThatThrownBy(
+            () -> jobs.plan(CALLER, MISSION, ROUTE, new MissionRoutePlanRequest(null, null)))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(alpha.unit().id())))
+        .isInstanceOf(AccessDeniedException.class);
+
+    verifyNoInteractions(reopening, searches, edits);
   }
 
   @Test
@@ -437,6 +482,32 @@ class MissionRouteJobsTest {
     verify(searches).search(asked.capture(), eq(CALLER));
     assertThat(asked.getValue().ships()).containsExactly(bravo.entry(null, 0, null));
     assertThat(asked.getValue().stopTimes()).isEqualTo(TIMES);
+  }
+
+  @Test
+  void aFleetSearchForMoreStopsThanASearchPlansTodayIsLoweredToThem() {
+    manage();
+    RouteJobs started = mock(RouteJobs.class);
+    RouteSearches real =
+        new RouteSearches(
+            mock(JobBudget.class),
+            WORLD.resolver(TWO_STOPS_AT_MOST),
+            new RouteComputation(TWO_STOPS_AT_MOST),
+            new RouteDescriber(WORLD),
+            started,
+            TWO_STOPS_AT_MOST);
+    when(searches.search(any(), any()))
+        .thenAnswer(call -> real.search(call.getArgument(0), call.getArgument(1)));
+
+    jobs.search(CALLER, MISSION, searchFor(bravo.unit().id()));
+
+    ArgumentCaptor<RouteTask> task = ArgumentCaptor.captor();
+    verify(started).start(task.capture(), eq(CALLER));
+    assertThat(task.getValue().request().maxStops()).isEqualTo(2);
+    RouteRequest typed = RouteWorld.request(3, false);
+    assertThatThrownBy(() -> real.search(typed, CALLER))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.stops.aboveSearchLimit");
   }
 
   @Test
@@ -568,8 +639,7 @@ class MissionRouteJobsTest {
   private static FleetShip ship(
       String name, UUID hangarShip, RouteShipDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
-        new RouteUnit(
-            UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, hangarShip != null, false),
+        new RouteUnit(UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, false),
         "Hauler",
         null,
         hangarShip,

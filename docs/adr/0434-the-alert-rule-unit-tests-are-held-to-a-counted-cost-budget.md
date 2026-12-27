@@ -1,6 +1,7 @@
 # ADR-0434 — The alert rule unit tests are held to a counted cost budget
 
-- **Status:** Accepted — amended 2026-12-02 (the seventeen one-hour files, see below)
+- **Status:** Accepted — amended 2026-12-02 (the seventeen one-hour files) and 2026-12-26 (shorter
+  timelines), see below
 - **Date:** 2026-12-02
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-069 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · REQ-OPS-044 (required checks on the merge group) · [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) (the same problem for the E2E suite)
@@ -47,10 +48,11 @@ no finer than its rule needs.**
 - **A test file may raise `evaluation_interval`** when the interval divides every `eval_time` in the
   file and the `for:` and `keep_firing_for:` of each alert it tests, and the tested alert reads no
   recorded series. The coarse grid then evaluates the alert at a subset of the one-minute grid's
-  timestamps: a result that is silent on the coarse grid is silent on the fine one, and an alert
-  that fires on the fine grid fires on the coarse one. The coarse grid misses only an expression
-  that drops out for less than one interval inside the `for:` window, the blind spot the one-minute
-  grid already has against production's 30 seconds.
+  timestamps: for an alert without `keep_firing_for:`, a result that is silent on the coarse grid is
+  silent on the fine one, and an alert that fires on the fine grid fires on the coarse one. For
+  such an alert, the coarse grid misses only an expression that drops out for less than one interval
+  inside the `for:` window, the blind spot the one-minute grid already has against production's 30
+  seconds.
 - **Every test group sets its own input `interval:`**, because it otherwise follows
   `evaluation_interval` and a coarser grid would thin out the input series. All 142 files already
   do.
@@ -110,3 +112,51 @@ loaner-matrix and sentinel tests at 10 minutes.
   ages within two hours instead of ten days.
 
 The total moves from 8.0 to 8.6 million rule evaluations.
+
+## Amendment — 2026-12-26: shorter timelines
+
+By 2026-12-26 the tests of `main` cost 11.0 million rule evaluations again. Every new rule also raises
+the cost of every test that loads its file: `business.yml` grew from 133 to 153 rules. The budget
+stays at 12 million; the tests evaluate less:
+
+- **A group that only waits for an age starts late.** promtool's `start_timestamp` moves the group's
+  clock, so a check of a gauge that is 8 days old runs for two hours instead of 218. Every `eval_time`
+  then counts from that start, and so does the cost. This holds only where the alert reads no range
+  longer than the group: an `increase` over a week still needs the week.
+- **Cases of one alert over the same timeline share a group.** The thirteen week-long surge files are
+  three, one client per case, and assert the exact set of firing alerts, as the audit-domain files do.
+- **A long group leaves a file of short ones.** `evaluation_interval` holds for the whole file, so one
+  50-hour group beside a 14-minute one pays the fine grid throughout.
+- **A recorded series may stay on a coarse grid** when its recording rule stands before the alert in
+  the same rule group: Prometheus evaluates a group in order, so the alert reads the value of the same
+  evaluation. `ClientErrorSpike` is tested at 30 minutes on that ground.
+- **The backend-down case of `AuditDomainSilenceAnomaly` runs four hours.** The increase of a counter
+  that never moved is zero over any window, so the case needs a quiet domain, not a quiet month. A
+  second group shows that the same series fires while the backend is up.
+- **Ten files that still evaluated at one minute take a coarser exact interval**, nine of them the
+  coarsest. `exchange_catalog_alerts_test.yml` evaluates at 10 minutes, not 30: its silent check at
+  2 hours notices when the `for:` of `ExchangeCatalogLimitSustained` is cut from 2 hours to 110
+  minutes. At 30 minutes it notices 90 minutes, but not 100.
+
+Three limits of a coarser grid belong to the decision above. An alert that fires on the coarse grid
+need not fire on the fine one, because a gap between two grid points that resets `for:` is not seen.
+A silent check pins `for:` only to within one grid step. An alert with `keep_firing_for:` can be
+silent on the coarse grid and fire on the fine one: where the coarse grid sees too little of the
+`for:` time, the alert never fires and there is nothing to keep. A file on a coarser grid than one
+minute therefore also passes at 30 seconds, production's interval.
+`p4k_import_due_alerts_test.yml` and `purchasing_settlement_overdue_test.yml` did not, because their
+inputs lay an hour apart; they take them every 5 minutes now.
+
+**The cost check verifies the grid as well.** It reads the same files, so it also fails when an
+`evaluation_interval` does not divide an `eval_time` or the `for:` or `keep_firing_for:` of a tested
+alert. The tests of `P4kScmdbSetMismatch` and `StoragePlaceUnconfirmed` evaluated every hour against
+a `for:` of 10 minutes. They evaluate every 5 minutes around the threshold of 7 days, where a `for:`
+of 5 or 15 minutes fails them.
+
+The total moves from 11.0 to 4.4 million rule evaluations. The old and the new tests were compared on
+1,065 generated broken variants of the touched rules, one spot broken in each; all 516 that failed
+the old tests fail the new ones. That holds for the variants that were run, not for every possible
+one. A review found others that only the old tests noticed, among them `ScWikiOrphanSweepStandingDown`
+with `== 3` for `>= 3` and a condition on `minute()` in the certificate alerts, which no rule uses.
+Both tests stay at one hour. The orphan-sweep test still notices a higher threshold and a missing
+alert there.

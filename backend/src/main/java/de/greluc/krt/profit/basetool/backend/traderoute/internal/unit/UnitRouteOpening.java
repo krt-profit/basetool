@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.unit;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.UUID;
@@ -48,6 +49,6 @@ public class UnitRouteOpening {
   public UnitRouteOpened open(@NotNull JobOwner reader, @NotNull UUID routeId) {
     UnitRouteService.Read read = routes.read(reader.memberId(), routeId);
     return new UnitRouteOpened(
-        read.summary(), reopening.reopen(read.stored(), reader, _ -> {}).job());
+        read.summary(), reopening.reopen(read.stored(), reader, RouteEcho.FULL).job());
   }
 }

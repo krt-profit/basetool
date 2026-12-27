@@ -65,7 +65,7 @@ record P4kStarmapAbsence(
     Set<UUID> unlisted = new HashSet<>(tree.objects().keySet());
     unlisted.removeAll(
         catalogue.starmapObjects().stream().map(P4kRecord::parsedGuid).collect(Collectors.toSet()));
-    return new P4kStarmapAbsence(sweep.isJudged(), sweep.marks(), unlisted);
+    return new P4kStarmapAbsence(sweep.verdict().isJudged(), sweep.verdict().sweeps(), unlisted);
   }
 
   /**

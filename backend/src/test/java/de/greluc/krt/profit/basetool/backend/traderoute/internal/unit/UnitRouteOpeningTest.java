@@ -36,10 +36,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.SourceRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import java.math.BigDecimal;
@@ -47,10 +48,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Opening a unit route reads one state of it and writes nothing (REQ-TRADE-096). */
 class UnitRouteOpeningTest {
@@ -72,10 +73,11 @@ class UnitRouteOpeningTest {
   void setUp() {
     unit.setId(UUID.randomUUID());
     when(access.canRead(unit.getId())).thenReturn(true);
+    when(access.canRead(any(UnitRoute.class))).thenCallRealMethod();
     when(access.rightsOf(READER.memberId())).thenReturn(mock(UnitRouteAccess.Rights.class));
     when(routes.findLine(ROUTE)).thenAnswer(_ -> Optional.of(line()));
     when(routes.findById(ROUTE)).thenAnswer(_ -> Optional.of(stored()));
-    when(reopening.reopen(any(), eq(READER), anyRefresh()))
+    when(reopening.reopen(any(), eq(READER), eq(RouteEcho.FULL)))
         .thenReturn(new ReopenedRoute(mock(RouteJob.class), ReopenedRoute.State.COMPUTABLE));
     opening =
         new UnitRouteOpening(
@@ -84,9 +86,10 @@ class UnitRouteOpeningTest {
                 access,
                 mock(OrgUnitRepository.class),
                 mock(SavedRouteService.class),
-                mock(JobRoutes.class),
+                mock(SourceRoutes.class),
                 mock(AuditRecorder.class),
                 mock(TradeRouteLiveSync.class),
+                mock(TransactionTemplate.class),
                 Clock.systemUTC()),
             reopening);
   }
@@ -107,26 +110,18 @@ class UnitRouteOpeningTest {
 
   @Test
   void theRecomputedRouteIsStoredNowhere() {
-    when(reopening.reopen(any(), eq(READER), anyRefresh()))
-        .thenAnswer(call -> {
-          call.<Consumer<RouteContent>>getArgument(2).accept(CONTENT);
-          return new ReopenedRoute(mock(RouteJob.class), ReopenedRoute.State.COMPUTABLE);
-        });
-
     opening.open(READER, ROUTE);
 
+    verify(reopening).reopen(any(), eq(READER), eq(RouteEcho.FULL));
+    verifyNoMoreInteractions(reopening);
     verify(routes).findLine(ROUTE);
     verify(routes).findById(ROUTE);
     verifyNoMoreInteractions(routes);
   }
 
-  private static Consumer<RouteContent> anyRefresh() {
-    return any();
-  }
-
   private StoredRoute recomputed() {
     ArgumentCaptor<StoredRoute> asked = ArgumentCaptor.captor();
-    verify(reopening).reopen(asked.capture(), eq(READER), anyRefresh());
+    verify(reopening).reopen(asked.capture(), eq(READER), eq(RouteEcho.FULL));
     return asked.getValue();
   }
 

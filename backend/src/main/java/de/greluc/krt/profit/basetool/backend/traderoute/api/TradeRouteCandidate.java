@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param pricesExpired whether every price of the terminal is too old for a route (REQ-TRADE-004)
  */
 public record TradeRouteCandidate(
-    @NotNull TradeRouteStop stop,
+    @With @NotNull TradeRouteStop stop,
     @With @Nullable Integer rank,
     @NotNull TradeRouteFigures figures,
     boolean overTimeLimit,

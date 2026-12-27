@@ -20,18 +20,26 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static org.awaitility.Awaitility.await;
+import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.chooseForMission;
+import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.named;
+import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.save;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
-import java.nio.file.Path;
-import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -55,22 +63,56 @@ class TradeRoutesE2eTest {
   private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
 
-  private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009250";
-  private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
-  private static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
-  private static final String HAULER = "0e2e0000-0000-4000-8000-000000009250";
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
+  private static final int TABLET_WIDTH = 810;
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
-  private static final Duration SWITCH_POLL = Duration.ofSeconds(2);
-  private static final Duration SWITCH_WAIT = Duration.ofSeconds(60);
+
+  /** What answers with the job of a search: its start and every read by its UUID. */
+  private static final Pattern JOB =
+      Pattern.compile("/api/proxy/trade-routes/jobs/(search|[0-9a-f-]{36})$");
+
+  /** The list of the member's saved routes, which also takes a new one. */
+  private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
+
+  /** The widest window in which a table stacks its cells. */
+  private static final int STACKED_UP_TO = 768;
+
+  /** Counts the different widths among the fields of the dialog with the stop times. */
+  private static final String STOP_TIME_FIELD_WIDTHS =
+      """
+      () => new Set([...document.querySelectorAll('#route-times-modal input[data-route-time]')]
+          .map(field => Math.round(field.getBoundingClientRect().width))).size
+      """;
+
+  /** Tells, while both show, whether the page's line stands clear below the maintenance banner. */
+  private static final String LINE_BESIDE_BANNER =
+      """
+      () => {
+        const banner = document.querySelector('#krt-maintenance-banner[data-state="back"]');
+        const line = document.querySelector('[data-testid="route-page-notice"]');
+        if (!banner || line.hidden) return null;
+        const { bottom } = banner.getBoundingClientRect();
+        const { top } = line.getBoundingClientRect();
+        return top >= bottom ? 'clear' : `covered: starts at ${top}, banner ends at ${bottom}`;
+      }
+      """;
+
+  private static final int MOST_STOPS = 10;
+
+  /** The position of the stop the index jumps to, far from both ends of the route. */
+  private static final int JUMP = 5;
+
+  /** Below how many pixels under the bar a tile counts as brought to it. */
+  private static final int NEAR = 48;
 
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
-  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, 1024, 1600};
+  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, TABLET_WIDTH, 1024, 1600};
 
   private static Playwright playwright;
   private static Browser browser;
+  private static RoutePlannerSteps planner;
 
   /** Launches the browser, seeds two terminals with a price each and switches the tool on. */
   @BeforeAll
@@ -78,24 +120,8 @@ class TradeRoutesE2eTest {
     Assumptions.assumeTrue(STACK.managesStack(), "the terminals are seeded over JDBC");
     playwright = Playwright.create();
     browser = E2eSupport.launchBrowser(playwright, true);
-    BackendSeeder seeder = new BackendSeeder();
-    seeder.ensureIridiumMembership(USERNAME, PASSWORD);
-    seeder.seedSql("/trade-routes-e2e-seed.sql");
-    seeder.showSeededMapObject(USERNAME, PASSWORD, MINE);
-    seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
-    awaitTheTool();
-  }
-
-  /** Waits until the pages know the switch, whose last answer they keep for half a minute. */
-  private static void awaitTheTool() {
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
-      Page page = context.newPage();
-      await("the route tool opens")
-          .pollInSameThread()
-          .pollInterval(SWITCH_POLL)
-          .atMost(SWITCH_WAIT)
-          .until(() -> E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes").ok());
-    }
+    planner = new RoutePlannerSteps(browser, STACK.baseUrl(), USERNAME, PASSWORD);
+    planner.prepare();
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -113,17 +139,19 @@ class TradeRoutesE2eTest {
   @Test
   void aMemberSearchesSavesAndSharesARoute() {
     String name = "E2E Route " + UUID.randomUUID();
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page list = context.newPage();
       Page page = context.newPage();
       try {
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes");
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-        search(page);
+        planner.findRoute(page);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         page.locator("[data-testid='route-times']").click();
         assertThat(page.locator("#route-times-modal")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        page.setViewportSize(STACKED_UP_TO, WINDOW_HEIGHT);
+        assertEquals(1, ((Number) page.evaluate(STOP_TIME_FIELD_WIDTHS)).intValue());
+        page.setViewportSize(WINDOW_WIDTHS[WINDOW_WIDTHS.length - 1], WINDOW_HEIGHT);
         page.keyboard().press("Escape");
 
         save(page, name);
@@ -160,11 +188,11 @@ class TradeRoutesE2eTest {
   @Test
   void aPhoneShowsTheRouteWithoutSidewaysScrollingAndKeepsItOverAReload() {
     try (BrowserContext context =
-        signedIn(new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+        planner.signedIn(
+            new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
       Page page = context.newPage();
       try {
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-        search(page);
+        planner.findRoute(page);
         assertThat(page.locator("[data-testid='route-expand']")).isVisible();
         PageLayout.assertTidy(page);
 
@@ -182,13 +210,71 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /** Draws a route of the most stops a search allows on a phone and jumps to one of them. */
+  @Test
+  void aRouteOfTenStopsFitsAPhoneAndItsIndexJumpsToAStop() {
+    try (BrowserContext context =
+        planner.signedIn(
+            new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = context.newPage();
+      try {
+        planner.findRoute(page);
+        Locator index = page.locator(".route-index");
+        assertThat(index).hasCount(0);
+
+        page.route(JOB, TradeRoutesE2eTest::answerWithLongRoutes);
+        page.locator("[data-testid='route-expand']").click();
+        page.locator("#route-search").click();
+        Locator tiles = page.locator("[data-route-stop-tile]");
+        assertThat(tiles).hasCount(MOST_STOPS);
+        assertThat(index).isVisible();
+        PageLayout.assertTidy(page);
+
+        Locator chip = index.locator("[data-route-jump='" + JUMP + "']");
+        chip.click();
+        assertThat(chip).hasAttribute("aria-current", "true");
+        assertThat(index.locator("[aria-current]")).hasCount(1);
+        double gap = tiles.nth(JUMP).boundingBox().y - bottomOf(index);
+        assertTrue(gap >= 0 && gap < NEAR, () -> "the tile starts " + gap + " px below the bar");
+
+        page.setViewportSize(TABLET_WIDTH, PHONE_HEIGHT);
+        assertThat(tiles).hasCount(MOST_STOPS);
+        assertThat(index).isHidden();
+        PageLayout.assertTidy(page);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-ten-stops");
+        throw failure;
+      }
+    }
+  }
+
+  /** Answers with the real state of a job, the stops and legs of its routes repeated. */
+  private static void answerWithLongRoutes(Route route) {
+    APIResponse real = route.fetch();
+    JsonObject job = JsonParser.parseString(real.text()).getAsJsonObject();
+    JsonElement result = job.get("result");
+    if (result != null && result.isJsonObject()) {
+      for (JsonElement found : result.getAsJsonObject().getAsJsonArray("routes")) {
+        repeat(found.getAsJsonObject().getAsJsonArray("stops"), MOST_STOPS);
+        repeat(found.getAsJsonObject().getAsJsonArray("legs"), MOST_STOPS - 1);
+      }
+    }
+    route.fulfill(new Route.FulfillOptions().setResponse(real).setBody(job.toString()));
+  }
+
+  private static void repeat(JsonArray entries, int count) {
+    int own = entries.size();
+    while (entries.size() < count) {
+      entries.add(entries.get(entries.size() % own).deepCopy());
+    }
+  }
+
   /** Puts the request beside the result from 1,025 px and above it below that (REQ-TRADE-072). */
   @Test
   void theRequestStandsBesideTheResultOnAWideWindowOnly() {
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
-      E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-      search(page);
+      planner.findRoute(page);
       page.setViewportSize(WIDE_FROM, WINDOW_HEIGHT);
       assertThat(page.locator("[data-testid='route-expand']")).isHidden();
       assertTrue(resultTop(page) < requestBottom(page));
@@ -201,8 +287,12 @@ class TradeRoutesE2eTest {
   }
 
   private static double requestBottom(Page page) {
-    BoundingBox request = page.locator("#route-request").boundingBox();
-    return request.y + request.height;
+    return bottomOf(page.locator("#route-request"));
+  }
+
+  private static double bottomOf(Locator element) {
+    BoundingBox box = element.boundingBox();
+    return box.y + box.height;
   }
 
   private static double resultTop(Page page) {
@@ -213,11 +303,10 @@ class TradeRoutesE2eTest {
   @Test
   void aRouteWhoseJobExpiredIsPlannedAnewBeforeItIsSaved() {
     String name = "E2E Expired " + UUID.randomUUID();
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       try {
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-        search(page);
+        planner.findRoute(page);
         page.evaluate(
             """
             () => {
@@ -243,15 +332,54 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /**
+   * Loses the answer to a save whose dialog is closed by then, at the end of a phone's page: the
+   * line of the page tells of it, and once the tool answers again neither the header nor the
+   * maintenance banner covers it (REQ-TRADE-111).
+   */
+  @Test
+  void aLostAnswerShowsOnThePageClearOfTheBanner() {
+    try (BrowserContext context =
+        planner.signedIn(
+            new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = context.newPage();
+      try {
+        planner.findRoute(page);
+        AtomicReference<Route> saving = new AtomicReference<>();
+        page.route(
+            SAVED,
+            route -> {
+              if ("POST".equals(route.request().method())) {
+                saving.set(route);
+              } else {
+                route.resume();
+              }
+            });
+        page.locator("[data-route-action='save']").click();
+        page.locator("#route-save-name").fill("E2E Lost " + UUID.randomUUID());
+        page.locator("[data-testid='route-save-modal-submit']").click();
+        page.waitForCondition(() -> saving.get() != null);
+        page.keyboard().press("Escape");
+        assertThat(page.locator("#route-save-modal")).isHidden();
+        page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)");
+        saving.get().abort();
+
+        assertEquals("clear", page.waitForFunction(LINE_BESIDE_BANNER).jsonValue());
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-lost-answer");
+        throw failure;
+      }
+    }
+  }
+
   /** Opens a saved route again after a search of the same tab took its place (REQ-TRADE-108). */
   @Test
   void aSavedRouteOpensAgainAfterAnotherSearch() {
     String name = "E2E Reopened " + UUID.randomUUID();
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       try {
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-        search(page);
+        planner.findRoute(page);
         save(page, name);
         Locator source = page.locator("#route-source");
 
@@ -276,29 +404,19 @@ class TradeRoutesE2eTest {
   @Test
   void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
     String name = "E2E Mission " + UUID.randomUUID();
-    BackendSeeder seeder = new BackendSeeder();
-    String operation = seeder.createOperation(USERNAME, PASSWORD, name);
-    String mission = seeder.createMissionInOperation(USERNAME, PASSWORD, name, false, operation);
-    seeder.postBody(
-        USERNAME,
-        PASSWORD,
-        "/api/v1/missions/" + mission + "/units",
-        "{\"name\":\"Bravo Frachtsicherung\",\"shipTypeId\":\"" + HAULER + "\"}");
-    String tab = STACK.baseUrl() + "/missions/" + mission + "?tab=routes";
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    String operation = new BackendSeeder().createOperation(USERNAME, PASSWORD, name);
+    String tab = planner.createMission(name, operation);
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page watching = context.newPage();
       Page page = context.newPage();
       try {
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-        search(page);
+        planner.findRoute(page);
         save(page, name);
 
         E2eSupport.navigate(watching, tab);
         assertThat(watching.locator("#mission-routes-empty")).isVisible();
         E2eSupport.navigate(page, tab);
-        page.locator("#mission-routes-add").click();
-        Locator saved = page.locator("#mission-route-add-route");
-        saved.selectOption(saved.locator("option").filter(named(name)).getAttribute("value"));
+        chooseForMission(page, name);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         page.locator("[data-testid='mission-route-add-submit']").click();
 
@@ -325,13 +443,12 @@ class TradeRoutesE2eTest {
   @Test
   void aRouteJoinsTheListOfAUnitAndOpensOnItsPage() {
     String name = "E2E Unit " + UUID.randomUUID();
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page list = context.newPage();
       Page page = context.newPage();
       try {
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes?tab=unit");
-        E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
-        search(page);
+        planner.findRoute(page);
         page.locator("[data-route-action='unit']").click();
         page.locator("#route-unit-name").fill(name);
         page.locator("[data-testid='route-unit-modal-submit']").click();
@@ -355,7 +472,7 @@ class TradeRoutesE2eTest {
   /** Reports a danger and a commodity from the fold, and finds both among the own reports. */
   @Test
   void aReportAboutAPlaceShowsAmongTheOwnOnes() {
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings");
@@ -397,36 +514,11 @@ class TradeRoutesE2eTest {
   /** Follows a link with an unknown code to the note that names it as unknown. */
   @Test
   void anUnknownCodeIsNamedAsUnknown() {
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/code/0000000000");
       assertThat(page.locator("#route-unknown")).isVisible();
     }
-  }
-
-  /**
-   * Searches the seeded system for the most profit with the seeded ship.
-   *
-   * @param page the planner
-   */
-  private static void search(Page page) {
-    E2eSupport.selectComboboxByValue(
-        page.locator(".krt-combobox:has(#route-add-type) .krt-combobox__input"), SHIP_TYPE);
-    page.locator("[data-route-set='objective'][data-value='MAX_PROFIT']").click();
-    page.locator("[data-route-group='places'] > summary").click();
-    page.locator("[data-route-toggle='places.starSystemIds'][data-value='" + SYSTEM + "']").click();
-    page.locator("#route-search").click();
-    assertThat(page.locator("[data-testid='route-status']"))
-        .hasClass(Pattern.compile("alert-success"));
-    assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
-    assertThat(page.locator("[data-figure='profit']")).containsText(Pattern.compile("1[.,]500"));
-  }
-
-  private static void save(Page page, String name) {
-    page.locator("[data-route-action='save']").click();
-    page.locator("#route-save-name").fill(name);
-    page.locator("[data-testid='route-save-modal-submit']").click();
-    assertThat(page.locator("#route-save-modal")).isHidden();
   }
 
   private static void openSaved(Page page, String name) {
@@ -436,15 +528,5 @@ class TradeRoutesE2eTest {
         .locator("a")
         .first()
         .click();
-  }
-
-  private static BrowserContext signedIn(Browser.NewContextOptions options) {
-    Path storageState =
-        E2eSupport.authenticatedStorageState(browser, STACK.baseUrl(), USERNAME, PASSWORD);
-    return browser.newContext(options.setIgnoreHTTPSErrors(true).setStorageStatePath(storageState));
-  }
-
-  private static Locator.FilterOptions named(String name) {
-    return new Locator.FilterOptions().setHasText(name);
   }
 }

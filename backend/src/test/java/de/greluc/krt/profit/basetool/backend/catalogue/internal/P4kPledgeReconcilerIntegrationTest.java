@@ -719,7 +719,7 @@ class P4kPledgeReconcilerIntegrationTest {
                     entry(null, named.getName(), null, "in-flight-test"),
                     entry(slug("Nowhere"), TAG + " Nowhere", null, IN_CONCEPT))),
             true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
 
     assertThat(pledgeReconciler.reconcile(catalogue, preview)).isFalse();
 
@@ -744,13 +744,122 @@ class P4kPledgeReconcilerIntegrationTest {
   }
 
   @Test
+  void aPreviewOfARunThatGivesARowItsGuid_reportsWhatItsApplyReports() {
+    UUID guid = UUID.randomUUID();
+    ShipType stamped = row("Stamped");
+    ShipType former = row("Former");
+    ShipTypeRsiIdentity moved = identity(former);
+    P4kShipDto record = ship(guid, "player");
+    P4kCatalogue catalogue =
+        catalogue(
+            List.of(record),
+            List.of(binding(moved.getRsiId(), guid, false)),
+            dataset(List.of(entry(slug("Stamped"), null, null, IN_CONCEPT))),
+            true);
+    P4kImportContext preview = preview(catalogue);
+    preview.stamp(P4kKind.SHIP, record, stamped, guid);
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    P4kImportContext applied = applyOfAStoredRun(catalogue);
+    applied.stamp(P4kKind.SHIP, record, stamped, guid);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(applied.getReport().reviews())
+        .extracting(ReviewFinding::reason)
+        .containsExactly(P4kReviewReason.PLEDGE_PLAYABLE_SHIP);
+    assertThat(preview.getReport().reviews()).isEqualTo(applied.getReport().reviews());
+    assertThat(reported(preview)).isEqualTo(reported(applied)).isNotEmpty();
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+  }
+
+  @Test
+  void aPreviewOfARunThatCreatesTheShip_reportsWhatItsApplyReports() {
+    UUID guid = UUID.randomUUID();
+    P4kShipDto record = ship(guid, "special");
+    int rsiId = nextRsiId();
+    P4kShipStorePledge entry =
+        new P4kShipStorePledge(rsiId, "slug-" + rsiId, "Store " + rsiId, null, IN_CONCEPT);
+    P4kCatalogue catalogue =
+        catalogue(
+            List.of(record), List.of(binding(rsiId, guid, false)), dataset(List.of(entry)), true);
+    P4kImportContext preview = preview(catalogue);
+    preview.stamp(P4kKind.SHIP, record, newShip("Created"), guid);
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " Created")).isEmpty();
+    P4kImportContext applied = applyOfAStoredRun(catalogue);
+    ShipType created = newShip("Created");
+    applied.stamp(P4kKind.SHIP, record, created, guid);
+    shipTypeRepository.saveAndFlush(created);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(mark(created)).isEqualTo(new Mark(true, "IN_CONCEPT"));
+    assertThat(reported(preview)).isEqualTo(reported(applied)).hasSize(3);
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+    assertThat(sweep(preview)).isEqualTo(sweep(applied));
+  }
+
+  @Test
+  void aPreviewOfARunThatCreatesTheManufacturer_reportsWhatItsApplyReports() {
+    String code = "R" + HEX.substring(0, 6).toUpperCase(Locale.ROOT);
+    P4kCatalogue catalogue =
+        catalogue(List.of(entry(slug("First"), TAG + " First", code, IN_CONCEPT)), true);
+    P4kImportContext preview = preview(catalogue);
+    Manufacturer unsaved = new Manufacturer();
+    unsaved.setName(TAG + " Newcomers");
+    unsaved.setAbbreviation(code);
+    preview.stamp(P4kKind.MANUFACTURER, ship(UUID.randomUUID(), "ai"), unsaved, UUID.randomUUID());
+    preview.manufacturerRows().add(unsaved);
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    manufacturer(TAG + " Newcomers", code);
+    P4kImportContext applied = apply(catalogue, true);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " First")).isPresent();
+    assertThat(reported(preview)).isEqualTo(reported(applied));
+    assertThat(preview.getReport().reviews()).isEmpty();
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+  }
+
+  @Test
+  void aPreviewOfARunThatRenamesOrRetiresARow_reportsWhatItsApplyReports() {
+    ShipType renamed = row("Before");
+    ShipType retired = row("Retired");
+    String after = TAG + " After";
+    P4kCatalogue catalogue =
+        catalogue(
+            List.of(
+                entry(null, after, null, IN_CONCEPT),
+                entry(slug("Retired"), null, null, IN_CONCEPT)),
+            true);
+    P4kImportContext preview = preview(catalogue);
+    preview.writeKey(P4kKind.SHIP, renamed, P4kRowKey.NAME, after);
+    preview.retire(P4kKind.SHIP, retired.getId());
+
+    pledgeReconciler.reconcile(catalogue, preview);
+
+    P4kImportContext applied = apply(catalogue, true);
+    renamed.setName(after);
+    applied.retire(P4kKind.SHIP, retired.getId());
+    retired.setP4kHiddenAt(NOW);
+    pledgeReconciler.reconcile(catalogue, applied);
+    assertThat(applied.getReport().reviews())
+        .extracting(ReviewFinding::reason)
+        .containsExactly(P4kReviewReason.PLEDGE_RETIRED_ROW);
+    assertThat(preview.getReport().reviews()).isEqualTo(applied.getReport().reviews());
+    assertThat(reported(preview)).isEqualTo(reported(applied)).isNotEmpty();
+    assertThat(counts(preview)).isEqualTo(counts(applied));
+  }
+
+  @Test
   void aPreviewOfACreation_reportsWhatItsApplyReports_andCreatesNothing() {
     String code = "Q" + HEX.substring(0, 6).toUpperCase(Locale.ROOT);
     manufacturer(TAG + " Yards", code);
     String name = TAG + " Previewed";
     P4kCatalogue catalogue =
         catalogue(List.of(entry(slug("Previewed"), name, code, IN_CONCEPT)), true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
 
     pledgeReconciler.reconcile(catalogue, preview);
 
@@ -840,6 +949,20 @@ class P4kPledgeReconcilerIntegrationTest {
     return shipTypeRepository.saveAndFlush(row);
   }
 
+  /**
+   * Builds a ship type named after this class as a run creates it.
+   *
+   * @param name the name after the tag
+   * @return the unsaved row
+   */
+  @NotNull
+  private static ShipType newShip(@NotNull String name) {
+    ShipType row = new ShipType();
+    row.setName(TAG + " " + name);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    return row;
+  }
+
   @NotNull
   private List<ShipType> guidRows(int count) {
     List<ShipType> rows = new ArrayList<>();
@@ -904,7 +1027,7 @@ class P4kPledgeReconcilerIntegrationTest {
   @NotNull
   private static P4kShipStoreSlug binding(int rsiId, @NotNull UUID guid, boolean retired) {
     return new P4kShipStoreSlug(
-        rsiId, "slug-" + rsiId, "Store " + rsiId, "CLASS_" + rsiId, guid.toString(), retired);
+        rsiId, "slug-" + rsiId, "Store " + rsiId, guid.toString(), retired, Map.of());
   }
 
   @NotNull
@@ -973,14 +1096,62 @@ class P4kPledgeReconcilerIntegrationTest {
   }
 
   @NotNull
-  private static P4kImportContext apply(
-      @NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
-    return P4kImportContext.forApply(
-        catalogue,
-        NOW,
-        UUID.randomUUID(),
-        new P4kApplyChoices(createItemsAndShips, false, false),
-        Set.of());
+  private P4kImportContext apply(@NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
+    return apply(catalogue, UUID.randomUUID(), createItemsAndShips);
+  }
+
+  /**
+   * Starts an apply that creates and whose run is stored, as a stamped row refers to it.
+   *
+   * @param catalogue the catalogue
+   * @return the run's context
+   */
+  @NotNull
+  private P4kImportContext applyOfAStoredRun(@NotNull P4kCatalogue catalogue) {
+    UUID runId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO p4k_import_run (id, channel, build_branch, build_version, change_number,"
+            + " build_id, created_by, applied_at) VALUES (?, 'LIVE', 'sc-alpha-4.4', '4.4.0', 1,"
+            + " 'pledge-test', ?, now())",
+        runId,
+        UUID.randomUUID());
+    return apply(catalogue, runId, true);
+  }
+
+  @NotNull
+  private P4kImportContext apply(
+      @NotNull P4kCatalogue catalogue, @NotNull UUID runId, boolean createItemsAndShips) {
+    return withManufacturers(
+        P4kImportContext.forApply(
+            catalogue,
+            NOW,
+            runId,
+            new P4kApplyChoices(createItemsAndShips, false, false),
+            Set.of()));
+  }
+
+  @NotNull
+  private P4kImportContext preview(@NotNull P4kCatalogue catalogue) {
+    return withManufacturers(P4kImportContext.forPreview(catalogue, NOW, Set.of()));
+  }
+
+  /**
+   * Gives a run the stored manufacturers, which the manufacturer reconciler loads before the
+   * pledges.
+   *
+   * @param context the run
+   * @return the run
+   */
+  @NotNull
+  private P4kImportContext withManufacturers(@NotNull P4kImportContext context) {
+    context.indexManufacturerRows(
+        new P4kRowIndex<>(
+            manufacturerRepository.findAll(),
+            context.p4kUuids(P4kKind.MANUFACTURER),
+            Manufacturer::getScwikiUuid,
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.CLASS_NAME, Manufacturer::getAbbreviation),
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName)));
+    return context;
   }
 
   @NotNull

@@ -25,6 +25,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -84,7 +85,7 @@ record CargoChoice(
       @NotNull List<CargoPlan> plans) {
     List<TradePath> paths = TradePath.along(stops);
     return new CargoChoice(
-        stops.size(), holds, paths, wholeHolds(holds, paths.size()), plans, 0, List.of());
+        stops.size(), holds, paths, wholeHolds(holds, paths), plans, 0, List.of());
   }
 
   /**
@@ -93,36 +94,38 @@ record CargoChoice(
    * @param stops what each stop trades now, in flying order
    * @param holds the ships
    * @param plans the wanted cargo of each ship
+   * @param held the cargo that stays as it is; what the plans buy before it opens is not looked at
    * @return the choice; a trade the stops no longer offer is not part of it
    */
   @NotNull
   static CargoChoice within(
       @NotNull List<StopOffers> stops,
       @NotNull List<CargoHold> holds,
-      @NotNull List<CargoPlan> plans) {
+      @NotNull List<CargoPlan> plans,
+      @NotNull HeldCargo held) {
     List<TradePath> paths =
         plans.stream()
             .flatMap(plan -> plan.lots().stream())
+            .filter(lot -> lot.buyStop() >= held.openFrom())
             .flatMap(lot -> TradePath.like(lot, stops).stream())
             .distinct()
             .sorted(TradePath.FLYING_ORDER)
             .toList();
     List<List<Integer>> most =
-        plans.stream()
-            .map(plan ->
+        IntStream.range(0, holds.size())
+            .mapToObj(ship ->
                 paths.stream()
                     .map(path ->
-                        plan.lots().stream().filter(path::carries).mapToInt(CargoLot::scu).sum())
+                        Math.min(
+                            holds.get(ship).mostOf(path),
+                            plans.get(ship).lots().stream()
+                                .filter(path::carries)
+                                .mapToInt(CargoLot::scu)
+                                .sum()))
                     .toList())
             .toList();
     return new CargoChoice(
-        stops.size(),
-        holds,
-        paths,
-        most,
-        Collections.nCopies(holds.size(), CargoPlan.EMPTY),
-        0,
-        List.of());
+        stops.size(), holds, paths, most, held.ships(), held.openFrom(), List.of());
   }
 
   /**
@@ -160,7 +163,7 @@ record CargoChoice(
         stops.size(),
         holds,
         paths,
-        wholeHolds(holds, paths.size()),
+        wholeHolds(holds, paths),
         held.ships().stream()
             .map(plan ->
                 new CargoPlan(plan.lots().stream().filter(lot -> !held.isOpen(lot)).toList()))
@@ -179,8 +182,9 @@ record CargoChoice(
   }
 
   @NotNull
-  private static List<List<Integer>> wholeHolds(@NotNull List<CargoHold> holds, int paths) {
-    return holds.stream().map(hold -> Collections.nCopies(paths, hold.scu())).toList();
+  private static List<List<Integer>> wholeHolds(
+      @NotNull List<CargoHold> holds, @NotNull List<TradePath> paths) {
+    return holds.stream().map(hold -> paths.stream().map(hold::mostOf).toList()).toList();
   }
 
   /** Returns the first path that does not start with cargo aboard. */

@@ -35,8 +35,8 @@ import lombok.ToString;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * An item that draws power or coolant without a stated amount (REQ-P4K-119), written by the P4K
- * import only; any other item has no row.
+ * Whether an item with a resource component draws power or coolant without a stated amount
+ * (REQ-P4K-119), written by the P4K import only; any other item has no row.
  */
 @Entity
 @Table(name = "game_item_unstated_draw")

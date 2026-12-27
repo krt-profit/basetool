@@ -41,17 +41,17 @@ import org.jetbrains.annotations.Nullable;
  *     {@code Stealth} or another value; its null share per run is a monitoring gauge (REQ-OBS-022)
  * @param mass the mass in kilograms
  * @param manufacturerGuid the GUID of the manufacturer
- * @param playability {@code player}, {@code mission}, {@code special}, another value or {@code
- *     null}; read through {@link P4kClosedSet#parse} as a {@link P4kItemPlayability}
+ * @param playability {@code player}, {@code mission}, {@code special}, another value or none; read
+ *     through {@link P4kClosedSet#parse} as a {@link P4kItemPlayability}
  * @param stats the stat blocks the blueprint stat base values come from (REQ-P4K-030), or {@code
  *     null} for an item without one
  * @param defaultMounts the item's default mounts per vehicle (REQ-P4K-084), or {@code null} when
  *     the item's cell holds no value
  * @param fuelCapacityScu the capacity in SCU of a fuel tank's resource containers (REQ-P4K-100);
- *     the absent value when a container states no readable capacity, {@code null} when the
- *     catalogue lists no container of the item
- * @param tags the tags of the item's attachment (REQ-P4K-102), or {@code null} when the catalogue
- *     does not state both the carried and the required tags
+ *     unreadable when a container states no readable capacity, {@code null} when the catalogue
+ *     lists no container of the item
+ * @param tags the tags of the item's attachment (REQ-P4K-102), missing when the catalogue does not
+ *     state both the carried and the required tags
  * @param miningLaser the values of the item's mining laser component (REQ-P4K-105), or {@code null}
  *     when the catalogue lists no mining laser of the item
  * @param facts the item facts of its shield generator, quantum drive or suit armour (REQ-P4K-111),
@@ -74,11 +74,11 @@ public record P4kItemDto(
     @NotNull P4kSourced<String> itemClass,
     @NotNull P4kSourced<Double> mass,
     @NotNull P4kSourced<String> manufacturerGuid,
-    @Nullable String playability,
+    @NotNull P4kSourced<String> playability,
     @Nullable P4kItemStats stats,
     @Nullable P4kDefaultMounts defaultMounts,
     @Nullable P4kSourced<Double> fuelCapacityScu,
-    @Nullable P4kItemTags tags,
+    @NotNull P4kSourced<P4kItemTags> tags,
     @Nullable P4kMiningLaser miningLaser,
     @Nullable P4kItemFacts facts,
     @Nullable P4kItemPorts ports,

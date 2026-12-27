@@ -55,7 +55,7 @@
             </div>
             <script type="module" th:src="@{/js/notification/notifications.js}" th:attr="nonce=${cspNonce}"></script>
         </th:block>
-    </nav>
+    </nav><th:block th:with="slotsHtml=${@headerSlots.draw(#ctx)}" th:utext="${slotsHtml}"></th:block>
 </header>
 </body>
 </html>

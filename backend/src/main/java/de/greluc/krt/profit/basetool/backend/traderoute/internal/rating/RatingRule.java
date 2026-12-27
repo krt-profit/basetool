@@ -23,10 +23,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * How the reports of one scale count (REQ-TRADE-121, REQ-TRADE-125).
+ * How the reports of one scale count (REQ-TRADE-121).
  *
  * @param scale the scale
  * @param halfLifeHours after how many hours a report weighs half
- * @param minimumMembers how many members have to report before a threshold of a route applies
  */
-public record RatingRule(@NotNull RatingScale scale, long halfLifeHours, int minimumMembers) {}
+public record RatingRule(@NotNull RatingScale scale, long halfLifeHours) {}

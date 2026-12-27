@@ -25,7 +25,8 @@ assigns every main class to its module, first matching rule wins (REQ-MOD-001…
   call a higher module's service from `orgunit` directly.
 - **There is no `support` package** (split 2026-10-04, plan §7.3 P1-9). A domain-free helper
   goes into the `kernel` base package (`OptimisticLock`, `StringNormalization`, `LikePatterns`,
-  `RequestMemo`, `Roles`, `Permissions`, `ProblemResponseFactory`, `HandleAnonymisation`, …;
+  `RequestMemo`, `FirstAtCommit`, `Roles`, `Permissions`, `ProblemResponseFactory`,
+  `HandleAnonymisation`, …;
   the kernel has no sub-packages and depends on no module). The access core and the shared
   request settings go into `platform.api` / `platform.internal`. A helper of one domain goes into
   `<module>.internal`, or `<module>.api` when another module uses it. A helper that reads an entity

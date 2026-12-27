@@ -1,0 +1,74 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.api;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * Everything a write of a loadout can change, as it is stored (REQ-LXCH-008). It holds neither the
+ * private notes nor a share, and does not tell that there are any.
+ *
+ * @param id the loadout
+ * @param shipId its ship, a {@code ship.id}
+ * @param name its name, member free text
+ * @param erkulUrl its link, or {@code null}
+ * @param paintItemId its paint, or {@code null} for the factory one
+ * @param buildVersion the Build its slots were last saved against, or {@code null}
+ * @param counters its counters
+ * @param activeSince when it was marked active, or {@code null} while it is not
+ * @param entries the slots the member set, by path
+ * @param assignments the weapon assignments the member set, by path
+ */
+public record LoadoutState(
+    @NotNull UUID id,
+    @NotNull UUID shipId,
+    @NotNull String name,
+    @Nullable String erkulUrl,
+    @Nullable UUID paintItemId,
+    @Nullable String buildVersion,
+    @NotNull LoadoutCounters counters,
+    @Nullable Instant activeSince,
+    @NotNull @Unmodifiable List<SlotEntryDto> entries,
+    @NotNull @Unmodifiable List<SlotAssignmentDto> assignments) {
+
+  /**
+   * Copies the lists.
+   *
+   * @param id the loadout
+   * @param shipId its ship
+   * @param name its name
+   * @param erkulUrl its link
+   * @param paintItemId its paint
+   * @param buildVersion the Build it was saved against
+   * @param counters its counters
+   * @param activeSince when it was marked active
+   * @param entries the slots the member set
+   * @param assignments the weapon assignments
+   */
+  public LoadoutState {
+    entries = List.copyOf(entries);
+    assignments = List.copyOf(assignments);
+  }
+}

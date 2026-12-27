@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -34,19 +33,14 @@ class LoadoutSightTest {
   private static final UUID SHIP = UUID.randomUUID();
 
   @ParameterizedTest
-  @CsvSource({
-    "EVERY,true,true,true,true",
-    "MISSION,true,false,false,false",
-    "OWN,false,false,false,false"
-  })
+  @CsvSource({"EVERY,true,true,true", "MISSION,true,false,false", "OWN,false,false,false"})
   void anothersShipShowsAsFarAsTheReaderReaches(
-      LoadoutReach reach, boolean carried, boolean offRoster, boolean swapped, boolean gone) {
+      LoadoutReach reach, boolean flown, boolean swapped, boolean noneFlown) {
     LoadoutSight sight = new LoadoutSight(reach, Set.of(UUID.randomUUID()));
 
-    assertThat(sight.shows(SHIP, unit(SHIP, true))).isEqualTo(carried);
-    assertThat(sight.shows(SHIP, unit(SHIP, false))).isEqualTo(offRoster);
-    assertThat(sight.shows(SHIP, unit(UUID.randomUUID(), true))).isEqualTo(swapped);
-    assertThat(sight.shows(SHIP, null)).isEqualTo(gone);
+    assertThat(sight.shows(SHIP, SHIP)).isEqualTo(flown);
+    assertThat(sight.shows(SHIP, UUID.randomUUID())).isEqualTo(swapped);
+    assertThat(sight.shows(SHIP, null)).isEqualTo(noneFlown);
   }
 
   @ParameterizedTest
@@ -54,18 +48,16 @@ class LoadoutSightTest {
   void theirOwnShipShowsWhateverBecameOfTheUnit(LoadoutReach reach) {
     LoadoutSight sight = new LoadoutSight(reach, Set.of(SHIP));
 
-    assertThat(sight.shows(SHIP, unit(SHIP, false))).isTrue();
-    assertThat(sight.shows(SHIP, unit(UUID.randomUUID(), true))).isTrue();
+    assertThat(sight.shows(SHIP, UUID.randomUUID())).isTrue();
     assertThat(sight.shows(SHIP, null)).isTrue();
   }
 
-  @Test
-  void aShipTypeHasNothingToHide() {
-    assertThat(new LoadoutSight(LoadoutReach.OWN, Set.of()).shows(null, null)).isTrue();
-  }
+  @ParameterizedTest
+  @EnumSource
+  void aShipThatLeftTheHangarShowsOnlyToWhoSeesEveryLoadout(LoadoutReach reach) {
+    LoadoutSight sight = new LoadoutSight(reach, Set.of(SHIP));
 
-  private static RouteUnit unit(UUID hangarShip, boolean ownerOnRoster) {
-    return new RouteUnit(
-        UUID.randomUUID(), "Alpha", UUID.randomUUID(), hangarShip, null, ownerOnRoster, false);
+    assertThat(sight.shows(null, null)).isEqualTo(reach == LoadoutReach.EVERY);
+    assertThat(sight.shows(null, SHIP)).isEqualTo(reach == LoadoutReach.EVERY);
   }
 }

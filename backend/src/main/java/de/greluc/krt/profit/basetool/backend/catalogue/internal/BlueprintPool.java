@@ -122,4 +122,17 @@ public class BlueprintPool extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  @Override
+  public void withdrawP4kOrigins() {
+    P4kKeyedRow.super.withdrawP4kOrigins();
+    slots =
+        P4kEntryOrigins.withdrawn(
+            slots, BlueprintPoolSlot::p4kValueOrigin, BlueprintPoolSlot::withP4kValueOrigin);
+    rewardSources =
+        P4kEntryOrigins.withdrawn(
+            rewardSources,
+            BlueprintPoolRewardSource::p4kValueOrigin,
+            BlueprintPoolRewardSource::withP4kValueOrigin);
+  }
 }

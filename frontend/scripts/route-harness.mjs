@@ -20,7 +20,7 @@
 /** Loads modules of the route pages into the node tests and builds the data they work on. */
 
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { bundleModule } from './flatten-module.mjs';
 
 /** Texts that name their key and show every value they are filled with. */
 export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
@@ -30,11 +30,16 @@ export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|
  *
  * @param {string[]} modules the modules below `static/js/traderoute`, without their ending
  * @param {string[]} names the names to hand out
+ * @param {Record<string, string>} [stubs] what stands in for a module, by its asset path
  * @returns {Record<string, any>} the exports by name
  */
-export function load(modules, names) {
+export function load(modules, names, stubs = {}) {
     globalThis.MutationObserver = class {
         observe() {}
+
+        takeRecords() {
+            return [];
+        }
     };
     globalThis.window = {
         krtRouteI18n: TEXTS,
@@ -47,8 +52,13 @@ export function load(modules, names) {
         querySelectorAll: () => [],
         getElementById: () => null,
     };
-    const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
-    return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
+    const source = bundleModule(
+        modules.map((name) => `traderoute/${name}.js`),
+        stubs,
+    );
+    return vm.runInThisContext(
+        `(({ ${names.join(', ')} }) => ({ ${names.join(', ')} }))(${source})`,
+    );
 }
 
 /** Ratings of a route's stops that show nothing. */
@@ -60,6 +70,7 @@ export const LIMITS = {
     searchStops: 6,
     shortSearchStops: 5,
     routeStops: 10,
+    timeLimitMinutes: 100_000,
     savedRoutes: 50,
     historySteps: 50,
     deadlineSeconds: 60,

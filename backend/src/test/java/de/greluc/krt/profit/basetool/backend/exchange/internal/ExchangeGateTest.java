@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -36,6 +37,8 @@ import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -73,6 +76,8 @@ class ExchangeGateTest {
       mock(ExchangeClientRevocationRepository.class);
   private final ExchangeRevocationMirror revocationMirror = mock(ExchangeRevocationMirror.class);
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+  private final AtomicBoolean toolSwitch = new AtomicBoolean(true);
+  private final UserRepository users = mock(UserRepository.class);
   private final ExchangeGate gate = gateAt(TRANSITION_END.minusSeconds(1));
 
   private ExchangeClient client;
@@ -91,6 +96,7 @@ class ExchangeGateTest {
         .thenReturn(Optional.of(settings));
     when(clientRepository.findWithCapabilitiesByClientId("versekit"))
         .thenReturn(Optional.of(client));
+    when(users.hasAnyRoleCode(MEMBER, Set.of("KRT_MEMBER", "ADMIN"))).thenReturn(true);
   }
 
   @Test
@@ -290,6 +296,79 @@ class ExchangeGateTest {
   }
 
   @Test
+  void refusesTheTradeRouteFamilyWhileTheRouteToolIsOffAsTheGatewayDoes() {
+    toolSwitch.set(false);
+    onPath("/api/v1/exchange/trade-routes/catalog");
+    assertRefused(
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
+        HttpStatus.NOT_FOUND,
+        "TRADE_ROUTES_DISABLED");
+    onRequest("POST", "/api/v1/exchange/trade%2Droutes/jobs/search");
+    assertRefused(
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
+        HttpStatus.NOT_FOUND,
+        "TRADE_ROUTES_DISABLED");
+
+    assertThat(refused(ExchangeGate.REASON_TRADE_ROUTE_SWITCH_OFF)).isEqualTo(2);
+  }
+
+  @Test
+  void theGlobalSwitchAndTheScopeComeBeforeTheRouteToolsSwitch() {
+    toolSwitch.set(false);
+    onPath("/api/v1/exchange/trade-routes/catalog");
+    assertRefused(
+        () -> gate.allows("exchange.traderoutes.plan", acting("versekit", CONNECT)),
+        HttpStatus.FORBIDDEN,
+        "SCOPE_MISSING");
+    settings.setEnabled(false);
+    assertRefused(
+        () -> gate.allows(CONNECT, acting("versekit", CONNECT)),
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "EXCHANGE_DISABLED");
+
+    assertThat(refused(ExchangeGate.REASON_TRADE_ROUTE_SWITCH_OFF)).isZero();
+  }
+
+  @Test
+  void refusesATradeRouteRequestOfAMemberWithoutTheRouteToolsGate() {
+    when(users.hasAnyRoleCode(MEMBER, Set.of("KRT_MEMBER", "ADMIN"))).thenReturn(false);
+    onPath("/api/v1/exchange/trade-routes/settings");
+    assertThat(gate.allows(CONNECT, acting("versekit", CONNECT))).isFalse();
+    onPath("/api/v1/exchange/me/stock");
+    assertThat(gate.allows(CONNECT, acting("versekit", CONNECT))).isTrue();
+
+    assertThat(refused(ExchangeGate.REASON_TRADE_ROUTE_NOT_PERMITTED)).isEqualTo(1);
+    assertThat(refused(ExchangeGate.REASON_NOT_RELAYED)).isZero();
+  }
+
+  @Test
+  void theRouteToolsSwitchLeavesEveryOtherRouteAlone() {
+    onPath("/api/v1/exchange/trade-routes/catalog");
+    assertThat(gate.allows(CONNECT, acting("versekit", CONNECT))).isTrue();
+    toolSwitch.set(false);
+    onPath("/api/v1/exchange/trade-routes-archive");
+    assertThat(gate.allows(CONNECT, acting("versekit", CONNECT))).isTrue();
+  }
+
+  @Test
+  void aFurtherCapabilityMustBeRelayedAndGranted() {
+    gate.requireFurther(ExchangeCapability.STOCK_READ, acting("versekit", "exchange.stock.read"));
+
+    assertRefused(
+        () -> gate.requireFurther(ExchangeCapability.STOCK_READ, acting("versekit", CONNECT)),
+        HttpStatus.FORBIDDEN,
+        "SCOPE_MISSING");
+    assertRefused(
+        () ->
+            gate.requireFurther(
+                ExchangeCapability.HANGAR_READ, acting("versekit", "exchange.hangar.read")),
+        HttpStatus.FORBIDDEN,
+        "SCOPE_MISSING");
+    assertThat(refused(ExchangeGate.REASON_FURTHER_SCOPE_MISSING)).isEqualTo(2);
+    assertThat(refused(ExchangeGate.REASON_SCOPE_MISSING)).isZero();
+  }
+
+  @Test
   void refusesAnUnknownOrSuspendedClientAsTheGatewayDoes() {
     when(clientRepository.findWithCapabilitiesByClientId("stranger")).thenReturn(Optional.empty());
     assertRefused(
@@ -486,7 +565,8 @@ class ExchangeGateTest {
         new ExchangeJobOrderMetrics(meterRegistry),
         new ExchangeScopeTransition(
             new ExchangeScopeTransitionProperties(TRANSITION_END),
-            Clock.fixed(now, ZoneOffset.UTC)));
+            Clock.fixed(now, ZoneOffset.UTC)),
+        new TradeRouteExchangeAccess(toolSwitch::get, users));
   }
 
   /**

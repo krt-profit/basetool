@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
@@ -32,6 +34,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -76,6 +79,10 @@ public class ExchangeUndoService {
   private static final String RESTORED = "restored";
   private static final String SKIPPED = "skipped";
 
+  /** The resources whose undo writes ships or loaners of the member. */
+  private static final Set<ExchangeResource> HANGAR =
+      Collections.unmodifiableSet(EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER));
+
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeClientRepository clientRepository;
   private final ExchangeBlueprintJournal blueprintJournal;
@@ -83,6 +90,8 @@ public class ExchangeUndoService {
   private final ExchangeStockRestoration stockRestoration;
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
   private final ExchangeLoanerJournal loanerJournal;
+  private final ShipCommands shipCommands;
+  private final ShipRepository shipRepository;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -201,6 +210,10 @@ public class ExchangeUndoService {
           .add(entry);
     }
     var stock = stockRestoration.prepare(member, groups.values(), pools);
+    if (groups.values().stream()
+        .anyMatch(group -> HANGAR.contains(group.getFirst().getResource()))) {
+      lockHangar(member, pools == null);
+    }
     int restored = 0;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
@@ -238,6 +251,23 @@ public class ExchangeUndoService {
     }
     touched.forEach(entryResource -> refresh(member, entryResource, refineryOrders));
     return new Outcome(restored, List.copyOf(skipped), List.copyOf(skippedEntries));
+  }
+
+  /**
+   * Takes the member's loaner locks, then every ship of the member and the mission units that carry
+   * one, each in ascending id order, before the first entry is set back: a ship set back or deleted
+   * can end or change any loaner of the member.
+   *
+   * @param member the member
+   * @param run whether an administrator's run undoes, which waits for a running write of the member
+   */
+  private void lockHangar(@NotNull UUID member, boolean run) {
+    if (run) {
+      shipCommands.lockLoanersForRun(member);
+    } else {
+      shipCommands.lockLoaners(member);
+    }
+    shipCommands.lockMissionUnits(shipRepository.lockIdsOwnedBy(List.of(member)));
   }
 
   /**

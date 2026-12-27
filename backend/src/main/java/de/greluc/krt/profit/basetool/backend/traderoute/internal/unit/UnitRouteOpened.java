@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.unit;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -28,4 +29,4 @@ import org.jetbrains.annotations.NotNull;
  * @param route the unit route, its figures as of its snapshot
  * @param job the job that computes it anew and finds the deviations
  */
-public record UnitRouteOpened(@NotNull UnitRouteSummary route, @NotNull RouteJob job) {}
+public record UnitRouteOpened(@NotNull UnitRouteSummary route, @With @NotNull RouteJob job) {}

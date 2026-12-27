@@ -32,7 +32,7 @@ import org.jetbrains.annotations.NotNull;
  * @param position the recipe position
  * @param quality the quality there
  */
-record StoredQuality(@NotNull BlueprintRecipePosition position, int quality) {
+public record StoredQuality(@NotNull BlueprintRecipePosition position, int quality) {
 
   /**
    * Lists qualities for storage.

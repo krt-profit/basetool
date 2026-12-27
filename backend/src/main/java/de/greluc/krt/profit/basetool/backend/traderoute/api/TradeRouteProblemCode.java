@@ -24,7 +24,11 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
-/** The problem codes of the trade-route module (REQ-API-019, REQ-TXCH-021). */
+/**
+ * The problem codes of the trade-route module (REQ-API-019, REQ-TXCH-021). The edits of a flight
+ * read every one of them as a refusal, so one with a 5xx status is only for a request that changed
+ * nothing.
+ */
 @RequiredArgsConstructor
 public enum TradeRouteProblemCode implements ProblemCode {
 
@@ -115,6 +119,29 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** The member keeps as many saved routes as a member may. */
   TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT),
 
+  /** The member flies no route (REQ-TRADE-135). */
+  TRADE_ROUTE_NO_FLIGHT(HttpStatus.NOT_FOUND),
+
+  /** The member flies another route already (REQ-TRADE-135). */
+  TRADE_ROUTE_FLIGHT_RUNNING(HttpStatus.CONFLICT),
+
+  /** The flight this start began has ended already (REQ-TRADE-135). */
+  TRADE_ROUTE_FLIGHT_START_USED(HttpStatus.CONFLICT),
+
+  /** The flight changed while an edit of it was computed (REQ-TRADE-146). */
+  TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT),
+
+  /** A ship cannot have traded that much (REQ-TRADE-139). */
+  TRADE_ROUTE_TICK_OUT_OF_BOUNDS(HttpStatus.BAD_REQUEST),
+
+  /** The cargo aboard does not fit what a ship can hold today (REQ-TRADE-133). */
+  TRADE_ROUTE_FLIGHT_CARGO_ABOARD(HttpStatus.CONFLICT),
+
+  /**
+   * Today's data plans no cargo for the flown stops, so no stored route is made (REQ-TRADE-148).
+   */
+  TRADE_ROUTE_FLIGHT_NOT_PLANNABLE(HttpStatus.CONFLICT),
+
   /** The org unit keeps as many routes as a unit may (REQ-TRADE-093). */
   TRADE_ROUTE_UNIT_LIMIT_REACHED(HttpStatus.CONFLICT),
 
@@ -127,7 +154,9 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** The fleet's ships are no longer the ones the route was computed for (REQ-TRADE-099). */
   TRADE_ROUTE_FLEET_CHANGED(HttpStatus.CONFLICT),
 
-  /** The mission is over, so its routes are neither computed nor added to (REQ-TRADE-197). */
+  /**
+   * The mission is over, so its routes are neither computed, added to nor flown (REQ-TRADE-197).
+   */
   TRADE_ROUTE_MISSION_FINISHED(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */

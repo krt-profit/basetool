@@ -181,7 +181,8 @@ with a **bare 400** (`setStatus`, never `sendError` — the error dispatch is th
 parses parameters, counted as `basetool_bot_blocked_total{rule="query_string"}` and logged at `DEBUG`
 like its sibling rules; and `GlobalExceptionHandler.handleInvalidParameter` maps whatever still gets
 through — a percent-escape that fails to decode (`?q=100%`, reachable by a real user pasting a
-truncated link), a `maxParameterCount` breach, a malformed `POST` body — onto a clean `400` at
+truncated link), a `maxParameterCount` breach, a malformed `POST` body, a JSON body no reader
+accepts — onto a clean `400` at
 `DEBUG`. The exception message is never logged at any level: it quotes the offending chunk verbatim,
 i.e. raw attacker-controlled bytes that may contain line breaks (CWE-117, REQ-OBS-004).
 
@@ -635,6 +636,21 @@ and the code in a share link, `/trade-routes/code/…` or `/loadouts/code/…` (
 (`CredentialFieldRatchetTest` in backend, frontend, ingest and keycloak-spi, rule in `CredentialFieldRule`): a type with a
 `password` / `secret` / `token` / `apiKey`-named `String` or byte field must be on a reviewed list, and a listed class
 must declare its own, non-Lombok `toString()`.
+
+**A refused SQL statement keeps its values out of the log.** Hibernate logs what the driver says about
+a failed statement, and pgjdbc would add the statement with its bound values and PostgreSQL's
+`Detail:`, `Hint:` and `Where:` lines, whichever way the statement failed: a constraint, a deadlock,
+a lock timeout. The driver property `logServerErrorDetail: false`
+(`spring.datasource.hikari.data-source-properties`) switches all of them off for the serving pool, for
+Flyway inside the backend and for the one-shot migration step; the message still names the constraint
+and the error.
+
+**A failed migration still logs its hint** (`DatabaseMigrations.migrate`), and only the hint, because
+that is where a migration tells the operator what to do. PostgreSQL's own hints name settings, schema
+objects, types and JSON keys, never a row's value; a migration's hint is a text of this repository and
+names no row value either: the ids of the rows it refuses belong in its message.
+**Enforced by:** `DatabaseErrorLogTest`, `DatabaseLockTimeoutConfigTest`,
+`DatabaseMigrationModeTest`, `V562StoragePlaceIdMigrationTest`.
 
 **A domain refusal explains itself with an allow-list, never with a payload.** The WARN line of a
 `DomainProblem` says which check refused and with which figures through `AppException.logExtra()`:
@@ -1682,14 +1698,14 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-four wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-six wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
-  `stop_rating_cleanup`,
+  `stop_rating_cleanup`, `traderoute_flight_cleanup`,
   `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
-  `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
+  `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`, `loadout_report_cleanup`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
   every member (REQ-XCH-034) — records the same executions, duration and items (members processed)
   but publishes no enabled or last-success staleness signal, since it only runs when an admin starts
@@ -1717,7 +1733,7 @@ reports.
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
   `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync` / `stop_rating_cleanup` /
-  `traderoute_flight_cleanup`, > 26 h),
+  `traderoute_flight_cleanup` / `loadout_report_cleanup`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2155,8 +2171,13 @@ reports.
   asserts no `http_server_requests_active_seconds_bucket` while `http_server_requests_seconds_bucket`
   is still exported.
 - `basetool_http_error_total{code}` counter at the `GlobalExceptionHandler` 409/401/403 methods
-  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK`,
-  `UNAUTHENTICATED`, `ACCESS_DENIED`) plus two filter-level codes that bypass the advice and are
+  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK` = a lock wait
+  that ran into its bound (REQ-DATA-009) or a deadlock, `QUERY_TIMEOUT` = a write the general query
+  timeout ended, `UNAUTHENTICATED`, `ACCESS_DENIED`; the answer to a `QUERY_TIMEOUT` is
+  `409 PESSIMISTIC_LOCK` too, so no 5xx shows it, but it is counted under `QUERY_TIMEOUT` alone. Both
+  series exist at zero from the start, so that `BackendLockWaitsEnded` and
+  `BackendWriteQueryTimeouts` (both `warning`) fire on each one within 15 minutes; a read that meets
+  the query timeout stays a `500`) plus two filter-level codes that bypass the advice and are
   incremented directly at their servlet-filter reject site: `SERVICE_UNAVAILABLE`
   (`IdentityProviderUnavailableFilter`, an unreachable Keycloak JWKS re-mapped to a retryable 503,
   REQ-SEC-024) and `PENDING_APPROVAL` (`PendingApprovalAccessFilter`, the REQ-SEC-017 403 that
@@ -2242,8 +2263,8 @@ reports.
   the zero registrations). The label is bounded by the registry, never by what a caller sends. The
   operations dashboard shows both per client beside the budget, and `ExchangeClientRefusalsSpike`
   (warning, 10 m) fires when one registered client is refused more than 30 times in 15 minutes for
-  anything but its own limits (`rate_limited`, `quota_exceeded`, `idempotency_in_progress`)
-  (REQ-XCH-028).
+  anything but its own limits and busy slots (`rate_limited`, `quota_exceeded`,
+  `idempotency_in_progress`, `relay_busy`, `daily_cap`, `exchange_slot_busy`) (REQ-XCH-028).
 - `basetool_exchange_clients{status}` gauge (backend) — the registry clients per status (`ACTIVE`,
   `SUSPENDED`), registered at zero for both. It is refreshed from the registry snapshot the mirror
   sync already reads — at startup, by the 60-second reconcile and after every committed registry
@@ -2274,7 +2295,9 @@ reports.
   `client_suspended`, `installation_revoked`, `client_revoked`, `scope_missing`,
   `client_version_unsupported`, `rate_limited`, `quota_exceeded`, `service_unavailable`,
   `idempotency_key_missing`, `idempotency_key_reused`, `idempotency_in_progress`,
-  `exchange_budget_exhausted`, `relay_busy` — registered at zero (REQ-XCH-028).
+  `exchange_budget_exhausted`, `relay_busy`, and for the trade routes `daily_cap` (the gateway's cap
+  on job starts) and `exchange_slot_busy` (the backend's busy search slot, counted by the relay;
+  REQ-TXCH-020) — registered at zero (REQ-XCH-028).
   `basetool_ingest_exchange_mass_changes_staged_total{client_id}` counts change sets the
   mass-change guard held back and the gateway staged for the member's confirmation (REQ-XCH-021;
   panel 74 of the operations dashboard).
@@ -2391,7 +2414,8 @@ reports.
   refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
   REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
-  many of its pools are over the threshold; shown per day on panel 80 of the operations dashboard
+  many of its pools are over the threshold, and `replayed` per org-stock change set repeated under its
+  key and answered with the first result; shown per day on panel 80 of the operations dashboard
   (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-045, REQ-XCH-046). `ExchangeGuardStorm`
   fires when more than 10 distinct batches of one client are held in an hour (a resend of a batch
   that still waits for the member never reaches the backend, ADR-0281), `ExchangeOrgStockRejectionSpike`
@@ -2463,8 +2487,11 @@ reports.
 - `basetool_exchange_gate_refused_total{reason}` counter for every exchange-layer request the
   backend's `ExchangeGate` refused (`not_relayed` / `switch_off` / `client_unknown` /
   `client_suspended` / `scope_missing` / `installation_revoked` / `client_revoked` /
-  `revocations_unreadable`), registered at zero. The gateway checks first, so a
-  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). Each refusal of a
+  `revocations_unreadable` / `trade_route_switch_off` / `trade_route_not_permitted` /
+  `further_scope_missing`), registered at zero. The gateway checks first, so a
+  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). The alert leaves out
+  the two reasons only the backend can decide, a member without the route tool's role and a body
+  that needs a second scope (REQ-TXCH-001, REQ-TXCH-002). Each refusal of a
   relayed request answers the gateway gate's own code for it, which the relay passes to the client
   unchanged, so it is counted as the relay's `refused` outcome, not as `failed` (REQ-XCH-025). The relay's
   own refusals join `basetool_on_behalf_of_refused_total` as `forged_exchange_header`,
@@ -2819,10 +2846,10 @@ counters carry a bounded `topic_class` label (one of the `LiveSyncTopicClass` la
 `materialboard`, `inventory_all`, since #1235 `missions_list`, `refinery_queue`, `members_roster`,
 the role tab's `member`,
 `org_structure`, since #1238 `refinery_order`, and since WP 4.4 of the exchange epic the personal
-`hangar_own` and `blueprints_own`, the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
+`hangar_own` and `blueprints_own`, the personal loadouts room `loadouts_own`, the room of a shared loadout `loadout_share`, the room of a mission's loadouts `mission_loadouts` and the admin room `loadout_admin` (REQ-LOADOUT-048), the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
 and the unit hangar rooms `hangar_unit` and `hangar_units`,
 ADR-0260, the admin dashboard room `admin_dashboard`, ADR-0328, the member catalogue room
-`catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, the admin patch-change room `patch_change` of REQ-PATCH-008, and the route tool's rooms `traderoutes_own`, `traderoutes_unit`, `traderoutes_units` and `traderoutes_data` of REQ-TRADE-183, REQ-TRADE-184 and REQ-TRADE-186), and
+`catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, the admin patch-change room `patch_change` of REQ-PATCH-008, and the route tool's rooms `traderoutes_own`, `traderoutes_unit`, `traderoutes_units`, `traderoutes_data` and `traderoutes_admin` of REQ-TRADE-183, REQ-TRADE-184, REQ-TRADE-186 and REQ-TRADE-167), and
 the meter names stay put — a rename would break the `07` panels and this alert set.
 
 The backend and frontend share the `catalogue` section allow-list. Committed source changes publish
@@ -4832,7 +4859,7 @@ alerts never carry `source="P4K"`.
   `changed` rows count the starmap objects, its `unmatched` rows the UEX location rows the run left
   unlinked, and `basetool_p4k_review_cases_open` its open link reviews
   ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md)) and its
-  storage places whose player storage the game no longer offers (REQ-P4K-088). The shop
+  storage places whose object left the game or no longer offers player storage (REQ-P4K-088). The shop
   kind is `kind="SHOP"`: its `matched`, `added` and `changed` rows count the shops, its `unmatched`
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews
@@ -4867,7 +4894,7 @@ alerts never carry `source="P4K"`.
 - **UEX places without a storage place.**
   `basetool_catalogue_uex_places_unconfirmed{state}` (`UnconfirmedUexPlaceGauges`) counts the live UEX cities and space stations
   without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
-  (no starmap object yet), and
+  (no starmap object, or one that left the game or was hidden), and
   `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086),
   counted from when its row was stored, went live or lost its storage place, whichever came last, and
   `0` while there is none. Both are read on every sample; the dashboard below shows them under the
@@ -4954,14 +4981,22 @@ alerts never carry `source="P4K"`.
   means the APPLY's own settlement failed or never ran; panel 24 shows the series. **Enforced by:**
   `P4kLoanerSettlementIntegrationTest`, `P4kImportJobRunnerTest`,
   `tests/p4k_loaner_settlement_missed_test.yml`.
-- **The members' wait for the loaner-grants lock.** `basetool_loaner_grants_wait_seconds{outcome}`
-  (`LoanerLocks`, names in `HangarMetricNames`) times every member-side write's wait for the shared
-  loaner-grants lock, a histogram from 1 ms to 2 s; `outcome="acquired"` when it got the lock,
-  `outcome="refused"` when the 1.5 s bound ran out and the write answered `409 HANGAR_LOANERS_BUSY`;
-  both series are registered at zero at start, and the repair run's unbounded waits are not timed.
-  `LoanerWritesRefused` (`warning`) fires on more than 5 refusals within 15 minutes, a catalogue
-  trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
-  wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
+- **The members' wait for the loaner locks.** `basetool_loaner_grants_wait_seconds{outcome}`
+  (`LoanerLocks`, names in `HangarMetricNames`) times every bounded wait: the shared loaner-grants
+  lock and the member's lock together for a member's own write, the grants lock alone for an account
+  erasure or merge, a patch change and a bulk undo. It is a histogram from 1 ms to 2 s;
+  `outcome="acquired"` when the locks were granted, `outcome="refused"` when the 1.5 s bound ran out
+  and the write answered `409 HANGAR_LOANERS_BUSY`; both series are registered at zero at start, and
+  longer waits are not timed.
+  `basetool_ship_lock_refusals_total` (`ShipLockWait`) counts the writes that lock ships without a
+  loaner lock and got the same answer because a ship stayed locked past the bound; it is registered
+  at zero, and a refusal counts in one of the two alone. Its waits are not timed: the timer
+  describes the loaner locks, and a statement over many ships waits for each of them. Neither
+  refusal is a `PESSIMISTIC_LOCK` in `basetool_http_error_total`.
+  `LoanerWritesRefused` (`warning`) fires on more than 5 refusals of both together within 15
+  minutes, a catalogue trigger or a patch change holding a lock that long; panels 23 and 26 show the
+  refusals and the p95 and maximum wait. **Enforced by:** `LoanerLocksIntegrationTest`,
+  `BusyShipRefusalTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`
@@ -5016,6 +5051,7 @@ alerts never carry `source="P4K"`.
 `ConceptOverrideBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`,
+`monitoring/prometheus/tests/p4k_import_old_refusal_test.yml`,
 `monitoring/grafana/dashboards/12-p4k-catalogue.json` · **Related:** REQ-OBS-006, REQ-OBS-011,
 REQ-OBS-023, REQ-P4K-087 · **Issues:** #2895, #2896, #3034, #3729
 
@@ -5421,7 +5457,9 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
-> `stop_rating_cleanup` with its leg, the entry and alert leg of `traderoute_flight_cleanup`, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
+> `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the `TRADE_ROUTE` exclusion
+> of the audit silence alert, the gauges, the route-job metrics, the counters of the stop reports and
+> of the flights, the engine alerts and the dashboard. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 
@@ -5440,6 +5478,7 @@ route, flight or job id is a label (REQ-OBS-006).
 - **Gauges** (REQ-TRADE-179). `basetool_traderoute_enabled` (the tool switch, the guard of the engine
   alerts), `basetool_traderoute_snapshot_age_seconds` per replica while the switch is on, and
   `basetool_uex_price_rows{freshness}`.
+- **Stop ratings** (REQ-TRADE-117). `basetool_traderoute_stop_reports_total{scale,outcome}`; no alert.
 - **Flights** (REQ-TRADE-180). `basetool_traderoute_flights_total{kind,outcome}` and
   `basetool_traderoute_flight_conflicts_total{part}`.
 - **Audit.** The `TRADE_ROUTE` domain counts in `basetool_audit_events_total{domain}` and is excluded
@@ -5454,18 +5493,21 @@ Alerts, all `warning`, each with a promtool rule test that fires and stays silen
 - `ScheduledJobStale` gains `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
   `traderoute_flight_cleanup`.
 - Only while `basetool_traderoute_enabled == 1`: **`TradeRouteSnapshotStale`** (a replica's snapshot
-  older than 2 hours, for 10 minutes), **`TradeRouteJobFailures`** (`failed` plus `lease_expired`
-  above 5 % of the route jobs over 30 minutes), **`TradeRouteSearchLaneSaturated`** (more than 20
-  `search_lane_full` refusals in 15 minutes, for 15 minutes) and **`TradeRouteDeadlineHits`** (more
-  than 25 % of the `length="short"` searches ending at the deadline over 1 hour).
+  older than 2 hours or missing, for 10 minutes; new searches fail up to about 2 hours before it, and
+  the snapshot-age panel and the backend log show that earlier), **`TradeRouteJobFailures`** (`failed` plus
+  `lease_expired` above 5 % of the route jobs over 30 minutes),
+  **`TradeRouteSearchLaneSaturated`** (more than 20 `search_lane_full` refusals in 15 minutes, for
+  15 minutes) and **`TradeRouteDeadlineHits`** (more than 25 % of the `length="short"` searches
+  ending at the deadline over 1 hour, with at least 10 of them in that hour).
 
 The dashboard `monitoring/grafana/dashboards/16-trade-routes.json` shows the data jobs, the route jobs
-split by length and channel, the refusals, the snapshot and price age, the switch and the flights
+split by length and channel, the refusals, the snapshot and price age, the switch, the stop reports
+and the flights
 (REQ-TRADE-182).
 
 **Acceptance**
 
-- [ ] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
+- [x] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
   silent while the switch is off.
 - [ ] The five jobs appear in the scheduled-job panels and their staleness alerts.
 - [ ] The dashboard renders each panel from a metric listed here.
@@ -5500,13 +5542,10 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
-> [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `stale` and `dormant` is
-> sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most;
-> `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
-> `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`. The operations dashboard
-> shows the loadouts and the lookups. The other states and metrics, the alerts and the dashboard of their
-> own are specified, not implemented. The rules are in
-> [`hangar-loadouts.md`](hangar-loadouts.md)
+> [!note] `LoadoutBusinessGauges` samples the loadouts, the reports, the age of the oldest open report and
+> the disputed values, and counts the states `stale` and `dormant` anew every 15 minutes at most.
+> `LoadoutCalculationMetrics` times the calculations, `ShareLookupMetrics` counts the lookups and
+> `SharingBusinessGauges` samples the bans. The rules are in [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
 
 Every label is a fixed enumeration (REQ-OBS-006).
@@ -5514,23 +5553,29 @@ Every label is a fixed enumeration (REQ-OBS-006).
 - `basetool_loadout_calculation_seconds{outcome}`, a histogram with a bucket at 300 ms. The outcomes
   are `succeeded`, `refused` (the request named a ship, item or slot it may not) and `failed`.
 - `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
-- `basetool_loadout_reports{kind,state}`, `basetool_loadout_report_oldest_open_seconds` and
-  `basetool_loadout_disputed_values`.
+- `basetool_loadout_reports{kind,state}` with the kinds `share` and `value` and the states `open` and
+  `closed`, `basetool_loadout_report_oldest_open_seconds` and `basetool_loadout_disputed_values`.
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
-- `basetool_catalogue_weapons_several_fire_modes`.
-- `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
-  `PortTypeUnknown` and its panel come with #4479.
+- `basetool_catalogue_weapons_several_fire_modes` (`CatalogueStatBusinessGauges`): the items of the
+  type `WeaponGun` with entries of more than one fire mode in `game_item_weapon_mode`, the guns the
+  calculator counts with their first mode. Several entries of one mode count as one, and mining
+  lasers and salvage heads, which do have two modes, are no guns.
+- `basetool_catalogue_port_types_unknown` (`P4kCatalogueBusinessGauges`): the distinct
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
 **`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
-conditions of REQ-LOADOUT-054. The dashboard „Loadouts" shows every metric listed here.
+conditions of REQ-LOADOUT-054; all in `monitoring/prometheus/alerts/business.yml`.
+`LoadoutCalculatorSlow` judges the calculations that succeeded, from 20 of them in 15 minutes on, and
+`LoadoutCalculatorFailures` counts `failed` alone against all outcomes, since a refusal is the right
+answer to a wrong request. The dashboard „Loadouts" (`monitoring/grafana/dashboards/18-loadouts.json`)
+shows every metric listed here.
 
 **Acceptance**
 
-- [ ] Every alert has a promtool rule test that fires and stays silent.
-- [ ] The dashboard renders each panel from a metric listed here.
+- [x] Every alert has a promtool rule test that fires and stays silent.
+- [x] The dashboard renders each panel from a metric listed here.
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054

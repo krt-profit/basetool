@@ -56,6 +56,14 @@ interface SavedRouteRepository extends JpaRepository<SavedRoute, UUID> {
   List<SavedRouteSummary> findSummaries(@Param("userId") UUID userId);
 
   /**
+   * Lists a member's saved routes with their contents.
+   *
+   * @param userId the member
+   * @return the routes, last opened first
+   */
+  List<SavedRoute> findByUserIdOrderByLastOpenedAtDescIdAsc(UUID userId);
+
+  /**
    * Finds a saved route of a member.
    *
    * @param id the saved route

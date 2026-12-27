@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.kernel.ExternalServiceException;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteSwitchChanged;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTool;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
@@ -32,6 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +58,7 @@ public class ExchangeRegistryMirrorSync {
   private final EntityManager entityManager;
   private final MeterRegistry meterRegistry;
   private final ExchangeClientGauges clientGauges;
+  private final TradeRouteTool tradeRouteTool;
   private final TransactionTemplate requiresNew;
 
   /**
@@ -66,6 +71,7 @@ public class ExchangeRegistryMirrorSync {
    * @param clientGauges the per-status client gauges every read of the registry refreshes
    * @param transactionManager the manager the resync's own transactions run in
    * @param entityManager reloads the settings row after an area switch's own write
+   * @param tradeRouteTool tells whether the route tool is on
    */
   public ExchangeRegistryMirrorSync(
       @NotNull ExchangeRegistryMirror mirror,
@@ -74,11 +80,13 @@ public class ExchangeRegistryMirrorSync {
       @NotNull MeterRegistry meterRegistry,
       @NotNull ExchangeClientGauges clientGauges,
       @NotNull PlatformTransactionManager transactionManager,
-      @NotNull EntityManager entityManager) {
+      @NotNull EntityManager entityManager,
+      @NotNull TradeRouteTool tradeRouteTool) {
     this.mirror = mirror;
     this.clientRepository = clientRepository;
     this.settingsRepository = settingsRepository;
     this.entityManager = entityManager;
+    this.tradeRouteTool = tradeRouteTool;
     this.meterRegistry = meterRegistry;
     this.clientGauges = clientGauges;
     this.requiresNew = new TransactionTemplate(transactionManager);
@@ -173,6 +181,7 @@ public class ExchangeRegistryMirrorSync {
     clientRepository.flush();
     return ExchangeRegistrySnapshot.of(
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElse(null),
+        tradeRouteTool.isEnabled(),
         clientRepository.findAllWithCapabilities());
   }
 
@@ -211,6 +220,19 @@ public class ExchangeRegistryMirrorSync {
                     : ExchangeMirrorPhase.ROLLBACK);
           }
         });
+  }
+
+  /**
+   * Mirrors a flip of the route tool's switch once it is committed (REQ-TXCH-001). A mirror that
+   * cannot be written does not undo the flip: the backend's own gate reads the switch on every
+   * request, and the reconcile repairs the mirror.
+   *
+   * @param change the switch's new state
+   */
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void onTradeRouteSwitchChanged(@NotNull TradeRouteSwitchChanged change) {
+    log.info("Mirroring the route tool's switch: enabled={}", change.enabled());
+    resyncQuietly(ExchangeMirrorPhase.POST_COMMIT);
   }
 
   /**

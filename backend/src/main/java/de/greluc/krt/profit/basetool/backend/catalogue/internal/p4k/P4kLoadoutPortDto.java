@@ -45,8 +45,8 @@ import org.jetbrains.annotations.Nullable;
  *     (REQ-P4K-102)
  * @param requiredTags the tags an item must carry to fit the port
  * @param displayNameKey the localisation key of the port's display name, or {@code null}
- * @param itemGuid the GUID of the entity the port holds by default, or {@code null} for an empty
- *     port
+ * @param itemGuid the GUID of the entity the port holds by default, without a value for an empty
+ *     port; {@link P4kGap#UNREADABLE} when the catalogue names one nobody can read
  * @param unresolved the code of the error that kept the attachment from being resolved, or {@code
  *     null}
  * @param ports the nested ports
@@ -65,7 +65,7 @@ public record P4kLoadoutPortDto(
     @Nullable List<String> portTags,
     @Nullable List<String> requiredTags,
     @Nullable String displayNameKey,
-    @Nullable String itemGuid,
+    @NotNull P4kSourced<String> itemGuid,
     @Nullable String unresolved,
     @Nullable List<P4kLoadoutPortDto> ports,
     @NotNull P4kValueOrigin origin) {}

@@ -69,7 +69,10 @@ public enum LiveSyncTopicClass {
   /** Shared purchasing-deal views. */
   PURCHASING_DEALS("purchasing-deals", false, "purchasing_deals"),
 
-  /** A member's own hangar, keyed by the member's id. */
+  /**
+   * A member's own hangar, keyed by the member's id; an administrator may listen too, so {@code
+   * loadouts} says that a loadout changed and never that a note did (REQ-LOADOUT-048).
+   */
   HANGAR_OWN("hangar", true, "hangar_own"),
 
   /** One org unit's hangar overview, keyed by the unit's id (ADR-0260). */
@@ -96,6 +99,23 @@ public enum LiveSyncTopicClass {
    */
   REPUTATION_UNITS("reputation-units", false, "reputation_units"),
 
+  /** A member's own loadouts, keyed by the member's id (REQ-LOADOUT-048). */
+  LOADOUTS_OWN("loadouts", true, "loadouts_own"),
+
+  /**
+   * A shared loadout, keyed by the share's own id, which is random, never the code and told only by
+   * a read with it; the backend pokes {@code share} when the loadout reads differently or its share
+   * ended (REQ-LOADOUT-048).
+   */
+  LOADOUT_SHARE("loadout-share", true, "loadout_share"),
+
+  /**
+   * Global admin room of the page „Loadout-Meldungen": the backend pokes {@code bans} when a
+   * sharing ban changed and {@code reports} when a report or a reported loadout did; only
+   * administrators may listen (REQ-LOADOUT-048).
+   */
+  LOADOUT_ADMIN("loadout-admin", false, "loadout_admin"),
+
   /** The template list of one manageable org unit. */
   MISSION_TEMPLATES("mission-templates", true, "mission_templates"),
 
@@ -111,6 +131,12 @@ public enum LiveSyncTopicClass {
    * when the trade routes of one of its missions changed (REQ-TRADE-185).
    */
   OPERATION("operation", true, "operation"),
+
+  /**
+   * The loadouts of a mission's ships, keyed by the mission's id; only its managers, registered
+   * participants and administrators may listen, until it ends (REQ-LOADOUT-048).
+   */
+  MISSION_LOADOUTS("mission-loadouts", true, "mission_loadouts"),
 
   /** Global Materialbörse room; the backend pokes {@code board} when a book-out changed offers. */
   MATERIALBOARD("materialboard", false, "materialboard"),
@@ -168,11 +194,16 @@ public enum LiveSyncTopicClass {
   TRADE_ROUTES_UNITS("traderoutes-units", false, "traderoutes_units"),
 
   /** Global route-data room; the backend pokes {@code data} for a new data version. */
-  TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data");
+  TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data"),
+
+  /** Global admin room of the route tool; the backend pokes {@code switch} after a flip. */
+  TRADE_ROUTES_ADMIN("traderoutes-admin", false, "traderoutes_admin");
 
   private static final Set<String> INVENTORY_ALL_SECTIONS = Set.of("stock", "stock-levels");
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
+  private static final Set<String> HANGAR_OWN_SECTIONS = Set.of("ships", "loadouts");
   private static final Set<String> BLUEPRINTS_OWN_SECTIONS = Set.of("list");
+  private static final Set<String> LOADOUTS_SECTIONS = Set.of("loadouts");
   private static final Set<String> MATERIALBOARD_SECTIONS = Set.of("board");
   private static final Set<String> CATALOGUE_ADMIN_SECTIONS =
       Set.of(
@@ -253,11 +284,15 @@ public enum LiveSyncTopicClass {
       case SUPPLY_NEEDS -> Set.of("needs", "mine", "stats");
       case SUPPLY_DONATIONS -> Set.of("donations");
       case PURCHASING_DEALS -> Set.of("deals");
-      case HANGAR_OWN, HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
+      case HANGAR_OWN -> HANGAR_OWN_SECTIONS;
+      case HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
+      case LOADOUTS_OWN, MISSION_LOADOUTS -> LOADOUTS_SECTIONS;
+      case LOADOUT_SHARE -> Set.of("share");
+      case LOADOUT_ADMIN -> Set.of("bans", "reports");
       case MISSION_TEMPLATES -> Set.of("list");
-      case MISSION -> Set.of("crew", "finance", "routes");
+      case MISSION -> Set.of("crew", "finance", "routes", "flight");
       case OPERATION -> Set.of("missions");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
@@ -270,6 +305,7 @@ public enum LiveSyncTopicClass {
       case TRADE_ROUTES_OWN -> TRADE_ROUTES_OWN_SECTIONS;
       case TRADE_ROUTES_UNIT, TRADE_ROUTES_UNITS -> Set.of("list");
       case TRADE_ROUTES_DATA -> Set.of("data");
+      case TRADE_ROUTES_ADMIN -> Set.of("switch");
     };
   }
 

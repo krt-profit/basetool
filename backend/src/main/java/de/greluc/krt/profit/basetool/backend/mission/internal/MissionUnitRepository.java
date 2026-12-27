@@ -24,10 +24,13 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -48,8 +51,44 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
       """)
   List<MissionUnit> findBoardByMissionId(@Param("missionId") UUID missionId);
 
-  /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
-  List<MissionUnit> findByShipId(UUID shipId);
+  /**
+   * Finds the units a member flies: the ones they are responsible for, the ones that name nobody
+   * and fly the member's ship, and the ones of their crews. The answer comes from the database, not
+   * from units read before.
+   *
+   * @param missionId the mission
+   * @param memberId the member
+   * @return the units' ids
+   */
+  @Query(
+      """
+      SELECT u.id FROM MissionUnit u LEFT JOIN u.responsibleUser r
+      LEFT JOIN u.ship s LEFT JOIN s.owner o
+      WHERE u.mission.id = :missionId
+      AND (r.id = :memberId OR (r.id IS NULL AND o.id = :memberId)
+        OR EXISTS (SELECT 1 FROM MissionCrew c JOIN c.participant p
+          WHERE c.missionUnit = u AND p.user.id = :memberId))
+      """)
+  Set<UUID> findFlownBy(@Param("missionId") UUID missionId, @Param("memberId") UUID memberId);
+
+  /**
+   * Finds the mission units that carry one of the given ships.
+   *
+   * @param shipIds the ships
+   * @return the units, ordered by id
+   */
+  List<MissionUnit> findByShipIdInOrderById(Collection<UUID> shipIds);
+
+  /**
+   * Locks the mission units that carry one of the given ships, by their ids, until the transaction
+   * ends. Rows that only refer to a unit can still be written.
+   *
+   * @param shipIds the ships, at least one
+   * @return the locked units' ids
+   */
+  @NativeQuery(
+      "SELECT id FROM mission_unit WHERE ship_id IN (:shipIds) ORDER BY id FOR NO KEY UPDATE")
+  List<UUID> lockIdsCarrying(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
    * Counts the given ships at least one mission unit carries, for the loaner dry run
@@ -62,6 +101,18 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
   long countDistinctShipsIn(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Locks a unit against another ship and reads the ship it carries. The managed unit keeps the
+   * state it was loaded with.
+   *
+   * @param unitId the unit
+   * @return the committed ship of the unit; empty without a ship or a unit
+   */
+  @Query(
+      value = "SELECT ship_id FROM mission_unit WHERE id = :unitId FOR NO KEY UPDATE",
+      nativeQuery = true)
+  Optional<UUID> lockShipOf(@Param("unitId") UUID unitId);
+
+  /**
    * Locks every mission unit planned with a ship type in ascending id order, so a ship-type merge
    * can move them onto the ship type that stays (REQ-DATA-042).
    *
@@ -71,6 +122,23 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT u FROM MissionUnit u WHERE u.shipType.id = :shipTypeId ORDER BY u.id")
   List<MissionUnit> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Locks the mission units that name some members as responsible or carry their ships, by their
+   * ids, until the transaction ends. Rows that only refer to a unit can still be written.
+   *
+   * @param memberIds the members
+   * @return the locked units' ids
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT u.id FROM MissionUnit u
+      WHERE u.responsibleUser.id IN :memberIds
+      OR u.ship.id IN (SELECT s.id FROM Ship s WHERE s.owner.id IN :memberIds)
+      ORDER BY u.id
+      """)
+  List<UUID> lockAllOfMembers(@Param("memberIds") Collection<UUID> memberIds);
 
   /**
    * Reads every mission unit that carries a ship of the given owner, as a projection that loads no

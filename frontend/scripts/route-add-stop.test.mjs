@@ -69,6 +69,7 @@ const terminal = (extra) => ({
     starSystemId: 'stanton',
     ...extra,
 });
+
 const over = (ids, extra) =>
     route(
         ids.map((id) => stop(id, [])),
@@ -120,6 +121,7 @@ const ask = (extra = {}) => ({
     verb: 'candidate.append',
     ...extra,
 });
+
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const both = { now: { profit: 1 }, upToHere: [candidate('b')], withOnwardFlight: [candidate('c')] };
 const click = (dataset) => ({
@@ -240,7 +242,7 @@ test('a terminal names every filter it fails', () => {
         excludedTerminalIds: ['x'],
         avoided: { starSystemIds: ['stanton'] },
     });
-    const high = { value: 4, conclusive: true };
+    const high = { value: 4 };
 
     assert.deepEqual(
         violationsOf(terminal({ monitored: true, danger: high, bugs: high }), request),
@@ -259,7 +261,7 @@ test('a terminal names every filter it fails', () => {
     );
     assert.deepEqual(violationsOf(terminal(), draftOf(null)), []);
     const few = draftOf({ offers: { maxDanger: 2 } });
-    assert.deepEqual(violationsOf(terminal({ danger: { value: 4, conclusive: false } }), few), []);
+    assert.deepEqual(violationsOf(terminal({ danger: null, bugs: null }), few), []);
 });
 
 test('the search finds terminals by every word and marks those on the route', () => {

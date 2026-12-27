@@ -26,11 +26,13 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
@@ -71,8 +73,8 @@ class LoadoutConcurrencyTest {
   @Autowired private LoadoutService service;
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutEquipmentService equipment;
-  @Autowired private LoadoutNoteService notes;
-  @Autowired private LoadoutMoveService moves;
+  @Autowired private LoadoutCommands commands;
+  @Autowired private LoadoutNoteCommands notes;
   @Autowired private ApplicationContext context;
 
   /** Removes the member and the ship type with the ship and its loadouts. */
@@ -138,7 +140,9 @@ class LoadoutConcurrencyTest {
   @Test
   void racingSavesOfTheSlots_storeOne_andRefuseTheOthersAsStale() throws Exception {
     UUID loadout =
-        service.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
+        commands
+            .create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null))
+            .id();
 
     List<Boolean> won = race(writer -> empties(loadout, 0L));
 
@@ -151,7 +155,9 @@ class LoadoutConcurrencyTest {
   @Test
   void racingNotesOnOneSlot_storeOne_andRefuseTheOthersAsStale() throws Exception {
     UUID loadout =
-        service.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
+        commands
+            .create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null))
+            .id();
 
     List<Boolean> won = race(writer -> writesNote(loadout, writer));
 
@@ -165,7 +171,9 @@ class LoadoutConcurrencyTest {
   void movesRacingWithASave_storeOne_andRefuseTheOthersAsStale() throws Exception {
     LoadoutFixtures.of(context).withPort(ship.getShipType(), "hardpoint_shield_aft");
     UUID loadout =
-        service.create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
+        commands
+            .create(member.getId(), ship.getId(), new LoadoutCreateRequest("Escort", null))
+            .id();
     empties(loadout, 0L);
 
     List<Boolean> won = race(writer -> writer == 0 ? resets(loadout) : movesAft(loadout));
@@ -178,7 +186,7 @@ class LoadoutConcurrencyTest {
 
   private boolean resets(UUID loadoutId) {
     try {
-      equipment.save(
+      commands.saveEquipment(
           member.getId(), loadoutId, new LoadoutEquipmentRequest(1L, List.of(), null, List.of()));
       return true;
     } catch (ObjectOptimisticLockingFailureException _) {
@@ -188,7 +196,7 @@ class LoadoutConcurrencyTest {
 
   private boolean movesAft(UUID loadoutId) {
     try {
-      moves.move(
+      commands.moveEntry(
           member.getId(),
           loadoutId,
           new LoadoutMoveRequest(1L, "hardpoint_shield", "hardpoint_shield_aft", false),
@@ -213,7 +221,7 @@ class LoadoutConcurrencyTest {
 
   private boolean empties(UUID loadoutId, long version) {
     try {
-      equipment.save(
+      commands.saveEquipment(
           member.getId(),
           loadoutId,
           new LoadoutEquipmentRequest(
@@ -248,7 +256,7 @@ class LoadoutConcurrencyTest {
 
   private boolean marks(UUID loadoutId) {
     try {
-      activeLoadouts.change(member.getId(), ship.getId(), new ActiveLoadoutRequest(loadoutId, 0L));
+      commands.changeActive(member.getId(), ship.getId(), new ActiveLoadoutRequest(loadoutId, 0L));
       return true;
     } catch (ObjectOptimisticLockingFailureException _) {
       return false;
@@ -265,6 +273,6 @@ class LoadoutConcurrencyTest {
   }
 
   private void create(String name) {
-    service.create(member.getId(), ship.getId(), new LoadoutCreateRequest(name, null));
+    commands.create(member.getId(), ship.getId(), new LoadoutCreateRequest(name, null));
   }
 }

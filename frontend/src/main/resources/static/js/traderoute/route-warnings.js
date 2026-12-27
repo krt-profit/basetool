@@ -20,7 +20,7 @@
 /** Finds what a member has to know before flying a route (REQ-TRADE-075). */
 
 import { distance, duration } from '/js/traderoute/route-format.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import { driveEstimates, goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
@@ -79,7 +79,7 @@ function estimates({ legs = [], stops = [] }, job) {
         ...stops.flatMap((stop) => stop.estimates ?? []),
         ...driveEstimates(job),
     ];
-    return names(reasons.map((reason) => routeText(`estimate.${reason}`)));
+    return names(reasons.map(estimateText));
 }
 
 /**
@@ -133,9 +133,7 @@ export function warningsOf(source) {
     const trades = stops.flatMap(({ trades: own = [], terminalName }) =>
         own.map((trade) => ({ ...trade, terminalName })),
     );
-    const dangerous = stops.filter(
-        ({ danger }) => danger?.conclusive && (danger.value ?? 0) >= HIGH_DANGER,
-    );
+    const dangerous = stops.filter(({ danger }) => (danger?.value ?? 0) >= HIGH_DANGER);
     const unknown = trades.filter(
         ({ side, offeredScu }) =>
             side === 'SALE' && (offeredScu === null || offeredScu === undefined),

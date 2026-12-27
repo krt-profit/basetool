@@ -48,7 +48,7 @@ public class AccountLinkReservation {
     UUID second = sourceFirst ? targetId : sourceId;
     if (!userRepository.tryReserveDiscordLinkAccount(first)
         || (!first.equals(second) && !userRepository.tryReserveDiscordLinkAccount(second))) {
-      throw new BusinessConflictException("An account is already being consolidated");
+      throw new BusinessConflictException("error.account_merge.already_running");
     }
   }
 }

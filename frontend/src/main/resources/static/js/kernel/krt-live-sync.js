@@ -12,7 +12,9 @@ const DEFAULT_COALESCE_MS = 400;
  * @property {number | null} resubscribeTimer the pending re-subscribe timer, if any
  * @property {boolean} fallbackFirst whether the relay authorizes the room with its class's fallback
  *     read first, because the page performs that read itself
- * @property {KrtLiveSyncHandlers} [handlers] the callbacks registered by `subscribe`
+ * @property {Set<KrtLiveSyncHandlers>} listeners the callbacks of every listener of the room
+ * @property {Record<string, KrtPresenceEditor[]> | null} presence the editors the relay last
+ *     reported, for a listener that joins later
  */
 
 /**
@@ -26,8 +28,11 @@ function containerSelector(sectionValue) {
     return sectionValue && sectionValue.container ? sectionValue.container : null;
 }
 
+/** A question holds no edit, so it is none of the dialogs that hold a refresh back. */
+const EDIT_DIALOGS = '.krt-modal-overlay:not(.krt-confirm-overlay)';
+
 function anyModalOpen() {
-    return Array.prototype.some.call(document.querySelectorAll('.krt-modal-overlay'), (o) => {
+    return Array.prototype.some.call(document.querySelectorAll(EDIT_DIALOGS), (o) => {
         return window.getComputedStyle(o).display !== 'none';
     });
 }
@@ -152,6 +157,29 @@ const syncSocket = (function () {
         }, wait);
     }
 
+    /**
+     * @param {TopicEntry} entry the room
+     * @param {(listener: KrtLiveSyncHandlers) => void} call what each of its listeners hears
+     */
+    function tellAll(entry, call) {
+        [...entry.listeners].forEach(call);
+    }
+
+    /**
+     * Tells a listener that joined an acknowledged room what the others heard already, once its
+     * caller holds the subscription.
+     *
+     * @param {TopicEntry} entry the room
+     * @param {KrtLiveSyncHandlers} listener the listener
+     */
+    function catchUp(entry, listener) {
+        Promise.resolve().then(() => {
+            if (!entry.listeners.has(listener) || entry.state !== 'subscribed') return;
+            listener.onSubscribed?.();
+            if (entry.presence) listener.onPresence?.(entry.presence);
+        });
+    }
+
     /** @param {MessageEvent} ev the relay message */
     function onMessage(ev) {
         let msg;
@@ -170,12 +198,10 @@ const syncSocket = (function () {
             clearResubscribe(entry);
             entry.state = 'subscribed';
             entry.ackedOnce = true;
-            if (typeof entry.handlers.onSubscribed === 'function') {
-                entry.handlers.onSubscribed();
-            }
-            if (wasAcked && typeof entry.handlers.onResync === 'function') {
-                entry.handlers.onResync();
-            }
+            tellAll(entry, (listener) => {
+                listener.onSubscribed?.();
+                if (wasAcked) listener.onResync?.();
+            });
         } else if (msg.type === 'denied') {
             const retryable =
                 msg.reason === DENY_REASON_INDETERMINATE &&
@@ -184,17 +210,14 @@ const syncSocket = (function () {
             if (retryable) {
                 scheduleResubscribe(msg.topic, entry);
             }
-            if (typeof entry.handlers.onDenied === 'function') {
-                entry.handlers.onDenied();
-            }
+            tellAll(entry, (listener) => listener.onDenied?.());
         } else if (msg.type === 'changed') {
-            if (typeof entry.handlers.onChanged === 'function') {
-                entry.handlers.onChanged(Array.isArray(msg.sections) ? msg.sections : []);
-            }
+            const sections = Array.isArray(msg.sections) ? msg.sections : [];
+            tellAll(entry, (listener) => listener.onChanged?.(sections));
         } else if (msg.type === 'presence') {
-            if (typeof entry.handlers.onPresence === 'function') {
-                entry.handlers.onPresence(msg.sections || {});
-            }
+            const editors = msg.sections || {};
+            entry.presence = editors;
+            tellAll(entry, (listener) => listener.onPresence?.(editors));
         }
     }
 
@@ -241,6 +264,8 @@ const syncSocket = (function () {
 
     return {
         /**
+         * Joins a room. Several listeners of a page share it; the last one that leaves frees it.
+         *
          * @param {string} topic the topic room
          * @param {KrtLiveSyncHandlers} handlers the callbacks to register
          * @param {KrtLiveSyncSubscribeOptions} [options] how the relay authorizes the room
@@ -256,16 +281,22 @@ const syncSocket = (function () {
                 deniedAttempts: 0,
                 resubscribeTimer: null,
                 fallbackFirst: false,
+                listeners: new Set(),
+                presence: null,
             });
-            entry.handlers = handlers || {};
-            entry.fallbackFirst = !!(options && options.fallbackFirst);
+            const listener = { ...handlers };
+            entry.listeners.add(listener);
+            entry.fallbackFirst ||= !!(options && options.fallbackFirst);
             ensureSocket();
-            if (isOpen()) {
+            if (isOpen() && entry.state === 'subscribed') {
+                catchUp(entry, listener);
+            } else if (isOpen() && entry.state !== 'pending') {
                 entry.state = 'pending';
                 rawSend(subscribeFrame(topic, entry));
             }
             return {
                 unsubscribe() {
+                    if (!entry.listeners.delete(listener) || entry.listeners.size > 0) return;
                     clearResubscribe(entry);
                     delete topics[topic];
                 },
@@ -337,9 +368,11 @@ function createReceiver(cfg) {
         return signalSections.indexOf(sectionKey) < 0;
     });
 
-    /** @type {Record<string, boolean>} */
+    /** The number of the latest change; a waiting section holds the number of its own latest one. */
+    let latestChange = 0;
+    /** @type {Record<string, number>} */
     const pendingNow = {};
-    /** @type {Record<string, boolean>} */
+    /** @type {Record<string, number>} */
     const deferred = {};
     /** @type {number | null} */
     let timer = null;
@@ -434,13 +467,14 @@ function createReceiver(cfg) {
     }
 
     function deferAllVisibleSections() {
+        latestChange += 1;
         let anyVisible = false;
         allSections.forEach((sectionKey) => {
             const sel = sectionContainers[sectionKey];
             if (!sel || !document.querySelector(sel)) {
                 return;
             }
-            deferred[sectionKey] = true;
+            deferred[sectionKey] = latestChange;
             anyVisible = true;
         });
         if (anyVisible) {
@@ -450,16 +484,16 @@ function createReceiver(cfg) {
 
     function flushTimer() {
         timer = null;
-        const keys = Object.keys(pendingNow);
-        keys.forEach((k) => {
+        const due = Object.entries(pendingNow);
+        due.forEach(([k]) => {
             delete pendingNow[k];
         });
         /** @type {string[]} */
         const ready = [];
         let nowDeferred = false;
-        keys.forEach((k) => {
+        due.forEach(([k, change]) => {
             if (sectionBusy(k)) {
-                deferred[k] = true;
+                deferred[k] = change;
                 nowDeferred = true;
             } else {
                 delete deferred[k];
@@ -475,7 +509,7 @@ function createReceiver(cfg) {
 
     /** @param {string} sectionKey the section to re-render after the coalescing delay */
     function schedule(sectionKey) {
-        pendingNow[sectionKey] = true;
+        pendingNow[sectionKey] = latestChange;
         if (!timer) {
             timer = setTimeout(flushTimer, coalesceMs + Math.random() * coalesceMs);
         }
@@ -487,6 +521,7 @@ function createReceiver(cfg) {
             Array.isArray(incomingSections) && incomingSections.length
                 ? incomingSections
                 : allSections;
+        latestChange += 1;
         let anyDeferred = false;
         keys.forEach((sectionKey) => {
             const sel = sectionContainers[sectionKey];
@@ -494,7 +529,7 @@ function createReceiver(cfg) {
                 return;
             }
             if (sectionBusy(sectionKey)) {
-                deferred[sectionKey] = true;
+                deferred[sectionKey] = latestChange;
                 anyDeferred = true;
             } else {
                 schedule(sectionKey);
@@ -503,6 +538,24 @@ function createReceiver(cfg) {
         if (anyDeferred) {
             showPill();
         }
+    }
+
+    /**
+     * Notes which changes a re-render the page starts by itself covers: those known when it starts.
+     *
+     * @returns {(refreshed: string[]) => void} drops the covered changes of the sections that were
+     *     re-rendered; a change that arrived meanwhile stays
+     */
+    function beginRefresh() {
+        const covered = latestChange;
+        return (refreshed) => {
+            refreshed.forEach((sectionKey) => {
+                for (const waiting of [pendingNow, deferred]) {
+                    if (waiting[sectionKey] <= covered) delete waiting[sectionKey];
+                }
+            });
+            hidePillIfEmpty();
+        };
     }
 
     /** @type {NonNullable<KrtReceiverConfig['events']>} */
@@ -560,7 +613,7 @@ function createReceiver(cfg) {
         retarget(cfg.topic);
     }
 
-    return { apply, retarget };
+    return { apply, beginRefresh, retarget };
 }
 
 /** @type {KrtLiveSyncApi} */

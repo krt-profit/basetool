@@ -79,17 +79,35 @@ final class StarmapTreeBuilder {
   }
 
   /**
-   * Lets the run list an added object without a fact the catalogue may state.
+   * Lets the run list an added object without confirming a fact.
    *
    * @param guid the object's GUID
-   * @param fact the fact, which the object must lack
+   * @param fact the fact
    */
   void unread(@NotNull UUID guid, @NotNull StarmapMatchFacts.Fact fact) {
-    StarmapMatchFacts stored = StarmapMatchFacts.stored(objects.get(guid));
-    facts.put(
-        guid,
-        new StarmapMatchFacts(
-            guid, stored.name(), stored.type(), stored.placed(), stored.retired(), Set.of(fact)));
+    facts.put(guid, listed(objects.get(guid), Set.of(fact)));
+  }
+
+  /**
+   * Lets the run not list an added object, which the tree then holds as stored.
+   *
+   * @param guid the object's GUID
+   */
+  void unlisted(@NotNull UUID guid) {
+    facts.put(guid, StarmapMatchFacts.stored(objects.get(guid)));
+  }
+
+  @NotNull
+  private static StarmapMatchFacts listed(
+      @NotNull StarmapObject object, @NotNull Set<StarmapMatchFacts.Fact> unread) {
+    return new StarmapMatchFacts(
+        object.getP4kUuid(),
+        object.getName(),
+        object.getType(),
+        object.hasPosition(),
+        object.isP4kRetired(),
+        false,
+        unread);
   }
 
   /**
@@ -114,12 +132,13 @@ final class StarmapTreeBuilder {
   }
 
   /**
-   * Builds the tree.
+   * Builds the tree of a run that lists every added object, unless told otherwise.
    *
    * @return the tree of the added objects
    */
   @NotNull
   P4kStarmapTree build() {
+    objects.forEach((guid, object) -> facts.putIfAbsent(guid, listed(object, Set.of())));
     return P4kStarmapTree.of(objects, parents, facts);
   }
 }

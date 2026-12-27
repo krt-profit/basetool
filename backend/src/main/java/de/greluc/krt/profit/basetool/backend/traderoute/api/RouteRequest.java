@@ -31,6 +31,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -66,12 +67,13 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteRequest(
     @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
         List<@NotNull @Valid RouteShipEntry> ships,
-    @Nullable @Min(RouteRequestLimits.MIN_STOPS) Integer maxStops,
+    @With @Nullable @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+        Integer maxStops,
     boolean roundTrip,
     @With @Nullable UUID startTerminalId,
     @With @Nullable UUID endTerminalId,
     @With @Nullable RouteObjective objective,
-    @Nullable @Min(1) Integer timeLimitMinutes,
+    @Nullable @Min(1) @Max(RouteRequestLimits.MAX_TIME_LIMIT_MINUTES) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
     @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> forcedTerminalIds,
@@ -119,6 +121,19 @@ public record RouteRequest(
         RouteAvoidances.DEFAULT,
         1,
         null);
+  }
+
+  /**
+   * Names the entry of each ship that flies.
+   *
+   * @return as many entries as ships, in their order
+   */
+  @NotNull
+  @Unmodifiable
+  public List<RouteShipEntry> entryPerShip() {
+    return ships.stream()
+        .flatMap(entry -> Collections.nCopies(entry.ships(), entry).stream())
+        .toList();
   }
 
   /**

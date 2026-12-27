@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -63,9 +64,11 @@ class RouteRunner implements SmartLifecycle {
 
   private final RouteJobStore store;
   private final JobLanes lanes;
+  private final ResultWriter writer;
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
+  private final JobTally tally;
   private final ConcurrentMap<UUID, LocalRun> runs = new ConcurrentHashMap<>();
   private final RunRounds leases = new RunRounds("lease renewal");
   private final RunRounds reports = new RunRounds("reporting");
@@ -206,25 +209,73 @@ class RouteRunner implements SmartLifecycle {
           local
               .getWork()
               .run(local::improve, () -> local.isCancelled() || System.nanoTime() - start >= limit);
+      if (!isCutShort(local, outcome)) {
+        tally.computed(local.getStarter(), Duration.ofNanos(System.nanoTime() - start));
+        outcome = written(local, outcome);
+      }
     } catch (RuntimeException e) {
       log.error("Route computation {} failed.", local.id(), e);
+      outcome = null;
     } finally {
       finish(local, outcome);
     }
   }
 
+  /** Writes what was found to the target of its job; without a job that waits it ends aborted. */
+  private RouteWork.@Nullable Outcome written(
+      @NotNull LocalRun local, RouteWork.@NotNull Outcome found) {
+    return writer
+        .write(local.getStarter(), found.result(), () -> isAwaited(local))
+        .map(answer -> answer.equals(found.result()) ? found : found.answeredBy(answer))
+        .orElse(null);
+  }
+
+  /**
+   * Asks the store, since another replica may have ended the computation or taken its jobs off.
+   * Every job that still waits is decided for this computation and leaves it no more.
+   */
+  private boolean isAwaited(@NotNull LocalRun local) {
+    if (local.isCancelled() || !store.renewLease(local.id())) {
+      return false;
+    }
+    store.beginWriting(local.id());
+    return store.holders(local.id()).stream()
+        .map(holder -> store.decide(holder.jobId(), local.id()))
+        .toList()
+        .contains(local.id());
+  }
+
+  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@NotNull Outcome outcome) {
+    return !outcome.complete() && local.isCancelled();
+  }
+
   /** Stores the end; what cut a cancelled computation short takes care of its end itself. */
   private void finish(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
-    if (outcome != null && !outcome.complete() && local.isCancelled()) {
+    if (outcome != null && isCutShort(local, outcome)) {
       return;
     }
-    UnaryOperator<RouteRun> end = outcome == null ? this::aborted : run -> ended(run, outcome);
+    UnaryOperator<RouteRun> end =
+        outcome == null ? run -> run.aborted(clock.instant()) : run -> ended(run, outcome);
     AtomicBoolean effective = new AtomicBoolean();
     persist(local, () -> effective.set(end(local, end)));
     if (effective.get()) {
+      tally.ended(() -> store.ticketsOf(local.id()), counted(outcome));
       insist(local, () -> tellEnd(local));
       runs.remove(local.id());
     }
+  }
+
+  @NotNull
+  private static RouteJobOutcome counted(RouteWork.@Nullable Outcome outcome) {
+    if (outcome == null) {
+      return RouteJobOutcome.FAILED;
+    }
+    if (!outcome.complete()) {
+      return RouteJobOutcome.DEADLINE;
+    }
+    return outcome.result().refusal() == null
+        ? RouteJobOutcome.COMPLETED
+        : RouteJobOutcome.NOT_FITTING;
   }
 
   /** Stores the end and tells whether this replica's end is the one that took effect. */
@@ -239,11 +290,6 @@ class RouteRunner implements SmartLifecycle {
         clock.instant(),
         outcome.result(),
         outcome.currentUntil());
-  }
-
-  @NotNull
-  private RouteRun aborted(@NotNull RouteRun run) {
-    return run.ended(RouteJobStatus.ABORTED, clock.instant(), null, Instant.MIN);
   }
 
   private void tellEnd(@NotNull LocalRun local) {
@@ -322,8 +368,9 @@ class RouteRunner implements SmartLifecycle {
   private void abortAll() {
     try {
       for (LocalRun local : runs.values()) {
-        if (end(local, this::aborted)) {
+        if (end(local, run -> run.aborted(clock.instant()))) {
           tellEnd(local);
+          tally.ended(() -> store.ticketsOf(local.id()), RouteJobOutcome.LEASE_EXPIRED);
         }
       }
     } catch (RouteJobsUnavailableException e) {

@@ -21,6 +21,8 @@
 
 /** @typedef {ApiDto<'RatingObject'>} RatingObject */
 /** @typedef {ApiDto<'RatingAggregate'>} RatingAggregate */
+/** @typedef {ApiDto<'RatingShare'>} RatingShare */
+/** @typedef {{ key: string, rating: RatingAggregate | null | undefined }} KeyedRating */
 /** @typedef {ApiDto<'OwnLatestRating'>} OwnReport */
 /** @typedef {ApiDto<'TerminalChoice'>} TerminalChoice */
 /** @typedef {NonNullable<RatingObject['scale']>} RatingScale */
@@ -48,6 +50,17 @@ export const STEPS = /** @type {const} */ ({
     BUGS: [1, 2, 3, 4, 5],
     AVAILABILITY: [100, 50, 0],
 });
+
+/**
+ * Tells whether a rating is worse than a limit allows.
+ *
+ * @param {RatingAggregate | null | undefined} rating the mean, none while too few members reported
+ * @param {number | null | undefined} most the highest mean that is allowed, none without a limit
+ * @returns {boolean} true for a mean above the limit
+ */
+export function isAbove(rating, most) {
+    return (rating?.value ?? 0) > (most ?? Infinity);
+}
 
 /**
  * Names the danger of a place.
@@ -91,10 +104,45 @@ export function objectKey({ scale, placeId, terminalId, commodityId, side }) {
     return [scale, placeId, terminalId, commodityId, side].map((part) => part ?? '').join(':');
 }
 
+/**
+ * Names the danger at a terminal.
+ *
+ * @param {string} terminalId the terminal
+ * @returns {string} the name
+ */
+export function dangerAtKey(terminalId) {
+    return objectKey({ scale: 'DANGER', terminalId });
+}
+
+/**
+ * Lists the combined ratings a stop carries. A stop does not name its place, so its danger has the name of
+ * the terminal.
+ *
+ * @param {ApiDto<'TradeRouteStop'>} stop the stop
+ * @returns {KeyedRating[]} the ratings, each with the name lost ratings have
+ */
+export function ratingsAt({ terminalId = '', danger, bugs, trades = [] }) {
+    return [
+        { key: dangerAtKey(terminalId), rating: danger },
+        { key: objectKey(bugsOf(terminalId)), rating: bugs },
+        ...trades.map(({ commodityId = '', side = 'PURCHASE', availability }) => ({
+            key: objectKey(availabilityOf(terminalId, commodityId, side)),
+            rating: availability,
+        })),
+    ];
+}
+
 /** The aggregates of one data version beside the member's own newest reports. */
 export class StopRatings {
     /** @param {ApiDto<'StopRatings'>} ratings what the backend shows */
-    constructor({ ratings = [], own = [], reportable = [], rules = [] }) {
+    constructor({
+        ratings = [],
+        own = [],
+        reportable = [],
+        rules = [],
+        minimumMembers = 0,
+        distributionMembers = 0,
+    }) {
         this.aggregates = ratings;
         this.byKey = new Map(ratings.map((rating) => [objectKey(rating.object ?? {}), rating]));
         this.ownByKey = /** @type {Map<string, OwnReport>} */ (new Map());
@@ -104,13 +152,16 @@ export class StopRatings {
         }
         this.reportable = reportable;
         this.rules = rules;
+        this.minimumMembers = minimumMembers;
+        this.distributionMembers = distributionMembers;
     }
 
     /**
      * Finds what all members say about an object.
      *
      * @param {RatingObject} object the object
-     * @returns {RatingAggregate | null} the aggregate, or null without a counting report
+     * @returns {RatingAggregate | null} the aggregate, or null below the minimum of members, which
+     *     holds for no report at all as well (REQ-TRADE-125)
      */
     of(object) {
         return this.byKey.get(objectKey(object)) ?? null;
@@ -196,7 +247,7 @@ export function placeAddress(terminal) {
  * @param {string} column the column
  * @param {StopRatings} ratings the aggregates
  * @returns {string | number | null} the name, the danger or the worst bug rating of its terminals;
- *     null without a counting report
+ *     null where too few members reported, or nobody
  */
 export function sortValue({ name, placeId, terminals }, column, ratings) {
     if (column === 'danger') {

@@ -34,7 +34,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -62,9 +67,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.R
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipHandling;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.TradeLine;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -96,6 +104,11 @@ class RouteDescriberTest {
   private static final UUID HIDDEN = new UUID(1, 3);
   private static final int SURCHARGE = 30;
   private static final Instant REPORTED = Instant.parse("2954-06-01T10:00:00Z");
+  private static final RouteRequest ASKED =
+      new RouteRequestResolverTest.Draft()
+          .excluded(Set.of(MINE))
+          .offers(new RouteOfferFilters(false, BigDecimal.ONE, BigDecimal.ONE, null))
+          .build();
 
   private final TradeCatalogueLabels labels = mock(TradeCatalogueLabels.class);
   private final RouteDescriber describer = new RouteDescriber(labels);
@@ -185,8 +198,40 @@ class RouteDescriberTest {
     assertThat(last.trades().getFirst().availability()).isEqualTo(demand);
   }
 
+  @Test
+  void aStoredRouteTakesTheRatingsOfTodayAsAComputedOneDoes() {
+    RouteRatings ratings =
+        new RouteRatings(
+            Map.of(
+                RatingObject.danger(PLACE),
+                rated(RatingObject.danger(PLACE)),
+                RatingObject.bugs(MINE),
+                rated(RatingObject.bugs(MINE)),
+                RatingObject.availability(CITY, ORE, TradeSide.SALE),
+                rated(RatingObject.availability(CITY, ORE, TradeSide.SALE))));
+    Map<UUID, RouteTerminal> terminals = Map.of(MINE, terminal(MINE), CITY, terminal(CITY));
+    TradeRoute unrated = describe(1.0);
+    TradeRoute rated =
+        describer.describe(List.of(route(1.0)), request(Set.of(), ratings)).getFirst();
+
+    TradeRoute shown = RatedRoutes.of(content(unrated), terminals, ratings);
+
+    assertThat(rated.stops())
+        .extracting(TradeRouteStop::violations)
+        .containsExactly(
+            Set.of(StopViolation.EXCLUDED, StopViolation.DANGER, StopViolation.BUGS),
+            Set.of(StopViolation.DANGER));
+    assertThat(shown.stops()).isEqualTo(rated.stops());
+    assertThat(shown.withStops(unrated.stops())).isEqualTo(unrated);
+    assertThat(RatedRoutes.of(content(shown), terminals, RouteRatings.NONE)).isEqualTo(unrated);
+  }
+
+  private static RouteContent content(TradeRoute route) {
+    return new RouteContent(ASKED, List.of(), route, "stored");
+  }
+
   private static RatingAggregate rated(RatingObject object) {
-    return new RatingAggregate(object, BigDecimal.TWO, 3, true, 0, List.of());
+    return new RatingAggregate(object, BigDecimal.TWO, 3, 0, null);
   }
 
   @Test
@@ -304,6 +349,27 @@ class RouteDescriberTest {
   }
 
   @Test
+  void aStandInOfOneShipMarksTheRouteAsAnEstimate() {
+    RouteJobShip known = ship(false, Set.of());
+
+    assertThat(estimatedWith(known, known)).isFalse();
+    assertThat(estimatedWith(known, ship(false, Set.of(DriveEstimate.SUBSTITUTE_VALUES)))).isTrue();
+    assertThat(estimatedWith(known, ship(true, Set.of()))).isTrue();
+  }
+
+  private boolean estimatedWith(RouteJobShip... ships) {
+    ResolvedRequest request = request(Set.of(), RouteRatings.NONE, List.of(ships));
+    return describer.describe(List.of(route(1.0)), request).getFirst().estimated();
+  }
+
+  private static RouteJobShip ship(boolean scuEstimated, Set<DriveEstimate> estimates) {
+    RouteShipDrive drive =
+        new RouteShipDrive(ORE, DriveSource.FACTORY, false, estimates, TestDrives.TS_2, null);
+    return new RouteJobShip(
+        ORE, null, 100, new RouteShipValues(100, List.of(), scuEstimated, drive), null);
+  }
+
+  @Test
   void aForcedTerminalTheRouteDoesNotVisitIsNamed() {
     UUID elsewhere = new UUID(0, 3);
     ResolvedRequest request = request(Set.of(MINE, elsewhere));
@@ -389,6 +455,11 @@ class RouteDescriberTest {
   }
 
   private static ResolvedRequest request(Set<UUID> forced, RouteRatings ratings) {
+    return request(forced, ratings, List.of());
+  }
+
+  private static ResolvedRequest request(
+      Set<UUID> forced, RouteRatings ratings, List<RouteJobShip> ships) {
     RouteSnapshot snapshot =
         new RouteSnapshot(
             Set.of(),
@@ -401,13 +472,13 @@ class RouteDescriberTest {
     RouteData data = mock(RouteData.class);
     when(data.geometry()).thenReturn(mock(TravelGeometry.class));
     return new ResolvedRequest(
-        new RouteRequestResolverTest.Draft().excluded(Set.of(MINE)).build(),
+        ASKED,
         RouteQueries.with(RouteObjective.MAX_PROFIT),
         forced,
         data,
         snapshot,
         TravelConditions.WITHOUT_SHIP,
-        List.of(),
+        ships,
         0);
   }
 

@@ -31,7 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectLocks;
@@ -78,7 +78,7 @@ class LocationServiceTest {
 
   @Mock private UexStoragePlaceRows uexStoragePlaceRows;
   @Mock private StarmapStorageProposals storageProposals;
-  @Mock private CatalogueAdminLiveSync adminLiveSync;
+  @Mock private CatalogueChange catalogueChange;
 
   private LocationService locationService;
 
@@ -95,7 +95,7 @@ class LocationServiceTest {
             starmapVisibility,
             uexStoragePlaceRows,
             storageProposals,
-            adminLiveSync);
+            catalogueChange);
   }
 
   @Test
@@ -122,7 +122,7 @@ class LocationServiceTest {
     assertNotNull(savedLocation);
     assertEquals("Port Olisar", savedLocation.getName());
     verify(locationRepository, times(1)).saveAndFlush(savedLocation);
-    verify(adminLiveSync).starmapChanged();
+    verify(catalogueChange).starmapChanged();
   }
 
   @Test
@@ -190,7 +190,7 @@ class LocationServiceTest {
         assertThrows(DuplicateEntityException.class, () -> locationService.createLocation(request));
 
     assertEquals("error.location.name.duplicate", refused.getMessage());
-    verifyNoInteractions(auditRecorder, adminLiveSync);
+    verifyNoInteractions(auditRecorder, catalogueChange);
   }
 
   @Test
@@ -233,7 +233,7 @@ class LocationServiceTest {
 
     assertEquals(
         "Cannot delete location: It is currently used by one or more ships.", thrown.getMessage());
-    verifyNoInteractions(adminLiveSync);
+    verifyNoInteractions(catalogueChange);
     verify(orderUsage, never()).isUsed(any(UUID.class));
     verify(locationRepository, never()).delete(any(Location.class));
   }
@@ -272,7 +272,7 @@ class LocationServiceTest {
     verify(shipUsage).isUsed(locId);
     verify(orderUsage).isUsed(locId);
     verify(locationRepository).delete(location);
-    verify(adminLiveSync).starmapChanged();
+    verify(catalogueChange).starmapChanged();
   }
 
   @Test
@@ -348,7 +348,7 @@ class LocationServiceTest {
     Location result = locationService.updateLocation(id, dto);
 
     assertTrue(result.getHomeLocation(), "updateLocation must copy the homeLocation flag from DTO");
-    verify(adminLiveSync).starmapChanged();
+    verify(catalogueChange).starmapChanged();
   }
 
   @Test
@@ -365,7 +365,7 @@ class LocationServiceTest {
     locationService.updateLocation(
         id, new LocationDto(id, "Lorville", null, false, false, 1L, null, null, null, null));
 
-    verify(adminLiveSync, never()).starmapChanged();
+    verify(catalogueChange, never()).starmapChanged();
   }
 
   /**

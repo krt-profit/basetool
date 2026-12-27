@@ -28,6 +28,7 @@
     - lib/deploy-release.sh
     - lib/deploy-observability.sh
     - lib/deploy-drift.sh
+    - lib/deploy-install-only.sh
     - lib/deploy-config.sh
     - lib/restic-repo.sh
     - lib/backup-months.sh

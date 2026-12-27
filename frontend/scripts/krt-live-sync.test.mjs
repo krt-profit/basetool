@@ -19,12 +19,13 @@
 
 /**
  * Regression tests for the live-sync socket's re-subscribe of topics denied as indeterminate, for
- * the receiver's signal sections (REQ-FE-015, ADR-0094) and for the sections an edited, unsaved form
+ * rooms with several listeners, for the receiver's signal sections (REQ-FE-015, ADR-0094) and for the sections an edited, unsaved form
  * holds back (REQ-FE-024): the script is run in a vm context with a fake WebSocket, fake timers and
  * a fake page.
  */
 
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import vm from 'node:vm';
 import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
@@ -33,19 +34,6 @@ const SOURCE = flattenModule('kernel/krt-live-sync.js', {
     '/js/kernel/krt-maintenance.js':
         'const krtMaintenance = { entered: 0, enter() { this.entered += 1; }, observe() { return false; }, isActive() { return false; }, isMaintenanceResponse() { return false; } };',
 });
-
-let failures = 0;
-
-/** Runs one named case, recording rather than throwing so every case reports. */
-function test(name, fn) {
-    try {
-        fn();
-        console.log(`ok - ${name}`);
-    } catch (e) {
-        failures += 1;
-        console.error(`not ok - ${name}\n${e.stack}`);
-    }
-}
 
 /** Builds a fresh script context with a controllable socket, clock, random source and page. */
 function harness(randomValue = 0.5, page = {}) {
@@ -284,6 +272,98 @@ test('a retry does nothing once the topic was unsubscribed', () => {
 });
 
 /**
+ * Joins a room and records what the listener hears.
+ *
+ * @param {object} sync the script's API
+ * @param {string} topic the room
+ * @returns {{heard: string[], unsubscribe(): void}} the calls by name and the way out
+ */
+function listener(sync, topic) {
+    const heard = [];
+    const { unsubscribe } = sync.subscribe(topic, {
+        onSubscribed: () => heard.push('subscribed'),
+        onResync: () => heard.push('resync'),
+        onChanged: (sections) => heard.push(`changed ${sections}`),
+        onPresence: (sections) => heard.push(`presence ${Object.keys(sections)}`),
+        onDenied: () => heard.push('denied'),
+    });
+    return { heard, unsubscribe };
+}
+
+/** Joins one room with two listeners on an open, acknowledged socket. */
+function sharedRoom() {
+    const h = harness();
+    const first = listener(h.sync, 'order:1');
+    const second = listener(h.sync, 'order:1');
+    const ws = h.sockets[0];
+    ws.open();
+    ws.message({ type: 'subscribed', topic: 'order:1' });
+    return { h, ws, first, second };
+}
+
+test('two listeners of one room share a subscribe frame and both hear it', () => {
+    const { ws, first, second } = sharedRoom();
+    ws.message({ type: 'changed', topic: 'order:1', sections: ['money'] });
+
+    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'order:1' }]);
+    assert.deepEqual(first.heard, ['subscribed', 'changed money']);
+    assert.deepEqual(second.heard, first.heard);
+});
+
+test('a listener that leaves a shared room leaves the other one in it', () => {
+    const { h, ws, first, second } = sharedRoom();
+    first.unsubscribe();
+    first.unsubscribe();
+    ws.message({ type: 'changed', topic: 'order:1', sections: ['money'] });
+
+    assert.deepEqual(first.heard, ['subscribed']);
+    assert.deepEqual(second.heard, ['subscribed', 'changed money']);
+    assert.deepEqual(Array.from(h.sync.subscribedTopics()), ['order:1']);
+});
+
+test('the last listener that leaves frees the room', () => {
+    const { h, ws, first, second } = sharedRoom();
+    first.unsubscribe();
+    second.unsubscribe();
+    assert.deepEqual(Array.from(h.sync.subscribedTopics()), []);
+
+    ws.sent.length = 0;
+    const third = listener(h.sync, 'order:1');
+    first.unsubscribe();
+    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'order:1' }]);
+    ws.message({ type: 'subscribed', topic: 'order:1' });
+    assert.deepEqual(third.heard, ['subscribed']);
+});
+
+test('a resync and a denial reach every listener of a room', () => {
+    const { h, ws, first, second } = sharedRoom();
+    ws.close(1006);
+    h.fire(h.live()[0]);
+    const next = h.sockets[1];
+    next.open();
+    next.message({ type: 'subscribed', topic: 'order:1' });
+    next.message({ type: 'denied', topic: 'order:1', reason: 'authz' });
+
+    assert.deepEqual(first.heard, ['subscribed', 'subscribed', 'resync', 'denied']);
+    assert.deepEqual(second.heard, first.heard);
+});
+
+test('a listener that joins an acknowledged room learns its state without a frame', async () => {
+    const { h, ws, first } = sharedRoom();
+    ws.message({ type: 'presence', topic: 'order:1', sections: { money: [] } });
+    ws.sent.length = 0;
+    const late = listener(h.sync, 'order:1');
+    const gone = listener(h.sync, 'order:1');
+    gone.unsubscribe();
+    assert.deepEqual(late.heard, [], 'not before the subscription is handed out');
+    await null;
+
+    assert.deepEqual(late.heard, ['subscribed', 'presence money']);
+    assert.deepEqual(gone.heard, []);
+    assert.deepEqual(ws.sent, []);
+    assert.deepEqual(first.heard, ['subscribed', 'presence money']);
+});
+/**
  * A form that keeps its attributes, so the unsaved mark can be set and cleared on it.
  *
  * @param {object[]} [controls] the nodes inside the form
@@ -323,11 +403,11 @@ function fakeContainer(forms = [], others = []) {
  * document listeners that `dispatchEvent` reaches. The order section holds a form with a save
  * button and, outside the form, a filter field.
  *
- * @returns {{page: object, modal: {open: boolean}, pills: object[], orderForm: object,
+ * @returns {{page: object, modal: {open: boolean, asks: boolean}, pills: object[], orderForm: object,
  *     saveButton: object, filterField: object}} the fake page and its state
  */
 function sectionPage() {
-    const modal = { open: false };
+    const modal = { open: false, asks: false };
     const pills = [];
     const saveButton = {};
     const filterField = {};
@@ -345,11 +425,21 @@ function sectionPage() {
             (listeners[event.type] || []).forEach((fn) => fn(event));
             return true;
         },
-        querySelectorAll: (sel) => (sel === '.krt-modal-overlay' && modal.open ? [{}] : []),
+        querySelectorAll: (sel) => {
+            if (!sel.startsWith('.krt-modal-overlay')) return [];
+            const seesQuestions = !sel.includes(':not(.krt-confirm-overlay)');
+            return modal.open || (modal.asks && seesQuestions) ? [{}] : [];
+        },
         querySelector: (sel) => containers[sel] || null,
-        getElementById: () => null,
+        getElementById: (id) => pills.find((pill) => pill.id === id && !pill.removed) || null,
         createElement: () => {
-            const pill = { listeners: {}, remove() {} };
+            const pill = {
+                listeners: {},
+                removed: false,
+                remove() {
+                    pill.removed = true;
+                },
+            };
             pill.addEventListener = (type, fn) => {
                 pill.listeners[type] = fn;
             };
@@ -366,7 +456,7 @@ function signalReceiver() {
     const fake = sectionPage();
     const h = harness(0.5, fake.page);
     const refreshed = [];
-    h.sync.createReceiver({
+    const receiver = h.sync.createReceiver({
         topic: 'refinery-order:1',
         sections: {
             order: { container: '#order' },
@@ -378,7 +468,9 @@ function signalReceiver() {
     ws.open();
     ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
     const flush = () => h.live().forEach((timer) => h.fire(timer));
-    return { h, ws, fake, refreshed, flush };
+    const change = (...sections) =>
+        ws.message({ type: 'changed', topic: 'refinery-order:1', sections });
+    return { h, ws, fake, receiver, refreshed, flush, change };
 }
 
 test('a resync refreshes every section except a signal section', () => {
@@ -395,6 +487,15 @@ test('a signal section is applied while a modal defers the others', () => {
     r.flush();
     assert.deepEqual(r.refreshed, [['deleted']]);
     assert.equal(r.fake.pills.length, 1);
+});
+
+test('a question on the page holds no section back', () => {
+    const r = signalReceiver();
+    r.fake.modal.asks = true;
+    r.ws.message({ type: 'changed', topic: 'refinery-order:1', sections: ['order'] });
+    r.flush();
+    assert.deepEqual(r.refreshed, [['order']]);
+    assert.equal(r.fake.pills.length, 0);
 });
 
 test('a subscribe denial and its pill never refresh a signal section', () => {
@@ -461,7 +562,56 @@ test('clearing an unmarked form refreshes nothing', () => {
     assert.deepEqual(r.refreshed, []);
 });
 
-if (failures > 0) {
-    console.error(`${failures} failed`);
-    process.exit(1);
-}
+test('a finished own refresh drops the change it has covered and the pill', () => {
+    const r = signalReceiver();
+    r.fake.modal.open = true;
+    r.change('order');
+    assert.equal(r.fake.pills.length, 1);
+    r.receiver.beginRefresh()(['order']);
+    assert.equal(r.fake.pills[0].removed, true);
+    r.fake.modal.open = false;
+    r.fake.pills[0].listeners.click();
+    assert.deepEqual(r.refreshed, []);
+});
+
+test('a change that arrives during an own refresh stays held back', () => {
+    const r = signalReceiver();
+    r.fake.modal.open = true;
+    r.change('order');
+    const finish = r.receiver.beginRefresh();
+    r.change('order');
+    finish(['order']);
+    assert.equal(r.fake.pills[0].removed, false);
+    r.fake.modal.open = false;
+    r.fake.pills[0].listeners.click();
+    assert.deepEqual(r.refreshed, [['order']]);
+});
+
+test('an own refresh that failed keeps the change held back', () => {
+    const r = signalReceiver();
+    r.fake.modal.open = true;
+    r.change('order');
+    r.receiver.beginRefresh()([]);
+    assert.equal(r.fake.pills[0].removed, false);
+});
+
+test('an own refresh covers a change that waits for its coalescing delay', () => {
+    const r = signalReceiver();
+    r.change('order');
+    r.receiver.beginRefresh()(['order']);
+    r.fake.modal.open = true;
+    r.flush();
+    assert.deepEqual(r.refreshed, []);
+    assert.equal(r.fake.pills.length, 0);
+});
+
+test('a change that waits for its delay keeps its age when it is held back', () => {
+    const r = signalReceiver();
+    r.change('order');
+    const finish = r.receiver.beginRefresh();
+    r.fake.modal.open = true;
+    r.flush();
+    assert.equal(r.fake.pills.length, 1);
+    finish(['order']);
+    assert.equal(r.fake.pills[0].removed, true);
+});

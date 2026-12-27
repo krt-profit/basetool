@@ -25,6 +25,7 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { inventoryHooks } from '/js/inventory/inventory-hooks.js';
@@ -181,14 +182,10 @@ function runNoteUpdate(btn, id, noteValue) {
                 inventoryHooks.notifyChanged();
             }
         },
-        onError(status) {
-            if (status === 403) {
-                showInventoryToast('error', noteI18n.forbidden);
-            } else if (status === 400 || status === 422) {
-                showInventoryToast('error', noteI18n.tooLong);
-            } else {
-                showInventoryToast('error', noteI18n.generic);
-            }
+        onError(status, body) {
+            if (isLockHeld(body)) return false;
+            const reason = status === 403 ? noteI18n.forbidden : body?.detail;
+            showInventoryToast('error', reason || noteI18n.generic);
             return true;
         },
     });

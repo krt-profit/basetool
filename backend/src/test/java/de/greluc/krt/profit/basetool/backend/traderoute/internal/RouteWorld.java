@@ -33,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -86,6 +88,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
   private final Map<UUID, RouteCommodity> commodities = new HashMap<>();
   private final List<TradeOfferFacts> prices = new ArrayList<>();
   private final List<FlyingShip> ships = new ArrayList<>();
+  private final Map<RatingObject, RatingAggregate> ratings = new HashMap<>();
 
   /**
    * Returns the id behind a name.
@@ -121,6 +124,19 @@ public final class RouteWorld implements TradeCatalogueLabels {
               true,
               true));
     }
+    return this;
+  }
+
+  /**
+   * Lets members report bugs of a terminal.
+   *
+   * @param terminal the terminal
+   * @param mean what they report on average
+   * @return this world
+   */
+  public RouteWorld bugs(UUID terminal, int mean) {
+    RatingObject object = RatingObject.bugs(terminal);
+    ratings.put(object, new RatingAggregate(object, BigDecimal.valueOf(mean), 3, 0, null));
     return this;
   }
 
@@ -267,7 +283,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
             Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
         StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
         PRICE_RULES,
-        RouteRatings.NONE,
+        new RouteRatings(ratings),
         "v" + prices.size(),
         Instant.EPOCH);
   }
@@ -283,14 +299,38 @@ public final class RouteWorld implements TradeCatalogueLabels {
   }
 
   /**
-   * Makes a resolver of ship lists that always answers with this world's ships.
+   * Makes a resolver of ship lists that always answers with this world's ships; entries with frozen
+   * values fly with those and their own cash.
    *
    * @return the resolver, a mock
    */
   public RouteShipResolver fleet() {
     RouteShipResolver fleet = mock(RouteShipResolver.class);
-    lenient().when(fleet.resolve(any(), any(), any())).thenAnswer(_ -> List.copyOf(ships));
+    lenient()
+        .when(fleet.resolve(any(), any(), any()))
+        .thenAnswer(call -> flying(call.getArgument(0)));
     return fleet;
+  }
+
+  private List<FlyingShip> flying(List<RouteShipEntry> entries) {
+    return entries.stream().allMatch(entry -> entry.values() != null)
+        ? entries.stream().map(RouteWorld::frozen).toList()
+        : List.copyOf(ships);
+  }
+
+  private static FlyingShip frozen(RouteShipEntry entry) {
+    return new FlyingShip(
+        new RouteShip(
+            entry.shipTypeId(),
+            entry.values().scu() - entry.reservedScu(),
+            entry.startingCapital(),
+            true,
+            List.of()),
+        null,
+        ShipHold.of(entry.values()),
+        TestDrives.known(TestDrives.TS_2),
+        null,
+        null);
   }
 
   /**
@@ -322,6 +362,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
     MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
     when(overheads.effective(any()))
         .thenReturn(new RouteStopTimes(new KindMinutes(5, 5, 5, 5), new KindMinutes(1, 1, 1, 1)));
+    lenient().when(overheads.withDefaults(any())).thenAnswer(call -> call.getArgument(0));
     TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
     return new RouteRequestResolver(
         () -> data,

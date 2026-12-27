@@ -53,7 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
  * UserAccountMergeCoverageTest}.
  *
  * <p>Where a unique constraint lets the same row exist on both accounts, the source's duplicate is
- * dropped. A module may refuse the merge: a {@code bank_holder} on both accounts means two ledgers.
+ * dropped. A module may refuse the merge: a {@code bank_holder} on both accounts means two ledgers,
+ * and a settled operation both have a part in would change amounts that count as paid.
  */
 @Service
 @RequiredArgsConstructor
@@ -134,13 +135,13 @@ public class UserAccountMergeService {
    * @return the surviving target account
    * @throws NotFoundException when either account is unknown
    * @throws BusinessConflictException when the two ids are the same, or a module refuses the merge
-   *     (both accounts hold a bank-holder row)
+   *     (both accounts hold a bank-holder row, or have a part in the payout of a settled operation)
    */
   @Transactional
   @NotNull
   public User merge(@NotNull UUID sourceUserId, @NotNull UUID targetUserId, @NotNull UUID adminId) {
     if (sourceUserId.equals(targetUserId)) {
-      throw new BusinessConflictException("An account cannot be merged into itself");
+      throw new BusinessConflictException("error.account_merge.same_account");
     }
     profitHierarchy.lockForOrderWrite();
     List<UserReassignmentParticipant> ordered = inRunOrder();
@@ -170,6 +171,7 @@ public class UserAccountMergeService {
         total += column.rows();
       }
     }
+    entityManager.flush();
     entityManager.clear();
 
     AuditDetails details = AuditDetails.of("fromUser", sourceUserId).with("rows", total);

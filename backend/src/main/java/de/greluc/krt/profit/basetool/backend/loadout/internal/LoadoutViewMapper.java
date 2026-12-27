@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotName;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPartDto;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,17 +52,23 @@ final class LoadoutViewMapper {
   private final Map<String, SlotAssignment> assignments;
 
   /**
-   * Lists the slots a member sees. A port that is no equipment is left out; a slot below it hangs
-   * below the next listed slot.
+   * Lists the slots a member sees.
    *
    * @param resolved the resolved loadout
    * @return the slots in game order, each before the ones below it
    */
   @NotNull
   List<ResolvedSlotDto> slots(@NotNull ResolvedLoadout resolved) {
-    List<ResolvedSlotDto> listed = new ArrayList<>();
-    collect(resolved.slots(), null, resolved.assignableMounts().keySet(), listed);
-    return listed;
+    Set<String> assignable = resolved.assignableMounts().keySet();
+    List<ListedSlot> listed = ListedSlot.of(resolved);
+    List<SlotName> names = SlotNaming.of(listed);
+    List<ResolvedSlotDto> slots = new ArrayList<>(listed.size());
+    for (int index = 0; index < listed.size(); index++) {
+      ResolvedSlot slot = listed.get(index).slot();
+      boolean mount = assignable.contains(SlotEntry.key(slot.path())) && !slot.port().pathShared();
+      slots.add(slot(listed.get(index), names.get(index), mount));
+    }
+    return slots;
   }
 
   /**
@@ -88,45 +95,36 @@ final class LoadoutViewMapper {
   }
 
   /**
-   * Collects the listed slots among siblings and below them.
+   * Maps a slot.
    *
-   * @param siblings the siblings
-   * @param parentPath the path of the next listed slot above, or {@code null}
-   * @param assignable the keys of the top mounts a member can assign
-   * @param listed takes the slots
+   * @param listed the slot with its place
+   * @param name the building blocks of its name
+   * @param mount whether it is a top mount the member can assign
+   * @return the DTO
    */
-  private void collect(
-      @NotNull List<ResolvedSlot> siblings,
-      @Nullable String parentPath,
-      @NotNull Set<String> assignable,
-      @NotNull List<ResolvedSlotDto> listed) {
-    for (ResolvedSlot slot : siblings) {
-      if (slot.kind() != null && slot.listed()) {
-        LoadoutPort port = slot.port();
-        boolean mount = assignable.contains(SlotEntry.key(slot.path())) && !port.pathShared();
-        SlotAssignment set = mount ? assignments.get(SlotEntry.key(slot.path())) : null;
-        listed.add(
-            new ResolvedSlotDto(
-                slot.path(),
-                parentPath,
-                slot.kind(),
-                port.displayName(),
-                port.displayNameDe(),
-                port.minSize(),
-                port.maxSize(),
-                port.fixed(),
-                port.pathShared(),
-                slot.origin(),
-                LoadoutPartDto.ofNullable(slot.item()),
-                slot.unknownPart(),
-                entry(slot.entry()),
-                mount,
-                set == null ? null : set.assignment()));
-        collect(slot.slots(), slot.path(), assignable, listed);
-      } else {
-        collect(slot.slots(), parentPath, assignable, listed);
-      }
-    }
+  private @NotNull ResolvedSlotDto slot(
+      @NotNull ListedSlot listed, @NotNull SlotName name, boolean mount) {
+    ResolvedSlot slot = listed.slot();
+    LoadoutPort port = slot.port();
+    SlotAssignment set = mount ? assignments.get(SlotEntry.key(slot.path())) : null;
+    return new ResolvedSlotDto(
+        slot.path(),
+        listed.parentPath(),
+        name,
+        listed.kind().getGroup(),
+        port.displayName(),
+        port.displayNameDe(),
+        port.minSize(),
+        port.maxSize(),
+        port.fixed(),
+        port.pathShared(),
+        slot.origin(),
+        LoadoutPartDto.ofNullable(slot.item()),
+        slot.unknownPart(),
+        entry(slot.entry()),
+        mount,
+        set == null ? null : set.assignment(),
+        slot.deviates());
   }
 
   /**

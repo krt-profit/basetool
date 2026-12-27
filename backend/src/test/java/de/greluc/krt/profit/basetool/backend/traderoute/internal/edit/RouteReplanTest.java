@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;

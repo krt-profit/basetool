@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
 /** The form of an opened mission route: its fleet, its fixed stops and its stop times (REQ-TRADE-099). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
@@ -40,7 +41,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @typedef {object} FormPorts
  * @property {() => ApiDto<'MissionRouteSummary'>} route the route as last read
  * @property {() => ApiDto<'MissionRoutesResponse'>} mission the mission's routes and units
- * @property {() => ApiDto<'TradeRoute'> | undefined} plan the stored plan as last read
+ * @property {() => ApiDto<'MissionRouteDetail'> | null} detail the route with its stored plan as last
+ *     read
  * @property {Map<string, ApiDto<'MeasuringDrivesDto'>>} drives the drives by ship type
  * @property {number} searchStops the most stops a search plans
  */
@@ -82,6 +84,7 @@ export class MissionRouteForm {
     draw() {
         const moved = this.isOutdated();
         const kept = this.edits.any();
+        const fresh = moved && !kept;
         if (!moved || !kept) this.renew();
         const { fleet, pins, times } = this.shown;
         patchHtml(
@@ -99,8 +102,9 @@ export class MissionRouteForm {
                       )}</button></div>`
                     : ''
             }`,
+            { fresh },
         );
-        if (moved && !kept) this.element.reset();
+        if (fresh) this.element.reset();
     }
 
     /** Takes the stored plan into every part the manager did not change. */
@@ -125,10 +129,10 @@ export class MissionRouteForm {
 
     /** Takes the stops of the stored plan with the fixed ones the manager chose. */
     renewPins() {
-        const plan = this.ports.plan();
+        const detail = this.ports.detail();
         this.shown.pins =
-            this.isManaged() && plan
-                ? pinnedStops(plan, this.ports.searchStops, this.edits.parts.pins)
+            this.isManaged() && detail
+                ? pinnedStops(detail, this.ports.searchStops, this.edits.parts.pins)
                 : krtHtml``;
     }
 
@@ -196,7 +200,7 @@ export class MissionRouteForm {
 
     /** @returns {string[]} the terminals whose stops keep their position */
     pins() {
-        const plan = this.ports.plan();
+        const plan = this.ports.detail()?.plan;
         return plan ? fixedStops(plan, this.ports.searchStops, this.edits.parts.pins) : [];
     }
 }

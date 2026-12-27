@@ -79,6 +79,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 const edited = (ids, extra) => ({
     body: job([over(ids, extra)], { id: 'edit', kind: 'REPLAN' }),
 });
+
 const ids = (stops) => stops.map(({ terminalId }) => terminalId).join('');
 
 test('removing a stop plans the others anew and drops the terminal from the request', async () => {

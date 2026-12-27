@@ -68,4 +68,14 @@ public record WeaponFireMode(
         stored.getZeroDamageRange(),
         stored.getDetails());
   }
+
+  /**
+   * Reads the damage per type and the timing.
+   *
+   * @return the details, {@link WeaponModeDetails#NONE} for an entry without any
+   */
+  @NotNull
+  public WeaponModeDetails statedDetails() {
+    return details == null ? WeaponModeDetails.NONE : details;
+  }
 }

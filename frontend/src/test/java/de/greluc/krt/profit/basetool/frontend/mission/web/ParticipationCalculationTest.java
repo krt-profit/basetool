@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PayoutPreference;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MissionLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.client.MissionBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto;
@@ -114,7 +115,8 @@ class ParticipationCalculationTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     controller.missionDetail(missionId, model, null, null);
@@ -202,7 +204,8 @@ class ParticipationCalculationTest {
         new MissionPageController(
             new MissionBackendClient(backendApiClient),
             mock(FrontendAuthHelperService.class),
-            PARALLEL);
+            PARALLEL,
+            mock(MissionLoadoutBackendClient.class));
     Model model = new ConcurrentModel();
 
     controller.missionDetail(missionId, model, null, null);

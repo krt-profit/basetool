@@ -100,7 +100,7 @@ export class Measuring {
                 save,
                 readShips: () => krtFetch.getJson(`${url}/ships`),
                 readDrives: (type) =>
-                    krtFetch.getJson(`${url}/ship-types/${encodeURIComponent(type)}/drives`),
+                    krtFetch.getJson(`${url}/drives?${new URLSearchParams({ shipTypeId: type })}`),
                 readAvoided: () => readRouteAvoidances(() => window.localStorage),
                 onChange: () => this.measurement.renew(),
             },
@@ -112,6 +112,7 @@ export class Measuring {
             stateOf: (id) =>
                 loader.overview === 'ready' ? (loader.systems.get(id) ?? 'gone') : loader.overview,
             find: (id) => model.objects.get(id),
+            most: () => model.maxMeasuringPoints,
             store: (points) => storeChain(storage, points),
             later: (run, seconds) => {
                 const timer = window.setTimeout(run, seconds * SECOND);
@@ -144,10 +145,19 @@ export class Measuring {
         this.measurement.start(points);
     }
 
+    /** Fits the chain to the limit and the map objects that were just read, and says what it lost. */
+    compare() {
+        if (this.measurement.shorten()) {
+            this.hint = mapText('measure.cut', this.page.model.maxMeasuringPoints);
+            this.news = this.hint;
+        }
+        this.measurement.compare();
+    }
+
     /** Follows star systems that were replaced by newer ones: the old values no longer count. */
     follows() {
         if (!this.active) return;
-        this.measurement.compare();
+        this.compare();
         this.measurement.renew();
     }
 
@@ -191,17 +201,19 @@ export class Measuring {
      * @param {string} id the map object
      */
     pick(id) {
-        const name = this.page.model.objects.get(id)?.name ?? '';
+        const { model } = this.page;
+        const name = model.objects.get(id)?.name ?? '';
         const done = this.measurement.add(id);
-        this.hint = done === 'added' ? null : mapText(`measure.${done}`, name);
+        const about = done === 'full' ? model.maxMeasuringPoints : name;
+        this.hint = done === 'added' ? null : mapText(`measure.${done}`, about);
         if (done === 'added') this.page.onPoint();
         const letter = this.measurement.view().points.at(-1)?.letter ?? '';
         this.news = this.hint ?? `${letter}: ${name}`;
     }
 
-    /** Says the total once every value is there. */
+    /** Says the total once every value is there, after what was not said yet. */
     sayTotal() {
-        this.page.map.say(this.totalNews().join(''));
+        this.page.map.say([this.takeNews(), ...this.totalNews()].filter(Boolean).join(' '));
     }
 
     /**

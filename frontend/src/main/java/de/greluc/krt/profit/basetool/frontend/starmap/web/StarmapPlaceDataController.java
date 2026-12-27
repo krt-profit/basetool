@@ -40,9 +40,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The reads of the place details on the starmap page (REQ-MAP-015). */
+/**
+ * The reads of the place details on the starmap page (REQ-MAP-015). A place and a shop are named in
+ * the query string only, which no log line carries (REQ-MAP-035).
+ */
 @RestController
-@RequestMapping(StarmapPageController.PAGE + "/places/{id}")
+@RequestMapping(StarmapPageController.PAGE + "/places")
 @RequiredArgsConstructor
 @PreAuthorize("isAuthenticated()")
 public class StarmapPlaceDataController {
@@ -58,7 +61,7 @@ public class StarmapPlaceDataController {
    */
   @GetMapping
   @NotNull
-  public ResponseEntity<StarmapPlaceDto> place(@PathVariable @NotNull UUID id) {
+  public ResponseEntity<StarmapPlaceDto> place(@RequestParam @NotNull UUID id) {
     return fresh(() -> starmapClient.place(id));
   }
 
@@ -70,7 +73,7 @@ public class StarmapPlaceDataController {
    */
   @GetMapping("/trade")
   @NotNull
-  public ResponseEntity<StarmapTradeDto> trade(@PathVariable @NotNull UUID id) {
+  public ResponseEntity<StarmapTradeDto> trade(@RequestParam @NotNull UUID id) {
     return fresh(() -> starmapClient.trade(id));
   }
 
@@ -82,7 +85,7 @@ public class StarmapPlaceDataController {
    */
   @GetMapping("/shops")
   @NotNull
-  public ResponseEntity<StarmapShopsDto> shops(@PathVariable @NotNull UUID id) {
+  public ResponseEntity<StarmapShopsDto> shops(@RequestParam @NotNull UUID id) {
     return fresh(() -> starmapClient.shops(id));
   }
 
@@ -94,7 +97,7 @@ public class StarmapPlaceDataController {
    */
   @GetMapping("/stock")
   @NotNull
-  public ResponseEntity<StarmapStockDto> stock(@PathVariable @NotNull UUID id) {
+  public ResponseEntity<StarmapStockDto> stock(@RequestParam @NotNull UUID id) {
     return fresh(() -> starmapClient.stock(id));
   }
 
@@ -109,7 +112,7 @@ public class StarmapPlaceDataController {
   @GetMapping("/stock/{section}")
   @NotNull
   public ResponseEntity<StarmapStockSectionDto> stockSection(
-      @PathVariable @NotNull UUID id,
+      @RequestParam @NotNull UUID id,
       @PathVariable @NotNull String section,
       @RequestParam(defaultValue = "0") int page) {
     return fresh(() -> starmapClient.stockSection(id, section, page));
@@ -124,11 +127,11 @@ public class StarmapPlaceDataController {
    * @param page the zero-based page
    * @return the items; {@code 404} when the place has no such shop with an item list
    */
-  @GetMapping("/shops/{shopId}/items")
+  @GetMapping("/shops/items")
   @NotNull
   public ResponseEntity<PageResponse<StarmapShopItemDto>> shopItems(
-      @PathVariable @NotNull UUID id,
-      @PathVariable @NotNull UUID shopId,
+      @RequestParam @NotNull UUID id,
+      @RequestParam @NotNull UUID shopId,
       @RequestParam(defaultValue = "") @NotNull String query,
       @RequestParam(defaultValue = "0") int page) {
     return fresh(() -> starmapClient.shopItems(id, shopId, query, page));

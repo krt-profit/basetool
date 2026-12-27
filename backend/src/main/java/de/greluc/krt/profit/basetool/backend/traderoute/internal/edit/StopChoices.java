@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TravelLegTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ExtraTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.OnwardHop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.StopSuggestion;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
@@ -79,9 +80,13 @@ class StopChoices {
       @NotNull PreparedEdit edit,
       @NotNull TravelLegTimes legs) {
     List<TradeRoute> routes =
-        describer.describe(
-            found.stream().map(stop -> ComputedRoute.of(stop.route(), legs)).toList(),
-            edit.request());
+        describer
+            .describe(
+                found.stream().map(stop -> ComputedRoute.of(stop.route(), legs)).toList(),
+                edit.request())
+            .stream()
+            .map(edit::shown)
+            .toList();
     RouteNames names = namesOf(found);
     Set<UUID> expired = edit.request().data().expiredTerminalsAt(clock.instant());
     List<Choice> choices =
@@ -105,12 +110,13 @@ class StopChoices {
    * Describes what else a stop can load (REQ-TRADE-060).
    *
    * @param found the trades
-   * @param sequence the stops of the route
+   * @param edit the edit
    * @return the alternatives in the same order
    */
   @NotNull
   List<TradeRouteAlternative> describe(
-      @NotNull List<ExtraTrade> found, @NotNull StopSequence sequence) {
+      @NotNull List<ExtraTrade> found, @NotNull PreparedEdit edit) {
+    StopSequence sequence = edit.sequence();
     Map<UUID, String> commodities =
         labels.commodityNames(
             found.stream().map(ExtraTrade::commodityId).collect(Collectors.toSet()));
@@ -123,8 +129,8 @@ class StopChoices {
           return new TradeRouteAlternative(
               trade.commodityId(),
               names.commodity(trade.commodityId()),
-              trade.buyStop(),
-              trade.sellStop(),
+              edit.shownStop(trade.buyStop()),
+              edit.shownStop(trade.sellStop()),
               buyer,
               names.terminal(buyer).name(),
               trade.scu(),
@@ -169,7 +175,8 @@ class StopChoices {
       @NotNull PreparedEdit edit,
       @NotNull RouteNames names,
       @NotNull Set<UUID> expired) {
-    TradeRouteStop stop = route.stops().get(Objects.requireNonNull(edit.inputs().position()));
+    int landing = Objects.requireNonNull(edit.inputs().position());
+    TradeRouteStop stop = route.stops().get(edit.shownStop(landing));
     List<TradeRouteChangeLine> lines = changes(route, edit);
     return new TradeRouteCandidate(
         stop,
@@ -190,7 +197,7 @@ class StopChoices {
       @NotNull TradeRoute route, @NotNull PreparedEdit edit) {
     return edit.inputs().before() == null
         ? List.of()
-        : differ.compare(edit.inputs().planned(), PlannedTrade.of(route), false, _ -> true);
+        : differ.compare(edit.shownPlanned(), PlannedTrade.of(route), false, _ -> true);
   }
 
   @NotNull

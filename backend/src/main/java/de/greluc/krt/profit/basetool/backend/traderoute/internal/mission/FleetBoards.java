@@ -24,15 +24,19 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionShipLoadout;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipHold;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +45,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Gatherers;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,8 +52,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads what the units of a mission fly today (REQ-TRADE-099). A hangar ship counts with its
- * loadout while its owner is on the roster, and as its type after they left.
+ * Reads what the units of a mission fly today (REQ-TRADE-099). A hangar ship counts with the
+ * loadout of the mission while its owner is on the roster and the mission is open, and as its type
+ * otherwise.
  */
 @Component
 @RequiredArgsConstructor
@@ -60,7 +64,7 @@ class FleetBoards {
   private final ShipTypeRepository shipTypes;
   private final QuantumDriveCatalogue quantumDrives;
   private final ShipOutfitReader outfits;
-  private final MissionShipLoadouts loadouts;
+  private final MissionLoadoutReader loadouts;
 
   /**
    * Reads the board.
@@ -78,7 +82,7 @@ class FleetBoards {
                 units.stream().map(RouteUnit::shipTypeId).filter(Objects::nonNull).toList())
             .stream()
             .collect(Collectors.toMap(ShipType::getId, Function.identity()));
-    Map<UUID, ShipOutfit> flownWith = outfitsOf(units);
+    Map<UUID, ShipOutfit> flownWith = outfitsOf(missionId);
     Set<UUID> capable = quantumDrives.capableShipTypes();
     return new FleetBoard(
         units.stream()
@@ -86,24 +90,45 @@ class FleetBoards {
                 shipOf(
                     unit,
                     unit.shipTypeId() == null ? null : types.get(unit.shipTypeId()),
-                    unit.hangarShipId() == null ? null : flownWith.get(unit.hangarShipId()),
+                    flownWith.get(unit.id()),
                     capable))
             .toList());
   }
 
+  /**
+   * Reads the outfits by unit: one ship can fly in several units, each with a loadout of its own,
+   * and one read answers for one loadout of a ship.
+   */
   @NotNull
-  private Map<UUID, ShipOutfit> outfitsOf(@NotNull List<RouteUnit> units) {
+  private Map<UUID, ShipOutfit> outfitsOf(@NotNull UUID missionId) {
     Map<UUID, ShipOutfit> read = new HashMap<>();
-    units.stream()
-        .filter(RouteUnit::ownerOnRoster)
-        .map(RouteUnit::hangarShipId)
-        .filter(Objects::nonNull)
-        .distinct()
-        .gather(Gatherers.windowFixed(ShipOutfitReader.MAX_SHIPS))
-        .map(loadouts::choicesFor)
-        .map(outfits::read)
-        .forEach(read::putAll);
+    List<MissionShipLoadout> waiting = loadouts.of(missionId);
+    while (!waiting.isEmpty()) {
+      Map<UUID, LoadoutChoice> asked = nextPart(waiting);
+      Map<UUID, ShipOutfit> answer = outfits.read(asked);
+      List<MissionShipLoadout> later = new ArrayList<>();
+      for (MissionShipLoadout ship : waiting) {
+        ShipOutfit outfit = answer.get(ship.shipId());
+        if (!ship.choice().equals(asked.get(ship.shipId()))) {
+          later.add(ship);
+        } else if (outfit != null) {
+          read.put(ship.unitId(), outfit);
+        }
+      }
+      waiting = later;
+    }
     return read;
+  }
+
+  @NotNull
+  private static Map<UUID, LoadoutChoice> nextPart(@NotNull List<MissionShipLoadout> waiting) {
+    Map<UUID, LoadoutChoice> part = new HashMap<>();
+    for (MissionShipLoadout ship : waiting) {
+      if (part.size() < ShipOutfitReader.MAX_SHIPS) {
+        part.putIfAbsent(ship.shipId(), ship.choice());
+      }
+    }
+    return part;
   }
 
   @NotNull

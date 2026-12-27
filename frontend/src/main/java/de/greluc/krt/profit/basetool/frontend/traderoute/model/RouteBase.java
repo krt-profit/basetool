@@ -23,10 +23,27 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.UUID;
 
 /**
- * Frontend mirror of the backend {@code RouteBase}: the route an edit starts from (REQ-TRADE-050).
+ * Frontend mirror of the backend {@code RouteBase}: the route an edit starts from, which is a job's
+ * or the caller's running flight's (REQ-TRADE-050, REQ-TRADE-145).
  *
- * @param jobId a route job of the caller on the same channel that has ended and is still readable
- * @param routeIndex the route's place in the job's result, counted from zero
+ * @param jobId a route job of the caller on the same channel that has ended and is still readable,
+ *     or {@code null} for a flight
+ * @param routeIndex the route's place in the job's result, counted from zero, or {@code null} for a
+ *     flight
+ * @param flightId the caller's running flight, or {@code null} for a job
+ * @param routeCounter the counter of the flight's route the caller last saw, or {@code null} for a
+ *     job
  */
 @DtoMirror
-public record RouteBase(UUID jobId, int routeIndex) {}
+public record RouteBase(UUID jobId, Integer routeIndex, UUID flightId, Long routeCounter) {
+
+  /**
+   * Names a route of a job.
+   *
+   * @param jobId the job
+   * @param routeIndex the route's place in its result, counted from zero
+   */
+  public RouteBase(UUID jobId, int routeIndex) {
+    this(jobId, routeIndex, null, null);
+  }
+}

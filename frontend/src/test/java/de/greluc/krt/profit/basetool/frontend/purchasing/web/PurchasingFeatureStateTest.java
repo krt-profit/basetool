@@ -26,7 +26,6 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.PurchasingStateDto;
-import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -114,10 +113,5 @@ class PurchasingFeatureStateTest {
     featureState.evict();
 
     assertThat(featureState.enabled()).isFalse();
-  }
-
-  @Test
-  void aRememberedAnswerIsKeptForThirtySeconds() {
-    assertThat(PurchasingFeatureState.TTL).isEqualTo(Duration.ofSeconds(30));
   }
 }

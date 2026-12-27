@@ -25,15 +25,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * What the starmap page loads first (REQ-MAP-013): the star systems without their objects and the
- * jump connections between them.
+ * What the starmap page loads first (REQ-MAP-013): the star systems without their objects, the jump
+ * connections between them and the limit of measuring.
  *
  * @param systems the star systems, by name
  * @param connections the jump connections
+ * @param maxMeasuringPoints how many points a measurement holds at most (REQ-MAP-001)
  */
 public record StarmapOverview(
     @NotNull @Unmodifiable List<SystemSummary> systems,
-    @NotNull @Unmodifiable List<StarmapConnectionDto> connections) {
+    @NotNull @Unmodifiable List<StarmapConnectionDto> connections,
+    int maxMeasuringPoints) {
 
   /** Copies both lists. */
   public StarmapOverview {
@@ -50,7 +52,9 @@ public record StarmapOverview(
   @NotNull
   public static StarmapOverview of(@NotNull StarmapResponse starmap) {
     return new StarmapOverview(
-        starmap.systems().stream().map(SystemSummary::of).toList(), starmap.connections());
+        starmap.systems().stream().map(SystemSummary::of).toList(),
+        starmap.connections(),
+        starmap.maxMeasuringPoints());
   }
 
   /**

@@ -19,9 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * What an admin's reset did; it never names who had reported.
  *
- * @param removed how many reports were removed
+ * @param removed how many reports were removed, or {@code null} when fewer members had reported
+ *     than an aggregate takes, or none
  */
-public record StopRatingResetResult(int removed) {}
+public record StopRatingResetResult(
+    @Schema(
+            description =
+                "How many reports were removed, or null when too few members had reported, or"
+                    + " none.")
+        @Nullable
+        Integer removed) {}

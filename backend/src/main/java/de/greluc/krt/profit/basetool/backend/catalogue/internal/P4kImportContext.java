@@ -126,6 +126,9 @@ public final class P4kImportContext {
   /** The seeded rows this run retires before matching (REQ-P4K-052), per kind. */
   private final Map<P4kKind, Set<UUID>> retired = new EnumMap<>(P4kKind.class);
 
+  /** The items whose rows cover a listed item, by the GUID of the covered one. */
+  private final Map<UUID, P4kCoveringItems> coveredItems = new HashMap<>();
+
   /** The rows the run matched or created, per kind and P4K GUID. */
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
 
@@ -140,6 +143,24 @@ public final class P4kImportContext {
    * instead.
    */
   private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
+
+  /** The names an APPLY took off its rows; empty in a preview. */
+  @Getter(AccessLevel.PACKAGE)
+  @NotNull
+  private final P4kReleasedNames releasedNames = new P4kReleasedNames();
+
+  /** What the run gives the ship types besides their match keys. */
+  @Getter(AccessLevel.PACKAGE)
+  @NotNull
+  private final P4kRunShips ships = new P4kRunShips(this);
+
+  /** What identifies the catalogue's rows within the run. */
+  @Getter(AccessLevel.PACKAGE)
+  @NotNull
+  private final P4kRunRows rows = new P4kRunRows(this);
+
+  /** The rows the run merged into another, per kind. */
+  private final Map<P4kKind, Set<UUID>> mergedAway = new EnumMap<>(P4kKind.class);
 
   /** The corrections the run laid over its catalogue, by kind and P4K GUID. */
   private Map<P4kKind, Map<UUID, P4kRecordCorrections>> corrections = Map.of();
@@ -297,14 +318,39 @@ public final class P4kImportContext {
   }
 
   /**
-   * Claims a row for a GUID within this run.
+   * Records a row the run merges into another; an APPLY has deleted it, a preview leaves it out of
+   * every later step.
    *
    * @param kind the kind
    * @param rowId the row
+   */
+  void mergeAway(@NotNull P4kKind kind, @NotNull UUID rowId) {
+    mergedAway.computeIfAbsent(kind, _ -> new HashSet<>()).add(rowId);
+  }
+
+  /**
+   * Whether the run merged a row into another.
+   *
+   * @param kind the kind
+   * @param rowId the row, or {@code null} before it is saved
+   * @return {@code true} when {@link #mergeAway} recorded it
+   */
+  boolean isMergedAway(@NotNull P4kKind kind, @Nullable UUID rowId) {
+    return rowId != null && mergedAway.getOrDefault(kind, Set.of()).contains(rowId);
+  }
+
+  /**
+   * Claims a row for a GUID within this run.
+   *
+   * @param kind the kind
+   * @param rowId the row, or {@code null} for one a preview created, which only its own GUID finds
    * @param guid the GUID claiming it
    * @return {@code false} when another GUID already claimed the row in this run
    */
-  public boolean claim(@NotNull P4kKind kind, @NotNull UUID rowId, @NotNull UUID guid) {
+  public boolean claim(@NotNull P4kKind kind, @Nullable UUID rowId, @NotNull UUID guid) {
+    if (rowId == null) {
+      return true;
+    }
     UUID previous = claims.computeIfAbsent(kind, _ -> new HashMap<>()).putIfAbsent(rowId, guid);
     return previous == null || previous.equals(guid);
   }
@@ -352,6 +398,9 @@ public final class P4kImportContext {
    */
   void moved(@NotNull P4kKind kind, @NotNull UUID guid, @NotNull P4kKeyedRow row) {
     stamped.computeIfAbsent(kind, _ -> new HashMap<>()).put(guid, row);
+    if (!apply) {
+      previewKeys.stamp(kind, row, guid);
+    }
     moved.computeIfAbsent(kind, _ -> new HashSet<>()).add(row.getId());
   }
 
@@ -367,7 +416,8 @@ public final class P4kImportContext {
   }
 
   /**
-   * Counts the rows that took another record over in this run.
+   * Counts the rows that took another record over in this run, each instead of being marked as
+   * gone.
    *
    * @param kind the kind
    * @return their number
@@ -389,9 +439,9 @@ public final class P4kImportContext {
   }
 
   /**
-   * Returns the P4K GUID a row holds within this run: the one {@link #stamp} gave it, else the
-   * stored one. Every match step reads a row's GUID here, so a preview, which writes no GUID onto a
-   * row, matches the later records of its run as the APPLY does (REQ-P4K-007).
+   * Returns the P4K GUID a row holds within this run: the one {@link #stamp} or {@link #moved} gave
+   * it, else the stored one. Every match step reads a row's GUID here, so a preview, which writes
+   * no GUID onto a row, matches the later records of its run as the APPLY does (REQ-P4K-007).
    *
    * @param kind the kind
    * @param row the row
@@ -479,12 +529,35 @@ public final class P4kImportContext {
    * matched although it writes no GUID onto them.
    *
    * @param kind the kind
-   * @return the rows by GUID; a row created by an APPLY has its id once it is saved
+   * @return the rows by GUID; a created row has its id once an APPLY saved it, in a preview none
    */
   @NotNull
   @Unmodifiable
   public Map<UUID, P4kKeyedRow> stampedRows(@NotNull P4kKind kind) {
     return Map.copyOf(stamped.getOrDefault(kind, Map.of()));
+  }
+
+  /**
+   * Keeps the items whose rows cover a listed item (REQ-P4K-054).
+   *
+   * @param guid the covered item's GUID
+   * @param items the covering items
+   */
+  void coverItem(@NotNull UUID guid, @NotNull P4kCoveringItems items) {
+    coveredItems.put(guid, items);
+  }
+
+  /**
+   * Returns the items whose rows cover a listed item.
+   *
+   * @param guid the item's GUID, or {@code null}
+   * @return the covering items, none when the run covered no item of the GUID
+   */
+  @NotNull
+  P4kCoveringItems coveringItems(@Nullable UUID guid) {
+    return guid == null
+        ? P4kCoveringItems.NONE
+        : coveredItems.getOrDefault(guid, P4kCoveringItems.NONE);
   }
 
   /**

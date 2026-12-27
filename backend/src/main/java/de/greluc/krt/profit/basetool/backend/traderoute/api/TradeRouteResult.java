@@ -46,8 +46,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public record TradeRouteResult(
     @NotNull String dataVersion,
     @Nullable Instant dataAt,
-    @NotNull @Unmodifiable List<TradeRoute> routes,
-    @Nullable TradeRouteCandidates candidates,
+    @With @NotNull @Unmodifiable List<TradeRoute> routes,
+    @With @Nullable TradeRouteCandidates candidates,
     @Nullable @Unmodifiable List<TradeRouteAlternative> alternatives,
     @Nullable TradeRouteProblemCode refusal,
     @Nullable UnknownRouteReference unknownReference,
@@ -57,6 +57,17 @@ public record TradeRouteResult(
   public TradeRouteResult {
     routes = List.copyOf(routes);
     alternatives = alternatives == null ? null : List.copyOf(alternatives);
+  }
+
+  /**
+   * Marks no route as an estimate for a reason the reader does not see (REQ-TRADE-104).
+   *
+   * @param told the ships as the reader sees them
+   * @return the result
+   */
+  @NotNull
+  TradeRouteResult toldWith(@NotNull List<RouteJobShip> told) {
+    return withRoutes(routes.stream().map(route -> route.toldWith(told)).toList());
   }
 
   /**

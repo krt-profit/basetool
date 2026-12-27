@@ -69,6 +69,14 @@ class TradeRoutePropertiesTest {
   }
 
   @Test
+  @DisplayName("startup refuses more stops than a request can ask for")
+  void startupRefusesMoreStopsThanARequestCanAskFor() {
+    startup
+        .withPropertyValues("traderoute.limits.route=101")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
   @DisplayName("a search limit up to the route limit starts")
   void aSearchLimitUpToTheRouteLimitStarts() {
     startup
@@ -96,6 +104,25 @@ class TradeRoutePropertiesTest {
   @DisplayName("startup refuses a grade UEX does not report")
   void startupRefusesAGradeOffTheScale(String property) {
     startup.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "traderoute.ratings.min-members.value=2",
+        "traderoute.ratings.min-members.distribution=4",
+      })
+  @DisplayName("startup refuses fewer members than the privacy policy names")
+  void startupRefusesFewerMembersThanThePolicyNames(String property) {
+    startup.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  @DisplayName("a rating takes three members and its distribution five by default")
+  void theMemberLimitsStartWithTheirDefaults() {
+    startup.run(context ->
+        assertThat(context.getBean(TradeRouteProperties.class).ratings().minMembers())
+            .isEqualTo(new TradeRouteProperties.MinMembers(3, 5)));
   }
 
   /** Binds the properties the way the application does. */

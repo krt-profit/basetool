@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import java.util.List;
 import java.util.Set;
@@ -46,7 +47,8 @@ class RouteEchoTest {
 
   private static final UUID SHIP_TYPE = UUID.randomUUID();
   private static final UUID CHOSEN_DRIVE = UUID.randomUUID();
-  private static final RouteEcho CONCEALING = new RouteEcho(RouteJobKind.CHECK, Set.of(0));
+  private static final RouteEcho CONCEALING =
+      new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0)));
 
   private static final RouteJobShip SHIP =
       new RouteJobShip(

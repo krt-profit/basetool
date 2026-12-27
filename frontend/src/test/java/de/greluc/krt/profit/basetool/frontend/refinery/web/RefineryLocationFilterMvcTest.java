@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderListDt
 import de.greluc.krt.profit.basetool.frontend.support.LocationFilterMarkup;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,7 +94,7 @@ class RefineryLocationFilterMvcTest {
     when(backendApiClient.get(COUNTS, RefineryOrderCountsDto.class, false, ARC_L1))
         .thenReturn(new RefineryOrderCountsDto(7, 5, 11, 23));
 
-    String page = page("view", view, "locationId", ARC_L1.toString());
+    String page = page(Map.of("view", view, "locationId", ARC_L1.toString()));
 
     verify(backendApiClient)
         .get(contains("&locationId={locationId}"), anyTypeRef(), eq(0), eq(50), eq(ARC_L1));
@@ -107,17 +108,17 @@ class RefineryLocationFilterMvcTest {
 
   @Test
   void theControlAndTheSwappedListOfferThePlacesOfTheListedOrders() throws Exception {
-    LocationFilterMarkup control = LocationFilterMarkup.control(page("onlyMine", "true"));
+    LocationFilterMarkup control = LocationFilterMarkup.control(page(Map.of("onlyMine", "true")));
 
     assertThat(control.labels()).containsExactly("Alle Orte", "ARC-L1", "CRU-L1");
     assertThat(control.chosen()).isEmpty();
-    assertThat(LocationFilterMarkup.offer(page("onlyMine", "true", "fragment", "results")))
+    assertThat(LocationFilterMarkup.offer(page(Map.of("onlyMine", "true", "fragment", "results"))))
         .isEqualTo(control);
   }
 
   @Test
   void aMalformedPlaceFiltersNothing() throws Exception {
-    page("locationId", "ARC-L1");
+    page(Map.of("locationId", "ARC-L1"));
 
     verify(backendApiClient)
         .get(
@@ -129,11 +130,9 @@ class RefineryLocationFilterMvcTest {
             eq(50));
   }
 
-  private String page(String... params) throws Exception {
+  private String page(Map<String, String> params) throws Exception {
     var request = get("/refinery-orders").locale(Locale.GERMAN).with(oauth2Login());
-    for (int i = 0; i < params.length; i += 2) {
-      request.param(params[i], params[i + 1]);
-    }
+    params.forEach(request::param);
     return mockMvc
         .perform(request)
         .andExpect(status().isOk())

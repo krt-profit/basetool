@@ -32,19 +32,25 @@ import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
@@ -86,7 +92,9 @@ class MissionRouteViewsTest {
           mock(ShipTypeRepository.class),
           source,
           deviations,
-          Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
+          Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC),
+          mock(FleetFlights.class),
+          new MissionFlyers(missions, mock(AuthHelperService.class)));
 
   private final FleetShip stored = ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.TS_2);
   private final MissionRoute route = new MissionRoute();
@@ -262,13 +270,7 @@ class MissionRouteViewsTest {
     today(
         new FleetShip(
             new RouteUnit(
-                UNIT,
-                "Renamed",
-                other.unit().shipTypeId(),
-                other.hangarShipId(),
-                null,
-                true,
-                false),
+                UNIT, "Renamed", other.unit().shipTypeId(), other.hangarShipId(), null, false),
             "Other",
             null,
             other.hangarShipId(),
@@ -303,6 +305,54 @@ class MissionRouteViewsTest {
     return views.list(MISSION);
   }
 
+  @Test
+  void theStoredPlanShowsTodaysRatingsAndStaysAsItIsStored() {
+    today(stored);
+    when(missions.readable(MISSION))
+        .thenReturn(
+            new RouteMission(MISSION, "Haul", null, 0, false, false, sight(LoadoutReach.OWN)));
+    when(routes.findByIdAndMissionId(route.getId(), MISSION)).thenReturn(Optional.of(route));
+    TradeRoute before = route.getContent().getRoute();
+    RouteData data = new RouteWorld().bugs(before.stops().getFirst().terminalId(), 4).data();
+    when(source.current()).thenReturn(data);
+
+    MissionRouteDetail read = views.read(MISSION, route.getId());
+    TradeRoute plan = read.plan();
+
+    assertThat(plan.stops().getFirst().bugs())
+        .isNotNull()
+        .returns(BigDecimal.valueOf(4), RatingAggregate::value);
+    assertThat(plan.stops()).extracting(TradeRouteStop::danger).containsOnlyNulls();
+    assertThat(plan.title()).isEqualTo(before.title());
+    assertThat(read.maxStops()).isEqualTo(3);
+    assertThat(route.getContent().getRoute()).isEqualTo(before);
+  }
+
+  @Test
+  void aShipThatLeftTheHangarReadsTheSameOnceItIsForgotten() {
+    List<FleetMember> named = route.getFleet();
+    List<FleetMember> forgotten =
+        named.stream().map(member -> member.without(Set.of(HANGAR_SHIP))).toList();
+    assertThat(forgotten).extracting(FleetMember::hangarShipId).containsOnlyNulls();
+    for (FleetShip ship :
+        List.of(
+            ship(SHIP_TYPE, null, 74, TestDrives.TS_2),
+            ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2),
+            ship(UUID.randomUUID(), null, 74, TestDrives.TS_2),
+            ship(null, null, 0, TestDrives.TS_2))) {
+      today(ship);
+      for (LoadoutReach reach : LoadoutReach.values()) {
+        route.setFleet(named);
+        MissionRouteShip before = shipFor(reach);
+        route.setFleet(forgotten);
+
+        assertThat(shipFor(reach)).isEqualTo(before);
+        assertThat(before.changes()).hasSize(1);
+        assertThat(before.drive() != null).isEqualTo(reach == LoadoutReach.EVERY);
+      }
+    }
+  }
+
   private void today(FleetShip ship) {
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(ship)));
   }
@@ -335,7 +385,7 @@ class MissionRouteViewsTest {
   private static FleetShip ship(
       UUID type, UUID hangarShip, int scu, QuantumDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
-        new RouteUnit(UNIT, "Alpha", type, hangarShip, null, hangarShip != null, false),
+        new RouteUnit(UNIT, "Alpha", type, hangarShip, null, false),
         "Hauler",
         null,
         hangarShip,

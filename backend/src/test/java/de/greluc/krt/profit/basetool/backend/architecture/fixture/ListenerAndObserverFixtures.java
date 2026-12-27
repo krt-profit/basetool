@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.architecture.fixture;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.RoleAuditEventType;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
@@ -78,6 +79,13 @@ public final class ListenerAndObserverFixtures {
       Runnable work =
           () -> auditRecorder.record(RoleAuditEventType.USER_DELETED, null, null, null, null);
       work.run();
+    }
+
+    /** Records an audit row as the first step of the commit. */
+    @EventListener(classes = Object.class)
+    public void recordsAtTheCommit() {
+      FirstAtCommit.run(
+          () -> auditRecorder.record(RoleAuditEventType.USER_DELETED, null, null, null, null));
     }
 
     /**

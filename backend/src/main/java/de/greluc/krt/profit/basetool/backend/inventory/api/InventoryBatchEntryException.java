@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.AppException;
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
 import de.greluc.krt.profit.basetool.backend.kernel.ErrorDisclosurePolicy;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.Getter;
@@ -147,6 +148,18 @@ public final class InventoryBatchEntryException extends DomainProblem {
     Map<String, Object> properties = new LinkedHashMap<>(refusal.extraProperties());
     properties.put(ENTRY_PROPERTY, entry);
     return Map.copyOf(properties);
+  }
+
+  /**
+   * The arguments of the entry's refusal's text.
+   *
+   * @return the refusal's message arguments
+   */
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<String> messageArguments() {
+    return refusal.messageArguments();
   }
 
   /**

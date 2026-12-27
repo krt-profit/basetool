@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -58,6 +59,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
@@ -99,7 +101,11 @@ class ShipTypeConceptOverrideServiceTest {
                 grantsLock,
                 adminLiveSync,
                 new CatalogueLoanersLiveSync(liveSyncPublisher)),
-            new CatalogueLiveSync(liveSyncPublisher));
+            new CatalogueChange(
+                new ConcurrentMapCacheManager(),
+                new CatalogueLiveSync(liveSyncPublisher),
+                adminLiveSync,
+                mock()));
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any(), any()))
         .thenReturn(LoanerGrantOutcome.NONE);

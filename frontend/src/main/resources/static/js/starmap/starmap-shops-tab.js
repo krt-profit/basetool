@@ -41,6 +41,9 @@ const SEARCH_DELAY = 250;
 /** What the button for more items names. */
 const MORE_ITEMS = 'items';
 
+/** The address of a place's shops. */
+const SHOPS_URL = '/starmap/places/shops';
+
 /**
  * Names what a shop is.
  *
@@ -177,7 +180,10 @@ export class ShopsTab {
             this.place = id;
             this.close();
         }
-        const [shops] = await Promise.all([krtFetch.getJson(this.url()), this.reread()]);
+        const [shops] = await Promise.all([
+            krtFetch.getJson(`${SHOPS_URL}?id=${encodeURIComponent(id)}`),
+            this.reread(),
+        ]);
         return shops;
     }
 
@@ -290,11 +296,13 @@ export class ShopsTab {
      * @returns {PagedRows<ShopItem>} the items
      */
     itemsOf(id) {
-        const url = `${this.url()}/${encodeURIComponent(id)}/items`;
+        const { place } = this;
         /** @type {PagedRows<ShopItem>} */
         const items = new PagedRows(
             (query, page) =>
-                krtFetch.getJson(`${url}?${new URLSearchParams({ query, page: String(page) })}`),
+                krtFetch.getJson(
+                    `${SHOPS_URL}/items?${new URLSearchParams({ id: place, shopId: id, query, page: String(page) })}`,
+                ),
             () => {
                 if (this.items !== items) return;
                 const first = items.state === 'ready' && items.pages === 1;
@@ -321,10 +329,5 @@ export class ShopsTab {
         this.opened = null;
         this.items = null;
         this.rows.forget();
-    }
-
-    /** @returns {string} the address of the place's shops */
-    url() {
-        return `/starmap/places/${encodeURIComponent(this.place)}/shops`;
     }
 }

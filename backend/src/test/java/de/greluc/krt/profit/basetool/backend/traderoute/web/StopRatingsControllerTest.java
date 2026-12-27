@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -129,7 +130,7 @@ class StopRatingsControllerTest {
         .andExpect(status().isBadRequest());
     perform(post(PATH + "/reset"), object, other, "ADMIN")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.removed").value(1));
+        .andExpect(jsonPath("$.removed").value(nullValue()));
   }
 
   @Test
@@ -138,6 +139,19 @@ class StopRatingsControllerTest {
 
     perform(get(PATH), "", member, "KRT_MEMBER").andExpect(status().isNotFound());
     perform(get(PATH + "/mine"), "", member, "KRT_MEMBER").andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aReportIsThereAgainOnceTheToolIsBackOn() throws Exception {
+    UUID report = reportOf(member);
+
+    settings.putSettingValue("traderoutes.enabled", "false");
+    perform(get(PATH + "/mine"), "", member, "KRT_MEMBER").andExpect(status().isNotFound());
+    settings.putSettingValue("traderoutes.enabled", "true");
+
+    perform(get(PATH + "/mine"), "", member, "KRT_MEMBER")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(report.toString()));
   }
 
   private UUID reportOf(UUID reporter) {

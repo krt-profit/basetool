@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
@@ -31,6 +32,7 @@ import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -108,6 +110,16 @@ public class RouteContent {
   }
 
   /**
+   * Tells which of the member's own things its figures come from.
+   *
+   * @return what counts in it
+   */
+  @NotNull
+  public MemberHoldings holdings() {
+    return MemberHoldings.of(request, ships);
+  }
+
+  /**
    * Copies the content for others than its member: every ship travels as its type with the values
    * the snapshot counts with and without its starting capital, and nothing leads to a hangar ship
    * or a loadout (REQ-TRADE-087).
@@ -116,15 +128,8 @@ public class RouteContent {
    */
   @NotNull
   public RouteContent withoutMemberShips() {
-    List<RouteShipEntry> entries = new ArrayList<>();
-    int position = 0;
-    for (RouteShipEntry entry : request.ships()) {
-      RouteJobShip ship = ships.get(position);
-      entries.add(entry.frozen(ship.shipTypeId(), ship.values()));
-      position += entry.ships();
-    }
     return new RouteContent(
-        request.withShips(List.copyOf(entries)),
+        withEntries((entry, ship) -> entry.frozen(ship.shipTypeId(), ship.values())),
         ships.stream().map(RouteJobShip::asType).toList(),
         route,
         dataVersion);
@@ -139,20 +144,41 @@ public class RouteContent {
    */
   @NotNull
   public RouteContent withoutHangarShips() {
+    return new RouteContent(
+        withEntries((entry, ship) -> entry.hangarShipId() == null ? entry : frozen(entry, ship)),
+        hangarShipsAsTypes(),
+        route,
+        dataVersion);
+  }
+
+  /**
+   * Reads the request with every ship as its type with the values the snapshot counts with, so that
+   * planning it anew counts with the same ships. What each ship starts with and keeps free stays.
+   *
+   * @return the request
+   */
+  @NotNull
+  public RouteRequest frozenRequest() {
+    return withEntries(RouteContent::frozen);
+  }
+
+  @NotNull
+  private static RouteShipEntry frozen(@NotNull RouteShipEntry entry, @NotNull RouteJobShip ship) {
+    return entry
+        .frozen(ship.shipTypeId(), ship.values())
+        .withStartingCapital(entry.startingCapital());
+  }
+
+  @NotNull
+  private RouteRequest withEntries(
+      @NotNull BiFunction<RouteShipEntry, RouteJobShip, RouteShipEntry> change) {
     List<RouteShipEntry> entries = new ArrayList<>();
     int position = 0;
     for (RouteShipEntry entry : request.ships()) {
-      RouteJobShip ship = ships.get(position);
-      entries.add(
-          entry.hangarShipId() == null
-              ? entry
-              : entry
-                  .frozen(ship.shipTypeId(), ship.values())
-                  .withStartingCapital(entry.startingCapital()));
+      entries.add(change.apply(entry, ships.get(position)));
       position += entry.ships();
     }
-    return new RouteContent(
-        request.withShips(List.copyOf(entries)), hangarShipsAsTypes(), route, dataVersion);
+    return request.withShips(List.copyOf(entries));
   }
 
   /**

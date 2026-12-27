@@ -19,7 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,16 +53,40 @@ record FleetBoard(@NotNull @Unmodifiable List<FleetShip> ships) {
   }
 
   /**
-   * Whether the caller may see what a stored member was fitted with (REQ-TRADE-104).
+   * Whether the caller may see what the ship of a stored plan or a flight was fitted with
+   * (REQ-TRADE-104).
    *
-   * @param member the member of a stored fleet
+   * @param flown the unit as the plan or the flight keeps it
    * @param sight which loadouts they may see
-   * @return {@code false} for everyone but the ship's owner and admins once the unit no longer
-   *     carries the ship
+   * @return {@code true} as well for a ship type; {@code false} for everyone but the ship's owner
+   *     and admins once the unit no longer carries the ship, and for everyone but admins once the
+   *     ship has left the hangar
    */
-  boolean showsLoadoutOf(@NotNull FleetMember member, @NotNull LoadoutSight sight) {
-    return sight.shows(
-        member.hangarShipId(), find(member.unitId()).map(FleetShip::unit).orElse(null));
+  boolean showsLoadoutOf(@NotNull FlownUnit flown, @NotNull LoadoutSight sight) {
+    return !flown.withLoadout()
+        || sight.shows(
+            flown.hangarShipId(), find(flown.unitId()).map(FleetShip::hangarShipId).orElse(null));
+  }
+
+  /**
+   * Finds the loadouts of a stored plan or a flight that the caller may not see (REQ-TRADE-104).
+   * Without a fleet nobody can tell the owner of a ship, so only the circle sees them.
+   *
+   * @param loadoutDrives every entry that counts with a loadout
+   * @param flown the units as the plan or the flight keeps them, in the order of the entries, or
+   *     none
+   * @param sight which loadouts they may see
+   * @return what to conceal
+   */
+  @NotNull
+  ConcealedDrives concealed(
+      @NotNull ConcealedDrives loadoutDrives,
+      @NotNull List<FlownUnit> flown,
+      @NotNull LoadoutSight sight) {
+    return loadoutDrives.where(index ->
+        (index < flown.size() && flown.get(index).withLoadout())
+            ? !showsLoadoutOf(flown.get(index), sight)
+            : sight.reach() == LoadoutReach.OWN);
   }
 
   /**

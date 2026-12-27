@@ -124,8 +124,9 @@ public class MissionRoutesController {
   @Operation(
       summary = "Pull a copy of a route into a mission.",
       description =
-          "From a computed, a saved, a unit or a shared route. Hangar ships become their types, "
-              + "starting capitals stay. Guarded by routesVersion.")
+          "From a computed, a saved, a unit or a shared route. Hangar ships become their types. "
+              + "Only a computed route added with the units that fly it keeps starting capitals. "
+              + "Guarded by routesVersion.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "The mission's routes."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
@@ -215,7 +216,7 @@ public class MissionRoutesController {
    */
   @PutMapping("/{routeId}/content")
   @Operation(
-      summary = "Replace a mission route's stored plan by a computed route.",
+      summary = "Replace a mission route's stored plan by a computed or its flown route.",
       description =
           "Guarded by the route's contentVersion only. The fleet's registered participants are "
               + "told.")
@@ -231,7 +232,9 @@ public class MissionRoutesController {
         responseCode = "409",
         description =
             "The contentVersion is stale, TRADE_ROUTE_MISSION_FINISHED, "
-                + "TRADE_ROUTE_FLEET_CHANGED or TRADE_ROUTE_BASE_NOT_USABLE."),
+                + "TRADE_ROUTE_FLEET_CHANGED, TRADE_ROUTE_FLIGHT_NOT_PLANNABLE or "
+                + "TRADE_ROUTE_BASE_NOT_USABLE."),
+    @ApiResponse(responseCode = "429", description = "TRADE_ROUTE_BUDGET_EXCEEDED."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public MissionRouteDetail replaceMissionRouteContent(
@@ -261,7 +264,9 @@ public class MissionRoutesController {
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller may not manage the mission."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
-    @ApiResponse(responseCode = "409", description = "The routesVersion is stale.")
+    @ApiResponse(
+        responseCode = "409",
+        description = "The routesVersion is stale, or the route's fleet flies it.")
   })
   public MissionRoutesResponse removeMissionRoute(
       @PathVariable UUID missionId, @PathVariable UUID routeId, @RequestParam long routesVersion) {

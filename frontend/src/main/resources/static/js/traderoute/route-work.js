@@ -19,11 +19,14 @@
 
 /** Keeps the working state of the browser tab and the form's last values (REQ-TRADE-027, REQ-TRADE-048). */
 
+import { keep, readKept } from '/js/traderoute/kept-value.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
+/** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
 /**
  * Where an opened route comes from.
@@ -41,12 +44,27 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {string} [unitId] the unit that keeps it, only of a unit route
  * @property {boolean} [manageable] whether the member may update it, only of a unit route
  * @property {string} [missionId] the mission that holds it, only of a mission route
+ * @property {string[]} [units] the units that fly the stored plan, only of a mission route
+ */
+
+/**
+ * A search for the fleet of a mission.
+ *
+ * @typedef {object} FleetSearch
+ * @property {string[]} units the units it was asked for
+ * @property {Partial<EditedParts>} [held] the changes of a tile's form its route holds
  */
 
 /**
  * A route of a job's result, which a stored route is made from.
  *
  * @typedef {{ jobId: string, routeIndex: number }} ComputedRoute
+ */
+
+/**
+ * The route of a running flight, which a stored route is made from.
+ *
+ * @typedef {{ flightId: string, routeCounter: number }} FlownRoute
  */
 
 /**
@@ -61,6 +79,9 @@ import { draftOf } from '/js/traderoute/route-request.js';
  * @property {RouteDraft | null} built the request a route is built stop by stop from, null for a
  *     computed or an opened one
  * @property {RouteSource | null} source the stored route it was opened from
+ * @property {FleetSearch | null} [search] the search the job answers, only in a mission
+ * @property {PlannedShip[]} [ships] the ships of the stored plan the job was asked for, only in a
+ *     mission
  * @property {string[]} saved the routes stored from this state, each named by `keyOf`
  */
 
@@ -79,34 +100,19 @@ const WORK_KEY = 'trade_route_work';
 /** The key of the form's last values in the browser. */
 const FORM_KEY = 'trade_route_request';
 
-/**
- * Reads what is stored under a key.
- *
- * @param {() => Pick<Storage, 'getItem'>} storage opens the storage, which may refuse
- * @param {string} key the key
- * @returns {any} the stored value, or null for nothing readable
- */
-function read(storage, key) {
-    try {
-        return JSON.parse(storage().getItem(key) || 'null');
-    } catch (_ignored) {
-        return null;
-    }
-}
+/** The fields of a stop, a trade and a suggestion that hold what all members say. */
+const RATED = ['danger', 'bugs', 'availability'];
 
 /**
- * Stores a value. A storage that refuses forgets it.
+ * Leaves the combined ratings out of what a tab stores: fewer members may stand for one by the time
+ * it is read again (REQ-TRADE-125).
  *
- * @param {() => Pick<Storage, 'setItem'>} storage opens the storage
- * @param {string} key the key
- * @param {unknown} value the value
+ * @param {string} name the name of a field
+ * @param {unknown} value its value
+ * @returns {unknown} the value, or undefined for a combined rating
  */
-function store(storage, key, value) {
-    try {
-        storage().setItem(key, JSON.stringify(value));
-    } catch (_ignored) {
-        return;
-    }
+function withoutRatings(name, value) {
+    return RATED.includes(name) ? undefined : value;
 }
 
 /**
@@ -173,6 +179,31 @@ export function keyOf({ jobId, routeIndex }) {
 }
 
 /**
+ * Whether a computed route is the one that shows.
+ *
+ * @param {RouteWork} work the working state
+ * @param {ComputedRoute} route the route
+ * @returns {boolean} false once an edit, another tab or another search shows
+ */
+export function isShown(work, route) {
+    const state = stateOf(work);
+    return state !== null && keyOf(computedRoute(state)) === keyOf(route);
+}
+
+/**
+ * Remembers which route shows, or that a build has none yet.
+ *
+ * @param {RouteWork} work the working state
+ * @returns {() => boolean} tells whether the same one still does
+ */
+export function holdShown(work) {
+    const { shown } = work;
+    const state = stateOf(work);
+    const route = state && computedRoute(state);
+    return () => work.shown === shown && (route ? isShown(work, route) : stateOf(work) === null);
+}
+
+/**
  * Whether the shown route was stored as it is.
  *
  * @param {RouteWork} work the working state
@@ -191,7 +222,7 @@ export function isStored(work) {
  * @returns {RouteWork | null} the state, or null when the tab has none
  */
 export function readWork(storage, steps) {
-    const work = read(storage, WORK_KEY);
+    const work = readKept(storage, WORK_KEY);
     if (!work?.draft) return null;
     return {
         draft: draftOf(work.draft),
@@ -211,13 +242,13 @@ export function readWork(storage, steps) {
 }
 
 /**
- * Stores the working state of the tab.
+ * Stores the working state of the tab without the combined ratings of its routes.
  *
  * @param {() => Pick<Storage, 'setItem'>} storage opens the tab's storage
  * @param {RouteWork} work the state
  */
 export function storeWork(storage, work) {
-    store(storage, WORK_KEY, work);
+    keep(storage, WORK_KEY, work, withoutRatings);
 }
 
 /**
@@ -227,7 +258,7 @@ export function storeWork(storage, work) {
  * @returns {RouteDraft} the draft, a fresh one when nothing is stored
  */
 export function readForm(storage) {
-    return draftOf(read(storage, FORM_KEY));
+    return draftOf(readKept(storage, FORM_KEY));
 }
 
 /**
@@ -238,5 +269,5 @@ export function readForm(storage) {
  */
 export function storeForm(storage, draft) {
     const { avoided: _avoided, ...kept } = draft;
-    store(storage, FORM_KEY, kept);
+    keep(storage, FORM_KEY, kept);
 }

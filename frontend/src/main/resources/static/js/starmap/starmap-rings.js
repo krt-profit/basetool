@@ -24,7 +24,7 @@
 
 import { isLarge } from '/js/starmap/starmap-frame.js';
 
-/** @import { MapNode } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
 
@@ -64,6 +64,19 @@ function ownRadius(node, selected) {
     if (isLarge(node)) return node.r + BODY_RINGS.edge + HALF_LINE.edge;
     if (node.type === 'place' && node.id === selected) return CHOSEN_RADIUS + HALF_LINE.marker;
     return node.r;
+}
+
+/**
+ * Whether any part of a node with its rings lies within the map area.
+ *
+ * @param {MapNode} node the node
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @param {MapSize} size the map area
+ * @returns {boolean} false for one wholly outside
+ */
+export function isSeen(node, state, { width, height }) {
+    const [left, top, right, bottom] = nodeBox(node, state);
+    return right > 0 && bottom > 0 && left < width && top < height;
 }
 
 /**

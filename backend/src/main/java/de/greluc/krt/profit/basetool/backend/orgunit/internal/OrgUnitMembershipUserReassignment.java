@@ -82,8 +82,7 @@ public class OrgUnitMembershipUserReassignment extends OwnedRowsReassignment {
     for (OrgUnitMembership row : membershipRepository.findAllByIdUserId(source)) {
       OrgUnitMembership survivor = merged.putIfAbsent(row.getId().getOrgUnitId(), row);
       if (survivor != null && losesMembershipDetails(row, survivor)) {
-        throw new BusinessConflictException(
-            "The source membership carries a different rank, group or capability");
+        throw new BusinessConflictException("error.account_merge.membership_differs");
       }
     }
     long staffeln =
@@ -91,8 +90,7 @@ public class OrgUnitMembershipUserReassignment extends OwnedRowsReassignment {
     if (staffeln > MAX_STAFFELN
         || (staffeln > 0
             && merged.values().stream().anyMatch(row -> excludesStaffel(row.getRole())))) {
-      throw new BusinessConflictException(
-          "The merged memberships would exceed the Staffel or leadership limits");
+      throw new BusinessConflictException("error.account_merge.membership_limits");
     }
   }
 

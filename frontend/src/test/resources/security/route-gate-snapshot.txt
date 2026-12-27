@@ -47,6 +47,13 @@
 /admin/items GET -> AdminItemsPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/items/list GET -> AdminItemsController#items gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/loadout-reports GET -> AdminLoadoutReportsPageController#page gate=class:hasRole('ADMIN') layout=yes
+/admin/loadout-reports/bans/{memberId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> AdminLoadoutReportsRelayController#liftSharingBan gate=class:hasRole('ADMIN') layout=no
+/admin/loadout-reports/bans/{memberId} PUT headers=[X-Requested-With=XMLHttpRequest] -> AdminLoadoutReportsRelayController#banFromSharing gate=class:hasRole('ADMIN') layout=no
+/admin/loadout-reports/shares/{loadoutId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> AdminLoadoutReportsRelayController#endMemberShare gate=class:hasRole('ADMIN') layout=no
+/admin/loadout-reports/shares/{loadoutId}/close POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoadoutReportsRelayController#closeShareReports gate=class:hasRole('ADMIN') layout=no
+/admin/loadout-reports/values GET -> AdminLoadoutReportsPageController#valueReports gate=class:hasRole('ADMIN') layout=yes
+/admin/loadout-reports/values/close POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoadoutReportsRelayController#closeValueReports gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix GET -> AdminLoanerMatrixPageController#page gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/pairs GET -> AdminLoanerMatrixPageController#pairs gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/pairs POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#setPairOverride gate=class:hasRole('ADMIN') layout=no
@@ -75,6 +82,8 @@
 /admin/materials GET -> AdminMaterialsPageController#listMaterials gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/materials/ajax POST -> AdminMaterialsPageController#createMaterialAjax gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/materials/{id}/ajax PUT -> AdminMaterialsPageController#updateMaterialAjax gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/members/{memberId}/hangar/loadouts/{loadoutId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> MemberLoadoutRelayController#deleteMemberLoadout gate=class:hasRole('ADMIN') layout=no
+/admin/members/{memberId}/hangar/ships/{shipId}/loadouts GET headers=[X-Requested-With=XMLHttpRequest] -> MemberLoadoutWindowController#showMemberLoadout gate=class:hasRole('ADMIN') layout=yes
 /admin/members/{userId}/export/json GET -> DataExportProxyController#adminJson gate=method:hasRole('ADMIN') layout=no
 /admin/members/{userId}/export/pdf GET -> DataExportProxyController#adminPdf gate=method:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar GET -> MemberHangarPageController#viewMemberHangar gate=class:hasRole('ADMIN') layout=yes
@@ -267,6 +276,10 @@
 /api/proxy/missions/{missionId}/trade-routes/{routeId} GET -> MissionRouteProxyController#read gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/content PUT -> MissionRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/copy POST -> MissionRouteProxyController#copy gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flight GET -> MissionFlightProxyController#running gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flight POST -> MissionFlightProxyController#start gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flights GET -> MissionFlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/missions/{missionId}/trade-routes/{routeId}/flights/{entryId} GET -> MissionFlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/label PUT -> MissionRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/open POST -> MissionRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/missions/{missionId}/trade-routes/{routeId}/plan POST -> MissionRouteProxyController#plan gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
@@ -331,10 +344,26 @@
 /api/proxy/supply/needs/{id}/resume POST -> SupplyProxyController#resumeNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/needs/{id}/withdraw POST -> SupplyProxyController#withdrawNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/units GET -> SupplyProxyController#units gate=class:isAuthenticated() layout=no
-/api/proxy/trade-routes/admin/settings PUT -> TradeRouteProxyController#updateSettings gate=method:hasRole('ADMIN') layout=no
+/api/proxy/trade-routes/admin/settings GET -> TradeRouteAdminProxyController#settings gate=class:hasRole('ADMIN') layout=no
+/api/proxy/trade-routes/admin/settings PUT -> TradeRouteAdminProxyController#updateSettings gate=class:hasRole('ADMIN') layout=no
 /api/proxy/trade-routes/choices GET -> RouteJobProxyController#choices gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ship-types/{shipTypeId}/drives GET -> RouteJobProxyController#drives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ships GET -> RouteJobProxyController#ships gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight GET -> FlightProxyController#current gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight POST -> FlightProxyController#start gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight-history GET -> FlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight-history/{entryId} DELETE -> FlightProxyController#delete gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight-history/{entryId} GET -> FlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight-history/{entryId}/replan POST -> FlightProxyController#replan gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight-history/{entryId}/save POST -> FlightProxyController#save gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/abandon POST -> FlightProxyController#abandon gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/finish POST -> FlightProxyController#finish gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/loading-jobs/{loadingId} PUT -> FlightProxyController#tick gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/marks PUT -> FlightProxyController#mark gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/position POST -> FlightProxyController#move gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/redo POST -> FlightProxyController#redo gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/ships POST -> FlightProxyController#takeShips gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/flight/{flightId}/undo POST -> FlightProxyController#undo gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/jobs/alternatives POST -> RouteJobProxyController#alternatives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/jobs/candidates POST -> RouteJobProxyController#candidates gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/jobs/optimise POST -> RouteJobProxyController#optimise gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
@@ -353,11 +382,13 @@
 /api/proxy/trade-routes/saved/{routeId}/content PUT -> StoredRouteProxyController#replaceContent gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/label PUT -> StoredRouteProxyController#relabel gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/saved/{routeId}/open POST -> StoredRouteProxyController#open gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/shared GET -> StoredRouteProxyController#shared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared POST -> StoredRouteProxyController#share gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared/open POST -> StoredRouteProxyController#openShared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared/{routeId} DELETE -> StoredRouteProxyController#revoke gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/stop-overheads GET -> RouteJobProxyController#stopOverheads gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/stop-overheads PUT -> RouteJobProxyController#replaceStopOverheads gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/unit GET -> UnitRouteProxyController#list gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit POST -> UnitRouteProxyController#add gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/targets GET -> UnitRouteProxyController#targets gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit/{routeId} DELETE -> UnitRouteProxyController#delete gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
@@ -424,11 +455,33 @@
 /hangar/home-location POST -> HangarPageController#setHomeLocation gate=class:isAuthenticated() layout=yes
 /hangar/home-location POST headers=[X-Requested-With=XMLHttpRequest] -> HangarPageController#setHomeLocationAjax gate=class:isAuthenticated() layout=yes
 /hangar/import/ships POST consumes=[multipart/form-data] -> HangarImportProxyController#importShips gate=method:isAuthenticated() layout=no
+/hangar/loadout-counts GET -> ShipLoadoutCountController#countLoadouts gate=class:isAuthenticated() layout=no
 /hangar/loaners/bulk-visibility POST headers=[X-Requested-With=XMLHttpRequest] -> HangarLoanerProxyController#bulkChangeLoanerVisibility gate=class:isAuthenticated() layout=no
 /hangar/loaners/{id}/update POST headers=[X-Requested-With=XMLHttpRequest] -> HangarLoanerProxyController#updateLoaner gate=class:isAuthenticated() layout=no
 /hangar/loaners/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> HangarLoanerProxyController#changeLoanerVisibility gate=class:isAuthenticated() layout=no
 /hangar/ships/all DELETE -> HangarDeleteAllProxyController#deleteAllShips gate=method:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts GET -> ShipLoadoutPageController#page gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts POST headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#createLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/active PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#activateLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#deleteLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/copies POST headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#copyLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/draft POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#editDraft gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/draft/conflict POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#conflict gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/draft/rebase POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#rebaseDraft gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/equipment PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#saveLoadoutEquipment gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/label PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#labelLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/moves POST headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#moveLoadoutEntry gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/notes POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutNoteRelayController#createLoadoutNote gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/notes/{noteId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> LoadoutNoteRelayController#deleteLoadoutNote gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/notes/{noteId} PUT headers=[X-Requested-With=XMLHttpRequest] -> LoadoutNoteRelayController#changeLoadoutNote gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/notes/{noteId}/slot PUT headers=[X-Requested-With=XMLHttpRequest] -> LoadoutNoteRelayController#moveLoadoutNote gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/parts POST headers=[X-Requested-With=XMLHttpRequest] -> LoadoutDraftController#parts gate=class:isAuthenticated() layout=yes
+/hangar/ships/{shipId}/loadouts/{loadoutId}/share DELETE headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#endLoadoutShare gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/share PUT headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#shareLoadout gate=class:isAuthenticated() layout=no
+/hangar/ships/{shipId}/loadouts/{loadoutId}/value-reports POST headers=[X-Requested-With=XMLHttpRequest] -> ShipLoadoutRelayController#reportLoadoutValue gate=class:isAuthenticated() layout=no
 /hangar/squadron GET -> HangarPageController#viewSquadron gate=class:isAuthenticated() layout=yes
+/hangar/squadron/loadouts GET headers=[X-Requested-With=XMLHttpRequest] -> UnitLoadoutWindowController#showUnitLoadoutLines gate=class:isAuthenticated() layout=yes
+/hangar/squadron/loadouts/{shipId} GET headers=[X-Requested-With=XMLHttpRequest] -> UnitLoadoutWindowController#showUnitLoadout gate=class:isAuthenticated() layout=yes
 /hangar/{id}/delete POST -> HangarPageController#deleteShip gate=class:isAuthenticated() layout=yes
 /hangar/{id}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> HangarPageController#deleteShipAjax gate=class:isAuthenticated() layout=yes
 /hangar/{id}/org-unit POST headers=[X-Requested-With=XMLHttpRequest] -> HangarShipOrgUnitProxyController#changeShipOrgUnit gate=class:isAuthenticated() layout=no
@@ -481,6 +534,9 @@
 /inventory/{id}/stolen POST -> InventoryStolenMarkProxyController#markStolen gate=class:isAuthenticated() layout=no
 /inventory/{id}/transfer POST -> InventoryWriteController#transferInventoryItem gate=class:isAuthenticated() layout=yes
 /licenses GET -> OssLicensesController#showLicenses gate=none layout=yes
+/loadouts/code/{code} GET -> SharedLoadoutController#page gate=class:isAuthenticated() layout=yes
+/loadouts/code/{code}/reports POST headers=[X-Requested-With=XMLHttpRequest] -> SharedLoadoutRelayController#reportLoadout gate=class:isAuthenticated() layout=no
+/loadouts/code/{code}/take-over POST headers=[X-Requested-With=XMLHttpRequest] -> SharedLoadoutRelayController#takeOverLoadout gate=class:isAuthenticated() layout=no
 /manifest.webmanifest GET -> WebAppManifestController#manifest gate=none layout=no
 /materialboerse GET -> MaterialboersePageController#board gate=class:hasRole('KRT_MEMBER') layout=yes
 /materialboerse/item-offers/ajax POST -> MaterialboersePageController#releaseItem gate=class:hasRole('KRT_MEMBER') layout=yes
@@ -587,6 +643,9 @@
 /missions/{id}/units/{unitId}/crew/{crewId}/update POST -> MissionUnitWriteController#updateCrew gate=class:isAuthenticated() layout=yes
 /missions/{id}/units/{unitId}/delete POST -> MissionUnitWriteController#deleteUnit gate=class:isAuthenticated() layout=yes
 /missions/{id}/units/{unitId}/update POST -> MissionUnitWriteController#updateUnit gate=class:isAuthenticated() layout=yes
+/missions/{missionId}/loadouts GET headers=[X-Requested-With=XMLHttpRequest] -> MissionLoadoutWindowController#showMissionLoadouts gate=class:isAuthenticated() layout=yes
+/missions/{missionId}/loadouts/units/{unitId} GET headers=[X-Requested-With=XMLHttpRequest] -> MissionLoadoutWindowController#showMissionLoadout gate=class:isAuthenticated() layout=yes
+/missions/{missionId}/units/{unitId}/loadout PUT headers=[X-Requested-With=XMLHttpRequest] -> MissionLoadoutRelayController#chooseMissionLoadout gate=class:isAuthenticated() layout=no
 /navigation/appearance GET headers=[X-Requested-With=XMLHttpRequest] -> NavigationAppearanceController#read gate=class:isAuthenticated() layout=no
 /navigation/appearance PUT headers=[X-Requested-With=XMLHttpRequest] -> NavigationAppearanceController#replace gate=class:isAuthenticated() layout=no
 /navigation/appearance/start-page/{mode} PUT headers=[X-Requested-With=XMLHttpRequest] -> NavigationPreferencesController#replaceStartPage gate=class:isAuthenticated() layout=no
@@ -815,16 +874,16 @@
 /starmap/matches/item GET -> StarmapMatchDataController#itemOffers gate=class:isAuthenticated() layout=no
 /starmap/matches/stock GET -> StarmapMatchDataController#stockPlaces gate=class:isAuthenticated() layout=no
 /starmap/measurements POST -> StarmapMeasurementController#measure gate=class:isAuthenticated() layout=no
-/starmap/measurements/ship-types/{shipTypeId}/drives GET -> StarmapMeasurementController#drives gate=class:isAuthenticated() layout=no
+/starmap/measurements/drives GET -> StarmapMeasurementController#drives gate=class:isAuthenticated() layout=no
 /starmap/measurements/ships GET -> StarmapMeasurementController#ships gate=class:isAuthenticated() layout=no
-/starmap/objects/{id} GET -> StarmapDataController#object gate=class:isAuthenticated() layout=no
+/starmap/objects GET -> StarmapDataController#object gate=class:isAuthenticated() layout=no
 /starmap/overview GET -> StarmapDataController#overview gate=class:isAuthenticated() layout=no
-/starmap/places/{id} GET -> StarmapPlaceDataController#place gate=class:isAuthenticated() layout=no
-/starmap/places/{id}/shops GET -> StarmapPlaceDataController#shops gate=class:isAuthenticated() layout=no
-/starmap/places/{id}/shops/{shopId}/items GET -> StarmapPlaceDataController#shopItems gate=class:isAuthenticated() layout=no
-/starmap/places/{id}/stock GET -> StarmapPlaceDataController#stock gate=class:isAuthenticated() layout=no
-/starmap/places/{id}/stock/{section} GET -> StarmapPlaceDataController#stockSection gate=class:isAuthenticated() layout=no
-/starmap/places/{id}/trade GET -> StarmapPlaceDataController#trade gate=class:isAuthenticated() layout=no
+/starmap/places GET -> StarmapPlaceDataController#place gate=class:isAuthenticated() layout=no
+/starmap/places/shops GET -> StarmapPlaceDataController#shops gate=class:isAuthenticated() layout=no
+/starmap/places/shops/items GET -> StarmapPlaceDataController#shopItems gate=class:isAuthenticated() layout=no
+/starmap/places/stock GET -> StarmapPlaceDataController#stock gate=class:isAuthenticated() layout=no
+/starmap/places/stock/{section} GET -> StarmapPlaceDataController#stockSection gate=class:isAuthenticated() layout=no
+/starmap/places/trade GET -> StarmapPlaceDataController#trade gate=class:isAuthenticated() layout=no
 /starmap/shown GET -> StarmapDataController#shown gate=class:isAuthenticated() layout=no
 /starmap/systems/{id} GET -> StarmapDataController#system gate=class:isAuthenticated() layout=no
 /start GET -> StartPageRedirectController#start gate=class:isAuthenticated() layout=yes

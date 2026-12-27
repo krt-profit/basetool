@@ -227,6 +227,7 @@ class RedisAclBackendIntegrationTest {
     ExchangeRegistrySnapshot snapshot =
         new ExchangeRegistrySnapshot(
             Set.of(ExchangeSwitch.GLOBAL),
+            false,
             new TreeMap<>(
                 Map.of(
                     "versekit",

@@ -19,13 +19,36 @@
 
 /** Runs a route job to its end for an action that needs its result (REQ-TRADE-105). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { ReadFailure } from '/js/kernel/last-wish.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
+import { isLost } from '/js/traderoute/lost-answer.js';
+import { sayOnPage, takeBackOnPage } from '/js/traderoute/page-notice.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
+import { withWait } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
+
+/** What stands for the answer to a request nobody answers in time. */
+const NO_ANSWER = { ok: false, status: 0, body: null };
+
+/**
+ * The requests of a job, each with a limited time for its answer. The job itself may run longer.
+ *
+ * @type {RouteFetch}
+ */
+const timedFetch = {
+    write: (options) => answerWithin(routeFetch.write(options), NO_ANSWER, timers),
+    getJson: async (url, options) => {
+        const job = await answerWithin(routeFetch.getJson(url, options), null, timers);
+        if (job === null) throw new Error('No answer in time');
+        return job;
+    },
+};
 
 /**
  * Names the first route of an ended job.
@@ -46,27 +69,33 @@ export function firstRoute({ id, status, result }) {
  *
  * @param {string} url where the job starts
  * @param {unknown} [payload] the body of the request
- * @returns {Promise<{ job: RouteJob, route: ComputedRoute } | null>} the ended job with its route,
- *     or null after the member was told why there is none
+ * @returns {Promise<{ job: RouteJob, route: ComputedRoute }>} the ended job with its route
+ * @throws {ReadFailure} when there is none
  */
 export function computeRoute(url, payload) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const fail = (/** @type {string | null | undefined} */ reason) => {
-            showFrontendErrorToast(reason ?? routeText('mission.notComputable'));
-            resolve(null);
+            reject(new ReadFailure(reason ?? routeText('mission.notComputable')));
         };
         const jobs = new RouteJobs({
-            fetch: krtFetch,
-            later: (run, delay) => window.setTimeout(run, delay),
-            cancel: (handle) => window.clearTimeout(handle),
+            fetch: timedFetch,
+            ...timers,
             onJob: (job) => {
                 if (!isEnded(job)) return;
                 const route = firstRoute(job);
                 if (route) resolve({ job, route });
                 else fail(null);
             },
-            onRefused: ({ message }) => fail(message),
-            onLost: () => fail(null),
+            onRefused: (refusal) => {
+                const reason = isLost(refusal.status) ? 'mission.lost' : 'mission.notComputable';
+                fail(withWait(refusal, routeText(reason)));
+            },
+            onLost: () => fail(routeText('mission.lost')),
+            onSwitched: (isOff) => {
+                const text = routeText('status.off');
+                if (isOff) sayOnPage(text);
+                else takeBackOnPage(text);
+            },
         });
         void jobs.startAt(url, payload, (body) => body);
     });

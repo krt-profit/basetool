@@ -49,6 +49,8 @@ export class MapUpdates {
     /** @param {UpdatePorts} ports what to read with and whom to tell */
     constructor(ports) {
         this.ports = ports;
+        /** Whether map objects changed again while the changed star systems are read. */
+        this.missed = false;
         this.check = new MapRead(ports.readOverview, ports.onState);
         this.changes = new MapRead(
             () => this.collect(),
@@ -57,6 +59,7 @@ export class MapUpdates {
                 if (state === 'ready' && answer) {
                     this.check.answer = null;
                     ports.onApply(answer.overview, answer.systems);
+                    if (this.missed) this.look();
                 }
                 ports.onState();
             },
@@ -82,6 +85,7 @@ export class MapUpdates {
 
     /** Compares again, because map objects may have changed. */
     look() {
+        this.missed = this.changes.state === 'loading';
         this.check.again();
     }
 
@@ -115,6 +119,7 @@ export class MapUpdates {
 
     /** @returns {Promise<{ overview: MapOverview, systems: MapSystemAnswer[] }>} what changed */
     async collect() {
+        this.missed = false;
         const overview = await this.ports.readOverview();
         const systems = await Promise.all(
             this.changedIn(overview).map((id) => this.ports.readSystem(id)),

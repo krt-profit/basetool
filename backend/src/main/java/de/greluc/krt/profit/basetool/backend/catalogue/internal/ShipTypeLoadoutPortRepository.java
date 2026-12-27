@@ -43,6 +43,65 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
    */
   List<ShipTypeLoadoutPort> findByShipTypeId(UUID shipTypeId);
 
+  /** The stored purpose of one cargo grid. */
+  interface StoredPurpose {
+
+    /**
+     * Returns the ship type.
+     *
+     * @return its id
+     */
+    UUID getShipTypeId();
+
+    /**
+     * Returns the port's place: the positions from the top level down to it, joined by dots.
+     *
+     * @return the place
+     */
+    String getPath();
+
+    /**
+     * Returns the GUID of the item the port holds.
+     *
+     * @return the GUID, or {@code null}
+     */
+    UUID getItemGuid();
+
+    /**
+     * Returns the {@code CargoPurpose} constant.
+     *
+     * @return the constant's name
+     */
+    String getPurpose();
+  }
+
+  /**
+   * Reads every stored cargo purpose with the place of its port.
+   *
+   * @return one row per port with a purpose, in no particular order
+   */
+  @Query(
+      nativeQuery = true,
+      value =
+          """
+          WITH RECURSIVE place AS (
+              SELECT p.ship_type_id, p.item_guid, p.cargo_purpose, p.parent_id,
+                     p.position::text AS path
+                FROM ship_type_loadout_port p
+               WHERE p.cargo_purpose IS NOT NULL
+              UNION ALL
+              SELECT c.ship_type_id, c.item_guid, c.cargo_purpose, p.parent_id,
+                     p.position::text || '.' || c.path
+                FROM place c
+                JOIN ship_type_loadout_port p ON p.id = c.parent_id
+          )
+          SELECT ship_type_id AS "shipTypeId", path AS "path", item_guid AS "itemGuid",
+                 cargo_purpose AS "purpose"
+            FROM place
+           WHERE parent_id IS NULL
+          """)
+  List<StoredPurpose> findPurposes();
+
   /**
    * Whether the import stored a port tree for a ship type.
    *
@@ -50,6 +109,14 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
    * @return {@code true} when the type has at least one port
    */
   boolean existsByShipTypeId(UUID shipTypeId);
+
+  /**
+   * Reads the ship types that have a stored tree.
+   *
+   * @return each owner once
+   */
+  @Query("SELECT DISTINCT p.shipTypeId FROM ShipTypeLoadoutPort p")
+  List<UUID> findShipTypeIds();
 
   /**
    * Lists those of some ship types the import stored a port tree for.
@@ -100,14 +167,4 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   @Modifying(flushAutomatically = true)
   @Query("DELETE FROM ShipTypeLoadoutPort p WHERE p.shipTypeId IN :shipTypeIds")
   int deleteTrees(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
-
-  /**
-   * Deletes the port trees of every ship type a complete loadouts kind no longer lists.
-   *
-   * @param shipTypeIds the ship types the run stored a tree for; never empty
-   * @return the ports deleted
-   */
-  @Modifying(flushAutomatically = true)
-  @Query("DELETE FROM ShipTypeLoadoutPort p WHERE p.shipTypeId NOT IN :shipTypeIds")
-  int deleteTreesExcept(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 }

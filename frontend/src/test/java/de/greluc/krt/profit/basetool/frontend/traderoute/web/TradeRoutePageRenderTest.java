@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.OrgUnitReferenceDto;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
@@ -43,6 +45,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,6 +55,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -68,6 +72,7 @@ import org.springframework.web.context.WebApplicationContext;
 class TradeRoutePageRenderTest {
 
   private static final int LIMIT = 2;
+  private static final int FLIGHT_LIMIT = 40;
   private static final UUID ROUTE = UUID.fromString("00000000-0000-0000-0000-000000000001");
   private static final UUID UNIT = UUID.fromString("00000000-0000-0000-0000-00000000000a");
   private static final OrgUnitReferenceDto ALPHA =
@@ -105,6 +110,29 @@ class TradeRoutePageRenderTest {
         .contains("id=\"route-times-modal\"")
         .contains("krtRouteI18n")
         .doesNotContain("??");
+  }
+
+  @Test
+  void aMembersPageCarriesTheBarOfTheirFlightInItsHeader() throws Exception {
+    String page = pageOf("ROLE_KRT_MEMBER", "/impressum");
+
+    assertThat(header(page))
+        .containsOnlyOnce("<section id=\"flight-bar\"")
+        .contains("data-live-sync-topic=\"traderoutes:" + ROUTE + "\"")
+        .containsPattern("<script nonce=\"[^\"]+\">\\s*window\\.krtFlightBarI18n")
+        .containsPattern("src=\"/js/traderoute/flight-bar[^\"]*\\.js\" nonce=\"[^\"]+\"")
+        .contains("href=\"/trade-routes#flight\"")
+        .doesNotContain("??");
+    assertThat(page).contains("\"/js/traderoute/flight-store.js\":");
+  }
+
+  @Test
+  void aPageWithoutTheBarHasNoByteOfItInItsHeader() throws Exception {
+    switched(false);
+    assertThat(header(pageOf("ROLE_KRT_MEMBER", "/impressum"))).endsWith("</nav>\n</header>");
+
+    switched(true);
+    assertThat(header(pageOf("ROLE_GUEST", "/impressum"))).endsWith("</nav>\n</header>");
   }
 
   @Test
@@ -156,13 +184,47 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void theEndedFlightsShowTheirOutcomeAndWhatTheMemberCanDo() throws Exception {
+    stored(List.of(), List.of());
+    ended(List.of(endedFlight("FINISHED"), endedFlight("ABANDONED"), endedFlight("EXPIRED")));
+
+    assertThat(page("/trade-routes/routes?tab=flights"))
+        .contains("3 von " + FLIGHT_LIMIT)
+        .contains("abgeschlossen", "abgebrochen an Stopp 2", "abgelaufen an Stopp 2")
+        .contains("Einheitsroute", "geplant 1.000")
+        .contains("href=\"/trade-routes?flown=" + ROUTE + "\"")
+        .contains("data-route-row=\"save-flight\"")
+        .contains("data-route-row=\"delete-flight\"")
+        .contains("id=\"flight-entry-modal\"", "id=\"route-save-modal\"")
+        .doesNotContain("??");
+    assertThat(page("/trade-routes?flown=" + ROUTE))
+        .contains("data-flown-flight=\"" + ROUTE + "\"");
+  }
+
+  @Test
+  void eachTabShowsHowManyRoutesItHolds() throws Exception {
+    stored(List.of(saved("Morgenrunde", null)), List.of(shared(), shared(), shared(), shared()));
+    unitRoutes(List.of(unitRoute("Ada", true, true), unitRoute(null, false, false)), 12);
+    ended(List.of(endedFlight("FINISHED"), endedFlight("ABANDONED"), endedFlight("EXPIRED")));
+
+    String page = page("/trade-routes/routes");
+
+    assertThat(Pattern.compile("class=\"tab-count\">([^<]*)<").matcher(page).results())
+        .extracting(count -> count.group(1))
+        .containsExactly("1/" + LIMIT, "2", "4", "3");
+  }
+
+  @Test
   void emptyListsExplainThemselves() throws Exception {
     stored(List.of(), List.of());
 
     assertThat(page("/trade-routes/routes")).contains("empty-state").doesNotContain("??");
-    assertThat(page("/trade-routes/routes?tab=shared"))
-        .contains("empty-state")
-        .doesNotContain("??");
+    for (String tab : List.of("shared", "flights")) {
+      assertThat(page("/trade-routes/routes?tab=" + tab))
+          .as(tab)
+          .contains("empty-state")
+          .doesNotContain("??");
+    }
   }
 
   @Test
@@ -185,6 +247,7 @@ class TradeRoutePageRenderTest {
         .contains("data-unit-topics=\"traderoutes-unit:" + UNIT + "\"")
         .contains("Ada (du)")
         .contains("12 von 100")
+        .contains("data-unit-id=\"" + UNIT + "\"")
         .contains("data-kind=\"unit\"")
         .contains("data-route-row=\"rename\"")
         .contains("data-route-row=\"delete\"")
@@ -194,7 +257,7 @@ class TradeRoutePageRenderTest {
 
     assertThat(page("/trade-routes/routes?tab=unit&fragment=results"))
         .contains("ehemaliges Mitglied")
-        .contains("#save\"")
+        .contains("#save\"", "#share\"")
         .doesNotContain("data-route-row=\"rename\"")
         .doesNotContain("data-route-row=\"delete\"")
         .doesNotContain("??");
@@ -234,6 +297,19 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void theConfirmationOfAReportSaysWhenTheSharedValueShows() throws Exception {
+    String path = "/trade-routes/ratings/places/" + ROUTE;
+
+    assertThat(page(path))
+        .contains("{0} Meldung gespeichert. Den gemeinsamen Wert siehst du, sobald genug")
+        .contains("Noch zu wenige Meldungen")
+        .doesNotContain("keine Meldungen");
+    assertThat(page(path, Locale.ENGLISH))
+        .contains("{0} report saved. You see the shared value once enough")
+        .contains("Too few reports yet");
+  }
+
+  @Test
   void onlyAnAdminsPlacePageOffersTheReset() throws Exception {
     String path = "/trade-routes/ratings/places/" + ROUTE;
 
@@ -255,6 +331,7 @@ class TradeRoutePageRenderTest {
   @Test
   void everyPageRendersInEnglish() throws Exception {
     stored(List.of(saved("Morning", "NOT_COMPUTABLE")), List.of(shared()));
+    ended(List.of(endedFlight("EXPIRED")));
 
     for (String path :
         List.of(
@@ -262,6 +339,7 @@ class TradeRoutePageRenderTest {
             "/trade-routes/routes",
             "/trade-routes/routes?tab=shared",
             "/trade-routes/routes?tab=unit",
+            "/trade-routes/routes?tab=flights",
             "/trade-routes/unit/" + ROUTE,
             "/trade-routes/code/R7KQ2M9XPD",
             "/trade-routes/ratings",
@@ -297,6 +375,21 @@ class TradeRoutePageRenderTest {
                 .doesNotContain("??"));
   }
 
+  @Test
+  void theNavigationOfAnotherPageNamesTheToolOnlyWhileItIsOn() throws Exception {
+    assertThat(page("/impressum"))
+        .contains("href=\"/missions\"")
+        .contains("href=\"/trade-routes\"")
+        .contains("href=\"/trade-routes/routes\"")
+        .contains("href=\"/trade-routes/ratings\"");
+
+    switched(false);
+
+    assertThat(page("/impressum"))
+        .contains("href=\"/missions\"")
+        .doesNotContain("href=\"/trade-routes");
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -312,14 +405,15 @@ class TradeRoutePageRenderTest {
     mockMvc.perform(get(path)).andExpect(status().isForbidden());
   }
 
-  @Test
-  void whileNobodyKnowsTheSwitchAPageShowsTheOutage() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  void whileNobodyKnowsTheSwitchAPageShowsTheOutage(String path) throws Exception {
     featureState.evict();
     when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
         .thenThrow(new BackendServiceException("down", null, 503));
 
     mockMvc
-        .perform(get("/trade-routes").locale(Locale.GERMAN))
+        .perform(get(path).locale(Locale.GERMAN))
         .andExpect(status().isServiceUnavailable())
         .andExpect(result ->
             assertThat(result.getResponse().getContentAsString())
@@ -329,12 +423,31 @@ class TradeRoutePageRenderTest {
   private void switched(boolean on) {
     featureState.evict();
     when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
-        .thenReturn(new TradeRouteStateResponse(on, LIMIT));
+        .thenReturn(new TradeRouteStateResponse(on, LIMIT, FLIGHT_LIMIT));
   }
 
   private void stored(List<SavedRouteSummary> saved, List<SharedRouteSummary> shared) {
     when(backendApiClient.get(eq("/api/v1/trade-routes/saved"), anyTypeRef())).thenReturn(saved);
     when(backendApiClient.get(eq("/api/v1/trade-routes/shared"), anyTypeRef())).thenReturn(shared);
+  }
+
+  private void ended(List<FlightHistoryLine> flights) {
+    when(backendApiClient.get(eq("/api/v1/trade-routes/flight-history"), anyTypeRef()))
+        .thenReturn(flights);
+  }
+
+  private static @NotNull FlightHistoryLine endedFlight(@NotNull String outcome) {
+    return new FlightHistoryLine(
+        ROUTE,
+        "Lorville - Area18",
+        "UNIT",
+        outcome,
+        2,
+        3,
+        1,
+        BigDecimal.valueOf(900),
+        BigDecimal.valueOf(1_000),
+        OPENED);
   }
 
   private void unitRoutes(List<UnitRouteSummary> routes, int kept) {
@@ -396,6 +509,25 @@ class TradeRoutePageRenderTest {
         900.0,
         BigDecimal.valueOf(4_000),
         OPENED);
+  }
+
+  private static String header(String page) {
+    int start = page.indexOf("<header>");
+    return page.substring(start, page.indexOf("</header>", start) + "</header>".length());
+  }
+
+  private String pageOf(String role, String path) throws Exception {
+    return mockMvc
+        .perform(
+            get(path)
+                .with(
+                    oidcLogin()
+                        .idToken(token -> token.subject(ROUTE.toString()))
+                        .authorities(new SimpleGrantedAuthority(role))))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private String page(String path) throws Exception {

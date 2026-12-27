@@ -47,7 +47,7 @@ public class TradeRouteBackendClient {
   private final BackendApiClient backendApiClient;
 
   /**
-   * Tells whether the route tool is on, for any signed-in member.
+   * Reads whether the route tool is switched on; members may ask whatever the switch.
    *
    * @return the state, or {@code null} when the backend sent no body
    */
@@ -57,7 +57,7 @@ public class TradeRouteBackendClient {
   }
 
   /**
-   * Reads the switch of the route tool.
+   * Reads the switch of the route tool with its version, for the admin page.
    *
    * @return the switch and its version, or {@code null} when the backend sent no body
    */

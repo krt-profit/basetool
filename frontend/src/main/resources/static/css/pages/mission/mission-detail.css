@@ -72,7 +72,7 @@
         margin: 0 auto;
         overflow-x: clip;
         box-sizing: border-box;
-        padding-bottom: calc(var(--krt-footer-height, 5rem) + 5rem);
+        padding-bottom: calc(var(--krt-footer-height, 5rem) + var(--krt-page-end-gap));
     }
     .mission-head-sticky {
         --mission-head-top: var(--krt-header-height, 0px);
@@ -270,6 +270,13 @@
             min-width: var(--touch-target);
             padding-inline: var(--space-3);
         }
+    }
+    .tab-nav .tab[hidden] {
+        display: none;
+    }
+    .unit-loadout:not(:empty) {
+        padding: var(--space-2) var(--space-3);
+        border-bottom: 1px solid var(--color-gray-3);
     }
     .tab-panes {
         padding: var(--space-4) var(--page-gutter) 18px;

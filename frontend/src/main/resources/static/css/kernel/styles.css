@@ -250,6 +250,7 @@
 
         --krt-panel-viewport-rest: calc(100vh - var(--krt-footer-height, 5rem));
         --krt-tabbar-height: 0px;
+        --krt-page-end-gap: 5rem;
 
         --z-popover: 50;
         --z-popover-raised: 60;
@@ -289,6 +290,7 @@
 
         :root:has(.mobile-tabbar) {
             --krt-tabbar-height: calc(64px + env(safe-area-inset-bottom));
+            --krt-page-end-gap: var(--space-4);
         }
     }
 
@@ -298,7 +300,7 @@
 }
 
 @layer components {
-    /* The footer is fixed only where the tab bar is absent; a sticky form action bar sits on either. */
+    /* A pinned footer and the tab bar never show together; a sticky form action bar sits on either. */
     :root {
         scroll-padding-block: var(--krt-header-height, 0)
             calc(
@@ -596,7 +598,7 @@
 
     main {
         padding: var(--space-8) var(--page-gutter);
-        padding-bottom: calc(var(--krt-footer-height, 5rem) + 5rem);
+        padding-bottom: calc(var(--krt-footer-height, 5rem) + var(--krt-page-end-gap));
         width: 100%;
         max-width: var(--content-max);
         margin: 0 auto;
@@ -1472,6 +1474,12 @@
         .krt-footer {
             flex-direction: column;
             align-items: flex-start;
+        }
+    }
+
+    /* A phone or a low window has no room for a pinned footer: it follows the content. */
+    @media (width <= 768px), (height <= 500px) {
+        .krt-footer {
             position: static;
             order: 999;
         }
@@ -6169,12 +6177,15 @@
         letter-spacing: 0.02em;
     }
 
+    /* At the end of the page a sticky save bar rests above the page's end gap. The factor makes the
+       last term the whole gap for a bar of any height, and 0 on a page without one. */
     .krt-livesync-pill {
         position: fixed;
         right: calc(var(--space-4) + env(safe-area-inset-right));
         bottom: calc(
             var(--krt-footer-height, 0px) + var(--krt-tabbar-height) + var(--space-4) +
-                var(--krt-form-actions-height, 0px)
+                var(--krt-form-actions-height, 0px) +
+                min(10 * var(--krt-form-actions-height, 0px), var(--krt-page-end-gap))
         );
         z-index: var(--z-status-pill);
         display: inline-flex;
@@ -8494,19 +8505,33 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
     }
-    .data-table .cell-title {
+    :is(.data-table, .link-candidates) .cell-title {
         display: block;
         color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
-    .data-table .cell-sub {
+    :is(.data-table, .link-candidates) .cell-sub {
         display: block;
         font-size: var(--fs-xs);
         color: var(--color-gray-2-text);
     }
     /* A technical key has no spaces to wrap at. */
-    .data-table .cell-sub.data-value--mono {
+    :is(.data-table, .link-candidates) .cell-sub.data-value--mono {
         overflow-wrap: anywhere;
+    }
+    /* The entries a link picker dialog offers, each with its action. */
+    .link-candidates {
+        display: grid;
+        gap: var(--space-2);
+        margin: var(--space-3) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+    .link-candidates > li {
+        display: flex;
+        gap: var(--space-3);
+        align-items: center;
+        justify-content: space-between;
     }
     .data-table .cell-relation {
         display: flex;
@@ -9738,7 +9763,7 @@
 
         body:has(.mobile-tabbar) main,
         body:has(.mobile-tabbar) div.page-wrapper {
-            padding-bottom: calc(var(--space-4) + var(--krt-tabbar-height));
+            padding-bottom: calc(var(--krt-page-end-gap) + var(--krt-tabbar-height));
         }
     }
 

@@ -23,13 +23,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -48,6 +53,9 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   /** The kind of the rows. */
   @NotNull private final P4kKind kind;
 
+  /** The column that holds a record's class name, which no row can do without. */
+  @NotNull private final String identityColumn;
+
   /** Saves a row the run adds. */
   @NotNull private final JpaRepository<E, UUID> repository;
 
@@ -58,13 +66,28 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   private final Map<UUID, UUID> guidById = new HashMap<>();
 
   /**
-   * Loads the stored rows of a kind.
+   * Loads the stored rows of a kind that keeps its class name in the column of that name.
    *
    * @param kind the kind
    * @param repository reads the stored rows and saves an added one
    */
   P4kGuidRows(@NotNull P4kKind kind, @NotNull JpaRepository<E, UUID> repository) {
+    this(kind, P4kReportColumns.CLASS_NAME, repository);
+  }
+
+  /**
+   * Loads the stored rows of a kind.
+   *
+   * @param kind the kind
+   * @param identityColumn the column that holds a record's class name
+   * @param repository reads the stored rows and saves an added one
+   */
+  P4kGuidRows(
+      @NotNull P4kKind kind,
+      @NotNull String identityColumn,
+      @NotNull JpaRepository<E, UUID> repository) {
     this.kind = kind;
+    this.identityColumn = identityColumn;
     this.repository = repository;
     for (E row : repository.findAll()) {
       UUID guid = row.getP4kUuid();
@@ -76,10 +99,12 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   }
 
   /**
-   * Reconciles every record of the kind: a record without a GUID or a class name is reported
-   * unmatched and a GUID the catalogue repeats is read once; the stored row of a GUID is matched
-   * and written, any other record adds a row. Once every row of the kind is known, {@code links}
-   * sets each row's links, then every row is stamped and every match counted.
+   * Reconciles every record of the kind: a record without a GUID or a class name its column holds
+   * is reported unmatched and a GUID the catalogue repeats is read once; the stored row of a GUID
+   * is matched and written, any other record adds a row. The stored row of a GUID whose every
+   * record lacks a class name stays as it is, in an APPLY without its origins unless an earlier
+   * sweep stamped it (REQ-P4K-085). Once every row of the kind is known, {@code links} sets each
+   * row's links, then every row is stamped and every match counted.
    *
    * @param records the catalogue's records of the kind
    * @param factory creates an empty row
@@ -95,19 +120,35 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
       @NotNull Consumer<Pending<R, E>> links,
       @NotNull P4kImportContext context) {
     Map<UUID, Pending<R, E>> run = new LinkedHashMap<>();
+    Set<UUID> nameless = new HashSet<>();
     for (R record : records) {
       UUID guid = record.parsedGuid();
       String className = record.className();
-      if (guid == null || className == null || className.isBlank()) {
+      boolean held = P4kColumnLimits.of(kind).holds(identityColumn, className);
+      if (!held) {
+        context.getReport().unreadable(kind, record, identityColumn);
+      }
+      if (guid == null || className == null || className.isBlank() || !held) {
         context.getReport().unmatched(kind, record);
+        if (guid != null) {
+          nameless.add(guid);
+        }
       } else if (!run.containsKey(guid)) {
         run.put(guid, write(record, guid, factory, fields, context));
       }
     }
+    if (context.isApply()) {
+      nameless.stream()
+          .filter(guid -> !run.containsKey(guid))
+          .map(byGuid::get)
+          .filter(Objects::nonNull)
+          .filter(row -> row.getP4kDeletedAt() == null)
+          .forEach(P4kKeyedRow::withdrawP4kOrigins);
+    }
     run.values().forEach(links);
     run.forEach((guid, pending) -> {
       context.stamp(kind, pending.record(), pending.row(), guid);
-      if (pending.writer() != null) {
+      if (!pending.added()) {
         context.getReport().matched(kind, pending.writer().isChanged());
       }
     });
@@ -122,7 +163,7 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
    * @param fields writes the record's own columns
    * @param context the run
    * @param <R> the record type
-   * @return the row and, for a matched one, the writer that logged its changes
+   * @return the row with the writer that wrote it
    */
   @NotNull
   private <R extends P4kRecord> Pending<R, E> write(
@@ -135,18 +176,19 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
     if (stored != null) {
       P4kRowWriter writer = new P4kRowWriter(context, kind, record);
       fields.write(record, stored, writer);
-      return new Pending<>(record, stored, writer, context);
+      return new Pending<>(record, stored, writer, false, context);
     }
     E row = factory.get();
     row.setP4kUuid(guid);
-    fields.write(record, row, P4kRowWriter.forNewRow(context, kind, record));
+    P4kRowWriter writer = P4kRowWriter.forNewRow(context, kind, record);
+    fields.write(record, row, writer);
     byGuid.put(guid, row);
     context.getReport().added(kind, record);
     if (context.isApply()) {
       repository.save(row);
       guidById.put(row.getId(), guid);
     }
-    return new Pending<>(record, row, null, context);
+    return new Pending<>(record, row, writer, true, context);
   }
 
   /**
@@ -162,13 +204,67 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   }
 
   /**
+   * Creates the column of a link to a row of this kind; a link to a row no run knows is none.
+   *
+   * @param column the column
+   * @param stored reads the linked row's id
+   * @param setter writes the linked row's id
+   * @param stated reads the GUID text the record names
+   * @param <R> the record type
+   * @param <T> the type of the rows holding the link
+   * @return the column
+   */
+  @NotNull
+  <R, T> P4kMirroredFacts.Fact<R, T, UUID> link(
+      @NotNull String column,
+      @NotNull Function<T, @Nullable UUID> stored,
+      @NotNull BiConsumer<T, @Nullable UUID> setter,
+      @NotNull Function<R, P4kSourced<String>> stated) {
+    return P4kMirroredFacts.Fact.link(
+        column,
+        stored,
+        setter,
+        this::guidOf,
+        this::idOf,
+        record -> stated.apply(record).resolve(this::known),
+        String::valueOf);
+  }
+
+  /**
+   * Creates the column of a list of links to rows of this kind, in the catalogue's order; a link to
+   * a row no run knows is left out, and a list the source leaves out empties the column.
+   *
+   * @param column the column
+   * @param stored reads the linked rows' ids
+   * @param setter writes the linked rows' ids
+   * @param stated reads the GUID texts the record names
+   * @param <R> the record type
+   * @param <T> the type of the rows holding the list
+   * @return the column
+   */
+  @NotNull
+  <R, T> P4kMirroredFacts.Fact<R, T, List<UUID>> links(
+      @NotNull String column,
+      @NotNull Function<T, List<UUID>> stored,
+      @NotNull BiConsumer<T, List<UUID>> setter,
+      @NotNull Function<R, P4kSourced<List<String>>> stated) {
+    return new P4kMirroredFacts.Fact<>(
+        column,
+        row -> guidsOf(stored.apply(row)),
+        (row, guids) -> setter.accept(row, idsOf(guids)),
+        record -> P4kSourced.orEmpty(stated.apply(record)).resolve(this::knownOf),
+        P4kMirroredFacts.Fact::length,
+        P4kMirroredFacts.Attestation.ofStored(column, stored, stated));
+  }
+
+  /**
    * Returns the GUIDs of the rows this kind knows, in the given order, leaving out the others.
    *
    * @param guids GUID texts of the catalogue
    * @return the known GUIDs
    */
   @NotNull
-  List<UUID> known(@NotNull List<String> guids) {
+  private List<UUID> knownOf(@NotNull List<String> guids) {
     return guids.stream().map(this::known).filter(Objects::nonNull).toList();
   }
 
@@ -190,15 +286,15 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
    * @return their GUIDs
    */
   @NotNull
-  List<UUID> guidsOf(@NotNull List<UUID> ids) {
+  private List<UUID> guidsOf(@NotNull List<UUID> ids) {
     return ids.stream().map(this::guidOf).filter(Objects::nonNull).toList();
   }
 
   /**
-   * Returns the id of a row of the run; call it in an APPLY only, where an added row is saved.
+   * Returns the id of a row of the run.
    *
    * @param guid a known GUID, or {@code null}
-   * @return the row id, or {@code null} for no link
+   * @return the row id, or {@code null} for no link and for a row a preview would add
    */
   @Nullable
   UUID idOf(@Nullable UUID guid) {
@@ -213,7 +309,7 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
    * @return the row ids, in the given order
    */
   @NotNull
-  List<UUID> idsOf(@NotNull List<UUID> guids) {
+  private List<UUID> idsOf(@NotNull List<UUID> guids) {
     return guids.stream().map(this::idOf).filter(Objects::nonNull).toList();
   }
 
@@ -241,67 +337,38 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
    *
    * @param record the record that matched or added it
    * @param row the row
-   * @param writer the writer that logs a matched row's changes; {@code null} for an added row
+   * @param writer writes the row's columns and logs those of a matched row
+   * @param added whether the run adds the row
    * @param context the run
    * @param <R> the record type
    * @param <E> the row type
    */
-  record Pending<R extends P4kRecord, E>(
+  record Pending<R extends P4kRecord, E extends P4kKeyedRow>(
       @NotNull R record,
       @NotNull E row,
-      @Nullable P4kRowWriter writer,
+      @NotNull P4kRowWriter writer,
+      boolean added,
       @NotNull P4kImportContext context) {
 
     /**
-     * Sets a link: an APPLY writes an added row's link directly, a matched row's link is compared
-     * by the GUID it names and logged when it changes.
+     * Mirrors columns that name rows of the run and, in an APPLY, attests them.
      *
-     * @param column the report column
-     * @param current the GUID the stored link names, or {@code null}
-     * @param incoming the GUID the catalogue names among the known rows, or {@code null}
-     * @param setter writes the link from the GUID
-     * @param <V> the link's form by GUID
+     * @param facts the columns
      */
-    <V> void link(
-        @NotNull String column,
-        @Nullable V current,
-        @Nullable V incoming,
-        @NotNull Consumer<V> setter) {
-      if (writer == null) {
-        if (context.isApply()) {
-          setter.accept(incoming);
-        }
-        return;
-      }
-      writer.mirror(column, current, incoming, setter);
+    void mirror(@NotNull P4kMirroredFacts<R, E> facts) {
+      facts.mirror(record, row, writer);
+      attest(facts);
     }
 
     /**
-     * Sets a list of links as {@link #link} does, keeping the stored list while the catalogue
-     * states none; a changed list is logged by its length.
+     * Attests, in an APPLY, the origins of columns the run wrote.
      *
-     * @param column the report column
-     * @param current the stored list in its form by GUID
-     * @param incoming the catalogue's list in its form by GUID, naming known rows only, or {@code
-     *     null} when it states no list
-     * @param setter writes the list from its form by GUID
-     * @param <V> an entry's form by GUID
+     * @param facts the columns
      */
-    <V> void links(
-        @NotNull String column,
-        @NotNull List<V> current,
-        @Nullable List<V> incoming,
-        @NotNull Consumer<List<V>> setter) {
-      if (incoming == null) {
-        return;
+    void attest(@NotNull P4kMirroredFacts<R, E> facts) {
+      if (context.isApply()) {
+        row.setP4kValueOrigins(facts.attest(row.getP4kValueOrigins(), record, row));
       }
-      if (writer == null) {
-        if (context.isApply()) {
-          setter.accept(incoming);
-        }
-        return;
-      }
-      writer.lead(column, current, incoming, setter, entries -> String.valueOf(entries.size()));
     }
   }
 }

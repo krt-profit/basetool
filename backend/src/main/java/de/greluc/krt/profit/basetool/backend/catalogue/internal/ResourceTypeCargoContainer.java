@@ -25,6 +25,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,5 +42,5 @@ import org.jetbrains.annotations.Nullable;
 public record ResourceTypeCargoContainer(
     @Column(name = "slot", columnDefinition = "TEXT", nullable = false) @NotNull String slot,
     @Column(name = "entity_class_guid") @Nullable UUID entityClassGuid,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

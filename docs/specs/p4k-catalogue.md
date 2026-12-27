@@ -16,7 +16,7 @@ the SC Wiki fills gaps and cross-checks, and disagreements are reported, never o
 silence (REQ-DATA-015's `external_sync_report`).
 
 The catalogue's shape is its contract, read and not restated here. The import reads one format
-(ADR-0446): the reduced Basetool catalogue p4kx 0.5.6 and later write with `p4kx catalog
+(ADR-0446): the reduced Basetool catalogue p4kx 0.5.7 and later write with `p4kx catalog
 basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1, catalog}` whose
 `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads. Field names below
 name the import's model; REQ-P4K-082 says which datasets of the reduced catalogue fill it.
@@ -50,15 +50,15 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.6 or later that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.7 or later that names its Build
 
 The upload endpoint reads only the head of the file with a streaming parser and answers `400`
 problem+json, creating no job and storing no payload, when the head is no reduced Basetool
 catalogue (`format` `p4kx-basetool-catalog` and `formatVersion` `1` ahead of `catalog`, whose
 `schemaVersion` is `3`, then its `source` and `exportHealth`), when `source.channel` is not
-`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.6 or later
-wrote it: `source.toolVersion` is a semantic version not older than `0.5.6`, a pre-release of
-0.5.6 counting as older, and `exportHealth.scope` lists the dataset
+`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.7 or later
+wrote it: `source.toolVersion` is a semantic version not older than `0.5.7`, a pre-release of
+0.5.7 counting as older, and `exportHealth.scope` lists the dataset
 `placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
 older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
@@ -81,8 +81,8 @@ REQ-OBS-022 and REQ-OBS-023).
   `catalog.schemaVersion` 2 or 4 is a `400` `schema_version`.
 - [x] A reduced catalogue whose `exportHealth.scope` does not list `placements.locationInventories`,
   or that has no scope, is a `400` `schema_version`.
-- [x] A reduced catalogue whose `source.toolVersion` is `0.5.5`, a pre-release of `0.5.6`, no
-  semantic version or absent is a `400` `schema_version`; one of `0.5.7`, `0.6.0` or `1.0.0` is
+- [x] A reduced catalogue whose `source.toolVersion` is `0.5.6`, a pre-release of `0.5.7`, no
+  semantic version or absent is a `400` `schema_version`; one of `0.5.7`, `0.5.8`, `0.6.0` or `1.0.0` is
   accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
@@ -163,25 +163,116 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 
 ### REQ-P4K-003 — the import reads the contract's additive rules and nothing of the old formats
 
-- **Unknown kinds and fields are ignored**, as the contract's additive rule allows.
+- **Unknown kinds and fields are ignored**, as the contract's additive rule allows. This speaks of
+  whole record kinds and of additional fields, never of a part of a list that is read whole: an
+  entry of a kind the import does not know is a part it cannot read.
 - **An unknown value of a closed value set reads as `null`** (a new `playability`, `itemClass`,
   `vehicleKind`, shop `kind`, …). For an item or a ship that means the review list (REQ-P4K-009),
-  never seeding. The change report counts the unknown values per field.
+  never seeding. The change report counts the unknown values per field. A word nobody knows is a
+  value nobody knows, not a value that is missing: it hides, removes and settles nothing. A stored
+  item, ship or commodity of an unknown `playability` is led like any other and never put aside as
+  `SEEDED_NOT_CREATABLE`; a facility of an unknown `kind` may be a cargo grid; a loadout of an unknown
+  `entityKind` names no owner; a link of an unknown `status` or `kind` is unreadable. Where a word tells
+  how to read the rest — the model of a combat base, the kind of an action node, an effect, a delta or
+  a damage, a resource, a unit, a magazine, an explosive or a mount's configuration — an unknown one is
+  a part the import cannot read, and what it would tell stays as it is stored.
 - **The reduced catalogue reads like its contract says:** a sourced cell whose `state` is not
-  `present` reads as `null`, a link whose `status` is not `present` as no link, a text id as the
+  `present` reads as `null`, a link whose `status` is `dangling` as no link, a text id as the
   text `texts.publicNames` or `texts.gameTexts` holds for it, and a dataset the import does not
   map is skipped unread.
 - **A cell nobody can read is no missing value.** `absent` and `null` say that the source states
   none; `unreadable`, `unsupported` and `invalid` say that it states one the catalogue cannot give.
-  For the starmap objects and the loading times (REQ-P4K-034, REQ-P4K-120), the stats, facts and
-  fire modes of an item (REQ-P4K-030, REQ-P4K-111), its default mounts (REQ-P4K-084), the values
-  of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
-  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
-  attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
-  keep the stored value as well and are reported. In these cells a record link whose text is no GUID
-  counts as one that cannot be read, and a ship whose base record is such a link is taken neither for
-  a base nor for a variant of its own. The item of a loadout port is outside this rule: a text there
-  that is no GUID is stored as a port without an item.
+  In every kind such a cell keeps the stored value and is one `UNKNOWN_VALUE` row with the new value
+  `unreadable`, in a preview and for a new row too. A text id the text tables do not hold is such a
+  cell. A field its row lacks says nothing: the stored value stays, unreported, except the default
+  mounts of an item, which are then reported as unreadable. **A value the import stores or shows and
+  that has the wrong form is reported, whatever kind it is.** Unreported stay only what is stored
+  nowhere — the `recordPath` of any record but a starmap object, the containers of a shop and the
+  `entityName` of a starmap object, which only help to match — and a `null` entry in a list of links.
+  The name of a blueprint, its presentation's `ingredients` and the name and groups of a resource type
+  are reported although no column of their row holds them, because the materials follow from them.
+  An unreadable text that no record names has no record to be reported with. A text whose parts are not all readable gives none of them. A title,
+  description, mission type or contractor of a contract stated as absent keeps the stored text too,
+  unreported, since an absent text has no wrong form. A record whose name the catalogue cannot give is
+  not created where a row needs one, a ship, an item or a manufacturer, and the report names the
+  field; a commodity or a resource group is created under its class name. A record link whose text is
+  no GUID is an unreadable cell as well, and a ship whose base record is such a link is taken neither for a base
+  nor for a variant of its own. A loadout is read whole or not at all: one port with a value nobody can
+  read, be it its item, its sizes, types, flags, tags or its own ports, leaves its owner's stored tree
+  as it is, and the report names the first such field once. A facility that does not tell its kind may be
+  the cargo grid of its owner and keeps the stored one. A port that lacks a field does the same;
+  only `mountFlags` and `visibility` may be missing (REQ-P4K-040). The fuel capacities worked out from
+  such a loadout stay as well. The one stored value that does not stay is the name of an object's
+  jurisdiction once the object has another (REQ-P4K-034).
+- **The RSI store data follow the same rule.** A slug, a store name or a production status nobody can
+  read keeps the stored one and is reported, an `rsiId` is a whole number above zero, and an entry
+  without one binds no ship and creates none. A store slug whose `retired` cannot be read counts as
+  retired. The report names the unreadable keys and the unreadable fields of the snapshot; a snapshot
+  that is no object counts as a missing dataset.
+- **A value its column cannot hold** is one the import cannot read, as the cargo of a ship beyond seven
+  digits before the point or a shop's star system longer than 64 characters. The column's mapping
+  tells the limit (`P4kColumnLimits`), and a test compares every mapped text length of the catalogue
+  with the schema. The rule holds for a stored row, for a row the run would create and for every
+  entry of a list. A new row whose name or class name is too long is not created and is unmatched; an
+  optional text that is too long is left out of the new row; both are reported. A list with an entry
+  its table cannot hold stays as it is stored and is reported. A text with the character U+0000, which
+  PostgreSQL stores in no column, is unread everywhere. A number is read without losing a digit: a
+  fraction or a number out of range is unread where a whole number is expected, and so is `NaN`. One
+  such cell never ends the run.
+- **A list is read whole or not at all.** One entry that cannot be read makes its list unreadable, so
+  the stored list stays complete instead of losing an entry; a list the source leaves out empties
+  the stored one. A correction is laid before the list is judged, so it replaces an entry, or a field
+  of one, that nobody can read (REQ-P4K-092); while another entry of the list is unread, the list stays
+  and the correction opens `CORRECTION_TARGET_MISSING`. The ships of a paint are such a list, in which an entry without a GUID cannot be
+  read. A text id the text tables do not hold, a GUID that is none, a value of another type and an
+  entry that is no object make an entry unreadable too. An entry that only lacks a field leaves the
+  stored list as it is, unreported.
+- **A playability nobody can read hides nothing.** The import reports it and does not hide the item
+  (REQ-P4K-056): only a playability it knows tells that no player gets it. An item only a shop sells or
+  a blueprint produces stays visible too while that shop's `itemGuids` or that blueprint's
+  `producedItemGuid` cannot be read or its row lacks it: what is stored of the shop or the blueprint
+  then tells that somebody gets the item, the other shops and blueprints tell as usual. Where nothing
+  is stored yet, as on a first import, the unread list tells of no item. It is reported all the same,
+  and an item it might have named is only counted as unmatched: the import does not guess, creates
+  nothing for it and hides nothing, since there is no row to hide. The next run that can read the list
+  opens the item's case.
+- **What nobody can read joins no commodity to nothing.** While the ingredients of a blueprint, the
+  `subtypeGuid` or the `refinedSubtypeGuid` of a commodity or the name of a resource type cannot be
+  read, no seeded commodity is retired or deleted (REQ-P4K-076), no case that rests on a missing or a
+  single reference is opened or settled (REQ-P4K-026) and no material is hidden as unknown to the game
+  (REQ-P4K-075). A matched material stands in for the subtype its record does not tell. The report
+  names each of these values.
+- **A stat value of another form is unread.** An item's stats, facts and fire modes come from rows whose
+  fields each have one form: a number, a whole number, a text, a flag, a list, an object or a link
+  (`P4kReducedStatForms`). A value of another form, a plain `null` in place of a list's entry and a
+  linked ammunition, resistance macro or node of a weapon's action the catalogue does not list leave
+  every value of that source as it is stored, and the report names the field. A typed number that says it is not finite states no
+  value, and an entry whose cell states none is an empty place, as the free slot of a multi-tool. A
+  row that lacks one of the fields the import reads leaves its source as it is stored too, unreported.
+- **Not covered** are two cases p4kx rules out: a field missing altogether inside a nested value, which
+  can read as a value the source leaves out, and a link to a manufacturer or a commodity whose own GUID
+  cannot be read, which reads as a link to no record. Only a field missing from a row itself, or from an
+  entry of a list, a loadout or a recipe that is read whole, keeps the stored value. The head of the
+  catalogue (`source`, `exportHealth`, `completeness`) is not covered either: the gate refuses a file
+  whose head it cannot use. A correction finds no single entry to replace in an unreadable tag list of
+  a vehicle, position or amenity list of a starmap object or list of cargo box values, nor a perk whose
+  own object cannot be read: it opens `CORRECTION_TARGET_MISSING`, and the stored value stays.
+- **A recipe is read whole or not at all.** A value of the tier's costs that cannot be read or used, as
+  a number that is not finite, a fraction of a unit or a number out of range, a cost the tier names but
+  no row states, a line without a kind, one of a kind the import does not know, one without the GUID of
+  its resource or item, or one whose name, quantity times its multiplier, slot or place its column
+  cannot hold keeps the stored recipe and dismantle returns and reports both columns. So does a modifier
+  whose property the catalogue does not list or lists without a name; a link to a dismantling process
+  it does not list keeps the stored efficiency, time and returns. So does a field
+  its row lacks: every
+  part of the tier has to state the fields of its kind, a selection its count, name and options, a
+  resource or item line its GUID, quantity and minimum quality; a field stated as `null` or `absent`
+  says that there is none. A stat link is a GUID, a link that says it leads to no record, or a tag; one
+  of any other form is unread. When a blueprint has several tiers and their indices do not count up
+  from 0, nobody can tell the first one, so none gives a recipe or a craft time. The returns also need the dismantle link, the
+  process's efficiency and every GUID of the excluded resources. The import remembers which values are
+  unread and judges the tier with its corrections, so one that supplies the last of them makes the
+  recipe readable (REQ-P4K-092). A cell that feeds no value of the recipe holds nothing back.
 - **An item's list is written as a whole or not at all.** The fire modes, default mounts and
   declared ports of an item are lists. An APPLY writes such a list when the catalogue gives every
   row, key and value of it and the list's dataset is complete. Otherwise the stored list stays as it
@@ -199,36 +290,87 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   tell. Every kind and every table built from its dataset then counts as not fully readable
   (`partial`, REQ-P4K-006), so
   the run removes nothing the lost row may have stated, and one `UNKNOWN_VALUE` row names the
-  dataset, the key field, the number of such rows and `unreadable`, in a preview too. The watched
-  datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
-  resource groups, resource types, manufacturers, shops (by their `key`), blueprints and their
-  categories, blueprint pools, contracts, contract scenarios, cargo loading rules, factions, faction
-  reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub contract
-  without a readable GUID of its own is such a row, never its contract.
+  dataset, the key field, the number of such rows and `unreadable`, in a preview too. A row that is no
+  object has none of its keys, and a storage registration needs the object of each of its entries. An
+  unreadable `className`, and the `recordPath` of a starmap object, are counted in the same way,
+  since most kinds store it; a row that lacks it is not. The watched datasets are those of the items and their values, ships, loadouts, starmap objects, commodities,
+  resource groups, resource types, manufacturers, shops (by their `key`), paints, blueprints (also by
+  the record index that joins their tiers and their presentation) and their categories, blueprint
+  pools, contracts, contract scenarios, cargo loading rules, factions, faction reputations, standings, scopes, contexts and perk lists (`P4kReducedRowKeys`). A sub
+  contract without a readable GUID of its own is such a row, never its contract. Two blueprints or two
+  ships that state the same record index, and two contracts that state the same source, are such rows
+  as well: the number joins their tiers, presentation, cargo grids or title to neither, so what the
+  import stored of them stays.
 - **The old formats are gone:** the flat format of the KRT P4K Reader and the version-2 catalogue
   of p4kx 0.4 have no reader; such a file fails the gate as `schema_version`.
 
 **Acceptance**
 
 - [x] A catalogue with an extra dataset and extra fields on every row imports like one without.
-- [x] An item whose `playability` is `"crew"` (unknown) is treated as `null` and counted.
+- [x] An item whose `playability` is `"crew"` (unknown) is not created, and the word is counted; a
+  stored seeded item or ship of such a playability stays visible and is led like any other.
 - [x] No reader of an old format remains (`P4kCatalogDto`, `P4kCatalogueReader`,
   `P4kCatalogueReaders`).
 - [x] A sourced cell whose `state` is not `present` reads as `null` even when it holds a value.
 - [x] For each cell state the schema lists, a fact of a starmap object is written, cleared or kept,
-  and only `unreadable`, `unsupported` and `invalid` are reported.
+  and of these states only `unreadable`, `unsupported` and `invalid` are reported.
 - [x] A stat, a weapon's fire modes, an item's P4K attributes, a ship's port tree, a starmap object's
   position and a resource group's parent stay when the key of the row that stated them cannot be
   read, no item is swept, and preview and APPLY report the dataset and the key field.
+- [x] Two blueprints that state one record index keep their name, product, recipe and craft time, two
+  contracts of one source keep their description, and preview and APPLY count the rows.
+- [x] A value, a link list and a list of entries of every kind stay without their attestation when
+  their cell cannot be read, and preview and APPLY report the column; a value and a list the source
+  leaves out are cleared.
+- [x] A contract or a ship the run creates reports the cells it cannot read.
+- [x] From one valid catalogue that states every value the import's model holds, every place outside
+  the head that the reader reads is changed in turn, in every way one of its rows allows: a field of a
+  row left out, `null`, unreadable, of another type, a fraction, `1e30`, beyond a `long`, `NaN`,
+  negative, an unknown word, a text of 5,000 characters, a list with one bad entry. The reader reads
+  each changed catalogue to its end, and the model names every value of it that has the wrong form,
+  except for the places `P4kFaultVerdict` lists with their reason.
+- [x] After the import of that valid catalogue, one change per dataset, part of the model it reaches
+  and what becomes of that part there is imported, and another usable value at every place of a
+  loadout and of a weapon's actions. Each run ends and its preview reports what its
+  APPLY reports. A value the import cannot use replaces no stored value, and a report row names it
+  with its own record and field, except for the places `P4kFaultVerdict` lists. Another usable value
+  may only store itself or nothing, except in the columns listed there, which the import derives; a
+  usable key of another record may change any row.
+- [x] An item whose `playability` cannot be read is reported and stays visible, and so does one that
+  only a shop with an unread `itemGuids` sells or a blueprint with an unread `producedItemGuid`
+  produces.
+- [x] A seeded commodity stays while an ingredient, a `subtypeGuid` or a `refinedSubtypeGuid` that
+  might name it cannot be read, and the report names the value.
+- [x] A correction of an unreadable entry, or of an unreadable field of one, is stored for the
+  reputation gains and places of a contract, the enemies and friendly fire of a faction, a perk list, a
+  blueprint pool, the tiers of a contract scenario, a standing rule and the items of a shop; with a
+  second unreadable entry the stored list stays and the correction opens its case.
+- [x] A record without a row is not created, or created without the text, when a text of it is longer
+  than its column; a list with such a text in one entry stays; preview and APPLY report both. A text
+  with U+0000 ends no run either.
+- [x] Every text column of the catalogue is mapped with the length it has in the schema.
+- [x] A ship's insurance and an RSI slug or store name stay and are reported when they cannot be read.
+- [x] The cargo grid of an item stays and is reported when the kind of its facility cannot be read. The
+  earned scopes of a reputation, the reward sources of a blueprint pool, the ammunition roles of a
+  weapon and the P4K name of an item stay when a row they are joined from lacks a field.
+- [x] A blueprint with a cost line or a modifier range of an unknown kind keeps its recipe and
+  dismantle returns, and preview and APPLY name the blueprint; a new blueprint with one stays without a
+  recipe.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.6.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.7.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
-`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableCellImportTest`, `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kReducedRowKeysTest`, `P4kUnreadableKeyImportTest`, `P4kUnreadableValueImportTest`,
+`P4kUnreadableCellImportTest`, `P4kGeneratedFaultImportTest`, `P4kGeneratedValueImportTest`,
+`P4kSeededItemRetirementImportTest`, `P4kReportedCellImportTest`, `P4kCommodityJoinTest`, `P4kReducedEntryTest`,
+`P4kReducedStatFormsTest`,
+`P4kColumnLimitsTest`, `P4kColumnLengthTest`, `P4kOverlongValueImportTest`,
+`P4kCorrectedGapImportTest`, `P4kCorrectionImportTest`, `P4kDraftTest`,
+`P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue fills the import's model
@@ -251,7 +393,11 @@ dataset the kind is built from is listed in `completeness` with the selection `a
 of `shipAndVehicleRoots` and the starmap placements of `boundStarmapObjects` are every row the
 import stores and count as `all`.
 
-The reader joins datasets by key; of several rows for one key, the first counts. Of a weapon's
+The reader joins datasets by key; of several rows for one key, the first counts. So the catalogue
+lists every GUID of a kind once, with its first record, before any step reads it, and a preview and
+its APPLY report its values once. The report counts the records left out in one `UNKNOWN_VALUE` row
+per kind: `class_name` names the catalogue field, `field` is `guid`, `old_value` the number and
+`new_value` `repeated`. A kind that repeats a GUID is not swept (REQ-P4K-011). Of a weapon's
 ammunition selections (`projections.weaponProjectileAmmoSelections`), the first primary one (`role`
 `primary`, or the type `declaredPrimary`) that names an ammunition counts, else the first that
 names one; the types `noAmmunition` and `noAdmittedOwnContainer` state that the weapon fires none.
@@ -275,6 +421,8 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
   per item the stat values and unstated stats recorded in `p4k/catalogue-reduced-live-stats.json`.
 - [x] An APPLY of the reduced LIVE export keeps a stored stat the export leaves unstated and
   stores the exosuit as a vehicle of the kind `EXOSUIT`.
+- [x] Of two records of one GUID, in every kind whose records carry one, a stored row takes the values
+  of the first, and the preview and the APPLY report each change once.
 - [x] A dataset listed with a restricted selection makes only the kinds built from it `partial`.
 - [x] An action node or a cost option that names a node on its own path is absent, and an action
   graph or a cost tree that expands past 4,096 nodes makes the catalogue unreadable.
@@ -325,14 +473,14 @@ states:
   another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
-  `required_item_tags`, `cargo_container_scu`, `freight_scu`, `freight_complete`, `power_pools`, the
-  five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
+  `required_item_tags`, `cargo_container_scu`, `freight_scu`, `freight_complete`, `installed_scu`,
+  `crafting_scu`, `mining_scu`, `power_pools`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its
   manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
   record without insurance withdraws their attestations. `scu` is attested only while p4kx states
-  the cargo total complete (REQ-P4K-031). A fuel sum takes the strictest origin of its tanks'
+  the freight complete (REQ-P4K-031). A fuel sum takes the strictest origin of its tanks'
   capacities and ports.
 - **A starmap object** attests `class_name`, `record_path`, `type` (the stricter origin of the type
   link and the type's name), `star_system`, `hide_in_starmap`, `position_x`, `position_y` and
@@ -378,13 +526,25 @@ states:
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **A value the current catalogue does not confirm has no origin.** An APPLY withdraws the origin of
-  every stat, fire mode, item fact, default mount, declared port and row of a value table
-  (REQ-P4K-012) it keeps without the catalogue stating it alike: its cell cannot be read or leaves
-  the value unstated, its dataset is not complete, the catalogue does not list its item, or the mass
-  guard holds its removal back. A kept list a correction changes (REQ-P4K-092) has none either. The
-  value stays in the Basetool, counts as `ENCRYPTED` and so leaves the public exchange until an
-  APPLY confirms it. A row of a dataset that is not complete keeps its origin while the catalogue
-  states the same values with the same origin.
+  every column, list entry, stat, fire mode, item fact, default mount, declared port, loadout tree,
+  link row and row of a value table (REQ-P4K-012) it keeps without the catalogue stating it alike:
+  its cell cannot be read or leaves the value unstated, its dataset is not complete, the catalogue
+  does not list its owner, or the mass guard holds its removal back. A loadout tree loses the
+  origins of all its ports and its digest, so the next APPLY that lists it writes it anew. A kept
+  list a correction changes (REQ-P4K-092) has none either. A row of a kind the run neither lists nor
+  stamps, because the kind is empty, partial, repeats a GUID or is held by the mass guard, loses every
+  attestation of its columns and of its list entries. So does a row whose listed record has a GUID but
+  no readable class name, in the kinds the GUID alone identifies: blueprint pools, cargo
+  loading rules, contracts, contract scenarios, factions, faction reputations, reputation standings,
+  scopes, contexts and perk lists, and resource types. A row without an origin is not written again.
+  The value stays in the Basetool, counts as `ENCRYPTED` and so leaves
+  the public exchange until an APPLY confirms it. A row of a dataset that is not complete keeps its
+  origin while the catalogue states the same values with the same origin.
+- **A stamped row keeps its own origins**, those of its columns and list entries, whichever way the
+  run fails to confirm it: it is out of the game and shown as such. The rows other tables hold for an
+  item or a shop — stats, fire modes, facts, mounts, ports, value tables, shop items — follow the
+  catalogue instead: once it does not list their owner they have no origin, whether the owner is
+  stamped or not.
 - **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
   strictest origin of the rows the value is read from: the item's own row of the dataset the
   value's stat field lives in, joined with the ammunition record its selections link for a
@@ -493,7 +653,7 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 `P4kBlueprintValueOriginReaderTest`, `P4kBlueprintValueOriginImportTest`,
 `P4kItemValueGuardImportTest`, `P4kLoadoutValueImportTest`, `P4kItemPortImportTest`,
 `P4kDefaultMountImportTest`, `GameItemFactWriterTest` ·
-**Code:** `P4kItemAttestations`, `P4kItemListReconciler`, V554, `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
+**Code:** `P4kRowAttestations`, `P4kItemListReconciler`, V554, `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
 `P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
 `P4kReducedResources`, `P4kReducedBlueprints`, `P4kItemReconciler`, `P4kManufacturerReconciler`,
 `GameItemStatWriter`, `P4kFireModeReconciler`, `P4kShipBaseData`, `P4kShipReconciler`,
@@ -604,6 +764,20 @@ do next:
   APPLY without an answer is waited for beside the first, and a job ends the wait of the oldest
   one it can answer. An answer refused as redirected counts as a
   failed read; only a gate that sends the browser to its page ends the poll.
+- **An upload has 80 seconds.** The backend reads and checks the whole catalogue before it creates
+  the preview job, so the frontend waits up to 80 seconds for its answer instead of the ordinary
+  call budget, inside the edge's 90-second proxy read timeout.
+- **An upload without an answer** (504, 502 or none) may have created its preview job, too. The page
+  says so and waits like for an APPLY, here for a preview of a file of the same size that no list
+  received before the upload held; choosing a file reads the list for that. Until the job is listed
+  or the two minutes are over, the upload button stays off and the name of the sent file stays
+  visible. The file is dropped once its job is listed, and can be sent again once the time is over.
+  While an upload is under way, neither the button nor the file picker can be used.
+- **A lost answer is told in the page, not as a toast.** These answers turn the maintenance mode on,
+  which silences every error toast (REQ-FE-040). A note beside the upload or above the list says
+  that the import may exist, and stays until the job is listed or the end of the wait is told. It
+  says not to repeat the request although the Basetool answers again, since the maintenance banner
+  then announces that saving works.
 - **The page follows a job to its end.** It reads the list every three seconds while a job waits or
   runs, and from the moment the server created one. Up to 19 failed reads in a row change nothing;
   with the 20th it stops. The same holds before the first list has arrived, when the page cannot
@@ -626,6 +800,16 @@ do next:
   has ended.
 - [x] After a 504, a 502 or no answer the page reloads the job list and keeps reading it; after any
   other error it reloads the list and keeps the dialog.
+- [x] An upload the backend answers after the ordinary call budget succeeds, and another call to the
+  import still ends at that budget.
+- [x] After a 504, a 502 or no answer to an upload or an APPLY the page says that the import may
+  exist, with the real transport, maintenance mode and toasts, until the job is listed or the time
+  is over.
+- [x] The upload button stays off for the whole wait, also for a newly chosen file; the sent file is
+  dropped when its job is listed and can be sent again when the time is over. A refused upload keeps
+  its file and can be sent again at once.
+- [x] Only a preview of a file of the same size that no list received before the upload held ends the
+  wait; a list asked for before the upload but received after it can hold that preview.
 - [x] The page keeps waiting for its APPLY when the first read of the list fails and when the APPLY of
   another preview starts or finishes meanwhile.
 - [x] An APPLY without an answer that finishes between two reads of the list refreshes the page once;
@@ -643,9 +827,9 @@ do next:
 **Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
 `P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,
 `P4kImportFailureTextTest`, `catalogue-admin.test.mjs`, `p4k-job-poll.test.mjs`,
-`BackgroundReadGateContractTest` · **Code:** `P4kImportFailure`,
+`p4k-lost-answer.test.mjs`, `BackgroundReadGateContractTest`, `CatalogueBackendClientTest` · **Code:** `P4kImportFailure`,
 `P4kImportRefusedException`, `P4kImportJobService`, `P4kImportJobMapper`, `p4k-import.js`,
-`p4k-job-poll.js`, V555
+`p4k-job-poll.js`, `CatalogueBackendClient#UPLOAD_RESPONSE_BUDGET`, V555
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 
@@ -721,8 +905,38 @@ matched exactly as in the APPLY, and the preview reports the same rows. A previe
 name or name either, so the class-name and name steps, the kinds' rules and a blueprint's output
 name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
-earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A row that two P4K GUIDs
-would claim, or a P4K GUID that
+earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
+each manufacturer, item, ship, commodity, resource group, blueprint category and blueprint it would
+create as an unsaved row for the rest of its run, and judges a group's parent by the links of its run, so the
+later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one, and every
+reference to a listed record, as a paint's ship, a perk's reward, a shop's item or a loadout's owner,
+resolves to it (`P4kRowIds`). The steps after the match read a row the same way: the pledge dataset
+finds a manufacturer under the code the run gave it, and a ship under its manufacturer of this run;
+it does not see a ship twin the run merges, whose RSI identities count for the survivor; the sweep
+counts neither that twin nor a row that moved to another GUID; the check of the concept overrides
+asks the sources as this run leaves them (`P4kRunShips`, `P4kKnownRows`); and the review of the
+materials without a resource group (REQ-P4K-025) names a material by the name the run gives it and
+leaves out one the run merges or hides. The starmap links, the storage places, the shops and the UEX
+factions are joined by the names, keys and links this run gives.
+
+A step reads what identifies a row (GUID, class name, name, SC Wiki key and UUID, abbreviation,
+resource group, category, manufacturer, output item) through the run's view: `P4kImportContext`,
+`P4kPreviewKeys`, `P4kRunRows` and `P4kRunShips`. The reads that still go to the row are listed in
+`backend/src/test/resources/architecture/p4k-run-view-reads.txt`, each class, entity and getter with
+the number of its uses per reason: the getter is
+handed to the view (`HANDED_TO_VIEW`), rows of the kind are found by GUID alone (`KIND_NEVER_MOVES`),
+the run has not written the row yet (`BEFORE_WRITE`), the step reads the value only where the run keeps
+the stored one (`KEPT_BY_RUN`), or only an APPLY or an admin's action reads it (`APPLY_ONLY`).
+`P4kRunViewArchitectureTest` fails on a direct read outside the list and on one more use of a listed
+one, and the list only shrinks. It sees the getters of names, keys, GUIDs, groups, manufacturers and
+products, not every column and no query. `P4kRandomParityImportTest` guards what the list leaves open: it compares the preview
+with the APPLY over small random stores and catalogues, three catalogues in a row per seed.
+
+The name of a manufacturer, a ship type and a material is unique. A row takes a name another row
+gives up earlier in the same run, and an APPLY writes the giving row first (`P4kReleasedNames`). A
+name, class name or GUID another row gives up later in the run is free for the next run only.
+
+A row that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
 merges. A ship record a stored ship type already stands for is covered instead and opens no case
@@ -762,12 +976,30 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   earlier in the run, finds a commodity row under the name it takes, leaves the name a renamed
   manufacturer or a retired seeded ship gives up free, and reads a blueprint's output name off the
   name its item takes, as the APPLY does, and reports the same rows.
+- [x] A preview reports the perk list whose reward is an item it would create as changed, as the
+  APPLY does.
+- [x] Of two new blueprints with one key, a preview adds the first and lists the other as a GUID
+  conflict, it adds two new resource groups with one class name both, and it adds a new blueprint,
+  category or group listed twice once, as the APPLY does. Of two groups naming each other as parent,
+  both link the first only.
+- [x] Over a catalogue with a changed manufacturer code, a ship twin, a departed twin, a moved GUID, a
+  forced concept override and a pledge entry, a preview reports the rows of its APPLY with the same
+  GUIDs, old and new values, and the same counts.
+- [x] A preview that would rename, merge or hide a material opens the resource-group cases of its APPLY,
+  also for one that returns to the catalogue without a group.
+- [x] A preview names the resource, item and category of a blueprint as its run leaves them, and links a
+  new shop, a new storage place and a renamed faction as its APPLY does.
+- [x] Over random stores and catalogues with renamed, merged, new, dropped and repeated records, a
+  preview reports the rows of its APPLY.
+- [x] A row takes the name another row gives up in the same run.
 
-**Enforced by:** `P4kIdentityCleanupTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
+**Enforced by:** `P4kIdentityCleanupTest`, `P4kRowIdsTest`, `P4kGameFactionImportTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
 `P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
-`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest` · **Code:** `P4kRowMatcher`,
-`P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRowWriter`, `P4kItemParticipation`,
+`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest`, `P4kPreviewParityImportTest`,
+`P4kPlaceParityImportTest`, `P4kRandomParityImportTest`, `P4kRunViewArchitectureTest` ·
+**Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRunRows`,
+`P4kRunShips`, `P4kReleasedNames`, `P4kKnownRows`, `P4kRowWriter`, `P4kItemParticipation`,
 `P4kMergeConflictRecorder` ·
 **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #3029
 
@@ -811,9 +1043,11 @@ its `playability` is `player`:
   review case, when it has a usable name and fits an exchangeable slot of a ship whose
   `playability` is `player` (ADR-0393, last amendment). A slot is exchangeable when it is shown and
   not fixed (REQ-P4K-103), and an item fits it when the fit rule does not refuse it. A module with
-  any other value, `ai` and `mission` among them, stays uncreated. A run that does not state every
-  loadout neither hides nor reviews such a module as one no rule would create (REQ-P4K-010,
-  REQ-P4K-056).
+  any other value, `ai` and `mission` among them, stays uncreated. While a run does not decide on a
+  module, its stored row is neither hidden nor reviewed as one no rule would create (REQ-P4K-010,
+  REQ-P4K-056). That is so for every module while the run does not state every loadout, or while the
+  loadout of a player ship or the `playability` of a ship with a loadout cannot be read, and for one
+  whose own `playability`, type or name cannot be read (REQ-P4K-003).
 
 A created row is visible to members at once; items and ships carry no review flag of their own.
 
@@ -826,6 +1060,8 @@ A created row is visible to members at once; items and ships carry no review fla
 - [x] Without the box, nothing is created and the preview still shows the would-be count.
 - [x] A named `Module` without `playability` that fits a slot of a player ship is created without a
   case; one that fits no such slot is only counted.
+- [x] A stored module stays shown and gets no case while its slot's port, the `playability` of the ship
+  or its own `playability`, type or name cannot be read.
 
 The box is the APPLY parameter `createItemsAndShips`; a preview counts as if it were ticked. A
 created row has `source_systems = P4K`, and a created ship needs a name no ship holds yet.
@@ -862,8 +1098,9 @@ like any other.
 ### REQ-P4K-011 — a complete kind sweeps the rows it no longer lists, on a valid census only
 
 The sweep runs per kind on a **valid census**: the kind's `completeness` is `complete`, the run
-carries at least one record of it, and no GUID occurs twice within it (a duplicate voids the census:
-a `WARN`, and the sweep of that kind is skipped). It sets `p4k_deleted_at` only on rows with a
+carries at least one record of it, every record of it has a readable GUID, and no GUID occurs twice
+within it. A record without a readable GUID makes the kind `partial` for the sweep, whichever kind it
+is; a duplicate voids the census (each a `WARN`, and the sweep of that kind is skipped). It sets `p4k_deleted_at` only on rows with a
 `p4k_uuid` that this run did not match; rows the P4K never knew (UEX-only, Wiki-only) are never
 stamped. A `partial` kind is neither stamped nor cleared, and the report records "sweep skipped:
 partial". A later match sets `p4k_deleted_at` back to `null` and the report lists the row as
@@ -884,16 +1121,18 @@ categories from `blueprintCategories`, REQ-P4K-027), the starmap objects (REQ-P4
 **Acceptance**
 
 - [x] A complete kind stamps a P4K-known row it no longer lists and leaves a UEX-only row alone.
-- [x] A kind with a repeated GUID, an empty kind and a partial kind each stamp nothing, and the
-  report says why.
-- [x] A record whose own GUID cannot be read makes its kind partial: it stamps nothing and leaves a
-  hold standing.
+- [x] A kind with a repeated GUID, a record without a readable GUID, an empty kind and a partial kind
+  each stamp nothing, and the report says why.
+- [x] A record without a readable GUID leaves a hold of its kind standing.
+- [x] A row the run keeps although the catalogue does not list it loses its attestations, whatever
+  held the sweep back.
 - [x] A stamped row matched again is cleared and reported `REAPPEARED`.
 - [x] A dataset without a row, or one the export marks unavailable, leaves every kind built from
   it incomplete, whatever its selection says.
 
 `P4kSweeper` runs after the reconcilers, in the APPLY's transaction; a preview computes the same
-outcome and writes nothing. A row whose GUID the catalogue lists is never stamped, also when the
+outcome from the GUIDs its rows would hold and writes nothing. What holds a sweep back is one verdict
+(`P4kSweepVerdict`), which the blueprints of a covered item ask as well (REQ-P4K-028). A row whose GUID the catalogue lists is never stamped, also when the
 import held it for review. The stamp goes through the entity, so the row's version and update time
 move. Each kind's outcome is `p4k_import_run_kind.sweep` (`SWEPT`, `SKIPPED_PARTIAL`,
 `SKIPPED_EMPTY`, `SKIPPED_DUPLICATE_GUID`, `SKIPPED_MASS_GUARD`) and, when skipped, a
@@ -919,7 +1158,8 @@ sweep stamped, counted before the run writes a row, APPLY stamps that kind only 
 ticks a separate "apply marking anyway" box. Without it the import runs normally, only that kind's
 sweep is skipped, and the report records it. Each override is an audit event
 (`CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, REQ-P4K-046) with the number the dialog showed; rows that
-took a new object over instead of being stamped (REQ-P4K-116) count in it and are named beside it.
+took a new object over instead of being stamped (REQ-P4K-116) count in it and are named beside it. A
+row an earlier sweep stamped counts in neither number.
 
 **A held run does not make room for what it held back.** Once the guard held a kind back, the share
 is taken of the smaller of two numbers: the live rows, and the rows the last APPLY that was held
@@ -929,11 +1169,19 @@ next APPLY of the same catalogue. A hold is per kind and per table below, and it
 - the admin applies with the box a preview that named the hold, whatever that run can judge;
 - an APPLY without the box judges every stored row and removes no more than 5 % of the smaller number.
 
+**The rows of a stamped owner do not count.** Item values, fire modes and the item rows of a shop stay
+when the sweep stamps their item or shop. As stamped rows do for a kind, they count neither for the
+share nor as rows a run must judge, so they keep no hold standing. They count again once the catalogue
+lists the owner again; the run then writes them like those of any listed owner. When its record
+matches no row because it is held for review, only the fire modes count and are written, since they
+belong to the listed GUID. Stats and facts need a matched item: those of a held one stay uncounted
+and as stored, without their attestation (REQ-P4K-085).
+
 An APPLY judges every row of a kind when it can sweep the kind: not partial, not empty, no repeated
 and no unreadable GUID. It judges every row of a table when it keeps none for another reason than the
 guard. Such reasons are an owner it does not list, because the owners are partial or empty or because
-the rows outlive their owner, and a list or value it cannot read. Otherwise the hold and its number stand, and
-the report says so in one `SWEEP_SKIPPED` row of the reason `MASS_GUARD_HOLD_STANDS`. Such an APPLY
+the rows outlive their owner, and a list, a value or a listed ship's class name it cannot read.
+Otherwise the hold and its number stand, and the report says so in one `SWEEP_SKIPPED` row of the reason `MASS_GUARD_HOLD_STANDS`. Such an APPLY
 still removes, within the guard, what the list of a listed item no longer names. A value p4kx can
 never read therefore keeps a hold until the admin uses the box.
 
@@ -962,7 +1210,9 @@ case can add rows a run would remove without any run in between. So a named kind
 only while its removal is not larger than the number the preview showed; for a hold the preview only
 listed as standing that number is 0. A larger removal stays held, the other named ones are still
 released, and the result says so (`massGuardIgnored` = `REMOVAL_GREW`). Both conditions hold
-together: the same newest run, and no larger removal.
+together: the same newest run, and no larger removal. The pledge dataset is also held for too many
+new marks (REQ-P4K-087); the preview shows no number for them, and the same file and the same newest
+run bound them.
 
 While the smaller number counts, the preview and the
 result name it with a note and the stored number beside it, and the row's reason is
@@ -976,8 +1226,10 @@ result name it with a note and the stored number beside it, and the row's reason
 - [x] 5 % exactly sweeps without the box.
 - [x] Rows an earlier sweep stamped do not count: 2 of 21 live rows hold the kind back, however many
   stamped rows it keeps.
-- [x] The same guard and the same box hold for each table of item values below; a table whose rows
-  were kept is one `SWEEP_SKIPPED` row in the preview and in the APPLY's report.
+- [x] The same guard and the same box hold for each table below; a table whose rows were kept is
+  one `SWEEP_SKIPPED` row in the preview and in the APPLY's report.
+- [x] A loadout tree, a paint's ship link, a shop's item row and a ship variant the guard holds stay
+  without their attestation; with the box they go, and the audit event names their kind.
 - [x] The rows a run adds itself do not count: a preview and the APPLY of the same file decide and
   report alike.
 - [x] A second APPLY of a held catalogue is held again and reports the same, also when the first one
@@ -986,6 +1238,9 @@ result name it with a note and the stored number beside it, and the row's reason
   unreadable list or value of a listed item and with rows whose item is not listed; the report names
   the hold, and the next complete catalogue is held against the same number.
 - [x] An APPLY with partial items still removes the rows a listed item's list no longer names.
+- [x] The hold of item values, fire modes and shop rows ends once the sweep stamped the owners of the
+  rows nobody can judge; a preview counts the rows of a relisted owner as its APPLY does.
+- [x] A listed ship whose class name cannot be read or is repeated keeps its stored variant.
 - [x] With the box, an APPLY of a preview releases nothing once a run was applied since, for a
   kind and for a table, whether the preview named it or not; the result names the reason. Without a
   run in between the box releases what the preview named.
@@ -1000,7 +1255,7 @@ result name it with a note and the stored number beside it, and the row's reason
 - [x] The dialog shows the box and names the hold when a hold merely stands; an APPLY with the box
   records each hold it ended, of a kind and of a table.
 
-**Tables of item values.** What a run removes from a table of its own is guarded like a kind, per
+**Tables only the import writes.** What a run removes from such a table is guarded like a kind, per
 table with the share of that table's rows, and the result lists each table beside the kinds:
 
 | Table | Name in the report | Counted |
@@ -1012,6 +1267,18 @@ table with the share of that table's rows, and the result lists each table besid
 | Default mounts (REQ-P4K-084) | `defaultMounts` | the rows per item and vehicle |
 | Declared ports (REQ-P4K-112) | `itemPorts` | the ports |
 | Values of REQ-P4K-100, 102, 105 and 119 | their completeness key | one row per item |
+| Ship loadouts (REQ-P4K-040) | `loadouts` | the trees |
+| Item loadouts (REQ-P4K-101) | `itemLoadouts` | the trees |
+| Paints of the ships (REQ-P4K-041) | `paints` | the links of paint and ship |
+| Item lists of the shops (REQ-P4K-044) | `shopItems` | the rows per shop and item |
+| Ship variants (REQ-P4K-032) | `shipVariants` | the variants |
+
+The report files ship loadouts and variants under the kind `SHIP`, shop items under `SHOP` and every
+other table under `ITEM`. A link an owner's readable list no longer names goes while the owner's
+kind is not complete, since the list itself is stated; the links of owners the catalogue does not
+list stay then, the report names the table as skipped (`partial` or empty) and a hold of it stands.
+The owners are the paints, the shops and the ships; a catalogue without any ship variant counts as
+empty for the variants, and one without a shop still reports the item lists.
 
 Every stored row the catalogue no longer lists counts, whatever else changes in its list; only the
 value, entry or row that a correction itself removes is neither counted nor held back (REQ-P4K-092).
@@ -1029,9 +1296,10 @@ carries `massGuardIgnored` with the reason.
 
 **Enforced by:** `P4kImportServiceSweepTest`, `P4kImportReportControllerMvcTest`,
 `P4kTableSweepTest`, `P4kItemValueGuardImportTest`, `P4kDefaultMountImportTest`,
-`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kMassGuardImportTest`,
-`P4kMassGuardReleaseTest`, `P4kTableHoldImportTest`, `P4kSweeperTest`, `P4kImportJobRunnerTest`,
-`P4kImportJobMapperTest`, `P4kImportResultDtoTest`, `catalogue-admin.test.mjs` · **Code:** `P4kMassGuard`,
+`P4kItemPortImportTest`, `P4kLoadoutValueImportTest`, `P4kLinkGuardImportTest`,
+`P4kMassGuardImportTest`, `P4kMassGuardReleaseTest`, `P4kTableHoldImportTest`, `P4kSweeperTest`,
+`P4kImportJobRunnerTest`, `P4kImportJobMapperTest`, `P4kImportResultDtoTest`,
+`catalogue-admin.test.mjs` · **Code:** `P4kMassGuard`,
 `P4kMassGuardRelease`, `P4kMassGuardHistory`, `P4kSweeper`, `P4kTableSweep` · **ADR:**
 [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888, #2901
 
@@ -1147,7 +1415,8 @@ type, field name, old value, new value, and the record's `class_name`, `name_en`
 
 The report also records skipped sweeps (partial, void census, mass guard), the identity mismatches
 of REQ-P4K-007, the unknown closed-set values per field (REQ-P4K-003), each concept-ship override
-that contradicts the run's result (`CONCEPT_OVERRIDE_CONTRADICTED`, REQ-P4K-081) and each
+that contradicts the run's result (`CONCEPT_OVERRIDE_CONTRADICTED`, REQ-P4K-081), each blueprint
+conflict of a covered item (`BLUEPRINT_CONFLICT`, REQ-P4K-028) and each
 disagreement the area rules route to it. `external_sync_report` receives only the run summary.
 Report rows hold identifiers, short names and fact values only, never a game text.
 
@@ -1237,8 +1506,9 @@ assign) is neither counted nor logged again, so the report and the open list agr
 - a personal-blueprint row that resolves to no produced-item GUID or to several (REQ-P4K-029);
 - a pledge-dataset entry that finds several rows, a row holding a playable ship's GUID or a retired
   row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only;
-- a starmap object an offered storage place sits on whose player storage the game no longer
-  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object;
+- a starmap object of an offered storage place that left the game, or at which the game no longer
+  offers player storage (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the
+  object;
 - a correction whose value the export now carries, whose raw value changed or whose path reaches
   nothing (REQ-P4K-094), resolved as keep or lift (REQ-P4K-095);
 - a curator's correction whose value differs from scmdb's on the same address, resolved as keep or
@@ -1305,8 +1575,9 @@ no override column and no review status for item disagreements.
 
 **The canonical `name`** follows the same order: the import writes it on every matched row whose
 catalogue carries a real name (`p4k_name` set); the Wiki item sync writes it on a row whose
-`p4k_name` is `null`; UEX writes it only on a row with no name, or one that neither the P4K
-(`p4k_name` set) nor a live Wiki record (`scwiki_name` set, `scwiki_deleted_at` null) names. Each
+`p4k_name` is `null` and only from a name that holds text, no markup and no marker of the game files
+(REQ-P4K-121); UEX writes it only on a row with no name, or one that neither the P4K
+(`p4k_name` set) nor a live Wiki record (a usable `scwiki_name`, `scwiki_deleted_at` null) names. Each
 source keeps its own copy in `p4k_name` / `scwiki_name` / `uex_name`. UEX lists some items twice
 under one UUID, with a wrong name on the second id, so a UEX name never replaces an archive or Wiki
 name. The Wiki/UEX duplicate merge applies the same rule to the survivor.
@@ -1473,6 +1744,13 @@ neither take the found record nor make it a conflict. When both records carry th
 (REQ-P4K-050). Any other such record is unmatched and follows the seeding rule (REQ-P4K-009). A row
 holding a GUID the catalogue no longer lists stays a candidate.
 
+Of several rows covering a record a blueprint of it goes to one (REQ-P4K-028): a row hidden from members
+(REQ-P4K-016, REQ-P4K-056) only when every one is hidden; among the rest the one the blueprint is
+already linked to; then one another stored blueprint of the record is linked to; then any. Where that
+leaves several, the one whose own record has the smallest GUID counts. A preview, its APPLY and the next
+run pick the same row, also when the row holding the record's GUID moves to its own record
+(REQ-P4K-055).
+
 A row an earlier seeding created for one record ("Door Control", "Door", "Corpse") therefore no
 longer turns every other record of that name into a `GUID_CONFLICT` case.
 
@@ -1481,8 +1759,11 @@ longer turns every other record of that name into a `GUID_CONFLICT` case.
 - [x] A copy of a stored item with the same name, type, sub-type and size is covered: no row, no
   case, `COVERED` in the report.
 - [x] A namesake of another size opens no case; with the box ticked it is created as its own row.
+- [x] An item the run creates covers the later copies of its record, and the preview counts neither
+  those copies nor their blueprints as created.
 
-**Enforced by:** `P4kItemCaseRulesImportTest` · **Code:** `P4kItemCoverage`, `P4kRowMatcher` ·
+**Enforced by:** `P4kItemCaseRulesImportTest`, `P4kRowIndexTest` · **Code:** `P4kItemCoverage`,
+`P4kRowMatcher`, `P4kRowIndex` ·
 **ADR:** [ADR-0393](../adr/0393-p4k-item-cases-open-only-where-an-admin-can-decide.md)
 
 ### REQ-P4K-055 — a stored item's P4K identity follows the record its own SC Wiki UUID or class name names
@@ -1523,7 +1804,7 @@ it. A preview reports the same outcome as the APPLY.
 
 An item an earlier seeding created (`source_systems = P4K`) whose record the seeding rule would
 now only count — not `player`, and neither sold in a shop nor produced by a blueprint
-(REQ-P4K-009) — is hidden by the next run (`p4k_hidden_at`, as an admin's hide would) instead of
+(REQ-P4K-009), as far as the catalogue tells (REQ-P4K-003) — is hidden by the next run (`p4k_hidden_at`, as an admin's hide would) instead of
 opening a `SEEDED_NOT_CREATABLE` case, unless a member row references it. The member references
 are asked through `GameItemReferenceParticipant`: stock entries and stock floors, job-order lines,
 supply needs and donations, purchasing deals, Materialbörse offers and requests, and personal and
@@ -1944,7 +2225,8 @@ blueprint ingredient (`resourceGuid`) or a `refinedSubtypeGuid`, both joined by 
 (REQ-P4K-024). Such a row is visible at once. A reference that joins several commodities creates
 none of them and opens the review case of REQ-P4K-024 instead; the packagings of one commodity join
 as that commodity's leading record (REQ-P4K-071).
-Every other unmatched commodity stays match-only and appears in the report's unmatched list.
+Every other unmatched commodity stays match-only and appears in the report's unmatched list. A
+reference nobody can read leaves the cases that rest on references as they are (REQ-P4K-003).
 
 **Acceptance**
 
@@ -2080,7 +2362,8 @@ meaningful group; an APPLY closes such an open case as `RESOLVED` (owner decisio
 A material only UEX lists (`source_systems = UEX_ONLY`) without a P4K GUID, a SC Wiki UUID and a
 `p4k_subtype_uuid`, that the game files do not know by name either (REQ-P4K-074), with neither a
 positive buy nor a positive sell price, is marked `material.sourceless_hidden_at` (V436) by an
-APPLY unless something references it. The member modules answer through the observer SPI
+APPLY unless something references it, but not while the name of a resource type cannot be read
+(REQ-P4K-003). The member modules answer through the observer SPI
 `MaterialReferenceParticipant`: stock entries and stock floors, job-order material lines,
 item-order material lines, handovers, claims and provision credits, supply needs and donations,
 purchasing deals, Materialbörse requests and refinery goods; the same SPI moves them when a
@@ -2132,7 +2415,8 @@ opening a `SEEDED_NOT_CREATABLE` case:
 - **No twin.** Otherwise the seeded row is hidden as an admin's hide would (REQ-P4K-016), as items
   are (REQ-P4K-056).
 
-A row a member references stays a case. The report logs a deletion as `MERGED name` (the seeded
+A row a member references stays a case, and every row stays while a value that might reference its
+record cannot be read (REQ-P4K-003). The report logs a deletion as `MERGED name` (the seeded
 name and the twin's), a hide as `CHANGED p4k_hidden_at` (with `CHANGED p4k_uuid` and `CHANGED name`
 for a hidden row that hands its identity over); a preview reports and writes nothing. Each
 retirement is an audit event `CATALOGUE_MATERIAL_LEFTOVER_RETIRED` on the seeded row (`rule`,
@@ -2220,6 +2504,10 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
   writing rows the P4K does not know. Where both have a value and they differ, the P4K value stays
   and the difference goes to `external_sync_report`.
 - **Pools:** `blueprintPools` become the blueprint pools (REQ-P4K-106).
+- **Unreadable cells** of the produced item, the category, the craft time, `defaultAvailable` and the
+  dismantle keep the stored values and their `p4k_*` mirrors (REQ-P4K-003). A recipe and the dismantle
+  returns are kept whole and reported when one of their cells cannot be read and no correction
+  supplies it.
 - **Not imported:** `qualityDistributions`, `qualityQuantizations` and `crafters`.
 
 **Acceptance**
@@ -2312,12 +2600,54 @@ them. Other unmatched blueprints stay match-only and are listed as `UNMATCHED`.
 
 - [x] With the box ticked, a blueprint of an existing item is created; one whose item is unknown and
   not seeded is reported `UNMATCHED`.
+- [x] A blueprint naming a covered item is linked to the covering item when that item has no
+  blueprint of its own, also one known by default and one the SC Wiki listed first.
+- [x] A blueprint repeating the item's own is left out and reported `COVERED`; one with another
+  recipe or craft time is not linked and reported `BLUEPRINT_CONFLICT` with both blueprints named.
+- [x] Two covered items whose blueprints differ, for an item without one, are a conflict; two
+  identical ones link the same one. The order of the catalogue changes neither.
+- [x] A preview reports the same as the APPLY, and a second import changes nothing.
+- [x] A curator's correction of the produced item and a stored blueprint of the item win.
+- [x] The SC Wiki blueprint sync leaves the link in place.
+
+**Blueprints of a covered item.** An item record another item's row covers (REQ-P4K-054) has no row,
+so a blueprint naming it would have no item. Such a blueprint is decided against the covering
+item's other blueprints:
+
+- **None there:** it is linked to the covering item, which gives it its `output_item_id` and its
+  name. `produced_item_guid` keeps the GUID the record states (REQ-P4K-029), and the blueprint keeps
+  its own GUID, so the pools and contracts that name it reach it.
+- **An identical one there:** it is left out as a duplicate, `COVERED` in the report, also when the
+  Basetool already stores it. Identical means the same recipe and the same craft time, both known.
+- **A differing one there:** it is not linked. The report lists it as `BLUEPRINT_CONFLICT`: the row's
+  record is the blueprint, `old_value` the item's name and `new_value` the keys of the item's other
+  blueprints. It opens no review case. A conflicting blueprint the Basetool does not store is listed
+  as `UNMATCHED` as well.
+
+"There" means: a listed blueprint that names the item itself, an active stored blueprint of the item
+that this run does not retire, and a blueprint an earlier import linked. A run whose blueprint sweep
+is held back (REQ-P4K-011) retires none. A link once made therefore stays while its item covers the
+record and is not hidden beside a visible covering one, also when the item later gets a blueprint of
+its own; the report then lists the conflict, whether the two differ or not. A blueprint that moves to
+another item of the same name is reported with the GUIDs of both. When
+several blueprints of covered items compete for an item without one, they must all be identical; a
+stored one is linked before a new one, one a GUID conflict holds for review (REQ-P4K-007) after all
+others, then the one with the smallest GUID. When the sweep retires the stored row of a GUID the
+catalogue no longer lists, an identical record that waits for the item gets the link in the same run,
+also when the record under the retired row's key is held for review;
+should an admin later give that stored row the new GUID, both are linked and the report lists the
+conflict. The origin of the link is the strictest
+one of the produced item's GUID and of the name, type, sub-type and size of both items
+(REQ-P4K-085).
 
 A created blueprint has no `scwiki_uuid` until the SC Wiki lists it; the Wiki sync then finds it by
 its P4K GUID or its key and fills the UUID. It is named through its produced item: `output_name` is
 the item's name.
 
-**Enforced by:** `P4kImportServiceSeedingTest` · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
+**Enforced by:** `P4kImportServiceSeedingTest`, `P4kCoveredBlueprintImportTest`, `P4kCoveringItemsTest`,
+`ScWikiBlueprintSyncServiceTest`, `catalogue-admin.test.mjs` · **Code:** `P4kCoveredBlueprints`,
+`P4kPlacedBlueprint`, `P4kCoveringItems`,
+`P4kBlueprintReconciler`, V591 · **ADR:** [ADR-0340](../adr/0340-the-p4k-catalogue-leads-blueprints-and-the-sc-wiki-blueprint-sync-fills-gaps.md) · **Issues:** #2892
 
 ### REQ-P4K-029 — the import stores the produced item's GUID that keys a member's blueprints
 
@@ -2442,8 +2772,10 @@ column (`P4K`, `SCWIKI`):
   ranges of one. A tool beam's mode has a kind of its own, after the node its slot points at: a
   salvage or repair beam (`salvageRepair`) is `SALVAGE_REPAIR`, a healing beam (`healingBeam`)
   `HEALING`, a gathering beam (`gatheringBeam`) `GATHERING` and a tractor beam (`tractorBeam`)
-  `TRACTOR`. Every entry of such a mode states the node's own values from its `kind.value`, which
-  no quality changes: a salvage or repair beam's `maxHealthRepairRate`, `maxDamageMapRepairRate`
+  `TRACTOR`. A mode that names no node, or one without a kind or whose kind names no type, is `OTHER`;
+  a type of the wrong form or an unknown one is reported and keeps the stored modes (REQ-P4K-003).
+  Every entry of a tool beam's mode states the node's own values from its `kind.value`, which no
+  quality changes: a salvage or repair beam's `maxHealthRepairRate`, `maxDamageMapRepairRate`
   and `materialEfficiency` (`health_repair_rate`, `damage_map_repair_rate`,
   `material_efficiency`), a healing beam's `mSCUPerSec` in thousandths of an SCU per second
   (`healing_dose_rate`) and a gathering beam's `collectionRate` (`collection_rate`); a value that
@@ -2463,7 +2795,9 @@ column (`P4K`, `SCWIKI`):
   p4kx weapon projection (`formulaVersion` 1): `alpha`, projectiles per discharge times the damage
   of one projectile, and `nominalDps`, alpha times the discharges per minute over 60. A burst,
   charged, beam or tool entry has neither, and a missing input leaves them `null` (ADR-0449
-  Amendment 6). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
+  Amendment 6). The `nominalDps` of a sequence is that of all its steps (REQ-P4K-119, REQ-LCALC-004),
+  the same on each entry of the mode, and `nominalDpsAssumptions` names what it rests on (ADR-0449
+  Amendment 7). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
   against them;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
@@ -2504,7 +2838,8 @@ column (`P4K`, `SCWIKI`):
 - [x] The flight distance is imported per entry in metres; an unreadable or non-positive one is
   unstated and counted as `unstated` by the gauge.
 - [x] The derived alpha and damage per second equal p4kx's projection for every `nominalBullet`
-  row of the fixture.
+  row of the fixture; for a sequence's row, whose damage per second is that of one action, the alpha
+  alone.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
@@ -2520,16 +2855,32 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 
 ## Ships
 
-### REQ-P4K-031 — the P4K leads a ship type's base data; cargo only where its total is complete
+### REQ-P4K-031 — the P4K leads a ship type's base data; cargo is the complete freight only
 
 - **The P4K leads** a matched `ship_type`'s identity (unique `p4k_uuid`), `class_name`,
   manufacturer (`manufacturerGuid`), `name`, `name_de`, `crewSize`, `role`, `career`, `mass`,
   `hullHealth`, `size`, `vehicleKind` and the `insurance` facts. The Wiki and UEX write these only on
   rows without a P4K GUID; disagreements go to `external_sync_report`.
-- **Cargo:** the P4K leads `cargoScu` only when the catalogue states the cargo total complete
-  (`projections.shipBaseFacts[].cargo.scuComplete` `true`). Otherwise the value is a lower bound or
-  unknown, also when every cargo grid was read: the stored value stays, and a difference goes to
-  `external_sync_report` with `cargoComplete` in its detail.
+- **Cargo:** the normal cargo capacity is the freight alone: `projections.shipBaseFacts[].cargo`
+  states `freight`, `crafting` (workbenches and fabricators) and `mining` (mined material) apart, and
+  `scu` as the installed total of all three. A role counts only while its `complete` is `true`.
+  - The complete freight leads `scu` and `freight_scu`; crafting and mining go into `crafting_scu`
+    and `mining_scu`, the installed total, while `scuComplete`, into `installed_scu` (`V592`), each
+    with the origin of its own marker; an empty marker counts as encrypted and leaves the value
+    confirmed. No planning reads those three.
+  - An incomplete role changes no stored value of it; a confirmed freight stays confirmed and loses
+    its origin (REQ-P4K-085). While all three are incomplete, only the installed total is written. A
+    corrected cargo stands either way. A stored `scu` that differs from the installed total goes to `external_sync_report` with
+    `freightComplete=false` while the freight is incomplete.
+  - A `scu` that equals the installed total while the freight was never confirmed
+    (`freight_complete` `false`) is that total, not a capacity: every reader gets an unknown
+    capacity, UEX may replace the value, and it is cleared once the installed total changes.
+  - A negative total, and a total, a `complete` or a list of mounts of another form, is unreadable
+    (REQ-P4K-003): the stored values stay and the report names the column, for the mounts
+    `cargo.mounts`.
+  - Each default grid's purpose is stored on its loadout port (REQ-P4K-040). Capacities are never
+    added up from the mounts: a complete role is taken as stated, also when a workbench's mount leads
+    to no placement or its grids add up to another amount. The import does not compare the two.
 - **Fuel:** the catalogue states no fuel total, so the import sums it: `fuel_hydrogen` is the
   capacity (REQ-P4K-100) of every item of type `FuelTank` the ship's default loadout mounts, nested
   ports included, and `fuel_quantum` that of every `QuantumFuelTank`, both in SCU rounded to three
@@ -2546,9 +2897,18 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 
 **Acceptance**
 
-- [x] A ship whose cargo total is complete takes the P4K `cargoScu`; one whose total is not
-  complete keeps the stored value and reports a difference, though no cargo grid has an issue.
-- [x] A ship whose catalogue does not say whether its cargo is complete keeps the stored value.
+- [x] A ship with 12 SCU freight and a 2 SCU workbench has a cargo of 12, a workbench storage of 2
+  and an installed total of 14 SCU; a stored 14 becomes 12 with the next import.
+- [x] A ship whose freight is incomplete keeps the stored value and reports a difference; a stored
+  value that is only the installed total is no capacity for any reader, and UEX may replace it.
+- [x] Incomplete roles write the installed total alone; a confirmed 0 stays 0.
+- [x] Incomplete roles and then complete ones turn a stored 14 into unknown and then 12, and a
+  corrected cargo stands through both.
+- [x] A complete role counts although a workbench's mount leads to no placement.
+- [x] A freight or a list of mounts that cannot be read, or a negative total, keeps the stored values
+  and is reported.
+- [x] An encrypted role is left out of the public Exchange row alone; the other roles stay in it.
+- [x] A corrected cargo or workbench storage replaces the catalogue's value on every import.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.
 - [x] An exosuit of the reduced catalogue is stored with the vehicle kind `EXOSUIT`.
@@ -2556,18 +2916,19 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   tanks left out; an unresolved tank port, an unnamed occupant of one or an unreadable tank
   capacity leaves the fuel unstated, and the stored value stays.
 - [x] A UEX sync leaves a ship's fuel as it is.
-- [x] A ship takes its freight capacity while the catalogue states it complete; one that turns
-  incomplete is marked so, and its stored capacity no longer counts (REQ-TRADE-018).
+- [x] A freight that turns incomplete leaves the confirmed one in place, without its origin
+  (REQ-TRADE-018).
+- [x] The hangar shows workbench and mining storage as chips of their own, none for 0 or unknown.
 
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `itemPortTags` and
 `requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), the container sizes
-its cargo grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
+its freight grids take → `cargo_container_scu` (REQ-P4K-104), its power pools → `power_pools`
 (REQ-P4K-119), `insurance` → `insurance_*`,
-`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), `cargo.freight` → `freight_scu` and
-`freight_complete` (`V549`), the fuel sums → `fuel_hydrogen` and
+`cargo.freight` → `scu`, `freight_scu` and `freight_complete` (`V549`), `cargo.crafting` →
+`crafting_scu`, `cargo.mining` → `mining_scu`, `cargo.scu` → `installed_scu` (`V592`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
@@ -2578,8 +2939,11 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest`,
 `P4kShipFuelsTest`, `P4kFuelCapacityImportTest`, `P4kVehicleTagImportTest`,
-`P4kCargoContainerImportTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`, `P4kShipFuels`,
-`P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509, V512, V514 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kCargoContainerImportTest`, `P4kCargoRoleImportTest`, `P4kReducedShipCargoTest`,
+`ShipTypeTradeCapacityTest`,
+`HangarPageControllerMvcTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`,
+`P4kReducedShipCargo`, `ShipType.cargoCapacityScu`, `P4kShipFuels`, `P4kShipStoreSlugCheck`,
+`P4kLedColumns`, V484, V509, V512, V514, V549, V592 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -2609,8 +2973,9 @@ never merged automatically.
   when no live one matches.
 
 An APPLY keeps the variant groups in `ship_type_p4k_variant` (variant GUID, class name, base GUID);
-a complete ships kind deletes the variants it no longer lists, and one that lists no variant at all
-deletes nothing. The hangar import's uploads carry
+a complete ships kind deletes the variants it no longer lists as far as the mass guard allows
+(REQ-P4K-012), and one that lists no variant at all deletes nothing. A variant whose `variantOf`
+cannot be read stays (REQ-P4K-003). The hangar import's uploads carry
 only names and slugs, so it takes the name stages, which there also match each catalogue name
 without its manufacturer word, and then the slug; rows of one ship count as one, and a name or slug
 that finds several ships is left for the member to choose
@@ -2675,8 +3040,8 @@ A target two ship types would take moves neither, and a ship type an admin queue
 hid or retired through a case is left to that. The move must pass every check of a confirmed
 repair: a player base with a known vehicle kind and a class name no other record repeats; GUID,
 class name and name held by no other live ship type; every same-name record a variant of the base
-that no other live ship type holds; resolvable paints; a ship loadout with a port tree; base data
-that replaces every stored fact.
+that no other live ship type holds; resolvable paints, one whose ship list cannot be read included;
+a ship loadout with a port tree; base data that replaces every stored fact.
 
 A stored description stays where it differs from the target's: it describes the same ship,
 usually comes from the SC Wiki, and the P4K only fills a description that is empty. Only a
@@ -3100,7 +3465,7 @@ find the entries a Build made stale that way ([REQ-LOADOUT-022](hangar-loadouts.
   leave the units of unfinished missions, finished missions keeping them.
 - [x] A type that becomes flight ready changes no ship; its holders are told.
 - [x] A preview and an APPLY report every contradicting override, with and without a GUID, and no
-  override that agrees with the sources.
+  override that agrees with the sources, as the run's GUIDs and pledge marks leave them.
 - [x] The gauge counts the contradicting overrides.
 - [x] `/ship-data` shows the chip to every member and the override row to administrators only.
 - [x] A press on another segment of the setting sends that state with the override's counter, a
@@ -3229,7 +3594,8 @@ by its identities' store names before the name matching (REQ-HANGAR-028); and an
 - [x] A binding gives its GUID's row the identity and moves it on a new GUID; a merge moves the
   identities to the survivor.
 - [x] The mass guard holds the dataset part as a whole and the override releases it with its audit
-  event; a preview writes nothing and reports the same rows.
+  event; a preview writes nothing and reports the same rows, also for a ship type that gets its GUID,
+  its name or its retirement in the same run and for a ship type or manufacturer the run creates.
 - [x] A pledge case cannot be hidden.
 
 **Enforced by:** `P4kPledgeReconcilerIntegrationTest`, `P4kPledgeMatcherTest`,
@@ -3238,7 +3604,7 @@ by its identities' store names before the name matching (REQ-HANGAR-028); and an
 `RsiProductionStatusTest`, `ShipTypeP4kSeededTest`, `P4kShipTwinsRsiSlugTest`,
 `P4kRowMatcherRsiStepTest`, `P4kSeededShipRetirementImportTest`, `ShipTypeMergeServiceTest`,
 `UexVehicleServiceUuidMatchTest`, `LoanerTextProposalsTest`, `P4kCatalogueBusinessGaugesTest` ·
-**Code:** `P4kPledgeReconciler`, `P4kPledgeMatcher`,
+**Code:** `P4kPledgeReconciler`, `P4kPledgeShips`, `P4kPledgeMatcher`,
 `P4kShipRsiBinding`, `ShipTypeRsiIdentity`, `P4kReducedPledges`, `P4kShipStorePledges`,
 `RsiProductionStatus`, `ConceptShips`, V492 · **ADR:**
 [ADR-0451](../adr/0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) ·
@@ -3277,7 +3643,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.7`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*
@@ -3294,8 +3660,8 @@ nobody's).
 The `starmapObjects` kind is imported into `starmap_object`: unique P4K GUID, `type`, a parent
 foreign key (`parentGuid`), `position` (metres, in the star system's frame), `system`,
 `hideInStarmap`, `name` and `name_de`, and for the starmap (REQ-MAP-010, REQ-MAP-016) its `navIcon`,
-`amenities`, `affiliation`, `jurisdiction` and description in both languages, the last a game text
-(REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
+`amenities`, `affiliation`, `jurisdiction` with its name, and description, both texts in both
+languages and the description a game text (REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
 POIs without UEX). A P4K-only object never becomes a trade or storage place by itself. A vanished
 object follows the sweep (REQ-P4K-011) unless its storage place moves to a new GUID (REQ-P4K-116); a
 UEX row linked to it stays usable.
@@ -3304,8 +3670,12 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
-  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the `navIcon` of an object, and a changed one is a `CHANGED` row, in a PREVIEW
+  as in the APPLY.
+- [x] An APPLY stores the name of an object's jurisdiction in English and German, and a changed one is
+  a `CHANGED` row. A name the catalogue does not give keeps the stored one while the object keeps its
+  jurisdiction, and clears it once the object has another. One it cannot read is reported in both
+  cases.
 - [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
   jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
   row.
@@ -3323,14 +3693,19 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
 
-For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+For the starmap (REQ-MAP-003, REQ-MAP-010, REQ-MAP-016) an object stores:
 
+- `nav_icon`, the game's navigation icon as the archive writes it (`navIcon`, e.g. `LandingZone`);
 - `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
   repeats included. An object without any holds an empty list; when a link leads to no name, the
   stored list stays without its attestation;
 - `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
   `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
   the faction's name from UEX (REQ-MAP-016);
+- `jurisdiction_name` and `jurisdiction_name_de`, the public name of the linked jurisdiction in
+  `definitions.jurisdictions`. It is an id of `texts.publicNames`, so no game text (REQ-P4K-033). A
+  jurisdiction without a German name leaves the German column empty. A link to a jurisdiction the
+  catalogue lists no row for, such as one of a derived type, states no name;
 - `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
 - `description` and `description_de`, game texts like the name.
 
@@ -3349,9 +3724,15 @@ for all these facts, the position, the parent and the storage registration (REQ-
 
 - a fact the source leaves out (`absent`, `null`) clears the column;
 - a fact the catalogue cannot read (REQ-P4K-003), a position with an unreadable coordinate included,
-  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row;
+  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row. Each column reports for
+  itself: a jurisdiction's name that cannot be read is one row in English and one in German, while a link
+  to a jurisdiction that cannot be read is one row, for the link;
 - a fact the catalogue does not tell about, such as the type of an object that names one the export
   does not list, keeps the stored value without its attestation.
+
+The name of a jurisdiction is the exception: once the object has another jurisdiction, a name the
+catalogue does not give is cleared, because the stored one belongs to the old record. One it cannot read
+is reported all the same.
 
 The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
 leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
@@ -3362,8 +3743,8 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 **Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
-`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kSourced`, `P4kGap`, `JumpTunnelSize`,
-`StarmapObject` (V352, V546, V550, V551, V553) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kReducedJurisdictions`, `P4kSourced`,
+`P4kGap`, `JumpTunnelSize`, `StarmapObject` (V352, V546, V550, V551, V553, V572, V573) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 
@@ -3421,8 +3802,10 @@ it. An object whose storage a redirect hands to another is never proposed; the o
 storage is, through its own registration, and its proposal names the objects that use it. The list
 is ordered by star system, then by English name, else class name.
 
-Below the proposals the page lists the live cities and space stations without a link as „wartet auf
-ein Kartenobjekt". Once linked, by the import or by hand, they become proposals. The alert
+Below the proposals the page lists the live cities and space stations without a storage place as
+„wartet auf ein Kartenobjekt" that link to no object, or to a retired one or one an admin hid, unless
+its proposal was dismissed. Once linked to another object, by the import or by hand, they become
+proposals. The alert
 `StoragePlaceUnconfirmed` (`warning`) fires when a live city or space station has had no storage
 place for more than seven days and its proposal was not dismissed
 ([`observability.md`](observability.md)). The days count from when UEX first reported the place live
@@ -3463,6 +3846,8 @@ the open proposals.
 - [x] A live city or station linked to an object without a place is proposed, one without player
   storage included; its dialog opens with the UEX name.
 - [x] A live city or station without a link is listed as waiting, and becomes a proposal once linked.
+- [x] One without a storage place whose object left the game or was hidden by an admin is listed as
+  waiting as well, and counts for the alert.
 - [x] The alert fires for a live city without a place after seven days, and not for a dismissed one.
 - [x] A dismissed proposal does not come back and is audited once; a second dismissal is a `409`.
 - [x] A later APPLY that drops the registration drops the proposal.
@@ -3479,21 +3864,30 @@ the open proposals.
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 2 · **Issues:** #4020
 
-### REQ-P4K-088 — a storage place whose player storage the game no longer offers becomes a review case
+### REQ-P4K-088 — a storage place without its object or without player storage becomes a review case
 
-An APPLY that states the registrations completely (REQ-P4K-083) checks every offered storage
-place that is not hidden against the starmap object it shares its id with (REQ-P4K-115). That object
-no longer offers player storage when a complete starmap catalogue does not list it, when it has
-neither a registration of its own nor a redirect to a known object, or when its own registration
-is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`impoundLocation`
-`true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
-`STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
-name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new
-game data, and one whose link case that requirement opens gets no second case. Every run closes the
+Every APPLY checks each offered storage place that is not hidden against the starmap object it shares
+its id with (REQ-P4K-115). Two findings each open one review case of kind `STARMAP_OBJECT`
+(REQ-P4K-016) with the object's GUID and row; the report names it by the curated name of its place:
+
+- **The object left the game** (`STORAGE_PLACE_OBJECT_GONE`): a complete starmap catalogue does not
+  list it.
+- **The object offers no player storage** (`STORAGE_REGISTRATION_GONE`): the catalogue lists it and
+  states the registrations completely (REQ-P4K-083), and it has neither a registration of its own nor a
+  redirect to a known object, or its own registration is hidden from players (`visibleToPlayer`
+  `false`) or holds impounded goods (`impoundLocation` `true`).
+
+They are separate facts, so an admin's answer to one never closes or hides the other: a place kept
+without player storage opens a case when its object leaves the game. An object has one open case of the
+two at most, the one of its present state.
+
+A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new game data, and one
+whose link case that requirement opens gets no second case. When an admin closed that link case before,
+the run opens the case of the lost object, so a place never loses its object unseen. Every run closes the
 case of an object no offered place sits on, whatever its catalogue states. With a place on the object a
-run closes the case once the storage is back, and reopens a case it closed; a run
-that does not state the registrations checks only the objects a complete starmap catalogue no longer
-lists, and a partial starmap catalogue settles only the objects it lists. A registration or redirect the
+run closes the case once the object or the storage is back, and reopens a case it closed; a run
+that does not state the registrations checks only which objects are in the game, and a partial starmap
+catalogue settles only the objects it lists. A registration or redirect the
 catalogue states and cannot give (REQ-P4K-003) is no missing one: it opens no case and, unless the other
 one offers storage, settles none. The import never deletes
 or hides a place.
@@ -3504,7 +3898,7 @@ the object instead of hiding the object. The place a hide hides records
 `CATALOGUE_LOCATION_UPDATED`, the review event `CATALOGUE_P4K_REVIEW_HIDDEN` carries
 `placesHidden`, and the catalogue event evicts the location caches of backend and frontend
 (REQ-DATA-011). The review workspace offers no proposal for the case and shows the object's starmap
-path. V494 adds the reason to `p4k_review_case`; the open cases count in
+path. V494 and V565 add the reasons to `p4k_review_case`; the open cases count in
 `basetool_p4k_review_cases_open{kind="STARMAP_OBJECT"}`.
 
 **Acceptance**
@@ -3514,11 +3908,17 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 - [x] A registration hidden from players or holding impounded goods opens the case; a redirect to a
   known object opens none.
 - [x] A hidden place opens no case.
-- [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
+- [x] An object a complete starmap catalogue no longer lists opens the case for the place on it, also
+  when an admin kept or settled the link case of its city or station before.
 - [x] A run that does not state the registrations opens no case for an object it lists and leaves an
   open one open.
 - [x] A registration or a redirect the catalogue cannot read opens no case and leaves an open one open,
   unless no offered place sits on the object any more.
+- [x] An object that leaves the game opens its case also when an admin kept the place without player
+  storage before; an admin who keeps that one too is not asked again.
+- [x] An object that leaves the game, returns without player storage and leaves again has one open case
+  each time, the one of its present state; one that returns in a catalogue without the registrations has
+  none.
 - [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
   offered, and the next APPLY does not reopen the case.
 - [x] The workspace shows the object's starmap path, offers no proposal and asks for a decision.
@@ -3553,7 +3953,10 @@ scopes count as stated only while the contracts are complete (completeness key `
 otherwise a faction keeps its stored ones.
 
 No other source lists these records, so every record with a GUID and a class name is matched by its
-GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row. The
+GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row; one that
+cannot be read keeps the stored value (REQ-P4K-003). A faction reputation keeps its earned scopes
+while the scope or a release flag of a gain naming it cannot be read, every one while the faction of
+a gain cannot or a contract does not tell its gains. The
 display names and the perk text are game texts (REQ-P4K-033); a text the game does not localise
 keeps the stored one. The standings are written first, then the scopes, the contexts and the faction
 reputations; a link to a record the catalogue does not list is left out. A changed link is a
@@ -3851,42 +4254,81 @@ with, which `starmap_object_redirect` resolves.
 ### REQ-P4K-116 — a storage place follows its station to a new GUID
 
 When a complete starmap catalogue no longer lists the object of a storage place, and the place's city
-or space station matches exactly one new object (REQ-P4K-035) that carries no place, the APPLY moves
-the new GUID and game data onto the place's row and keeps its id. The new object's own row is
-absorbed, and its id redirects to the place (REQ-CATX-008). The change report lists the move, and it
-is an audit event of its own (REQ-P4K-046).
+or space station matches one new object beyond doubt, the APPLY moves the new GUID and game data onto
+the place's row and keeps its id. The new object's own row is absorbed, and its id redirects to the
+place (REQ-CATX-008). The change report lists the move, and it is an audit event of its own
+(REQ-P4K-046). In doubt nothing moves: members' stock at the wrong place is worse than a review case.
 
-Several matches, or a place without a city or space station, open one review case, with a suggestion
-where there is one. Until an admin decides, the place keeps its id, its stock and its mark „nicht
-mehr im Spiel".
+Two APPLY runs that follow each other directly settle it: the first lists the old object, the second
+marks it as gone and adds the new one. A sweep the mass guard holds back (REQ-P4K-012) moves nothing,
+and neither does a catalogue that lists an object without a readable GUID or one GUID twice. The place
+moves when every condition of this list holds, in the order the code checks them. The conditions 1 to 3
+are about one row of the place, its city or its space station (`StarmapSoleMatch`,
+`StarmapGonePlaces.match`); the others are about the place (`StarmapGonePlaces.successors`).
 
-The object is gone when the run's sweep marks it or an earlier one did; a sweep the mass guard holds
-back (REQ-P4K-012) moves nothing, and neither does a catalogue that lists an object without a readable
-GUID or one GUID twice. A match is no successor either while another object may be the real one
-(`StarmapCandidates.doubtful`): an object in the row's star system, or whose chain of parents breaks off,
-for which the catalogue cannot give the type, the position, or a parent anywhere up the chain
-(REQ-P4K-003) and that has
+1. **One object only.** In the row's whole star system exactly one object may be the row's. An object may
+   be it when it carries one of the row's names (REQ-P4K-035: the UEX name, the name without its star
+   system, the nickname) in the normalised or the compact form, or a name the catalogue does not
+   confirm; when the row's table accepts its type or the catalogue does not confirm the type; and when
+   its parents lead to the star system or to an open end. An open end is a parent the catalogue cannot
+   give, a link to a record the game does not have, an object the run does not list, or a circle. No
+   object is preferred: neither a nearer nor a placed one, nor one found by an earlier name.
+   An object that left the game, in this run or an earlier one, or that an admin hid is never the row's,
+   but it holds the place when it carries one of the row's names, its stored type is unknown or accepted
+   by the row's table, and its stored parents do not lead to a star system of another name: the new object
+   may be its successor. The place's own object holds nothing, and neither do objects that left the game
+   when each has a successor of its own already: the place's object or another one of them, first listed
+   by the run that found it gone or by a later one (`StarmapSuccession`).
+   **Limit:** a stored object without a name holds nothing. When the game never gave a readable name for a
+   namesake and that one leaves with the place's object or before it, the place can move to a new object
+   that is the namesake's successor. A row does not keep whether its object has no name or one that was
+   never readable. The game has nameless objects of a fitting type without a star system, which could
+   belong to any, so holding the place for them would hold every place that moves correctly.
+2. **Confirmed.** The catalogue confirms its name, its type, its position and every parent up to the
+   star system. A kept value is no confirmed value (REQ-P4K-003); that the object has no position is one.
+3. **Found by the import too.** The steps of REQ-P4K-035 find exactly this object for the row. They may
+   find another one, as they also take an object of another type.
+4. **The same for every row.** The place's city and its space station have the same object. A row an
+   admin linked has none.
+5. **New.** The APPLY directly before compared the whole starmap with its catalogue (`SWEPT` or
+   `SKIPPED_MASS_GUARD`, so it was complete and every record had a readable GUID) and listed the old
+   object, and this run is the first that lists the other one: it had no row before. Everything else is
+   not new: an object that returns, one a partial or held-back run added, and any object once the old
+   one was gone for longer than one run. A GUID a place gave up when it moved has no row any more, so an
+   object that returns under it is new. A new object therefore carries no storage place and no link.
+6. **No other claim.** The object is not found by the steps of REQ-P4K-035 for another row of a city, a
+   space station or a table linked before them, nor is it the only object of such a row by condition 1
+   and 2, also when that row keeps another link because its own place protects it. An outpost or a point
+   of interest no admin linked claims it too when it has a name, a type and a star system of the object
+   by condition 1.
 
-- one of the row's names,
-- another spelling of the row's name that a link accepts, when the match itself came from a spelling
-  (steps 2 and 3 of REQ-P4K-035), or
-- a name the catalogue states and cannot give, and a type the row's table accepts or that is unreadable
-  too. The report lists the unreadable name.
+Otherwise the place keeps its id, its stock and its mark „nicht mehr im Spiel" until an admin decides.
+While the old object stays away, no later run moves it either.
 
-The rule reads name, type, position and stamp as they are after the run, so a preview decides like
-the APPLY. A place on a city and a space station moves only when both together
-match one object. A match that carries a place, that several places without an object match, or that
-belongs to a row an admin linked is no successor. With a match that is no successor the case is
-`STARMAP_LINK_PROTECTED` of the city, else of the space station (REQ-P4K-035); without a match it is
-`STORAGE_REGISTRATION_GONE` (REQ-P4K-088). Several matches that later shrink to one move the place
-and close the case.
+**The mass guard.** A run it holds back adds the new objects without moving a place, so they are not new
+to the next run and an admin decides about every such place. The first APPLY of a patch that changes many
+GUIDs therefore needs the "apply marking anyway" box (REQ-P4K-012).
+
+When a row matches any object by the steps of REQ-P4K-035, the case is `STARMAP_LINK_PROTECTED` of the
+first such row, the city before the space station; without a match it is `STORAGE_PLACE_OBJECT_GONE`
+(REQ-P4K-088). When the newest APPLY that compared the whole starmap did not list the place's object,
+marked as gone or not, the case asks for a check, also when one object fits exactly. It offers up to 20
+objects: the exact matches below the row's nearest parent first, then what the row matches by another
+type or spelling, then every other object of any type that carries a name of the row, except those below
+the object of another UEX star system, and without an exact match also every object of a fitting type
+below the nearest parent. The signals of an object show what fits: one below another parent lacks the
+matching parent.
+
+The rule reads the facts as they are after the run, so a preview decides like the APPLY. The report
+lists every name the catalogue states and cannot give, also one whose text it lacks; a name a
+correction gives (REQ-P4K-092) is read.
 
 The place's row takes every column the import writes, so what an admin set on it stays: its
 visibility override and its hiding (REQ-P4K-038). Every reference to the absorbed row names the
 place's row then, open review cases and origin attestations (REQ-P4K-085) included, and a preview
 reports the move without making it. Another module moves its own references in the same transaction
 through `catalogue.api.StarmapObjectReassignmentParticipant`: the danger reports about a place
-(REQ-TRADE-115) follow the object, and of two reports of one member and day the newer one stays. The
+(REQ-TRADE-115) follow the object. The
 change report shows the move as a `CHANGED` row `p4k_uuid` with the old and the new GUID, named by the
 place, and lists the old GUID as no vanished object. `V563` makes
 the unique constraint on `starmap_object.p4k_uuid` deferrable, so one statement moves a GUID between
@@ -3896,22 +4338,50 @@ two rows and the feeds announce a place's entries once.
 
 - [x] A station that returns under a new GUID keeps its storage place, its stock and its id, and the
   feeds announce its entries with the new `guid`.
-- [x] Two possible successors move nothing and open one review case.
+- [x] Two possible successors move nothing and open one review case, which stays when only one of them
+  is left.
 - [x] A partial starmap catalogue moves nothing.
 - [x] A second object of the name whose type, position or parent, its own or one further up, the
   catalogue cannot read moves nothing and opens one review case; an object without a readable GUID
   moves nothing and opens none.
-- [x] A match by a longer name is held back by another longer name without a readable type; an exact
-  match is not.
-- [x] An object without a readable name is reported and holds the move back; one of another type or in
-  another star system does not.
-- [x] A preview reports the move to an object that returns to the game, and none when a second object of
-  the name gets its type in the run.
+- [x] A new object of a longer name or of another type moves nothing, and its review case offers it.
+- [x] An object the game had beside the vanished one moves nothing, also when it left the game before the
+  vanished one or with it and returns alone.
+- [x] A namesake below the same or another parent that vanished in the same run or an earlier one, or that
+  an admin hid, moves nothing.
+- [x] A station that got a new GUID before it had a place keeps its place at every later change.
+- [x] Two namesakes that left before one object came move nothing.
+- [x] An outpost or a point of interest of the name moves nothing.
+- [x] An object another city links to moves nothing, and neither does one the city of a living place
+  matches while that place protects its link, nor one an admin linked to an outpost before.
+- [x] A station for which the import finds an object of another type by its name, and another one by its
+  nickname, moves nothing, and the only object of two stations moves neither place.
+- [x] An object of the name below another parent, an unplaced duplicate, an object of the nickname or one
+  spelled without spaces beside the match moves nothing. The only object moves the place also when the
+  catalogue states that it has no position.
+- [x] Nothing moves when the APPLY directly before was partial, held an object without a readable GUID,
+  or no longer listed the old object; after one the mass guard held back that listed it the place moves.
+- [x] A run the mass guard holds back moves nothing, and a later one with the box leaves the place to the
+  admin.
+- [x] The review case of a vanished object asks for a check, also when the mass guard kept its mark off,
+  and offers the other objects of the name, those without a readable type included.
+- [x] A place on a city and a space station of which only the city matches moves nothing, in a second
+  APPLY of the same catalogue either.
+- [x] A match whose name, type, position or parent the catalogue cannot read moves nothing, and neither
+  does one beside a namesake with a kept type of another table.
+- [x] A namesake with a dangling parent, in a circle of parents, or below a stored object the catalogue
+  does not list moves nothing, and neither does a match below such an object.
+- [x] An object without a readable name, or whose text the catalogue lacks, is reported and holds the
+  move back; one of another type or in another star system does not. A corrected name does neither.
+- [x] A preview reports the move the APPLY makes, none to an object that returns to the game, and none
+  when a second object of the name gets its type in the run.
 - [x] A run that cannot tell whether the object left the game leaves an open link case open.
 
-**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapCandidatesTest`,
+**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapSoleMatchTest`, `StarmapLinkRunTest`,
+`P4kLocationReviewActionsTest`,
 `StarmapObjectMoverColumnsTest` · **Code:**
-`P4kStarmapLinker`, `StarmapGonePlaces`, `StarmapCandidates`, `StarmapMatchFacts`, `P4kStarmapAbsence`, `P4kStoragePlaceFollower`,
+`P4kStarmapLinker`, `StarmapSoleMatch`, `StarmapGonePlaces`, `StarmapRunHistory`, `StarmapMatchFacts`,
+`P4kStarmapAbsence`, `P4kStarmapReviewIndex`, `P4kStoragePlaceFollower`,
 `StarmapObjectMover`, `StarmapObjectReference`, `P4kSweeper` (V563) · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-117 — an admin moves a storage place to another object by relinking its station
@@ -3919,8 +4389,8 @@ two rows and the feeds announce a place's entries once.
 Setting the link of a city or space station with a storage place from object A to object B asks what
 the place does, and names the place and both objects: **move along**, or **stay at A**.
 
-**The place moves along.** The rows of A and B swap GUID and
-game data: the place keeps its id and now stands for B, and every reference to one of the objects
+**The place moves along.** The rows of A and B swap GUID,
+game data and the time they were first listed: the place keeps its id and now stands for B, and every reference to one of the objects
 follows its GUID. The request is refused with `409` when B already carries a place or when the link
 changed meanwhile. The move is an audit event of its own (REQ-P4K-046) and announces the feeds'
 entries at the place (REQ-XCH-018).
@@ -4147,12 +4617,16 @@ The P4K is the only source. The `loadouts` kind is stored as a port tree per `sh
 (`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `portTags` and
 `requiredTags` (REQ-P4K-102), the default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
 parent reference. Item loadouts (`entityKind = item`) are stored per item (REQ-P4K-101). A ship
-port keeps `displayNameKey` and stores its display name in `display_name_en` and `display_name_de`
+port keeps `displayNameKey` when it is a localisation key, a text that begins with `@`: a text from an
+encrypted source and a `@LOC…` placeholder count as no key, and any other text of an open source is a
+value of the wrong form (REQ-P4K-003). It stores its display name in `display_name_en` and `display_name_de`
 (`V513`), resolved as an item port's (REQ-P4K-101): p4kx 0.5.3 publishes the text of every
 loadout port's key in `texts.gameTexts` (p4kx#1221), English and German each where the game has
 them. APPLY stores the tree of every ship the `loadouts` kind
 lists; a `partial` kind leaves the trees of unlisted ships as they are, a `complete` kind also
-removes the trees of ships it no longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
+removes the trees of ships it no longer lists, as far as the mass guard allows (REQ-P4K-012); a tree
+that stays although the catalogue does not list it loses its attestation (REQ-P4K-085). APPLY
+rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
 the kernel's canonical digest (`CanonicalDigest`, ADR-0447) of every stored value of the tree's
 ports in write order (each parent by its place in that order, the resolved item row included, the
 random row ids and the ship type left out), and a tree whose digest equals the stored one keeps its
@@ -4172,7 +4646,14 @@ catalogue's GUID, kept for an entity without a row, a docked vehicle included), 
 `mount_editability` (`EDITABLE`, `UNEDITABLE`, `CONFLICTING` or `PRESENT_UNMARKED`) and
 `mount_swap_only`, from `mountFlags`, and `visibility` (`VISIBLE`, `INVISIBLE` or `UNSPECIFIED`); all
 are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A word in
-`unknownWords` is never interpreted. Most are ordinary words of the game for a place, a side or a
+`unknownWords` is never interpreted. `V592` adds
+`cargo_purpose` (`FREIGHT`, `CRAFTING` or `MINING`) and `cargo_purpose_value_origin` to a ship's port:
+what the ship uses the grid at that port for, from `cargo.mounts[].purpose` of its base facts
+(REQ-P4K-031). It belongs to the mount and never to the grid's item. A purpose the catalogue leaves
+open or cannot read, and every other one of a ship whose mounts cannot all be read, keeps the stored
+one without its origin while the port holds the same item, else it is `null`; the purposes that can be
+read are stored all the same; a loadout of a stored ship whose record the catalogue lacks keeps them
+the same way; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
 body slot, which `P4kPortFlagWords` lists; every other word is one `UNKNOWN_VALUE` row per run and
 kind (field `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on
 the first listed ship or item with such a port, whether the Basetool holds its row or not. A damaged
@@ -4195,12 +4676,14 @@ because it is most of the file. An item merge moves the default item of a port o
   missing digest rewrites the tree.
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 - [x] A ship port stores the display names of its key with their origin; a changed text rewrites
-  the tree.
+  the tree. A text of an open source that is no key keeps the ship's tree and is reported.
 - [x] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
   both `null`.
 - [x] A flag neither p4kx nor the list of known words knows is one report row per run and kind with
   its ports, and a known one is none; an unknown
   source, editability or visibility is stored as `null` and reported once per ship.
+- [x] A ship's port stores the purpose of its cargo grid with its origin; an unreadable purpose keeps
+  the stored one without an origin until the port's item changes, and an unknown one is reported.
 - [x] A preview reports the unknown source, editability and visibility and the issues of a ship the
   APPLY would create, as the APPLY does.
 
@@ -4212,8 +4695,10 @@ because it is most of the file. An item merge moves the default item of a port o
 
 A paint is a `game_item` like any other item: the same matching, precedence and seeding. The link
 table `ship_type_paint` holds the `shipGuids` assignment. APPLY replaces the links of every paint
-the `paints` kind lists; a `partial` kind leaves unlisted paints as they are, a `complete` kind also
-removes the links of paints it no longer lists.
+the `paints` kind lists with a readable `shipGuids`; a `partial` kind leaves unlisted paints as they
+are, a `complete` kind also removes the links of paints it no longer lists. Removing more links than
+the mass guard allows needs the admin's box (REQ-P4K-012), and a link that stays unconfirmed loses its
+attestation (REQ-P4K-085).
 
 A link needs both rows: a paint whose item or a ship whose ship type the Basetool lacks links
 nothing. A complete but empty kind removes nothing, and an item merge moves the paint's links onto
@@ -4222,6 +4707,9 @@ the survivor.
 **Acceptance**
 
 - [x] A paint fitting three ship types yields three link rows; one fitting none yields none.
+- [x] A paint whose ship list or one entry of it cannot be read keeps its links without their
+  attestation, and preview and APPLY report `shipGuids`; a list the source leaves out removes them.
+- [x] A paint row without a readable item GUID leaves the links of every unlisted paint in place.
 
 **Enforced by:** `P4kPaintImportTest` · **Issues:** #3027, #3045
 
@@ -4285,14 +4773,16 @@ sweeps. Prices, stock and demand never come from the P4K.
 The table is `shop` (V354), unique on `shop_key`; its `p4k_uuid` is a name-based UUID of the key, so
 the run stamp, the sweep, the report and the review list key a shop like any other P4K row. Every
 record with a key is matched by it or added (`ADDED`), and the P4K writes every column but the
-terminal link, a `null` included; a changed column is a `CHANGED` report row. `kind` is a closed
+terminal link: one the source leaves out is cleared, one that cannot be read keeps the stored value
+(REQ-P4K-003). A changed column is a `CHANGED` report row. `kind` is a closed
 set read through `P4kShopKind` (the 20 values of LIVE); an unknown one reads as `null` and is an
 `UNKNOWN_VALUE`. `starmapObjectGuid` resolves to `starmap_object_id`, `null` when the tree lacks
-the object. A key the catalogue repeats is read once. A catalogue without shops leaves the shops,
-their lists and their links as they are. The result's `shops` counts the shops (`matched`,
+the object. A key the catalogue repeats is read once. A catalogue without shops removes no shop, no
+row of an item list and no terminal link; the shops and the rows of their lists lose their origins, as
+those of any shop a catalogue does not list (REQ-P4K-044, REQ-P4K-085). The result's `shops` counts the shops (`matched`,
 `enriched`, `created`) and the shops left without a terminal (`unmatched`, `review`).
 
-**Enforced by:** `P4kShopImportTest` · **Code:** `P4kShopReconciler`, `Shop`, `P4kShopDto` ·
+**Enforced by:** `P4kShopImportTest`, `P4kTableHoldImportTest` · **Code:** `P4kShopReconciler`, `Shop`, `P4kShopDto` ·
 **ADR:** [ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md) · **Issues:** #3028, #3046
 
 ### REQ-P4K-043 — a shop links to a UEX terminal by place, then by name
@@ -4344,11 +4834,12 @@ One candidate links; several or none leave the shop unlinked, one `UNMATCHED` ro
 REQ-P4K-060 says the case could settle nothing, one case `SHOP_LINK_AMBIGUOUS` or
 `SHOP_LINK_NOT_FOUND` of kind `SHOP` with the shop's GUID; a run that links the shop closes the
 case as `RESOLVED`, and a run whose catalogue leaves the shop out (a partial catalogue,
-REQ-P4K-006) leaves its case as it is. A shop whose record has no `starmapObjectGuid` has no place
+REQ-P4K-006) leaves its case as it is, as does one that cannot read the item list or the place of
+a shop it cannot link. A shop whose record has no `starmapObjectGuid` has no place
 to link by: it is one `UNMATCHED` row of the change report and opens no case (owner decision,
 2026-11-07), and a run closes such a shop's earlier case as `RESOLVED`. A link the run changes is a
-`CHANGED` row (`terminal_id`). The links are read as stored, so a preview links against the
-starmap links of the last APPLY.
+`CHANGED` row (`terminal_id`). A run links the shops against the starmap links and the places it has
+just made, and a preview does so without writing them.
 
 The link columns `shop.terminal_id` and `terminal_link_manual` are mapped read only and written
 only by `ShopRepository`'s statements. An admin sets (`SET`), clears (`CLEAR`) or hands back to the
@@ -4377,12 +4868,15 @@ list means the file lists no item.
   not shown as empty.
 
 The rows are `shop_item` (V354); `shop.inventory` is `null` exactly while the list is unknown. APPLY
-replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; an unknown list
-leaves none. `GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are
-neither stamped nor hidden and whose list names the item, each with the name members read
-(REQ-MAP-018), its star system and its place's names, one per name and place, by star system and then
-by that name. The item page shows an
-empty list as unknown, never as "not available". An item merge moves the rows onto the survivor.
+replaces the rows of every listed shop with the GUIDs that resolve to a `game_item`; a list the
+source leaves out leaves none, and one that cannot be read keeps the rows and `inventory` without
+their origins (REQ-P4K-003). Removing more rows than the mass guard allows needs the admin's box
+(REQ-P4K-012), and the rows of a shop the catalogue does not list lose their origins (REQ-P4K-085).
+`GET /api/v1/game-items/{id}/catalogue` carries `availableAt`: the shops that are neither stamped nor
+hidden and whose list names the item, each with the name members read (REQ-MAP-018), its star system
+and its place's names, one per name and place, by star system and then by that name. The item page
+shows an empty list as unknown, never as "not available". An item merge moves the rows onto the
+survivor.
 
 **Enforced by:** `P4kShopImportTest`, `InventoryPageControllerMvcTest` · **Code:**
 `ItemCatalogueDetailsService`, `catalogue/fragments/item-catalogue.html` · **ADR:**
@@ -4517,7 +5011,9 @@ description only where there is none, so `V552` clears the markers earlier impor
 
 The SC Wiki takes its descriptions from the same game files, so its sync reads an item's and a
 vehicle's description by the same rule: a marker is no text, and a locale without a text keeps the
-stored one, a ship type's German description included.
+stored one, a ship type's German description included. An item name that is a marker names no item
+either: it renames none, UEX may name the item, the full item sync creates no item from it, and one
+a blueprint needs is stored under its GUID until a source names it.
 
 Measured on the LIVE export of p4kx 0.5.6 (30,809 texts): 980 are a marker, 957 of them missing
 German translations of item names and descriptions; the others are eight times `$%/3.0_N/A` (four
@@ -4535,11 +5031,12 @@ that says anything is among them.
   description.
 - [x] A marker the SC Wiki delivers writes no description and keeps the stored one, for an item and
   for a vehicle.
+- [x] A marker the SC Wiki delivers as an item's name names no item.
 
 **Enforced by:** `P4kTextTest`, `P4kStarmapImportTest`, `P4kNamesTest`,
 `V552ClearGameMarkerDescriptionsMigrationTest`, `ScWikiItemFieldWriterTest`,
-`ScWikiVehicleSyncServiceTest` · **Code:** `P4kText`, `P4kLocalisedText`, `ScWikiDescriptions`,
-V552
+`ScWikiVehicleSyncServiceTest`, `GameItemNamePrecedenceTest`, `ScWikiItemSyncServiceClosureTest` ·
+**Code:** `P4kText`, `P4kLocalisedText`, `ScWikiDescriptions`, `GameItemNamePrecedence`, V552
 
 ### REQ-P4K-046 — catalogue admin activity is audited
 
@@ -4574,9 +5071,10 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 and the row's own as `storagePlaceId`, the other rows these places took as `leftStoragePlaceTakenBy`
 and `storagePlaceTakenBy`, and the rows a place gave up for a live one as `replacedRowIds`, each when
 there is one),
-`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`, `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED`,
-`CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
-starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
+`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` (subject
+the starmap object), `CATALOGUE_STORAGE_PLACE_CREATED` (subject the place, details
+`starmapObjectId`, `hidden`) and
+`CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
 `CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
 and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item, details
@@ -4625,7 +5123,14 @@ record and, for a list, the index of one entry. The path names record components
 `.`, and a list on the way narrows to one entry by its position (`tiers[1].craftTimeSeconds`) or by
 the one entry whose plain component holds a value (`optional[slot=second].count`); it has at most
 255 characters, never names the record's GUID or a value's origin, and ends at a plain value, a
-record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. A
+record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. Not
+correctable are the values the import joins from several rows of the export with one origin: an
+item's facts (`facts`, REQ-P4K-111) and loadout values (`loadoutValues`, REQ-P4K-119) and a ship's
+power pools (`powerPools`, REQ-P4K-119); a path to or into them is refused. So is a path to or into a
+ship's mounted grids (`cargo.mounts`) and one to its `cargo` as a whole: the container sizes are
+derived from the grids' purposes while the export is read (REQ-P4K-104), so a corrected purpose would
+change the port alone. The sizes (`cargoContainerScu`) and each capacity (`cargoScu`,
+`cargo.craftingScu`) are corrected directly. A
 value is stored as the canonical JSON of the field's type, so two equal values have equal text; a
 dangling reference is a valid value. A `null` removes a list entry only by its index; a path that
 itself ends at an entry (`fireModes[0]`) does not take one.
@@ -4653,7 +5158,8 @@ Personensuche and reviewed by hand on an erasure. The live corrections per sourc
   origin.
 - [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
   on a plain value, a selector on a record value and a `null` at a path that ends at a list entry
-  are refused.
+  are refused, and so is a path to an item's facts or loadout values or a ship's power pools, its
+  mounted grids or its whole cargo.
 - [x] One count of an item's mounts on a vehicle is corrected alone
   (`defaultMounts.vehicles[vehicleGuid=…].editable`); a count below zero or a `null` changes nothing.
 - [x] A value a list's table cannot hold, such as a fire rate of 0, a port without a name or a size
@@ -4701,11 +5207,33 @@ nothing:
   one container at one place, or two rows of one vehicle whose counts add up to more than the column
   holds. The list is stored without that correction. A value that no list could hold is refused when
   the correction is made (REQ-P4K-091); one stored before opens the case.
+- **A shop's item list** (REQ-P4K-044) takes the correction of an entry the export cannot read, once
+  every other entry can be read; until then the stored list stays and the correction opens its case.
+  An item a correction takes off the list and a ship a correction states is no variant go without
+  the box of the mass guard (REQ-P4K-012).
+- **The costs of a blueprint's tier** are judged on the tier with all its corrections, as a recipe is
+  stored whole or not at all (REQ-P4K-003). A correction supplies an unread value by replacing it, its
+  line or the entry the export does not give, or by removing that entry. Once no value stays unread
+  the recipe is stored; while one does, every correction in the tier's costs opens its case. A
+  correction that spoils readable costs is left out alone; when others spoil costs the export leaves
+  unread as well, the one that supplies the unread value is left out with them. A correction also
+  opens its case when the import would drop a line or a range for it: a kind the import does not know,
+  or a line without its quantity or options. A recipe whose tier the export did not give whole counts
+  as encrypted (REQ-P4K-085), since no export confirms what the correction supplied. The removal of a tier is judged on the tier that is the first one then. The
+  craft time is corrected at the blueprint (`craftTimeSeconds`); nothing reads it inside a tier, so a
+  correction there opens its case, as does a replaced tier that states another one.
+- **The origin of a corrected value** never comes from the correction, whatever `origin` its JSON
+  states. A value or part that replaces one of the export keeps that one's origin. One that stands
+  where the export states none, and a part without an origin of its own that is replaced as a whole,
+  as a cost line or a tier with its costs, counts as `ENCRYPTED`, and so does every origin that
+  encloses it. The recipe with such a line is therefore not public (REQ-P4K-085).
+- **A number that is not finite** is refused when the correction is made (REQ-P4K-091); one stored
+  before opens the case.
 - **The stored item** a list belongs to is the one that holds the record's GUID or moves to it in
   this run (REQ-P4K-055), so a correction reaches its entry in the run of the move. A list whose
   stored item is not the only one is left as it is.
-- **A value table** (REQ-P4K-119) is written only while its dataset is complete, so a correction of it
-  waits for such a catalogue.
+- **A value table** (REQ-P4K-119) takes none: a path to or into its values is refused (REQ-P4K-091),
+  and a stored correction of one opens the case.
 - **A `null` at a path that ends at a list entry**, which a stored correction may hold, reaches
   nothing.
 
@@ -4733,15 +5261,18 @@ reports the corrections and stores nothing of them.
   in one that stays, and the preview reports the same.
 - [x] A correction that puts a port at a taken place opens the case, and the run stores the list
   without it.
+- [x] A correction of the only unread value of a recipe, one for each of two unread values, one of the
+  line that holds it and one that removes the cost no row states are stored; a correction of one of
+  two unread values or of a value beside one opens the case and the stored recipe stays.
 - [x] A correction in the kept list of an item whose GUID moves to another row applies in that run,
   to that row.
 - [x] A stored `null` at the place of a list entry opens the case, and the run goes on.
 
-**Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedStatImportTest`,
+**Enforced by:** `P4kCorrectionImportTest`, `P4kCorrectedRecipeImportTest`, `P4kCorrectedStatImportTest`,
 `P4kUnreadableCellImportTest`, `P4kWeaponModeImportTest`, `P4kDefaultMountImportTest`,
 `P4kItemPortImportTest`, `P4kMovedItemListImportTest`, `P4kRecordPathsTest` ·
 **Code:** `P4kCorrectionOverlay`, `P4kLaidCorrections`, `P4kRecordCorrections`, `P4kKeptEntries`,
-`P4kRecordLists`, `P4kUnreadStats`, `P4kItemListReconciler`, `P4kImportService`, `P4kImportReport` ·
+`P4kRecordLists`, `P4kUnreadStats`, `P4kTierCosts`, `P4kPartlyRead`, `P4kItemListReconciler`, `P4kImportService`, `P4kImportReport` ·
 **ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
@@ -5055,7 +5586,9 @@ keeps its first tree.
 An APPLY rewrites an item's tree only when it changed: `game_item_loadout_digest` keeps the digest
 of REQ-P4K-040, which covers the display names, so a changed text rewrites the tree.
 An APPLY removes the trees and digests of items it no longer lists only while the catalogue lists
-every loadout (completeness key `itemLoadouts`, the `loadouts` dataset with selection `all`); the
+every loadout (completeness key `itemLoadouts`, the `loadouts` dataset with selection `all`) and the
+mass guard allows it (REQ-P4K-012); a tree it keeps unconfirmed loses its attestation
+(REQ-P4K-085). The
 selection `shipAndVehicleRoots` leaves the item trees as they are, and a run that lists no item
 loadout removes nothing. An item loadout with `issues` or unresolved ports is one `LOADOUT_ISSUES`
 report row of the item, and the run summary counts the item trees and their ports beside the ship
@@ -5242,14 +5775,15 @@ and the facts of their parts with a fixed number of queries, and judges on that 
 [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
 · **Issues:** #2822, #2820
 
-### REQ-P4K-104 — a ship type's container sizes derive from its cargo grids and the cargo items
+### REQ-P4K-104 — a ship type's container sizes derive from its freight grids and the cargo items
 
-The import derives the container sizes a ship type's cargo grids take and stores them ascending in
+The import derives the container sizes a ship type's freight grids take and stores them ascending in
 `ship_type.cargo_container_scu` (`V514`), a fact the P4K leads (REQ-P4K-031). It reads three parts
 of the reduced catalogue of p4kx 0.5.3 (p4kx#1223): the cargo grids of `configurations.facilities`
 (kind `cargoGrid`: `interiorDimensions`, `minPermittedItemSize` and `maxPermittedItemSize` in
-metres, `miningOnly`), the facilities each ship mounts in `placements.facilityInstances` (by owner
-GUID and component ordinal), and the occupancy a cargo item's attachment states in
+metres, `miningOnly`), the grids each ship mounts with their purpose
+(`projections.shipBaseFacts[].cargo.mounts`, joined to `placements.facilityInstances` by ship record,
+loadout record and port ordinals, and from there by owner GUID and component ordinal), and the occupancy a cargo item's attachment states in
 `definitions.items` (`inventoryOccupancyVolume` in SCU, hundredths or millionths of an SCU, and
 `inventoryOccupancyDimensions` in metres).
 
@@ -5263,12 +5797,28 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
   item size, with 1 mm of slack: a container lies in a grid in any orientation. A grid without a
   smallest permitted size has no lower limit. A grid marked mining-only takes no container, nor
   does any other facility.
-- **Ship.** A ship's sizes are those any of its mounted grids takes; a ship without such a grid has
-  none (an empty list).
+- **Ship.** A ship's sizes are those any of its mounted grids of purpose `freight` takes; a
+  workbench's or a mining grid counts for nothing. A ship without a freight grid has none (an empty
+  list). The sizes do not depend on the totals of REQ-P4K-031 being complete.
 - **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
-  catalogue lists one of the three datasets with a restricted selection or states no container,
-  and for a ship that mounts a facility the catalogue does not list, a mount without a readable
-  owner, or a grid whose mining flag, interior or limits it cannot read.
+  catalogue lists one of the three datasets with a restricted selection or states no container, for a
+  ship with an unresolved loadout and an incomplete freight total, for a grid of a missing purpose or
+  without a place, for a freight grid whose port leads to no placement, to several grids or to a
+  facility the catalogue does not list, and for a mount or a grid that lacks a field. None of these
+  is reported. An export without purposes therefore states none.
+- **Unreadable.** The stored sizes stay and the report names the ship (REQ-P4K-003): with
+  `cargo_container_scu` when the kind or owner of what a freight grid's port holds, its list of
+  configurations, or the kind, mining flag, interior or a limit of that grid has the wrong form, also
+  when the place of any facility of the ship in `placements.facilityInstances` has, since it may sit
+  at the grid's port, and with `cargo.mounts` when the place or purpose of one of the ship's grids
+  has. A placement whose ship number cannot be read names no ship: every ship keeps its sizes, and
+  the file gets one row with the dataset and `shipRecordIndex`. The occupancy of a
+  cargo item in the wrong form leaves open what a container is: it keeps the sizes of every ship.
+  The unit `base` states no amount and is no wrong form.
+- **Record number.** A ship is named by its GUID; its record number (`shipRecordIndex`) only joins it
+  to its grids. A number that cannot be read or that several ships state keeps the stored sizes of
+  these ships and is reported with its dataset; the ship list stays complete and is swept
+  (REQ-P4K-011).
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
   rest on (REQ-P4K-085); a shape several items state takes the most open of their origins.
 - **Read.** The ship catalogue projection carries the sizes (`ShipCatalogueFacts.cargoContainerScu`,
@@ -5281,12 +5831,17 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
 - [x] A grid takes the containers that fit it in any orientation and its interior; the sizes of a
   ship's grids join ascending and distinct, with their origin.
 - [x] A smallest permitted size leaves out smaller containers; a mining-only grid and another
-  facility take none; a ship without a grid stores an empty list.
+  facility take none; a ship without a freight grid stores an empty list.
+- [x] A complete freight total gives the sizes also while another part of the loadout is unresolved.
+- [x] A workbench's grid adds no size, also while the ship's totals are incomplete; a freight grid
+  without a placement or with two, an unreadable purpose and an export without purposes keep the
+  stored sizes.
 - [x] An occupancy of no whole number of SCU is no container; each size takes the shape most items
   of its volume state, and a tie the shorter box.
-- [x] An unknown mining flag, an unreadable limit, a mount of an unlisted facility or without an
-  owner, a partial dataset and a catalogue without containers state no sizes and keep the stored
-  ones.
+- [x] An absent mining flag, a limit the row lacks, a mount of an unlisted facility, a partial dataset
+  and a catalogue without containers state no sizes and keep the stored ones, unreported.
+- [x] A mining flag, a limit, an interior, a mount or an occupancy in the wrong form keeps the stored
+  sizes and is reported.
 - [x] An encrypted grid cell or container shape marks the sizes encrypted; a volume in hundredths
   of an SCU is converted.
 - [x] The hangar shows the range, a single size, and no chip without sizes.
@@ -5371,13 +5926,14 @@ are listed with the selection `all`), keyed by the pool's GUID, and stores them 
   foreign key and joins `blueprint.p4k_uuid`. The list index addresses a slot for a correction
   (REQ-P4K-091).
 - **Total weight.** `total_weight` mirrors the pool's weight row; a pool without one stores none.
+  While the kind is not complete, a pool without a weight row or a reward source keeps what it holds.
 - **Reward sources.** `blueprint_pool_reward_source` keeps each contract that draws from the pool,
   in the catalogue's order: its generator record's GUID and record path, its contract id, its
   chance and its title, a game text (REQ-P4K-033) delivered only on the member route.
 - **Origins.** The pool's class name and total weight are attested in `p4k_value_origins`; a slot
   and a reward source carry the strictest origin of their cells (REQ-P4K-085).
-- **Runs.** A matched pool's slots and reward sources are replaced when the catalogue states
-  them; the pool is stamped and swept like the other kinds (REQ-P4K-011), and opens no review case.
+- **Runs.** A matched pool's slots and reward sources are replaced by the catalogue's and kept when
+  they cannot be read (REQ-P4K-003); the pool is stamped and swept like the other kinds (REQ-P4K-011), and opens no review case.
 
 **Acceptance**
 
@@ -5431,8 +5987,9 @@ import alone.
   and a location prerequisite carry their `origin` in the JSONB entry, the strictest of the
   entry's cells; an entry the catalogue writes without cells, or one stored without an origin,
   reads as encrypted.
-- **Runs.** A matched contract's lists are replaced when the catalogue states them; contracts and
-  scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
+- **Runs.** A matched contract's values and lists are replaced by the catalogue's; one that cannot be
+  read, as `canBeShared` and `illegal` of 58 LIVE contracts, stays as stored (REQ-P4K-003). Contracts
+  and scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
   be corrected on the corrections page (REQ-P4K-108).
 - **Left out.** Contract templates, mission broker entries and cargo manifests are not read.
 
@@ -5569,7 +6126,7 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
 - **Values.** An absent size, type list, flag or tag text states none: no limit, an empty list. A
   type entry without a type is skipped.
 - **Unreadable.** A port container or a port whose ordinal, name, display name, size, type, flag or
-  tag cell the import cannot read, or two ports on one place, make the item's reading unknown: every run reports
+  tag cell the import cannot read, a display name id the text tables lack, or two ports on one place, make the item's reading unknown: every run reports
   it as an `UNKNOWN_VALUE` row of the item with the field `itemPorts` and the unreadable value, and
   an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty. A port keeps
   its index for a correction (REQ-P4K-092) while its place and name can be read; without one of them
@@ -5577,7 +6134,7 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
   (REQ-P4K-092).
 - **Origins.** A port's origin is the strictest of every cell read for it, its container's and the
   port list's included; a resolved display name joins its text's origin, as REQ-P4K-101 does
-  (REQ-P4K-085). A display name id without a text stores no name and keeps the port's origin.
+  (REQ-P4K-085).
 - **Writes.** An APPLY writes only while the catalogue lists every item's port containers
   (completeness key `itemPorts`, the dataset with selection `all`): it replaces the ports of a
   listed item whose ports or origins changed, removes those of a listed item without a container,
@@ -5635,7 +6192,8 @@ the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
   `p4k_value_origins` with the origin of their cells; a container carries the strictest origin of
   its cells, so a container whose slot or entity link is encrypted carries `ENCRYPTED`
   (REQ-P4K-085).
-- **Runs.** A matched type's containers are replaced when the catalogue states a list; the type is
+- **Runs.** A matched type's containers are replaced by the catalogue's list, emptied when it states
+  none and kept when it cannot be read (REQ-P4K-003); the type is
   stamped and swept like the other kinds (REQ-P4K-011), opens no review case and can be corrected
   on the corrections page (REQ-P4K-108).
 
@@ -5741,12 +6299,12 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Value | Table | Dataset | Completeness key |
 | --- | --- | --- | --- |
 | Cargo grid | `game_item_cargo_grid` (`V542`) | `configurations.facilities` | `cargoGrids` |
-| Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
+| Missile, torpedo and bomb | `game_item_missile` (`V543`) | `configurations.explosives`, `configurations.bombs` | `missiles` |
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
 | Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
 | Pilot control | `game_item_pilot_control` (`V547`) | `configurations.turretHealth` | `pilotControl` |
-| Draw without an amount | `game_item_unstated_draw` (`V609`) | `configurations.resourceComponents` | `unstatedDraw` |
+| Draw without an amount | `game_item_unstated_draw` (`V609`, `V622`) | `configurations.resourceComponents` | `unstatedDraw` |
 | Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
@@ -5757,10 +6315,11 @@ shows on its own. The import stores each kind in a table of its own, written by 
   holds only mined material (`miningOnly`). Its container sizes are judged by the rule of
   REQ-P4K-104 for this one grid: empty for a mining-only grid, `NULL` where the catalogue states no
   mining flag, no limits or no container shape.
-- **Missile and torpedo.** The damage of one explosion in damage points, one column per damage type,
-  and its radii in metres, from the `missile` configuration's `explosionParams`. The selection
-  `missileItems` lists every one. A damage payload other than `info` is unreadable. The reduced
-  catalogue of p4kx 0.5.6 holds no damage of the three bombs, so a bomb has no row.
+- **Missile, torpedo and bomb.** The damage of one explosion in damage points, one column per damage
+  type, and its radii in metres, from the `explosionParams` of the `missile` or the `bomb`
+  configuration. The selections `missileItems` and `bombItems` list every one. A damage payload other
+  than `info` is unreadable. The table is complete only while the catalogue lists both datasets: an
+  export older than p4kx 0.5.7 has no bombs, so its APPLY leaves the table as it is.
 - **Generated power and coolant.** The first generation flow of each, the one the blueprint stat
   reads (REQ-P4K-030), with the unit it is stated in: power segments, or standard, hundredth or
   millionth resource units per second. Amounts of different units are never converted. An unknown
@@ -5780,7 +6339,10 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Draw without an amount.** An item that draws power or coolant although the catalogue does not
   state how much it draws while online: its `Online` state consumes the resource in a unit or an
   amount the import does not read, or it has no `Online` state and another state consumes it, as an
-  EMP device does. Any other item has no row: it states its draw (REQ-P4K-111) or draws nothing.
+  EMP device does. An item that states each draw (REQ-P4K-111) or draws nothing has a row that says
+  neither, one without a resource component has none. A draw the import cannot read keeps the row as
+  every value here does. An item without a row gets one all the same, unattested: it may draw what
+  cannot be told, and its sum has to say so (REQ-LCALC-004).
 - **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
   slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
   pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
@@ -5799,14 +6361,27 @@ shows on its own. The import stores each kind in a table of its own, written by 
   which entries a weapon lists. A detail the rows of one entry disagree on is unknown, never the
   first of them: the `Looping` sequence of `TOAG_LaserRepeater_S3` fires one action without heat and
   one with 1200, and nothing in the record says which counts.
+- **Fire sequence.** An entry of a `sequence` mode states which steps of the sequence fire its shot:
+  the mode (`Individually`, `Automatically`, `Looping`), how many steps the whole sequence has, and of
+  each step its position from zero, its delay with the unit (`RPM` or `Seconds`) and its repetitions,
+  as the catalogue states them, a zero delay included. The timing is part of every accepted export.
+  Each step also states whether it fires a single shot, which it does when the combat base of its
+  action has the model `nominalBullet`; a burst is none, with or without a stated timing. The mark
+  stays with the step, so rows that share one entry share its steps and no burst is lost. An
+  entry holds steps only when every row it stands for is fired by a step of the sequence itself. A
+  delay the catalogue leaves out stays unstated. The nominal rate of the action stays the entry's
+  fire rate and never stands in for a delay. A mode or a unit the import does not know is unreadable.
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
   REQ-P4K-003) and keeps the item's stored row. This holds for every cell of a cargo grid the import
-  uses, the mining mark and the limits included. The stat sources report `<dataset>.<path>`, such as
+  uses, the mining mark, the interior and the limits included, and an occupancy in the wrong form is
+  reported on every grid as `cargoGrids.containers`. A grid whose row lacks a field keeps its stored
+  row too, unreported. The stat sources report `<dataset>.<path>`, such as
   `weaponActions.actionNodes.kind.value.heatPerShot`; one unreadable cell in a row keeps everything
   that source feeds: the stats (REQ-P4K-030), the facts of its group (REQ-P4K-111) and, for the
   actions, the ammunition and its choice and the charge, all fire modes of the weapon. A state list or
-  the name of a state a resource component cannot give keeps its signature and its output.
+  the name of a state a resource component cannot give keeps its signature, its output and its draws,
+  and so does an unreadable resource or amount for the draws.
 - **Writes.** An APPLY writes a table only while the catalogue lists its dataset completely, which an
   absent, unavailable or empty dataset does not (REQ-P4K-011). It stores changed values, removes the
   row of a listed item that states none, and a complete item kind also removes the rows of items it
@@ -5840,8 +6415,9 @@ other assignment fits, for example:
   mining-only grid takes no container, and one the catalogue does not state enough of has unknown
   sizes.
 - [x] A capacity the catalogue cannot read is reported, never zero, and keeps the stored row.
-- [x] A missile's damage per type and its radii are read; another damage payload and an unreadable
-  type are reported.
+- [x] A missile's and a bomb's damage per type and radii are read; another damage payload and an
+  unreadable type are reported.
+- [x] A catalogue without the bombs removes neither a missile nor a bomb.
 - [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
 - [x] The signature online and travelling is stored, a zero included; other states have none.
 - [x] A flight controller's speed and rotation limits are stored; a missing one is unstated.
@@ -5849,14 +6425,25 @@ other assignment fits, for example:
   and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
   charge for a charged one; a changed detail updates the entry.
+- [x] An entry of a sequence stores the delay, unit and repetitions of each of its steps, and two
+  steps with one shot are one entry with both steps; another mode stores none.
+- [x] A sequence of two bursts that differ in their timing, one of a burst beside a plain shot, and one
+  with a burst without a timing keep the mark of the burst, so the sequence has no DPS.
+- [x] A delay the catalogue cannot read, a step that names its action by no ordinal and an unknown
+  unit or mode keep the stored entries and are reported, in a preview too; a corrected delay is stored.
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
   ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
   one entry in which the differing value is unknown.
-- [x] A charge time, a heat or a grid's mining mark the catalogue cannot read keeps the stored entries
-  or row and is reported, in a preview too.
+- [x] A charge time, a heat or a grid's mining mark, interior or limit the catalogue cannot read keeps
+  the stored entries or row and is reported, in a preview too; a field a grid's row lacks keeps the
+  row unreported.
 - [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
 - [x] An item without an `Online` state that draws power in another one is marked, and so is one whose
-  online draw cannot be read; one that states its draw or draws nothing has no row.
+  online draw is in a unit the import does not read; one that states its draw or draws nothing has a
+  row that marks neither.
+- [x] A draw the catalogue cannot read keeps the stored row, unattested, and is reported; an item
+  without a row is marked for both resources when its states, the kind of a delta or a resource cannot
+  be read.
 - [x] A second APPLY of unchanged values writes none of the seven tables.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a
   partial dataset and a preview change nothing.
@@ -5874,7 +6461,7 @@ other assignment fits, for example:
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
 `GameItemSignature`, `GameItemFlightController`, `GameItemPilotControl`, `GameItemUnstatedDraw`,
-`ShipPowerPools`, `WeaponModeDetails`, V542–V545, V547, V609 · **Issues:** #4447, #4448, #4449, #4450, #4451
+`ShipPowerPools`, `WeaponModeDetails`, `P4kReducedWeaponSequences`, `WeaponSequence`, V542–V545, V547, V609, V622 · **Issues:** #4447, #4448, #4449, #4450, #4451
 
 ### REQ-P4K-123 — what the catalogue states about a factory part that is no item is stored for the loadouts
 
@@ -5893,18 +6480,23 @@ such part, keyed by its game GUID (ADR-0501).
 - **What it holds.** The type, subtype and size, and as JSON (`part_values`) what an item keeps in the
   tables of REQ-P4K-119 and beside the blueprint stats: the base values (REQ-P4K-030), the facts
   (REQ-P4K-111), the fire modes, the cargo grid, the missile, the output, the signature, the flight
-  limits and the unstated draw. A value the import cannot read is left out. The row carries the strictest
-  origin of all of it (REQ-P4K-085).
+  limits, the unstated draw and whether the pilot can fire it. A value the import cannot read stays
+  as it is stored (REQ-P4K-003), and the row is unattested then. The row carries the strictest origin
+  of all of it (REQ-P4K-085).
+- **Who fires a turret** is allowed for the pilot, not allowed or not stated, since the preset of the
+  weapon groups differs for each (REQ-LCALC-006). A statement the import cannot read is reported;
+  only a stated absence clears the stored one.
 - **Defined or not.** The export mounts some parts, such as displays and windows, without defining them.
   Their row says so (`defined`) and states nothing else, which differs from a part that states no
   value.
 - **An item counts first.** A row is read only for a port without an item. Once an import resolves the
-  part to an item, the row goes.
+  part to an item, the row goes, and the mass guard does not count it: the item holds its values.
 - **It stays internal.** No list, search, picker, exchange route or page shows such a part, and it fits no
   slot. A loadout names it by its slot alone.
 - **Writes.** An APPLY writes the table only while the catalogue lists every ship, ship and item loadout, item
-  and value dataset a row rests on completely and every loadout tells whose it is (REQ-P4K-003). The
-  rest follows REQ-P4K-119: only a changed row is written, a
+  and value dataset a row rests on completely, every loadout tells whose it is, and the loadouts that
+  count are whole. A loadout counts as open, too, while the `playability` of its ship or the type of its
+  item cannot be read (REQ-P4K-003). The rest follows REQ-P4K-119: only a changed row is written, a
   removal past the mass guard needs the admin's box, and rows that were kept are one `SWEEP_SKIPPED`
   report row with `factoryParts` as its record. A row an APPLY keeps without the catalogue confirming it
   loses its attestation (REQ-P4K-085, `V613`).
@@ -5927,7 +6519,14 @@ The items are in memory when the table is written, so the import reads nothing t
 - [x] A gun with barrel parts, swapped in, leaves the power and coolant sums complete, and a cargo
   module brings the capacity of its grid.
 - [x] The values of a part, each kind of them, are those the import stores for the same part as an item.
-- [x] A part that is or becomes an item, a mounted vehicle and a part of any other ship have no row.
+- [x] Whether the pilot can fire a part is stored as allowed, not allowed or not stated; an unreadable
+  statement keeps the stored one and is reported, and a row stored without the statement gets it from
+  the next APPLY.
+- [x] An unreadable type, size or value keeps the stored one, and the row is unattested until the
+  catalogue gives it again. A loadout with an unreadable port, or of a ship with an unknown
+  `playability`, keeps every row.
+- [x] A part that is or becomes an item, a mounted vehicle and a part of any other ship have no row; the
+  row of a part that becomes an item goes without the box of the mass guard.
 - [x] A changed part is rewritten; an unchanged APPLY and a preview write nothing.
 - [x] An incomplete dataset, a loadout without a readable owner, no mounted part at all and a removal past
   the mass guard keep the rows, and the report says so; a kept row the run does not confirm loses its

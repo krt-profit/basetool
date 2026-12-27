@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
@@ -154,7 +155,8 @@ class FleetPlanTest {
         RouteWorld.request(3, false).withShips(List.of(entry)),
         List.of(planned(flown)),
         new RandomRoutes().route(),
-        "before");
+        "before",
+        MemberHoldings.NONE);
   }
 
   private static RouteJobShip planned(RouteShipDrive drive) {
@@ -182,7 +184,7 @@ class FleetPlanTest {
   private static FleetShip ship(RouteShipValues values) {
     UUID hangarShip = UUID.randomUUID();
     return new FleetShip(
-        new RouteUnit(UNIT, "Alpha", SHIP_TYPE, hangarShip, null, true, false),
+        new RouteUnit(UNIT, "Alpha", SHIP_TYPE, hangarShip, null, false),
         "Hauler",
         null,
         hangarShip,

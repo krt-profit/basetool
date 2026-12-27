@@ -22,35 +22,34 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.FlightBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.ModelAndView;
 
 /**
  * The pages of the route tool: the planner, the list "Routen", the page of a unit or a shared route
- * and the stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). While the tool
- * is switched off each of them answers 404 with the reason (REQ-TRADE-168).
+ * and the stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). {@link
+ * TradeRoutePageGate} closes them while the tool is switched off (REQ-TRADE-168).
  */
 @Controller
 @UsesLayoutModel
@@ -65,6 +64,12 @@ public class TradeRoutePageController {
   /** The tab with the routes of the units the member reads. */
   static final String TAB_UNIT = "unit";
 
+  /** The tab with the member's ended flights. */
+  static final String TAB_FLIGHTS = "flights";
+
+  /** The tabs of the routes beside the first one. */
+  private static final Set<String> FURTHER_TABS = Set.of(TAB_SHARED, TAB_UNIT, TAB_FLIGHTS);
+
   /** The tab with the member's saved routes, shown first. */
   static final String TAB_SAVED = "saved";
 
@@ -76,19 +81,17 @@ public class TradeRoutePageController {
 
   private final StoredRouteBackendClient routes;
   private final UnitRouteBackendClient unitRoutes;
+  private final FlightBackendClient flights;
   private final TradeRouteFeatureState featureState;
 
   /**
-   * Refuses every page while the tool is switched off, and names the member's live-sync room.
+   * Names the member's live-sync room.
    *
    * @param principal the signed-in member
    * @return the room, or {@code null} without a member id
    */
   @ModelAttribute("routesLiveSyncTopic")
   public @Nullable String liveSyncTopic(@AuthenticationPrincipal @Nullable OidcUser principal) {
-    if (!featureState.isOn()) {
-      throw new TradeRoutesSwitchedOffException();
-    }
     String memberId = CurrentUser.userIdText(principal);
     return memberId == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId);
   }
@@ -97,22 +100,26 @@ public class TradeRoutePageController {
    * Renders the planner.
    *
    * @param saved the saved route to open, or {@code null} to go on with the tab's working state
+   * @param flown the ended flight whose stops to plan anew, or {@code null}
    * @param model the model
    * @return the {@code traderoute/planner} view
    */
   @NotNull
   @GetMapping
   public String planner(
-      @RequestParam(required = false) @Nullable UUID saved, @NotNull Model model) {
+      @RequestParam(required = false) @Nullable UUID saved,
+      @RequestParam(required = false) @Nullable UUID flown,
+      @NotNull Model model) {
     model.addAttribute("savedRoute", saved);
+    model.addAttribute("flownFlight", flown);
     return "traderoute/planner";
   }
 
   /**
-   * Renders the member's saved routes, the units' routes and the member's shared ones.
+   * Renders the member's saved routes, the units' routes, the shared ones and the ended flights.
    *
-   * @param tab {@code unit} for the units' routes, {@code shared} for the shared ones, anything
-   *     else for the saved ones
+   * @param tab {@code unit} for the units' routes, {@code shared} for the shared ones, {@code
+   *     flights} for the ended flights, anything else for the saved ones
    * @param fragment {@code results} renders only the tabs with their list
    * @param model the model
    * @return the {@code traderoute/routes} view or its {@code routeLists} fragment
@@ -123,8 +130,7 @@ public class TradeRoutePageController {
       @RequestParam(required = false) @Nullable String tab,
       @RequestParam(required = false) @Nullable String fragment,
       @NotNull Model model) {
-    model.addAttribute(
-        "activeTab", TAB_SHARED.equals(tab) || TAB_UNIT.equals(tab) ? tab : TAB_SAVED);
+    model.addAttribute("activeTab", tab != null && FURTHER_TABS.contains(tab) ? tab : TAB_SAVED);
     model.addAttribute("savedRoutes", routes.saved());
     List<UnitRouteSummary> listed = unitRoutes.list();
     List<UnitRouteTarget> targets = unitRoutes.targets();
@@ -132,6 +138,8 @@ public class TradeRoutePageController {
     model.addAttribute("unitRouteTargets", targets);
     model.addAttribute("unitRouteTopics", topicsOf(listed, targets));
     model.addAttribute("sharedRoutes", routes.shared());
+    model.addAttribute("endedFlights", flights.ended());
+    model.addAttribute("endedFlightLimit", featureState.flightHistoryLimit());
     model.addAttribute("savedRouteLimit", featureState.savedRouteLimit());
     return "results".equalsIgnoreCase(fragment)
         ? "traderoute/routes :: routeLists"
@@ -211,18 +219,5 @@ public class TradeRoutePageController {
   public String ratedPlace(@PathVariable @NotNull UUID placeId, @NotNull Model model) {
     model.addAttribute("placeId", placeId);
     return "traderoute/rating-place";
-  }
-
-  /**
-   * Answers a page while the tool is switched off.
-   *
-   * @return the 404 page with the reason
-   */
-  @NotNull
-  @ExceptionHandler(TradeRoutesSwitchedOffException.class)
-  public ModelAndView switchedOff() {
-    ModelAndView page = new ModelAndView("error/404", HttpStatus.NOT_FOUND);
-    page.addObject("lostReasonKey", "error.traderoute.disabled");
-    return page;
   }
 }

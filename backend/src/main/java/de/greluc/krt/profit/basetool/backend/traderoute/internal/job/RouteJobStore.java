@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -47,13 +47,15 @@ class RouteJobStore {
   static final Duration LEASE = Duration.ofSeconds(15);
 
   /** Longer than any computation waits, runs and is read; only a lost one lives so long. */
-  private static final Duration UNFINISHED = Duration.ofHours(2);
+  static final Duration UNFINISHED = Duration.ofHours(2);
 
   private static final String JOB = "job:";
   private static final String RUN = "run:";
   private static final String HOLDERS = "holders:";
   private static final String LEASED = "lease:";
   private static final String ENDED_BY = "end:";
+  private static final String DECIDED = "decided:";
+  private static final String WRITING = "writing:";
   private static final String FINGERPRINT = "fingerprint:";
   private static final String SEARCH = "search:";
   private static final String KEPT = "kept:";
@@ -61,6 +63,7 @@ class RouteJobStore {
   private final SharedStore store;
   private final JsonMapper json;
   private final Clock clock;
+  private final JobTally tally;
 
   /**
    * Stores a job.
@@ -137,10 +140,7 @@ class RouteJobStore {
    */
   @NotNull
   Optional<JobTicket> find(@NotNull UUID jobId, @NotNull JobOwner owner) {
-    return store
-        .read(JOB + jobId)
-        .flatMap(text -> CompactJson.read(json, text, JobTicket.class))
-        .filter(ticket -> ticket.owner().equals(owner));
+    return ticket(jobId).filter(ticket -> ticket.owner().equals(owner));
   }
 
   /**
@@ -160,13 +160,34 @@ class RouteJobStore {
           if (run.status().isEnded()) {
             return run;
           }
-          RouteRun aborted =
-              run.ended(RouteJobStatus.ABORTED, clock.instant(), null, run.currentUntil());
+          RouteRun aborted = run.aborted(clock.instant());
           if (takesEffect(runId, UUID.randomUUID())) {
             save(aborted);
+            tally.ended(() -> ticketsOf(runId), RouteJobOutcome.LEASE_EXPIRED);
           }
           return aborted;
         });
+  }
+
+  @NotNull
+  private Optional<JobTicket> ticket(@NotNull UUID jobId) {
+    return store.read(JOB + jobId).flatMap(text -> CompactJson.read(json, text, JobTicket.class));
+  }
+
+  /**
+   * Lists the jobs that get their end from a computation. One that left it meanwhile gets its end
+   * from its own.
+   *
+   * @param runId the computation
+   * @return the jobs
+   */
+  @NotNull
+  @Unmodifiable
+  List<JobTicket> ticketsOf(@NotNull UUID runId) {
+    return holders(runId).stream()
+        .flatMap(holder -> ticket(holder.jobId()).stream())
+        .filter(ticket -> currentRunOf(ticket).equals(runId))
+        .toList();
   }
 
   @NotNull
@@ -193,15 +214,65 @@ class RouteJobStore {
     store.remove(RUN + runId);
     store.remove(LEASED + runId);
     store.remove(HOLDERS + runId);
+    store.remove(WRITING + runId);
   }
 
   /**
-   * Forgets a job.
+   * Forgets a job, which then takes no place among those its member keeps.
    *
    * @param ticket the job
    */
   void forget(@NotNull JobTicket ticket) {
     store.remove(JOB + ticket.id());
+    store.take(KEPT + ticket.owner().memberId(), KeptJob.of(ticket).text());
+  }
+
+  /**
+   * Decides once which computation gives a job its end: the one it waits for or the one split off
+   * for it. The first call decides for every replica. It binds nobody longer than that computation
+   * is alive, since a dead one gives the end aborted.
+   *
+   * @param jobId the job
+   * @param runId the computation that wants to give the end
+   * @return the computation that gives it
+   */
+  @NotNull
+  UUID decide(@NotNull UUID jobId, @NotNull UUID runId) {
+    String key = DECIDED + jobId;
+    return store.claim(key, runId.toString(), UNFINISHED)
+        ? runId
+        : store.read(key).map(UUID::fromString).orElse(runId);
+  }
+
+  /**
+   * Finds the computation a job shows.
+   *
+   * @param ticket the job
+   * @return the one that gives its end once that is decided, else the one it was started with
+   */
+  @NotNull
+  UUID currentRunOf(@NotNull JobTicket ticket) {
+    return store.read(DECIDED + ticket.id()).map(UUID::fromString).orElse(ticket.runId());
+  }
+
+  /**
+   * Notes that a computation is about to write its result, so that no job leaves it any more, not
+   * even one that joins now.
+   *
+   * @param runId the computation
+   */
+  void beginWriting(@NotNull UUID runId) {
+    store.write(WRITING + runId, "", UNFINISHED);
+  }
+
+  /**
+   * Whether a computation writes its result or has written it.
+   *
+   * @param runId the computation
+   * @return {@code true} from the moment its result counts for every job that waits
+   */
+  boolean isWriting(@NotNull UUID runId) {
+    return store.read(WRITING + runId).isPresent();
   }
 
   /**
@@ -315,6 +386,17 @@ class RouteJobStore {
   }
 
   /**
+   * Finds the one search of a member and channel.
+   *
+   * @param owner the member and the channel
+   * @return the job that was the last to become it, expired or not
+   */
+  @NotNull
+  Optional<UUID> searchOf(@NotNull JobOwner owner) {
+    return store.read(searchKey(owner)).map(UUID::fromString);
+  }
+
+  /**
    * Makes a job the one search of its member and channel (REQ-TRADE-042).
    *
    * @param ticket the job
@@ -322,11 +404,15 @@ class RouteJobStore {
    */
   @NotNull
   Optional<UUID> replaceSearch(@NotNull JobTicket ticket) {
-    JobOwner owner = ticket.owner();
-    String channel = owner.channel().isExchange() ? owner.channel().clientId() : "";
     return store
-        .swap(SEARCH + owner.memberId() + ":" + channel, ticket.id().toString(), UNFINISHED)
+        .swap(searchKey(ticket.owner()), ticket.id().toString(), UNFINISHED)
         .map(UUID::fromString);
+  }
+
+  @NotNull
+  private static String searchKey(@NotNull JobOwner owner) {
+    String channel = owner.channel().isExchange() ? owner.channel().clientId() : "";
+    return SEARCH + owner.memberId() + ":" + channel;
   }
 
   /**
@@ -345,10 +431,7 @@ class RouteJobStore {
     List<JobTicket> forgotten = new ArrayList<>();
     for (KeptJob old : kept.subList(0, Math.max(0, kept.size() - most))) {
       store.take(key, old.text());
-      store
-          .read(JOB + old.jobId())
-          .flatMap(text -> CompactJson.read(json, text, JobTicket.class))
-          .ifPresent(forgotten::add);
+      ticket(old.jobId()).ifPresent(forgotten::add);
       store.remove(JOB + old.jobId());
     }
     return forgotten;

@@ -35,15 +35,16 @@ renders none, since no page of theirs is live (ADR-0424). `create` reads the met
 only list of allowed keys (ADR-0289 amendment, #2762):
 
 - `write` decorates `krtFetch.write` with the section's localized success/error/conflict
-  strings and the per-section `serialize` default (ADR-0071). A 409 shows the conflict confirm
-  and neither re-renders nor broadcasts. `propagateVersion: true` writes the response version to
+  strings and the per-section `serialize` default (ADR-0071). An `OPTIMISTIC_LOCK` shows the
+  conflict confirm, and a refused write neither re-renders nor broadcasts. `propagateVersion: true` writes the response version to
   the section container and every `[data-version]` in it. It replaces a hand-written
   `dataset.version =` or `syncVersion` write on a page that patches the DOM without a re-render; a
   section re-rendered after the write gets its version from the fragment. `refresh: [keys]` re-renders and
   broadcasts those sections once after a 2xx, before the caller's `onSuccess`.
 - `write` takes `onConflict(body, response)` for a page with its own answer to a 409 (a toast and a
-  re-pull instead of the reload confirm): it runs instead of `onError`, which never sees a 409,
-  and replaces the conflict confirm unless it returns `false`. `submitForm` is the same
+  re-pull instead of the reload confirm): it runs instead of `onError` and replaces the conflict
+  confirm unless it returns `false`. A `PESSIMISTIC_LOCK` is no conflict and reaches `onError` like
+  any other refusal (REQ-FE-003). `submitForm` is the same
   decoration over `krtFetch.submitForm`. `sections` and `pageUrl` are optional for a page that
   only writes, and `receiver.refresh(keys, run)` wraps a peer re-render for a page that restores
   state around the swap. A `conflict` object passed to a write wins, field by field, over the
@@ -162,8 +163,9 @@ redirect` flash pattern. Handler-specific form re-population and `409`/concurren
 stay in the handler (the helper carries only the generic toast).
 
 **Every backend call of a controller goes through `BackendApiClient`.** A call shape the typed verbs
-do not cover — a multipart upload, a binary download, a bodiless delete, a collected `Flux`, a
-per-request timeout — uses `BackendApiClient#execute(method, uri, request, decode)`, which builds the
+do not cover — a multipart upload, a binary download, a bodiless delete, a collected `Flux` — uses
+`BackendApiClient#execute(method, uri, request, decode)`, with a response budget as fifth argument
+when the operation may outlast the ordinary call budget, which builds the
 request on the same authenticated `webClient` and maps every failure exactly like `get`/`post`: an
 RFC 7807 refusal becomes a `BackendServiceException` (status and `code`), a connection failure a
 `504`, an unusable OAuth2 token the `ReauthenticationRequiredException` that
@@ -353,6 +355,17 @@ aggregate sends the fresh version and does not 409. When propagation cannot be m
 place, the handler reloads deliberately (the conflict-confirm path) rather than leaving a stale
 version. This is the client half of the `@Version` rules in `AGENTS.md`.
 
+**A held entry is no conflict (ADR-0012 Amendment 1).** A `409 PESSIMISTIC_LOCK` means that another
+write held the entry for too long. Nothing was saved, and the same press may work a moment later.
+`krtFetch` shows the message with the section prefix and asks nothing: the form, the dialog and the
+typed text stay, and the pressed control is usable again. A script that answers a 409 itself asks
+`isConflict` of `kernel/krt-conflict.js`, which is false for this code. Three requests keep the
+reload-confirm for it, because the relay saves them in several backend writes and earlier ones may
+be saved: the mission form (`mission-detail-tabs.js`), the system settings and the member form (both
+through `severalWrites`). The backend's message says that the entry is being changed elsewhere, not
+who changes it or that nothing was saved, since these three show it too. Only the fallback of
+`krtFetch` for a single write without a message adds that nothing was saved.
+
 **Backend obligation.** The contract above only holds if the mutation response carries the
 _post-write_ version. A service (or class-`@Transactional` controller) that maps the response DTO
 **inside the still-open transaction** must persist with `saveAndFlush`, not `save`: the `@Version`
@@ -386,6 +399,14 @@ stale save 409s instead of silently clobbering a concurrent edit; the fresh vers
 - [ ] A second consecutive action on the same row/aggregate after a successful write does not
   produce a 409.
 - [ ] All related `[data-version]` attributes in the DOM context hold the new version after success.
+- [x] A `409 PESSIMISTIC_LOCK` shows its message, asks no question and keeps the typed text; only the
+  three requests in several writes ask, and no script outside the listed ones compares the status
+  itself; the list also holds how often each may (`lock-held.test.mjs`).
+- [x] The profile's description, payout and blueprint-sharing saves, the material create and update,
+  the inventory note, the mission's actual time and the operation's paid-out switch relay a backend
+  refusal with its status, code and message (`ProfileControllerTest`,
+  `AdminMaterialsPageControllerTest`, `InventoryPageControllerTest`, `MissionPageControllerMvcTest`,
+  `OperationPageControllerMvcTest`).
 - [ ] A write whose response feeds an in-place version writeback returns the flushed
   (post-increment) version — `saveAndFlush` wherever the DTO is mapped inside the transaction.
 - [ ] The mission unit and crew edit forms echo the child `@Version`; a stale full-form unit/crew
@@ -663,7 +684,8 @@ conflicts through the shared reload-confirm. And
 **notification-rules** dropped its `location.reload()` after save / delete: it re-swaps its
 `admin/notification-rules :: rules` table fragment (`?fragment=rules`) instead (REQ-NOTIF-007).
 Neither page takes part in the live multi-user sync. Of the admin pages above, the P4K import page
-joins the `catalogue-admin` room and the sync reports page the `admin-dashboard` room; the room
+joins the `catalogue-admin` room, the sync reports page and the trade-route page (`/admin/trade-routes`)
+the `admin-dashboard` room; the room
 table of REQ-FE-015 lists every admin page that joins one.
 
 The **exchange registry** page (`/admin/exchange-clients`, REQ-XCH-003) follows the same shape: every
@@ -968,10 +990,15 @@ An incoming refresh must **never yank a section out from under an active edit**:
 focus sits inside the target section's container, or that container holds a form with unsaved edits
 (REQ-FE-024), the refresh is deferred behind a DS-styled "Aktualisierungen verfügbar" pill (no native
 dialog) that applies, on click, the held-back sections nothing holds any more. A click never discards
-an unsaved form; a section such a form holds back re-renders by itself once the form is saved or
+an unsaved form. A KRT confirm on the page holds nothing back, since it carries no edit. A section an
+unsaved form holds back re-renders by itself once the form is saved or
 reset, and focus inside that form, such as on its save or discard button, no longer holds it back.
+A re-render the page starts by itself drops the changes of that section known when it started, so no
+pill offers what is already on screen; a change that arrives while it runs stays, and so does every
+change when it fails.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
-`--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
+`--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
+button, also where the bar rests at the end of the page.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
 map never moves under the reader (REQ-MAP-014).
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
@@ -1009,6 +1036,8 @@ notification SSE registry carries the same two fixes (#1157 / #1156, see REQ-NOT
   PII-redacted fragment and the member-only finance section stays gated per viewer.
 - [ ] An incoming change while user B has a modal open (or is editing the affected section) does not
   destroy their in-progress edit; it is deferred behind the "updates available" pill.
+- [x] The page's own re-render of a section takes the held-back change and the pill away, and keeps a
+  change that arrived while it ran (`krt-live-sync.test.mjs`, `krt-page-sections.test.mjs`).
 - [ ] Applying a pushed change does not re-broadcast it (no echo loop), and the originating session
   does not refresh twice.
 - [ ] An authenticated user cannot open the presence socket for a mission the backend forbids
@@ -1306,6 +1335,14 @@ progress**, and writes once the press has ended:
   and the scroll restore happen as for any swap, and the returned promise resolves `true`;
 - a press outside the container holds nothing.
 
+**Text an input method composes inside the container holds the write in the same way**, from
+`compositionstart` until the macrotask after `compositionend` or after the field lost the focus, and no
+longer than the field is on the page: replacing the field would break the composition off.
+
+`krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
+under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
+after it, so a page can carry the focus and the caret over.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
@@ -1315,9 +1352,14 @@ progress**, and writes once the press has ended:
   another control does not.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
+- [x] A swap that arrives while an input method composes inside the container writes after the text is
+  confirmed; a composition elsewhere holds nothing.
+- [x] A composition whose field lost the focus or was removed holds nothing, also without a
+  `compositionend`.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
-`FragmentSwapPressE2eTest` · **Code:** `krt-fetch.js` (`swap`), `krt-press.js` (`pressSettled`) ·
+`FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
+**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`) ·
 **ADR:** ADR-0405
 
 ### REQ-FE-039 — A fragment swap keeps the scroll position it finds at its write
@@ -1385,11 +1427,12 @@ per-page sockets are forbidden for new surfaces (a second bespoke sync stack is 
 this requirement exists to prevent, #1102). A `subscribe` frame may carry `fallbackFirst: true`:
 for a class authorized by two reads, the relay then runs the fallback read first, for the subscribe
 and every re-authorization of that room, because the page performs that read itself; the verdict
-is the same either way. Covered topics and their section whitelists:
+is the same either way. Several listeners of one page may subscribe to the same room: they share its
+one subscription, each hears every signal, and the room is left with the last of them. Covered topics and their section whitelists:
 
 |          Topic           |                                                           Sections                                                            | Presence dots |                                        Subscribe authorization                                        |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------|
-| `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation, routes (the mission's trade routes, REQ-TRADE-185) | yes           | `GET /api/v1/missions/{id}`                                                                           |
+| `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation, routes (the mission's trade routes), flight (its mission flights, REQ-TRADE-185) | yes           | `GET /api/v1/missions/{id}`                                                                           |
 | `operation:{id}`         | overview, missions, payout, finance                                                                                           | no            | `GET /api/v1/operations/{id}`                                                                         |
 | `order:{id}`             | header, actions, dialogs, kpi, materials, aggregated, items, item-stock, handovers, item-handovers, item-handover-lines, blueprint-owners, assignees, participations, money | no            | `GET /api/v1/orders/{id}` (a requesting-owner is admitted; their re-fetches stay redacted)            |
 | `orders` (global queue)  | queue, demand (the cross-order material demand, REQ-ORDERS-034)                                                               | no            | capabilities `canViewOrderWorkspace` (requesters are refused)                                         |
@@ -1404,7 +1447,7 @@ is the same either way. Covered topics and their section whitelists:
 | `members` (global)       | roster                                                                                                                        | no            | `ROLE_ADMIN` (local check — the `/members` class-level page gate)                                     |
 | `member:{userId}`        | roles (the role tab of `/members/{id}/edit`, REQ-SEC-088)                                                                     | no            | `ROLE_ADMIN` (local check, no probe; the member is admitted only as an admin)                         |
 | `exchange-clients` (global) | registry, undoRuns (the admin bulk undo runs, REQ-XCH-034)                                                                    | no            | `ROLE_ADMIN` (local check — the `/admin/exchange-clients` class-level page gate)                      |
-| `admin-dashboard` (global) | deletion-requests, discord-registrations, terms, sync-status (the admin dashboard widgets, REQ-UI-034, ADR-0328; the sync reports page follows sync-status, the Discord registration queue discord-registrations, REQ-SEC-090) | no            | `ROLE_ADMIN` (local check; the backend publishes it after the commit)                                 |
+| `admin-dashboard` (global) | deletion-requests, discord-registrations, terms, sync-status (the admin dashboard widgets, REQ-UI-034, ADR-0328; the sync reports page and the data jobs of `/admin/trade-routes` follow sync-status, the Discord registration queue discord-registrations, REQ-SEC-090) | no            | `ROLE_ADMIN` (local check; the backend publishes it after the commit)                                 |
 | `org-structure` (global) | units, forms | no | authenticated (the admin sections stay protected per fragment) |
 | `hangar:{userId}`        | ships                                                                                                                         | no            | the member whose id it is, or `ROLE_ADMIN` for the admin member hangar (local check against the socket's subject and authorities, fails closed) |
 | `hangar-unit:{orgUnitId}` | ships (the unit tab with a pinned unit, ADR-0260)                                                                            | no            | `GET /api/v1/hangar/units/{id}/overview-access` (the unit-overview scope, REQ-HANGAR-003)             |
@@ -1418,6 +1461,7 @@ is the same either way. Covered topics and their section whitelists:
 | `traderoutes-unit:{orgUnitId}` | list (an org unit's route list, REQ-TRADE-184) | no | `GET /api/v1/trade-routes/unit?orgUnitId={id}` |
 | `traderoutes-units` (global) | list (the unit route lists of a member who reads every unit, REQ-TRADE-184) | no | `GET /api/v1/trade-routes/unit/reach` answering `everyUnit: true` |
 | `traderoutes-data` (global) | data (a new version of the prices, the geometry or the rating aggregates, REQ-TRADE-186) | no | `ROLE_KRT_MEMBER` or `ROLE_ADMIN` (local check; only the backend publishes it, while the route tool is on) |
+| `traderoutes-admin` (global) | switch (the switch of the route tool on `/admin/trade-routes`, REQ-TRADE-167) | no | `ROLE_ADMIN` (local check; only the backend publishes it, after the commit of a flip, whatever the switch) |
 | `supply-needs` (global) | needs, mine, stats (`/supply/needs`, `/supply/donations/mine` and `/supply/stats`, REQ-SUP-018) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
 | `supply-donations:{orgUnitId}` | donations (`/supply/donations/incoming` of one receiving unit, REQ-SUP-018) | no | `GET /api/v1/supply/donations?orgUnitId={orgUnitId}&size=1` (the unit's donation list, which only its managers and the governing leadership read) |
 | `purchasing-deals` (global) | deals (`/purchasing/deals`, the deal page, `/purchasing/partners` and `/purchasing/delegates`, REQ-PUR-027) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
@@ -1444,10 +1488,9 @@ mission whose earmarked Lager rows it removed (MissionEarmarkLossRefresh, REQ-PA
 mission's stock list drops them. No browser made either change, so no page sends it; the room's
 subscribe authorization stays the frontend's.
 
-> [!note] Specified, not implemented
-> The loadouts of hangar ships add the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
-> `loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`
-> (REQ-LOADOUT-048).
+The loadouts of hangar ships have the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
+`loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`. The backend
+writes into them (REQ-LOADOUT-048).
 
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on
@@ -1500,7 +1543,8 @@ likewise broadcasts `item-stock` on success.
 Writes a page does not broadcast itself publish from the frontend's server after they succeeded
 (`LiveSyncLocalBus.publishStockChanged`): book-in, the handovers of a job order, a purchase delivery,
 a recorded or received donation, and storing a refinery order. A write without a page, such as the
-erasure or merge of an account, publishes from the backend after its commit (`LagerLiveSync`,
+erasure or merge of an account, or a first org unit joined or last one left that moves the member's
+shared stock, publishes from the backend after its commit (`LagerLiveSync`,
 `RefineryQueueLiveSync`).
 
 The four **Phase-3 rooms** (#1235) close ADR-0094's tracked coverage gap; all four are global rooms
@@ -1712,7 +1756,7 @@ subscribe-deny `reason`, and for the same reason: drift here fails silently.
 **Pill, coalescing and resync follow REQ-FE-010 unchanged**, with one sizing addition (5000
 accounts / ≥200 concurrent, ADR-0094): detail-topic receivers keep the 400 ms jittered coalesce
 window; **every global-room receiver (`orders`, `bank`, `orgunit-bank`, `materialboard`, `inventory`,
-`missions`, `refinery`, `members`, `org-structure`, `exchange-clients`, `admin-dashboard`) uses 1500 ms** so a change seen by
+`missions`, `refinery`, `members`, `org-structure`, `exchange-clients`, `admin-dashboard`, `traderoutes-admin`) uses 1500 ms** so a change seen by
 up to ~200 viewers spreads its fragment re-fetch herd instead of spiking. Peer-driven re-fetches
 always preserve the **peer's own** query state (filters, paging, view toggles — the page-URL getter
 is late-bound per viewer); only the acting client's own refresh may deliberately reset paging.
@@ -1808,12 +1852,14 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [x] The end of an HTTP session (logout or expiry) closes every socket opened under it with `4401`
   and leaves the sockets of other sessions open.
 - [ ] A presence frame sent while its `subscribe` is still being authorized shows no dot.
+- [x] Two listeners of one room on a page both hear its changes, resyncs and denials; one that leaves
+  silences only itself, and the last one that leaves frees the room.
 - [x] A reconnect never overwrites an edited, unsaved form in a live-synced section, even with the
   focus elsewhere; the held-back section refreshes once the form is saved or reset, and sections
   without edits refresh on the resync as before.
 
 **Enforced by:** `krt-live-sync.test.mjs` (a section an unsaved form holds back, the pill that leaves
-it, the refresh when the mark is cleared) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
+it, the refresh when the mark is cleared, several listeners of one room) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
 whitelists, publish-without-subscription, per-session rate limit, topic cap, close cleanup, plus the
 F2/#1243 abuse bounds: per-user socket cap accept/refuse/decrement/per-user, per-topic publish
 throttle across publishers, idle-bucket reaping, the keepalive sweep and the socket-lifetime timer,
@@ -2351,9 +2397,9 @@ the JSON proxies every `krtFetch` call goes through — must not invoke them, be
 serialised by Jackson and can never read a model attribute.
 
 The scope selector is the marker annotation `UsesLayoutModel`, applied alongside `@Controller` on
-every view controller; the nine layout advices (six in `kernel.layout`, `NavigationAdvice`,
-`SupplyNavigationAdvice`, `PurchasingNavigationAdvice`) declare `@ControllerAdvice(annotations =
-UsesLayoutModel.class)`. The layout model is therefore **opt-in**: a controller added without the
+every view controller; the ten layout advices (six in `kernel.layout`, `NavigationAdvice`,
+`SupplyNavigationAdvice`, `PurchasingNavigationAdvice`, `TradeRouteNavigationAdvice`) declare
+`@ControllerAdvice(annotations = UsesLayoutModel.class)`. The layout model is therefore **opt-in**: a controller added without the
 marker costs nothing, which is the correct default for this spec's JSON surface. See ADR-0165 for
 why the two obvious selectors — the `@Controller` stereotype, and a base package — both fail.
 
@@ -2558,6 +2604,12 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   drafted form keeps its draft while it carries the mark (REQ-FE-041). An untracked dialog form
   that keeps drafts carries the draft mark `data-krt-draft-edited` instead, which only the drafts
   read; a clear removes either mark.
+- **A page can watch work of its own.** `watchUnsavedWork(holds)` keeps the guard armed while `holds()`
+  says that something would be lost, such as a write under way; neither a submit nor
+  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go once: when the
+  page stays, as after a link that starts a download, the guard asks again. It keeps the forms' drafts.
+  The reload after an org-unit switch says that input is lost, so it clears the marks first, which drops
+  the drafts.
 
 **Acceptance**
 
@@ -2569,7 +2621,7 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
 - [x] A successful save or a reset clears the form's mark; a failed or unreachable save keeps it.
 
 **Enforced by:** `UnsavedChangesGuardE2eTest` · `unsaved-changes.test.mjs` (marking, reset,
-submit) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
+submit, watched work) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
 `unsaved-changes.js`, `krt-unsaved-marks.js`, `krt-fetch.js`, `kernel/fragments/unsaved-modal.html`,
 `admin-terms.js`, `identity/admin/terms.html` · **Related:** REQ-FE-005, REQ-FE-010, REQ-FE-015,
 REQ-FE-021
@@ -2925,6 +2977,13 @@ what it needs; the parameters start with `page` so that they cannot collide with
 - **The order is content, toast, tail**, as the pages had it: `toast.js` still loads after the page's
   content and before its tail scripts, and a page whose toast stood at the very end keeps its
   scripts in the content.
+- **The header names no domain's fragment.** Below its navigation it draws the registered `HeaderSlot`
+  beans (`kernel.layout`) in their order. A slot names a fragment of its own domain, which brings
+  its stylesheet and scripts, and decides from the page's model whether the page shows it. Each
+  slot renders apart from the page: one that fails is left out whole, and a page that shows none gets
+  no byte. The template engine logs a fragment that fails at every page; a fragment without markup
+  and a slot that cannot tell whether it shows are each logged once until the application restarts.
+  The import map covers the slots' modules (REQ-FE-035).
 - **Controllers are unaffected.** A page fragment a controller returns (`view :: fragment`) never
   includes the root `th:replace`, and no route, gate, model attribute or message changes.
 - **The rendered chrome is pinned per page** (`PageChromeSnapshotTest`, golden file
@@ -2942,9 +3001,13 @@ what it needs; the parameters start with `page` so that they cannot collide with
   attribute, and a layout that swaps header and sidebar, moves the content after the toast or
   ignores the bare shell each make the snapshot comparison fail.
 - [x] A page that copies the chrome again, or has a head without the layout call, is reported.
+- [x] A header slot that throws, or whose fragment is missing or fails half-way, leaves the page
+  and the other slots as they are and one line in the log.
+- [x] A kernel template that names a domain's fragment is reported.
 
-**Enforced by:** `PageChromeSnapshotTest`, `ChromeNeutraliserTest`, `PageLayoutCompositionTest` ·
-**Code:** `templates/kernel/fragments/layout.html` · **Related:** REQ-UI-026, REQ-FE-023, REQ-UI-023
+**Enforced by:** `PageChromeSnapshotTest`, `ChromeNeutraliserTest`, `PageLayoutCompositionTest`,
+`HeaderSlotsTest`, `KernelDomainReachTest` ·
+**Code:** `templates/kernel/fragments/layout.html`, `HeaderSlot`, `HeaderSlots` · **Related:** REQ-UI-026, REQ-FE-023, REQ-UI-023
 
 > **Amended (2026-10-12):** the head now also renders the page's import map (REQ-FE-035), so the
 > head's fixed part changed once in the golden file.
@@ -3155,7 +3218,7 @@ A backend failure is mapped once, by `BackendErrorMapper` (REQ-FE-029), and answ
   joined session gate's refusal to the gate's hand-off. Only code where a gate's refusal must not
   propagate keeps the reauthentication-only `SectionFallback.rethrowIfReauthenticationRequired`: a
   servlet filter, a gate's own status read, the error handler and the layout chrome
-  (`LayoutContextLoader`, `OrgUnitContextAdvice`, `SupplyFeatureState`), which also renders on the
+  (`LayoutContextLoader`, `OrgUnitContextAdvice`, `RememberedAnswer`), which also renders on the
   pages a gate leaves open.
 - **A page reader is the place a page's section fallbacks live.** Where a page has section
   fallbacks, defaults or parallel loads, a per-domain page reader above the typed client reads it as
@@ -3269,9 +3332,12 @@ member knowing that, rather than reading "save failed" and reloading the page aw
   static file the frontend serves itself, so the probe neither creates nor refreshes a session
   (ADR-0088) and opens no new public path. The first regular answer — of the probe or of any
   `krtFetch` request — switches the banner to "saving works again" and hides it after 8 s. The
-  member can close the banner; the next failure shows it again.
+  member can close the banner; the next failure shows it again. The end of the mode raises
+  `krt:reachable` on the document, so a page can then tell what it had to keep to itself.
 - **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
   can hit a request the server already processed. The member saves again once the banner says so.
+  A page whose repeated write would do harm says so in the page itself, not as a toast, for as long
+  as that holds (the P4K import, REQ-P4K-122).
 - **The page knows early.** The frontend closes every `/ws/sync` socket with `1012 Service Restart`
   before the web server's graceful shutdown (`LiveSyncRestartNotice`, a `SmartLifecycle` in the
   default phase) and refuses a new socket with the same code until it stops; `krt-live-sync.js`
@@ -3285,7 +3351,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
 - [x] The banner shows the localized text on the topmost layer, error toasts stay silent while it
   is on, and a dialog that closes hands it back to the body.
 - [x] The probe asks the favicon without a cookie, keeps waiting on a maintenance answer or a
-  failure, and the first regular answer switches the banner to "back" and hides it after 8 s.
+  failure, and the first regular answer switches the banner to "back", raises `krt:reachable` and
+  hides the banner after 8 s.
 - [x] `krtFetch` hands each answer of a write and a read to the check and enters the mode on a
   transport failure; no write is resent.
 - [x] The frontend closes every live-sync socket with `1012` ahead of the graceful shutdown and

@@ -23,17 +23,29 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { KnownRoutes } from '/js/traderoute/known-routes.js';
+import { missionList } from '/js/traderoute/mission-list.js';
+import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl } from '/js/traderoute/route-address.js';
+import { listedContent } from '/js/traderoute/route-content.js';
+import { storeRoute } from '/js/traderoute/route-storing.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
+/** @import { ListedContent, SentContent, StorableRoute } from '/js/traderoute/route-content.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 
 /**
  * A computed route with the units it is computed for.
  *
- * @typedef {{ source: ComputedRoute, fleet: string[], title: string }} SearchedRoute
+ * @typedef {StorableRoute & { fleet: string[], title: string }} SearchedRoute
+ */
+
+/**
+ * A stored route the dialog offers.
+ *
+ * @typedef {ListedContent & { id?: string, name?: string }} OfferedRoute
  */
 
 /** The id of the dialog, which its parts begin with. */
@@ -67,26 +79,35 @@ function chosenKind() {
     return chosen?.value === 'unit' || chosen?.value === 'code' ? chosen.value : 'saved';
 }
 
-/** Offers the routes of the chosen kind, or the field for a code. */
-async function showKind() {
+/** The routes the dialog offers. */
+let offered = /** @type {OfferedRoute[]} */ ([]);
+
+/**
+ * Offers the routes of the chosen kind, or the field for a code.
+ *
+ * @param {() => boolean} isWanted whether the dialog still shows the opening that asks
+ */
+async function showKind(isWanted) {
     const kind = chosenKind();
     const list = /** @type {HTMLSelectElement} */ (dialogPart('route'));
     dialogPart('code-group').hidden = kind !== 'code';
     dialogPart('route-group').hidden = kind === 'code';
     if (kind === 'code') return;
     list.replaceChildren();
+    offered = [];
     dialogPart('none').hidden = true;
-    /** @type {{ id?: string, name?: string, title?: string }[]} */
+    /** @type {OfferedRoute[]} */
     let routes;
     try {
         routes = await krtFetch.getJson(ROUTE_LISTS[kind], { key: 'mission-route-list' });
     } catch (error) {
-        if (/** @type {Error} */ (error).name !== 'AbortError') {
+        if (isWanted() && /** @type {Error} */ (error).name !== 'AbortError') {
             showFrontendErrorToast(routeText('mission.add.failed'));
         }
         return;
     }
-    if (chosenKind() !== kind) return;
+    if (!isWanted() || chosenKind() !== kind) return;
+    offered = routes;
     krtHtml.set(
         list,
         krtHtml`${routes.map(({ id, name, title }) => krtHtml`<option value="${id}" data-name="${name}">${name} · ${title}</option>`)}`,
@@ -114,7 +135,7 @@ function takeName() {
  * @returns {Record<string, unknown>} the part of the request that names it
  */
 function sourceOf(searched) {
-    if (searched) return { source: searched.source, fleet: searched.fleet };
+    if (searched) return { source: searched.route, fleet: searched.fleet };
     const kind = chosenKind();
     return kind === 'code'
         ? { shareCode: /** @type {HTMLInputElement} */ (dialogPart('code')).value.trim() }
@@ -127,47 +148,60 @@ export function closeAddDialog() {
 }
 
 /**
- * Asks for a source, a name and a note and adds the route.
+ * Finds what the chosen source holds.
+ *
+ * @param {SearchedRoute | null} searched the computed route, null for a stored one
+ * @returns {SentContent | null} the content, null for a code, whose route the page never read
+ */
+function contentOfSource(searched) {
+    if (searched) return searched.content;
+    if (chosenKind() === 'code') return null;
+    const { value } = /** @type {HTMLSelectElement} */ (dialogPart('route'));
+    const line = offered.find(({ id }) => id === value);
+    return line ? listedContent(line) : null;
+}
+
+/**
+ * Asks for a source, a name and a note and adds the route, on the order of the mission's routes that
+ * the member was shown.
  *
  * @param {string} missionId the mission
- * @param {MissionRoutes} routes the mission's routes, for the version of their order
+ * @param {MissionRoutes} routes the mission's routes as they show
  * @param {SearchedRoute | null} searched the computed route to add, null to choose a stored one
  * @param {(stored: MissionRoutes) => void} onDone hears of the mission's routes with the new one
  */
-export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
+export function openAddDialog(missionId, routes, searched, onDone) {
     const form = /** @type {HTMLFormElement} */ (dialogPart('form'));
     const name = /** @type {HTMLInputElement} */ (dialogPart('name'));
     const note = /** @type {HTMLTextAreaElement} */ (dialogPart('note'));
     const longest = name.maxLength;
+    const list = missionList(missionId, routes);
+    const known = new KnownRoutes(list, routes.routes);
+    const alone = oneAtATime();
     dialogPart('source').hidden = searched !== null;
     form.reset();
     suggestion = (searched?.title ?? '').slice(0, longest);
     name.value = suggestion;
-    if (!searched) void showKind();
     dialogPart('source').onchange = (event) => {
         const { id } = /** @type {HTMLElement} */ (event.target);
         if (id === `${ADD_DIALOG}-route`) takeName();
-        else void showKind();
+        else void showKind(dialog.isShown);
     };
     form.onsubmit = (event) => {
         event.preventDefault();
-        void krtFetch.write({
-            method: 'POST',
-            url: missionRoutesUrl(missionId),
-            payload: {
-                routesVersion,
-                ...sourceOf(searched),
-                name: name.value.trim(),
-                note: note.value.trim() || null,
-            },
-            successMessage: routeText('mission.added'),
-            errorMessage: routeText('mission.failed'),
-            submitter: event.submitter,
-            onSuccess: (stored) => {
-                closeAddDialog();
-                onDone(stored);
-            },
+        void alone(() => {
+            const label = { name: name.value.trim(), note: note.value.trim() || null };
+            return storeRoute(dialog, known, {
+                url: missionRoutesUrl(missionId),
+                payload: { routesVersion: list.version?.(), ...sourceOf(searched), ...label },
+                sent: { ...label, content: contentOfSource(searched) },
+                texts: { done: 'mission.added', failed: 'mission.failed' },
+                submitter: /** @type {HTMLButtonElement | null} */ (event.submitter),
+                onStored: onDone,
+                onFound: () => onDone(list.today()),
+            });
         });
     };
-    krtModal.open(`${ADD_DIALOG}-modal`, { focus: name });
+    const dialog = openOwnDialog(`${ADD_DIALOG}-modal`, { focus: name });
+    if (!searched) void showKind(dialog.isShown);
 }

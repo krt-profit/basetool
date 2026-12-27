@@ -27,8 +27,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the open Lager pages and starmaps that Lager entries changed owner or left with an account,
- * which no page writes (REQ-FE-015, REQ-MAP-014).
+ * Tells the open Lager pages and starmaps that Lager entries changed owner or org unit or left with
+ * an account, which no page writes (REQ-FE-015, REQ-MAP-014).
  */
 @Component
 @RequiredArgsConstructor

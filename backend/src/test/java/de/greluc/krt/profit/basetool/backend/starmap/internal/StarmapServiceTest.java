@@ -52,7 +52,7 @@ class StarmapServiceTest {
   private static final StarmapProperties PROPERTIES =
       new StarmapProperties(
           new StarmapProperties.Grouping(100_000),
-          new StarmapProperties.Measure(10, 60),
+          new StarmapProperties.Measure(4, 60),
           new StarmapProperties.Shops(30),
           new StarmapProperties.Filter(120));
 
@@ -213,6 +213,12 @@ class StarmapServiceTest {
     assertThat(service.read().systems())
         .extracting(StarmapSystemDto::name)
         .containsExactly("Pyro", "Stanton");
+  }
+
+  @Test
+  @DisplayName("the page learns how many points a measurement may have")
+  void theStarmapCarriesTheLimitOfMeasuring() {
+    assertThat(service(List.of()).read().maxMeasuringPoints()).isEqualTo(4);
   }
 
   private static String nameOf(MapObjectFixture object) {

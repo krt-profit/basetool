@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.LegTimes;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
@@ -56,8 +57,10 @@ public record TravelLegTimes(@NotNull TravelGeometry geometry, @NotNull TravelCo
     };
   }
 
+  /** Describes a leg; the cargo aboard is already where the flight goes on. */
   @NotNull
   TravelLeg leg(@NotNull UUID from, @NotNull UUID to) {
-    return geometry.leg(new TravelPlace.Terminal(from), new TravelPlace.Terminal(to), conditions);
+    UUID start = from.equals(Underway.ABOARD) ? to : from;
+    return geometry.leg(new TravelPlace.Terminal(start), new TravelPlace.Terminal(to), conditions);
   }
 }

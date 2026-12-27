@@ -19,7 +19,11 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
+import { beginAsk } from '/js/traderoute/latest-ratings.js';
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
 
@@ -37,20 +41,20 @@ export const jobsUrl = (kind) => `${JOBS}/${kind}`;
 /** After how many milliseconds without a signal the page asks by itself. */
 export const ASK_AFTER = 2_000;
 
+/** The longest pause between two questions while the route tool is switched off, in milliseconds. */
+export const LONGEST_PAUSE = 30_000;
+
 /** How many reads in a row may fail before the job counts as lost. */
 const PATIENCE = 5;
 
 /** The refusal of a job that cannot be read any more. */
 export const JOB_EXPIRED = 'TRADE_ROUTE_JOB_EXPIRED';
 
-/** The HTTP status of a job that cannot be read any more. */
-const GONE = 404;
-
 /** The statuses of a job that still changes. */
 const OPEN = ['QUEUED', 'RUNNING'];
 
 /**
- * Why a job did not start.
+ * Why the backend did not start a job or store a route.
  *
  * @typedef {object} JobRefusal
  * @property {number} status the HTTP status, 0 without an answer
@@ -60,15 +64,36 @@ const OPEN = ['QUEUED', 'RUNNING'];
  */
 
 /**
+ * Reads why the backend refused a request.
+ *
+ * @param {number} status the HTTP status
+ * @param {{ code?: string, detail?: string, message?: string } | null} body the problem
+ * @param {Pick<Response, 'headers'>} response the answer
+ * @returns {JobRefusal} the refusal
+ */
+export function refusalOf(status, body, response) {
+    const wait = Number(response.headers.get('Retry-After'));
+    return {
+        status,
+        code: body?.code ?? null,
+        message: body?.detail ?? body?.message ?? null,
+        retryAfter: wait > 0 ? wait : null,
+    };
+}
+
+/**
  * What the follower works with.
  *
  * @typedef {object} JobPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {RouteFetch} fetch the requests
  * @property {(run: () => void, delay: number) => number} later runs something after a delay
  * @property {(handle: number) => void} cancel takes that back
  * @property {(job: RouteJob) => void} onJob hears of every state of the job
  * @property {(refusal: JobRefusal) => void} onRefused hears why a job did not start
- * @property {(jobId: string) => void} onLost hears that the job cannot be read any more
+ * @property {(jobId: string, gone: boolean) => void} onLost hears that the job cannot be read any more, and
+ *     whether the server has it no more
+ * @property {(isOff: boolean) => void} onSwitched hears that the route tool was switched off while the
+ *     job is followed, and that a later read no longer says so
  */
 
 /**
@@ -93,8 +118,27 @@ export async function isHeld(fetch, jobId) {
         await fetch.getJson(`${JOBS}/${jobId}`);
         return true;
     } catch (error) {
-        return /** @type {{ status?: number }} */ (error).status !== GONE;
+        return lossOf(error) !== 'gone';
     }
+}
+
+/**
+ * The number of the request that began each job of this page. A job computes on the data of its start,
+ * so a later state holds no newer rating (REQ-TRADE-131). It may leave one out that too few members stand
+ * for by then, which the page takes from the next read of the ratings.
+ *
+ * @type {Map<string, number>}
+ */
+const begunAt = new Map();
+
+/**
+ * Finds when the page asked for a job.
+ *
+ * @param {RouteJob} job the job
+ * @returns {number} the number of the request, 0 for a job from before the page was opened
+ */
+export function askedFor({ id }) {
+    return begunAt.get(id ?? '') ?? 0;
 }
 
 /** How many followers the page made, which tells their reads apart. */
@@ -115,6 +159,13 @@ export class RouteJobs {
         /** The planned question. */
         this.planned = /** @type {number | null} */ (null);
         this.failures = 0;
+        /** How many reads in a row found the route tool switched off. */
+        this.offReads = 0;
+    }
+
+    /** @returns {boolean} whether the route tool was switched off when the followed job was last read */
+    get isOff() {
+        return this.offReads > 0;
     }
 
     /**
@@ -142,21 +193,17 @@ export class RouteJobs {
         this.leave();
         const { turn } = this;
         /** @type {JobRefusal} */
-        const refusal = { status: 0, code: null, message: null, retryAfter: null };
+        let refusal = { status: 0, code: null, message: null, retryAfter: null };
+        const asked = beginAsk();
         const answer = await this.ports.fetch.write({
             method: 'POST',
             url,
             payload,
             toast: false,
             submitter: false,
+            stores: false,
             onError: (status, body, response) => {
-                const wait = Number(response.headers.get('Retry-After'));
-                Object.assign(refusal, {
-                    status,
-                    code: body?.code ?? null,
-                    message: body?.detail ?? body?.message ?? null,
-                    retryAfter: wait > 0 ? wait : null,
-                });
+                refusal = refusalOf(status, body, response);
                 return true;
             },
             onNetworkError: () => true,
@@ -167,7 +214,9 @@ export class RouteJobs {
             this.ports.onRefused(refusal);
             return false;
         }
-        this.take(jobOf(answer.body));
+        const job = jobOf(answer.body);
+        begunAt.set(/** @type {string} */ (job.id), asked);
+        this.take(job);
         return true;
     }
 
@@ -187,6 +236,7 @@ export class RouteJobs {
         this.turn += 1;
         this.followed = null;
         this.failures = 0;
+        this.offReads = 0;
         this.unplan();
     }
 
@@ -200,6 +250,10 @@ export class RouteJobs {
             errorMessage: routeText('status.stop.failed'),
             toast: false,
             submitter: false,
+            reread: async () => {
+                const job = await this.ports.fetch.getJson(`${JOBS}/${followed}`);
+                return isEnded(job) ? job : null;
+            },
         });
         if (turn === this.turn && answer.ok) this.take(answer.body);
     }
@@ -220,8 +274,8 @@ export class RouteJobs {
             });
             if (turn === this.turn) this.take(job);
         } catch (error) {
-            const { name, status } = /** @type {Error & { status: number }} */ (error);
-            if (turn === this.turn && name !== 'AbortError') this.failed(followed, status);
+            const { name } = /** @type {Error} */ (error);
+            if (turn === this.turn && name !== 'AbortError') this.failed(followed, error);
         }
     }
 
@@ -232,30 +286,53 @@ export class RouteJobs {
      */
     take(job) {
         this.failures = 0;
+        this.endOff();
         this.followed = isEnded(job) ? null : /** @type {string} */ (job.id);
         this.plan();
         this.ports.onJob(job);
     }
 
     /**
-     * Takes a read that failed: the job is gone, or the page asks again.
+     * Takes a read that failed: the job is gone, or the page asks again. A switched-off route tool says
+     * nothing about the job, so the page asks until the tool answers.
      *
      * @param {string} jobId the job
-     * @param {number} status the HTTP status
+     * @param {unknown} error the failure
      */
-    failed(jobId, status) {
+    failed(jobId, error) {
+        const loss = lossOf(error);
+        if (loss === 'off') {
+            this.failures = 0;
+            this.offReads += 1;
+            this.plan();
+            if (this.offReads === 1) this.ports.onSwitched(true);
+            return;
+        }
+        this.endOff();
         this.failures += 1;
-        if (status === GONE || this.failures > PATIENCE) {
+        const gone = loss === 'gone';
+        if (gone || this.failures > PATIENCE) {
             this.leave();
-            this.ports.onLost(jobId);
+            this.ports.onLost(jobId, gone);
         } else this.plan();
     }
 
-    /** Plans the next question of the page itself, in case no signal comes. */
+    /** Says that the last read no longer found the route tool switched off, if one did. */
+    endOff() {
+        if (!this.isOff) return;
+        this.offReads = 0;
+        this.ports.onSwitched(false);
+    }
+
+    /**
+     * Plans the next question of the page itself, in case no signal comes. The pauses grow while the
+     * route tool is switched off.
+     */
     plan() {
         this.unplan();
         if (this.followed !== null) {
-            this.planned = this.ports.later(() => this.ask(), ASK_AFTER);
+            const pause = Math.min(ASK_AFTER * 2 ** this.offReads, LONGEST_PAUSE);
+            this.planned = this.ports.later(() => this.ask(), pause);
         }
     }
 

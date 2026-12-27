@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.security;
 
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,6 +33,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class FrontendAuthHelperService {
+
+  private static final Set<String> KRT_MEMBER_OR_ADMIN =
+      Set.of(Roles.authority(Roles.KRT_MEMBER), Roles.authority(Roles.ADMIN));
 
   /**
    * {@code true} if the current request carries an authenticated, non-anonymous principal.
@@ -70,13 +75,24 @@ public class FrontendAuthHelperService {
    * @return whether the current principal is a registered member or above
    */
   public boolean isMemberOrAbove() {
-    Authentication auth = currentAuthentication();
-    if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
-      return false;
-    }
-    return auth.getAuthorities().stream()
-        .map(Object::toString)
-        .anyMatch(Roles.MEMBER_AUTHORITIES::contains);
+    return holdsAny(Roles.MEMBER_AUTHORITIES);
+  }
+
+  /**
+   * {@code true} if the backend's gate {@code hasAnyRole('KRT_MEMBER','ADMIN')} admits the caller,
+   * which is narrower than {@link #isMemberOrAbove()}.
+   *
+   * @return whether the current principal holds one of the two roles
+   */
+  public boolean isKrtMemberOrAdmin() {
+    return holdsAny(KRT_MEMBER_OR_ADMIN);
+  }
+
+  private boolean holdsAny(@NotNull Set<String> authorities) {
+    return isAuthenticated()
+        && currentAuthentication().getAuthorities().stream()
+            .map(Object::toString)
+            .anyMatch(authorities::contains);
   }
 
   private Authentication currentAuthentication() {

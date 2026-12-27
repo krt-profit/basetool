@@ -29,21 +29,38 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.support.AnotherModule;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.expression.spel.SpelNode;
+import org.springframework.expression.spel.ast.OpAnd;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.ReflectionUtils;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /** What the route tool answers while it is switched off (REQ-TRADE-167, REQ-TRADE-168). */
@@ -56,6 +73,30 @@ class TradeRouteGateTest {
   private static final String JOBS = "/api/v1/trade-routes/admin/jobs";
   private static final String MEMBER = "ROLE_KRT_MEMBER";
   private static final String ADMIN = "ROLE_ADMIN";
+  private static final Set<String> GATES =
+      Set.of(conjunctsOf("hasAnyRole('KRT_MEMBER','ADMIN')").getFirst(), "hasRole('ADMIN')");
+
+  private static final String ID = "\"5c1e7a2b-3d4f-4a6b-8c9d-0e1f2a3b4c5d\"";
+  private static final String BASE = "{\"jobId\":" + ID + ",\"routeIndex\":0}";
+  private static final String EDIT = "\"edit\":{\"base\":" + BASE + "}";
+  private static final String PLACE = "{\"scale\":\"DANGER\",\"placeId\":" + ID + "}";
+
+  /** Valid bodies by the end of the address of the endpoint that takes them. */
+  private static final Map<String, String> VALID_BODIES =
+      Map.ofEntries(
+          Map.entry("/jobs/search", "{\"ships\":[{\"shipTypeId\":" + ID + "}]}"),
+          Map.entry("/jobs/replan", "{" + EDIT + "}"),
+          Map.entry("/jobs/optimise", "{" + EDIT + "}"),
+          Map.entry("/jobs/candidates", "{" + EDIT + ",\"position\":0}"),
+          Map.entry("/jobs/alternatives", "{" + EDIT + ",\"stop\":0}"),
+          Map.entry("/ratings", "{\"object\":" + PLACE + ",\"value\":1}"),
+          Map.entry("/ratings/reset", PLACE),
+          Map.entry("/saved", "{\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry("/label", "{\"name\":\"Tour\",\"labelVersion\":0}"),
+          Map.entry("/content", "{\"source\":" + BASE + ",\"contentVersion\":0}"),
+          Map.entry("/shared", "{\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry(
+              "/stop-overheads", "{\"version\":0,\"stopOverheads\":{},\"convoySurcharges\":{}}"));
 
   @Autowired private WebApplicationContext context;
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -87,12 +128,46 @@ class TradeRouteGateTest {
   }
 
   @Test
+  void noEndpointOfTheToolIsOpenByItsPlaceInTheCode() {
+    assertThat(openRouteToolPaths(mappings())).isEmpty();
+    assertThat(
+            openRouteToolPaths(
+                Stream.of(
+                    planted("/api/v1/materials", "other"),
+                    planted("/api/v1/trade-routes/saved", "other"),
+                    planted("/api/v1/exchange/trade-routes/{id}", "other"),
+                    planted("/api/v1/stop-ratings", "other"),
+                    planted("/api/v1/missions/{id}/routes/{routeId}", "other"),
+                    planted("/api/v1/missions/{id}/plan", "answersWithARoute"),
+                    planted("/api/v1/missions/{id}/plan", "takesARoute"))))
+        .containsExactly(
+            "/api/v1/trade-routes/saved",
+            "/api/v1/exchange/trade-routes/{id}",
+            "/api/v1/stop-ratings",
+            "/api/v1/missions/{id}/routes/{routeId}",
+            "/api/v1/missions/{id}/plan",
+            "/api/v1/missions/{id}/plan");
+  }
+
+  @Test
+  void onlyTheStateAndTheAdminSideAreMarkedToAnswer() {
+    assertThat(
+            mappings()
+                .<Class<?>>map(Mapping::controller)
+                .filter(controller -> controller.isAnnotationPresent(AnswersWhileSwitchedOff.class))
+                .distinct())
+        .containsExactlyInAnyOrder(
+            TradeRouteStateController.class, TradeRouteAdminController.class);
+  }
+
+  @Test
   void theStateAndTheAdminSideAnswerWhileTheToolIsOff() throws Exception {
     mockMvc
         .perform(get(STATE).with(as(MEMBER)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.enabled").value(false))
-        .andExpect(jsonPath("$.savedRouteLimit").value(50));
+        .andExpect(jsonPath("$.savedRouteLimit").value(50))
+        .andExpect(jsonPath("$.flightHistoryLimit").value(100));
     mockMvc
         .perform(get(SETTINGS).with(as(ADMIN)))
         .andExpect(status().isOk())
@@ -105,10 +180,13 @@ class TradeRouteGateTest {
 
   @Test
   void anAdminSwitchesTheToolOnAndAStaleVersionIsAConflict() throws Exception {
-    save(0, ADMIN).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+    long version = StoredSwitch.version(mockMvc);
+    save(version, ADMIN)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(version + 1));
 
     mockMvc.perform(get(STATE).with(as(MEMBER))).andExpect(jsonPath("$.enabled").value(true));
-    save(0, ADMIN).andExpect(status().isConflict());
+    save(version, ADMIN).andExpect(status().isConflict());
   }
 
   @Test
@@ -118,6 +196,65 @@ class TradeRouteGateTest {
     mockMvc.perform(get(JOBS).with(as(MEMBER))).andExpect(status().isForbidden());
     mockMvc.perform(get(STATE).with(as("ROLE_BANK_EMPLOYEE"))).andExpect(status().isForbidden());
     mockMvc.perform(get(STATE)).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void everyEndpointOfTheToolAsksForAMemberOrAnAdmin() {
+    List<Mapping> tool = mappings().filter(Mapping::isOfTheTool).toList();
+
+    assertThat(tool)
+        .extracting(Mapping::path)
+        .contains(STATE, SETTINGS, "/api/v1/trade-routes/jobs/search");
+    assertThat(tool)
+        .allSatisfy(mapping ->
+            assertThat(isGuarded(gateOf(mapping.handler()))).as(mapping.toString()).isTrue());
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = ';',
+      value = {
+        "true; hasAnyRole('KRT_MEMBER','ADMIN')",
+        "true; hasRole('ADMIN')",
+        "true; hasAnyRole('KRT_MEMBER', 'ADMIN') and (@a.x() or @b.y())",
+        "true; @a.x() and hasAnyRole('KRT_MEMBER','ADMIN')",
+        "false; hasAnyRole('KRT_MEMBER','ADMIN') and @a.x() or @b.y()",
+        "false; hasAnyRole('KRT_MEMBER','ADMIN','BANK_EMPLOYEE')",
+        "false; isAuthenticated()",
+        "false; ''"
+      })
+  void aGateHoldsOnlyWhenNothingPassesBesideTheMemberRole(boolean guarded, String gate) {
+    assertThat(isGuarded(gate)).isEqualTo(guarded);
+  }
+
+  @Test
+  void anAccountWithBankRolesOnlyIsRefusedEveryReadAndWrite() throws Exception {
+    save(StoredSwitch.version(mockMvc), ADMIN).andExpect(status().isOk());
+    List<Endpoint> endpoints = gatedEndpoints();
+    assertThat(endpoints)
+        .extracting(Endpoint::method)
+        .contains(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE);
+
+    Map<Endpoint, Integer> passed = new LinkedHashMap<>();
+    for (Endpoint endpoint : endpoints) {
+      int status =
+          mockMvc
+              .perform(
+                  request(endpoint.method(), endpoint.path())
+                      .with(as("ROLE_BANK_EMPLOYEE", "ROLE_BANK_MANAGEMENT"))
+                      .with(csrf())
+                      .param("contentVersion", "0")
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(validBody(endpoint)))
+              .andReturn()
+              .getResponse()
+              .getStatus();
+      if (status != HttpStatus.FORBIDDEN.value()) {
+        passed.put(endpoint, status);
+      }
+    }
+
+    assertThat(passed).isEmpty();
   }
 
   @Test
@@ -143,6 +280,68 @@ class TradeRouteGateTest {
             .content("{\"enabled\":true,\"version\":%d}".formatted(version)));
   }
 
+  /** A body that passes the validation, which answers 400 before the access rule is asked. */
+  private static String validBody(Endpoint endpoint) {
+    return VALID_BODIES.entrySet().stream()
+        .filter(body -> endpoint.path().endsWith(body.getKey()))
+        .findFirst()
+        .map(Map.Entry::getValue)
+        .orElse("{}");
+  }
+
+  private Stream<Mapping> mappings() {
+    return requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
+        .flatMap(mapping ->
+            mapping.getKey().getPatternValues().stream()
+                .map(path -> new Mapping(path, mapping.getValue())));
+  }
+
+  private static Mapping planted(String path, String handler) {
+    return new Mapping(
+        path,
+        new HandlerMethod(
+            new AnotherModule(),
+            Objects.requireNonNull(
+                ReflectionUtils.findMethod(AnotherModule.class, handler, (Class<?>[]) null))));
+  }
+
+  /** Whether an access rule lets nobody pass without the member or the admin role. */
+  private static boolean isGuarded(String gate) {
+    return !gate.isEmpty() && conjunctsOf(gate).stream().anyMatch(GATES::contains);
+  }
+
+  private static List<String> conjunctsOf(String gate) {
+    return conjunctsOf(new SpelExpressionParser().parseRaw(gate).getAST()).toList();
+  }
+
+  private static Stream<String> conjunctsOf(SpelNode node) {
+    return node instanceof OpAnd
+        ? IntStream.range(0, node.getChildCount())
+            .mapToObj(node::getChild)
+            .flatMap(TradeRouteGateTest::conjunctsOf)
+        : Stream.of(node.toStringAST());
+  }
+
+  /** The access rule of a handler: its own, else that of its controller. */
+  private static String gateOf(HandlerMethod handler) {
+    return Stream.of(handler.getMethod(), handler.getBeanType())
+        .map(element -> AnnotatedElementUtils.findMergedAnnotation(element, PreAuthorize.class))
+        .filter(Objects::nonNull)
+        .findFirst()
+        .map(PreAuthorize::value)
+        .orElse("");
+  }
+
+  /** The paths of the route tool that neither the gate nor the open mark covers. */
+  private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
+    return mappings
+        .filter(Mapping::isOfTheTool)
+        .filter(mapping -> !TradeRouteGate.isGated(mapping.controller()))
+        .filter(mapping -> !mapping.controller().isAnnotationPresent(AnswersWhileSwitchedOff.class))
+        .map(Mapping::path)
+        .toList();
+  }
+
   private List<Endpoint> gatedEndpoints() {
     return requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
         .filter(mapping -> TradeRouteGate.isGated(mapping.getValue().getBeanType()))
@@ -157,10 +356,10 @@ class TradeRouteGateTest {
         .toList();
   }
 
-  private static RequestPostProcessor as(String role) {
+  private static RequestPostProcessor as(String... roles) {
     return jwt()
         .jwt(token -> token.subject(UUID.randomUUID().toString()))
-        .authorities(new SimpleGrantedAuthority(role));
+        .authorities(AuthorityUtils.createAuthorityList(roles));
   }
 
   /**
@@ -170,4 +369,21 @@ class TradeRouteGateTest {
    * @param path a path that matches it
    */
   private record Endpoint(HttpMethod method, String path) {}
+
+  /**
+   * One mapped path.
+   *
+   * @param path the path pattern
+   * @param handler the method that serves it
+   */
+  private record Mapping(String path, HandlerMethod handler) {
+
+    private Class<?> controller() {
+      return handler.getBeanType();
+    }
+
+    private boolean isOfTheTool() {
+      return RouteToolEndpoints.contains(path, controller(), handler.getMethod());
+    }
+  }
 }

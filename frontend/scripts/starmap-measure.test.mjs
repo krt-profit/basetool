@@ -65,7 +65,7 @@ const refusal = (status, extra = {}) => ({
 });
 
 /** A measurement over the objects a to l of one loaded system, and what it did. */
-function chainOf({ ask = answered, state = 'ready' } = {}) {
+function chainOf({ ask = answered, state = 'ready', most = 10 } = {}) {
     const objects = new Map(
         [...'abcdefghijkl'].map((id) => [id, { id, name: `Place ${id}`, systemId: 'stanton' }]),
     );
@@ -83,6 +83,7 @@ function chainOf({ ask = answered, state = 'ready' } = {}) {
         },
         stateOf: () => world.state,
         find: (id) => objects.get(id),
+        most: () => most,
         store: (points) => did.stored.push(points),
         later: (run, seconds) => {
             const wait = { run, seconds, stopped: false };
@@ -134,6 +135,25 @@ async function measured(ids, options) {
     assert.equal(measurement.add('k'), 'full', 'an eleventh point is refused by the page');
     assert.equal(measurement.view().points.length, 10);
     assert.equal(measurement.view().points.at(-1).letter, 'J');
+}
+
+{
+    const { measurement, did } = await measured('abc', { most: 3 });
+    assert.equal(measurement.add('d'), 'full', 'the server sets how many points there may be');
+    assert.equal(measurement.view().points.length, 3);
+    assert.equal(did.asked.length, 2, 'the refused point is not asked for');
+}
+
+{
+    const { measurement, did } = chainOf({ most: 3, state: 'loading' });
+    const stored = [...'abcde'].map((id) => ({ id, name: id, systemId: 'stanton' }));
+    measurement.start(stored);
+    assert.equal(measurement.shorten(), true, 'a stored chain is cut down to the limit');
+    assert.equal(did.stored.at(-1).length, 3, 'and remembered as it is by now');
+    assert.equal(measurement.shorten(), false, 'one that fits stays');
+    measurement.compare();
+    await settle();
+    assert.deepEqual(did.asked, ['abc'], 'the points beyond the limit are never sent');
 }
 
 {
@@ -450,6 +470,20 @@ for (const view of ['top', 'schema', 'globe']) {
 }
 
 {
+    const page = await open({
+        measure: flown,
+        overview: () => ({ ...OVERVIEW, maxMeasuringPoints: 2 }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    for (const mapId of ['twin-a', 'lorville', 'twin-b']) {
+        await page.click('starmap-list', { mapId });
+    }
+    assert.match(page.voice(), /measure\.full2/, 'the page names the limit the server sends');
+    assert.equal((panelOf(page).match(/data-measure-point=/g) || []).length, 2);
+}
+
+{
     const ownBody = () =>
         Promise.resolve({ ok: false, status: 400, body: { detail: 'not to its own body' } });
     const page = await open({ measure: ownBody });
@@ -663,16 +697,31 @@ for (const view of ['top', 'schema', 'globe']) {
     ]);
 }
 
-/** A tab that already measures from two places. */
-const measuringTab = () =>
+/** A tab that already measures over some places. */
+const measuringTab = (ids = ['twin-a', 'twin-b']) =>
     new Map([
         [
             'starmap_measurement',
-            JSON.stringify(
-                ['twin-a', 'twin-b'].map((id) => ({ id, name: id, systemId: 'stanton' })),
-            ),
+            JSON.stringify(ids.map((id) => ({ id, name: id, systemId: 'stanton' }))),
         ],
     ]);
+
+{
+    const page = await open({
+        measure: flown,
+        tab: measuringTab(['twin-a', 'lorville', 'twin-b']),
+        overview: () => ({ ...OVERVIEW, maxMeasuringPoints: 2 }),
+    });
+    assert.deepEqual(page.measured, [['twin-a', 'lorville']]);
+    assert.match(panelOf(page), /measure\.cut2/, 'the page says why points are gone');
+    assert.match(page.voice(), /measure\.cut2/);
+    assert.doesNotMatch(panelOf(page), /data-measure-do="retry"/, 'no useless second try');
+}
+
+{
+    const page = await open({ measure: flown, tab: measuringTab() });
+    assert.doesNotMatch(panelOf(page), /measure\.cut/, 'a chain that fits stays whole');
+}
 
 {
     const page = await open({ measure: flown, tab: measuringTab(), address: '?object=lorville' });
@@ -875,6 +924,10 @@ async function measuring({ view = 'top', stored = {}, ...options } = {}) {
         value: 'type:gladius',
     });
     assert.deepEqual(page.conditions.at(-1), { ship: { shipTypeId: 'gladius' } });
+    assert.ok(
+        page.asked.some((url) => url.endsWith('/measurements/drives?shipTypeId=gladius')),
+        'the ship type stands in the query string, which no log line carries',
+    );
     assert.match(panelOf(page), /measure\.total[^<]*1:30 min/);
     assert.match(panelOf(page), /measure\.flightOnly/);
     assert.match(panelOf(page), /measure\.drive\.used/);

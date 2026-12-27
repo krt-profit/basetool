@@ -29,6 +29,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +53,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class UnitRouteProxyController {
 
   private final UnitRouteBackendClient routes;
+
+  /**
+   * Lists the unit routes of the active context, or those of one unit.
+   *
+   * @param orgUnitId the unit, {@code null} for the active context
+   * @return the routes, or the backend's failure
+   */
+  @GetMapping
+  @NotNull
+  public ResponseEntity<Object> list(@RequestParam(required = false) @Nullable UUID orgUnitId) {
+    return relay(
+        log,
+        "Listing the unit routes",
+        () ->
+            ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(orgUnitId == null ? routes.list() : routes.list(orgUnitId)));
+  }
 
   /**
    * Lists the units the member may add a route to.

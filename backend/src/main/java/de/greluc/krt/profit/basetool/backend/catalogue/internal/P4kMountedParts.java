@@ -51,6 +51,12 @@ final class P4kMountedParts {
   private final Set<UUID> vehicles = new HashSet<>();
   private final Set<UUID> guids = new HashSet<>();
 
+  /** The ships and items of which the catalogue does not tell whether their loadouts count. */
+  private final Set<UUID> undecidedOwners = new HashSet<>();
+
+  /** Whether every loadout that counts, or may count, was read as a whole so far. */
+  private boolean allTold = true;
+
   /**
    * Starts the collection.
    *
@@ -67,15 +73,22 @@ final class P4kMountedParts {
         continue;
       }
       vehicles.add(guid);
-      if (P4kClosedSet.parse(P4kShipPlayability.class, ship.playability())
+      if (P4kClosedSet.parse(P4kShipPlayability.class, ship.playability().value())
           == P4kShipPlayability.PLAYER) {
         owners.add(guid);
+      } else if (!P4kSeeding.isTold(P4kShipPlayability.class, ship.playability())) {
+        undecidedOwners.add(guid);
       }
     }
     for (P4kItemDto item : listed) {
       UUID guid = item.parsedGuid();
-      if (guid != null && fitsShipSlot(item) && items.id(item.guid()) != null) {
+      if (guid == null || items.id(item.guid()) == null) {
+        continue;
+      }
+      if (fitsShipSlot(item)) {
         owners.add(guid);
+      } else if (item.type().keepsStored()) {
+        undecidedOwners.add(guid);
       }
     }
   }
@@ -87,13 +100,19 @@ final class P4kMountedParts {
 
   /**
    * Takes the loadout of a ship or an item; one that is neither a player ship's nor that of an item
-   * a member can put on a slot is ignored.
+   * a member can put on a slot is ignored, and one that is not whole tells no part.
    *
    * @param loadout the loadout
    */
   void accept(@NotNull P4kLoadoutDto loadout) {
     UUID owner = P4kGuids.parse(loadout.entityGuid());
-    if (owner != null && owners.contains(owner)) {
+    if (owner == null) {
+      return;
+    }
+    boolean counts = owners.contains(owner);
+    if (undecidedOwners.contains(owner) || (counts && !loadout.isWhole())) {
+      allTold = false;
+    } else if (counts) {
       collect(loadout.ports());
     }
   }
@@ -103,12 +122,21 @@ final class P4kMountedParts {
       return;
     }
     for (P4kLoadoutPortDto port : ports) {
-      UUID guid = P4kGuids.parse(port.itemGuid());
-      if (guid != null && !vehicles.contains(guid) && items.id(port.itemGuid()) == null) {
+      UUID guid = P4kGuids.parse(port.itemGuid().value());
+      if (guid != null && !vehicles.contains(guid) && items.id(port.itemGuid().value()) == null) {
         guids.add(guid);
       }
       collect(port.ports());
     }
+  }
+
+  /**
+   * Whether the loadouts told every part they mount.
+   *
+   * @return {@code false} when a part may be missing from {@link #guids}
+   */
+  boolean isAllTold() {
+    return allTold;
   }
 
   /**

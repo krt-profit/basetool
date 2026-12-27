@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -60,6 +61,58 @@ interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT r FROM MissionRoute r WHERE r.id = :id AND r.missionId = :missionId")
   Optional<MissionRoute> lock(@Param("id") UUID id, @Param("missionId") UUID missionId);
+
+  /**
+   * Finds a route and locks it until the transaction ends.
+   *
+   * @param id the route
+   * @return the route, or nothing when it is gone
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT r FROM MissionRoute r WHERE r.id = :id")
+  Optional<MissionRoute> lock(@Param("id") UUID id);
+
+  /**
+   * Reads the fleets of all routes, without their plans.
+   *
+   * @return one entry for each route
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.StoredFleet(
+        r.id, r.fleet)
+      FROM MissionRoute r
+      """)
+  List<StoredFleet> findFleets();
+
+  /**
+   * Replaces the fleet of a route the caller has locked and moves none of its counters.
+   *
+   * @param id the route
+   * @param fleet the members
+   * @return one, or none when the route is gone
+   */
+  @Modifying
+  @Query("UPDATE MissionRoute r SET r.fleet = :fleet WHERE r.id = :id")
+  int replaceFleet(@Param("id") UUID id, @Param("fleet") List<FleetMember> fleet);
+
+  /**
+   * Tells which mission a route belongs to.
+   *
+   * @param id the route
+   * @return the mission, or nothing without such a route
+   */
+  @Query("SELECT r.missionId FROM MissionRoute r WHERE r.id = :id")
+  Optional<UUID> findMissionId(@Param("id") UUID id);
+
+  /**
+   * Reads what a route is called.
+   *
+   * @param id the route
+   * @return its name, or nothing without such a route
+   */
+  @Query("SELECT r.name FROM MissionRoute r WHERE r.id = :id")
+  Optional<String> findName(@Param("id") UUID id);
 
   /**
    * Lists a mission's routes and locks them until the transaction ends, one after the other by

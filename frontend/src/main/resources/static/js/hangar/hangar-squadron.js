@@ -21,30 +21,60 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 
 /**
- * Opens or closes the owner rows of one ship type in the org-unit overview.
+ * The ship types whose owner rows are open, so that a new list shows them again.
+ *
+ * @type {Set<string>}
+ */
+const openTypes = new Set();
+
+/**
+ * Opens or closes the owner rows of one ship type in the org-unit overview. Opened rows ask for the
+ * lines that lead to their loadouts.
  *
  * @param {HTMLElement} toggle the type row's chevron button
+ * @param {boolean} open whether the rows show
  */
-function toggleSquadronOwners(toggle) {
+function setSquadronOwners(toggle, open) {
     const groupId = toggle.getAttribute('aria-controls');
     const group = groupId ? document.getElementById(groupId) : null;
     if (!group) {
         return;
     }
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     group.hidden = !open;
-    const row = toggle.closest('tr');
-    if (row) {
-        row.classList.toggle('is-open', open);
+    toggle.closest('tr')?.classList.toggle('is-open', open);
+    const shipType = group.dataset.shipType || '';
+    if (!open) {
+        openTypes.delete(shipType);
+        return;
+    }
+    openTypes.add(shipType);
+    if (group.dataset.loadoutsUrl) {
+        document.dispatchEvent(new CustomEvent('krt:loadout-lines', { detail: { group } }));
     }
 }
+
+/** Opens the owner rows again that were open before the list was rendered anew. */
+function reopenSquadronOwners() {
+    document.querySelectorAll('#squadron-results .hangar-tree__toggle').forEach((toggle) => {
+        const group = document.getElementById(toggle.getAttribute('aria-controls') || '');
+        if (toggle instanceof HTMLElement && openTypes.has(group?.dataset.shipType || '')) {
+            setSquadronOwners(toggle, true);
+        }
+    });
+}
+
+document.addEventListener('krt:swapped', (event) => {
+    if (event.detail?.container?.id === 'squadron-results') {
+        reopenSquadronOwners();
+    }
+});
 
 document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const toggle = target ? target.closest('.hangar-tree__toggle') : null;
     if (toggle instanceof HTMLElement) {
-        toggleSquadronOwners(toggle);
+        setSquadronOwners(toggle, toggle.getAttribute('aria-expanded') !== 'true');
     }
 });
 
@@ -122,13 +152,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (unitTopic) {
         krtPageSections.create({
             topicClass: 'HANGAR_UNIT',
-            sections: { ships: { container: '#squadron-results' } },
+            sections: {
+                ships: { container: '#squadron-results', refreshWhileModalOpen: true },
+            },
             pageUrl() {
                 const query = new URLSearchParams(window.location.search).toString();
                 return `/hangar/squadron${query ? `?${query}` : ''}`;
             },
             topic: unitTopic,
-            receiver: { coalesceMs: 1500 },
+            receiver: {
+                coalesceMs: 1500,
+                refresh(keys, run) {
+                    document.dispatchEvent(new CustomEvent('krt:loadouts-changed'));
+                    run(keys);
+                },
+            },
         });
     }
 });

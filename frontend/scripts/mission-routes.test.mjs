@@ -240,13 +240,21 @@ test('the form reads the flying units with their capital, reserve and drive', ()
 
 test('the stored pins are set, and a route too long for a search offers none', () => {
     const planned = route([stop('a', [], { pinned: true }), stop('b', [])]);
-    const switches = String(pinnedStops(planned, 6, null));
+    const switches = String(pinnedStops({ plan: planned, maxStops: 6 }, 6, null));
 
     assert.match(switches, /aria-pressed="true" data-mission-pin="a">1 · Terminal a/);
     assert.match(switches, /aria-pressed="false" data-mission-pin="b"/);
-    const long = String(pinnedStops(planned, 1, null));
+    const long = String(pinnedStops({ plan: planned }, 1, null));
     assert.doesNotMatch(long, /data-mission-pin/);
     assert.match(long, /mission\.pins\.long&lt;1/);
+});
+
+test('a stored request for more stops than a search plans says how many it plans', () => {
+    const plan = route([stop('a', []), stop('b', [])]);
+    const line = (maxStops) => String(pinnedStops({ plan, maxStops }, 6, null));
+
+    assert.match(line(7), /data-mission-cut>cut\.maxStops&lt;6/);
+    for (const within of [6, null, undefined]) assert.doesNotMatch(line(within), /cut\./);
 });
 
 test('the chosen stops take the place of the stored pins, on the route and in its order', () => {

@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
 /** The list of a mission's routes, in which the opened plan never leaves the page (REQ-TRADE-112). */
 
 import { patchHtml } from '/js/kernel/krt-patch.js';
@@ -54,8 +55,10 @@ export class MissionRouteList {
      * @param {MissionRoute[]} routes the routes
      * @param {boolean} manageable whether the member may move them
      * @param {{ routeId: string, box: HTMLElement } | null} opened the opened route with its plan
+     * @param {(routeId: string) => KrtHtml | null} noticeOf renders what the page has to say about the flight of
+     *     a route whose plan is closed
      */
-    draw(routes, manageable, opened) {
+    draw(routes, manageable, opened, noticeOf) {
         const held = /** @type {HTMLButtonElement | null} */ (document.activeElement);
         const used = this.element.contains(held) ? held : null;
         const { tiles } = this;
@@ -65,7 +68,9 @@ export class MissionRouteList {
             const { id = '' } = route;
             const tile = /** @type {HTMLElement} */ (this.tiles.get(id));
             const open = id === opened?.routeId;
-            patchHtml(tile, routeTile(route, { index, count: routes.length, manageable, open }));
+            const notice = open ? null : noticeOf(id);
+            const count = routes.length;
+            patchHtml(tile, routeTile(route, { index, count, manageable, open, notice }));
             const place = tile.querySelector('[data-mission-plan]');
             if (open && !place?.contains(opened.box)) place?.append(opened.box);
         }

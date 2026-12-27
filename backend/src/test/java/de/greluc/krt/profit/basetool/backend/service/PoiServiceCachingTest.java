@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.Poi;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.PoiRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.PoiService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class PoiServiceCachingTest {
+class PoiServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private PoiService poiService;
   @Autowired private PoiRepository poiRepository;
@@ -57,7 +58,7 @@ class PoiServiceCachingTest {
   private Poi beta;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     poiRepository.deleteAll();
 
     alpha = new Poi();
@@ -67,8 +68,6 @@ class PoiServiceCachingTest {
     beta = new Poi();
     beta.setName("Beta POI");
     poiRepository.save(beta);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private Cache cache() {

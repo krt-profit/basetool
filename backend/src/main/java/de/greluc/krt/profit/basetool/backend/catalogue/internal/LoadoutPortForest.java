@@ -351,6 +351,7 @@ final class LoadoutPortForest {
           port.getItemGuid(),
           port.isItemUnresolved(),
           port.getGameItemId(),
+          port.getCargoPurpose(),
           siblings(children.getOrDefault(port.getId(), List.of()), path, uses));
     }
   }

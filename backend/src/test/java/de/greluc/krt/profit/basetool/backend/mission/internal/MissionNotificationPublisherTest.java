@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionEndObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionStatusObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
@@ -68,6 +69,7 @@ class MissionNotificationPublisherTest {
   @Mock private ShipRepository shipRepository;
   @Mock private MissionWithdrawalObserver withdrawal;
   @Mock private MissionStatusObserver status;
+  @Mock private MissionEndObserver end;
 
   private MissionNotificationPublisher publisher;
   private Mission mission;
@@ -77,7 +79,13 @@ class MissionNotificationPublisherTest {
   void setUp() {
     publisher =
         new MissionNotificationPublisher(
-            eventPublisher, userService, missionRecipients, shipRepository, withdrawal, status);
+            eventPublisher,
+            userService,
+            missionRecipients,
+            shipRepository,
+            withdrawal,
+            status,
+            end);
     lenient().when(userService.currentActor()).thenAnswer(invocation -> actor);
     mission = new Mission();
     mission.setId(UUID.randomUUID());
@@ -116,6 +124,7 @@ class MissionNotificationPublisherTest {
     publisher.statusChanged(mission, "PLANNED");
 
     verify(withdrawal).missionWithdrawn(mission.getId());
+    verify(end).missionEnded(mission.getId());
   }
 
   @ParameterizedTest
@@ -203,6 +212,7 @@ class MissionNotificationPublisherTest {
 
     assertThat(published().eventType()).isEqualTo(NotificationEventType.MISSION_CANCELLED);
     verify(withdrawal).missionWithdrawn(mission.getId());
+    verify(end).missionEnded(mission.getId());
   }
 
   @Test

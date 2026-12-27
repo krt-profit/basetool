@@ -17,20 +17,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The page "Routen" with the member's saved routes, the units' routes and the shared ones (REQ-TRADE-107). */
+/** The page "Routen" with the saved, the unit and the shared routes and the ended flights (REQ-TRADE-107). */
 
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
+import { deleteEntry, flownAgain, openEntry, ownEntryUrl } from '/js/traderoute/flight-entry.js';
 import { age, time } from '/js/traderoute/route-format.js';
 import {
     copy,
     deleteRoute,
     openCodeDialog,
     openRenameDialog,
+    openSaveFlownDialog,
     openShareDialog,
     revokeShare,
 } from '/js/traderoute/route-dialogs.js';
+import { listedContent } from '/js/traderoute/route-content.js';
+import { readSavedRoutes } from '/js/traderoute/route-reads.js';
+
+/** @import { SentContent } from '/js/traderoute/route-content.js' */
 
 const LISTS = '#route-lists';
 
@@ -53,6 +59,7 @@ const sections = krtPageSections.create({
     sections: {
         saved: { container: LISTS, fragmentValue: 'results' },
         shares: { container: LISTS, fragmentValue: 'results' },
+        'flight-history': { container: LISTS, fragmentValue: 'results' },
     },
     pageUrl: () => location.pathname + location.search,
     topic: lists.dataset.liveSyncTopic || null,
@@ -64,7 +71,7 @@ const sections = krtPageSections.create({
 /**
  * Draws the lists anew; the backend tells the member's other tabs.
  *
- * @param {'saved' | 'shares'} section what changed
+ * @param {'saved' | 'shares' | 'flight-history'} section what changed
  */
 function refresh(section) {
     sections.refresh(section, { broadcast: false });
@@ -81,26 +88,69 @@ const refreshUnits = () => refresh('saved');
  */
 const kindOf = ({ kind }) => (kind === 'unit' ? 'unit' : 'saved');
 
+/**
+ * Saves the route of an ended flight.
+ *
+ * @param {string} entryId the entry
+ * @param {string} title its stop sequence
+ */
+const saveFlight = (entryId, title) =>
+    openSaveFlownDialog(entryId, title, Number(lists.dataset.savedLimit), () => refresh('saved'));
+
+/**
+ * Opens the detail of an ended flight.
+ *
+ * @param {string} id the entry
+ */
+const showFlight = (id) =>
+    openEntry(ownEntryUrl(id), {
+        again: flownAgain(id),
+        save: (title) => saveFlight(id, title),
+    });
+
+/**
+ * Reads what a saved route holds.
+ *
+ * @param {string} id the route
+ * @returns {Promise<SentContent | null>} the content, null when it cannot be read
+ */
+async function savedContent(id) {
+    const routes = await readSavedRoutes().catch(() => []);
+    const route = routes.find((line) => line.id === id);
+    return route ? listedContent(route) : null;
+}
+
 /** @type {Record<string, (data: DOMStringMap) => void>} */
 const ACTIONS = {
-    share: ({ id = '', name = '' }) => openShareDialog({ savedRouteId: id }, name),
+    share: ({ id = '', name = '' }) =>
+        openShareDialog({ savedRouteId: id }, name, savedContent(id)),
     rename: (data) => {
-        const { id = '', name = '', note = '', labelVersion } = data;
-        const route = { id, name, note, labelVersion: Number(labelVersion) };
+        const { id = '', unitId, name = '', note = '', labelVersion } = data;
+        const route = { id, unitId, name, note, labelVersion: Number(labelVersion) };
         openRenameDialog(kindOf(data), route, () => refresh('saved'));
     },
     delete: (data) => {
-        const { id = '', name = '', contentVersion } = data;
-        const route = { id, name, contentVersion: Number(contentVersion) };
+        const { id = '', unitId, name = '', contentVersion } = data;
+        const route = { id, unitId, name, contentVersion: Number(contentVersion) };
         deleteRoute(kindOf(data), route, () => refresh('saved'));
     },
     'copy-link': ({ code = '' }) => copy(shareLink('ROUTE', code), 'copied.link'),
     'copy-code': ({ code = '' }) => copy(groupedCode(code), 'copied.code'),
     revoke: ({ id = '' }) => revokeShare(id, () => refresh('shares')),
+    'save-flight': ({ id = '', name = '' }) => saveFlight(id, name),
+    'delete-flight': ({ id = '', name = '' }) =>
+        deleteEntry(id, name, () => refresh('flight-history')),
 };
 
 lists.addEventListener('click', (event) => {
-    const button = /** @type {Element} */ (event.target).closest('[data-route-row]');
+    const target = /** @type {Element} */ (event.target);
+    const entry = target.closest('[data-flight-entry]')?.getAttribute('data-flight-entry');
+    if (entry && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        void showFlight(entry);
+        return;
+    }
+    const button = target.closest('[data-route-row]');
     if (!button) return;
     const { dataset } = /** @type {HTMLElement} */ (button);
     ACTIONS[dataset.routeRow ?? '']?.(dataset);
@@ -116,8 +166,11 @@ for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean))
         },
     });
 }
+const asked = new URLSearchParams(window.location.search).get('entry');
+if (asked) void showFlight(asked);
 new MutationObserver(writeRows).observe(lists, { childList: true });
 writeRows();
+
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
     'click',
     openCodeDialog,

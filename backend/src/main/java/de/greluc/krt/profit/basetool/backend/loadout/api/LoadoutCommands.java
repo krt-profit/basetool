@@ -30,7 +30,10 @@ import org.jetbrains.annotations.NotNull;
  * <p>A loadout, ship or entry the member does not have is a {@link
  * de.greluc.krt.profit.basetool.backend.kernel.NotFoundException}, a rule or limit that is broken a
  * {@link LoadoutRefusedException}, and a stale counter an {@link
- * org.springframework.orm.ObjectOptimisticLockingFailureException}.
+ * org.springframework.orm.ObjectOptimisticLockingFailureException}. Each of them rolls the caller's
+ * transaction back; {@link LoadoutBatch} is for a caller whose other writes are to stay.
+ *
+ * <p>A write may detach everything the persistence context of its caller holds.
  */
 public interface LoadoutCommands {
 
@@ -89,6 +92,19 @@ public interface LoadoutCommands {
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request);
 
   /**
+   * Changes single slots of a loadout, behind the counter of slots and paint. Everything the
+   * request does not name stays as it is, stale entries included.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param loadoutId the loadout
+   * @param request the slots to set and to reset, the paint and the counter the caller last saw
+   * @return what the loadout sets after the change
+   */
+  @NotNull
+  LoadoutEquipmentDto changeSlots(
+      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutSlotsRequest request);
+
+  /**
    * Moves an entry with its note and everything below it to another slot, behind the counter of
    * slots and paint.
    *
@@ -119,10 +135,21 @@ public interface LoadoutCommands {
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull ActiveLoadoutRequest request);
 
   /**
-   * Deletes a loadout with its notes, a dormant one included.
+   * Deletes a loadout with its notes, a dormant one included, whatever changed since the caller saw
+   * it. For a member who confirmed the deletion of this loadout.
    *
    * @param userId the member's {@code app_user.id}
    * @param loadoutId the loadout
    */
   void delete(@NotNull UUID userId, @NotNull UUID loadoutId);
+
+  /**
+   * Deletes a loadout with its notes, a dormant one included, when neither its label nor its slots
+   * and paint changed since the caller saw them.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param loadoutId the loadout
+   * @param seen both counters the caller last saw
+   */
+  void deleteUnchanged(@NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutSeen seen);
 }

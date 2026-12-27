@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param shipTypeNameDe the German name of the type, or {@code null} without one
  * @param unitId the mission unit it belongs to, or {@code null} while no fleet is selected
  * @param unitName the unit's name, or {@code null} while no fleet is selected
- * @param aboard whether the caller owns the ship or belongs to the unit's crew
+ * @param aboard whether the caller flies the unit (REQ-TRADE-137)
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
  * @param reservedScu the SCU it keeps free
  * @param plannedScu the hold the plan fills

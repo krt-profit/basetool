@@ -20,14 +20,27 @@
 /** The dialog that adds a stop to a route (REQ-TRADE-053, REQ-TRADE-054). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
+import { openedFor } from '/js/traderoute/own-dialog.js';
 import { CandidatePanel } from '/js/traderoute/route-candidate-panel.js';
 import { editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { terminalList, terminalsFor } from '/js/traderoute/route-terminal-search.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { OpenedFor } from '/js/traderoute/own-dialog.js' */
+/** @import { DialogEditor } from '/js/traderoute/route-edit-dialogs.js' */
 /** @import { JobPorts } from '/js/traderoute/route-job.js' */
+/** @import { RouteDraft } from '/js/traderoute/route-request.js' */
+
+/**
+ * What the dialog is opened for.
+ *
+ * @typedef {object} PlaceForStop
+ * @property {number} position where the stop goes
+ * @property {boolean} appended whether it follows the last stop
+ * @property {RouteDraft} request the request of the route
+ * @property {Set<string>} taken the terminals on the route already
+ */
 
 /** The id of the dialog. */
 const DIALOG = 'route-stop-modal';
@@ -46,10 +59,18 @@ function dialogPart(id) {
     return /** @type {T} */ (document.getElementById(id));
 }
 
+/**
+ * Names the button that takes a terminal.
+ *
+ * @param {boolean} appended whether the stop follows the last one
+ * @returns {string} the name of its text
+ */
+const verbOf = (appended) => (appended ? 'candidate.append' : 'candidate.insert');
+
 /** Lets a member choose a terminal for a further stop. */
 export class StopDialog {
     /**
-     * @param {RouteEditor} editor edits the shown route
+     * @param {DialogEditor} editor edits the shown route; every opening can be about another one
      * @param {Pick<JobPorts, 'fetch' | 'later' | 'cancel'> & { storage: () => Storage }} ports what
      *     the ranking works with
      */
@@ -57,7 +78,7 @@ export class StopDialog {
         this.editor = editor;
         this.choices = editor.choices;
         this.panel = new CandidatePanel(dialogPart('route-stop-panel'), editor.choices, ports);
-        this.position = 0;
+        this.opening = /** @type {OpenedFor<PlaceForStop> | null} */ (null);
         const search = /** @type {HTMLInputElement} */ (dialogPart('route-stop-search'));
         search.addEventListener('input', () => this.renderSearch());
         const dialog = dialogPart(DIALOG);
@@ -77,54 +98,49 @@ export class StopDialog {
     open(position, soldCommodityId) {
         const { editor } = this;
         const route = editor.route();
-        const { job, asked } = editor.state();
         const stops = editStops(route);
-        const request = asked ?? editor.work.draft;
-        this.position = position;
-        this.appended = isAppended(route, position, request.endTerminalId);
+        const request = editor.request();
+        const appended = isAppended(route, position, request.endTerminalId);
         const fixedEnd = position < stops.length;
         const name = (/** @type {number} */ index) => route.stops?.[index]?.terminalName ?? '';
-        dialogPart('route-stop-where').textContent = !this.appended
+        dialogPart('route-stop-where').textContent = !appended
             ? routeText('where.between', name(position - 1), name(position))
             : fixedEnd
               ? routeText('where.beforeEnd', name(position))
               : routeText('where.after', name(position - 1));
-        this.taken = new Set(stops.map(({ terminalId }) => terminalId));
+        const taken = new Set(stops.map(({ terminalId }) => terminalId));
         /** @type {HTMLInputElement} */ (dialogPart('route-stop-search')).value = '';
+        this.opening = openedFor(
+            openOwnDialog(DIALOG, { focus: dialogPart('route-stop-panel') }),
+            { position, appended, request, taken },
+            editor.held(),
+        );
         this.renderSearch();
-        const verb = this.appended ? 'candidate.append' : 'candidate.insert';
         this.panel.show({
             ...editor.basis(),
             position,
             soldCommodityId,
             request,
-            taken: this.taken,
-            appended: this.appended,
+            taken,
+            appended,
             holdable:
-                this.appended &&
-                !soldCommodityId &&
-                stops.length - (fixedEnd ? 1 : 0) >= LEAST_TO_HOLD,
+                appended && !soldCommodityId && stops.length - (fixedEnd ? 1 : 0) >= LEAST_TO_HOLD,
             stops: (route.stops ?? []).length,
-            ships: (job.ships ?? []).length,
-            verb,
+            ships: editor.ships().length,
+            verb: verbOf(appended),
         });
-        krtModal.open(DIALOG, { focus: dialogPart('route-stop-panel') });
     }
 
     /** Draws what the search for a terminal finds. */
     renderSearch() {
+        const about = this.opening?.current();
+        if (!about) return;
         const { value } = /** @type {HTMLInputElement} */ (dialogPart('route-stop-search'));
-        const { asked } = this.editor.state();
         const found = terminalsFor(this.choices, value);
         krtHtml.set(
             dialogPart('route-stop-found'),
             found.length > 0
-                ? terminalList(
-                      found,
-                      asked ?? this.editor.work.draft,
-                      this.taken ?? new Set(),
-                      this.appended ? 'candidate.append' : 'candidate.insert',
-                  )
+                ? terminalList(found, about.request, about.taken, verbOf(about.appended))
                 : krtHtml`<p class="form-hint">${value.trim() ? routeText('search.none') : ''}</p>`,
         );
     }
@@ -137,11 +153,12 @@ export class StopDialog {
     take(id) {
         const name = this.choices.terminal(id)?.name ?? '';
         const hold = this.panel.holds();
-        krtModal.close(DIALOG);
+        const about = this.opening?.settle();
+        if (!about) return;
         this.editor.insert(
-            this.position,
+            about.position,
             { id, name },
-            this.appended ? 'appended' : 'inserted',
+            about.appended ? 'appended' : 'inserted',
             hold,
         );
     }

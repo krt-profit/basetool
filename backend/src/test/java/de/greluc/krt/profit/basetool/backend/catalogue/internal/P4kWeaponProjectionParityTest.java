@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.io.ByteArrayInputStream;
@@ -41,7 +42,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The alpha and the theoretical damage per second the Basetool derives from its stored fire-mode
  * inputs equal the p4kx weapon projection's {@code alpha} and {@code nominalDps} for every {@code
- * nominalBullet} row of the reduced fixture (REQ-P4K-030, ADR-0449).
+ * nominalBullet} row of the reduced fixture (REQ-P4K-030, ADR-0449). The damage per second of a
+ * sequence's row is that of its action alone, so the Basetool derives none from it.
  */
 class P4kWeaponProjectionParityTest {
 
@@ -83,9 +85,14 @@ class P4kWeaponProjectionParityTest {
         assertThat(alpha)
             .as("%s mode %d alpha", item.guid(), mode.modeIndex())
             .isCloseTo(row.alpha(), within(row.alpha() * RELATIVE_TOLERANCE));
-        assertThat(NominalProjectile.total(projection.nominalDps()))
-            .as("%s mode %d DPS", item.guid(), mode.modeIndex())
-            .isCloseTo(row.nominalDps(), within(row.nominalDps() * RELATIVE_TOLERANCE));
+        Double nominalDps = NominalProjectile.total(projection.nominalDps());
+        if (mode.kind() == WeaponFireModeKind.SEQUENCE) {
+          assertThat(nominalDps).as("%s mode %d DPS", item.guid(), mode.modeIndex()).isNull();
+        } else {
+          assertThat(nominalDps)
+              .as("%s mode %d DPS", item.guid(), mode.modeIndex())
+              .isCloseTo(row.nominalDps(), within(row.nominalDps() * RELATIVE_TOLERANCE));
+        }
         matched.add(row);
       }
     }

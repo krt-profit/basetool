@@ -91,7 +91,7 @@ public class ProfitCalculationService {
                 .findById(shipId)
                 .orElseThrow(() -> new IllegalArgumentException("ShipType not found: " + shipId)));
 
-    BigDecimal shipScu = ship.getScu() != null ? ship.getScu() : BigDecimal.ZERO;
+    BigDecimal shipScu = ship.cargoCapacityScu();
     boolean isHullC =
         ship.getName() != null && ship.getName().toLowerCase(Locale.ROOT).contains("hull c");
 
@@ -154,11 +154,6 @@ public class ProfitCalculationService {
                     .multiply(BigDecimal.valueOf(100))
                     .divide(minBuy, 4, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
-        BigDecimal fullLoadCost =
-            minBuy.multiply(shipScu).setScale(minBuy.scale(), RoundingMode.HALF_UP);
-        BigDecimal maxProfitFullLoad =
-            profitPerScu.multiply(shipScu).setScale(profitPerScu.scale(), RoundingMode.HALF_UP);
-
         MaterialCategory category = material.getCategory();
         results.add(
             new ProfitCalculationDto(
@@ -168,8 +163,8 @@ public class ProfitCalculationService {
                 maxSell,
                 profitPerScu,
                 marginPercent,
-                fullLoadCost,
-                maxProfitFullLoad,
+                fullLoad(minBuy, shipScu),
+                fullLoad(profitPerScu, shipScu),
                 bestBuy.getTerminal().getName(),
                 location(bestBuy.getTerminal()),
                 bestSell.getTerminal().getName(),
@@ -195,6 +190,20 @@ public class ProfitCalculationService {
   private static boolean isIn(@NotNull Material material, @NotNull Set<UUID> categoryIds) {
     MaterialCategory category = material.getCategory();
     return category != null && categoryIds.contains(category.getId());
+  }
+
+  /**
+   * Multiplies an amount per SCU by the ship's capacity, at the amount's scale.
+   *
+   * @param perScu the amount per SCU
+   * @param shipScu the capacity in SCU, or {@code null} when it is unknown
+   * @return the amount of a full load, or {@code null} for an unknown capacity
+   */
+  @Nullable
+  private static BigDecimal fullLoad(@NotNull BigDecimal perScu, @Nullable BigDecimal shipScu) {
+    return shipScu == null
+        ? null
+        : perScu.multiply(shipScu).setScale(perScu.scale(), RoundingMode.HALF_UP);
   }
 
   /**

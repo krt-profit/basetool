@@ -23,11 +23,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, LIMITS, load, route, stop } from './route-harness.mjs';
 
-const { RouteHistory, draftOf, plannerButtons, readWork, storeWork, updateSource, workOf } = load(
+const {
+    RouteHistory,
+    draftOf,
+    pageButtons,
+    plannerButtons,
+    readWork,
+    storeWork,
+    updateSource,
+    workOf,
+} = load(
     ['route-source'],
     [
         'RouteHistory',
         'draftOf',
+        'pageButtons',
         'plannerButtons',
         'readWork',
         'storeWork',
@@ -76,6 +86,7 @@ const MISSION = {
     contentVersion: 7,
     stored: 'job:0',
     missionId: 'm1',
+    units: ['alpha'],
 };
 
 /** Builds a working state opened from a source, with an edit step when asked for. */
@@ -95,16 +106,31 @@ const named = (work) =>
     );
 
 test('each source offers its own actions before an edit', () => {
-    assert.deepEqual(named(opened(null)), ['action.save cta', 'action.share', 'action.unit']);
+    assert.deepEqual(named(opened(null)), [
+        'action.save cta',
+        'action.fly',
+        'action.share',
+        'action.unit',
+    ]);
     assert.deepEqual(named(opened(SAVED)), [
-        'action.saved cta off',
+        'action.fly cta',
         'action.share',
         'action.unit',
         'action.searchAgain',
         'action.optimise',
     ]);
-    assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.unit']);
-    assert.deepEqual(named(opened(UNIT)), ['action.saveOwn cta', 'action.share']);
+    assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.fly', 'action.unit']);
+    assert.deepEqual(named(opened(UNIT)), ['action.fly cta', 'action.saveOwn', 'action.share']);
+});
+
+test('the page of a unit or shared route offers the flight, a copy, the planner and the own ship', () => {
+    const offered = (source) => pageButtons(opened(source)).map(({ key }) => key);
+    const change = ['action.edit', 'action.ownShip'];
+    const ofUnit = ['action.fly', 'action.saveOwn', ...change, 'action.share'];
+
+    assert.deepEqual(offered({ ...UNIT, manageable: true }), ofUnit);
+    assert.deepEqual(offered({ ...UNIT, manageable: false }), ofUnit);
+    assert.deepEqual(offered(SHARED), ['action.saveOwn', 'action.fly', ...change, 'action.unit']);
 });
 
 test('a saved route is searched around its fixed stops only while one is free and few enough', () => {
@@ -129,10 +155,12 @@ test('an edited unit route is updated by who may manage it and saved anew by eve
         'action.updateUnit cta',
         'action.unitNew',
         'action.saveOwn',
+        'action.fly',
     ]);
     assert.deepEqual(named(opened({ ...UNIT, manageable: false }, { edit: true })), [
         'action.saveOwn cta',
         'action.unitNew',
+        'action.fly',
     ]);
 });
 
@@ -140,12 +168,14 @@ test('after an edit a saved route is updated or saved anew, a shared one only sa
     assert.deepEqual(named(opened(SAVED, { edit: true })), [
         'action.update cta',
         'action.saveNew',
+        'action.fly',
         'action.share',
         'action.unit',
     ]);
-    assert.deepEqual(named(opened(SHARED, { edit: true })), ['action.saveOwn cta']);
+    assert.deepEqual(named(opened(SHARED, { edit: true })), ['action.saveOwn cta', 'action.fly']);
     assert.deepEqual(named(opened(null, { edit: true })), [
         'action.save cta',
+        'action.fly',
         'action.share',
         'action.unit',
     ]);
@@ -158,9 +188,34 @@ test('a running job locks what stores a route', () => {
     assert.deepEqual(named(work), [
         'action.update cta off',
         'action.saveNew off',
+        'action.fly off',
         'action.share off',
         'action.unit off',
     ]);
+});
+
+test('a route page offers the flight of its route', () => {
+    const keys = (source) => pageButtons(opened(source)).map(({ key }) => key);
+    assert.deepEqual(keys(UNIT), [
+        'action.fly',
+        'action.saveOwn',
+        'action.edit',
+        'action.ownShip',
+        'action.share',
+    ]);
+    assert.deepEqual(keys(SHARED), [
+        'action.saveOwn',
+        'action.fly',
+        'action.edit',
+        'action.ownShip',
+        'action.unit',
+    ]);
+});
+
+test('a route with a single stop cannot be flown', () => {
+    const work = opened(null);
+    work.job = job([route([stop('a', [])])]);
+    assert.ok(named(work).includes('action.fly off'));
 });
 
 /** Updates the source of an edited route, whose write is answered with one answer. */
@@ -170,7 +225,8 @@ async function update({ status = 200, body = {}, source = SAVED }) {
     const heard = [];
     await updateSource(
         work,
-        { jobId: 'edit', routeIndex: 0 },
+        work.source,
+        { route: { jobId: 'edit', routeIndex: 0 }, content: null },
         {
             fetch: {
                 write: async ({ method, url, payload, onSuccess, onError }) => {
@@ -202,7 +258,7 @@ test('an update sends the version the route was opened with and keeps the new on
     ]);
     assert.deepEqual(heard, ['stored']);
     assert.equal(work.source.contentVersion, 4);
-    assert.ok(named(work).includes('action.saved cta off'));
+    assert.ok(named(work).includes('action.fly cta'));
     work.edits[0].undo();
     assert.ok(named(work).includes('action.update cta'));
 });
@@ -230,7 +286,14 @@ test('an update of a unit route keeps its unit and hears whether it may still be
 test('a mission route is written back to its mission with the fleet it has', async () => {
     const { asked, work } = await update({
         source: MISSION,
-        body: { summary: { id: 'r1', name: 'Gold', contentVersion: 8 } },
+        body: {
+            summary: {
+                id: 'r1',
+                name: 'Gold',
+                contentVersion: 8,
+                ships: [{ unitId: 'alpha' }, { unitId: 'beta' }],
+            },
+        },
     });
 
     assert.deepEqual(named(opened(MISSION, { edit: true })), [
@@ -239,7 +302,12 @@ test('a mission route is written back to its mission with the fleet it has', asy
         'action.share',
     ]);
     assert.equal(asked[0].url, '/api/proxy/missions/m1/trade-routes/r1/content');
-    assert.deepEqual(work.source, { ...MISSION, contentVersion: 8, stored: 'edit:0' });
+    assert.deepEqual(work.source, {
+        ...MISSION,
+        contentVersion: 8,
+        stored: 'edit:0',
+        units: ['alpha', 'beta'],
+    });
 });
 
 test('a changed fleet and a mission that is over are no conflict of the content', async () => {

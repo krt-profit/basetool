@@ -133,7 +133,7 @@ class P4kShipValueOriginImportTest {
     ShipType titan = titan();
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP).put("scuComplete", false);
+    P4kReducedRecords.cargoByPurpose(root, P4kTestCatalogues.PLAYER_SHIP, null, null, null, 8.0);
     P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP).remove("insurance");
 
     runs.apply(P4kTestCatalogues.bytes(root), false);

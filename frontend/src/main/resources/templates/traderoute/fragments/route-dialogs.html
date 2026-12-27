@@ -16,6 +16,7 @@
                         <p class="form-hint" id="route-save-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
                     </div>
                     <p id="route-save-count" class="form-hint" data-testid="route-save-count"></p>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-save-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-save-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -45,6 +46,7 @@
                         <textarea id="route-unit-note" maxlength="500" rows="3" aria-describedby="route-unit-note-hint"></textarea>
                         <p class="form-hint" id="route-unit-note-hint" th:text="#{traderoute.page.note.unit}">Die Einheit liest die Notiz.</p>
                     </div>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-unit-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-unit-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -97,7 +99,7 @@
                     </div>
                 </div>
                 <div class="krt-modal-foot">
-                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-mark-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="button" class="btn btn-ghost" autofocus data-trigger="close-modal-display" data-modal-id="route-mark-modal" th:text="#{general.cancel}">Abbrechen</button>
                     <button type="submit" class="btn btn--cta" data-testid="route-mark-submit" th:text="#{traderoute.mark.submit}">Markieren</button>
                 </div>
             </form>
@@ -109,6 +111,7 @@
                 <p id="route-other-way-what"></p>
                 <p id="route-other-way-free" class="form-hint" aria-live="polite"></p>
                 <div id="route-other-way-list" data-testid="route-other-way-list"></div>
+                <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-other-way-notice"></p>
                 <div class="route-actions" id="route-other-way-report" data-testid="route-other-way-report">
                     <span th:text="#{traderoute.page.mark.report}">Den anderen melden</span>
                     <button type="button" class="btn btn-ghost btn-xs" data-rating-value="0" th:text="#{traderoute.page.scale.AVAILABILITY.0}">nichts da</button>
@@ -116,7 +119,8 @@
                 </div>
             </div>
             <div class="krt-modal-foot">
-                <button type="button" class="btn btn-ghost" id="route-other-way-insert" data-testid="route-other-way-insert" th:text="#{traderoute.way.insert}">Neuen Stopp einf&uuml;gen</button>
+                <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-other-way-modal" th:text="#{general.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-outline" id="route-other-way-insert" data-testid="route-other-way-insert" th:text="#{traderoute.way.insert}">Neuen Stopp einf&uuml;gen</button>
                 <button type="button" class="btn btn-outline" id="route-other-way-replan" data-testid="route-other-way-replan" th:text="#{traderoute.way.replan}">Fracht neu planen</button>
                 <button type="button" class="btn btn--cta" id="route-other-way-take" data-testid="route-other-way-take" th:text="#{traderoute.way.take}">&Uuml;bernehmen</button>
             </div>
@@ -138,6 +142,7 @@
                         <p class="form-hint" id="route-rename-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
                     </div>
                     <p class="form-hint" th:text="#{traderoute.rename.hint}">Ge&auml;ndert werden nur Name und Notiz.</p>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-rename-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-rename-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -157,13 +162,14 @@
                         <label class="form-label" for="route-share-name" th:text="#{traderoute.name}">Name</label>
                         <input type="text" id="route-share-name" maxlength="80" required autocomplete="off">
                     </div>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-share-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{general.cancel}">Abbrechen</button>
                     <button type="submit" class="btn btn--cta" data-testid="route-share-modal-submit" th:text="#{traderoute.share.submit}">OK</button>
                 </div>
             </form>
-            <div id="route-share-banned" hidden data-testid="route-share-banned">
+            <div class="krt-modal-flow" id="route-share-banned" hidden data-testid="route-share-banned">
                 <div class="krt-modal-body">
                     <p class="alert alert-warning" role="alert" th:text="#{traderoute.share.banned}">Ein Admin hat das Teilen f&uuml;r dich gesperrt.</p>
                 </div>
@@ -171,7 +177,7 @@
                     <button type="button" class="btn btn-ghost" id="route-share-banned-close" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{traderoute.share.close}">Schlie&szlig;en</button>
                 </div>
             </div>
-            <div id="route-share-done" hidden data-testid="route-share-done">
+            <div class="krt-modal-flow" id="route-share-done" hidden data-testid="route-share-done">
                 <div class="krt-modal-body">
                     <p class="form-label" th:text="#{traderoute.share.code}">Code</p>
                     <p class="route-code" id="route-share-code" data-testid="route-share-code"></p>
@@ -221,29 +227,31 @@
                         <tbody>
                             <tr>
                                 <td th:text="#{traderoute.kind.spaceStation}">spaceStation</td>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-stopOverheads-spaceStation" data-route-time="stopOverheads.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-convoySurcharges-spaceStation" data-route-time="convoySurcharges.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
                                 <td th:text="#{traderoute.kind.city}">city</td>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-stopOverheads-city" data-route-time="stopOverheads.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-convoySurcharges-city" data-route-time="convoySurcharges.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
                                 <td th:text="#{traderoute.kind.outpost}">outpost</td>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-stopOverheads-outpost" data-route-time="stopOverheads.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-convoySurcharges-outpost" data-route-time="convoySurcharges.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
                                 <td th:text="#{traderoute.kind.other}">other</td>
-                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.overhead}"></td>
-                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.surcharge}"></td>
+                                <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-stopOverheads-other" data-route-time="stopOverheads.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.overhead}"></td>
+                                <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" id="route-times-convoySurcharges-other" data-route-time="convoySurcharges.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                         </tbody>
                     </table>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-times-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
-                    <button type="button" class="btn btn-ghost" id="route-times-defaults" th:text="#{traderoute.times.defaults}">Standard</button>
+                    <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-times-modal" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="button" class="btn btn-outline" id="route-times-defaults" th:text="#{traderoute.times.defaults}">Standard</button>
                     <button type="submit" class="btn btn--cta" id="route-times-save" data-testid="route-times-modal-submit" th:text="#{general.save}">Speichern</button>
                 </div>
             </form>

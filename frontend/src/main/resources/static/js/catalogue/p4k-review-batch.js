@@ -179,8 +179,8 @@ export function createReviewBatch({ pageUrl, t, sections, onChanged }) {
         if (action === 'KEEP' || action === 'HIDE') {
             resolution = action;
             render();
-            const primary = toolbar.querySelector('button[data-review-batch-confirm]');
-            if (primary instanceof HTMLButtonElement) primary.focus();
+            const cancel = toolbar.querySelector('button[data-review-batch-cancel]');
+            if (cancel instanceof HTMLButtonElement) cancel.focus();
         } else if (button.hasAttribute('data-review-batch-cancel')) {
             const prior = resolution;
             resolution = null;

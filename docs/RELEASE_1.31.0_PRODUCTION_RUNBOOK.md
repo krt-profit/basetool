@@ -32,6 +32,7 @@ In this order:
 | Step | Brought by | Where it is described |
 |---|---|---|
 | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` is set in `basetool.env`; the ingest does not start without it | REQ-CATX-014 | [`deployment.md` → pseudonym key](deployment.md#the-public-catalogue-switch-and-its-pseudonym-key) |
+| `APP_DB_QUERY_TIMEOUT_MS` is not set in `basetool.env`, or is 25500 or more; the backend does not start with a lower one unless `APP_DB_LOCK_TIMEOUT_MS` is set below it, counted in whole seconds. 1.30.4 ignores the variable there, 1.31.0 reads it | REQ-DATA-009 | [`README.md`](../README.md), environment variables |
 | The storage-place check finds nothing, days ahead | REQ-P4K-115 | section 1 |
 | The backup changeover is **finished**, with one green backup and one green restore drill of the new scripts | #4518 | [#4265](https://github.com/krt-profit/basetool/issues/4265) section 2, [`backup.md`](backup.md) |
 | The host scripts and their companions match the 1.31.0 tag; the way back needs their `deploy.sh --install-only` | ADR-0247, REQ-OPS-075 | [`deployment.md` → host scripts](deployment.md#before-a-promotion-the-host-scripts) |
@@ -211,6 +212,14 @@ The owner reads the host; all of it is read-only. An admin does the last two poi
   `exchange.catalog.starmap.read` finds the pair as `fromBt` and `toBt` in the `redirects` of the starmap
   entry point (REQ-CATX-008).
 - **What section 1 left for later**: the parked places and the links that go to another object.
+- **The next patch.** When a patch changes many GUIDs, its preview shows the mass guard for the starmap
+  objects. Tick „Trotzdem markieren und entfernen" for that first P4K APPLY, once the preview's report
+  names the storage places that move (`p4k_uuid`). Without the box no place follows its station, no
+  later APPLY moves one either, and an admin decides about each place (REQ-P4K-116). Then look at the open
+  cases of the starmap objects on `/admin/p4k-import`: a place whose location left the game has one there,
+  as „UEX-Ort mit Lagerort: passt nicht mehr eindeutig zu seinem Sternenkarten-Objekt" or „Lagerort,
+  dessen Ort nicht mehr im Spiel ist". A loss an admin kept under the reason of 1.30.4, „Lagerort ohne
+  Spielerlager im Spiel", opens there once more after the first import.
 
 ## 4. Recovery
 

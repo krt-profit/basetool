@@ -27,8 +27,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeShipLocks;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -55,8 +57,23 @@ class ShipTypeMergeService {
   private final LoanerGrantsLock grantsLock;
   private final ShipTypeRedirectRepository redirects;
   private final List<ShipTypeReassignmentParticipant> participants;
+  private final ShipTypeShipLocks shipLocks;
   private final LoanerMatrixApplications loanerMatrix;
   private final AuditRecorder auditRecorder;
+
+  /**
+   * Locks the ships of every ship type the caller's transaction is about to merge, those that stay
+   * included, in ascending id order across the types, so its merges take no ship after the first of
+   * them wrote mission units. The caller then holds the loaner-grants lock, which no new ship of
+   * these types passes, for the rest of its transaction.
+   *
+   * @param shipTypeIds the ship types, at least one
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void lockShipsOf(@NotNull Collection<UUID> shipTypeIds) {
+    grantsLock.lock();
+    shipLocks.lockShipsOf(shipTypeIds);
+  }
 
   /**
    * Merges one ship type into another inside the caller's transaction. A row that holds a P4K GUID
@@ -133,6 +150,33 @@ class ShipTypeMergeService {
   }
 
   /**
+   * Whether the survivor of a merge takes the merged row's Wiki identity.
+   *
+   * @param retired the merged row's Wiki UUID, or {@code null}
+   * @param own the survivor's Wiki UUID, or {@code null}
+   * @param survivorGuid the P4K GUID the survivor holds once the run is through, or {@code null}
+   * @param sameShip whether the merged row's Wiki and UEX listings list the survivor's ship
+   * @return {@code true} when the UUID is the survivor's GUID, or the survivor has none and the
+   *     listings are those of its ship
+   */
+  static boolean handsOverWiki(
+      @Nullable UUID retired, @Nullable UUID own, @Nullable UUID survivorGuid, boolean sameShip) {
+    return retired != null && (retired.equals(survivorGuid) || (sameShip && own == null));
+  }
+
+  /**
+   * Whether the survivor of a merge takes the merged row's UEX identity.
+   *
+   * @param retired the merged row's UEX vehicle id, or {@code null}
+   * @param own the survivor's UEX vehicle id, or {@code null}
+   * @param sameShip whether the merged row's Wiki and UEX listings list the survivor's ship
+   * @return {@code true} when the survivor has none and the listings are those of its ship
+   */
+  static boolean handsOverUex(@Nullable Integer retired, @Nullable Integer own, boolean sameShip) {
+    return sameShip && retired != null && own == null;
+  }
+
+  /**
    * The Wiki and UEX identities of a merged row, kept while the row is deleted so the survivor can
    * take them without breaking their unique constraints.
    *
@@ -192,25 +236,22 @@ class ShipTypeMergeService {
      * @param sameShip whether the merged row's Wiki and UEX listings list the survivor's ship
      */
     void giveTo(@NotNull ShipType survivor, @Nullable UUID survivorGuid, boolean sameShip) {
-      boolean wiki = false;
-      if (externalUuid != null
-          && (externalUuid.equals(survivorGuid)
-              || (sameShip && survivor.getExternalUuid() == null))) {
-        survivor.setExternalUuid(externalUuid);
+      boolean wiki =
+          handsOverWiki(externalUuid, survivor.getExternalUuid(), survivorGuid, sameShip);
+      if (wiki) {
+        fill(externalUuid, survivor::setExternalUuid);
         fill(scwikiSlug, survivor::setScwikiSlug);
         fill(gameName, survivor::setGameName);
         fill(scwikiSyncedAt, survivor::setScwikiSyncedAt);
         survivor.setScwikiDeletedAt(scwikiDeletedAt);
-        wiki = true;
       }
-      boolean uex = false;
-      if (sameShip && uexVehicleId != null && survivor.getUexVehicleId() == null) {
-        survivor.setUexVehicleId(uexVehicleId);
+      boolean uex = handsOverUex(uexVehicleId, survivor.getUexVehicleId(), sameShip);
+      if (uex) {
+        fill(uexVehicleId, survivor::setUexVehicleId);
         fill(uexSlug, survivor::setUexSlug);
         fill(nameFull, survivor::setNameFull);
         fill(uexSyncedAt, survivor::setUexSyncedAt);
         survivor.setUexDeletedAt(uexDeletedAt);
-        uex = true;
       }
       GameItemSourceSystem source = Objects.requireNonNull(survivor.getSourceSystems());
       if ((wiki && source == GameItemSourceSystem.UEX_ONLY)

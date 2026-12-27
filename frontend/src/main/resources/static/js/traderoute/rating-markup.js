@@ -24,7 +24,7 @@ import { decimal, MILLIS_PER_DAY } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
-/** @import { OwnReport, RatingAggregate, RatingScale } from '/js/traderoute/rating-objects.js' */
+/** @import { OwnReport, RatingAggregate, RatingObject, RatingScale, RatingShare } from '/js/traderoute/rating-objects.js' */
 
 /**
  * The tone of each reported availability in percent.
@@ -79,7 +79,7 @@ function valueOf({ object, value = 0 }) {
  *
  * @param {'danger' | 'bugs'} scale what is rated
  * @param {RatingAggregate | null | undefined} rating the aggregate
- * @returns {KrtHtml} the mean with its members, or that there is no report
+ * @returns {KrtHtml} the mean with its members, or that too few members reported
  */
 export function rated(scale, rating) {
     const name = routeText(`rating.${scale}`);
@@ -93,34 +93,31 @@ export function rated(scale, rating) {
  * Renders the value of an aggregate with what it stands on.
  *
  * @param {RatingAggregate} rating the aggregate
- * @returns {KrtHtml} the value, the members, the age and whether the reports are few
+ * @returns {KrtHtml} the value, the members and the age
  */
 export function aggregateText(rating) {
-    return krtHtml`<strong>${valueOf(rating)}</strong> <span class="text-muted">(${basisOf(rating)})</span>${
-        rating.conclusive ? '' : krtHtml` ${marker('fewReports')}`
-    }`;
+    return krtHtml`<strong>${valueOf(rating)}</strong> <span class="text-muted">(${basisOf(rating)})</span>`;
 }
 
 /**
  * Renders how reliable members found a stock or demand.
  *
  * @param {RatingAggregate | null | undefined} rating the aggregate
- * @returns {KrtHtml | null} the percentage with its members, or null without a report
+ * @returns {KrtHtml | null} the percentage with its members, or null below the minimum of members
  */
 export function availabilityText(rating) {
     if (!rating) return null;
-    return krtHtml`<span>${routeText('rating.availability', decimal(rating.value ?? 0))} (${countText('rating.members', rating.members ?? 0)})</span>${
-        rating.conclusive ? '' : krtHtml` ${marker('fewReports')}`
-    }`;
+    return krtHtml`<span>${routeText('rating.availability', decimal(rating.value ?? 0))} (${countText('rating.members', rating.members ?? 0)})</span>`;
 }
 
 /**
  * Renders the shares of the values as one bar each.
  *
- * @param {RatingAggregate} rating the aggregate
+ * @param {RatingObject | undefined} object what they rate
+ * @param {RatingShare[]} shares the share of each value
  * @returns {KrtHtml} the bars with the name and the percentage of each value
  */
-export function distribution({ object, distribution: shares = [] }) {
+export function shareBars(object, shares) {
     return krtHtml`<ul class="rating-shares">${shares.map(
         ({ value, percent = 0 }) =>
             krtHtml`<li><span>${stepName(object?.scale, value)}</span><div class="meter" aria-hidden="true"><i class="meter__fill--info" data-krtm-width="${percent}"></i></div><span>${`${decimal(percent)} %`}</span></li>`,
@@ -130,10 +127,11 @@ export function distribution({ object, distribution: shares = [] }) {
 /**
  * Renders the shares of an availability as one stacked bar.
  *
- * @param {RatingAggregate} rating the aggregate
+ * @param {RatingObject | undefined} object what they rate
+ * @param {RatingShare[]} shares the share of each value
  * @returns {KrtHtml} the bar and the shares as text
  */
-export function stackedBar({ object, distribution: shares = [] }) {
+export function stackedBar(object, shares) {
     const texts = shares
         .filter(({ percent = 0 }) => percent > 0)
         .map(({ value, percent = 0 }) => `${stepName(object?.scale, value)} ${decimal(percent)} %`);

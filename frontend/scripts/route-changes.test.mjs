@@ -23,10 +23,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHOICES, job, load, route, SHIPS, stop } from './route-harness.mjs';
 
-const { RouteChoices, RouteHistory, changeBlock, changeGroups, editedStatus } = load(
-    ['route-choices', 'route-history', 'route-changes', 'route-edit-controls'],
-    ['RouteChoices', 'RouteHistory', 'changeBlock', 'changeGroups', 'editedStatus'],
-);
+const { RouteChoices, RouteHistory, changeBlock, changeGroups, comparedFigures, editedStatus } =
+    load(
+        [
+            'route-choices',
+            'route-history',
+            'route-changes',
+            'route-deviations',
+            'route-edit-controls',
+        ],
+        [
+            'RouteChoices',
+            'RouteHistory',
+            'changeBlock',
+            'changeGroups',
+            'comparedFigures',
+            'editedStatus',
+        ],
+    );
 
 const line = (status, scuBefore = 10, scuAfter = 10) => ({
     status,
@@ -79,6 +93,25 @@ test('the figures stand beside the ones before, with the change in percent', () 
     assert.match(text, /kpi-delta--neg">\+5 min \(\+50 %\)/);
     assert.match(text, /\+4\.000 aUEC&#x2F;h</);
     assert.match(text, /change\.none/);
+});
+
+test('a figure that is unknown now or was before tells no change', () => {
+    const edited = shown(
+        { before: { profit: 1000, seconds: null, profitPerHour: 2000 }, lines: [] },
+        { profitPerHour: null },
+    );
+    const none = { before: null, now: null, difference: null, percent: null };
+    const opened = String(
+        comparedFigures({
+            profit: { before: 1000, now: 1000, difference: 0, percent: 0 },
+            seconds: none,
+            profitPerHour: { ...none, before: 2000 },
+        }),
+    );
+    for (const text of [edited, opened]) {
+        assert.equal(text.split('class="kpi-delta').length - 1, 1);
+        assert.match(text, /class="kpi-delta ">±0 aUEC \(±0 %\)/);
+    }
 });
 
 test('every duration and rate beside its earlier value is marked as an estimate', () => {

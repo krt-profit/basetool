@@ -50,7 +50,7 @@ tests:
         values: "0+1x40"
       - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/starmap/matches/stock", status="429"}'
         values: "0+30x40"
-      - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/starmap/redirects/{id}", status="404"}'
+      - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/starmap/redirects", status="404"}'
         values: "0+30x40"
     alert_rule_test:
       - eval_time: 30m

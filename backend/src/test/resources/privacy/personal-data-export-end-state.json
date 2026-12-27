@@ -56,9 +56,11 @@
       "NAMES_REMOVED_AFTER_THREE_YEARS" : "Die Einträge bleiben; Namen und Freitexte werden 3 Jahre nach der Entscheidung, dem Ende des Einsatzes oder der letzten Änderung des abgeschlossenen Auftrags automatisch entfernt, auf Antrag früher.",
       "DELETION_REQUEST" : "Solange dein Konto besteht; mit der ausgeführten Löschung entfernt.",
       "CONNECTION" : "Solange die Verbindung besteht; nach der Trennung 90 Tage.",
+      "LOADOUT_REPORT" : "Bis ein Administrator die Meldung geschlossen hat, danach 90 Tage.",
       "EXCHANGE_NINETY_DAYS" : "90 Tage.",
       "SHIP_LINK" : "Bis das Schiff gelöscht wird, spätestens mit deinem Konto.",
       "CLIENT_ORDER_KEY" : "Solange der Raffinerieauftrag besteht, danach bis kein Änderungsprotokoll mehr darauf verweist, höchstens 90 Tage länger.",
+      "EXCHANGE_SEVEN_DAYS" : "7 Tage und bis zu einen Tag länger.",
       "UNLINKED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach ohne Bezug zu dir erhalten.",
       "NOTIFICATION_WINDOWS" : "Gelesen 90 Tage nach dem Lesen, ungelesen 180 Tage nach der Erstellung.",
       "REASSIGNED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach einem Administrator zugeordnet, damit die Organisationshistorie lesbar bleibt.",
@@ -408,6 +410,16 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "sharingBan",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "banned_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "connectedApps",
     "right" : "ART_15_20",
     "activity" : "CONNECTED_APPLICATIONS",
@@ -423,6 +435,53 @@
       "revoked_at" : null,
       "created_at" : "<instant>",
       "updated_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutReportsMade",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "LOADOUT_REPORT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "reported_name" : "Loadout von #OTHER_MEMBER#",
+      "report_text" : "Gemeldet von einem Freund von #OTHER_MEMBER#",
+      "reported_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutReportsAbout",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "LOADOUT_REPORT",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "reported_name" : "Loadout für #OTHER_MEMBER#",
+      "reported_at" : "<instant>",
+      "closed_at" : "<instant>",
+      "outcome" : "CONFIRMED"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutValueReports",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "LOADOUT_REPORT",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "value_kind" : "NOMINAL_DPS",
+      "build_version" : "4.8.0-live.1",
+      "formula_version" : 2,
+      "calculated" : 100.0,
+      "shown" : 90.0,
+      "setup" : "{}",
+      "report_text" : "Gemessen mit #OTHER_MEMBER#",
+      "reported_at" : "<instant>",
+      "closed_at" : "<instant>",
+      "outcome" : "REJECTED"
     } ],
     "truncated" : false
   }, {
@@ -572,6 +631,20 @@
       "refinery_order_id" : "<uuid>",
       "created_at" : "<instant>",
       "retired_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "exchangeKeyedWrites",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "EXCHANGE_SEVEN_DAYS",
+    "sources" : [ "SYSTEM", "CONNECTED_APPLICATION" ],
+    "rows" : [ {
+      "client_id" : "zzz-export-client",
+      "idempotency_key" : "request-1",
+      "content_hash" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result" : "{\"applied\":1}",
+      "recorded_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
@@ -848,6 +921,20 @@
       "frequency" : null,
       "created_at" : null,
       "updated_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "missionLoadoutChoices",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "mission" : "Konvoi mit #OTHER_MEMBER#",
+      "ship_type" : "Zzz Export Hull",
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
@@ -1668,6 +1755,8 @@
       "note" : "Saved note",
       "title" : "A → B",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{\"stops\": [{\"trades\": [{\"scu\": 5}], \"violations\": [\"EXCLUDED\"]}]}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,
@@ -1688,6 +1777,8 @@
       "name" : "Shared run",
       "title" : "A → B",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,
@@ -1708,6 +1799,8 @@
       "note" : "Unit note",
       "title" : "A → B",
       "request" : "{}",
+      "ships" : "[]",
+      "route" : "{}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,
@@ -1735,6 +1828,106 @@
       "origin" : "web",
       "counted_rating" : null,
       "counted_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlight",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "source_kind" : "SAVED",
+      "source_id" : "<uuid>",
+      "source_name" : "Own run",
+      "start_id" : "<uuid>",
+      "start_job_id" : "<uuid>",
+      "start_route_index" : 0,
+      "request" : "{}",
+      "ships" : "[]",
+      "route" : "{\"marks\": []}",
+      "full_plan" : null,
+      "position_step" : 1,
+      "planned_profit" : 1500,
+      "started_at" : "<instant>",
+      "last_write_at" : "<instant>",
+      "last_client" : null,
+      "last_device" : "PHONE",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlightTrades",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "stop_index" : 0,
+      "ship_index" : 0,
+      "commodity_id" : "<uuid>",
+      "side" : "PURCHASE",
+      "planned_scu" : 10,
+      "planned_price" : 5000,
+      "actual_scu" : 8,
+      "actual_price" : 5100,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteMissionFlightTicks",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "started_at" : "<instant>",
+      "stop_index" : 0,
+      "ship_index" : 0,
+      "commodity_id" : "<uuid>",
+      "side" : "PURCHASE",
+      "actual_scu" : 19,
+      "actual_price" : 7100,
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlightEarlierPlans",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "edit_step" : 0,
+      "route_counter" : 1,
+      "request" : "{}",
+      "route" : "{}",
+      "full_plan" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteFlightHistory",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "source_kind" : "COMPUTED",
+      "start_id" : "<uuid>",
+      "outcome" : "FINISHED",
+      "title" : "A → B",
+      "stop_reached" : 2,
+      "stop_count" : 2,
+      "ship_count" : 1,
+      "earned_profit" : 1400,
+      "planned_profit" : 1500,
+      "ended_at" : "<instant>",
+      "request" : "{}",
+      "ships" : "[]",
+      "route" : "{}",
+      "loading_jobs" : "[]"
     } ],
     "truncated" : false
   }, {

@@ -289,6 +289,8 @@ for (const buttons of ['starmap-controls', 'starmap-measure-toggle']) {
         armistice: true,
         monitored: false,
         faction: 'UEE',
+        jurisdiction: 'Ungoverned',
+        jurisdictionDe: null,
         equipment: [
             { equipment: 'CLINIC', origin: 'UEX' },
             { equipment: 'FREIGHT_ELEVATOR', origin: 'GAME' },
@@ -301,7 +303,7 @@ for (const buttons of ['starmap-controls', 'starmap-measure-toggle']) {
         description: 'A <b>big</b> city',
     });
     await page.rest();
-    assert.match(head(), /armistice\{0\}<[^]*UEE</);
+    assert.match(head(), /armistice\{0\}<[^]*>Ungoverned<[^]*UEE</);
     assert.doesNotMatch(head(), /monitored/);
     assert.match(body.markup, /title="origin\.UEX\{0\}">equipment\.CLINIC/);
     assert.match(body.markup, /title="origin\.GAME\{0\}">equipment\.FREIGHT_ELEVATOR/);
@@ -359,14 +361,24 @@ for (const buttons of ['starmap-controls', 'starmap-measure-toggle']) {
         drawn: false,
         mark: 'NOT_IN_GAME',
     });
+    const kiosk = object('kiosk', 'OUTPOST', [0, 6_000_000, 0], {
+        terminals: [{ id: 't-kiosk', name: 'Kiosk' }],
+        tradeCount: 1,
+    });
     const page = await open({
-        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost] }),
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost, kiosk] }),
     });
     await page.click('starmap-list', { mapId: 'twin-a' });
     assert.match(
         page.element('starmap-details-body').markup,
         /unlinked/,
         'UEX has no place for it',
+    );
+    await page.click('starmap-list', { mapId: 'kiosk' });
+    assert.doesNotMatch(
+        page.element('starmap-details-body').markup,
+        /unlinked/,
+        'a terminal is trade data, with or without a place of UEX',
     );
     await page.click('starmap-list', { mapId: 'ruin' });
     assert.equal(page.element('starmap-details-tabs').hidden, true, 'only the head is left');
@@ -629,7 +641,7 @@ const loadGlobe = () =>
         /data-details-tab="trade"[^]*tab-count">2</,
         'the count stands before the prices are read',
     );
-    assert.ok(!page.asked.some((url) => url.endsWith('/trade')), 'a closed tab reads nothing');
+    assert.ok(!page.asked.some((url) => url.includes('/trade?')), 'a closed tab reads nothing');
     await page.click('starmap-details-tabs', { detailsTab: 'trade' });
     assert.match(
         body.markup,
@@ -902,7 +914,7 @@ const loadGlobe = () =>
     const page = await open({
         readMatches: (what) => {
             reads.push(what);
-            return answer(what);
+            return answer();
         },
         goodSources: {
             'remote-materials': async (query) => [{ value: 'g1', label: `Gold ${query}` }],
@@ -1392,7 +1404,10 @@ const loadGlobe = () =>
     });
     assert.match(stock.element('starmap-details-body').markup, /Gold</, 'the tab opens once known');
     assert.equal(stock.visited.at(-1), '?object=lorville&tab=stock');
-    assert.equal(stock.asked.filter((url) => url.endsWith('/stock')).length, 1);
+    assert.equal(
+        stock.asked.filter((url) => url === '/starmap/places/stock?id=lorville').length,
+        1,
+    );
 
     const without = await open({ address: '?object=lorville&tab=stock' });
     assert.equal(without.visited.at(-1), '?object=lorville&tab=overview');
@@ -1407,7 +1422,7 @@ const loadGlobe = () =>
         address: '?object=lost',
         readObject: () => Promise.reject(Object.assign(new Error('slow'), { status: 429 })),
     });
-    const searches = () => limited.asked.filter((url) => url.includes('/objects/')).length;
+    const searches = () => limited.asked.filter((url) => url.includes('/objects?')).length;
     await limited.click('starmap-list', { mapId: 'stanton' });
     await limited.pass(90);
     assert.equal(searches(), 1, 'an object nobody waits for is not searched again');
@@ -1431,7 +1446,8 @@ const loadGlobe = () =>
     let objects = SYSTEM.objects;
     let down = false;
     const systems = () => ({ ...OVERVIEW, systems: [{ ...OVERVIEW.systems[0], checksum }] });
-    const placeReads = () => page.asked.filter((url) => url.endsWith('/places/lorville')).length;
+    const placeReads = () =>
+        page.asked.filter((url) => url === '/starmap/places?id=lorville').length;
     const page = await open({
         overview: systems,
         readSystem: () =>
@@ -1886,4 +1902,89 @@ for (const view of ['top', 'schema', 'globe']) {
     await page.step('equipment:REFUEL');
     await page.step('equipment:REFUEL');
     assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'also one that was there before');
+}
+
+/** How long the map rests before its names look for new spots, in milliseconds. */
+const SETTLE = 200;
+
+/** How long a name stays shown or away at least while the map moves, in milliseconds. */
+const HOLD = 300;
+
+/** Matches the name of the planet on the map. */
+const HURSTON_NAME = /text-anchor="\w+">hurston/;
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    /** Which side of the planet its name stands on, or undefined without a name. */
+    const side = () => /text-anchor="(\w+)">hurston/.exec(page.drawing.markup)?.[1];
+    assert.equal(side(), 'start', 'the name stands to the right of the planet');
+    page.haul(100, 0);
+    assert.equal(side(), 'start', 'a name that still fits stays while the map moves');
+    page.haul(130, 0);
+    assert.equal(side(), undefined, 'one that no longer fits is left out, not moved elsewhere');
+    page.drawAfter(SETTLE - 1);
+    assert.equal(side(), undefined, 'the movement may go on');
+    page.haul(5, 0);
+    assert.equal(page.timersOf(SETTLE), 1, 'every step of a movement starts the wait anew');
+    page.drawAfter(SETTLE);
+    assert.ok(side() && side() !== 'start', 'at rest it finds another spot');
+
+    page.spin(-10, [500, 400]);
+    assert.equal(page.timersOf(SETTLE), 1, 'the wheel moves the map as well');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.press('+');
+    page.haul(150, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
+    page.keyDown('-');
+    assert.match(page.drawing.markup, HURSTON_NAME, 'a cut places the names at once');
+    assert.equal(page.timersOf(SETTLE), 0, 'nothing waits after a cut');
+    page.allowMovement();
+    page.keyDown('+');
+    assert.equal(page.timersOf(SETTLE), 1, 'after a smooth movement they wait');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const level = page.crumbs();
+    for (let turn = 0; turn < 40 && page.crumbs() === level; turn++) page.spin(-240, [732, 400]);
+    assert.equal(page.timersOf(SETTLE), 1, 'the wheel is still turning');
+    assert.match(page.drawing.markup, /lorville<\/text>/, 'a new level has its names at once');
+}
+
+{
+    const page = await open({ loadGlobe });
+    await page.choose('globe');
+    await page.choose('top');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.haul(230, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
+    page.showView('globe');
+    assert.match(page.drawing.markup, HURSTON_NAME, 'another view has its names at once');
+}
+
+{
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.haul(230, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
+    page.moveClock(HOLD - 1);
+    page.haul(-230, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'it stays away for a moment');
+    page.moveClock(1);
+    page.haul(5, 0);
+    assert.match(page.drawing.markup, HURSTON_NAME, 'then it is back while the map still moves');
+    assert.equal(page.timersOf(SETTLE), 1, 'the map does not rest yet');
+
+    page.moveClock(HOLD - 1);
+    page.haul(225, 0);
+    assert.match(page.drawing.markup, HURSTON_NAME, 'one that has just come back stays');
+    page.moveClock(1);
+    page.haul(5, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'until its moment is over');
 }

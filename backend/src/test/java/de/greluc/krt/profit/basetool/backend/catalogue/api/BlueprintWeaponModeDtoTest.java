@@ -20,7 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -44,8 +47,7 @@ class BlueprintWeaponModeDtoTest {
 
   @Test
   void aShotgunModeWithEightProjectiles_hasEightTimesTheDamageAsAlpha_andAlphaTimesRpmOver60() {
-    BlueprintWeaponModeDto dto =
-        BlueprintWeaponModeDto.of(mode(WeaponFireModeKind.CONDITIONAL, 8, 5.75, 385.0));
+    BlueprintWeaponModeDto dto = dto(mode(WeaponFireModeKind.CONDITIONAL, 8, 5.75, 385.0));
 
     assertThat(dto.alpha()).isEqualTo(46.0);
     assertThat(dto.nominalDps()).isEqualTo(46.0 * 385.0 / 60);
@@ -57,7 +59,7 @@ class BlueprintWeaponModeDtoTest {
       value = WeaponFireModeKind.class,
       names = {"BURST", "CHARGED"})
   void aBurstOrChargedMode_hasNoAlphaAndNoDamagePerSecond(WeaponFireModeKind kind) {
-    BlueprintWeaponModeDto dto = BlueprintWeaponModeDto.of(mode(kind, 1, 30.0, 120.0));
+    BlueprintWeaponModeDto dto = dto(mode(kind, 1, 30.0, 120.0));
 
     assertThat(dto.alpha()).isNull();
     assertThat(dto.nominalDps()).isNull();
@@ -65,11 +67,71 @@ class BlueprintWeaponModeDtoTest {
 
   @Test
   void anUnstatedInput_leavesTheDerivedValuesEmpty() {
-    assertThat(BlueprintWeaponModeDto.of(mode(WeaponFireModeKind.RAPID, null, 13.0, 800.0)).alpha())
-        .isNull();
-    BlueprintWeaponModeDto withoutRate =
-        BlueprintWeaponModeDto.of(mode(WeaponFireModeKind.SINGLE, 1, 13.0, null));
+    assertThat(dto(mode(WeaponFireModeKind.RAPID, null, 13.0, 800.0)).alpha()).isNull();
+    BlueprintWeaponModeDto withoutRate = dto(mode(WeaponFireModeKind.SINGLE, 1, 13.0, null));
     assertThat(withoutRate.alpha()).isEqualTo(13.0);
     assertThat(withoutRate.nominalDps()).isNull();
+  }
+
+  @Test
+  void aSequence_hasTheDpsOfAllItsSteps_onEachOfItsEntries_asAnEstimate() {
+    List<BlueprintWeaponModeDto> dtos =
+        BlueprintWeaponModeDto.of(
+            List.of(sequence(5.0, 0), sequence(7.0, 1), mode(WeaponFireModeKind.RAPID)));
+
+    assertThat(dtos)
+        .extracting(BlueprintWeaponModeDto::alpha, BlueprintWeaponModeDto::nominalDps)
+        .containsExactly(tuple(5.0, 12.0), tuple(7.0, 12.0), tuple(13.0, 26.0));
+    assertThat(dtos)
+        .extracting(BlueprintWeaponModeDto::nominalDpsAssumptions)
+        .containsExactly(
+            List.of(ValueAssumption.SEQUENCE_TIMING),
+            List.of(ValueAssumption.SEQUENCE_TIMING),
+            List.of());
+  }
+
+  @Test
+  void aSequenceWhoseTimingIsNotStored_hasNoDps_insteadOfThatOfItsFireRate() {
+    BlueprintWeaponModeDto dto = dto(mode(WeaponFireModeKind.SEQUENCE, 1, 13.0, 120.0));
+
+    assertThat(dto.alpha()).isEqualTo(13.0);
+    assertThat(dto.fireRate()).isEqualTo(120.0);
+    assertThat(dto.nominalDps()).isNull();
+    assertThat(dto.nominalDpsAssumptions()).isEmpty();
+  }
+
+  private static @NotNull BlueprintWeaponModeDto dto(@NotNull GameItemWeaponMode mode) {
+    return BlueprintWeaponModeDto.of(List.of(mode)).getFirst();
+  }
+
+  /** The rapid second fire mode of a weapon whose first one is a sequence. */
+  private static @NotNull GameItemWeaponMode mode(@NotNull WeaponFireModeKind kind) {
+    GameItemWeaponMode mode = mode(kind, 1, 13.0, 120.0);
+    mode.setModeIndex(1);
+    return mode;
+  }
+
+  /**
+   * Builds an entry of a sequence of two steps that each take half a second.
+   *
+   * @param damage the damage of the step's one projectile
+   * @param position the step the entry holds
+   * @return the entry
+   */
+  private static @NotNull GameItemWeaponMode sequence(double damage, int position) {
+    GameItemWeaponMode mode = mode(WeaponFireModeKind.SEQUENCE, 1, damage, 900.0);
+    mode.setDetails(
+        new WeaponModeDetails(
+            new DamageByType(damage, 0.0, 0.0, 0.0, 0.0, 0.0),
+            null,
+            null,
+            null,
+            null,
+            null,
+            new WeaponSequence(
+                WeaponSequenceMode.LOOPING,
+                2,
+                List.of(new WeaponSequenceStep(position, 0.5, WeaponDelayUnit.SECONDS, 1, true)))));
+    return mode;
   }
 }

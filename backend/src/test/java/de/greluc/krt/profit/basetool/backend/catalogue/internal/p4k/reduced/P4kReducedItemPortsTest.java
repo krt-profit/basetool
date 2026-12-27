@@ -200,15 +200,17 @@ class P4kReducedItemPortsTest {
   }
 
   @Test
-  void anUnknownDisplayNameId_storesNoNameAndKeepsThePortsOrigin() throws IOException {
+  void aDisplayNameTheTablesLack_makesTheReadingUnknown_andKeepsThePortsPlaces()
+      throws IOException {
     ObjectNode row = fixture();
     port(row, 1).set("displayName", json(cell("'name:99:@unknown'")));
     ports.accept(row);
 
-    P4kItemPort turret = ports.ports(ITEM, RECORD, texts).ports().get(1);
+    P4kItemPorts read = ports.ports(ITEM, RECORD, texts);
 
-    assertThat(turret.displayName()).isNull();
-    assertThat(turret.origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(read.unreadable()).containsExactly("displayName");
+    assertThat(read.ports()).hasSize(2);
+    assertThat(read.ports().get(1).displayName()).isNull();
   }
 
   @ParameterizedTest(name = "{0}")

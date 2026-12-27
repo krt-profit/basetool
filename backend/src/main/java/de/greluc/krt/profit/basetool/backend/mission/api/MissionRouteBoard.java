@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.api;
 
+import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -45,28 +47,29 @@ public interface MissionRouteBoard {
   RouteMission readable(@NotNull UUID missionId);
 
   /**
-   * Reads a mission for a caller who may manage it.
+   * Reads a mission for a caller who may see and manage it.
    *
    * @param missionId the mission
    * @return the mission with what the caller may do
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the mission is
    *     unknown
-   * @throws org.springframework.security.access.AccessDeniedException when the caller may not
-   *     manage it
+   * @throws org.springframework.security.access.AccessDeniedException when the caller may not see
+   *     or not manage it
    */
   @NotNull
   RouteMission manageable(@NotNull UUID missionId);
 
   /**
-   * Reads a mission for a caller who may manage it. It joins the caller's transaction and holds the
-   * mission's row until that ends, so that the mission is not finished or opened again meanwhile.
+   * Reads a mission for a caller who may see and manage it. It joins the caller's transaction and
+   * holds the mission's row until that ends, so that the mission is not finished or opened again
+   * meanwhile.
    *
    * @param missionId the mission
    * @return the mission with what the caller may do
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the mission is
    *     unknown
-   * @throws org.springframework.security.access.AccessDeniedException when the caller may not
-   *     manage it
+   * @throws org.springframework.security.access.AccessDeniedException when the caller may not see
+   *     or not manage it
    */
   @NotNull
   RouteMission holdManageable(@NotNull UUID missionId);
@@ -81,8 +84,8 @@ public interface MissionRouteBoard {
    * @return the mission with the new counter
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
-   * @throws org.springframework.security.access.AccessDeniedException when the caller may not
-   *     manage the mission
+   * @throws org.springframework.security.access.AccessDeniedException when the caller may not see
+   *     or not manage the mission
    */
   @NotNull
   RouteMission changeOrder(@NotNull UUID missionId, long expectedVersion);
@@ -98,18 +101,34 @@ public interface MissionRouteBoard {
   List<RouteUnit> units(@NotNull UUID missionId);
 
   /**
-   * Tells the registered participants of a route fleet's units, the owners of their hangar ships
-   * and their crews, that the route's stored plan changed (REQ-TRADE-176). It joins the caller's
-   * transaction and sends after the commit.
+   * Tells which units of the mission a member flies and whether they lead it. It asks for the
+   * member's id alone, so that work outside a request can ask as well; a right that comes from a
+   * role does not count. The answer is as new as the last commit, whatever the caller's transaction
+   * read before.
    *
    * @param missionId the mission
-   * @param routeId the route
-   * @param position the route's place in the mission's order, counted from 1
-   * @param unitIds the units of the fleet
+   * @param memberId the member
+   * @return the member's part
    */
-  void planChanged(
-      @NotNull UUID missionId,
-      @NotNull UUID routeId,
-      int position,
-      @NotNull Collection<UUID> unitIds);
+  @NotNull
+  MissionPart partOf(@NotNull UUID missionId, @NotNull UUID memberId);
+
+  /**
+   * Names a mission for its audit log, asked without a request as well.
+   *
+   * @param missionId the mission
+   * @return its name
+   */
+  @NotNull
+  String nameOf(@NotNull UUID missionId);
+
+  /**
+   * Names members as a peer sees them (REQ-SEC-040).
+   *
+   * @param members the members
+   * @return the ones that still have an account
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, UserReferenceDto> peers(@NotNull Collection<UUID> members);
 }

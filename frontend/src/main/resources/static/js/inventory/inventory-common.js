@@ -25,6 +25,7 @@ import { assignFormAction, safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { freeBand } from '/js/kernel/krt-free-band.js';
 import { refreshOwnerPicker } from '/js/kernel/krt-owner-picker.js';
@@ -1641,8 +1642,8 @@ function createLager(cfg) {
                     broadcastOrdersChanged([body.targetId]);
                 }
             },
-            onError(status) {
-                if (status === 409 && body.field === 'JOB_ORDER') {
+            onError(status, problem) {
+                if (isConflict(status, problem) && body.field === 'JOB_ORDER') {
                     refreshAllocationSnapshot(split, pop);
                     const picker = pop.querySelector('[data-provision-picker]');
                     showFrontendErrorToast(

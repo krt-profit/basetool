@@ -413,8 +413,9 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > 107 call sites wrote `overlay.style.display` directly; every one now calls the contract, and so do
 > the shared `open-modal-display` / `close-modal-display` triggers and the mission page's
 > `krtModalOpen` / `krtModalClose` (kept as aliases). What the contract guarantees for every dialog:
-> the class state below; focus moves in on open (`[autofocus]`, else the first visible field, else
-> the frame — never a button, so Enter can not hit „Löschen") and returns to the opening control on
+> the class state below; focus moves in on open (`[autofocus]`, else the cancel button of a dialog
+> that only asks, else the first visible field, else the frame — never a button that acts, so Enter
+> can not hit „Löschen") and returns to the opening control on
 > close; **Escape closes the topmost dialog** by clicking its own close control, so whatever the page
 > does on close still runs (a dialog may opt out with `data-modal-static`). **A press that started
 > inside the dialog frame never dismisses it:** a text selection dragged out of a field and released
@@ -427,12 +428,52 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > and background lock that before existed only on two pages. The class
 > stays on the element (live sync's "is a dialog open?" probe, the layout guard and the E2E suite key
 > on it), `styles.css` undoes the user-agent dialog box so it is the same full-viewport scrim, and a
-> dialog shown by its class alone (a server-rendered open dialog, the layout guard revealing every
-> dialog) is still shown — and upgraded to a modal one by the contract's observer, which also closes
-> the modal state of any dialog hidden without the contract, so no code path can leave an invisible
-> dialog holding the page inert. Because the page behind an open dialog is inert, a toast, the KRT
-> confirm and a programmatic download link are appended to `krtModal.layerRoot()` — the open dialog —
-> and a toast is handed back to the body when its dialog closes.
+> dialog shown by its class alone (the layout guard revealing every dialog) is still shown, but it is
+> no modal one: a dialog the server renders open is opened through `krtModal.open` on load, and a
+> test fails on a script that shows or hides a dialog past the contract. The contract's observer
+> closes the modal state of any dialog hidden without the contract, so no code path can leave an
+> invisible dialog holding the page inert. Because the page behind an open dialog is inert, a toast and a
+> programmatic download link are appended to `krtModal.layerRoot()` — the open dialog. A toast and
+> the maintenance banner move with the topmost dialog: into one that opens above them, and on to the
+> dialog under it, else to the body, when it closes. The topmost dialog is the one opened last,
+> wherever it stands in the document.
+>
+> **A dialog that only asks opens on its cancel button** (owner decision, 2026-12-26), so two quick
+> presses of Enter delete, reverse and book nothing. The same holds for a dialog that opens on a
+> preset amount and is ready to send. `krtModal` recognises a question: its foot offers `.btn-ghost`,
+> the cancel button, beside another action, and it either shows no field, or its action is a
+> `.btn-danger` and no `required` field is empty. While a required reason or word is missing, the
+> focus is on the first field instead. Where the safe button is not a `.btn-ghost`, or a dialog with
+> fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
+> „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY, booking stock out,
+> marking it as stolen, receiving a donation, storing the yield of a refinery order, the delivery,
+> acceptance and settlement of a purchase, marking a trade of a route, and the Bank repair of order
+> money. A dialog that opens on a stored value and changes nothing when it is sent unchanged keeps
+> its first field. A dialog that opens on a button of its foot is described by its text. An Enter or
+> Escape held down since any dialog opened or closed is ignored until it is released. The
+> confirmations inside a page (lifting a P4K correction, the preview of a P4K review) put the focus on
+> „Abbrechen" too. A dialog that is filled in and sent with Enter keeps the focus on its first field.
+>
+> **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
+> question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
+> it is disabled or hidden, `krt:focus-lost` names the control on the document, so a page that
+> renders its controls anew can choose another (REQ-LOADOUT-032). A control whose dialog can outlive a
+> refresh therefore has an `id`. Code: `kernel/focus-return.js`.
+>
+> **The KRT confirm is a dialog of this contract.** `showKrtConfirm` (`kernel/toast.js`) builds a
+> `<dialog class="krt-modal-overlay krt-confirm-overlay">` in the body and opens and closes it
+> through `krtModal`, so the browser decides which one of several dialogs gets a key and keeps the
+> focus out of the page. It is an `alertdialog` named by its heading and, where it has a text,
+> described by it. The cancel button has the focus at once, in every question, so two quick presses of
+> Enter delete nothing (owner decision, 2026-12-26). Tab goes on to the confirm button. Enter presses
+> the button that has the focus and does nothing while none has it; Escape and a click beside the frame
+> cancel; the opener gets the focus back. An Escape on a question does not reach the page's own listeners, which would
+> close the dialog under it and lose what was typed. An Enter or Escape that is held down since a
+> question opened or closed neither answers one nor acts on the page. `krtModal` fires
+> `krt:modal-closing` on a dialog before it closes it, and a question whose dialog closes is
+> cancelled. A control that opens a question stays enabled until the answer, or it cannot take the
+> focus back; `krtFetch` enables the control of a stale save before it asks, also one that its page
+> disabled for the save.
 >
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
@@ -508,6 +549,19 @@ the frame.
 - [x] Every dialog on every page route and on a seeded mission, operation, order, refinery order and
   bank account opens modally with a title, an accessible name and a visible ✕, takes focus, and
   closes on Escape and on its ✕. A declared dialog the walk does not reach is listed with its reason.
+- [x] A key answers only the topmost of two questions, a dialog above a question takes the keys, and
+  a question is cancelled when the dialog under it closes.
+- [x] A question opens with the focus on „Abbrechen": a second Enter cancels it, and Tab and Enter
+  confirm it. A held Enter neither answers one nor opens it again.
+- [x] A dialog that only asks opens on „Abbrechen", and one whose required field is empty on its
+  first field. Templates set `autofocus` only on a safe button, every dialog
+  that asks names its cancel button, and no script gives the focus to a button that confirms.
+- [x] A dialog whose first field is a preset number opens on „Abbrechen", unless the number is a
+  stored value.
+- [x] An Enter held down opens a dialog once and leaves it open.
+- [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
+  save button has the focus again.
+- [x] A dialog that opens takes the toasts and the maintenance banner with it and hands them back.
 - [x] A page script that binds a dialog's close by `closeClass` binds **every** control carrying
   that class (`querySelectorAll`), the ✕ in the head and a footer's „Abbrechen" alike — the wrapper
   renders the ✕ first, so a `querySelector` binds only the ✕ and leaves the footer button dead
@@ -516,7 +570,9 @@ the frame.
 **Enforced by:** `SingleModalShapeTest` (`everyOverlayIsANativeDialog`,
 `everyDialogIsRenderedByTheWrapper`), `ModalWrapperRenderTest`, `DialogA11yE2eTest`
 (`everyDialogFollowsTheContract`), `AdminMissionDataCrudE2eTest`
-(`cancelButtonClosesEachCreateDialog`),
+(`cancelButtonClosesEachCreateDialog`), `scripts/krt-confirm.test.mjs`,
+`MissionTemplateEditorE2eTest` and `PersonalInventoryCrudE2eTest`
+(`escapeOnTheQuestionOfAStaleSaveKeepsTheDialogAndItsText`, the KRT confirm),
 `AdminPersonalBlueprintsPageControllerMvcTest`,
 `TouchClassLayoutE2eTest`
 
@@ -694,7 +750,8 @@ uses `(width <= 768px)`, `(width <= 1024px)` or `(width >= 1440px)` — or a ran
 and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing else (owner decision 24). Stylelint's `media-feature-name-value-allowed-list` enforces it in both
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
-document the values (a custom property cannot be used inside `@media`). The fifteen earlier values
+document the values (a custom property cannot be used inside `@media`). The one height a media query
+asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
 
@@ -725,16 +782,18 @@ over letting the header scroll away like the footer. Scaling the mark's box is n
 deviation — the asset keeps its own proportions and its specified breathing room; nothing is cropped
 or forked.
 
-**On the Smartphone class the page footer scrolls with the content** (owner decision 2026-09-13);
-on every wider class it stays pinned to the viewport bottom. Pinned, it cost the phone twice: the
+**On the Smartphone class, and at any width in a window up to 500px high, the page footer scrolls
+with the content** (owner decisions 2026-09-13 and 2026-12-25); in every other window it stays pinned
+to the viewport bottom. On a phone held sideways (844×390) the header and the pinned footer took 41%
+of the height. Held portrait, a pinned footer cost the phone twice: the
 column-stacked footer is two rows tall and `main` reserved that height *again* as `padding-bottom`
 so the last line could clear it — roughly a fifth of an 812px screen spent on three legal links, on
 the class with the least room and the one the app now ships to as its mobile client (REQ-UI-020).
 
-The mechanism is `position: static` inside the `width <= 768px` block, and one consequence is not
-optional: **`--krt-footer-height` means "how much of the viewport bottom is covered", not "how tall
-the footer is".** `sidebar.js` publishes `0` whenever the footer is not `fixed`, because every
-reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
+The mechanism is `position: static` inside the block for `(width <= 768px), (height <= 500px)`, and
+one consequence is not optional: **`--krt-footer-height` means "how much of the viewport bottom is
+covered", not "how tall the footer is".** `sidebar.js` reads the footer's position with every
+measurement and publishes `0` whenever it is not `fixed`, because every reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
 Materialbörse / Preis-Übersicht panels, the `bottom` of the sticky form actions (`.form-actions--sticky`) and of the
 operation payout table's pinned sum row, and the mission-detail padding — would otherwise reserve
 space for a footer that is not there.
@@ -923,7 +982,7 @@ a geometric check had no rule for:
 - **The sign-in form follows the same 16px rule** (`krt-login-v3.css`), since it is the first screen
   of the installed app.
 - **A scrolling tab strip shows its current tab.** On `/purchasing/report` the active tab was the
-  fourth of four and loaded off-screen; `common-handlers.js` scrolls the strip, never the page, so
+  fourth of four and loaded off-screen; `krt-tab-strips.js` scrolls the strip, never the page, so
   the current `.tab-nav` or `.krt-segmented` item is in view.
 
 **A sixth round, 2026-10-19: row buttons and tab strips on touch** (owner decision, after the
@@ -948,7 +1007,9 @@ design-system walk of every page on all six device classes):
   `kernel/krt-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position,
   a `ResizeObserver` and the parts that come and go; a scroll-driven animation would need no script
   but is not in Safari 18.4 or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
-  with its scroll position.
+  with its scroll position. A strip that a fragment swap brings in gets the same cues
+  (`krt-scroll-cue.test.mjs`), and `kernel/krt-tab-strips.js` scrolls its current tab into view; a
+  tab wider than its strip shows its beginning (`krt-tab-strips.test.mjs`).
 
 **Acceptance**
 
@@ -995,8 +1056,14 @@ design-system walk of every page on all six device classes):
 - [ ] A link in a legal document (`.legal-doc a`) may break anywhere (`overflow-wrap: anywhere`),
   so a bare URL or e-mail address in the privacy policy or the imprint wraps inside its card
   instead of widening it.
-- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it the footer is
-  `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it, in a window
+  higher than 500px, the footer is `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [x] In a window up to 500px high and wider than 768px the footer lies below the first screen and
+  follows the content directly; the navigation rail, a sticky save bar and the starmap reach the
+  window's lower edge, and a short page still ends with its footer at that edge. From 501px on the
+  footer is pinned and nothing ends under it (`PageFooterE2eTest`).
+- [x] A focused field keeps its place on screen while the window's height crosses 500px in either
+  direction (`PageFooterE2eTest`).
 - [ ] **The page-pattern rules of REQ-UI-027 hold on every swept page** (2026-10-04): on the phone
   class no visible `.card` is wider inside than its own box (`scrollWidth` ≤ `clientWidth`; a
   `.table-responsive` scroller inside the card clips its own overflow and is allowed to scroll, the
@@ -1024,7 +1091,7 @@ design-system walk of every page on all six device classes):
   scrolled it 104 px sideways at 810 px. The hidden bubble is scaled to nothing
   (`transform: … scale(0)`, restored at once on hover or focus and only after the fade-out).
 
-**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
+**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `PageFooterE2eTest` (the footer in low and higher windows, without a stack) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
 list and every modal on the page — 96 `.krt-modal-overlay` roots, the one shape `MODAL_SHAPES` holds
 since ADR-0177: page-level overflow, cut-off elements, unscrollable tables, control floors, footer
 behaviour, chrome share, and the five page-pattern checks of REQ-UI-027 — cards scrolling sideways
@@ -2321,7 +2388,9 @@ Rule 6 pins the row link's hit area and its hover and focus cue (krt-profit/desi
 table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px. `WrapActionsLayoutE2eTest` checks at
 375, 810 and 1280 px that every action of a `.data-table--wrap-actions` lies inside the box, that
 wrapped ones keep their gap and that an empty cell takes no room on a phone, and that a field with
-`.input-error` keeps its danger border.
+`.input-error` keeps its danger border. A link dialog lists its candidates in a `.link-candidates` list,
+name and technical name on lines of their own; `CandidateListLayoutE2eTest` checks that, and that the
+candidate cards of a review case and their buttons line up.
 
 **Rollout.** Phase 0 (this requirement's foundation) ships the design-system update, the fragments,
 the scripts and the breakpoint gate; the list pages, the home page and the forms, the areas of the
@@ -2751,10 +2820,16 @@ optimistic-lock version, so an edit in one never 409s another:
   next page load, an open dashboard on its 10-minute poll (REQ-UI-034).
 - A write that meets a version conflict (409) is dropped, only the affected section reloads, and
   the hint „In einem anderen Fenster geändert – bitte erneut versuchen" shows; the other sections
-  stay as they are.
+  stay as they are. A write queued behind it is sent once the navigation was read again.
+- A write that is stored while the navigation cannot be read again shows „Gespeichert. Die Anzeige
+  konnte nicht aktualisiert werden." (REQ-FE-036); no control stays silent over an old list, and the
+  full reset does not report success over one. A navigation the server rendered without the stored
+  preferences counts as not read: the lists on the page stay.
 - A window never conflicts with itself: its writes run one at a time, and a write made while an
   earlier one is still being saved is sent with the version and the stored state that save
-  returned.
+  returned. A move of the favourites is merged into the favourites stored by then, so one starred or
+  removed just before stays so; a move whose list was rendered again meanwhile shows the stored order
+  and keeps the focus on the moved item.
 
 **Monitoring:** `basetool_navigation_preference_writes_total{section,outcome}` and
 `basetool_navigation_personalised_accounts{section}` (REQ-OBS-011); the endpoints count in
@@ -2781,6 +2856,9 @@ save carrying its version, 44 px controls up to 1024 px and 32 px above), `Navig
 the stand-in, the cleared slot, the deletion of lost keys), `NavigationTabBarMvcTest` (the bar
 per mode, the pickers, the relay), `NavigationTabBarE2eTest` (the freeze, the swap on a taken
 entry and by the neighbour buttons, the long press, the reset, the touch floor, the admin bar),
+`nav-saved-refresh.test.mjs` (a stored change whose lists cannot be read again says so and keeps the
+lists, the next change starts from the stored keys and version, a move queued behind a star, a
+conflict without a connection), `nav-favourite-order.test.mjs`,
 `NavigationResetServiceTest` (every section, both dashboards and both start pages back to the
 default, every version moved on, owner isolation, the metrics), `StartPageControlsMvcTest` (the
 reset dialog and its relay), `NavigationStartPageE2eTest` (the full reset of every section in
@@ -3318,10 +3396,12 @@ of an in-page link and a click that has to scroll first.
   (`styles.css`; non-zero only on the phone class with a tab bar, where the footer is hidden). At
   most one of the two is non-zero.
 - **Sticky save bar.** A form's sticky action bar (`.form-actions--sticky`, REQ-UI-027) sits on
-  the footer or the tab bar, so its height adds to theirs. `krt-sticky-actions.js` publishes the
+  the footer or the tab bar, so its height adds to theirs. A container that sticks one together with
+  another bar carries `data-sticky-actions` and counts as a whole. `krt-sticky-actions.js` publishes the
   height of the tallest one the page renders as `--krt-form-actions-height`, 0 without one, and
-  follows bars that appear, hide, resize or are swapped in. The live-sync pill rises by the same
-  height (REQ-FE-010).
+  follows bars that appear, hide, resize or are swapped in. At the end of the page such a bar rests
+  above `--krt-page-end-gap`, the space the page keeps below its content. The live-sync pill rises by
+  the height and, on a page with such a bar, by that gap (REQ-FE-010).
 - **Mechanism.** The root's `scroll-padding-block`, in the `components` layer of `styles.css`
   (REQ-UI-024), beside the rail's `scroll-padding-inline-start` (REQ-UI-026). A height no script has
   published yet counts as 0.

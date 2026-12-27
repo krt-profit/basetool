@@ -22,10 +22,13 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobMetrics;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobRefusal;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
@@ -43,6 +46,7 @@ class JobLanes {
   private static final Duration EDIT_STEP = Duration.ofSeconds(2);
 
   private final TradeRouteProperties.Jobs jobs;
+  private final RouteJobMetrics metrics;
   private Map<LaneKind, JobLane> lanes;
   private boolean closed;
 
@@ -50,9 +54,11 @@ class JobLanes {
    * Opens the lanes.
    *
    * @param properties how many jobs may wait in each
+   * @param metrics counts the jobs not taken on
    */
-  JobLanes(@NotNull TradeRouteProperties properties) {
+  JobLanes(@NotNull TradeRouteProperties properties, @NotNull RouteJobMetrics metrics) {
     jobs = properties.jobs();
+    this.metrics = metrics;
     lanes = open(jobs);
   }
 
@@ -111,6 +117,7 @@ class JobLanes {
   synchronized JobLane.Place take(@NotNull LaneKind kind, @NotNull JobOwner owner) {
     JobLane lane = Objects.requireNonNull(lanes.get(kind));
     if (lane.isMemberAtLimit(owner.memberId())) {
+      metrics.refused(RouteJobRefusal.EDIT_LIMIT);
       throw TradeRouteProblemException.retryLater(
           TradeRouteProblemCode.TRADE_ROUTE_EDIT_LIMIT_REACHED,
           "error.traderoute.jobs.editLimit",
@@ -118,7 +125,21 @@ class JobLanes {
     }
     return switch (lane.take(owner)) {
       case JobLane.Place place -> place;
-      case JobLane.Refusal _ -> throw kind.refuse();
+      case JobLane.Refusal refusal -> {
+        reasonOf(refusal, kind).ifPresent(metrics::refused);
+        throw kind.refuse();
+      }
+    };
+  }
+
+  /** What a refusal counts as; a replica that shuts down is no lack of room. */
+  @NotNull
+  private static Optional<RouteJobRefusal> reasonOf(
+      @NotNull JobLane.Refusal refusal, @NotNull LaneKind kind) {
+    return switch (refusal) {
+      case FULL -> Optional.of(kind.getWhenFull());
+      case EXCHANGE_SHARE_USED -> Optional.of(RouteJobRefusal.EXCHANGE_SLOT_BUSY);
+      case CLOSED -> Optional.empty();
     };
   }
 

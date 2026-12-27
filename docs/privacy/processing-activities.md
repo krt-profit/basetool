@@ -64,8 +64,14 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
   `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
-  optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
-  found by the admin name search; exported, erased with the ship or the account, except the copy the write
+  optional link to a build on erkul.games, which the Basetool never calls; read by the member and by
+  admins in full but for the notes, found by the admin name search; without name, link and acquisition
+  read by the managers and registered participants of an open mission the ship is assigned to and by
+  officer reach in the ship's unit, REQ-LOADOUT-033, REQ-LOADOUT-034; without link, acquisition,
+  qualities and owner read by everyone with its share code, REQ-LOADOUT-038; Art. 6(1)(b) for the
+  member's own use and shares, Art. 6(1)(f) for the view of the mission and the unit, the interest in
+  planning with the ships as they are fitted, weighed by leaving out what is private and by the member
+  deciding which loadout is active; exported, erased with the ship or the account, except the copy the write
   journal of A11 keeps for the undo of a ship a connected application deleted,
   REQ-LOADOUT-019, REQ-LOADOUT-050),
   `ship_loadout_entry` (the parts the member set on the ship's slots, how the member got each and the
@@ -78,9 +84,24 @@ requires it and duplicating it into further files spreads personal data for no g
   REQ-LOADOUT-051),
   `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
   like the loadout),
+  `mission_unit_loadout_choice` (which of them the member chose for an own ship in a mission, no free
+  text; read by the member and through the missions module, exported and erased with the ship,
+  REQ-MISSION-040),
   `share_code` (the code that opens a loadout or route the member shares, and since when; exported,
   deleted when the member ends the share or with the account), beside `issued_share_code` (every code
   ever handed out, without a member or a target, so that none is used twice),
+  `sharing_ban` (that an administrator banned the member from sharing by code, and since when; admins
+  see it with the member's name, the member is told; exported, erased with the account,
+  REQ-LOADOUT-042),
+  `loadout_share_report` (a member's report about a shared loadout: the loadout's name and ship type at
+  that moment, its owner, the reporter and an optional sentence, free text; admins alone read it, the
+  owner is not told who reported or that a report exists; both see their part in the export, the owner
+  without the reporter and the sentence; Art. 6(1)(f), the interest in stopping abusive shares, weighed
+  by hiding the reporter from the owner and by the deletion period; REQ-LOADOUT-041, REQ-LOADOUT-050),
+  `loadout_value_report` (a member's report about a value of the loadout calculator: the ship type, both
+  numbers, the parts with their qualities and an optional sentence, free text; admins alone read it;
+  exported, erased with the reporter's account; Art. 6(1)(f), the interest in correct values;
+  REQ-LCALC-009), beside `loadout_disputed_value` (which values three members reported, without a member),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -107,8 +128,16 @@ requires it and duplicating it into further files spreads personal data for no g
   ends the share or with the account, REQ-TRADE-087, REQ-TRADE-092),
   `trade_route_stop_rating` (the member's reports about the danger of a place, the bugs of a terminal
   and the availability of a commodity, with time and origin, no free text; a corrected report keeps the
-  value it replaced until it no longer counts; other members read only aggregates; exported, erased with the account, else at the latest 120 days after the report,
-  REQ-TRADE-117, REQ-TRADE-118, REQ-TRADE-123),
+  value it replaced until it no longer counts; other members, admins included, read only aggregates,
+  and those only while at least 3 members report the object, their distribution only from 5 on; an
+  admin reset names the number of reports only from 3 members on; exported, erased with the account,
+  else at the latest 120 days after the report, REQ-TRADE-117, REQ-TRADE-118, REQ-TRADE-120,
+  REQ-TRADE-123, REQ-TRADE-125),
+  `trade_route_flight`, `trade_route_flight_loading` and `trade_route_flight_plan` (the one trade route
+  a member flies at a time, with its progress, the traded quantities and prices and the edit steps, no
+  free text; exported, ended after 7 days without a write, erased with the account, REQ-TRADE-133),
+  `trade_route_flight_history` (the flights a member ended, without stop or leg times, no free text; at
+  most 100, deleted by the member, after 90 days or with the account; exported, REQ-TRADE-150),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the
@@ -367,6 +396,19 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Basetool. The client keeps job-order data of every kind at most 7 days, outside cloud-synced
   folders, never in a backup or diagnostics and never forwarded, as its approval requires
   (REQ-OXCH-010).
+  For trade routes (ADR-0475, REQ-TXCH-001…021), a client approved for `exchange.traderoutes.plan`
+  computes and edits routes for the member and reads the member's own stop times and convoy
+  surcharges; with `exchange.traderoutes.read` it receives the member's saved routes with name and
+  note and opens a route by a share code, which names nobody; with `exchange.traderoutes.write` it
+  saves, renames, replaces and deletes the member's saved routes, audited with the client's id
+  and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
+  aggregates that name nobody, none below 3 members and no distribution below 5, and the member's
+  own reports; with `exchange.stopratings.write` it makes and deletes the member's own reports. With `exchange.traderoutes.fly` it reads and changes
+  the one route the member flies and reads and deletes entries of their flight history; the flight
+  stores the client that wrote last, and no answer shows it. A report stores the client it came through; no answer
+  shows it. A counter per client, member and day of the started route jobs is kept beside the
+  write-quota counter. Of another member only the content of a route shared by code leaves the
+  Basetool.
 - **Legal basis:** Art. 6(1)(b) for the transfer the member asked for and the connection records;
   Art. 6(1)(f) for the journal and the audit attribution (detecting misuse, undoing it), and for
   other people's bank data on a client (coordinating the bank's work; the name withholding is
@@ -377,7 +419,7 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Keycloak consent is an OAuth authorisation of the client, not a consent under Art. 6(1)(a) (owner
   decision 2026-09-28).
 - **Where:** `exchange_installation`, `exchange_client_revocation`, `exchange_change`,
-  `exchange_journal`, `exchange_ship_link`, `exchange_refinery_order_link`,
+  `exchange_journal`, `exchange_ship_link`, `exchange_refinery_order_link`, `exchange_keyed_write`,
   `exchange_bulk_undo_run` / `exchange_bulk_undo_skip`, `exchange_name_withholding`,
   `exchange_job_order_fingerprint`; for job orders `job_order.created_by_client_id`,
   `created_by_member_id`, `create_idempotency_key` and `comment_client_id` and
@@ -390,10 +432,14 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   ship is deleted, at the latest with the account; the change sequence, the journal and the
   bulk-undo runs 90 days; a refinery-order key while its order exists, then until no journal or
   change-sequence entry refers to the order any more, so at most those 90 days longer (owner
-  decision 2026-11-09, the nightly `exchange_change_retention` run, REQ-XCH-056). Every member row
+  decision 2026-11-09, the nightly `exchange_change_retention` run, REQ-XCH-056); the identifier of a
+  client's booking in a unit's warehouse with the client, a SHA-256 of its content and its result —
+  counts, outcomes and reason codes, no notes, names or amounts — 7 days and until the next nightly
+  run, so a repeated request is not booked twice (owner decision 2026-12-26, REQ-XCH-045). Every
+  member row
   goes with the account (`ON DELETE CASCADE`, REQ-DATA-008); a bulk-undo run keeps its counts with
   `requested_by` nulled, and the Redis copy of a revocation (the member's id and the key's
-  thumbprint) expires 90 days after the revocation. The name withholding is kept for as long as the account exists. All eight
+  thumbprint) expires 90 days after the revocation. The name withholding is kept for as long as the account exists. All nine
   are in the Art. 15 export (REQ-SEC-058). The creating member and the create's key of a job order
   are cleared when the nightly window run finds the order outside the client set — 7 days after
   closing, at most one run later, and for an aUEC order not before its settlement closed — and the
@@ -484,6 +530,9 @@ The single table every other statement about retention must agree with.
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
 | Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
+| Issued share codes                      | Kept for good, without a member or a target, so that none is issued twice       | `issued_share_code` holds the code alone                                   | —                                                       |
+| Report about a calculator value         | Until an admin closes it, then **90 days**; at most the life of the reporter's account | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from `app_user` | `app.loadouts.report-retention.max-age` |
+| Report about a shared loadout           | Until an admin closes it, then **90 days**; at most the life of the owner's account. When the reporter's account goes, an open report stays without name and sentence | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from the owner's `app_user` | `app.loadouts.report-retention.max-age` |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
 | Unread notifications                    | **180 days** after being raised                                                | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.unread-max-age`            |
@@ -504,6 +553,7 @@ The single table every other statement about retention must agree with.
 | Exchange: connected installation, ship links | While connected; a ship link until its ship is deleted, at the latest with the account | Disconnection, then the sweep above; `ON DELETE CASCADE` (REQ-DATA-008) | — |
 | Exchange change sequence, write journal, bulk-undo runs | **90 days** | `ExchangeChangeRetentionTask` (REQ-XCH-013/-022/-034) | `app.exchange.change-retention.max-age` |
 | Exchange refinery-order keys | While the order exists, then until no journal or change-sequence entry refers to it | `ExchangeChangeRetentionTask` (REQ-XCH-056); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.max-age` |
+| Exchange: key and result of an org-stock change set | **7 days**, at most one nightly run later | `ExchangeChangeRetentionTask` (REQ-XCH-045); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.keyed-write-max-age` |
 | Exchange: creating member and key of a client-created job order | Until the order leaves the client set: **7 days** after closing, at most one nightly run later; an aUEC order not before its settlement closed; at the latest with the account | `JobOrderWindowTask` (REQ-OXCH-010); `ON DELETE SET NULL` | `app.exchange.job-order-window.cron` |
 | Exchange revocation and deny-list mirror (Redis) | **90 days** after the revocation | Redis key expiry (REQ-XCH-008) | `ExchangeRevocationMirror.RETENTION` |
 | Exchange idempotency results (Redis) | **1 hour** | Redis key expiry (REQ-XCH-020) | `app.exchange.store.idempotency-ttl` (ingest) |

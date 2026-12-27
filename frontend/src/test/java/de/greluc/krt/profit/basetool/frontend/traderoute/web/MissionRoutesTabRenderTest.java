@@ -101,6 +101,9 @@ class MissionRoutesTabRenderTest {
         .contains("id=\"mission-routes-frozen\"", "Die Routen zeigen, was damals geplant war.")
         .contains("id=\"route-save-modal\"", "id=\"route-share-modal\"")
         .contains("id=\"route-rename-modal\"", "id=\"route-unit-modal\"")
+        .contains("id=\"route-stop-modal\"", "id=\"route-mark-modal\"")
+        .contains("id=\"flight-layer\"", "id=\"flight-entry-modal\"", "krtFlightI18n")
+        .contains("data-mission-name=\"Frachtlauf\"")
         .containsOnlyOnce("/css/pages/traderoute/routes")
         .doesNotContain("??");
   }
@@ -127,7 +130,7 @@ class MissionRoutesTabRenderTest {
   private void switched(boolean on) {
     featureState.evict();
     when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
-        .thenReturn(new TradeRouteStateResponse(on, 1));
+        .thenReturn(new TradeRouteStateResponse(on, 1, 1));
   }
 
   private String page(String role, Locale locale) throws Exception {

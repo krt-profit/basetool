@@ -46,7 +46,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The details of the places on the starmap, open to every signed-in member (REQ-MAP-015). */
+/**
+ * The details of the places on the starmap, open to every signed-in member (REQ-MAP-015). A place
+ * and a shop are named in the query string only, which no log line carries (REQ-MAP-035).
+ */
 @RestController
 @RequestMapping("/api/v1/starmap/places")
 @RequiredArgsConstructor
@@ -64,8 +67,8 @@ public class StarmapPlaceController {
    * @param id the starmap object
    * @return the place; {@code 404} for an object the starmap neither shows nor lists
    */
-  @GetMapping("/{id}")
-  public StarmapPlaceDto getPlace(@PathVariable UUID id) {
+  @GetMapping
+  public StarmapPlaceDto getPlace(@RequestParam UUID id) {
     return found(places.read(id));
   }
 
@@ -76,8 +79,8 @@ public class StarmapPlaceController {
    * @return the terminals; {@code 404} for an object the starmap neither shows nor lists, or one
    *     that is no longer in the game
    */
-  @GetMapping("/{id}/trade")
-  public StarmapTradeDto getTrade(@PathVariable UUID id) {
+  @GetMapping("/trade")
+  public StarmapTradeDto getTrade(@RequestParam UUID id) {
     return found(trade.read(id));
   }
 
@@ -88,8 +91,8 @@ public class StarmapPlaceController {
    * @return the shops; {@code 404} for an object the starmap neither shows nor lists, or one that
    *     is no longer in the game
    */
-  @GetMapping("/{id}/shops")
-  public StarmapShopsDto getShops(@PathVariable UUID id) {
+  @GetMapping("/shops")
+  public StarmapShopsDto getShops(@RequestParam UUID id) {
     return found(shops.read(id));
   }
 
@@ -103,10 +106,10 @@ public class StarmapPlaceController {
    * @param size page size
    * @return the items; {@code 404} when the place has no such shop with an item list
    */
-  @GetMapping("/{id}/shops/{shopId}/items")
+  @GetMapping("/shops/items")
   public PageResponse<StarmapShopItemDto> getShopItems(
-      @PathVariable UUID id,
-      @PathVariable UUID shopId,
+      @RequestParam UUID id,
+      @RequestParam UUID shopId,
       @RequestParam(required = false) @Nullable String query,
       @RequestParam(required = false) @Nullable Integer page,
       @RequestParam(required = false) @Nullable Integer size) {
@@ -126,8 +129,8 @@ public class StarmapPlaceController {
    * @return the stock, without sections when there is none for the caller; {@code 404} for an
    *     object the starmap neither shows nor lists
    */
-  @GetMapping("/{id}/stock")
-  public StarmapStockDto getStock(@PathVariable UUID id) {
+  @GetMapping("/stock")
+  public StarmapStockDto getStock(@RequestParam UUID id) {
     return found(stock.read(id));
   }
 
@@ -139,9 +142,9 @@ public class StarmapPlaceController {
    * @param page zero-based page index
    * @return the section with that page's rows; {@code 404} when it has no entry for the caller
    */
-  @GetMapping("/{id}/stock/{section}")
+  @GetMapping("/stock/{section}")
   public StarmapStockSectionDto getStockSection(
-      @PathVariable UUID id,
+      @RequestParam UUID id,
       @PathVariable MapStockSection section,
       @RequestParam(defaultValue = "0") int page) {
     return found(stock.page(id, section, Math.max(0, page)));

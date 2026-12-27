@@ -20,12 +20,15 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code MissionRouteDetail}: a mission route with its stored plan.
  *
  * @param summary the route
  * @param plan the stored plan
+ * @param maxStops the most stops its request asks for, or {@code null} for a fresh form's
  */
 @DtoMirror
-public record MissionRouteDetail(MissionRouteSummary summary, TradeRoute plan) {}
+public record MissionRouteDetail(
+    MissionRouteSummary summary, TradeRoute plan, @Nullable Integer maxStops) {}

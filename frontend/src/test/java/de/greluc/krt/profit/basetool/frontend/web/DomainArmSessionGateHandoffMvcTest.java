@@ -67,10 +67,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * A domain handler's own catch arm hands a session gate's refusal off instead of answering it
- * (REQ-SEC-028, REQ-PATCH-020, ADR-0385): an AJAX arm that builds its own JSON answers {@code 403}
- * with the gate's header, a form post's arm that redirects with a toast redirects to the gate's
- * page instead, and both discard the gate's cached pass. Every other backend failure is still
- * answered by the arm itself.
+ * (REQ-SEC-028, REQ-PATCH-020, ADR-0385): an AJAX arm answers {@code 403} with the gate's header, a
+ * form post's arm that redirects with a toast redirects to the gate's page instead, and both
+ * discard the gate's cached pass. Every other backend failure is still answered by the arm itself.
  */
 class DomainArmSessionGateHandoffMvcTest {
 
@@ -128,14 +127,15 @@ class DomainArmSessionGateHandoffMvcTest {
   }
 
   @Test
-  void theProfileDescriptionAjaxArmStillAnswersAnyOtherFailureItself() throws Exception {
+  void theProfileDescriptionAjaxArmStillRelaysAnyOtherFailureWithoutTheGatesHeader()
+      throws Exception {
     doThrow(unmarked).when(identityClient).updateMyDescription(any());
 
     profile()
         .perform(descriptionAjax())
-        .andExpect(status().isBadGateway())
+        .andExpect(status().isForbidden())
         .andExpect(header().doesNotExist(gate.ajaxHeader()))
-        .andExpect(jsonPath("$.detail").value("error.profile.update.failed"));
+        .andExpect(jsonPath("$.code").value(gate.problemCode()));
 
     assertThat(gate.holds(requestInSession())).as("the pass is kept").isFalse();
   }

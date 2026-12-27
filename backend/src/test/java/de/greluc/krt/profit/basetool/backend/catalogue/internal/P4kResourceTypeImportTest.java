@@ -140,17 +140,14 @@ class P4kResourceTypeImportTest {
 
     assertThat(result.resourceTypes()).isNotNull();
     assertThat(result.resourceTypes().enriched()).isEqualTo(1);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changeRepository, result.runId()), P4kKind.RESOURCE_TYPE);
-    assertThat(applied)
+    List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, result.runId());
+    assertThat(P4kImportRuns.lines(applied, P4kKind.RESOURCE_TYPE))
         .containsExactly(
             "CHANGED "
                 + ORE_TUNGSTEN_CLASS
                 + " "
                 + P4kResourceTypeReconciler.VALIDATE_DEFAULT_CARGO_BOX);
-    assertThat(P4kImportRuns.lines(previewed, P4kKind.RESOURCE_TYPE))
-        .containsExactlyElementsOf(applied);
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.RESOURCE_TYPE);
     assertThat(stored(ORE_TUNGSTEN).getValidateDefaultCargoBox()).isFalse();
   }
 

@@ -54,6 +54,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
@@ -104,6 +106,15 @@ class ProfileControllerTest {
             new ReputationSharingPreferenceReader(new ReputationBackendClient(backendApiClient)),
             messageSource);
     ReflectionTestUtils.setField(controller, "issuerUri", "https://kc.example.com/realms/basetool");
+  }
+
+  private static BackendServiceException refusal(String code) {
+    return new BackendServiceException(
+        "refused", null, 409, code, null, List.of(), "backend detail");
+  }
+
+  private static Map<?, ?> body(ResponseEntity<?> response) {
+    return assertInstanceOf(Map.class, response.getBody());
   }
 
   private static UserDto user(
@@ -420,11 +431,10 @@ class ProfileControllerTest {
     when(backendApiClient.get(ME, UserDto.class)).thenReturn(user(1, null, null, 5L, null, null));
 
     ProfileDescriptionForm form = new ProfileDescriptionForm("New desc", "New DN", 4L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updateDescriptionAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updateDescriptionAjax(form, bindingResult);
 
     assertEquals(200, response.getStatusCode().value());
-    Map<String, Object> body = response.getBody();
+    Map<?, ?> body = body(response);
     assertNotNull(body);
     assertEquals(5L, body.get("version"));
     assertEquals("New desc", body.get("description"));
@@ -442,34 +452,25 @@ class ProfileControllerTest {
     when(backendApiClient.get(ME, UserDto.class)).thenThrow(new RuntimeException("backend down"));
 
     ProfileDescriptionForm form = new ProfileDescriptionForm("d", "n", 4L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updateDescriptionAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updateDescriptionAjax(form, bindingResult);
 
-    assertNotNull(response.getBody());
-    assertEquals(5L, response.getBody().get("version"));
+    assertEquals(5L, body(response).get("version"));
   }
 
-  @Test
-  void updateDescriptionAjax_optimisticLockConflict_returns409WithOptimisticLockCode() {
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
+  void updateDescriptionAjax_backendConflict_isRelayedAsItIs(String code) {
     when(bindingResult.hasErrors()).thenReturn(false);
-    BackendServiceException conflict =
-        org.mockito.Mockito.spy(
-            new BackendServiceException(
-                "concurrency-conflict", null, 409, "OPTIMISTIC_LOCK", null, List.of(), null));
-    org.mockito.Mockito.doReturn("concurrency-conflict").when(conflict).getProblemType();
-    doThrow(conflict)
+    doThrow(refusal(code))
         .when(backendApiClient)
         .put(eq("/api/v1/users/me/description"), any(), eq(Void.class));
-    when(messageSource.getMessage(any(), any(), any(), any())).thenReturn("conflict-message");
 
     ProfileDescriptionForm form = new ProfileDescriptionForm("d", "n", 1L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updateDescriptionAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updateDescriptionAjax(form, bindingResult);
 
     assertEquals(409, response.getStatusCode().value());
-    assertNotNull(response.getBody());
-    assertEquals("OPTIMISTIC_LOCK", response.getBody().get("code"));
-    assertEquals("conflict-message", response.getBody().get("detail"));
+    assertEquals(code, body(response).get("code"));
+    assertEquals("backend detail", body(response).get("detail"));
   }
 
   @Test
@@ -479,12 +480,10 @@ class ProfileControllerTest {
     when(messageSource.getMessage(any(), any(), any(), any())).thenReturn("validation-failed");
 
     ProfileDescriptionForm form = new ProfileDescriptionForm("x", "y", 1L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updateDescriptionAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updateDescriptionAjax(form, bindingResult);
 
     assertEquals(400, response.getStatusCode().value());
-    assertNotNull(response.getBody());
-    assertEquals("validation-failed", response.getBody().get("detail"));
+    assertEquals("validation-failed", body(response).get("detail"));
     verify(backendApiClient, never()).put(any(), any(), any());
   }
 
@@ -573,11 +572,10 @@ class ProfileControllerTest {
         .thenReturn(new MyPayoutPreferenceResponse("DONATE", 7L));
 
     ProfilePayoutPreferenceForm form = new ProfilePayoutPreferenceForm(PayoutPreference.DONATE, 6L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updatePayoutPreferenceAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updatePayoutPreferenceAjax(form, bindingResult);
 
     assertEquals(200, response.getStatusCode().value());
-    Map<String, Object> body = response.getBody();
+    Map<?, ?> body = body(response);
     assertNotNull(body);
     assertEquals(7L, body.get("version"));
     assertEquals("DONATE", body.get("defaultPayoutPreference"));
@@ -588,30 +586,23 @@ class ProfileControllerTest {
             MyPayoutPreferenceResponse.class);
   }
 
-  @Test
-  void updatePayoutPreferenceAjax_optimisticLockConflict_returns409WithOptimisticLockCode() {
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
+  void updatePayoutPreferenceAjax_backendConflict_isRelayedAsItIs(String code) {
     when(bindingResult.hasErrors()).thenReturn(false);
-    BackendServiceException conflict =
-        org.mockito.Mockito.spy(
-            new BackendServiceException(
-                "concurrency-conflict", null, 409, "OPTIMISTIC_LOCK", null, List.of(), null));
-    org.mockito.Mockito.doReturn("concurrency-conflict").when(conflict).getProblemType();
-    doThrow(conflict)
+    doThrow(refusal(code))
         .when(backendApiClient)
         .put(
             eq("/api/v1/missions/me/payout-preference"),
             any(),
             eq(MyPayoutPreferenceResponse.class));
-    when(messageSource.getMessage(any(), any(), any(), any())).thenReturn("conflict-message");
 
     ProfilePayoutPreferenceForm form = new ProfilePayoutPreferenceForm(PayoutPreference.PAYOUT, 1L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updatePayoutPreferenceAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updatePayoutPreferenceAjax(form, bindingResult);
 
     assertEquals(409, response.getStatusCode().value());
-    assertNotNull(response.getBody());
-    assertEquals("OPTIMISTIC_LOCK", response.getBody().get("code"));
-    assertEquals("conflict-message", response.getBody().get("detail"));
+    assertEquals(code, body(response).get("code"));
+    assertEquals("backend detail", body(response).get("detail"));
   }
 
   @Test
@@ -621,12 +612,10 @@ class ProfileControllerTest {
     when(messageSource.getMessage(any(), any(), any(), any())).thenReturn("validation-failed");
 
     ProfilePayoutPreferenceForm form = new ProfilePayoutPreferenceForm(PayoutPreference.PAYOUT, 1L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updatePayoutPreferenceAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updatePayoutPreferenceAjax(form, bindingResult);
 
     assertEquals(400, response.getStatusCode().value());
-    assertNotNull(response.getBody());
-    assertEquals("validation-failed", response.getBody().get("detail"));
+    assertEquals("validation-failed", body(response).get("detail"));
     verify(backendApiClient, never()).put(any(), any(), any());
   }
 
@@ -658,11 +647,10 @@ class ProfileControllerTest {
         .thenReturn(new MyBlueprintSharingResponse(true, 9L));
 
     ProfileBlueprintSharingForm form = new ProfileBlueprintSharingForm(true, 8L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updateBlueprintSharingAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updateBlueprintSharingAjax(form, bindingResult);
 
     assertEquals(200, response.getStatusCode().value());
-    Map<String, Object> body = response.getBody();
+    Map<?, ?> body = body(response);
     assertNotNull(body);
     assertEquals(9L, body.get("version"));
     assertEquals(true, body.get("shareBlueprintsGlobally"));
@@ -673,27 +661,20 @@ class ProfileControllerTest {
             MyBlueprintSharingResponse.class);
   }
 
-  @Test
-  void updateBlueprintSharingAjax_optimisticLockConflict_returns409WithOptimisticLockCode() {
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
+  void updateBlueprintSharingAjax_backendConflict_isRelayedAsItIs(String code) {
     when(bindingResult.hasErrors()).thenReturn(false);
-    BackendServiceException conflict =
-        org.mockito.Mockito.spy(
-            new BackendServiceException(
-                "concurrency-conflict", null, 409, "OPTIMISTIC_LOCK", null, List.of(), null));
-    org.mockito.Mockito.doReturn("concurrency-conflict").when(conflict).getProblemType();
-    doThrow(conflict)
+    doThrow(refusal(code))
         .when(backendApiClient)
         .put(eq("/api/v1/blueprints/me/sharing"), any(), eq(MyBlueprintSharingResponse.class));
-    when(messageSource.getMessage(any(), any(), any(), any())).thenReturn("conflict-message");
 
     ProfileBlueprintSharingForm form = new ProfileBlueprintSharingForm(false, 1L);
-    ResponseEntity<Map<String, Object>> response =
-        controller.updateBlueprintSharingAjax(form, bindingResult);
+    ResponseEntity<?> response = controller.updateBlueprintSharingAjax(form, bindingResult);
 
     assertEquals(409, response.getStatusCode().value());
-    assertNotNull(response.getBody());
-    assertEquals("OPTIMISTIC_LOCK", response.getBody().get("code"));
-    assertEquals("conflict-message", response.getBody().get("detail"));
+    assertEquals(code, body(response).get("code"));
+    assertEquals("backend detail", body(response).get("detail"));
   }
 
   @Test

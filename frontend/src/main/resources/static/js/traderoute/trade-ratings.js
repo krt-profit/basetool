@@ -19,7 +19,6 @@
 
 /** The page "Stoppbewertungen": the list of places or the member's own reports (REQ-TRADE-129). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
@@ -36,6 +35,7 @@ import {
     readRatings,
 } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RatedPlace } from '/js/traderoute/rating-objects.js' */
 
@@ -150,9 +150,9 @@ const render = heldDraw(ratingPart('rating-content'), () => {
     krtHtml.set(
         ratingPart('rating-rules'),
         krtHtml`${data.ratings.rules.map(
-            ({ scale, halfLifeHours = 0, minimumMembers = 0 }) =>
-                krtHtml`<li>${routeText('rating.rule', routeText(`scale.${scale}`), decimal(halfLifeHours / HOURS_PER_DAY, 1), minimumMembers)}</li>`,
-        )}`,
+            ({ scale, halfLifeHours = 0 }) =>
+                krtHtml`<li>${routeText('rating.rule', routeText(`scale.${scale}`), decimal(halfLifeHours / HOURS_PER_DAY, 1))}</li>`,
+        )}<li>${routeText('rating.minimum', data.ratings.minimumMembers, data.ratings.distributionMembers)}</li>`,
     );
     if (table) renderSystems();
     renderPlaces();
@@ -184,13 +184,15 @@ async function deleteReport(id) {
         routeText('delete'),
     );
     if (!sure) return;
-    await krtFetch.write({
+    await routeFetch.write({
         method: 'DELETE',
         url: `${RATINGS}/mine/${id}`,
         successMessage: routeText('mine.deleted'),
         errorMessage: routeText('mine.delete.failed'),
         submitter: false,
         onSuccess: start,
+        reread: async () =>
+            (await readOwnReports()).some((report) => report.id === id) ? null : {},
     });
 }
 

@@ -53,6 +53,15 @@ public record RouteShipValues(
   }
 
   /**
+   * Tells whether a duration computed with them is an estimate (REQ-TRADE-016).
+   *
+   * @return {@code true} when something stands in for the hold or for the drive
+   */
+  public boolean restOnEstimate() {
+    return scuEstimated || (drive != null && !drive.estimates().isEmpty());
+  }
+
+  /**
    * Whether a ship with other values carries and flies the same (REQ-TRADE-133). Where the drive
    * comes from, what is estimated and which game version stated it do not count.
    *

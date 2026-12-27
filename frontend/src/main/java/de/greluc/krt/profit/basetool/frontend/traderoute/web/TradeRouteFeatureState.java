@@ -20,34 +20,30 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
-import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedAnswer;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.TradeRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
-import java.time.Duration;
-import java.time.Instant;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Whether the route tool is switched on (REQ-TRADE-168), read from the backend and remembered for a
- * short while, because the sidebar asks on every page. A failed read is not remembered.
+ * The state of the route tool: its switch (REQ-TRADE-167), on, off or unknown, and how many saved
+ * routes and ended flights a member may have.
  */
 @Component
-@RequiredArgsConstructor
-@Slf4j
 public class TradeRouteFeatureState {
 
-  /** How long a successful answer is kept. */
-  static final Duration TTL = Duration.ofSeconds(30);
+  private final RememberedAnswer<TradeRouteStateResponse> tool;
 
-  /** The status that stands for an answer without a body. */
-  private static final int BAD_GATEWAY = 502;
-
-  private final TradeRouteBackendClient tradeRoutes;
-
-  private volatile Remembered remembered;
+  /**
+   * Creates the state over the backend's answer.
+   *
+   * @param tradeRoutes reads the state
+   */
+  public TradeRouteFeatureState(@NotNull TradeRouteBackendClient tradeRoutes) {
+    tool = new RememberedAnswer<>("trade-routes", tradeRoutes::state);
+  }
 
   /**
    * Tells whether other pages offer the route tool. A failed read hides it.
@@ -55,13 +51,8 @@ public class TradeRouteFeatureState {
    * @return {@code true} while the backend says the tool is on
    */
   public boolean enabled() {
-    try {
-      return isOn();
-    } catch (BackendServiceException e) {
-      SectionFallback.rethrowIfReauthenticationRequired(e);
-      log.debug("Trade route state unavailable: {}", e.getMessage());
-      return false;
-    }
+    TradeRouteStateResponse state = tool.current();
+    return state != null && state.enabled();
   }
 
   /**
@@ -71,7 +62,7 @@ public class TradeRouteFeatureState {
    * @throws BackendServiceException when nobody knows, which is an outage and no switched-off tool
    */
   boolean isOn() {
-    return current().enabled();
+    return known().enabled();
   }
 
   /**
@@ -81,27 +72,30 @@ public class TradeRouteFeatureState {
    * @throws BackendServiceException when the state cannot be read
    */
   public int savedRouteLimit() {
-    return current().savedRouteLimit();
+    return known().savedRouteLimit();
   }
 
-  private @NotNull TradeRouteStateResponse current() {
-    Remembered last = remembered;
-    if (last != null && last.until().isAfter(Instant.now())) {
-      return last.state();
-    }
-    TradeRouteStateResponse state = tradeRoutes.state();
-    if (state == null) {
-      throw new BackendServiceException(
-          "The trade route state came without a body", null, BAD_GATEWAY);
-    }
-    remembered = new Remembered(state, Instant.now().plus(TTL));
-    return state;
+  /**
+   * Tells how many ended flights a member keeps.
+   *
+   * @return the limit
+   * @throws BackendServiceException when the state cannot be read
+   */
+  public int flightHistoryLimit() {
+    return known().flightHistoryLimit();
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */
   public void evict() {
-    remembered = null;
+    tool.evict();
   }
 
-  private record Remembered(TradeRouteStateResponse state, Instant until) {}
+  private @NotNull TradeRouteStateResponse known() {
+    TradeRouteStateResponse state = tool.read();
+    if (state == null) {
+      throw new BackendServiceException(
+          "The trade route state came without a body", null, HttpStatus.BAD_GATEWAY.value());
+    }
+    return state;
+  }
 }

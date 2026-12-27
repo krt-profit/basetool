@@ -332,6 +332,27 @@ final class RouteInstances {
         1);
   }
 
+  /** The same request without some commodities. */
+  static RouteQuery excluding(RouteQuery query, Set<UUID> commodities) {
+    return new RouteQuery(
+        query.ships(),
+        query.maxStops(),
+        query.roundTrip(),
+        query.startTerminalId(),
+        query.endTerminalId(),
+        query.objective(),
+        query.timeLimit(),
+        query.minimumProfit(),
+        query.places(),
+        query.forcedTerminalIds(),
+        query.excludedTerminalIds(),
+        query.pinnedPositions(),
+        query.commodities().withExcludedIds(commodities),
+        query.offers(),
+        query.overheads(),
+        query.plannedRuns());
+  }
+
   /** The same request, flown several times. */
   static RouteQuery repeated(RouteQuery query, int runs) {
     return new RouteQuery(

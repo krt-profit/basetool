@@ -20,73 +20,65 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOwnershipRepository;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.UserMapper;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 
-/** What a reader of a mission's routes may see of the loadouts (REQ-TRADE-104). */
+/** Who reads and who manages the routes of a mission (REQ-TRADE-104). */
 class MissionRouteBoardServiceTest {
 
-  private static final UUID CALLER = UUID.randomUUID();
-  private static final UUID SHIP = UUID.randomUUID();
-
   private final MissionRepository missions = mock(MissionRepository.class);
-  private final MissionParticipantRepository participants =
-      mock(MissionParticipantRepository.class);
-  private final ShipOwnershipRepository ships = mock(ShipOwnershipRepository.class);
   private final MissionAccessPolicy access = mock(MissionAccessPolicy.class);
-  private final AuthHelperService callers = mock(AuthHelperService.class);
+  private final LoadoutCircle circle = mock(LoadoutCircle.class);
   private final MissionRouteBoardService board =
       new MissionRouteBoardService(
           missions,
           mock(MissionUnitRepository.class),
-          participants,
-          ships,
           access,
-          callers,
+          circle,
+          mock(AuthHelperService.class),
           mock(UserMapper.class),
-          mock(MissionNotificationPublisher.class));
+          mock(UserRepository.class));
+  private final Mission mission = new Mission();
 
-  @ParameterizedTest
-  @CsvSource({
-    "PLANNED,true,false,false,EVERY",
-    "COMPLETED,true,true,true,EVERY",
-    "PLANNED,false,true,false,MISSION",
-    "ACTIVE,false,false,true,MISSION",
-    "COMPLETED,false,true,true,OWN",
-    "CANCELLED,false,true,true,OWN",
-    "ACTIVE,false,false,false,OWN"
-  })
-  void theReachFollowsTheRoleAndTheEndOfTheMission(
-      String status, boolean admin, boolean manages, boolean registered, LoadoutReach reach) {
-    Mission mission = new Mission();
+  @BeforeEach
+  void setUp() {
     mission.setId(UUID.randomUUID());
     mission.setName("Haul");
-    mission.setStatus(status);
+    mission.setStatus("PLANNED");
     when(missions.findById(mission.getId())).thenReturn(Optional.of(mission));
-    when(access.canSeeMission(mission)).thenReturn(true);
-    when(access.canManageLoadedMission(mission, null)).thenReturn(manages);
-    when(callers.isAdmin()).thenReturn(admin);
-    when(callers.currentUserId()).thenReturn(Optional.of(CALLER));
-    when(ships.findIdsByOwnerId(CALLER)).thenReturn(Set.of(SHIP));
-    when(participants.findByMissionIdAndUserId(mission.getId(), CALLER))
-        .thenReturn(registered ? Optional.of(new MissionParticipant()) : Optional.empty());
+  }
 
-    assertThat(board.readable(mission.getId()).loadouts())
-        .isEqualTo(new LoadoutSight(reach, admin ? Set.of() : Set.of(SHIP)));
+  @Test
+  void aReaderIsToldWhichLoadoutsTheCircleGivesThem() {
+    LoadoutSight sight = new LoadoutSight(LoadoutReach.OWN, Set.of(UUID.randomUUID()));
+    when(access.canSeeMission(mission)).thenReturn(true);
+    when(circle.sightOf(mission)).thenReturn(sight);
+
+    assertThat(board.readable(mission.getId()).loadouts()).isEqualTo(sight);
+  }
+
+  @Test
+  void whoManagesButDoesNotSeeTheMissionIsRefused() {
+    when(access.canManageLoadedMission(mission, null)).thenReturn(true);
+
+    assertThatThrownBy(() -> board.manageable(mission.getId()))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> board.readable(mission.getId()))
+        .isInstanceOf(AccessDeniedException.class);
   }
 }

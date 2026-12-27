@@ -68,24 +68,56 @@ function successorOf(root, about) {
 }
 
 /**
- * Draws a route and gives the focus back to the button of a stop that had it.
+ * The focus of a button that is locked for now: what the button is about, and what has the focus
+ * meanwhile.
+ *
+ * @type {WeakMap<Element, { about: About, at: Element }>}
+ */
+const parked = new WeakMap();
+
+/**
+ * Draws a route and gives the focus back to the button of a stop that had it. While that button is
+ * locked, the fallback has the focus and gives it back once the button can be pressed again.
  *
  * @param {Element} root where the route is drawn
  * @param {() => void} draw draws it
- * @param {string} fallback the selector of what takes the focus of a button that is gone
+ * @param {string} fallback the selector of what takes the focus of a button that is gone or locked
  */
 export function keepFocus(root, draw, fallback) {
     const { activeElement } = document;
     const held = activeElement && root.contains(activeElement) ? activeElement : null;
-    const about = held && aboutOf(held);
+    const waiting = parked.get(root);
+    parked.delete(root);
+    const about = held && (waiting?.at === held ? waiting.about : aboutOf(held));
     draw();
-    if (!held || !about || (!about.routeEdit && !about.routeRate)) return;
+    if (!held || !about) return;
+    if (!about.routeEdit && !about.routeRate) {
+        if (!root.contains(held)) focusOn(root, fallback);
+        return;
+    }
     const kept =
         document.activeElement === held &&
         JSON.stringify(aboutOf(held)) === JSON.stringify(about) &&
         !(/** @type {HTMLButtonElement} */ (held).disabled);
     if (kept) return;
     const next = successorOf(root, about);
-    const target = next && !next.disabled ? next : root.querySelector(fallback);
-    /** @type {HTMLElement | null} */ (target)?.focus();
+    if (next && !next.disabled) {
+        next.focus();
+        return;
+    }
+    const at = focusOn(root, fallback);
+    if (next && at) parked.set(root, { about, at });
+}
+
+/**
+ * Moves the focus.
+ *
+ * @param {Element} root where the route is drawn
+ * @param {string} selector finds what takes the focus
+ * @returns {Element | null} what took it
+ */
+function focusOn(root, selector) {
+    const target = /** @type {HTMLElement | null} */ (root.querySelector(selector));
+    target?.focus();
+    return target;
 }

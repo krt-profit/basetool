@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCandidate;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCandidateReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
@@ -42,6 +44,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -54,23 +57,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class ShipLoadoutService {
+public class ShipLoadoutService implements LoadoutCandidateReader {
+
+  private static final Comparator<LoadoutItem> BY_NAME =
+      Comparator.comparing(LoadoutItem::name, String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(LoadoutItem::id);
 
   /**
    * The order of the judged items: the factory occupant first, then the items that fit before those
    * the rule cannot verify, each by name.
    */
-  private static final Comparator<LoadoutFitDto> ORDER =
-      Comparator.comparing(LoadoutFitDto::factoryOccupant)
+  private static final Comparator<LoadoutCandidate> ORDER =
+      Comparator.comparing(LoadoutCandidate::factoryOccupant)
           .reversed()
-          .thenComparing(LoadoutFitDto::verdict)
-          .thenComparing(LoadoutFitDto::name, String.CASE_INSENSITIVE_ORDER)
-          .thenComparing(LoadoutFitDto::itemId);
+          .thenComparing(candidate -> candidate.fit().verdict())
+          .thenComparing(LoadoutCandidate::item, BY_NAME);
 
   private final ShipTypeRepository shipTypes;
   private final ShipTypeLoadoutPortRepository portRepository;
   private final GameItemLoadoutPortRepository itemPortRepository;
   private final LoadoutItemRepository items;
+  private final ShipTypePaintRepository paintLinks;
 
   /**
    * Builds the shown ports of a ship type's default loadout with their constraints and factory
@@ -129,23 +136,46 @@ public class ShipLoadoutService {
       @NotNull String path,
       @Nullable UUID mountedItemId,
       @NotNull Pageable pageable) {
+    return ListPages.page(candidates(shipTypeId, path, mountedItemId), pageable)
+        .map(ShipLoadoutService::judged);
+  }
+
+  @Override
+  public @NotNull @Unmodifiable List<LoadoutCandidate> candidates(
+      @NotNull UUID shipTypeId, @NotNull String path, @Nullable UUID mountedItemId) {
     ShipType ship = ship(shipTypeId);
     LoadoutFitRule.VehicleTags vehicleTags = LoadoutFitRule.VehicleTags.of(ship);
     List<LoadoutPort> ports = portsAt(shipTypeId, path, mountedItemId);
     if (ports.isEmpty()) {
       throw new NotFoundException("Loadout port not found");
     }
-    Map<UUID, LoadoutFitDto> judged = new HashMap<>();
+    Map<UUID, LoadoutCandidate> judged = new HashMap<>();
     for (LoadoutPort port : ports) {
       LoadoutFitRule rule = LoadoutFitRule.of(port, vehicleTags);
-      for (LoadoutItem item : candidates(port, rule)) {
+      for (LoadoutItem item : itemsOfTypes(port, rule)) {
         LoadoutFit fit = rule.judge(item);
         if (fit.verdict() != LoadoutFitVerdict.DOES_NOT_FIT) {
-          judged.putIfAbsent(item.id(), judged(item, fit, port.itemId()));
+          judged.putIfAbsent(
+              item.id(), new LoadoutCandidate(item, item.id().equals(port.itemId()), fit));
         }
       }
     }
-    return ListPages.page(judged.values().stream().sorted(ORDER).toList(), pageable);
+    return judged.values().stream().sorted(ORDER).toList();
+  }
+
+  @Override
+  public @NotNull @Unmodifiable List<LoadoutItem> paints(@NotNull UUID shipTypeId) {
+    List<UUID> linked =
+        paintLinks.findByShipTypeIdIn(Set.of(shipTypeId)).stream()
+            .map(ShipTypePaint::getGameItemId)
+            .toList();
+    return linked.isEmpty()
+        ? List.of()
+        : items.findItems(linked).stream()
+            .map(LoadoutItemRow::item)
+            .filter(LoadoutItem::selectable)
+            .sorted(BY_NAME)
+            .toList();
   }
 
   /**
@@ -198,7 +228,7 @@ public class ShipLoadoutService {
    * @return the selectable items of the types it names and its factory occupant
    */
   @NotNull
-  private Collection<LoadoutItem> candidates(
+  private Collection<LoadoutItem> itemsOfTypes(
       @NotNull LoadoutPort port, @NotNull LoadoutFitRule rule) {
     Map<UUID, LoadoutItem> candidates = new LinkedHashMap<>();
     Set<String> types = rule.takenTypes();
@@ -227,14 +257,12 @@ public class ShipLoadoutService {
   /**
    * Builds the member view of a judged item.
    *
-   * @param item the item's facts
-   * @param fit the rule's verdict
-   * @param occupant the port's factory occupant, or {@code null}
-   * @return the item with its verdict
+   * @param candidate the item with its verdict
+   * @return the DTO
    */
   @NotNull
-  private static LoadoutFitDto judged(
-      @NotNull LoadoutItem item, @NotNull LoadoutFit fit, @Nullable UUID occupant) {
+  private static LoadoutFitDto judged(@NotNull LoadoutCandidate candidate) {
+    LoadoutItem item = candidate.item();
     return new LoadoutFitDto(
         item.id(),
         item.name(),
@@ -242,8 +270,8 @@ public class ShipLoadoutService {
         item.type(),
         item.subType(),
         item.size(),
-        item.id().equals(occupant),
-        fit.verdict(),
-        fit.reasons());
+        candidate.factoryOccupant(),
+        candidate.fit().verdict(),
+        candidate.fit().reasons());
   }
 }

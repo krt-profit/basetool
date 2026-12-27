@@ -73,8 +73,7 @@ public class PurchasingUserReassignment extends OwnedRowsReassignment {
   public void assertMergeable(@NotNull UUID source, @NotNull UUID target) {
     if (delegateRepository.findFirstByUserIdAndRevokedAtIsNull(source).isPresent()
         && delegateRepository.findFirstByUserIdAndRevokedAtIsNull(target).isPresent()) {
-      throw new BadRequestException(
-          "Both accounts hold an active trade-delegate appointment; revoke one first");
+      throw new BadRequestException("error.account_merge.two_trade_delegates");
     }
   }
 }

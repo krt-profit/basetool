@@ -73,8 +73,7 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
                        (trade_route_stop_rating.rating,
                         CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
                              THEN trade_route_stop_rating.reported_at END),
-                       (trade_route_stop_rating.counted_rating, trade_route_stop_rating.counted_at),
-                       (excluded.counted_rating, excluded.counted_at)
+                       (trade_route_stop_rating.counted_rating, trade_route_stop_rating.counted_at)
                      ) AS counted(rating, at)
                     WHERE counted.at IS NOT NULL
                     ORDER BY counted.at DESC
@@ -111,6 +110,34 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
   List<StopRating> findReported(@Param("until") Instant until);
 
   /**
+   * Counts the members with a counting report on each object of some places and terminals.
+   *
+   * @param placeIds the starmap objects of the places
+   * @param terminalIds the terminals
+   * @param dangerFrom the earliest time a report on danger counts from
+   * @param bugsFrom the earliest time a report on bugs counts from
+   * @param availabilityFrom the earliest time a report on availability counts from
+   * @return the objects somebody reports on
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.RatingMemberCount(
+        r.scale, r.placeId, r.terminalId, r.commodityId, r.side, COUNT(DISTINCT r.userId))
+      FROM StopRating r
+      WHERE (r.placeId IN :placeIds OR r.terminalId IN :terminalIds)
+        AND ((r.scale = RatingScale.DANGER AND r.reportedAt >= :dangerFrom)
+          OR (r.scale = RatingScale.BUGS AND r.reportedAt >= :bugsFrom)
+          OR (r.scale = RatingScale.AVAILABILITY AND r.reportedAt >= :availabilityFrom))
+      GROUP BY r.scale, r.placeId, r.terminalId, r.commodityId, r.side
+      """)
+  List<RatingMemberCount> countMembers(
+      @Param("placeIds") Collection<UUID> placeIds,
+      @Param("terminalIds") Collection<UUID> terminalIds,
+      @Param("dangerFrom") Instant dangerFrom,
+      @Param("bugsFrom") Instant bugsFrom,
+      @Param("availabilityFrom") Instant availabilityFrom);
+
+  /**
    * Finds a member's own reports.
    *
    * @param userId the member
@@ -122,9 +149,9 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
    * Finds the reports about some places.
    *
    * @param placeIds the starmap objects of the places
-   * @return the reports, the oldest first
+   * @return the reports in no fixed order
    */
-  List<StopRating> findByPlaceIdInOrderByReportedAtAscIdAsc(Collection<UUID> placeIds);
+  List<StopRating> findByPlaceIdIn(Collection<UUID> placeIds);
 
   /**
    * Deletes one report of a member.

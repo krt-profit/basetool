@@ -40,21 +40,21 @@ public record LoadoutSight(@NotNull LoadoutReach reach, @NotNull Set<UUID> ownSh
   /**
    * Whether the reader may see what a ship is or was fitted with.
    *
-   * @param hangarShipId the ship as a plan or a flight holds it, or {@code null} for a ship type,
-   *     which has no loadout to hide
-   * @param today the unit that flies it as the crew board has it now, or {@code null} once it is
-   *     gone
+   * @param hangarShipId the ship as a plan or a flight holds it, or {@code null} once it left the
+   *     hangar
+   * @param flownToday the ship whose loadout counts for the unit now, or {@code null} when none
+   *     does: the unit is gone or flies a type, the owner is not on the roster, or the mission is
+   *     finished
    * @return {@code true} for the reader's own ship whatever the unit carries today
    */
-  public boolean shows(@Nullable UUID hangarShipId, @Nullable RouteUnit today) {
-    if (hangarShipId == null || ownShips.contains(hangarShipId)) {
-      return true;
+  public boolean shows(@Nullable UUID hangarShipId, @Nullable UUID flownToday) {
+    if (hangarShipId == null) {
+      return reach == LoadoutReach.EVERY;
     }
     return switch (reach) {
       case EVERY -> true;
-      case MISSION ->
-          today != null && today.ownerOnRoster() && hangarShipId.equals(today.hangarShipId());
-      case OWN -> false;
+      case MISSION -> ownShips.contains(hangarShipId) || hangarShipId.equals(flownToday);
+      case OWN -> ownShips.contains(hangarShipId);
     };
   }
 }

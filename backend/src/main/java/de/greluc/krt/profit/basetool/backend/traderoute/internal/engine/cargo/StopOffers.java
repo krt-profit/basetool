@@ -132,6 +132,28 @@ public final class StopOffers {
     return best;
   }
 
+  /**
+   * Returns what the terminal pays for a commodity.
+   *
+   * @param commodity the commodity's number
+   * @return the price per SCU, zero when it does not buy it
+   */
+  public long priceFor(int commodity) {
+    int sale = saleOf(commodity);
+    return sale < 0 ? 0 : salePrice[sale];
+  }
+
+  /**
+   * Returns how much of a commodity the terminal takes.
+   *
+   * @param commodity the commodity's number
+   * @return the SCU, zero when it does not buy it
+   */
+  public int demandFor(int commodity) {
+    int sale = saleOf(commodity);
+    return sale < 0 ? 0 : demand[sale];
+  }
+
   int commodityBound() {
     return commodityBound;
   }

@@ -75,7 +75,7 @@ public class Material extends AbstractEntity<UUID> implements P4kKeyedRow {
   private MaterialType type;
 
   @Enumerated(EnumType.STRING)
-  @Column(name = "quantity_type", nullable = false)
+  @Column(name = "quantity_type", nullable = false, length = 20)
   private QuantityType quantityType = QuantityType.SCU;
 
   @Column(columnDefinition = "TEXT")

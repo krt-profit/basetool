@@ -29,8 +29,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param routesVersion the counter of the order; adding, removing and reordering echo it
  * @param limit how many routes a mission holds
  * @param manageable whether the caller may change the routes
- * @param frozen whether the mission is over: the routes show only what was planned, and none is
- *     computed or added (REQ-TRADE-197)
+ * @param frozen whether the mission is over: the routes show only what was planned, none is
+ *     computed or added, and no flight starts (REQ-TRADE-197)
  * @param units the units of the mission, for the choice of a fleet
  * @param routes the routes
  * @param chains what each unit in a fleet flies in turn

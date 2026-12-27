@@ -149,7 +149,7 @@ record FleetShip(
    * @return {@code true} as well for a ship that counts as its type
    */
   boolean showsLoadout(@NotNull LoadoutSight sight) {
-    return sight.shows(hangarShipId, unit);
+    return hangarShipId == null || sight.shows(hangarShipId, hangarShipId);
   }
 
   /**
@@ -164,6 +164,7 @@ record FleetShip(
         unit.id(),
         unit.name(),
         hangarShipId,
+        hangarShipId != null,
         entry.startingCapital(),
         entry.reservedScu(),
         entry.quantumDriveId());

@@ -152,6 +152,7 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                 Activity.CONNECTED_APPLICATIONS,
                 Retention.CLIENT_ORDER_KEY,
                 Source.CONNECTED_APPLICATION),
+        keyedWrites(),
         new Section(
                 175,
                 "connectedAppsNameWithholding",
@@ -176,5 +177,28 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                 """)
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS, Retention.EXCHANGE_NINETY_DAYS, Source.MEMBER));
+  }
+
+  /**
+   * Builds the section of the writes kept under their idempotency key.
+   *
+   * @return the section
+   */
+  private static @NotNull Section keyedWrites() {
+    return new Section(
+            174,
+            "exchangeKeyedWrites",
+            ART_15,
+            "Recorded when an external client books org stock on the member's behalf, so a"
+                + " repeat of the request is not booked twice; kept 7 days.",
+            """
+            SELECT client_id, idempotency_key, content_hash, result, recorded_at
+            FROM exchange_keyed_write WHERE user_id = :userId ORDER BY recorded_at
+            """)
+        .processedAs(
+            Activity.CONNECTED_APPLICATIONS,
+            Retention.EXCHANGE_SEVEN_DAYS,
+            Source.CONNECTED_APPLICATION,
+            Source.SYSTEM);
   }
 }

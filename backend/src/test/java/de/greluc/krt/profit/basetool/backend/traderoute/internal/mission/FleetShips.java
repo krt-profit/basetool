@@ -19,8 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
-import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
-
 /** Ships of a crew board for tests. */
 final class FleetShips {
 
@@ -33,21 +31,7 @@ final class FleetShips {
    * @return the same unit as the board reads it then
    */
   static FleetShip offRoster(FleetShip ship) {
-    RouteUnit unit = ship.unit();
     return new FleetShip(
-        new RouteUnit(
-            unit.id(),
-            unit.name(),
-            unit.shipTypeId(),
-            unit.hangarShipId(),
-            unit.owner(),
-            false,
-            unit.aboard()),
-        ship.typeName(),
-        ship.typeNameDe(),
-        null,
-        null,
-        ship.scu(),
-        ship.obstacle());
+        ship.unit(), ship.typeName(), ship.typeNameDe(), null, null, ship.scu(), ship.obstacle());
   }
 }

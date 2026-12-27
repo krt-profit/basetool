@@ -26,7 +26,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-/** Lists a member's stored loadouts and tells which of their ships they belong to. */
+/** Lists a member's stored loadouts and tells which of their ships have which of them. */
 public interface StoredLoadouts {
 
   /**
@@ -39,6 +39,17 @@ public interface StoredLoadouts {
   @NotNull
   @Unmodifiable
   Map<UUID, UUID> shipsOf(@NotNull Set<UUID> loadoutIds, @NotNull UUID ownerId);
+
+  /**
+   * Finds the ships of a member that fly with a stored loadout.
+   *
+   * @param shipIds the ships to look at
+   * @param ownerId the member
+   * @return those of them the member owns and has given an active loadout
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> withActiveLoadout(@NotNull Set<UUID> shipIds, @NotNull UUID ownerId);
 
   /**
    * Lists the loadouts of every ship of a member.

@@ -440,6 +440,18 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void deliverFromFanout_missionRoom_relaysTheFlightToWhoeverWasAdmitted() throws Exception {
+    String topic = missionTopic();
+    FakeSession crew = openSubscribed(topic, oidcUser("user-1", "Alice"));
+    crew.sent.clear();
+
+    handler.deliverFromFanout(topic, List.of("flight"));
+
+    assertThat(sectionsOf(lastBroadcast(crew))).containsExactly("flight");
+    verify(authorizer).authorize(eq(LiveSyncTopic.parse(topic)), any(), any(), any(), any(), any());
+  }
+
+  @Test
   void broadcasts_countSnapshotAndChangedRelayFrames() throws Exception {
     String topic = missionTopic();
     openSubscribed(topic, oidcUser("user-2", "Bob"));
@@ -1126,6 +1138,16 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void multiplexedChanged_tradeRoutesDataRoom_dropsABrowsersDataSection() throws Exception {
+    onlyTheServerPublishes("traderoutes-data", "data");
+  }
+
+  @Test
+  void multiplexedChanged_tradeRoutesAdminRoom_dropsABrowsersSwitchSection() throws Exception {
+    onlyTheServerPublishes("traderoutes-admin", "switch");
+  }
+
+  @Test
   void serverAndFanoutSignals_refineryOrderRoom_relayTheDeletedSection() throws Exception {
     String topic = "refinery-order:" + UUID.randomUUID();
     FakeSession subscriber = openSubscribed(topic, oidcUser("user-2", "Bob"));
@@ -1585,6 +1607,23 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void anEndedShare_evictsItsOpenPage_whichThenHearsNothing() throws Exception {
+    String topic = "loadout-share:" + UUID.randomUUID();
+    FakeSession reader = openSubscribedWithToken(topic, oidcUser("user-1", "Alice"), "token-alice");
+    FakeSession other = openSubscribed(topic, oidcUser("user-2", "Bob"));
+    handler.tickReauthorize();
+    when(authorizer.authorize(any(), eq("token-alice"), any(), any(), any(), any()))
+        .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.DENY);
+
+    sweepAfterOneInterval();
+
+    assertThat(lastBroadcast(reader).get("type").asString()).isEqualTo("denied");
+    reader.sent.clear();
+    handler.handleTextMessage(other, changedFrame(topic, "share"));
+    assertThat(reader.sent).isEmpty();
+  }
+
+  @Test
   void reauthorization_evictedRoom_ignoresPresenceAndProbesAResubscribe() throws Exception {
     String topic = missionTopic();
     FakeSession alice = openSubscribedWithToken(topic, oidcUser("user-1", "Alice"), "token-alice");
@@ -1973,6 +2012,21 @@ class LiveSyncWebSocketHandlerTest {
 
     assertThat(handler.admitsSockets()).isTrue();
     assertThat(session.closeStatus).isNull();
+  }
+
+  private void onlyTheServerPublishes(String topic, String section) throws Exception {
+    FakeSession subscriber = openSubscribed(topic, oidcUser("user-2", "Bob"));
+    subscriber.sent.clear();
+    FakeSession publisher = openMultiplexedSession(oidcUser("user-1", "Alice"));
+
+    handler.handleTextMessage(publisher, changedFrame(topic, section));
+
+    assertThat(subscriber.sent).isEmpty();
+    assertThat(fanout.publishedTopics).isEmpty();
+
+    handler.publishFromServer(topic, List.of(section));
+
+    assertThat(sectionsOf(lastBroadcast(subscriber))).containsExactly(section);
   }
 
   private void subscribe(FakeSession session, String topic) throws Exception {

@@ -34,8 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The live UEX cities and space stations without a storage place (REQ-P4K-086): those an open
- * proposal stands for, and those that still wait for a starmap object. One whose proposal an admin
- * dismissed, or whose object is retired or set hidden, is neither.
+ * proposal stands for, and those that wait for a starmap object, because they link to none or to
+ * one that is retired or hidden by an admin. One whose proposal an admin dismissed is neither.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,7 +56,7 @@ public class UnconfirmedUexPlaces {
    * How many places are unconfirmed and since when the longest waiting one is.
    *
    * @param proposed the places an open proposal stands for
-   * @param waiting the places without a starmap object
+   * @param waiting the places without a starmap object a storage place can stand for
    * @param oldestSince since when the longest waiting one is without a storage place, empty when
    *     none is unconfirmed
    */
@@ -70,7 +70,7 @@ public class UnconfirmedUexPlaces {
    */
   @NotNull
   public Page<StarmapUexPlaceDto> waiting(@NotNull Pageable pageable) {
-    List<StarmapPlaceRow> rows = uexPlaceRows.liveWithoutObject().stream().sorted(ORDER).toList();
+    List<StarmapPlaceRow> rows = waitingRows().stream().sorted(ORDER).toList();
     return ListPages.page(rows, pageable).map(StarmapUexPlaceDto::of);
   }
 
@@ -82,10 +82,22 @@ public class UnconfirmedUexPlaces {
   @NotNull
   public Unconfirmed current() {
     List<StarmapPlaceRow> proposed = proposals.proposedUexPlaces();
-    List<StarmapPlaceRow> waiting = uexPlaceRows.liveWithoutObject();
+    List<StarmapPlaceRow> waiting = waitingRows();
     return new Unconfirmed(
         proposed.size(),
         waiting.size(),
         uexPlaceRows.missingSince(Stream.concat(proposed.stream(), waiting.stream()).toList()));
+  }
+
+  /**
+   * Reads the places that wait for a starmap object.
+   *
+   * @return the UEX rows
+   */
+  @NotNull
+  private List<StarmapPlaceRow> waitingRows() {
+    return Stream.concat(
+            uexPlaceRows.liveWithoutObject().stream(), proposals.unproposableUexPlaces().stream())
+        .toList();
   }
 }

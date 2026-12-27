@@ -258,7 +258,7 @@ public class P4kReviewService {
     reviewCase.setResolution(resolution);
     reviewCase.setResolvedBy(adminId);
     reviewCase.setResolvedAt(now);
-    boolean storageCase = reviewCase.getReason() == P4kReviewReason.STORAGE_REGISTRATION_GONE;
+    boolean storageCase = reviewCase.getReason().isStoragePlace();
     int placesHidden = 0;
     if (resolution == P4kReviewResolution.HIDE && reviewCase.getRowId() != null) {
       if (storageCase) {

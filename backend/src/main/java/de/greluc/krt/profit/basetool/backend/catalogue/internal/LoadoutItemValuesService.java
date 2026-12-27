@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepo
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControllerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSignatureRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
@@ -38,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValuesReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
@@ -72,6 +74,7 @@ class LoadoutItemValuesService implements LoadoutItemValuesReader {
   private final GameItemSignatureRepository signatures;
   private final GameItemFlightControllerRepository flightControllers;
   private final GameItemUnstatedDrawRepository unstatedDraws;
+  private final GameItemPilotControlRepository pilotControls;
   private final LoadoutFactoryPartRepository factoryParts;
 
   @Override
@@ -103,6 +106,7 @@ class LoadoutItemValuesService implements LoadoutItemValuesReader {
     Map<UUID, SignatureValues> signatureOf = values(signatures, asked);
     Map<UUID, FlightValues> flightOf = values(flightControllers, asked);
     Map<UUID, UnstatedDrawValues> unstatedOf = values(unstatedDraws, asked);
+    Map<UUID, PilotControlValues> pilotOf = values(pilotControls, asked);
     return asked.stream()
         .collect(
             Collectors.toUnmodifiableMap(
@@ -117,7 +121,8 @@ class LoadoutItemValuesService implements LoadoutItemValuesReader {
                         outputOf.get(item),
                         signatureOf.get(item),
                         flightOf.get(item),
-                        unstatedOf.get(item))));
+                        unstatedOf.get(item),
+                        pilotOf.get(item))));
   }
 
   @Override

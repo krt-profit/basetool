@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
@@ -31,12 +32,16 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -125,13 +130,32 @@ class RouteDataKeeper implements RouteDataSource {
     return latest != null && isCurrent(latest, geometry) ? latest.data() : rebuild(geometry);
   }
 
-  /** Replaces the data after a committed change to it. */
+  /**
+   * Tells when the data in use was read or last found unchanged.
+   *
+   * @return the time, or nothing while none is kept
+   */
+  @NotNull
+  Optional<Instant> readAt() {
+    return Optional.ofNullable(kept).map(Kept::readAt);
+  }
+
+  /**
+   * Makes the data stale at the commit of a change to it, ahead of whatever else acts on the
+   * commit: no caller gets it any more once the change is announced (REQ-DATA-011).
+   */
+  @EventListener({TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class})
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  void onDataChanging() {
+    FirstAtCommit.run(changes::incrementAndGet);
+  }
+
+  /** Builds the next data after a committed change, so the next caller need not wait for it. */
   @TransactionalEventListener(
       classes = {TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class},
       phase = TransactionPhase.AFTER_COMMIT,
       fallbackExecution = true)
   void onDataChanged() {
-    changes.incrementAndGet();
     check();
   }
 

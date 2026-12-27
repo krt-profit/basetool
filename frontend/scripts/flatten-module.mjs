@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
  * node test replaces them with inert functions of the same names.
  */
 export const UI_STUBS = {
+    '/js/kernel/just-disabled.js': 'function wasJustDisabled() { return false; }',
     '/js/kernel/krt-modal.js':
         'const krtModal = { open() {}, close() {}, isOpen() { return false; }, topmost() { return null; }, layerRoot() { return null; } };',
     '/js/kernel/toast.js':
@@ -107,39 +108,61 @@ export function flattenModule(entry, stubs = {}) {
     return parts.join('\n');
 }
 
-const NAMED_IMPORT = /^import\s*\{([^}]*)\}\s*from\s*(['"])(\/js\/[^'"]+)\2;?[ \t]*\n/gm;
-const EXPORTED = /^export\s+(?:async\s+function|function|const|let|class)\s+([\w$]+)/gm;
+/**
+ * Links a module, or several, and their imports into one classic script that keeps every module in a
+ * scope of its own, for a graph whose modules share top-level names.
+ *
+ * @param {string | string[]} entry the entry module, relative to `static/js`
+ * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
+ * @returns {string} the script text, dependencies first
+ */
+export function linkModules(entry, stubs = {}) {
+    const seen = new Set();
+    const parts = ['const __modules = {};'];
+    const visit = (path) => {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const source = path in stubs ? stubs[path] : read(path);
+        importsOf(source).forEach(visit);
+        const declared = Array.from(
+            source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)/gm),
+            ([, name]) => ({ name, shownAs: name }),
+        );
+        const listed = Array.from(source.matchAll(EXPORT_LIST), ([statement]) =>
+            Array.from(
+                statement.matchAll(/(\w+)(?:\s+as\s+(\w+))?\s*[,}]/g),
+                ([, name, alias]) => ({
+                    name,
+                    shownAs: alias ?? name,
+                }),
+            ),
+        );
+        const exported = [...declared, ...listed.flat()];
+        parts.push(
+            `__modules['${path}'] = (() => {`,
+            source
+                .replace(FROM_IMPORT, (statement, _quote, from) => {
+                    const list = /\{([^}]*)\}/.exec(statement)?.[1].replace(/\bas\b/g, ':');
+                    return `const {${list}} = __modules['${from}'];\n`;
+                })
+                .replace(BARE_IMPORT, '')
+                .replace(EXPORT_LIST, '')
+                .replace(EXPORT_DECLARATION, '$1'),
+            `return { ${exported.map(({ name, shownAs }) => `get ${shownAs}() { return ${name}; }`).join(', ')} };`,
+            '})();',
+        );
+    };
+    [entry].flat().forEach((path) => visit(`/js/${path}`));
+    return parts.join('\n');
+}
 
 /**
- * Turns a browser ES module and the modules it imports into one classic script that keeps a scope
- * per module, so modules of one graph may share names.
+ * Links a module, or several, and their imports into one expression.
  *
- * @param {string} entry the entry module, relative to `static/js`
+ * @param {string | string[]} entry the entry module, relative to `static/js`
  * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
  * @returns {string} an expression whose value holds the exports of every module
  */
 export function bundleModule(entry, stubs = {}) {
-    const names = new Map();
-    const parts = [];
-    const visit = (path) => {
-        if (names.has(path)) return;
-        names.set(path, null);
-        const source = stubs[path] ?? read(path);
-        importsOf(source).forEach(visit);
-        names.set(path, `module${names.size}_${parts.length}`);
-        const body = source
-            .replace(
-                NAMED_IMPORT,
-                (_whole, list, _quote, from) =>
-                    `const {${list.replaceAll(' as ', ': ')}} = ${names.get(from)};\n`,
-            )
-            .replace(BARE_IMPORT, '')
-            .replace(EXPORT_DECLARATION, '$1');
-        const exported = [...source.matchAll(EXPORTED)].map(([, name]) => name);
-        parts.push(
-            `const ${names.get(path)} = (() => {\n${body}\nreturn { ${exported.join(', ')} };\n})();`,
-        );
-    };
-    visit(`/js/${entry}`);
-    return `(() => {\n${parts.join('\n')}\nreturn Object.assign({}, ${[...names.values()].join(', ')});\n})()`;
+    return `(() => {\n${linkModules(entry, stubs)}\nreturn Object.assign({}, ...Object.values(__modules));\n})()`;
 }

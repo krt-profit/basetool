@@ -21,9 +21,12 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingAggregates;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
@@ -39,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -69,6 +73,7 @@ public class StopRatingService {
   private final StopRatingRepository reports;
   private final RouteDataSource data;
   private final StopRatingBudget budget;
+  private final StopReportMetrics metrics;
   private final StopRatingNames names;
   private final LatestPatchChange patches;
   private final TradeRouteProperties properties;
@@ -77,7 +82,7 @@ public class StopRatingService {
   private final TransactionTemplate transaction;
 
   /**
-   * Shows the danger of every place and the bugs of every terminal somebody rated.
+   * Shows the danger of every place and the bugs of every terminal enough members rated.
    *
    * @param memberId the caller, whose own newest reports stand beside them
    * @param availabilityAt the terminals whose availability is shown as well
@@ -89,21 +94,48 @@ public class StopRatingService {
     return new StopRatings(
         current.version(),
         newest(memberId, availabilityAt),
-        current.ratings().byObject().values().stream()
-            .filter(rating -> isShown(rating.object(), availabilityAt))
-            .sorted(Comparator.comparing(RatingAggregate::object, FIXED_ORDER))
-            .toList(),
+        ordered(current, rating -> isShown(rating.object(), availabilityAt)),
         new StopRatingRules(current.catalogue())
             .tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
-        Arrays.stream(RatingScale.values()).map(this::rule).toList());
+        Arrays.stream(RatingScale.values()).map(this::rule).toList(),
+        properties.ratings().minMembers().value(),
+        properties.ratings().minMembers().distribution());
   }
 
   @NotNull
   private RatingRule rule(@NotNull RatingScale scale) {
-    return new RatingRule(
-        scale,
-        properties.ratings().halfLife().of(scale).toHours(),
-        properties.ratings().minMembers().of(scale));
+    return new RatingRule(scale, properties.ratings().halfLife().of(scale).toHours());
+  }
+
+  /**
+   * Shows every aggregate, availability included.
+   *
+   * @return the aggregates of the current data version
+   */
+  @NotNull
+  public StopRatingAggregates aggregates() {
+    RouteData current = data.current();
+    return new StopRatingAggregates(current.version(), ordered(current, _ -> true));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static List<RatingAggregate> ordered(
+      @NotNull RouteData current, @NotNull Predicate<RatingAggregate> shown) {
+    return current.ratings().byObject().values().stream()
+        .filter(shown)
+        .sorted(Comparator.comparing(RatingAggregate::object, FIXED_ORDER))
+        .toList();
+  }
+
+  /**
+   * Stores a member's report of the web.
+   *
+   * @param memberId the member
+   * @param request what the member observed
+   */
+  public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
+    report(memberId, request, WEB);
   }
 
   /**
@@ -112,14 +144,19 @@ public class StopRatingService {
    *
    * @param memberId the member
    * @param request what the member observed
+   * @param origin through which client it came
    */
-  public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
-    budget.spend(memberId);
+  public void report(
+      @NotNull UUID memberId, @NotNull StopRatingRequest request, @NotNull String origin) {
+    RatingScale scale = request.object().scale();
+    budget.spend(memberId, scale);
     new StopRatingRules(data.current().catalogue()).require(request.object());
-    transaction.executeWithoutResult(_ -> store(memberId, request));
+    transaction.executeWithoutResult(_ -> store(memberId, request, origin));
+    metrics.count(scale, StopReportOutcome.STORED);
   }
 
-  private void store(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
+  private void store(
+      @NotNull UUID memberId, @NotNull StopRatingRequest request, @NotNull String origin) {
     RatingObject object = request.object();
     Instant now = clock.instant();
     reports.report(
@@ -133,7 +170,7 @@ public class StopRatingService {
         request.value(),
         now,
         LocalDate.ofInstant(now, ZoneOffset.UTC),
-        WEB,
+        origin,
         null,
         null,
         RatingLife.lastFullHour(now));
