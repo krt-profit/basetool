@@ -74,7 +74,8 @@ export class FlightOnMap {
         this.events = events;
         /** @type {Flight | null} */
         this.flight = null;
-        this.rated = /** @type {RatingsAge} */ ({ asked: 0 });
+        /** How old the ratings of the state taken last are, which count once the store holds another flight. */
+        this.ratedLast = /** @type {RatingsAge} */ ({ asked: 0 });
         /** Whether it is over; its route stays. */
         this.ended = false;
         /** Ends the hearing of others' changes. */
@@ -122,6 +123,17 @@ export class FlightOnMap {
     /** @returns {Route | null} the route, or null while the flight is not there */
     get plan() {
         return this.flight?.route ?? null;
+    }
+
+    /**
+     * How old the ratings of the flight are. The store dates them with each state, also with an equal one it
+     * tells nobody about.
+     *
+     * @returns {RatingsAge} the age
+     */
+    get rated() {
+        const { rated } = this.ports.store;
+        return rated && rated.flight.id === this.flight?.id ? rated : this.ratedLast;
     }
 
     /** @returns {number | null} the step of the flight, null once it is over */
@@ -212,7 +224,7 @@ export class FlightOnMap {
         if (flight && this.isIt(flight)) {
             if (before?.step !== flight.step) this.notice = null;
             this.flight = flight;
-            this.rated = this.ports.store.rated ?? this.rated;
+            this.ratedLast = this.rated;
             if (this.steps) this.pace.follow(flight, stepsOf(flight));
             if (before === null) {
                 this.leaveRoom = this.ports.hear?.() ?? null;

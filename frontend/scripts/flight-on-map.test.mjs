@@ -133,6 +133,16 @@ test('a state of the flight sent after a refusal warns again', async () => {
     assert.match(page.list(), /map\.danger/);
 });
 
+test('an equal state of the flight sent after a refusal warns with the next drawing', async () => {
+    const page = await openFlight(endangered(ticked(flying()), DANGER), {
+        readRated: () => Promise.reject(Object.assign(new Error('refused'), { status: 404 })),
+    });
+    assert.doesNotMatch(page.list(), /map\.danger/);
+    await page.signal();
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.match(page.list(), /map\.danger/);
+});
+
 test('the own flight opened on the map after a return warns by the danger it was planned with', async () => {
     const page = await openFlight(endangered(ticked(flying()), DANGER));
     assert.match(page.list(), /map\.danger/);
