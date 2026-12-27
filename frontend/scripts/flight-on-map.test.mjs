@@ -102,6 +102,40 @@ test('a danger the flight lost goes before the ratings are read again', async ()
     assert.doesNotMatch(page.list(), /map\.danger/);
 });
 
+test('a danger the flight lost with another plan of its route makes the map read once more', async () => {
+    const object = { scale: 'DANGER', placeId: 'lorville' };
+    let reads = 0;
+    const page = await openFlight(endangered(ticked(flying()), DANGER), {
+        readRated: async () => {
+            reads += 1;
+            return { ratings: [{ ...DANGER, object }] };
+        },
+    });
+    const before = reads;
+    const { state } = page.backend;
+    const routeCounter = state.routeCounter + 1;
+    page.backend.state = endangered(later(state, { routeCounter }), null);
+    await page.signal();
+    assert.equal(reads, before + 1);
+    assert.match(page.list(), /map\.danger/);
+    page.backend.state = later(page.backend.state, {});
+    await page.signal();
+    assert.equal(reads, before + 1, 'and not with every state');
+});
+
+test('the own flight opened on the map after a return warns by the danger it was planned with', async () => {
+    const page = await openFlight(endangered(ticked(flying()), DANGER));
+    assert.match(page.list(), /map\.danger/);
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click(BODY, { mapRouteClose: '' });
+    assert.equal(page.element(ROUTE).hidden, true);
+    page.tabShown(true);
+    await page.rest();
+    await page.back();
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.list(), /map\.danger/);
+});
+
 test('a step names the counter of the flight the list shows', async () => {
     const page = await openFlight(ticked(flying({ step: 1, stepCounter: 7 })));
     await page.press('on');

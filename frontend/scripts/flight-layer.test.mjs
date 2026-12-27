@@ -138,14 +138,14 @@ function bareLayer() {
         ...UI_STUBS,
         '/js/kernel/krt-html.js': '',
         '/js/traderoute/flight-view.js':
-            'class FlightView { ratings = { refresh() { did.rated += 1; } }; leave() {} }',
+            'class FlightView { ratings = { refresh() { did.rated += 1; }, redraw() { did.drawn += 1; } }; leave() {} }',
         '/js/traderoute/route-text.js': 'const routeText = (key) => key;',
     });
     const document = miniDocument(
         ['', '-title', '-content'].map((end) => `<div id="${LAYER}${end}"></div>`).join(''),
     );
-    const did = { rated: 0 };
-    const names = 'askLast, openFlight, rateOpenFlight';
+    const did = { rated: 0, drawn: 0 };
+    const names = 'askLast, drawOpenFlight, openFlight, rateOpenFlight';
     const layer = vm.runInNewContext(`(() => { ${source}\nreturn { ${names} }; })()`, {
         document,
         did,
@@ -167,6 +167,19 @@ test('only an open flight reads its ratings again', () => {
     close();
     assert.equal(rateOpenFlight(), false);
     assert.equal(did.rated, 1);
+});
+
+test('only an open flight is drawn again', () => {
+    const { did, open, close, drawOpenFlight } = bareLayer();
+    drawOpenFlight();
+    assert.equal(did.drawn, 0);
+    open();
+    drawOpenFlight();
+    assert.equal(did.drawn, 1);
+    assert.equal(did.rated, 0, 'which reads nothing');
+    close();
+    drawOpenFlight();
+    assert.equal(did.drawn, 1);
 });
 
 test('opening another flight or closing the view takes back what is under way', async () => {

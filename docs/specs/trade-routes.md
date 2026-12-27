@@ -3232,7 +3232,10 @@ spec).
   stand for it: that one rating counts from the request of this state on, until the flight shows it
   again, and the others do not change. It stays so while its stop or trade is off the route. When another
   plan of the route brought the loss, as an undo does, enough members may stand for it all the same: the
-  open flight then reads the ratings once more.
+  open flight, also the one on the starmap, then reads the ratings once more.
+- A member the server refuses the ratings, for want of the right or while the tool is off, sees none on any
+  view of the page: neither what was read nor what a route or flight brought that was asked for before the
+  refusal came. What the server sends after it shows again.
 - In a mission's stored plan a violation of a rating limit may be missing until the next new version of
   the data, as the plan does not carry the limits it is judged by.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
@@ -4929,8 +4932,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The map warns of a dangerous stop by the rating that counts by the order of requests (REQ-TRADE-131), on
   every route and flight. What the map read counts for the details of the place too (REQ-TRADE-196). Until
   a rating is read, a stored route or a flight shows the danger the server sent with it, and a computed or
-  shared one none, as the tab keeps it without combined ratings (REQ-TRADE-125). A member the server
-  refuses the ratings sees none.
+  shared one none, as the tab keeps it without combined ratings (REQ-TRADE-125). A refusal takes the
+  danger away until the server sends one again, with the ratings or with a route that is read later
+  (REQ-TRADE-131).
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
   nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
   `404`: a link may come from anyone, and the map must not confirm that a mission exists.
@@ -5050,7 +5054,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   new data, after a report of the member, on the return to the page and, while nobody answers, after a pause
   as in REQ-TRADE-156. What it holds shows until the answer comes. While neither a place nor a route shows
   them it reads none and drops what it holds, unless a flight view is open over the map. That view reads
-  its ratings again on the same occasions (REQ-TRADE-131).
+  its ratings again on the same occasions (REQ-TRADE-131), and shows what the map reads at once. A member
+  who was refused them is asked for again only with new data and on the return to the page.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 

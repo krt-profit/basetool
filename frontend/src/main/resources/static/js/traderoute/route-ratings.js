@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { beginAsk, latestRatings } from '/js/traderoute/latest-ratings.js';
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { ownReport, rated } from '/js/traderoute/rating-markup.js';
 import {
     availabilityOf,
@@ -147,14 +148,20 @@ export class RouteRatings {
         this.refresh();
     }
 
-    /** Reads the ratings anew and draws what the page knows then, which another view may have read. */
+    /**
+     * Reads the ratings anew and draws what the page knows then, which another view may have read. A refusal
+     * takes them away, any other failure leaves them.
+     */
     async refresh() {
         if (this.terminals === '') return;
         const ids = this.terminals.split(',');
         const asked = beginAsk();
         this.readAsked = asked;
-        const read = await this.ports.read(ids).catch(() => null);
-        if (read) latestRatings.take(read, asked, ids);
+        try {
+            latestRatings.take(await this.ports.read(ids), asked, ids);
+        } catch (error) {
+            if (lossOf(error) !== null) latestRatings.refuse(asked);
+        }
         this.redraw();
     }
 

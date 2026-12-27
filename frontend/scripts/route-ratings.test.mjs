@@ -449,8 +449,8 @@ function rateRoutes() {
             open[nth][0](new StopRatings({ ratings: given }));
             await settle();
         },
-        fail: async () => {
-            open.at(-1)[1](new Error('offline'));
+        fail: async (status = 503) => {
+            open.at(-1)[1](Object.assign(new Error('failed'), { status }));
             await settle();
         },
     };
@@ -547,7 +547,7 @@ test('a rating without a route is known once a read asked for it, and forgotten 
     assert.deepEqual(values(), [null, null, 70]);
 });
 
-test('a route from before the ratings were forgotten does not bring its own ones back', () => {
+test('a route from before the ratings were refused does not bring its own ones back', () => {
     Object.assign(latestRatings, new latestRatings.constructor());
     const came = aggregate(GOLD_A, 90);
     const old = beginAsk();
@@ -555,11 +555,44 @@ test('a route from before the ratings were forgotten does not bring its own ones
     latestRatings.take(new StopRatings({}), beginAsk(), ['a']);
     assert.equal(latestRatings.pick(came, old, GOLD_A), null);
 
-    latestRatings.forget();
+    latestRatings.refuse(beginAsk());
     assert.equal(latestRatings.pick(came, old, GOLD_A), undefined);
     assert.equal(latestRatings.pick(came, old, BUGS_A), undefined);
     assert.equal(latestRatings.pick(came, beginAsk(), GOLD_A), came);
+    latestRatings.forget();
+    assert.equal(latestRatings.pick(came, old, GOLD_A), undefined, 'dropping them changes nothing');
 });
+
+test('a route keeps the ratings it came with when the page drops those it read', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const came = aggregate(GOLD_A, 90);
+    const old = beginAsk();
+    latestRatings.take(new StopRatings({}), beginAsk(), ['a']);
+    latestRatings.forget();
+    assert.equal(latestRatings.pick(came, old, GOLD_A), came);
+});
+
+test('a refusal that comes after a newer answer changes nothing', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const late = beginAsk();
+    latestRatings.take(readOf(GOLD_A, 60, 50), beginAsk(), ['a']);
+    latestRatings.refuse(late);
+    assert.equal(latestRatings.ratingOf(GOLD_A).value, 60);
+});
+
+for (const status of [403, 404]) {
+    test(`a view that is refused the ratings with ${status} shows none`, async () => {
+        const came = { danger: aggregate(DANGER_A, 4), availability: aggregate(GOLD_A, 85) };
+        const { show, fail, refresh, answer, draws } = rateRoutes();
+        assert.deepEqual(valuesOf(show(ratedStops(came))), [4, null, 85]);
+        await fail(status);
+        assert.equal(draws(), 1);
+        assert.deepEqual(valuesOf(show(ratedStops(came))), [null, null, null]);
+        refresh();
+        await answer(aggregate(DANGER_A, 3));
+        assert.deepEqual(valuesOf(show(ratedStops(came))), [3, null, null]);
+    });
+}
 
 test('a read asked for earlier changes nothing when it answers late', async () => {
     const { show, answerNth, refresh } = rateRoutes();

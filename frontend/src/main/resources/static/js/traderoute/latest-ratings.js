@@ -50,8 +50,10 @@ export function beginAsk() {
 /** The ratings all views of a page share. */
 export class LatestRatings {
     constructor() {
-        /** What stands for ratings nobody read, with the number up to which no request counts. */
+        /** What stands for ratings nobody read, with the number up to which no read counts. */
         this.unread = /** @type {RatingsRead} */ ({ ratings: null, asked: 0 });
+        /** The number up to which no route counts, as the member was refused the ratings after it. */
+        this.refused = 0;
         /** The last read, which holds the danger of every place, the bugs of every terminal and the own reports. */
         this.last = this.unread;
         /** The last read that holds the availability at each terminal. */
@@ -73,11 +75,23 @@ export class LatestRatings {
         }
     }
 
-    /** Forgets every read. The answers to requests that began before change nothing either. */
+    /** Forgets every read. The answers to reads that began before change nothing either. */
     forget() {
         this.unread = { ratings: null, asked: beginAsk() };
         this.last = this.unread;
         this.sold.clear();
+    }
+
+    /**
+     * Takes a refusal: forgets every read and the ratings of every route asked for so far. One that was
+     * asked for before the last read changes nothing.
+     *
+     * @param {number} asked the number of the refused request
+     */
+    refuse(asked) {
+        if (asked < this.last.asked) return;
+        this.forget();
+        this.refused = this.unread.asked;
     }
 
     /**
@@ -116,14 +130,13 @@ export class LatestRatings {
      * @param {Rating} came the one a route came with
      * @param {number} routeAsked the number of the request the route answered, 0 for one from before the page
      * @param {RatingObject | null} object what is rated, null for a place nobody knows
-     * @returns {Rating} the rating, undefined once every read since the route was forgotten
+     * @returns {Rating} the rating, undefined for a route from before a refusal until the next read
      */
     pick(came, routeAsked, object) {
         if (object === null) return came;
-        const read = this.readOf(object);
-        const isNewer = read.asked > routeAsked;
-        if (read.ratings === null) return isNewer ? undefined : came;
-        return came === undefined || isNewer ? read.ratings.of(object) : came;
+        const { ratings, asked } = this.readOf(object);
+        if (ratings === null) return this.refused > routeAsked ? undefined : came;
+        return came === undefined || asked > routeAsked ? ratings.of(object) : came;
     }
 
     /**

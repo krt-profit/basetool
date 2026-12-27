@@ -285,6 +285,7 @@ export class MapRoute {
         const { opened, plan } = this;
         section.hidden = !plan || this.map.measuring();
         if (!plan || !opened) return;
+        this.ratings.settle(opened.rated);
         title.textContent = `${routeText('map.title')} · ${opened.name}`;
         const { choices, chosen, note, page, step = null, controls = null } = opened;
         this.map.write(

@@ -75,6 +75,11 @@ export function rateOpenFlight() {
     return openRatings !== null;
 }
 
+/** Draws the open flight anew, whose ratings another view read. */
+export function drawOpenFlight() {
+    openRatings?.redraw();
+}
+
 /** @returns {HTMLElement} an element that fills the layer */
 function viewHost() {
     const host = document.createElement('div');
