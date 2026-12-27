@@ -1291,7 +1291,7 @@ val testNavRailJs =
 val testNavSavedRefreshJs =
   registerNodeScriptTest(
     "testNavSavedRefreshJs",
-    "Tests for a stored navigation change whose lists cannot be read again: the member is told that it is saved and the display is old.",
+    "Tests for a navigation change once the server answered: the stored state is taken over, queued changes keep each other, a failed re-read is told.",
     "scripts/nav-saved-refresh.test.mjs",
     "npmSetup",
   ) {
@@ -1301,6 +1301,7 @@ val testNavSavedRefreshJs =
         "krt-fetch",
         "nav-edit",
         "nav-favourite-order",
+        "nav-favourites",
         "nav-order",
         "nav-preferences",
         "nav-reset",

@@ -2766,7 +2766,8 @@ optimistic-lock version, so an edit in one never 409s another:
   preferences counts as not read: the lists on the page stay.
 - A window never conflicts with itself: its writes run one at a time, and a write made while an
   earlier one is still being saved is sent with the version and the stored state that save
-  returned.
+  returned. A move of the favourites is merged into the favourites stored by then, so one starred or
+  removed just before stays so; a move whose list was rendered again meanwhile shows the stored order.
 
 **Monitoring:** `basetool_navigation_preference_writes_total{section,outcome}` and
 `basetool_navigation_personalised_accounts{section}` (REQ-OBS-011); the endpoints count in
@@ -2794,7 +2795,8 @@ the stand-in, the cleared slot, the deletion of lost keys), `NavigationTabBarMvc
 per mode, the pickers, the relay), `NavigationTabBarE2eTest` (the freeze, the swap on a taken
 entry and by the neighbour buttons, the long press, the reset, the touch floor, the admin bar),
 `nav-saved-refresh.test.mjs` (a stored change whose lists cannot be read again says so and keeps the
-lists, the next change starts from the stored keys and version, a conflict without a connection),
+lists, the next change starts from the stored keys and version, a move queued behind a star, a
+conflict without a connection), `nav-favourite-order.test.mjs`,
 `NavigationResetServiceTest` (every section, both dashboards and both start pages back to the
 default, every version moved on, owner isolation, the metrics), `StartPageControlsMvcTest` (the
 reset dialog and its relay), `NavigationStartPageE2eTest` (the full reset of every section in

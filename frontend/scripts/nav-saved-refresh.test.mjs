@@ -42,6 +42,7 @@ const FAVOURITES = 'PUT /navigation/favourites';
 const BOTH = 'PUT /navigation/favourites-and-hidden';
 const ORDER_RESET = 'POST /navigation/order/member/reset';
 const TAB_BAR = 'PUT /navigation/tab-bar/member';
+const GROUPS = 'PUT /navigation/order/member/groups';
 const RESET = 'POST /navigation/reset';
 
 const UNHIDE = ['nav-unhide', { entryKey: 'missions.list', label: 'Einsätze' }];
@@ -62,9 +63,12 @@ class FakeElement {
         return this;
     }
 
-    /** @returns {string} the navigation mode, the only attribute the modules read from a list */
-    getAttribute() {
-        return 'main';
+    /**
+     * @param {string} name the attribute's name
+     * @returns {string | null} whether a star is pressed, else the navigation mode of a list
+     */
+    getAttribute(name) {
+        return name === 'aria-pressed' ? (this.dataset.pressed ?? null) : 'main';
     }
 }
 
@@ -81,19 +85,22 @@ function json(status, body = {}) {
 }
 
 /**
- * The script of a nav module with everything it imports; a function scope keeps its own names apart
- * from those of the modules it shares.
+ * The script of nav modules with everything they import; a function scope keeps the names of each
+ * apart from those of the modules it shares.
  *
- * @param {string} module the module below `static/js/kernel`
+ * @param {string[]} modules the modules below `static/js/kernel`
  * @returns {string} the script text
  */
-function scriptOf(module) {
+function scriptOf(modules) {
     const shared = flattenModule(
         IMPORTED.map((path) => path.replace('/js/', '')),
         STUBS,
     );
     const nothing = Object.fromEntries(IMPORTED.map((path) => [path, '']));
-    return `${shared}\n(() => {\n${flattenModule(`kernel/${module}`, nothing)}\n})();`;
+    const own = modules.map(
+        (module) => `(() => {\n${flattenModule(`kernel/${module}`, nothing)}\n})();`,
+    );
+    return [shared, ...own].join('\n');
 }
 
 /**
@@ -117,17 +124,18 @@ function settled() {
 }
 
 /**
- * Loads a nav module on a page that hides the missions page and has one favourite.
+ * Loads nav modules on a page that hides the missions page and has one favourite.
  *
- * @param {string} module the module below `static/js/kernel`
+ * @param {string | string[]} modules the modules below `static/js/kernel`
  * @param {Record<string, (Response | Error)[]>} answers the answers in turn by method and path
+ * @param {string} [favourites] the stored favourites
  * @returns {object} the page: its state element, lists, toasts, requests and a way to press a control
  */
-function load(module, answers) {
+function load(modules, answers, favourites = 'orders.list') {
     const state = new FakeElement({
         loaded: 'true',
         version: '3',
-        keys: 'orders.list',
+        keys: favourites,
         hiddenVersion: '7',
         hiddenKeys: 'missions.list',
         orderMemberVersion: '2',
@@ -140,6 +148,11 @@ function load(module, answers) {
     const list = new FakeElement({});
     list.innerHTML = 'old lists';
     const live = new FakeElement({ announceShown: '{name} shown' });
+    const containers = {
+        '#sidebar .nav-mode[data-nav-mode]': list,
+        '#sidebar .nav-favourites[data-favourites-mode]': new FakeElement({}),
+    };
+    const reordered = [];
     const single = {
         '[data-favourites-state]': state,
         '[data-nav-live]': live,
@@ -159,7 +172,12 @@ function load(module, answers) {
         HTMLElement: FakeElement,
         HTMLButtonElement: FakeElement,
         ErrorEvent: class {},
-        CustomEvent: class {},
+        CustomEvent: class {
+            constructor(type, init) {
+                this.type = type;
+                this.detail = init?.detail;
+            }
+        },
         DOMParser: class {
             parseFromString(text) {
                 const fresh = text ? new FakeElement(JSON.parse(text)) : null;
@@ -179,11 +197,14 @@ function load(module, answers) {
         krtFetchI18n: { refreshFailed: NOT_REFRESHED[1] },
         document: {
             querySelector: (selector) => single[selector] ?? null,
-            querySelectorAll: (selector) =>
-                selector === '#sidebar .nav-mode[data-nav-mode]' ? [list] : [],
+            querySelectorAll: (selector) => [containers[selector] ?? []].flat(),
             getElementById: () => null,
             addEventListener() {},
-            dispatchEvent() {},
+            dispatchEvent(event) {
+                if (event.type === 'krt:nav-favourites-reordered') {
+                    reordered.push(event.detail.keys.join(' '));
+                }
+            },
         },
         async fetch(url, init) {
             const request = `${init.method} ${url}`;
@@ -196,12 +217,26 @@ function load(module, answers) {
         },
     });
     context.window = context;
-    vm.runInContext(scriptOf(module), context);
+    vm.runInContext(scriptOf([modules].flat()), context);
     return {
         state: state.dataset,
         list,
         live,
-        lists,
+        reordered,
+        /**
+         * Hands a move to the groups or the favourites as krtReorder does.
+         *
+         * @param {'groups' | 'favourites'} kind the moved list
+         * @param {string[]} keys the keys in their new order
+         * @param {boolean} [isConnected] whether the moved rows are still on the page
+         * @returns {Promise<boolean>} whether the move was stored
+         */
+        async move(kind, keys, isConnected = true) {
+            const rows = keys.map((key) =>
+                Object.assign(new FakeElement({ groupKey: key, entryKey: key }), { isConnected }),
+            );
+            return lists[kind === 'groups' ? 0 : 1].persist({ rows });
+        },
         toasts,
         requests,
         /** @returns {Array<[string, object]>} the requests that wrote */
@@ -432,10 +467,126 @@ test('a refused change says why', async () => {
 
 test('a move that cannot be saved offline ends as not saved', async () => {
     const page = load('nav-order.js', {
-        'PUT /navigation/order/member/groups': [new TypeError('offline')],
+        [GROUPS]: [new TypeError('offline')],
         [MENU]: [new TypeError('offline')],
     });
 
-    assert.equal(await page.lists[0].persist({ rows: [] }), false);
+    assert.equal(await page.move('groups', ['fleet']), false);
     assert.deepEqual(page.toasts, [['error', 'not ordered']]);
 });
+
+const STAR_MODULES = ['nav-favourites.js', 'nav-order.js'];
+
+for (const [name, isConnected, answers] of [
+    [
+        'read again',
+        false,
+        () => [
+            menu({ loaded: 'true', version: '4', keys: 'a b c' }),
+            menu({ loaded: 'true', version: '5', keys: 'b a c' }),
+        ],
+    ],
+    ['not read again', true, () => [unreadable(), unreadable()]],
+]) {
+    test(`a move made while a star is being saved keeps the star, lists ${name}`, async () => {
+        const page = load(
+            STAR_MODULES,
+            {
+                [FAVOURITES]: [
+                    json(200, { keys: ['a', 'b', 'c'], version: 4 }),
+                    json(200, { keys: ['b', 'a', 'c'], version: 5 }),
+                ],
+                [MENU]: answers(),
+            },
+            'a b',
+        );
+
+        const star = page.press('nav-favourite-toggle', { entryKey: 'c' });
+        const moved = page.move('favourites', ['b', 'a'], isConnected);
+        await star;
+
+        assert.equal(await moved, true);
+        assert.deepEqual(page.writes(), [
+            [FAVOURITES, { keys: ['a', 'b', 'c'], version: 3 }],
+            [FAVOURITES, { keys: ['b', 'a', 'c'], version: 4 }],
+        ]);
+        assert.deepEqual(page.reordered, ['b a c']);
+    });
+}
+
+test('a move made while a favourite is being removed does not bring it back', async () => {
+    const page = load(
+        STAR_MODULES,
+        {
+            [FAVOURITES]: [
+                json(200, { keys: ['a', 'c'], version: 4 }),
+                json(200, { keys: ['c', 'a'], version: 5 }),
+            ],
+            [MENU]: [unreadable()],
+        },
+        'a b c',
+    );
+
+    const star = page.press('nav-favourite-toggle', { entryKey: 'b', pressed: 'true' });
+    const moved = page.move('favourites', ['c', 'b', 'a']);
+    await star;
+
+    assert.equal(await moved, true);
+    assert.deepEqual(page.writes(), [
+        [FAVOURITES, { keys: ['a', 'c'], version: 3 }],
+        [FAVOURITES, { keys: ['c', 'a'], version: 4 }],
+    ]);
+    assert.deepEqual(page.reordered, ['c a']);
+});
+
+for (const { kind, writes } of [
+    {
+        kind: 'groups',
+        writes: [
+            [GROUPS, { keys: ['b', 'a'], version: 2 }, { scopes: {}, version: 3 }],
+            [GROUPS, { keys: ['a', 'b'], version: 3 }, { scopes: {}, version: 4 }],
+        ],
+    },
+    {
+        kind: 'favourites',
+        writes: [
+            [FAVOURITES, { keys: ['b', 'a'], version: 3 }, { keys: ['b', 'a'], version: 4 }],
+            [FAVOURITES, { keys: ['a', 'b'], version: 4 }, { keys: ['a', 'b'], version: 5 }],
+        ],
+    },
+]) {
+    test(`${kind}: a second move starts from the stored first`, async () => {
+        const [[request, , first], [, , second]] = writes;
+        const page = load(
+            'nav-order.js',
+            { [request]: [json(200, first), json(200, second)] },
+            'a b',
+        );
+
+        assert.equal(await page.move(kind, ['b', 'a']), true);
+        assert.equal(await page.move(kind, ['a', 'b']), true);
+
+        assert.deepEqual(
+            page.requests,
+            writes.map(([path, body]) => [path, body]),
+        );
+        assert.deepEqual(page.toasts, []);
+    });
+
+    test(`${kind}: a move stored after its list was replaced shows the stored order`, async () => {
+        const [[request, , first]] = writes;
+        const answers = (menuAnswer) => ({ [request]: [json(200, first)], [MENU]: [menuAnswer] });
+        const page = load('nav-order.js', answers(menu({ loaded: 'true' })), 'a b');
+
+        assert.equal(await page.move(kind, ['b', 'a'], false), true);
+
+        assert.equal(page.list.innerHTML, 'new lists');
+        assert.deepEqual(page.toasts, []);
+
+        const unread = load('nav-order.js', answers(unreadable()), 'a b');
+
+        assert.equal(await unread.move(kind, ['b', 'a'], false), true);
+
+        assert.deepEqual(unread.toasts, [NOT_REFRESHED]);
+    });
+}
