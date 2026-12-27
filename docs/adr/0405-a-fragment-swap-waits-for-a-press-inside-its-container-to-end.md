@@ -88,7 +88,9 @@ page, so a browser that reports no `compositionend` cannot hold an update for go
 Two releases never reach the page: WebKit sends neither `pointerup` nor `pointercancel` for a press that
 became the drag of a link, and Firefox may send nothing for a release outside the window. Such a press
 held its container until the next one. It therefore also ends on `dragend`, and on a `pointermove` of the
-mouse that began it with no button down. The move keeps the grace period of a `pointerup`.
+mouse that began it with no button down. The move keeps the grace period of a `pointerup`, and the press
+goes on when the same mouse moves with the main button down within it: Firefox can report no button while
+a held mouse is outside the window.
 
 - Only the mouse counts for the move: a touch or a pen always reports its end, and a mouse that moves
   during a touch says nothing about the touch.

@@ -333,6 +333,45 @@ await test('a move that tells no release keeps holding the press', async () => {
     }
 });
 
+await test('a mouse that turns out to be held down goes on with its press', async () => {
+    const h = harness();
+    h.press();
+    const swap = h.swap();
+    await idle();
+    h.move();
+    h.move({ buttons: 1 });
+    await h.runTimers();
+    assert.deepEqual(h.writes, [], 'the button is still down');
+    h.release();
+    h.click();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('only the move of the same mouse takes the end of a press back, never a told end', async () => {
+    const other = { buttons: 1, pointerId: 4 };
+    const right = { buttons: 2 };
+    for (const [end, moved] of [
+        ['move', other],
+        ['move', right],
+        ['release', { buttons: 1 }],
+        ['cancel', { buttons: 1 }],
+        ['drop', { buttons: 1 }],
+        ['blur', { buttons: 1 }],
+    ]) {
+        const h = harness();
+        h.press();
+        h.swap();
+        await idle();
+        h.move();
+        h[end]();
+        h.move(moved);
+        await h.runTimers();
+        assert.deepEqual(h.writes, ['fragment 1'], JSON.stringify([end, moved]));
+    }
+});
+
 await test('a move over the open dropdown of a pressed select keeps it open', async () => {
     const h = harness();
     h.press(h.select);
