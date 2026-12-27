@@ -59,7 +59,7 @@ class BankAccessPolicyRulesTest {
 
   private static final String BANK = ROOT + ".bank";
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackagesOf(BankAccessPolicyFixtures.class);
@@ -129,11 +129,11 @@ class BankAccessPolicyRulesTest {
   @Test
   @DisplayName("the bank access policy never reads the security context, directly or by a call")
   void thePolicyNeverReadsTheSecurityContext() {
-    assertThat(PRODUCTION.stream().filter(c -> POLICY.contains(topLevel(c).getName())))
+    assertThat(production.stream().filter(c -> POLICY.contains(topLevel(c).getName())))
         .as("the policy classes the rule checks")
         .extracting(c -> topLevel(c).getName())
         .containsAll(POLICY);
-    assertThat(callerReads(PRODUCTION, c -> POLICY.contains(topLevel(c).getName())))
+    assertThat(callerReads(production, c -> POLICY.contains(topLevel(c).getName())))
         .as(
             """
             Calls by which the bank access policy reaches the security context. The policy \
@@ -147,7 +147,7 @@ class BankAccessPolicyRulesTest {
   void noBankRuleLivesOutsideThePolicy() {
     assertThat(
             ruleReaders(
-                PRODUCTION,
+                production,
                 c ->
                     c.getPackageName().startsWith(BANK) && !POLICY.contains(topLevel(c).getName())))
         .as(
@@ -161,7 +161,7 @@ class BankAccessPolicyRulesTest {
   @Test
   @DisplayName("exchange code reaches the bank only through the actor adapter and the ports")
   void theExchangeReachesTheBankOnlyThroughThePolicy() {
-    assertThat(bankReaches(PRODUCTION, c -> c.getPackageName().startsWith(EXCHANGE)))
+    assertThat(bankReaches(production, c -> c.getPackageName().startsWith(EXCHANGE)))
         .as(
             """
             Exchange classes that use a bank type outside the actor adapter, the reads, the \
@@ -177,7 +177,7 @@ class BankAccessPolicyRulesTest {
   void theExchangeOwnRequestWritesDecideForTheExplicitActor() {
     assertThat(
             methodCallerReads(
-                PRODUCTION,
+                production,
                 OWN_REQUEST_WRITES,
                 method -> EXPLICIT_ACTOR_WRITES.contains(method.getName()),
                 ATTRIBUTION))

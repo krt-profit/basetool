@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
  */
 class DomainMapTest {
 
-  private static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses classes = ModuleSubjects.importBackendMainClasses();
 
   private static final DomainMap MAP = DomainMap.load();
 
@@ -44,7 +44,7 @@ class DomainMapTest {
 
   @Test
   void everyBackendClassIsAssignedToExactlyOneModule() {
-    List<JavaClass> subjects = ModuleSubjects.subjects(CLASSES);
+    List<JavaClass> subjects = ModuleSubjects.subjects(classes);
 
     assertThat(subjects).hasSizeGreaterThanOrEqualTo(SOURCE_TYPE_FLOOR);
     assertThat(DomainMapChecks.unassigned(MAP, subjects)).isEmpty();
@@ -52,18 +52,18 @@ class DomainMapTest {
 
   @Test
   void everyRuleOfTheDomainMapAssignsAClass() {
-    assertThat(DomainMapChecks.deadRules(MAP, ModuleSubjects.subjects(CLASSES))).isEmpty();
+    assertThat(DomainMapChecks.deadRules(MAP, ModuleSubjects.subjects(classes))).isEmpty();
   }
 
   @Test
   void everyDeclaredModuleOwnsAClass() {
     assertThat(MAP.modules()).hasSize(MODULE_COUNT);
-    assertThat(DomainMapChecks.emptyModules(MAP, ModuleSubjects.subjects(CLASSES))).isEmpty();
+    assertThat(DomainMapChecks.emptyModules(MAP, ModuleSubjects.subjects(classes))).isEmpty();
   }
 
   @Test
   void simpleNamesOfBackendClassesAreUnique() {
-    List<JavaClass> topLevel = ModuleSubjects.topLevelClasses(CLASSES).toList();
+    List<JavaClass> topLevel = ModuleSubjects.topLevelClasses(classes).toList();
 
     assertThat(topLevel).hasSizeGreaterThanOrEqualTo(SOURCE_TYPE_FLOOR + MAPPER_FLOOR);
     assertThat(DomainMapChecks.duplicateSimpleNames(topLevel)).isEmpty();
@@ -72,26 +72,26 @@ class DomainMapTest {
   @Test
   void generatedMapperImplementationsBelongToTheirMapper() {
     List<JavaClass> implementations =
-        ModuleSubjects.topLevelClasses(CLASSES)
+        ModuleSubjects.topLevelClasses(classes)
             .filter(javaClass -> javaClass.getSimpleName().endsWith("MapperImpl"))
             .toList();
 
     assertThat(implementations).hasSizeGreaterThanOrEqualTo(MAPPER_FLOOR);
     assertThat(implementations)
         .allSatisfy(implementation ->
-            assertThat(ModuleSubjects.subjectOf(implementation, CLASSES).getSimpleName() + "Impl")
+            assertThat(ModuleSubjects.subjectOf(implementation, classes).getSimpleName() + "Impl")
                 .isEqualTo(implementation.getSimpleName()));
   }
 
   @Test
   void nestedClassesBelongToTheirTopLevelClass() {
     List<JavaClass> nested =
-        CLASSES.stream().filter(javaClass -> javaClass.getName().contains("$")).toList();
+        classes.stream().filter(javaClass -> javaClass.getName().contains("$")).toList();
 
     assertThat(nested).isNotEmpty();
     assertThat(nested)
         .allSatisfy(javaClass ->
             assertThat(javaClass.getName())
-                .startsWith(ModuleSubjects.subjectOf(javaClass, CLASSES).getName() + "$"));
+                .startsWith(ModuleSubjects.subjectOf(javaClass, classes).getName() + "$"));
   }
 }
