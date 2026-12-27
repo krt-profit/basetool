@@ -85,6 +85,9 @@ const at = (id, placeId, extra = {}) => stop(id, [], { placeId, ...extra });
         ['planned route'],
     );
     assert.match(paths[0].next, /^map\.stop<2\|/);
+    for (const { direct } of paths) {
+        assert.match(direct, /^≈\u00a05/, 'a time is an estimate without telling a reason');
+    }
     assert.deepEqual(
         badges.map(({ on, text }) => `${on} ${text}`),
         ['base 1', 'mine 2', 'base 3'],
@@ -327,6 +330,7 @@ const listOf = (page) =>
     assert.match(markup, /map\.near<Hurston/);
     assert.match(markup, /map\.nowhere/);
     assert.equal(markup.match(/class="route-leg/g).length, 3, 'also the legs the map cannot draw');
+    assert.equal(markup.match(/≈\u00a05/g).length, 3, 'each with a time that is an estimate');
     assert.ok(markup.includes(`href="/trade-routes/unit/${ONE}"`));
     assert.match(page.drawing.markup, /map-badge__text">1 · 2</, 'both stops stand at the planet');
     assert.match(page.drawing.markup, /map-badge__text">4</);
