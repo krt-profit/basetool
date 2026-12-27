@@ -547,6 +547,20 @@ test('a rating without a route is known once a read asked for it, and forgotten 
     assert.deepEqual(values(), [null, null, 70]);
 });
 
+test('a route from before the ratings were forgotten does not bring its own ones back', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const came = aggregate(GOLD_A, 90);
+    const old = beginAsk();
+    assert.equal(latestRatings.pick(came, old, GOLD_A), came);
+    latestRatings.take(new StopRatings({}), beginAsk(), ['a']);
+    assert.equal(latestRatings.pick(came, old, GOLD_A), null);
+
+    latestRatings.forget();
+    assert.equal(latestRatings.pick(came, old, GOLD_A), undefined);
+    assert.equal(latestRatings.pick(came, old, BUGS_A), undefined);
+    assert.equal(latestRatings.pick(came, beginAsk(), GOLD_A), came);
+});
+
 test('a read asked for earlier changes nothing when it answers late', async () => {
     const { show, answerNth, refresh } = rateRoutes();
     show(ratedStops({}));

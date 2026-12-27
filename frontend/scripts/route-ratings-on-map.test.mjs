@@ -492,6 +492,16 @@ for (const [name, signal] of Object.entries({
     });
 }
 
+test('a refusal takes the danger out of the open flight', async () => {
+    let answer = Promise.resolve(ANSWER);
+    const page = await openMarket({ readRoute: () => answer });
+    const danger = await openFlightRatings(page, aggregate(DANGER, 4), () => refused(403));
+    assert.equal(danger(), 3.5);
+    answer = refused(403);
+    await page.changed('traderoutes-data', ['data']);
+    assert.equal(danger(), undefined);
+});
+
 test('an answer that comes after the ratings were dropped is not shown later', async () => {
     const { waiting, read } = answering();
     const page = await openMarket({ readRoute: read });

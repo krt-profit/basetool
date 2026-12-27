@@ -116,13 +116,14 @@ export class LatestRatings {
      * @param {Rating} came the one a route came with
      * @param {number} routeAsked the number of the request the route answered, 0 for one from before the page
      * @param {RatingObject | null} object what is rated, null for a place nobody knows
-     * @returns {Rating} the rating
+     * @returns {Rating} the rating, undefined once every read since the route was forgotten
      */
     pick(came, routeAsked, object) {
         if (object === null) return came;
         const read = this.readOf(object);
-        if (read.ratings === null) return came;
-        return came === undefined || read.asked > routeAsked ? read.ratings.of(object) : came;
+        const isNewer = read.asked > routeAsked;
+        if (read.ratings === null) return isNewer ? undefined : came;
+        return came === undefined || isNewer ? read.ratings.of(object) : came;
     }
 
     /**

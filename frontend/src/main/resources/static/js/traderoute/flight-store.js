@@ -177,6 +177,8 @@ function ratingsOf({ route }) {
  *
  * @typedef {object} FlightRatings
  * @property {Flight} flight the last state of the flight
+ * @property {Map<string, boolean>} seen whether enough members stood for each rating when a state last
+ *     carried it, that of a stop off the route included
  * @property {number} asked the number of the request that brought its first state
  * @property {LostRatings} lost those it lost since
  */
@@ -185,17 +187,15 @@ function ratingsOf({ route }) {
  * Finds the ratings a flight lost.
  *
  * @param {FlightRatings} rated what was known before this state
- * @param {Flight} flight the state
+ * @param {Map<string, boolean>} ratings the ratings of the state
  * @param {number} asked the number of its request
- * @returns {LostRatings} the ratings it misses that an earlier state showed
+ * @returns {LostRatings} the ratings an earlier state showed and none has shown since
  */
-function lostBy(rated, flight, asked) {
-    const before = ratingsOf(rated.flight);
-    /** @type {Map<string, number>} */
-    const lost = new Map();
-    for (const [key, isRated] of ratingsOf(flight)) {
-        const lostAt = before.get(key) ? asked : rated.lost.get(key);
-        if (!isRated && lostAt !== undefined) lost.set(key, lostAt);
+function lostBy(rated, ratings, asked) {
+    const lost = new Map(rated.lost);
+    for (const [key, isRated] of ratings) {
+        if (isRated) lost.delete(key);
+        else if (rated.seen.get(key)) lost.set(key, asked);
     }
     return lost;
 }
@@ -283,10 +283,16 @@ export class FlightStore {
     dateRatings(flight) {
         const { rated } = this;
         const asked = this.asked.get(flight) ?? 0;
+        const ratings = ratingsOf(flight);
         const isKnown = rated !== null && rated.flight.id === flight.id;
         this.rated = isKnown
-            ? { flight, asked: rated.asked, lost: lostBy(rated, flight, asked) }
-            : { flight, asked, lost: new Map() };
+            ? {
+                  flight,
+                  seen: new Map([...rated.seen, ...ratings]),
+                  asked: rated.asked,
+                  lost: lostBy(rated, ratings, asked),
+              }
+            : { flight, seen: ratings, asked, lost: new Map() };
     }
 
     /**

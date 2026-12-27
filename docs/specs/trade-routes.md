@@ -3227,8 +3227,9 @@ spec).
   back to it by an undo, another route of the result or another tab. A route from before the page was
   opened is older than every read. The version of the data tells equal data only, not which is newer.
 - A flight carries the ratings it was planned with, so a later state of the flight that repeats them is
-  no newer than its first one. Once a state misses one that the state before showed, too few members
-  stand for it: that one rating counts from the request of this state on, the others do not change.
+  no newer than its first one. Once a state misses one that the flight showed before, too few members
+  stand for it: that one rating counts from the request of this state on, until the flight shows it
+  again, and the others do not change. It stays so while its stop or trade is off the route.
 - In a mission's stored plan a violation of a rating limit may be missing until the next new version of
   the data, as the plan does not carry the limits it is judged by.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and

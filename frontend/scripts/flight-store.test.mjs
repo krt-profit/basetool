@@ -200,6 +200,34 @@ test('the ratings of a flight date from its first read, those of another flight 
     assert.ok((await reread(200, { ...before, id: 'flight-2' })) > first);
 });
 
+test('a rating stays lost while its stop is off the route, until the flight shows it again', async () => {
+    const bugs = (id) => ({
+        object: { scale: 'BUGS', terminalId: id },
+        value: 4,
+        members: 3,
+        ageDays: 1,
+        distribution: null,
+    });
+    const rated = flight(['a', 'b']);
+    const state = (stops) => ({ ...rated, route: { ...rated.route, stops } });
+    const [a, b] = rated.route.stops;
+    const { store, backend } = await opened(state([a, { ...b, bugs: bugs('b') }]));
+    const reread = async (...stops) => {
+        store.read();
+        await backend.answer(200, state(stops));
+        return [...store.rated.lost.values()];
+    };
+    const [lostAt] = await reread(a, b);
+    assert.ok(lostAt > store.rated.asked);
+    assert.deepEqual(await reread(a), [lostAt]);
+    assert.deepEqual(await reread(a, b), [lostAt]);
+
+    assert.deepEqual(await reread(a, { ...b, bugs: bugs('b') }), []);
+    assert.deepEqual(await reread(a), []);
+    const [lostAway] = await reread(a, b);
+    assert.ok(lostAway > lostAt);
+});
+
 test('newer prices show without a word about another device', async () => {
     const before = flight(['a', 'b']);
     const { store, backend, heard } = await opened(before);

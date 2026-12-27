@@ -738,7 +738,7 @@ test('a plan read after an empty read of the ratings counts, though it holds the
     assert.match(shown().textContent, /rating\.bugs[^:]*: 2 /);
 });
 
-test('an own report stays at the plan while the route of today over other terminals is read last', async () => {
+test('an own report shows at the plan although a search over other terminals was read last', async () => {
     const object = {
         scale: 'AVAILABILITY',
         terminalId: 'a',
@@ -746,23 +746,28 @@ test('an own report stays at the plan while the route of today over other termin
         side: 'PURCHASE',
     };
     const own = [{ object, value: 50, reportedAt: new Date().toISOString() }];
-    const today = route([stop('b', [trade('PURCHASE')]), stop('c', [trade('SALE')])]);
+    const found = route([stop('b', [trade('PURCHASE')]), stop('c', [trade('SALE')])]);
     const OTHER = 'GET /api/proxy/trade-routes/ratings?terminalId=b&terminalId=c';
+    const reads = laterEach();
     const { page } = await tab({
         answers: {
-            [READ_RATINGS]: () => ({ body: { own } }),
+            [READ_RATINGS]: reads.next,
             [OTHER]: () => ({ body: {} }),
-            [`POST ${ONE}/open`]: () => ({ body: job([today]) }),
+            [`POST ${ROUTES}/search`]: () => ({ body: job([found]) }),
         },
     });
-    const plan = () => page.document.querySelector('[data-panel-shown]').textContent;
+    await page.press('#mission-routes-search');
     await page.press('[data-mission-open]');
-    await page.press('[data-mission-tab="today"]');
+    const opened = reads.count();
+    for (let read = 0; read < opened; read += 1) await reads.arrive(read, { body: {} });
     page.did.topics.own.onResync();
     await settle();
     assert.equal(page.asked(OTHER).length, 2);
-    await page.press('[data-mission-tab="plan"]');
-    assert.match(plan(), /marker\.own[^]*scale\.AVAILABILITY\.50/);
+    for (let read = opened; read < reads.count(); read += 1) {
+        await reads.arrive(read, { body: { own } });
+    }
+    const plan = page.document.querySelector('[data-panel-shown]').textContent;
+    assert.match(plan, /marker\.own[^]*scale\.AVAILABILITY\.50/);
 });
 
 test('an answer taken back while it is sent takes no unsent answer out of the dialog', async () => {
