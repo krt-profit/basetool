@@ -935,13 +935,15 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
 - **A write evicts before it announces.** The ship-type and manufacturer toggles, the concept-ship
   override, and an admin's change of a terminal, a storage place, a place link or an object's
   visibility do both through `CatalogueChange`, inside their transaction. The commodity price job
-  evicts after its last row and then announces the stored prices. `@CacheEvict` evicts only after the transaction,
-  when the announcement is out, so a method that carries it must not announce the catalogue, neither
-  itself nor through what it calls. It may tell the `catalogue-admin` room, which evicts nothing, but
-  not by a method that names the `catalogue` room too, as those for map objects, place links and shop
-  links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel geometry
-  and the route data (REQ-TRADE-043) and a member's cached authorities (REQ-SEC-088) follow the same order through
-  `kernel.FirstAtCommit`: they are stale from the commit on, ahead of the announcement. A
+  evicts after its last row and then announces the stored prices. `@CacheEvict` evicts only after
+  the transaction, when the announcement is out, so a method that carries it must not announce the
+  catalogue, neither itself nor through what it calls. It may tell the `catalogue-admin` room, which
+  evicts nothing, but not by a method that names the `catalogue` room too, as those for map objects,
+  place links and shop links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel
+  geometry and the route data (REQ-TRADE-043) and a member's cached authorities (REQ-SEC-088) follow
+  the same order through `kernel.FirstAtCommit`: they are stale from the commit on, ahead of the
+  announcement. A job that holds no transaction, such as the syncs of prices, jump points and orbit
+  distances, retires them the moment it announces (`FirstAtCommitTest`). A
   `@TransactionalEventListener` runs only after every announcement and after the listeners before it,
   so it may build the next value but not retire the old one (`TravelGeometryRefreshIntegrationTest`,
   `RouteDataAnnouncementOrderTest`, `RightsAtTheCommitTest`).

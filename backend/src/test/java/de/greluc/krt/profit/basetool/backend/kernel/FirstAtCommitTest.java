@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -98,6 +99,19 @@ class FirstAtCommitTest {
     FirstAtCommit.run(() -> steps.add("retire"));
 
     assertThat(steps).containsExactly("retire");
+  }
+
+  @Test
+  @DisplayName("a method that holds no transaction runs the action at once")
+  void aMethodWithoutATransactionRunsItAtOnce() {
+    transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+
+    transactions.executeWithoutResult(_ -> {
+      FirstAtCommit.run(() -> steps.add("retire"));
+      steps.add("announce");
+    });
+
+    assertThat(steps).containsExactly("retire", "announce");
   }
 
   private static void atTheCommit(Runnable step) {
