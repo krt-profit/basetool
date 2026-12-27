@@ -2176,6 +2176,31 @@ await test('a job without a Build has no Build label in the stacked list', () =>
     assert.match(JSON.stringify(rows.markup), /"values":\["Build",/);
 });
 
+await test('the job list is busy until its first read is answered, and not while it polls', async () => {
+    const answers = [
+        (read) => read.resolve({ ok: true, json: () => Promise.resolve([]) }),
+        (read) => read.resolve({ ok: false }),
+        (read) => read.reject(new TypeError('offline')),
+    ];
+    for (const answer of answers) {
+        const rows = new FakeElement('krt-p4k-jobs');
+        rows.closest = () => null;
+        const page = p4kImport(undefined, { [rows.id]: rows });
+        const first = pending();
+        page.net.read = () => first.promise;
+        page.fn('init')();
+        assert.equal(rows.getAttribute('aria-busy'), 'true');
+
+        answer(first);
+        await settled();
+        assert.equal(rows.getAttribute('aria-busy'), 'false');
+
+        page.net.read = () => new Promise(() => {});
+        page.fn('jobPoll').refresh();
+        assert.equal(rows.getAttribute('aria-busy'), 'false', 'a later read does not mark it');
+    }
+});
+
 /** The lost answers of a request that creates a job: a gateway error, and none at all. */
 const LOST_ANSWERS = [502, 504, null];
 

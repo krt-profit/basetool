@@ -970,8 +970,9 @@ a geometric check had no rule for:
   non-empty cell starts a new line (`stack-line-end`, measured on the page and again whenever a stacked table
   changes size, such as when a web font arrives after the rows). A page that loads its rows after the
   document (the profit calculation, both starmap lists, the lists of the shops, factions and items,
-  and the run, report, review and group lists of the P4K import) marks each result region
-  `aria-busy="true"` until its current request has rendered or failed. A superseded request does not
+  and the job, run, report, review and group lists of the P4K import) marks each result region
+  `aria-busy="true"` until its current request has rendered or failed; a list that polls, as the job
+  list does, marks its first read only. A superseded request does not
   clear the current request's loading state, and independent lists finish independently.
   `TouchClassLayoutE2eTest` measures a page only once nothing in `main` is busy. The status bar of a stacked row runs
   along the card's edge, not over its first cell. A list rendered inline puts its comma after
