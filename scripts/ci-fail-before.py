@@ -454,11 +454,15 @@ def explain(outcome: str, results: list[Result]) -> str:
         return f"{MESSAGES[outcome]} {classes} not run; no result of theirs could change that."
     before = [r.before for r in results if r.head == "passes" and not r.left_out]
     if before and set(before) == {"inconclusive"}:
-        tried = "The 1 class" if len(before) == 1 else f"None of the {len(before)} classes"
-        had = "had no result" if len(before) == 1 else "had a result"
+        checked = (
+            "The 1 class that passes at the head and has a finished check had no result"
+            if len(before) == 1
+            else f"None of the {len(before)} classes that pass at the head and have a finished "
+            "check had a result"
+        )
         return (
-            f"{tried} tried on the code before the fix {had} there, usually because the module "
-            f"does not compile without the fix. {classes} not run."
+            f"{checked} before the fix, usually because the module does not compile without the "
+            f"fix. The time budget ran out before {classes} checked to the end."
         )
     return (
         f"The time budget ran out: {classes} not run, and no class that ran fails on the code "
@@ -759,14 +763,25 @@ def selftest() -> int:
         "2 classes were not run" in report("inconclusive", [passed, left_out, left_out]),
     )
     no_result = Result(t, "passes", "inconclusive")
-    untried = report("inconclusive", [no_result, no_result, left_out])
+    head_failure = Result(t, "fails", "not-run")
+    unproven = report("inconclusive", [no_result, no_result, head_failure, left_out])
     expect(
-        "the summary says that no class tried had a result before the fix",
-        "None of the 2 classes tried on the code before the fix had a result there" in untried
-        and "does not compile without the fix" in untried
-        and "1 class was not run" in untried,
+        "the summary says that no class with a finished check had a result before the fix",
+        "None of the 2 classes that pass at the head and have a finished check had a result "
+        "before the fix"
+        in unproven
+        and "does not compile without the fix" in unproven,
     )
-    expect("and does not blame the time for it", "time budget ran out" not in untried)
+    expect(
+        "and names the time as the reason for the classes left out",
+        "The time budget ran out before 1 class was checked to the end" in unproven,
+    )
+    cut_at_head = report("inconclusive", [no_result, *[Result(t, "not-run", "not-run")] * 3])
+    expect(
+        "classes left out at the head get the same reason",
+        "The 1 class that passes at the head and has a finished check had no result" in cut_at_head
+        and "The time budget ran out before 3 classes were checked to the end" in cut_at_head,
+    )
     expect(
         "without a class left out it does not",
         "time budget ran out" not in report("inconclusive", [Result(t, "fails", "not-run")]),
@@ -789,14 +804,16 @@ def selftest() -> int:
         "no test starts after the deadline",
         run_tests(Path("no-such-tree"), [t], deadline) == {t: "not-run"},
     )
-    waits_forever = [sys.executable, "-c", "import threading; threading.Event().wait()"]
-    expect("a command is cut when its time is up", not finishes(waits_forever, REPO, 0.1))
+    takes_a_minute = [sys.executable, "-c", "import threading; threading.Event().wait(60)"]
+    expect("a command is cut when its time is up", not finishes(takes_a_minute, REPO, 0.1))
     expect("a command within its time finishes", finishes([sys.executable, "-c", ""], REPO, None))
 
     with tempfile.TemporaryDirectory() as tmp:
         stub = Path(tmp) / ("gradlew.bat" if os.name == "nt" else "gradlew")
         stub.write_text(
-            "@for /l %%i in (1,0,2) do @rem\n" if os.name == "nt" else "#!/bin/sh\nexec sleep 60\n",
+            "@for /l %%i in (1,1,99999999) do @rem\n"
+            if os.name == "nt"
+            else "#!/bin/sh\nexec sleep 60\n",
             "utf-8",
         )
         stub.chmod(0o755)

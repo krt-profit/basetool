@@ -4818,8 +4818,9 @@ that fails on the code before the fix, and CI says on the pull request whether i
   that fails before the fix, since that settles the verdict. A time budget well below the job's
   `timeout-minutes` (`--budget-minutes`) covers all test runs. A class left out for either reason
   shows as `not-run`. When the budget ends with no class failing before the fix, the verdict is
-  `inconclusive`, never `passes-before`. The summary says how many classes were not run and why the
-  verdict is open: the budget ran out, or no class tried had a result before the fix.
+  `inconclusive`, never `passes-before`. The summary says that the
+  budget ran out and for how many classes. If no class with a finished check had a result before
+  the fix, it says that as well.
 
 **Acceptance**
 
