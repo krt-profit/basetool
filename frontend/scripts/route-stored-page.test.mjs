@@ -29,6 +29,8 @@ const ROUTES = '/api/proxy/trade-routes';
 const OPEN = `POST ${ROUTES}/shared/open`;
 const LOOKUP = 'POST /api/proxy/share-codes/lookup';
 const FOUND_CODE = { body: { kind: 'ROUTE', code: 'ABCDEFGH' } };
+const CHOICES = `GET ${ROUTES}/choices`;
+const RUNNING = { id: 'open1', status: 'RUNNING' };
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
 
 /** Counts the openings, each of which gets a job of its own. */
@@ -54,7 +56,7 @@ const sharedPage = (answers) =>
         templates: ['stored-route', 'fragments/route-dialogs'],
         entry: 'trade-route-page',
         root: 'route-stored',
-        data: { code: 'ABCDEFGH' },
+        data: { code: 'ABCDEFGH', liveSyncTopic: 'own' },
         answers: { ...READS, [OPEN]: opening(), ...answers },
     });
 
@@ -71,6 +73,34 @@ test('a switched-off tool is not a revoked code', async () => {
     });
     assert.equal(isUnknown(page), false);
     assert.match(page.document.getElementById('route-status').textContent, /off/);
+});
+
+test('the result is busy until the page has its choices and a route shows', async () => {
+    const [choices, opened, ended] = [later(), later(), later()];
+    const page = await sharedPage({
+        [CHOICES]: () => choices.answer,
+        [OPEN]: () => opened.answer,
+        [`GET ${ROUTES}/jobs/open1`]: () => ended.answer,
+    });
+    const busy = () => page.document.getElementById('route-result').getAttribute('aria-busy');
+    assert.equal(busy(), 'true');
+    await choices.arrive(READS[CHOICES]());
+    assert.equal(busy(), 'true');
+
+    const { body } = opening()();
+    await opened.arrive({ status: 202, body: { ...body, job: job([], RUNNING) } });
+    assert.equal(busy(), 'true', 'the job runs and has found nothing yet');
+    page.did.topics.own.onChanged(['jobs']);
+    await ended.arrive({ body: body.job });
+    assert.equal(busy(), 'false');
+});
+
+test('the result of a page that cannot open its route is not busy', async () => {
+    for (const refused of [CHOICES, OPEN]) {
+        const page = await sharedPage({ [refused]: () => ({ status: 500 }) });
+        const result = page.document.getElementById('route-result');
+        assert.equal(result.getAttribute('aria-busy'), 'false', refused);
+    }
 });
 
 test('the page says when the route was shared', async () => {

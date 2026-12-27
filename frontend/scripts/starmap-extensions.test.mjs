@@ -119,6 +119,15 @@ function wordExtension() {
 {
     const { start, heard } = wordExtension();
     await open({ extensions: [start] });
+    const unread = heard.map.reading(
+        () => new Promise(() => {}),
+        () => {},
+    );
+    void unread.load();
+    assert.equal(unread.isRunning, true);
+    unread.rest();
+    assert.equal(unread.isRunning, false, 'nobody waits for a reading that was given up');
+
     let states = 0;
     const reading = heard.map.reading(
         () => Promise.resolve('answer'),

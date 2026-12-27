@@ -75,6 +75,7 @@ class FakeElement {
 const page = new FakeElement();
 const context = vm.createContext({
     window: {
+        addEventListener() {},
         krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
     },

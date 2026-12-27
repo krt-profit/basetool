@@ -31,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the price row
  * @param terminalName the terminal trading the material
- * @param priceBuy the price the terminal charges per SCU
- * @param priceSell the price the terminal pays per SCU
+ * @param priceBuy the last reported price the terminal charges per SCU
+ * @param priceSell the last reported price the terminal pays per SCU
  * @param scuBuy the SCU the terminal has for sale
  * @param scuSell the SCU the terminal buys
  * @param inventoryGradeBuy UEX's inventory grade 0-7 of the terminal's sale to the member, 0 not
@@ -47,6 +47,10 @@ import org.jetbrains.annotations.Nullable;
  * @param containerSizes SCU container sizes the terminal handles for the material, or {@code null}
  *     when UEX lists none
  * @param uexUpdatedAt when UEX last updated this terminal's price, or {@code null} when unknown
+ * @param expectedPriceBuy the purchase price per SCU the tool computes with, or {@code null} when
+ *     the terminal sells none (REQ-DATA-030)
+ * @param expectedPriceSell the sale price per SCU the tool computes with, or {@code null} when the
+ *     terminal buys none (REQ-DATA-030)
  */
 @DtoMirror
 public record MaterialPriceDto(
@@ -64,4 +68,6 @@ public record MaterialPriceDto(
     @Nullable Long scuSellAvg,
     @Nullable Long scuSellStockAvg,
     @Nullable List<Integer> containerSizes,
-    @Nullable Instant uexUpdatedAt) {}
+    @Nullable Instant uexUpdatedAt,
+    @Nullable BigDecimal expectedPriceBuy,
+    @Nullable BigDecimal expectedPriceSell) {}

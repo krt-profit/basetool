@@ -265,26 +265,23 @@ class StarmapMeasuringE2eTest {
       sheet.evaluate("places => { places.scrollTop = 0; }");
       BoundingBox places = sheet.boundingBox();
       BoundingBox grip = sheet.locator(".map-page__grip").boundingBox();
-      BoundingBox newest =
-          page.locator("#starmap-measure-body [data-measure-point]").last().boundingBox();
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      BoundingBox newest = points.last().boundingBox();
       Assertions.assertTrue(
           newest.y >= grip.y + grip.height - 1, "the newest point is not cut above");
       Assertions.assertTrue(
           newest.y + newest.height <= places.y + places.height + 1,
           "the newest point is not cut below");
 
-      page.locator("[data-map-control='reset']").click();
-      page.waitForCondition(() -> {
-        page.locator("#starmap-canvas").press("ArrowUp");
-        return row(page, PLANET).count() > 0;
-      });
-      row(page, PLANET).click();
-      page.locator("[data-measure-do='body']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(4);
       page.locator("[data-measure-do='back']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
+      assertThat(points).hasCount(2);
       page.locator("[data-measure-do='end']").click();
       assertThat(page.locator("#starmap-measure")).isHidden();
+
+      E2eSupport.navigate(page, STACK.baseUrl() + "/starmap?object=" + PLANET);
+      page.locator("#starmap-measure-toggle").click();
+      page.locator("[data-measure-do='body']").click();
+      assertThat(points).hasCount(1);
     });
   }
 
@@ -379,12 +376,10 @@ class StarmapMeasuringE2eTest {
     page.setViewportSize(width, height);
     row(page, SYSTEM).click();
     page.locator("#starmap-measure-toggle").click();
-    Locator points = page.locator("#starmap-measure-body [data-measure-point]");
-    int chosen = 0;
     for (String place : List.of(WEST, EAST, NORTH)) {
       row(page, place).click();
-      assertThat(points).hasCount(++chosen);
     }
+    assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
     assertThat(page.locator(".measure__total")).containsText(Pattern.compile("\\d"));
     assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
   }

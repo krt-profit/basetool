@@ -893,19 +893,20 @@ const loadGlobe = () =>
 
 {
     const gold = { name: 'Gold', nameDe: null };
-    const offer = (placeId, price, age = 'FRESH', reportedAt = '2020-01-01T00:00:00Z') => ({
+    const offer = (
         placeId,
         price,
-        age,
-        reportedAt,
-    });
+        age = 'FRESH',
+        reportedAt = '2020-01-01T00:00:00Z',
+        lastPrice = price,
+    ) => ({ placeId, price, lastPrice, age, reportedAt });
     const reads = [];
     let answer = () =>
         Promise.resolve({
             ...gold,
             offers: [
                 offer('twin-b', 60),
-                offer('lorville', 55, 'STALE'),
+                offer('lorville', 55, 'STALE', undefined, 70),
                 offer('derelict', 50),
                 offer('twin-a', 90, 'EXPIRED'),
                 offer('twin-c', null, 'EXPIRED', null),
@@ -952,8 +953,14 @@ const loadGlobe = () =>
         /class="place-facts form-hint">good\.hint\.SELL/,
         'as small as any hint',
     );
-    assert.match(page.row('lorville'), /auec55[^]*age\.STALE/);
+    assert.match(
+        page.row('lorville'),
+        /price">good\.averageauec55<[^]*sub">good\.lastauec70<[^]*sub">age\.STALE/,
+        'the average leads, and the age stands below the last reported price',
+    );
     assert.doesNotMatch(page.row('twin-b'), /text-muted/);
+    assert.match(page.row('twin-b'), /price">auec60</);
+    assert.doesNotMatch(page.row('twin-b'), /good\.last/, 'two equal prices show once');
     assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);
     assert.match(page.row('twin-c'), /text-muted">shop\.unpriced/);
     assert.match(page.list(), /filter\.offKind\{0\}/, 'a match of a kind that is off is told');
@@ -961,10 +968,17 @@ const loadGlobe = () =>
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.equal(heading.textContent, 'good.places.SELL4', 'a choice leaves the list');
 
+    const busy = () => page.element('starmap-list').getAttribute('aria-busy');
+    assert.equal(busy(), 'false');
     reads.length = 0;
-    answer = () => Promise.reject(new Error('down'));
+    let refuse;
+    answer = () => new Promise((_, reject) => (refuse = reject));
     await page.turn('BUY');
     assert.deepEqual(reads, ['commodity?id=g1&side=BUY']);
+    assert.equal(busy(), 'true', 'the list is marked while the prices are read');
+    refuse(new Error('down'));
+    await page.rest();
+    assert.equal(busy(), 'false');
     const alerts = page.element('starmap-alerts');
     assert.match(alerts.markup, /failedgood\.searchGold[^]*data-map-retry="good"/);
     assert.equal(listed().length, 4, 'a failed read keeps the last state');
@@ -982,6 +996,17 @@ const loadGlobe = () =>
     await page.changed('catalogue', ['catalogue']);
     assert.equal(reads.length, 3, 'a price sync reads them again');
     assert.notEqual(page.voice(), said, 'without saying them again');
+    const release = page.hold('starmap-list', { mapId: 'lorville' });
+    answer = () =>
+        Promise.resolve({ ...gold, offers: [offer('lorville', 7, 'FRESH', undefined, 9)] });
+    await page.changed('catalogue', ['catalogue']);
+    assert.match(page.row('lorville'), /price">auec5</, 'a pressed row stays as it is');
+    await release();
+    assert.match(
+        page.row('lorville'),
+        /is-updated">good\.averageauec7<[^]*is-updated">good\.lastauec9</,
+        'and then shows both prices, each with the mark of its change',
+    );
 
     answer = () => Promise.resolve({ name: 'Rifle', offers: [offer('lorville', 5, 'EXPIRED')] });
     await page.turn('SELL');
@@ -1084,14 +1109,19 @@ const loadGlobe = () =>
         BUY: [
             ['twin-a', 1, 'FRESH'],
             ['lorville', 3, 'EXPIRED'],
-            ['derelict', 4, 'STALE'],
+            ['derelict', 4, 'STALE', 6],
         ],
         SELL: [['lorville', null, 'FRESH']],
     };
     let readOffers = (side) =>
         Promise.resolve({
             name: 'Gold',
-            offers: offers[side].map(([placeId, price, age]) => ({ placeId, price, age })),
+            offers: offers[side].map(([placeId, price, age, lastPrice = price]) => ({
+                placeId,
+                price,
+                lastPrice,
+                age,
+            })),
         });
     let readOwn = () =>
         Promise.resolve({
@@ -1234,9 +1264,10 @@ const loadGlobe = () =>
     assert.match(body.markup, /area\.pricesGold/);
     assert.match(
         body.markup,
-        /data-map-id="derelict"[^]*area\.BUY[^]*auec4[^]*age\.STALE/,
-        'the best price of the area, not of all systems and never an expired one',
+        /data-map-id="derelict"[^]*area\.BUY[^]*good\.averageauec4<[^]*good\.lastauec6<[^]*age\.STALE/,
+        'the best average of the area, not of all systems and never an expired one',
     );
+    assert.match(body.markup, /form-hint">area\.pricesHint/, 'the average is explained');
     assert.doesNotMatch(body.markup, /area\.SELL/, 'an unknown price is no best price');
     await page.price('');
     assert.equal(page.priced.value, '', 'an emptied field stays empty');
@@ -1258,7 +1289,14 @@ const loadGlobe = () =>
     assert.equal(prices(), askedPrices + 1, 'a price sync reads them again');
     assert.match(body.markup, /data-map-id="derelict"/, 'a failed read keeps the last prices');
     assert.match(body.markup, /details\.failed[^]*data-area-retry/);
+    let answerOffers;
+    readOffers = () => new Promise((resolve) => (answerOffers = resolve));
+    await page.price('commodity:s2', 'Copper');
+    assert.equal(body.getAttribute('aria-busy'), 'true', 'marked while the prices are read');
+    answerOffers({ name: 'Copper', offers: [] });
+    readOffers = () => Promise.reject(new Error('down'));
     await page.price('commodity:s1', 'Silver');
+    assert.equal(body.getAttribute('aria-busy'), 'false');
     assert.match(body.markup, /area\.pricesSilver/);
     assert.doesNotMatch(
         body.markup,

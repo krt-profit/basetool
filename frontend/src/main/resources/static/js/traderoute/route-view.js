@@ -748,6 +748,8 @@ export class RouteView {
         const { job } = stateOf(this.work) ?? {};
         const routes = this.routes();
         result.hidden = this.work.built !== null && routes.length === 0;
+        const isAwaited = Boolean(job && !isEnded(job)) && routes.length === 0;
+        result.setAttribute('aria-busy', String(this.asking !== null || isAwaited));
         if (!job || routes.length === 0) {
             const text = !job ? 'result.empty' : isEnded(job) ? 'result.none' : 'result.running';
             patchHtml(

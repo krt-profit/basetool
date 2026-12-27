@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Browser;
@@ -75,8 +76,8 @@ class MaterialsOverviewMatrixRendersE2eTest {
 
   /**
    * Loads {@code /materials/overview} and asserts the client-rendered matrix container is revealed
-   * (loading and error boxes hidden) and no {@code style-src-attr} CSP violation is logged — the
-   * two failure modes the ADR-0093 fix addresses.
+   * (loading and error boxes hidden), that all its lines are equally high (REQ-UI-014) and that no
+   * {@code style-src-attr} CSP violation is logged (ADR-0093).
    */
   @Test
   void priceOverviewMatrixBecomesVisibleWithoutCspViolation() {
@@ -97,6 +98,13 @@ class MaterialsOverviewMatrixRendersE2eTest {
             .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(15_000));
         assertThat(page.locator("#matrixLoading")).isHidden();
         assertThat(page.locator("#matrixError")).isHidden();
+        assertEquals(
+            1,
+            page.evaluate(
+                "new Set(Array.from(document.querySelectorAll("
+                    + "'#matrixBody tr.row-kind, #matrixBody tr.row-material'),"
+                    + " (line) => line.getBoundingClientRect().height)).size"),
+            "every line of the matrix must have the height the script counts with");
 
         List<String> cspStyleViolations =
             consoleLog.stream().filter(line -> line.contains("style-src-attr")).toList();

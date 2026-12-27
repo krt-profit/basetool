@@ -858,6 +858,11 @@ const measuringTab = (ids = ['twin-a', 'twin-b']) =>
 {
     const page = await open({ measure: flown, tab: measuringTab() });
     assert.doesNotMatch(panelOf(page), /measure\.cut/, 'a chain that fits stays whole');
+    const before = panelOf(page);
+    for (const gone of [{ measureRemove: '2' }, { measurePoint: '2' }]) {
+        await page.click('starmap-measure-body', gone);
+        assert.equal(panelOf(page), before, 'a button of a point that was cut does nothing');
+    }
 }
 
 {

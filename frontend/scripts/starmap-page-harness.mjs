@@ -92,6 +92,10 @@ class PagePart extends FakeElement {
         this.focused += 1;
     }
 
+    contains(node) {
+        return node?.region === this;
+    }
+
     append(child) {
         this.markup += child.markup;
     }
@@ -546,6 +550,8 @@ export async function open({
         URLSearchParams,
         HTMLElement: FakeElement,
         HTMLInputElement: FakeElement,
+        HTMLSelectElement: class {},
+        Node: FakeElement,
         ResizeObserver: class {
             constructor(run) {
                 this.run = run;
@@ -585,9 +591,9 @@ export async function open({
     };
     await rest();
     const canvas = element('starmap-canvas');
-    /** Clicks within a region on a button that carries data attributes. */
-    const clickOn = async (region, dataset) => {
-        const target = new PagePart();
+    /** Makes a button of a region that carries data attributes. */
+    const buttonOf = (region, dataset) => {
+        const target = Object.assign(new PagePart(), { region, isConnected: true });
         target.dataset = dataset;
         const names = [
             'button',
@@ -597,7 +603,11 @@ export async function open({
         ];
         target.closest = (selector) =>
             selector.split(',').some((one) => names.includes(one.trim())) ? target : null;
-        region.fire('click', { target });
+        return target;
+    };
+    /** Clicks within a region on a button that carries data attributes. */
+    const clickOn = async (region, dataset) => {
+        region.fire('click', { target: buttonOf(region, dataset) });
         await rest();
     };
     const click = (id, dataset) => clickOn(element(id), dataset);
@@ -725,6 +735,17 @@ export async function open({
             await rest();
         },
         click,
+        /** Presses a button of a region and hands out what releases it there, which is its click. */
+        hold: (id, dataset) => {
+            const target = buttonOf(element(id), dataset);
+            returning.get('pointerdown')({ isPrimary: true, button: 0, target });
+            return async () => {
+                returning.get('pointerup')({ isPrimary: true });
+                returning.get('click')({ target });
+                element(id).fire('click', { target });
+                await rest();
+            };
+        },
         type: async (term) => {
             element('starmap-search').value = term;
             element('starmap-search').fire('input', {});

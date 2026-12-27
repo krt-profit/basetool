@@ -237,9 +237,9 @@ export class Measuring {
      * Takes a point out and says so, with the total when no value is due.
      *
      * @param {number} index its place in the chain
+     * @param {string} name what it is called
      */
-    takeOut(index) {
-        const { name } = this.measurement.points[index];
+    takeOut(index, name) {
         this.hint = null;
         this.measurement.remove(index);
         this.page.map.say([mapText('measure.removed', name), ...this.totalNews()].join('. '));
@@ -283,8 +283,8 @@ export class Measuring {
                 body: shown,
                 flight: this.conditions.timed ? this.conditions : null,
             }),
+            { onShown: () => this.newest.show(view.state === 'asked') },
         );
-        this.newest.show(view.state === 'asked');
     }
 
     /**
@@ -327,10 +327,16 @@ export class Measuring {
             const button = /** @type {Element} */ (event.target).closest('button');
             if (!button) return;
             const { measureDo, measurePoint, measureRemove } = button.dataset;
-            if (measurePoint !== undefined) {
-                this.page.map.look(this.measurement.points[Number(measurePoint)].id);
-            } else if (measureRemove !== undefined) this.takeOut(Number(measureRemove));
-            else this.act(measureDo);
+            const index = measurePoint ?? measureRemove;
+            if (index === undefined) {
+                this.act(measureDo);
+                return;
+            }
+            // A lower limit can cut the chain while a button of its end is pressed.
+            const point = this.measurement.points[Number(index)];
+            if (!point) return;
+            if (measurePoint !== undefined) this.page.map.look(point.id);
+            else this.takeOut(Number(index), point.name);
         });
         window.addEventListener('storage', ({ key }) => {
             if (key === ROUTE_AVOIDANCES_KEY || key === null) this.conditions.avoidedElsewhere();

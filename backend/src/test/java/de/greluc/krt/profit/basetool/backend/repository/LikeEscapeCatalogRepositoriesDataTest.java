@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPriceOverview
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceOverviewService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
@@ -70,6 +71,7 @@ class LikeEscapeCatalogRepositoriesDataTest {
   @Autowired private MaterialRepository materialRepository;
   @Autowired private TerminalRepository terminalRepository;
   @Autowired private MaterialPriceRepository materialPriceRepository;
+  @Autowired private MaterialPriceOverviewService materialPriceOverviewService;
   @Autowired private MissionRepository missionRepository;
   @Autowired private OperationRepository operationRepository;
   @Autowired private SquadronRepository squadronRepository;
@@ -194,8 +196,8 @@ class LikeEscapeCatalogRepositoriesDataTest {
   }
 
   private List<String> overviewNames(String fragment) {
-    return materialRepository
-        .getMaterialPriceOverview(LikePatterns.escape(fragment), PageRequest.of(0, 50))
+    return materialPriceOverviewService
+        .getMaterialPriceOverview(fragment, PageRequest.of(0, 50))
         .getContent()
         .stream()
         .map(MaterialPriceOverviewDto::name)

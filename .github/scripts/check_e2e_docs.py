@@ -20,6 +20,7 @@ GROUPS = (
     "Weitere Bereiche",
     "Ad-hoc-Prüfharnische (kein Use Case)",
     "Messharnisch (kein Use Case)",
+    "Werkzeuge der Suite (kein Use Case)",
 )
 CLASS_LINK = re.compile(r"\[`(\w+)`\]\(([^)]+\.java)\)")
 TAG = re.compile(r'^\s*@Tag\("([^"]+)"\)', re.MULTILINE)

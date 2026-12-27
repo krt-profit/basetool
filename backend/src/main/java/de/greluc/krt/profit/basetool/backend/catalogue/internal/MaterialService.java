@@ -28,7 +28,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDeletionObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialMapper;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPriceOverviewDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSourceSystem;
@@ -121,18 +120,6 @@ public class MaterialService {
    */
   public Page<Material> getAllMaterialsWithPrices(@NotNull Pageable pageable) {
     return materialRepository.findAllWithPrices(pageable);
-  }
-
-  /**
-   * Returns the per-material best buy and best sell summary for the materials-overview page.
-   *
-   * @param name optional case-insensitive substring filter (empty = all)
-   * @param pageable page request
-   * @return paged price-overview DTOs
-   */
-  public Page<MaterialPriceOverviewDto> getMaterialPriceOverview(
-      @NotNull String name, @NotNull Pageable pageable) {
-    return materialRepository.getMaterialPriceOverview(LikePatterns.escapeNullable(name), pageable);
   }
 
   /**

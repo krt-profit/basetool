@@ -558,6 +558,34 @@ final class E2eSupport {
   }
 
   /**
+   * Waits until the relay has let the page into live-sync rooms. A page hears only what changes
+   * after it joined, so a test whose page is to follow a change waits for its room before it makes
+   * the change (REQ-FE-015).
+   *
+   * @param page the page that is to follow a change
+   * @param topics the rooms that carry the change
+   */
+  static void awaitRooms(Page page, String... topics) {
+    page.waitForFunction(
+        """
+        (topics) => {
+          const joined = window.krtLiveSync?.subscribedTopics() ?? [];
+          return topics.every((topic) => joined.includes(topic));
+        }
+        """,
+        List.of(topics));
+  }
+
+  /**
+   * Waits until the relay has let the page into the live-sync room one of its parts names.
+   *
+   * @param part the part that carries {@code data-live-sync-topic}
+   */
+  static void awaitRoomOf(Locator part) {
+    awaitRooms(part.page(), part.getAttribute("data-live-sync-topic"));
+  }
+
+  /**
    * Submits the sidebar switcher form to set the session's active org unit at any viewport.
    *
    * @param page a page that renders the switcher form

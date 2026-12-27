@@ -119,11 +119,17 @@ public record MatrixGridDto(
   }
 
   /**
-   * Buy/sell price pair for a single material×terminal cell. Either side may be {@code null} when
-   * that terminal does not buy (resp. sell) the material.
+   * The prices of a single material×terminal cell per SCU. The shown prices are the ones the tool
+   * computes with (REQ-DATA-030); the last reported ones stand in the cell's hint.
    *
-   * @param priceBuy price the terminal pays to buy the material from the player, or {@code null}
-   * @param priceSell price the terminal charges to sell the material to the player, or {@code null}
+   * @param priceBuy the shown purchase price, or {@code null} when the terminal sells none
+   * @param priceSell the shown sale price, or {@code null} when the terminal buys none
+   * @param lastPriceBuy the last reported purchase price, or {@code null}
+   * @param lastPriceSell the last reported sale price, or {@code null}
    */
-  public record Cell(BigDecimal priceBuy, BigDecimal priceSell) {}
+  public record Cell(
+      @Nullable BigDecimal priceBuy,
+      @Nullable BigDecimal priceSell,
+      @Nullable BigDecimal lastPriceBuy,
+      @Nullable BigDecimal lastPriceSell) {}
 }

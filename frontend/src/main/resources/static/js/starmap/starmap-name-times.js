@@ -72,7 +72,7 @@ function isRecent({ since }, now) {
  * @param {number} now the time of the drawing in milliseconds
  * @returns {boolean} true for a moment after its return
  */
-export function isHeld(last, now) {
+export function staysForNow(last, now) {
     return last.shown && isRecent(last, now);
 }
 

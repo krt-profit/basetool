@@ -411,8 +411,9 @@ accepted this.
   offers *Rückgängig*, which hands the keyboard focus to the filter button. Choosing a stock source
   switches on its block and *Nur Orte mit Bestand* and narrows both to that source.
 - A search for one commodity sets the commodity filter and names the area's best buy and sell price
-  with place and age. An expired or unknown price is never the best, and neither price nor name of the
-  commodity before stands there while the next one loads or fails.
+  with place and age, chosen and written as in the list of REQ-MAP-024. An expired or unknown price is
+  never the best, and neither price nor name of the commodity before stands there while the next one
+  loads or fails.
 - The details read both stock blocks while they are open, whatever stock layers are on.
 
 **Acceptance**
@@ -541,8 +542,12 @@ accepted this.
 #### REQ-MAP-024 — A commodity filter lists its places by price
 
 - The matches are all places that trade the commodity in the chosen direction, best price first, with
-  the price's age. Expired prices and „Preis unbekannt" follow at the end, muted. An item filter lists
-  the places whose shops sell it the same way.
+  the age of the report. Expired prices and „Preis unbekannt" follow at the end, muted. An item filter
+  lists the places whose shops sell it the same way, by the last reported price.
+- A commodity ranks by its expected price (REQ-DATA-030). Where that is an average that reads
+  differently from the last reported price, the row shows „Ø 1.080 aUEC", then „zuletzt 1.100 aUEC" and
+  its age; otherwise it shows the one price. A line above the rows says what counts. An expired report
+  stays below every other one, whatever its average. Decided by the owner on 2026-12-27.
 - A place stands in the list once, with its best terminal. An item's price counts as expired after the
   days of REQ-MAP-018 (`starmap.shops.old-after-days`). The list covers all systems, whatever level is
   on screen, and names the systems that are not loaded.
@@ -551,6 +556,8 @@ accepted this.
 **Acceptance**
 
 - [x] A better but expired price stands below every price that is not expired.
+- [x] The higher average leads, not the higher last reported price, and the row shows both
+  (`StarmapOfferServiceTest`, `StoredMapOffersIntegrationTest`, `starmap-steps.test.mjs`).
 
 #### REQ-MAP-025 — One place list is the result list and the text alternative
 
@@ -569,6 +576,9 @@ accepted this.
   or the part itself, never to a button that does something else, so a second Enter does nothing. A part
   that becomes empty hands it to the next control or to the area around the map. There Enter does
   nothing, and the next Tab leads to the map.
+- A part that changes while a control in it is pressed changes only after the click, or when the press
+  ends without one, and then shows the newest state (REQ-FE-038). What the click does refers to what was
+  on screen: the flight, the route or the message its control stood for.
 - There is one exception. Closing the details while the place has no row on screen puts the focus on the
   map, so Escape and the arrow keys go on from there. Enter then chooses what the map cursor stands on,
   which can open the details again.
@@ -580,6 +590,8 @@ accepted this.
 - [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
   alone (`StarmapMeasuringE2eTest`).
 - [x] A change of a part of the page puts the focus on no other button (`starmap-region.test.mjs`).
+- [x] A press on a list that changes meanwhile still counts (`starmap-region.test.mjs`,
+  `flight-on-map.test.mjs`, `route-on-map.test.mjs`, `starmap-focus.test.mjs`).
 - [x] Trying something again hands the focus to the area around the map (`starmap-steps.test.mjs`,
   `starmap-focus.test.mjs`).
 
@@ -741,7 +753,7 @@ accepted this.
   (`StarmapMeasuringE2eTest`).
 - [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed, for the first
   point and for a later one (`StarmapMeasuringE2eTest`).
-- [ ] In windows of 667 x 270, 568 x 320 and 320 x 480 px the newest point shows between the grip and the
+- [x] In windows of 667 x 270, 568 x 320 and 320 x 480 px the newest point shows between the grip and the
   lower edge of the sheet once the sheet stands at its top, and every button of the measurement can be
   pressed (`StarmapMeasuringE2eTest`).
 - [x] The list of points stays where the member scrolls it while values are due, by keyboard as well

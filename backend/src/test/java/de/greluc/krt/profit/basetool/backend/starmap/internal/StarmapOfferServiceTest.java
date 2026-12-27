@@ -91,6 +91,29 @@ class StarmapOfferServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "the average ranks the places, not the last reported price, and an expired one below")
+  void theAverageRanksThePlaces() {
+    when(reader.commodity(GOOD, MapTradeSide.SELL))
+        .thenReturn(
+            found(
+                offer(LORVILLE, "1000", "1200", FRESH),
+                offer(EVERUS, "1080", "1100", STALE),
+                offer(SERAPHIM, "1500", "900", EXPIRED)));
+
+    assertThat(offers.commodity(GOOD, MapTradeSide.SELL).orElseThrow().offers())
+        .extracting(
+            StarmapOfferDto::placeId,
+            StarmapOfferDto::price,
+            StarmapOfferDto::lastPrice,
+            StarmapOfferDto::reportedAt)
+        .containsExactly(
+            tuple(EVERUS, new BigDecimal("1080"), new BigDecimal("1100"), STALE),
+            tuple(LORVILLE, new BigDecimal("1000"), new BigDecimal("1200"), FRESH),
+            tuple(SERAPHIM, new BigDecimal("1500"), new BigDecimal("900"), EXPIRED));
+  }
+
+  @Test
   @DisplayName("the best price is the lowest to buy, and a place shows its best terminal")
   void aPlaceShowsItsBestTerminal() {
     when(reader.commodity(GOOD, MapTradeSide.BUY))
@@ -129,7 +152,7 @@ class StarmapOfferServiceTest {
   @EnumSource(MapTerminalKind.class)
   @DisplayName("an item is found where the shop's tab lists it")
   void anItemIsFoundWhereItsShopListsIt(MapTerminalKind kind) {
-    when(reader.item(GOOD)).thenReturn(found(new MapOffer(LORVILLE, kind, null, null)));
+    when(reader.item(GOOD)).thenReturn(found(new MapOffer(LORVILLE, kind, null, null, null)));
 
     boolean listed =
         switch (kind) {
@@ -152,6 +175,19 @@ class StarmapOfferServiceTest {
   }
 
   private static MapOffer offer(UUID place, @Nullable String price, @Nullable Instant reportedAt) {
-    return new MapOffer(place, null, price == null ? null : new BigDecimal(price), reportedAt);
+    return offer(place, price, price, reportedAt);
+  }
+
+  private static MapOffer offer(
+      UUID place,
+      @Nullable String price,
+      @Nullable String lastPrice,
+      @Nullable Instant reportedAt) {
+    return new MapOffer(
+        place,
+        null,
+        price == null ? null : new BigDecimal(price),
+        lastPrice == null ? null : new BigDecimal(lastPrice),
+        reportedAt);
   }
 }

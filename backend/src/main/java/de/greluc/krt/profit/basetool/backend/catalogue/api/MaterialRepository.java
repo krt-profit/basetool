@@ -264,32 +264,6 @@ public interface MaterialRepository
   Page<Material> findAllWithPrices(Pageable pageable);
 
   /**
-   * Summarizes materials with a positive buy or sell price at a non-hidden terminal. The name
-   * filter matches a case-insensitive substring when supplied.
-   */
-  @Query(
-      """
-      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPriceOverviewDto(
-          m.id, m.name, c.id, c.name, c.version,
-          m.isIllegal, m.isVolatileQt, m.isVolatileTime,
-          MIN(CASE WHEN p.priceBuy > 0 THEN p.priceBuy ELSE null END),
-          MAX(CASE WHEN p.priceSell > 0 THEN p.priceSell ELSE null END),
-          m.nameDe
-      )
-      FROM Material m
-      LEFT JOIN m.category c
-      JOIN MaterialPrice p ON p.material = m
-      WHERE (cast(:name as string) IS NULL
-          OR LOWER(m.name) LIKE LOWER(CONCAT('%', cast(:name as string), '%')) ESCAPE '\\')
-      AND (p.terminal.hidden = false OR p.terminal.hidden IS NULL)
-      AND (p.priceBuy > 0 OR p.priceSell > 0)
-      GROUP BY m.id, m.name, m.nameDe, c.id, c.name, c.version,
-          m.isIllegal, m.isVolatileQt, m.isVolatileTime
-      """)
-  Page<MaterialPriceOverviewDto> getMaterialPriceOverview(
-      @Param("name") String name, Pageable pageable);
-
-  /**
    * The UEX commodity id and local id of every material. One query for the whole table; the UEX
    * syncs resolve every row of a run against the resulting map instead of looking the parent up per
    * row (BE-PERF-09).

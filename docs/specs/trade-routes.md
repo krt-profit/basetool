@@ -2903,11 +2903,14 @@ in both message bundles. Phone means up to 768 px.
 - **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
   and "Teilen widerrufen".
 - A fourth tab "Meine Flüge n" holds the flight history (REQ-TRADE-163).
+- A name, a note or a contributor written as one long word wraps inside its cell on every width;
+  the column keeps room for an ordinary word.
 
 **Acceptance**
 
 - [x] Each tab shows its count, and each row's actions match the viewer's right.
   *`TradeRoutePageRenderTest`, `UnitRoutesControllerTest`.*
+- [x] A list stays in its card with the longest name as one word. *`LongContentLayoutE2eTest`.*
 
 #### REQ-TRADE-108 — An own saved route opens in the planner; unit and shared routes on a route page
 
@@ -5510,6 +5513,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   them it reads none and drops what it holds, unless a flight view is open over the map. That view reads
   its ratings again on the same occasions (REQ-TRADE-131), and shows what the map reads at once. A member
   who was refused them is asked for again only with new data and on the return to the page.
+- A route of a mission that is over shows no ratings (REQ-TRADE-197), so the map reads none for it until
+  the mission is opened again.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 
@@ -5518,6 +5523,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] A member without access to the route tool, and any member while the switch is off, sees no rating
   on the map (`route-ratings-on-map.test.mjs`).
 - [x] A sent report shows at once as "deine Meldung" (`route-ratings-on-map.test.mjs`).
+- [x] The map reads the ratings for a mission route only while its mission is not over
+  (`route-ratings-on-map.test.mjs`).
 - [x] Ratings whose first read failed show after a later one (`route-ratings-on-map.test.mjs`).
 - [x] The map offers a report only for a place and a terminal the server takes one for
   (`route-ratings-on-map.test.mjs`, `StopRatingRulesTest`).

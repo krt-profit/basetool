@@ -31,6 +31,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { RouteChoice } from '/js/traderoute/map-route-list.js' */
 /** @import { MapRead } from '/js/starmap/starmap-read.js' */
 /** @import { Flight, FlightRights } from '/js/traderoute/flight-state.js' */
 /** @import { FlightPorts, FlightStore } from '/js/traderoute/flight-store.js' */
@@ -80,8 +81,8 @@ export class FlightOnMap {
         this.ended = false;
         /** Ends the hearing of others' changes. */
         this.leaveRoom = /** @type {(() => void) | null} */ (null);
-        this.choices = /** @type {string[]} */ ([]);
-        this.chosen = -1;
+        this.choices = /** @type {RouteChoice[]} */ ([]);
+        this.chosen = '';
         /** @type {MapRead<string | null>} */
         this.reading = map.reading(
             async () => {
@@ -166,6 +167,11 @@ export class FlightOnMap {
     get notes() {
         const state = this.flight ? null : this.reading.news;
         return state === null ? [] : [{ name: routeText('map.flight'), retry: RETRY_ROUTE, state }];
+    }
+
+    /** @returns {boolean} whether the member waits for the flight */
+    get isBusy() {
+        return this.reading.isRunning;
     }
 
     /** @returns {boolean} whether the member may step the flight */

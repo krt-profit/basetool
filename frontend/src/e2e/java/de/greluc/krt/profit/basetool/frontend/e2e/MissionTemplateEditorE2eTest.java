@@ -90,6 +90,8 @@ class MissionTemplateEditorE2eTest {
           peer.locator("#mission-template-name").fill(draft);
           peer.evaluate("window.__krtNoReload = true");
 
+          assertThat(writer.getByTestId("mission-template-create")).isVisible();
+          writer.waitForLoadState();
           writer.getByTestId("mission-template-create").click();
           writer.locator("#mission-template-name").fill(name);
           writer.getByTestId("mission-template-save").click();

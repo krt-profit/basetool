@@ -146,7 +146,7 @@ function loadFactions(page) {
     if (query) params.set('query', query);
     if (unlinked instanceof HTMLInputElement && unlinked.checked)
         params.set('unlinkedOnly', 'true');
-    readJson(`${PAGE_URL}/entries?${params}`, 'factions-entries').then(
+    readJson(`${PAGE_URL}/entries?${params}`, 'factions-entries', $('factions-rows')).then(
         (/** @type {ApiPage<'FactionLinkAdminDto'> | null} */ result) => {
             if (!result) return;
             if (reloadedBeyondEnd(page, result, loadFactions)) return;

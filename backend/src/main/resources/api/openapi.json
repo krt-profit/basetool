@@ -127809,6 +127809,12 @@
           "cityName" : {
             "type" : "string"
           },
+          "expectedPriceBuy" : {
+            "type" : "number"
+          },
+          "expectedPriceSell" : {
+            "type" : "number"
+          },
           "hasLoadingDock" : {
             "type" : "boolean"
           },
@@ -127898,6 +127904,12 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "expectedPriceBuy" : {
+            "type" : "number"
+          },
+          "expectedPriceSell" : {
+            "type" : "number"
           },
           "id" : {
             "type" : "string",
@@ -141600,6 +141612,9 @@
           "age" : {
             "type" : "string",
             "enum" : [ "FRESH", "STALE", "EXPIRED" ]
+          },
+          "lastPrice" : {
+            "type" : "number"
           },
           "placeId" : {
             "type" : "string",

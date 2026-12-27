@@ -34,7 +34,6 @@ import { updateRegion } from '/js/starmap/starmap-region.js';
 import { objectRow, rowItem, systemRow } from '/js/starmap/starmap-rows.js';
 import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
-import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { OffersState } from '/js/starmap/starmap-good-list.js' */
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
@@ -57,6 +56,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {SearchState | null} [search] the search, whose hits replace the places
  * @property {OffersState | null} [offers] the good of the filter, whose places replace the level
+ * @property {boolean} [filtering] whether the good or the stock of the filter is being read
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
  * @property {RowSigns} [signs] the stock signs of the layers
  */
@@ -207,27 +207,29 @@ export function levelHeading(state) {
 export function renderPlaceList(target, state) {
     if (state.search) {
         target.setAttribute('aria-busy', String(state.search.loading.length > 0));
-        if (updateRegion(target, renderHits(state.search, state))) applyTones(target);
+        updateRegion(target, renderHits(state.search, state));
         return;
     }
     if (state.offers) {
-        target.setAttribute('aria-busy', String(state.offers.loading.length > 0));
+        const busy = state.filtering || state.offers.loading.length > 0;
+        target.setAttribute('aria-busy', String(busy));
         const notes = filterNotes(state.model, null);
-        const markup = krtHtml`${notes}${renderOffers(state.offers, state)}`;
-        if (updateRegion(target, markup)) applyTones(target);
+        updateRegion(target, krtHtml`${notes}${renderOffers(state.offers, state)}`);
         return;
     }
-    const { model, focus, loading } = state;
-    target.setAttribute('aria-busy', String(loading !== 'ready' && loading !== 'failed'));
+    const { model, focus, loading, filtering } = state;
+    const settled = loading === 'ready' || loading === 'failed';
+    target.setAttribute('aria-busy', String(filtering || !settled));
     if (loading !== 'ready') {
         const name = focus === null ? null : model.pathTo(focus).at(-1)?.name;
         updateRegion(target, missingNote(name ?? null, loading === 'failed'));
         return;
     }
     const places = focus === null ? systemList(state) : placeLists(state, focus);
-    const markup = krtHtml`${layerLists(state)}${aboutSystem(state)}${filterNotes(model, focus)}${places}`;
-    if (!updateRegion(target, markup)) return;
-    applyTones(target);
+    updateRegion(
+        target,
+        krtHtml`${layerLists(state)}${aboutSystem(state)}${filterNotes(model, focus)}${places}`,
+    );
 }
 
 /**

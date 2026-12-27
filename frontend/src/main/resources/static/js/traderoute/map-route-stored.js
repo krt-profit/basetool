@@ -30,6 +30,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { RouteChoice } from '/js/traderoute/map-route-list.js' */
 /** @import { MapRead } from '/js/starmap/starmap-read.js' */
 /** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
@@ -163,9 +164,19 @@ export class StoredOnMap {
         return writeMapRoute(this.place);
     }
 
+    /** @returns {MapRead<RouteAnswer>} the reading the member waits for: that of the chosen route, else the open one */
+    get awaited() {
+        return this.wanted ?? this.reading;
+    }
+
+    /** @returns {boolean} whether the member waits for a route, not only for its name */
+    get isBusy() {
+        return this.awaited.isRunning;
+    }
+
     /** @returns {ReadNote[]} what the map says while the route is read */
     get notes() {
-        const state = (this.wanted ?? this.reading).news;
+        const state = this.awaited.news;
         return state === null ? [] : [{ name: routeText('map.route'), retry: RETRY_ROUTE, state }];
     }
 
@@ -174,14 +185,14 @@ export class StoredOnMap {
         return this.siblings?.answer?.routes ?? [];
     }
 
-    /** @returns {string[]} the names of the mission's routes */
+    /** @returns {RouteChoice[]} the routes of the mission by their ids */
     get choices() {
-        return this.routes.map(({ name = '' }) => name);
+        return this.routes.map(({ id = '', name = '' }) => ({ key: id, name }));
     }
 
-    /** @returns {number} the position of the open one among them */
+    /** @returns {string} the id of the open one */
     get chosen() {
-        return this.routes.findIndex(({ id }) => id === this.place.id);
+        return this.place.id;
     }
 
     /** @returns {'map.notFound' | 'map.off' | null} why the open route is gone, or null while it is there */
@@ -231,7 +242,7 @@ export class StoredOnMap {
 
     /** Reads the route, or the chosen one that is still missing, also again after a failure. */
     load() {
-        (this.wanted ?? this.reading).load();
+        this.awaited.load();
     }
 
     /**
@@ -288,11 +299,9 @@ export class StoredOnMap {
      * Opens another route of the mission. The open one stays until the other is there, and gives the
      * other one up when it is chosen again.
      *
-     * @param {number} index its position
+     * @param {string} id its id
      */
-    choose(index) {
-        const id = this.routes[index]?.id;
-        if (!id) return;
+    choose(id) {
         const isOpen = id === this.place.id;
         this.follow(this.reading, isOpen ? null : this.readingOf({ ...this.place, id }));
         if (this.wanted) this.load();

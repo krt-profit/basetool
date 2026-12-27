@@ -901,6 +901,10 @@ until it moved)*, and the dismiss-button group (`.close-sidebar-btn`,
 because `.close-modal` was a `<span>` no element selector reaches; the span went with the legacy
 dialog shapes in #1891, and the explicit `min-height` is kept only because it is harmless.)*
 
+**The width of an icon button is the token `--icon-button-width`** (32px, 44px on the touch classes).
+A grid that ends its rows with a `.btn-icon` sizes that column with it, so the button never stands
+out of the row (`LongContentLayoutE2eTest`).
+
 Declared `--touch-target-dense` consumers today: `.btn.btn-xs`, `.btn-icon` (`styles.css`),
 `input.item-checkbox` (touch block), `.master-row` and `.krt-bp-imp-suggestion`
 (`personal-inventory.css`), `.matrix-flag`, `.bank-row-toggle` and `.bank-chart-range-btn`
@@ -965,9 +969,15 @@ a geometric check had no rule for:
   empty cell and a `.cell-block` cell take no separator, and neither does a cell whose next
   non-empty cell starts a new line (`stack-line-end`, measured on the page and again whenever a stacked table
   changes size, such as when a web font arrives after the rows). A page that loads its rows after the
-  document (the profit calculation, both starmap lists and the run, report, review and group lists
-  of the P4K import) marks each result region
-  `aria-busy="true"` until its current request has rendered or failed. A superseded request does not
+  document (the profit calculation, the price overview, both starmap lists, the place list and the
+  details of the star map, the lists of the shops, factions and items, the job, run, report, review
+  and group lists of the P4K import, the routes of a mission with the cards of its crew and the opened
+  plan, the routes of an operation, the result of the route planner and of a route page, the lists of
+  the stop ratings and the ratings of a place, and the short list of a route on the starmap) marks each
+  result region
+  `aria-busy="true"` until its current request has rendered or failed; a list that polls, as the job
+  list does, marks its first read only, and the result of a route search is busy until the first route
+  shows. A superseded request does not
   clear the current request's loading state, and independent lists finish independently.
   `TouchClassLayoutE2eTest` measures a page only once nothing in `main` is busy. The status bar of a stacked row runs
   along the card's edge, not over its first cell. A list rendered inline puts its comma after
@@ -2494,7 +2504,10 @@ a tier bar (REQ-BANK-023, REQ-BANK-047).
 `GET /api/v1/materials/profit-calculation` answers each row with `buyTerminalName`,
 `buyTerminalLocation`, `sellTerminalName` and `sellTerminalLocation` — the terminals of the chosen
 lowest purchase and highest sale price, the first by name on a price tie, a location `null` when the
-terminal names no place.
+terminal names no place. Both sides are chosen and calculated with each terminal's expected price
+(REQ-DATA-030; decided by the owner on 2026-12-27), so `minBuyPrice` and `maxSellPrice` are expected
+prices, and the page's note says which price counts (`ProfitCalculationServiceTest`,
+`ProfitCalculationPageControllerMvcTest`).
 
 **Clean-up (phase 4, 2026-10-04):** `inline-migration.css` and its `<link>` in `kernel/fragments/head.html`
 are deleted. The last six one-off classes went to the design system or a page rule (the admin bank

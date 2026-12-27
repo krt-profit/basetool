@@ -133,4 +133,11 @@
     .materialsGrid {
         margin-top: var(--space-3);
     }
+
+    .materials-hint {
+        margin: 0;
+        padding: 0 var(--space-4) var(--space-4);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+    }
 }

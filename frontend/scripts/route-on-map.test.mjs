@@ -554,7 +554,7 @@ const tabWith = (extra = {}) =>
             : stored(url.endsWith(TWO) ? other : PLAN);
     const page = await openRoute({ readRoute, address: `?mission=${TWO}&missionRoute=${ONE}` });
     assert.match(listOf(page), /First run[^]*Second run/);
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     assert.match(listOf(page), /Terminal Second/);
     assert.ok(page.visited.at(-1).includes(`missionRoute=${TWO}`));
     assert.doesNotMatch(page.voice(), /map\.changed/, 'another route is no change of the open one');
@@ -832,6 +832,25 @@ test('a saved route follows its changes in the room of the member', async () => 
     assert.match(page.voice(), /map\.changed/);
 });
 
+/** Whether the short list is marked as being read. */
+const isBusy = (page) => page.element(BODY).getAttribute('aria-busy');
+
+test('the list is busy while its route is read, also when that fails', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({ readRoute: read });
+    assert.equal(isBusy(page), 'true');
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(isBusy(page), 'false');
+
+    await page.changed('traderoutes-unit:alpha', ['list']);
+    assert.equal(isBusy(page), 'true', 'a change of the route is read again');
+    waiting[1].reject(Object.assign(new Error('down'), { status: 500 }));
+    await page.rest();
+    assert.equal(isBusy(page), 'false');
+    assert.match(listOf(page), /Terminal Lorville/);
+});
+
 test('a route that is gone hands the focus to the map', async () => {
     let answer = stored();
     const page = await openRoute({ readRoute: () => answer });
@@ -862,7 +881,7 @@ const SECOND = route([stop('Second', [], { placeId: 'twin-c' })]);
 /** Asserts that the first mission route is on screen in every place that names it. */
 const showsFirst = (page) => {
     assert.match(listOf(page), /Terminal Lorville/);
-    assert.match(listOf(page), /aria-pressed="true" data-map-route-choice="0"/);
+    assert.match(listOf(page), new RegExp(`aria-pressed="true" data-map-route-choice="${ONE}"`));
     assert.ok(page.visited.at(-1).includes(`missionRoute=${ONE}`));
 };
 
@@ -870,7 +889,7 @@ test('a reload keeps the measurement beside another route of the mission', async
     const tab = new Map();
     const answers = { tab, list: runs, second: () => stored(SECOND) };
     const page = await openMission(answers);
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     await toOverview(page);
     await measure(page);
     const again = await openMission({ ...answers, ...page.entry() });
@@ -881,7 +900,7 @@ test('a reload keeps the measurement beside another route of the mission', async
 test('another route of the mission takes its place with its answer', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     showsFirst(page);
     waiting[0].reject(Object.assign(new Error('down'), { status: 500 }));
     await page.rest();
@@ -891,15 +910,29 @@ test('another route of the mission takes its place with its answer', async () =>
     waiting[1].resolve(await stored(SECOND));
     await page.rest();
     assert.match(listOf(page), /Terminal Second/);
-    assert.match(listOf(page), /aria-pressed="true" data-map-route-choice="1"/);
+    assert.match(listOf(page), new RegExp(`aria-pressed="true" data-map-route-choice="${TWO}"`));
     assert.ok(page.visited.at(-1).includes(`missionRoute=${TWO}`));
+});
+
+test('the list stays busy until the chosen route is there, not only the names', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    assert.equal(isBusy(page), 'false');
+    await page.click(BODY, { mapRouteChoice: TWO });
+    await page.changed(`mission:${TWO}`, ['routes']);
+    assert.equal(isBusy(page), 'true');
+    waiting[0].resolve(await stored(SECOND));
+    await page.rest();
+    waiting[1].resolve(await stored(SECOND));
+    await page.rest();
+    assert.equal(isBusy(page), 'false');
 });
 
 test('the open route of the mission stays when the other one is gone', async () => {
     let list = runs();
     const page = await openMission({ list: () => list, second: () => refused(404, 'NOT_FOUND') });
     list = runs(RUNS.slice(0, 1));
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     assert.equal(page.element(ROUTE).hidden, false);
     assert.match(listOf(page), /Terminal Lorville/);
     assert.ok(page.visited.at(-1).includes(`missionRoute=${ONE}`));
@@ -917,7 +950,7 @@ test('a late answer about the route before does not take the new one away', asyn
     });
     first = read;
     await page.changed(`mission:${TWO}`, ['routes']);
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     waiting[0].resolve(await stored());
     await page.rest();
     assert.match(listOf(page), /Terminal Second/);
@@ -943,17 +976,39 @@ test('a flight that starts or ends on an open mission route is read once and is 
 test('choosing the open route again gives the other one up', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
-    await page.click(BODY, { mapRouteChoice: '1' });
-    await page.click(BODY, { mapRouteChoice: '0' });
+    await page.click(BODY, { mapRouteChoice: TWO });
+    await page.click(BODY, { mapRouteChoice: ONE });
     waiting[0].resolve(await stored(SECOND));
     await page.rest();
     showsFirst(page);
 });
 
+test('choosing the open route again ends the wait for the other one', async () => {
+    const { read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: TWO });
+    assert.equal(isBusy(page), 'true');
+    await page.click(BODY, { mapRouteChoice: ONE });
+    assert.equal(isBusy(page), 'false');
+});
+
+test('a route pressed while the list of the mission changes is the one that opens', async () => {
+    let list = runs();
+    const page = await openMission({ list: () => list, second: () => stored(SECOND) });
+    const [, key] = listOf(page).match(/data-map-route-choice="([^"]*)">Second run/);
+    const release = page.hold(BODY, { mapRouteChoice: key });
+    list = runs([RUNS[1], RUNS[0]]);
+    await page.changed(`mission:${TWO}`, ['routes']);
+    assert.match(listOf(page), /First run[^]*Second run/, 'the pressed list stays');
+    await release();
+    assert.match(listOf(page), /Second run[^]*First run/);
+    assert.match(listOf(page), /Terminal Second/);
+});
+
 test('a change while another route is chosen reaches that route too', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     await page.changed(`mission:${TWO}`, ['routes']);
     waiting[0].resolve(await stored());
     await page.rest();
@@ -969,7 +1024,7 @@ const gone = () => Object.assign(new Error('gone'), { status: 404 });
 test('the open route stays when the chosen one is deleted while it is read', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     await page.changed(`mission:${TWO}`, ['routes']);
     waiting[0].reject(gone());
     await page.rest();
@@ -984,7 +1039,7 @@ test('the open route stays when the chosen one is deleted while it is read', asy
 test('a later answer about a chosen route that was gone does not reach the open one', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     await page.changed(`mission:${TWO}`, ['routes']);
     waiting[0].reject(gone());
     await page.rest();
@@ -1002,7 +1057,7 @@ const loseFirst = async (second, list = () => runs(RUNS.slice(1))) => {
     let first = () => stored();
     let routes = runs;
     const page = await openMission({ list: () => routes(), second, first: () => first() });
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     routes = list;
     first = () => refused(404, 'NOT_FOUND');
     await page.changed(`mission:${TWO}`, ['routes']);
@@ -1024,7 +1079,7 @@ test('the chosen route takes the place of an open one that is gone', async () =>
 test('the open route is reported gone when it is chosen before the new list is there', async () => {
     const page = await loseFirst(() => refused(500), answering().read);
     assert.match(page.element(ALERTS).markup, /data-map-retry="route"/);
-    await page.click(BODY, { mapRouteChoice: '0' });
+    await page.click(BODY, { mapRouteChoice: ONE });
     assert.match(page.element('starmap-message').markup, /map\.notFound/);
     assert.equal(page.element(ROUTE).hidden, true);
 });
@@ -1041,7 +1096,7 @@ test('the open route is reported gone once the chosen one is gone too', async ()
 test('a route closed during a choice stays closed without a word', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
-    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteChoice: TWO });
     await page.click(BODY, { mapRouteClose: '' });
     waiting[0].reject(gone());
     await page.rest();
@@ -1069,7 +1124,12 @@ test('late names of a mission that was left do not reach the page', async () => 
         { kind: 'mission', id: ONE, missionId: TWO },
         { join: () => () => {}, reading: (...parts) => new MapRead(...parts) },
         undefined,
-        { onState: () => (drawn += 1), onReady() {}, onLost() {}, onChanged() {} },
+        {
+            onState: () => (drawn += 1),
+            onReady() {},
+            onLost() {},
+            onChanged() {},
+        },
     );
     opened.load();
     await turn();

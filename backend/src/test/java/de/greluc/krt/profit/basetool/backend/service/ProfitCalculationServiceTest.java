@@ -639,6 +639,82 @@ class ProfitCalculationServiceTest {
     assertEquals("Dock", row.sellTerminalName());
   }
 
+  /** The terminals and the profit follow UEX's averages, not the last reports (REQ-DATA-030). */
+  @Test
+  void route_isChosenAndPricedByTheUexAverages() {
+    UUID shipId = UUID.randomUUID();
+    when(shipTypeRepository.findById(shipId))
+        .thenReturn(Optional.of(newShip(shipId, "Cutlass", 100)));
+
+    Material material = newMaterial("Laranite");
+    Terminal steady = namedTerminal("Steady", "Stanton", null, null, null, null);
+    Terminal spike = namedTerminal("Spike", "Stanton", null, null, null, null);
+
+    when(materialPriceRepository.findAllAutoLoadPrices())
+        .thenReturn(
+            List.of(
+                newPrice(material, spike, 10, 60, 25, 45),
+                newPrice(material, steady, 22, 50, 20, 52)));
+
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
+
+    assertEquals("Steady", row.buyTerminalName());
+    assertEquals("Steady", row.sellTerminalName());
+    assertEquals(BigDecimal.valueOf(20), row.minBuyPrice());
+    assertEquals(BigDecimal.valueOf(52), row.maxSellPrice());
+    assertEquals(BigDecimal.valueOf(32), row.profitPerScu());
+    assertEquals(BigDecimal.valueOf(2000), row.fullLoadCost());
+    assertEquals(BigDecimal.valueOf(3200), row.maxProfitFullLoad());
+    assertEquals(new BigDecimal("160.0000"), row.marginPercent());
+  }
+
+  /** A zero average is no data, and a stored average does not revive a side without a price. */
+  @Test
+  void route_withoutAnAverageUsesTheLastPrice_andAnUntradedSideStaysOut() {
+    UUID shipId = UUID.randomUUID();
+    when(shipTypeRepository.findById(shipId))
+        .thenReturn(Optional.of(newShip(shipId, "Cutlass", 100)));
+
+    Material material = newMaterial("Laranite");
+    Terminal open = namedTerminal("Open", "Stanton", null, null, null, null);
+    Terminal closed = namedTerminal("Closed", "Stanton", null, null, null, null);
+
+    when(materialPriceRepository.findAllAutoLoadPrices())
+        .thenReturn(
+            List.of(
+                newPrice(material, open, 10, 30, 0, 0), newPrice(material, closed, 0, 0, 5, 90)));
+
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
+
+    assertEquals("Open", row.buyTerminalName());
+    assertEquals("Open", row.sellTerminalName());
+    assertEquals(BigDecimal.valueOf(10), row.minBuyPrice());
+    assertEquals(BigDecimal.valueOf(30), row.maxSellPrice());
+  }
+
+  /** Equal averages tie by terminal name, whatever was reported last. */
+  @Test
+  void route_tiedAverages_pickTheTerminalFirstByName() {
+    UUID shipId = UUID.randomUUID();
+    when(shipTypeRepository.findById(shipId))
+        .thenReturn(Optional.of(newShip(shipId, "Cutlass", 100)));
+
+    Material material = newMaterial("Laranite");
+    Terminal zulu = namedTerminal("Zulu", "Stanton", null, null, null, null);
+    Terminal alpha = namedTerminal("Alpha", "Stanton", null, null, null, null);
+
+    when(materialPriceRepository.findAllAutoLoadPrices())
+        .thenReturn(
+            List.of(
+                newPrice(material, zulu, 8, 33, 10, 30),
+                newPrice(material, alpha, 12, 28, 10, 30)));
+
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
+
+    assertEquals("Alpha", row.buyTerminalName());
+    assertEquals("Alpha", row.sellTerminalName());
+  }
+
   private static Terminal namedTerminal(
       String name, String starSystem, String planet, String city, String station, String outpost) {
     Terminal t = new Terminal();
@@ -687,6 +763,14 @@ class ProfitCalculationServiceTest {
     t.setStarSystemName("Stanton");
     t.setHasLoadingDock(hasLoadingDock);
     return t;
+  }
+
+  private static MaterialPrice newPrice(
+      Material material, Terminal terminal, int buy, int sell, int buyAvg, int sellAvg) {
+    MaterialPrice p = newPrice(material, terminal, buy, sell);
+    p.setPriceBuyAvg(BigDecimal.valueOf(buyAvg));
+    p.setPriceSellAvg(BigDecimal.valueOf(sellAvg));
+    return p;
   }
 
   private static MaterialPrice newPrice(Material material, Terminal terminal, int buy, int sell) {

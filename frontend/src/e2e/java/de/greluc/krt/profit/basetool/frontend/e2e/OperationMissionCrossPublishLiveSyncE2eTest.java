@@ -117,11 +117,7 @@ class OperationMissionCrossPublishLiveSyncE2eTest {
 
         pageB.evaluate("window.__krtNoReload = true;");
 
-        pageB.waitForCondition(() ->
-            Boolean.TRUE.equals(
-                pageB.evaluate(
-                    "!!(window.krtLiveSync && window.krtLiveSync.subscribedTopics"
-                        + " && window.krtLiveSync.subscribedTopics().length > 0)")));
+        E2eSupport.awaitRooms(pageB, "operation:" + operationId);
 
         pageA.locator("[data-testid='mission-name-input']").fill(RENAMED);
         pageA.locator("button[type='submit'][form='mission-form']").click();

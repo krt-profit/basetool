@@ -394,7 +394,13 @@ public class MaterialsPageController {
       }
       pricesByMaterial
           .computeIfAbsent(material, _ -> new HashMap<>())
-          .put(item.terminalName(), new MatrixGridDto.Cell(item.priceBuy(), item.priceSell()));
+          .put(
+              item.terminalName(),
+              new MatrixGridDto.Cell(
+                  item.expectedPriceBuy(),
+                  item.expectedPriceSell(),
+                  item.priceBuy(),
+                  item.priceSell()));
     }
 
     List<MatrixGridDto.Column> columns = new ArrayList<>(terminals.size());

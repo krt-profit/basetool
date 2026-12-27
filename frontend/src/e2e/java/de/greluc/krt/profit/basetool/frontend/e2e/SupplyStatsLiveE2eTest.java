@@ -112,7 +112,7 @@ class SupplyStatsLiveE2eTest {
       Page writing = writer.newPage();
       try {
         E2eSupport.navigate(watching, baseUrl + "/supply/stats");
-        watching.waitForLoadState();
+        E2eSupport.awaitRooms(watching, "supply-needs");
         watching.evaluate("() => { window.__krtNoReload = true; }");
         String before = (String) watching.evaluate(STATS_TEXT);
 

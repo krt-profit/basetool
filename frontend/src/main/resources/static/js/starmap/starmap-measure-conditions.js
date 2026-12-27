@@ -229,12 +229,16 @@ export class MeasuringConditions {
             )}${types.map(({ id, name, nameDe }) =>
                 option(`${SOURCE.type}${id}`, localisedName(name, nameDe)),
             )}`,
+            {
+                onShown: () => {
+                    field.disabled = false;
+                    krtSearchableSelect(field, {
+                        maxResults: SHIPS_LISTED,
+                        noResultsText: mapText('measure.ship.none'),
+                    });
+                },
+            },
         );
-        field.disabled = false;
-        krtSearchableSelect(field, {
-            maxResults: SHIPS_LISTED,
-            noResultsText: mapText('measure.ship.none'),
-        });
     }
 
     /** Shows the drives, the notes and what the switch does. */
@@ -243,7 +247,7 @@ export class MeasuringConditions {
         const { choice, readAvoided } = this.ports;
         driveField.hidden = this.drives === null;
         if (this.drives) updateRegion(drive, this.driveOptions(this.drives));
-        updateRegion(note, this.noteMarkup(), () => avoid);
+        updateRegion(note, this.noteMarkup(), { nameHeir: () => avoid });
         const { connections, starSystemIds } = readAvoided();
         const count = connections.length + starSystemIds.length;
         avoid.checked = choice.avoid;

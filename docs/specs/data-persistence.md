@@ -1925,6 +1925,21 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   in its own column; a zero average is UEX's "no data" and is not shown. `TerminalDto` carries the
   terminal fields; the admin UEX terminal tables show the largest container, the services as chips
   and the game version.
+- **Expected price.** Whatever compares terminals or values an amount takes a side's *expected
+  price*: UEX's average, or the last reported price while the average is missing, zero or negative.
+  A side without a positive last reported price is not traded there and has no expected price, even
+  while the row still stores an average. The rule has one home, `ExpectedPrice`; no query, script or
+  other class repeats it. It serves the material page's figures (REQ-UI-015), the price overview's
+  cells, rings and „Spanne" (REQ-UI-014), the material cards (REQ-UI-039), the Lager's sale value
+  (REQ-INV-072), the profit calculator (REQ-UI-027) and the commodity filter of the star map with
+  the best prices of its area (REQ-MAP-024, REQ-MAP-019). On a tie the sale value, the profit
+  calculator and the material page take the terminal first by name, ignoring case; the star map takes
+  the later report. `MaterialPriceDto` and `MaterialMatrixItemDto` carry it as `expectedPriceBuy`
+  and `expectedPriceSell` beside the last reported prices, `StarmapOfferDto` as `price` beside
+  `lastPrice`. The price table of the material page, the terminal choice when stock is booked out as
+  sold and the trade tab of a place on the star map (REQ-MAP-017) show the last reported price.
+  Decided by the owner on 2026-12-27: over 7,181 reports the average missed the next reported price by 4.3 % on average
+  and by 13.6 % at the 95th percentile, the last reported price by 4.7 % and 20.0 %.
 
 **Acceptance**
 
@@ -1935,14 +1950,16 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   the same lists.
 - [x] The material detail page and the admin UEX terminal table render the values, and dashes where
   UEX has none.
+- [x] The expected price is the average, else the last reported price, and absent for a side without
+  a positive last reported price. *`ExpectedPriceTest`.*
 
-**Enforced by:** `ExternalCatalogueMappingTest`, `UexValuesTest`,
+**Enforced by:** `ExpectedPriceTest`, `ExternalCatalogueMappingTest`, `UexValuesTest`,
 `UexCommodityPriceSyncServiceTest`, `UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
 `MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest`,
 `V650MaterialPriceInventoryGradesMigrationTest`, `UexVehicleServiceUuidMatchTest`,
 `V651ShipTypeContainerSizesMigrationTest` · **Code:** `MaterialPrice`, `ShipType`, `Terminal`,
 `UexCommodityPriceSyncService`, `UexVehicleService`, `UexUniverseSyncService`,
-`MaterialTerminalPrices`, V335,
+`MaterialTerminalPrices`, `ExpectedPrice`, V335,
 V650, V651
 
 ### REQ-DATA-031 — a material's UEX locations are a join to the location tables, replaced on every complete commodity sync

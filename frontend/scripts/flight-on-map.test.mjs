@@ -75,6 +75,21 @@ test('the jobs of the whole convoy count', () => {
     assert.match(String(flightSteps(convoy, FREE)), /map\.flight\.jobs&lt;2\|/);
 });
 
+test('a step pressed while the convoy moves is that of the flight on screen', async () => {
+    const page = await openFlight(ticked(flying()));
+    const before = page.list();
+    const { stepCounter } = page.backend.state;
+    const release = page.hold(BODY, page.drawn('on'));
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    assert.equal(page.list(), before, 'the pressed button stays');
+    await release();
+    assert.deepEqual(page.backend.steps, ['0>1']);
+    assert.deepEqual(page.backend.counters, [stepCounter]);
+    assert.notEqual(page.list(), before, 'then the list follows');
+    assert.match(page.list(), /data-map-flight="back"/);
+});
+
 /** Rates the danger at the first stop of a flight. */
 const endangered = (state, danger) => {
     const [first, ...others] = state.route.stops;
@@ -570,6 +585,18 @@ test('a read that fails can be tried again, a switched off tool says so', async 
     Object.assign(off, { fails: true, code: 'TRADE_ROUTES_DISABLED' });
     const closed = await openFlight(null, { backend: off });
     assert.match(closed.element('starmap-message').markup, /map\.off/);
+});
+
+test('the list is busy while its flight is read', async () => {
+    const backend = new Backend(flying());
+    const answer = Promise.withResolvers();
+    backend.serve = () => answer.promise;
+    const page = await openFlight(null, { backend });
+    const isBusy = () => page.element(BODY).getAttribute('aria-busy');
+    assert.equal(isBusy(), 'true');
+    answer.reject(Object.assign(new Error('down'), { status: 500 }));
+    await page.pass(0);
+    assert.equal(isBusy(), 'false');
 });
 
 test('a flight that is read later by another part of the page takes the failure away', async () => {

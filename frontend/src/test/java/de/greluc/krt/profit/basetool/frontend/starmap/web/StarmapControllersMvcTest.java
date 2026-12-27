@@ -574,7 +574,9 @@ class StarmapControllersMvcTest {
         new StarmapOffersDto(
             "Gold",
             null,
-            List.of(new StarmapOfferDto(LORVILLE, new BigDecimal("12.5"), null, "EXPIRED")));
+            List.of(
+                new StarmapOfferDto(
+                    LORVILLE, new BigDecimal("12.5"), new BigDecimal("14"), null, "EXPIRED")));
     when(backendApiClient.get(
             "/api/v1/starmap/matches/commodity?id={id}&side={side}",
             StarmapOffersDto.class,
@@ -593,7 +595,8 @@ class StarmapControllersMvcTest {
                 .with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-        .andExpect(jsonPath("$.offers[0].price").value(12.5));
+        .andExpect(jsonPath("$.offers[0].price").value(12.5))
+        .andExpect(jsonPath("$.offers[0].lastPrice").value(14));
     mockMvc
         .perform(
             get("/starmap/matches/item")

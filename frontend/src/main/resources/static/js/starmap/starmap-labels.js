@@ -25,7 +25,12 @@ import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.j
 import { MARKER_RADIUS } from '/js/starmap/starmap-frame.js';
 import { leaderTo, spotsApart } from '/js/starmap/starmap-leaders.js';
 import { NameRoom } from '/js/starmap/starmap-name-room.js';
-import { isHeld, mayShow, rememberMissing, shownSince } from '/js/starmap/starmap-name-times.js';
+import {
+    mayShow,
+    rememberMissing,
+    shownSince,
+    staysForNow,
+} from '/js/starmap/starmap-name-times.js';
 import { isSeen, outerRadius } from '/js/starmap/starmap-rings.js';
 import { countText } from '/js/starmap/starmap-text.js';
 
@@ -432,7 +437,9 @@ function movingSpot(choice, room, { isChosen, now }) {
     if (!same || !last || !mayShow(last, body, now)) return null;
     if (!body) return room.isGood(node, same) ? same : null;
     if (room.misleads(node, same)) return null;
-    const stands = isHeld(last, now) ? !room.isOnName(same) : room.isGoodAboveMarks(node, same);
+    const stands = staysForNow(last, now)
+        ? !room.isOnName(same)
+        : room.isGoodAboveMarks(node, same);
     return stands ? same : null;
 }
 

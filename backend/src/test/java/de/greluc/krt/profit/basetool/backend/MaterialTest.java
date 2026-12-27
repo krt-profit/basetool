@@ -24,15 +24,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import java.math.BigDecimal;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +47,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -54,6 +62,10 @@ class MaterialTest {
   private MockMvc mockMvc;
 
   @Autowired private MaterialRepository materialRepository;
+
+  @Autowired private TerminalRepository terminalRepository;
+
+  @Autowired private MaterialPriceRepository materialPriceRepository;
 
   @Autowired private UserRepository userRepository;
 
@@ -81,6 +93,63 @@ class MaterialTest {
     roleLessUser.setId(UUID.randomUUID());
     roleLessUser.setUsername("guestMat");
     userRepository.save(roleLessUser);
+  }
+
+  @Test
+  void pricesOverview_servesTheBestExpectedPrices_sortedAndPagedToASignedInMember()
+      throws Exception {
+    String name = "Overview " + UUID.randomUUID();
+    Terminal terminal = new Terminal();
+    terminal.setName("Terminal " + UUID.randomUUID());
+    terminalRepository.save(terminal);
+    price(terminal, name + " A", "10", "600", "12.5", "540");
+    price(terminal, name + " B", "20", "560", null, null);
+
+    mockMvc
+        .perform(
+            overview(name, "0").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_MEMBER"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].name").value(name + " B"))
+        .andExpect(jsonPath("$.content[0].minPriceBuy").value(20))
+        .andExpect(jsonPath("$.content[0].maxPriceSell").value(560));
+    mockMvc
+        .perform(
+            overview(name, "1").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_MEMBER"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].name").value(name + " A"))
+        .andExpect(jsonPath("$.content[0].minPriceBuy").value(12.5))
+        .andExpect(jsonPath("$.content[0].maxPriceSell").value(540));
+    mockMvc.perform(overview(name, "0")).andExpect(status().isUnauthorized());
+  }
+
+  private static MockHttpServletRequestBuilder overview(String name, String page) {
+    return get("/api/v1/materials/prices-overview")
+        .param("name", name)
+        .param("sort", "maxPriceSell,desc")
+        .param("page", page)
+        .param("size", "1");
+  }
+
+  private void price(
+      Terminal terminal,
+      String name,
+      String buy,
+      String sell,
+      @Nullable String buyAverage,
+      @Nullable String sellAverage) {
+    Material material = new Material();
+    material.setName(name);
+    material.setType(MaterialType.RAW);
+    MaterialPrice price = new MaterialPrice();
+    price.setMaterial(materialRepository.save(material));
+    price.setTerminal(terminal);
+    price.setPriceBuy(new BigDecimal(buy));
+    price.setPriceSell(new BigDecimal(sell));
+    price.setPriceBuyAvg(buyAverage == null ? null : new BigDecimal(buyAverage));
+    price.setPriceSellAvg(sellAverage == null ? null : new BigDecimal(sellAverage));
+    materialPriceRepository.save(price);
   }
 
   @Test

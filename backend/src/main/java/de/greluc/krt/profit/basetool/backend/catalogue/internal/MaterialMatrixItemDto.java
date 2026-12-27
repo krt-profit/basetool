@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ExpectedPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategoryDto;
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -31,7 +32,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>{@code planetName} is the effective planet (direct, via moon, or via a like-named orbit), or
  * {@code null} for a terminal not attached to any planet.
  *
+ * @param priceBuy the last reported price the terminal charges per SCU
+ * @param priceSell the last reported price the terminal pays per SCU
  * @param materialNameDe the material's German name, or {@code null} (REQ-P4K-023)
+ * @param expectedPriceBuy the {@link ExpectedPrice} of a purchase per SCU, or {@code null} when the
+ *     terminal sells none
+ * @param expectedPriceSell the {@link ExpectedPrice} of a sale per SCU, or {@code null} when the
+ *     terminal buys none
  */
 public record MaterialMatrixItemDto(
     UUID materialId,
@@ -53,9 +60,11 @@ public record MaterialMatrixItemDto(
     Boolean isJumpPoint,
     Boolean hasLoadingDock,
     Boolean isAutoLoad,
-    @Nullable String materialNameDe) {
+    @Nullable String materialNameDe,
+    @Nullable BigDecimal expectedPriceBuy,
+    @Nullable BigDecimal expectedPriceSell) {
   /**
-   * Creates a matrix row without a German material name.
+   * Creates a matrix row without a German material name and without UEX averages.
    *
    * @param materialId material id
    * @param materialName material name
@@ -67,8 +76,8 @@ public record MaterialMatrixItemDto(
    * @param terminalName terminal display name
    * @param terminalNickname terminal short name
    * @param starSystemName parent star system
-   * @param priceBuy current buy price at the terminal
-   * @param priceSell current sell price at the terminal
+   * @param priceBuy last reported buy price at the terminal
+   * @param priceSell last reported sell price at the terminal
    * @param cityName parent city, if any
    * @param spaceStationName parent space station, if any
    * @param outpostName parent outpost, if any
@@ -117,12 +126,15 @@ public record MaterialMatrixItemDto(
         isJumpPoint,
         hasLoadingDock,
         isAutoLoad,
-        null);
+        null,
+        ExpectedPrice.of(priceBuy, null),
+        ExpectedPrice.of(priceSell, null));
   }
 
   /**
    * Convenience constructor used by JPA tuple-mapping queries that surface the {@code
-   * MaterialCategory} fields as flat columns; wraps them into a {@link MaterialCategoryDto}.
+   * MaterialCategory} fields as flat columns; wraps them into a {@link MaterialCategoryDto} and
+   * derives the expected prices.
    *
    * @param materialId material id
    * @param materialName material display name
@@ -136,8 +148,8 @@ public record MaterialMatrixItemDto(
    * @param terminalName terminal display name
    * @param terminalNickname terminal short name
    * @param starSystemName parent star system
-   * @param priceBuy current buy price at the terminal
-   * @param priceSell current sell price at the terminal
+   * @param priceBuy last reported buy price at the terminal
+   * @param priceSell last reported sell price at the terminal
    * @param cityName parent city, if any
    * @param spaceStationName parent space station, if any
    * @param outpostName parent outpost, if any
@@ -147,6 +159,8 @@ public record MaterialMatrixItemDto(
    * @param hasLoadingDock whether the terminal has a loading dock
    * @param isAutoLoad whether the terminal supports automatic cargo loading
    * @param materialNameDe the material's German name, or {@code null}
+   * @param priceBuyAvg UEX's average purchase price per SCU, or {@code null}
+   * @param priceSellAvg UEX's average sale price per SCU, or {@code null}
    */
   public MaterialMatrixItemDto(
       UUID materialId,
@@ -170,7 +184,9 @@ public record MaterialMatrixItemDto(
       Boolean isJumpPoint,
       Boolean hasLoadingDock,
       Boolean isAutoLoad,
-      @Nullable String materialNameDe) {
+      @Nullable String materialNameDe,
+      @Nullable BigDecimal priceBuyAvg,
+      @Nullable BigDecimal priceSellAvg) {
     this(
         materialId,
         materialName,
@@ -193,6 +209,8 @@ public record MaterialMatrixItemDto(
         isJumpPoint,
         hasLoadingDock,
         isAutoLoad,
-        materialNameDe);
+        materialNameDe,
+        ExpectedPrice.of(priceBuy, priceBuyAvg),
+        ExpectedPrice.of(priceSell, priceSellAvg));
   }
 }

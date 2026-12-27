@@ -153,7 +153,9 @@
         }
         .hangar-tree__row td.hangar-tree__count {
             order: 1;
+            width: auto;
             margin-right: 0;
+            white-space: nowrap;
             color: var(--color-text-strong);
             font-size: 1rem;
         }

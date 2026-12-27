@@ -214,7 +214,7 @@ class TradeRoutesE2eTest {
   /** Searches a route, saves it, sees it in another tab, shares it and opens it by its code. */
   @Test
   void aMemberSearchesSavesAndSharesARoute() {
-    String name = "E2E Route " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2ERoute");
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page list = context.newPage();
       Page page = context.newPage();
@@ -240,6 +240,7 @@ class TradeRoutesE2eTest {
         page.setViewportSize(WINDOW_WIDTHS[WINDOW_WIDTHS.length - 1], WINDOW_HEIGHT);
         page.keyboard().press("Escape");
 
+        E2eSupport.awaitRoomOf(list.locator("#route-lists"));
         save(page, name);
 
         Locator row = list.locator("[data-testid='saved-route-row']").filter(named(name));
@@ -754,13 +755,16 @@ class TradeRoutesE2eTest {
     assertThat(list).isVisible();
     page.evaluate("() => new Promise(done => requestAnimationFrame(() => setTimeout(done)))");
     assertEquals(scrolled, list.evaluate("list => list.scrollTop"));
+    list.evaluate("list => { list.scrollTop = 0; }");
   }
 
-  /** Checks that the focus on a button of the flight does not scroll the list under it. */
+  /** Checks that neither the way to a button of the flight nor its focus scrolls the list. */
   private static void assertFocusLeavesTheList(Page page) {
     Locator list = page.locator("#starmap-route");
     list.evaluate("list => { list.scrollTop = 0; }");
-    page.locator("[data-map-flight='on']").focus();
+    Locator step = page.locator("[data-map-flight='on']");
+    step.scrollIntoViewIfNeeded();
+    step.focus();
     assertEquals(0, ((Number) list.evaluate("list => list.scrollTop")).intValue());
   }
 
@@ -811,7 +815,7 @@ class TradeRoutesE2eTest {
   /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
   @Test
   void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
-    String name = "E2E Mission " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2EMission");
     String operation = new BackendSeeder().createOperation(USERNAME, PASSWORD, name);
     String tab = planner.createMission(name, operation);
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
@@ -823,6 +827,7 @@ class TradeRoutesE2eTest {
 
         E2eSupport.navigate(watching, tab);
         assertThat(watching.locator("#mission-routes-empty")).isVisible();
+        E2eSupport.awaitRooms(watching, RoutePlannerSteps.missionRoom(watching));
         E2eSupport.navigate(page, tab);
         chooseForMission(page, name);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
@@ -862,7 +867,7 @@ class TradeRoutesE2eTest {
   /** Puts a found route into a unit's list, sees it in another tab and opens its page. */
   @Test
   void aRouteJoinsTheListOfAUnitAndOpensOnItsPage() {
-    String name = "E2E Unit " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2EUnit");
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page list = context.newPage();
       Page page = context.newPage();
@@ -871,6 +876,8 @@ class TradeRoutesE2eTest {
         planner.findRoute(page);
         page.locator("[data-route-action='unit']").click();
         page.locator("#route-unit-name").fill(name);
+        E2eSupport.awaitRooms(
+            list, list.locator("#route-lists").getAttribute("data-unit-topics").split(" "));
         page.locator("[data-testid='route-unit-modal-submit']").click();
         assertThat(page.locator("#route-unit-modal")).isHidden();
 

@@ -19,6 +19,7 @@
 
 /** The opened tile of a mission route: plan, recomputation, fleet and actions (REQ-TRADE-112). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
@@ -196,6 +197,7 @@ export class MissionRoutePanel {
         this.draw = heldDraw(this.box, () => this.render());
         this.plan = document.createElement('div');
         this.plan.className = 'route-result';
+        this.box.querySelector('[data-panel-shown]')?.append(this.plan);
         /** The ratings at the stops of the stored plan while the mission is not over (REQ-TRADE-131). */
         this.ratings = new RouteRatings(
             this.plan,
@@ -387,7 +389,7 @@ export class MissionRoutePanel {
         let detail;
         const number = beginAsk();
         try {
-            detail = await krtFetch.getJson(this.url);
+            detail = await busyWhile(this.plan, () => krtFetch.getJson(this.url));
         } catch (_ignored) {
             if (!this.left) showFrontendErrorToast(routeText('mission.failed'));
             return false;

@@ -34,6 +34,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapExtension, MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { RouteChoice } from '/js/traderoute/map-route-list.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { MapFlightPorts } from '/js/traderoute/map-flight.js' */
 /** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
@@ -53,10 +54,11 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string} note which state it is
  * @property {string | null} page the page it leads back to, null for a flight that is over
  * @property {Record<string, string>} address what stands for it in the address
+ * @property {boolean} isBusy whether the member waits for an answer about it
  * @property {ReadNote[]} notes what the map says while it is read
- * @property {string[]} choices the names of the routes that can take its place, itself among them
- * @property {number} chosen its position among them
- * @property {(index: number) => void} choose shows another of them
+ * @property {RouteChoice[]} choices the routes that can take its place, itself among them
+ * @property {string} chosen its key among them
+ * @property {(key: string) => void} choose shows another of them
  * @property {number | null} [step] the step of a running flight, left out for a route nobody flies
  * @property {KrtHtml | null} [controls] the buttons that step the flight and what there is to say about
  *     the last step, null without either
@@ -103,6 +105,8 @@ export class MapRoute {
         this.step = /** @type {number | null} */ (null);
         /** The flight as the list shows it, which its buttons are about. */
         this.drawn = /** @type {Flight | null} */ (null);
+        /** Whether the map reads the ratings of today for the route. */
+        this.isRated = false;
         /** Whether the map still has to go to the level the route opens on. */
         this.entering = false;
         /** Whether the opening of the route ends the measurement that runs. */
@@ -211,7 +215,6 @@ export class MapRoute {
     /** Begins with a route that is there. */
     begin() {
         markBegun();
-        this.ratings.show(this, []);
         if (this.ending && this.map.measuring()) this.map.endMeasuring();
     }
 
@@ -220,7 +223,7 @@ export class MapRoute {
         this.flights.closeView();
         this.opened?.leave();
         this.opened = null;
-        this.ratings.hide(this);
+        this.rate();
         this.step = null;
         this.drawn = null;
         this.entering = false;
@@ -269,6 +272,15 @@ export class MapRoute {
         this.ending = false;
     }
 
+    /** Reads the ratings of today as long as the route is there and shows some (REQ-TRADE-196). */
+    rate() {
+        const isRated = Boolean(this.opened?.plan && this.opened.rated);
+        if (isRated === this.isRated) return;
+        this.isRated = isRated;
+        if (isRated) this.ratings.show(this, []);
+        else this.ratings.hide(this);
+    }
+
     /** Goes to the star system of the route, or to the overview when it crosses systems. */
     enter() {
         const { plan } = this;
@@ -288,8 +300,10 @@ export class MapRoute {
     /** Renders the route, which gives way to a measurement. */
     render() {
         const { section, title, body } = this.parts;
+        this.rate();
         const { opened, plan } = this;
         section.hidden = !plan || this.map.measuring();
+        body.setAttribute('aria-busy', String(opened?.isBusy ?? false));
         if (!plan || !opened) return;
         if (opened.rated) this.ratings.settle(opened.rated);
         title.textContent = `${routeText('map.title')} · ${opened.name}`;
@@ -308,12 +322,15 @@ export class MapRoute {
                 convoy: Boolean(opened.flight?.mission),
                 controls,
             }),
-            () =>
-                /** @type {HTMLElement | null} */ (body.querySelector('[data-map-flight-buttons]')),
+            {
+                nameHeir: () => body.querySelector('[data-map-flight-buttons]'),
+                onShown: () => {
+                    this.room.fit();
+                    this.follow();
+                    this.drawn = opened.flight ?? null;
+                },
+            },
         );
-        this.room.fit();
-        this.follow();
-        this.drawn = opened.flight ?? null;
         this.enter();
     }
 
@@ -362,7 +379,7 @@ export class MapRoute {
         const { mapFlight } = control.dataset;
         if (mapFlight !== undefined && this.drawn) opened.act?.(mapFlight, this.drawn);
         if (mapRouteClose !== undefined) this.close();
-        if (mapRouteChoice !== undefined) opened.choose(Number(mapRouteChoice));
+        if (mapRouteChoice !== undefined) opened.choose(mapRouteChoice);
         if (mapRouteStop === undefined) return;
         const at = (plan.stops ?? []).findIndex(({ terminalId }) => terminalId === mapRouteStop);
         const spot = spotsOf(plan, this.map.model)[at];
