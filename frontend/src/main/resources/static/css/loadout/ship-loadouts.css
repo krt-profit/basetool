@@ -178,6 +178,17 @@
         padding: var(--space-3) var(--space-4);
         background: var(--color-surface-input);
     }
+    /* Only the last row of a box, closed or open, reaches the box's rounded corners. */
+    .lo-rows > li:not(:last-child) {
+        --flush-corner-bottom: 0;
+    }
+    .lo-band > :last-child,
+    .lo-rows > li > .lo-row,
+    .lo-run > :last-child,
+    .lo-run:not([open]) > summary,
+    .lo-run:not([open]) > summary > .lo-row {
+        border-radius: 0 0 var(--flush-corner-bottom) var(--flush-corner-bottom);
+    }
     .lo-panel > .form-hint {
         margin: 0;
     }
