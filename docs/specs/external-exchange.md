@@ -1946,7 +1946,9 @@ admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005
 is short on both pages, so that it can be read on a phone:** at most two sentences, the second for
 these two exceptions, and a list of at most four points. They name what others changed since, which
 shares end, what a loaner that goes takes along, and what the undo does not set back: notes,
-Materialbörse offers and sale proceeds. Loadout writes
+Materialbörse offers and sale proceeds. Neither page grows wider than a phone: an application's
+permissions and names without a blank wrap
+(`ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`). Loadout writes
 are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
 ends the shares the client made. **Undos of one member run one after the
 other**, the member's own and an administrator's: the second one finds what the first set back closed, so

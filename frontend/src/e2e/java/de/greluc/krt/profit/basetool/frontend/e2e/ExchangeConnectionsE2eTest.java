@@ -23,12 +23,18 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.ADMIN;
 import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.ADMIN_PASSWORD;
 import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.CLIENT_ID;
+import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.LOADOUT_SCOPES;
+import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.PHONE_HEIGHT;
+import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.PHONE_WIDTH;
 import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.SCOPES;
 import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.assertOk;
 import static de.greluc.krt.profit.basetool.frontend.e2e.ExchangeE2eSupport.awaitAnswer;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertNoSidewaysScroll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.microsoft.playwright.Browser;
@@ -37,6 +43,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -50,8 +57,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * The exchange's connection controls end to end (REQ-XCH-008, REQ-XCH-031, REQ-XCH-032,
  * REQ-XCH-003): revoking one installation leaves the other working, a client disconnected as a
- * whole connects again at once, the account check answers without the handle, and an admin's
- * suspension and reactivation reach the gateway.
+ * whole connects again at once, the account check answers without the handle, an admin's suspension
+ * and reactivation reach the gateway, and a member undoes a client's loadout writes on a phone.
  */
 @Tag("e2e")
 class ExchangeConnectionsE2eTest {
@@ -233,6 +240,94 @@ class ExchangeConnectionsE2eTest {
         ExchangeE2eSupport.registerClient(seeder);
       }
     }
+  }
+
+  /**
+   * Lets a client create two loadouts, one of which the member shares, and undoes its writes on a
+   * phone: the shared one stays and is named, the other is gone, and neither the permissions nor a
+   * name without a blank make the page wider than the window (REQ-LXCH-008).
+   *
+   * @throws Exception if a call to Keycloak or the gateway cannot be sent
+   */
+  @Test
+  void undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared() throws Exception {
+    String run = runId();
+    String keptName = "E2E_kept_loadout_whose_name_holds_no_blank_at_all_" + run;
+    String ship = seeder.seedShipWithSlots(MEMBER, MEMBER_PASSWORD, "E2E Undo " + run);
+    ExchangeTestClient client =
+        ExchangeE2eSupport.connect(browser, MEMBER, MEMBER_PASSWORD, LOADOUT_SCOPES);
+    ExchangeE2eSupport.assertApplied(
+        client.call(
+            "POST",
+            "/exchange/v1/me/loadouts/changes",
+            ExchangeE2eSupport.changeSet(
+                List.of(newLoadout(ship, keptName), newLoadout(ship, "E2E undone " + run)))),
+        2);
+    String shared = loadoutId(ship, keptName);
+    assertEquals(
+        200,
+        seeder.putForStatus(MEMBER, MEMBER_PASSWORD, "/api/v1/loadouts/" + shared + "/share", ""),
+        "the member shares the loadout");
+
+    onConnectedApps(
+        "exchange-loadout-undo",
+        page -> {
+          page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+          assertNoSidewaysScroll(page);
+          page.locator("section.ca-app[data-client-id='" + CLIENT_ID + "'] [data-ca-undo]").click();
+          page.getByTestId("ca-undo-submit").click();
+          Locator result = page.getByTestId("ca-undo-result");
+          assertThat(result).containsText(keptName);
+          assertNoSidewaysScroll(page);
+        });
+
+    assertEquals(shared, loadoutId(ship, keptName), "the shared loadout stays");
+    assertEquals(1, loadouts(ship).size(), "the other loadout is gone");
+  }
+
+  /**
+   * Builds the op that creates an empty loadout.
+   *
+   * @param ship the member's ship
+   * @param name the loadout's name, also the client's id for it
+   * @return the op
+   */
+  private static JsonObject newLoadout(String ship, String name) {
+    JsonObject op = new JsonObject();
+    op.addProperty("op", "create");
+    op.addProperty("externalId", name);
+    op.addProperty("shipId", ship);
+    op.addProperty("name", name);
+    return op;
+  }
+
+  /**
+   * Reads the member's loadouts of a ship.
+   *
+   * @param ship the ship
+   * @return the loadouts as the member's own API lists them
+   */
+  private static JsonArray loadouts(String ship) {
+    return JsonParser.parseString(
+            seeder.getBody(MEMBER, MEMBER_PASSWORD, "/api/v1/loadouts/ships/" + ship))
+        .getAsJsonObject()
+        .getAsJsonArray("loadouts");
+  }
+
+  /**
+   * Finds a loadout of a ship by its name.
+   *
+   * @param ship the ship
+   * @param name the loadout's name
+   * @return the loadout's id
+   */
+  private static String loadoutId(String ship, String name) {
+    return loadouts(ship).asList().stream()
+        .map(JsonElement::getAsJsonObject)
+        .filter(loadout -> name.equals(loadout.get("name").getAsString()))
+        .map(loadout -> loadout.get("id").getAsString())
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no loadout " + name));
   }
 
   /**
