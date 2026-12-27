@@ -205,6 +205,11 @@
             display: none;
         }
     }
+    @container map-page (width < 768px) and (height < 520px) {
+        .map-page__panel[data-sheet='half'] > :is(.measure, .map-section):has(.route-list) {
+            --chain-actions-height: calc(var(--touch-target) + var(--space-2) + var(--space-3));
+        }
+    }
     .place-note:not(:empty) {
         padding: var(--space-2) var(--space-3);
     }

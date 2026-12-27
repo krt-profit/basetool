@@ -65,6 +65,8 @@ class StarmapMeasuringE2eTest {
   private static final int NARROW_PHONE_WIDTH = 320;
   private static final int PHONE_HEIGHT = 812;
   private static final int LOW_PHONE_HEIGHT = 667;
+  private static final int SIDEWAYS_WIDTH = 667;
+  private static final int SIDEWAYS_HEIGHT = 375;
   private static final int TABLET_WIDTH = 1024;
   private static final int TABLET_HEIGHT = 768;
 
@@ -216,6 +218,20 @@ class StarmapMeasuringE2eTest {
         double buttons = page.locator(".measure__actions--chain").boundingBox().y;
         Assertions.assertTrue(point.y + point.height <= buttons, "point " + index);
       }
+    });
+  }
+
+  /** On a small phone held sideways the button that measures a planet itself can be pressed. */
+  @Test
+  void onAPhoneHeldSidewaysAPlanetItselfBecomesAPoint() {
+    onTheMap(page -> {
+      page.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      row(page, WEST).click();
+      row(page, PLANET).click();
+      page.locator("[data-measure-do='body']").click();
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(2);
     });
   }
 
