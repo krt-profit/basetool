@@ -698,6 +698,7 @@ async function handleProblem(response, problem, opts, disabled) {
             }
             return;
         }
+        if (held && disabled) release(disabled);
         const fallback = held
             ? text(undefined, defaults().lockHeld, 'krtFetchI18n.lockHeld')
             : genericError;
@@ -925,8 +926,8 @@ async function send(opts, buildInit, url, disabled, form = null) {
 }
 
 /**
- * Enables the control of an answered write before a question opens, with the focus it lost, so that
- * the question gives the focus back to it.
+ * Enables the control of an answered write and gives it back the focus it lost, so that the member
+ * can press it again and a question that opens then returns the focus to it.
  *
  * @param {HTMLButtonElement} control the control that was disabled while the request ran
  */

@@ -78,7 +78,7 @@ function refusal(body) {
  * Builds a fresh script context whose fetch gives the scripted answers in order.
  *
  * @param {Array<Response | Error>} answers the answers; an error rejects like a lost connection
- * @returns {{krtFetch: any, krtPageSections: any, isConflict: Function,
+ * @returns {{krtFetch: any, krtPageSections: any, isConflict: Function, document: any,
  *     ui: {errors: string[], questions: string[], reloads: number}}} the modules and what they showed
  */
 function harness(answers) {
@@ -129,6 +129,7 @@ function harness(answers) {
         krtFetch: context.krtFetch,
         krtPageSections: context.krtPageSections,
         isConflict: context.isConflict,
+        document: context.document,
         ui,
     };
 }
@@ -150,6 +151,19 @@ await test('a held entry shows its message with the section and asks nothing', a
     assert.deepEqual([...h.ui.questions], []);
     assert.equal(h.ui.reloads, 0);
     assert.equal(submitter.disabled, false);
+});
+
+await test('a held entry gives the pressed control back with the focus it lost', async () => {
+    const h = harness([refusal(HELD), refusal(HELD)]);
+    const pressed = { disabled: false, focus: () => (h.document.activeElement = pressed) };
+    h.document.activeElement = h.document.body;
+    await h.krtFetch.write({ url: '/x', submitter: pressed });
+    assert.equal(pressed.disabled, false);
+    assert.equal(h.document.activeElement, pressed);
+    const elsewhere = {};
+    h.document.activeElement = elsewhere;
+    await h.krtFetch.write({ url: '/x', submitter: pressed });
+    assert.equal(h.document.activeElement, elsewhere);
 });
 
 await test('a held entry without a detail says that nothing was saved', async () => {
