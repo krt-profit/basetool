@@ -356,6 +356,25 @@ test('a step without an answer gets its word when the flight tells it', async ()
     assert.match(stored.toasts().join(), /flight\.late/);
 });
 
+for (const [whose, address] of [
+    ['of the member', `?flight=${ID}`],
+    ['of a mission', ADDRESS],
+]) {
+    test(`while the tool is off the map opens without the flight ${whose} and measures`, async () => {
+        const backend = new Backend(manned());
+        Object.assign(backend, { fails: true, code: 'TRADE_ROUTES_DISABLED' });
+        const page = await openFlight(null, { address, backend });
+        assert.match(message(page), /map\.off/);
+        assert.equal(page.element(ROUTE).hidden, true);
+        assert.doesNotMatch(page.visited.at(-1), /flight/i, 'the address drops the flight');
+        await page.click('starmap-list', { mapId: 'stanton' });
+        await page.click('starmap-measure-toggle', {});
+        for (const mapId of ['twin-a', 'lorville']) await page.click('starmap-list', { mapId });
+        assert.equal(page.element('starmap-measure').hidden, false);
+        assert.deepEqual(copy(page.measured.at(-1)), ['twin-a', 'lorville']);
+    });
+}
+
 test('why the next step does not count stands beside the word about the one before', async () => {
     const refusing = (status, code) => (page) => {
         page.backend.serve = async (method, { onError }) => {

@@ -4384,7 +4384,8 @@ jobs themselves
 - [x] Switching off and on again keeps every stored route, report and flight.
   *`SavedRoutesControllerTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
   `MissionRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
-- [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
+- [x] With the switch off a starmap link with a route or flight opens the map and its note, and
+  measuring works. *`route-on-map.test.mjs`, `mission-flight-on-map.test.mjs`.*
 
 **Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module, and
 `TradeRouteSwitchDataTest` for saved routes, shares and reports;

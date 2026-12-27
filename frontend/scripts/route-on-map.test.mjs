@@ -738,6 +738,27 @@ test('a measurement started while the route is read stays, and so does its level
     assert.doesNotMatch(page.voice(), /measure\.ended/);
 });
 
+for (const link of [
+    `savedRoute=${ONE}`,
+    `unitRoute=${ONE}`,
+    `mission=${TWO}&missionRoute=${ONE}`,
+]) {
+    test(`while the tool is off the map opens without ${link} and measures`, async () => {
+        const page = await openRoute({
+            address: `?${link}`,
+            readRoute: () => refused(404, 'TRADE_ROUTES_DISABLED'),
+        });
+        assert.match(page.element('starmap-message').markup, /map\.off/);
+        assert.equal(page.element(ROUTE).hidden, true);
+        assert.doesNotMatch(page.visited.at(-1), new RegExp(ONE), 'the address drops the route');
+        await page.click('starmap-list', { mapId: 'stanton' });
+        await measure(page);
+        for (const mapId of ['twin-a', 'lorville']) await page.click('starmap-list', { mapId });
+        assert.equal(page.element(MEASURE).hidden, false);
+        assert.deepEqual(plain(page.measured.at(-1)), ['twin-a', 'lorville']);
+    });
+}
+
 test('a measurement from before the opening ends, one begun after it stays', async () => {
     const tab = new Map();
     await measure(await openRoute({ tab }));
