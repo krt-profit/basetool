@@ -60,6 +60,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -83,6 +85,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ConnectedAppsConfirmControllerMvcTest {
 
   private static final String HANDOFF = "h4ndoff_Id-0123456789";
+  private static final String CONFIRM = "/api/v1/connected-apps/mass-changes/confirm";
   private static final String SUB = "44444444-4444-4444-4444-4444444440c9";
   private static final UUID POLARIS = UUID.fromString("55555555-5555-5555-5555-5555555550a1");
   private static final UUID KRAKEN = UUID.fromString("55555555-5555-5555-5555-5555555550a2");
@@ -200,7 +203,7 @@ class ConnectedAppsConfirmControllerMvcTest {
         .thenReturn(
             new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
     when(backendApiClient.postWithin(
-            eq("/api/v1/connected-apps/mass-changes/confirm"),
+            eq(CONFIRM),
             eq(expected),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class)))
@@ -217,7 +220,7 @@ class ConnectedAppsConfirmControllerMvcTest {
 
     verify(backendApiClient)
         .postWithin(
-            eq("/api/v1/connected-apps/mass-changes/confirm"),
+            eq(CONFIRM),
             eq(expected),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class));
@@ -243,10 +246,7 @@ class ConnectedAppsConfirmControllerMvcTest {
             new ConnectedAppMassChangeResultDto(
                 "VerseKit", "loaners", true, 3, 0, 0, List.of(kraken, polaris, polaris)));
     when(backendApiClient.postWithin(
-            eq("/api/v1/connected-apps/mass-changes/confirm"),
-            any(),
-            eq(ConnectedAppMassChangeResultDto.class),
-            any(Duration.class)))
+            eq(CONFIRM), any(), eq(ConnectedAppMassChangeResultDto.class), any(Duration.class)))
         .thenReturn(
             new ConnectedAppMassChangeResultDto(
                 "VerseKit", "loaners", false, 2, 0, 1, List.of(polaris, polaris)));
@@ -302,6 +302,55 @@ class ConnectedAppsConfirmControllerMvcTest {
             any(Duration.class));
   }
 
+  /**
+   * A confirmation the backend refused with a {@code 409} wrote nothing, so the session keeps the
+   * change set and the next confirmation applies it, once (REQ-XCH-021).
+   *
+   * @param code the problem code of the refusal
+   * @throws Exception if a request fails
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"PESSIMISTIC_LOCK", "HANGAR_LOANERS_BUSY", "OPTIMISTIC_LOCK"})
+  void aConfirmationRefusedByAnotherWriteCanBeRepeated(String code) throws Exception {
+    Instant stagedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    stubStaged(stagedAt);
+    MockHttpSession session = new MockHttpSession();
+    step("load", session);
+    when(backendApiClient.postWithin(
+            eq(CONFIRM),
+            eq(request(stagedAt)),
+            eq(ConnectedAppMassChangeResultDto.class),
+            any(Duration.class)))
+        .thenThrow(new BackendServiceException("held", null, 409, code, null, List.of(), "held"))
+        .thenReturn(
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0, null));
+
+    step("apply", session)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(code));
+    step("apply", session).andExpect(status().isOk()).andExpect(jsonPath("$.applied").value(1));
+    step("apply", session).andExpect(status().isNotFound());
+  }
+
+  /**
+   * A confirmation without an answer may have been applied, so it is not offered again.
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  void aConfirmationWhoseOutcomeIsOpenIsNotRepeated() throws Exception {
+    stubStaged(Instant.now().truncatedTo(ChronoUnit.MILLIS));
+    MockHttpSession session = new MockHttpSession();
+    step("load", session);
+    when(backendApiClient.postWithin(eq(CONFIRM), any(), any(), any()))
+        .thenThrow(new BackendServiceException("timed out", null, 504));
+
+    step("apply", session).andExpect(status().is5xxServerError());
+    step("apply", session).andExpect(status().isNotFound());
+
+    verify(backendApiClient).postWithin(eq(CONFIRM), any(), any(), any());
+  }
+
   @Test
   void aBrowserSuppliedChangeSetOrStagingTimeIsNeverBelieved() throws Exception {
     Instant stagedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
@@ -324,7 +373,7 @@ class ConnectedAppsConfirmControllerMvcTest {
 
     verify(backendApiClient)
         .postWithin(
-            eq("/api/v1/connected-apps/mass-changes/confirm"),
+            eq(CONFIRM),
             eq(request(stagedAt)),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class));
@@ -359,8 +408,7 @@ class ConnectedAppsConfirmControllerMvcTest {
     step("discard", session).andExpect(status().isNoContent());
     step("apply", session).andExpect(status().isNotFound());
 
-    verify(backendApiClient, never())
-        .postWithin(eq("/api/v1/connected-apps/mass-changes/confirm"), any(), any(), any());
+    verify(backendApiClient, never()).postWithin(eq(CONFIRM), any(), any(), any());
   }
 
   @Test

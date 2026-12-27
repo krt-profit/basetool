@@ -29,6 +29,8 @@ import { flattenModule } from './flatten-module.mjs';
 
 const STUBS = {
     '/js/kernel/krt-fetch.js': 'const krtFetch = { write(opts) { __ui.writes.push(opts); } };',
+    '/js/kernel/toast.js':
+        'function showFrontendErrorToast(message) { __ui.toasts.push(message); }',
 };
 
 const STATES = ['cac-loading', 'cac-preview', 'cac-missing', 'cac-failed', 'cac-outcome'];
@@ -53,7 +55,7 @@ class FakeElement {
 /**
  * Loads the page script for a held change set and confirms it.
  *
- * @returns {object} the elements by id and the recorded confirmation request
+ * @returns {object} the elements by id, the recorded confirmation request, all requests and toasts
  */
 function confirm() {
     const el = Object.fromEntries([...STATES, 'cac-confirm'].map((id) => [id, new FakeElement()]));
@@ -63,7 +65,7 @@ function confirm() {
         keyReused: 'Nothing was changed: another change ran under the same key.',
         done: 'Applied: {0} entries.',
     });
-    const ui = { writes: [] };
+    const ui = { writes: [], toasts: [] };
     const context = vm.createContext({
         __ui: ui,
         URL,
@@ -79,7 +81,7 @@ function confirm() {
     vm.runInContext(flattenModule('exchange/connected-apps-confirm.js', STUBS), context);
     el['cac-confirm'].click();
     const apply = ui.writes.find((write) => write.url === '/connected-apps/confirm/apply');
-    return { el, apply };
+    return { el, apply, writes: ui.writes, toasts: ui.toasts };
 }
 
 let failures = 0;
@@ -127,6 +129,29 @@ test('a withdrawn right and an expired set keep their own texts', () => {
     const missing = confirm();
     assert.equal(missing.apply.onError(404, null), true);
     assert.equal(missing.el['cac-missing'].hidden, false);
+});
+
+test('a batch that met a newer state says so and is previewed again', () => {
+    const { el, apply, writes, toasts } = confirm();
+    const before = writes.length;
+
+    const handled = apply.onError(409, { code: 'OPTIMISTIC_LOCK', detail: 'Changed meanwhile.' });
+
+    assert.equal(handled, true, 'a reload would lose the id that is gone from the address');
+    assert.deepEqual(toasts, ['Changed meanwhile.']);
+    assert.equal(writes.length, before + 1);
+    assert.equal(writes.at(-1).url, '/connected-apps/confirm/load');
+    assert.equal(writes.at(-1).payload.handoffId, 'hid-1');
+    assert.equal(el['cac-loading'].hidden, false);
+});
+
+test('a batch that met a running write keeps its preview and the general message', () => {
+    const { apply, writes } = confirm();
+    const before = writes.length;
+
+    assert.equal(apply.onError(409, { code: 'PESSIMISTIC_LOCK', detail: 'Busy.' }), false);
+    assert.equal(apply.onError(409, { code: 'HANGAR_LOANERS_BUSY', detail: 'Busy.' }), false);
+    assert.equal(writes.length, before);
 });
 
 if (failures > 0) {

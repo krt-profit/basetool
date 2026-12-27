@@ -1837,6 +1837,10 @@ each against its own number (REQ-LXCH-008); a held-back batch is confirmed under
   *`ExchangeChangeRouteTest.aResentHeldMassChangeGetsTheStagedLinkWithoutBeingRelayedOrStagedAgain`,
   `HandoffStagingServiceTest.shouldFindTheLiveMassChangeOfARecordedDigestUntilItIsConsumed`,
   `RedisAclIngestIntegrationTest.theMassChangeDigestRunsUnderTheIngestUser`.*
+- [x] A confirmation the backend refuses with `409` can be repeated and applies once; one whose
+  outcome is open cannot.
+  *`ConnectedAppsConfirmControllerMvcTest.aConfirmationRefusedByAnotherWriteCanBeRepeated`,
+  `….aConfirmationWhoseOutcomeIsOpenIsNotRepeated`, `connected-apps-confirm.test.mjs`.*
 
 The counting rule is `ExchangeMassChangeGuard`: over the journal's live removals of the client,
 member and resource in the last 24 hours plus the batch's, a batch trips above 25, or when that total
@@ -1901,7 +1905,11 @@ client not disconnected by the member at or after `stagedAt`, the installation n
 then previews the batch as a dry run and, on „Bestätigen", applies it without asking the guard
 again, in one transaction recorded in the change log as the installation's own write and audited as
 `EXCHANGE_MASS_CHANGE_CONFIRMED` (`POST /api/v1/connected-apps/mass-changes/preview|confirm`,
-member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone. The preview
+member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone. A `409` of the
+confirmation wrote nothing — another write held a row of the batch or changed one — so the session
+keeps the batch within its staging lifetime and the member can confirm it again: the page keeps its
+preview, and on `OPTIMISTIC_LOCK` loads it anew. After an answer that never came (a timeout, a `5xx`)
+the outcome is open and the batch is gone from the session. The preview
 of a loaner batch lists the loaner types it hides in a chip line „Blendet aus" below its summary,
 one data chip per type with the number of the member's loaners of it, in name order
 (`hiddenLoaners`, REQ-XCH-060).

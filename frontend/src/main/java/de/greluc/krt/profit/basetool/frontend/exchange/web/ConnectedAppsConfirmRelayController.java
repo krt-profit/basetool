@@ -23,6 +23,8 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.exchange.client.ExchangeBackendClient;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeRequestDto;
+import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeResultDto;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.IngestHandoffService;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
@@ -37,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -100,7 +103,8 @@ public class ConnectedAppsConfirmRelayController {
   }
 
   /**
-   * Applies the change set kept for the handoff, once, while its staging lifetime lasts.
+   * Applies the change set kept for the handoff, once, while its staging lifetime lasts. A {@code
+   * 409} of the backend wrote nothing, so the change set stays kept and can be confirmed again.
    *
    * @param ref the handoff id
    * @param session the member's session
@@ -117,7 +121,30 @@ public class ConnectedAppsConfirmRelayController {
     return relay(
         log,
         "confirm held-back change set (ajax)",
-        () -> ResponseEntity.ok(exchangeClient.confirmMassChange(request)));
+        () -> ResponseEntity.ok(confirm(session, ref.handoffId(), request)));
+  }
+
+  /**
+   * Confirms a taken change set and keeps it again when the backend refuses it with a conflict.
+   *
+   * @param session the member's session
+   * @param handoffId the handoff id
+   * @param request the change set
+   * @return what was applied
+   * @throws BackendServiceException when the backend refuses the change set or does not answer
+   */
+  private @NotNull ConnectedAppMassChangeResultDto confirm(
+      @NotNull HttpSession session,
+      @NotNull String handoffId,
+      @NotNull ConnectedAppMassChangeRequestDto request) {
+    try {
+      return exchangeClient.confirmMassChange(request);
+    } catch (BackendServiceException refused) {
+      if (refused.getStatusCode() == HttpStatus.CONFLICT.value()) {
+        keep(session, handoffId, request);
+      }
+      throw refused;
+    }
   }
 
   /**

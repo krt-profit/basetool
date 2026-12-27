@@ -20,6 +20,7 @@
 import { hiddenLoanerTypes } from '/js/exchange/connected-apps-hidden-loaners.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
 function initConnectedAppsConfirm() {
     const BASE = '/connected-apps/confirm';
@@ -191,6 +192,21 @@ function initConnectedAppsConfirm() {
         });
     }
 
+    /**
+     * Handles a refused confirmation; truthy when it was handled. A batch that met a newer state is
+     * previewed again, because the page's address no longer names it after a reload.
+     * @param {number} status
+     * @param {any} body
+     */
+    function refusedConfirmation(status, body) {
+        if (status === 409 && body?.code === 'OPTIMISTIC_LOCK') {
+            showFrontendErrorToast(body.detail || i18n.error);
+            load();
+            return true;
+        }
+        return refusal(status, body);
+    }
+
     if (!handoffId) {
         show('cac-missing');
         return;
@@ -213,7 +229,7 @@ function initConnectedAppsConfirm() {
                 toast: false,
                 errorMessage: i18n.error,
                 submitter: confirmBtn,
-                onError: refusal,
+                onError: refusedConfirmation,
                 onSuccess(result) {
                     outcome(format(i18n.done, [result.applied]));
                 },
