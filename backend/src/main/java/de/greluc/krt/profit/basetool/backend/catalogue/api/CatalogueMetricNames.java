@@ -42,6 +42,19 @@ public final class CatalogueMetricNames {
    */
   public static final String PRICE_RANGES = "basetool.uex.price.ranges";
 
+  /**
+   * Counter {@code basetool_trade_price_member_reports_total} — tag {@code outcome} ({@link
+   * #MEMBER_PRICE_COUNTED} or {@link #MEMBER_PRICE_OUT_OF_BOUNDS}): the prices members entered in a
+   * flight other than planned (REQ-TRADE-199).
+   */
+  public static final String MEMBER_PRICE_REPORTS = "basetool.trade.price.member.reports";
+
+  /** {@code outcome} of {@link #MEMBER_PRICE_REPORTS}: the price widens a range. */
+  public static final String MEMBER_PRICE_COUNTED = "counted";
+
+  /** {@code outcome} of {@link #MEMBER_PRICE_REPORTS}: too far from the last known price. */
+  public static final String MEMBER_PRICE_OUT_OF_BOUNDS = "out_of_bounds";
+
   /** Tag of the side of a price: {@code buy} or {@code sell}, as the member sees it. */
   public static final String TAG_SIDE = "side";
 

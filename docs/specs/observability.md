@@ -5484,6 +5484,8 @@ route, flight or job id is a label (REQ-OBS-006).
 - **Stop ratings** (REQ-TRADE-117). `basetool_traderoute_stop_reports_total{scale,outcome}`; no alert.
 - **Flights** (REQ-TRADE-180). `basetool_traderoute_flights_total{kind,outcome}` and
   `basetool_traderoute_flight_conflicts_total{part}`.
+- **Members' prices** (REQ-TRADE-199). `basetool_trade_price_member_reports_total{outcome}`, `counted` or
+  `out_of_bounds`; no alert.
 - **Audit.** The `TRADE_ROUTE` domain counts in `basetool_audit_events_total{domain}` and is excluded
   from `AuditDomainSilenceAnomaly` (REQ-TRADE-170).
 

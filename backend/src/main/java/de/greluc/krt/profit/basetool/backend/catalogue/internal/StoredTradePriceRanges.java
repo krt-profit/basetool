@@ -35,7 +35,10 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Joins UEX's range of the last month with the kept price reports (REQ-TRADE-199). */
+/**
+ * Joins UEX's range of the last month with the kept price reports and members' prices
+ * (REQ-TRADE-199).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

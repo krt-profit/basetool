@@ -57,6 +57,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.assertj.core.groups.Tuple;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -184,6 +186,39 @@ class FlightsTest {
     refuses(TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID, () -> step(flight, 2, 1));
     refuses(TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID, () -> step(flight, 2, 3));
     isStale(() -> step(flight, 0, 1));
+  }
+
+  @Test
+  void leavingAStopHandsOnThePricesOtherThanPlanned() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight cheaper = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE), 60, "90.5");
+    MemberFlight both = world.tick(cheaper, job(cheaper, 0, gas, TradeSide.PURCHASE));
+    double counted = memberReports("counted");
+
+    assertThat(memberPrices()).isEmpty();
+
+    MemberFlight leg = world.on(both, 1);
+
+    assertThat(memberPrices()).containsExactly(tuple(a, ore, "BUY", "90.5", "90.5"));
+    assertThat(memberReports("counted")).isEqualTo(counted + 1);
+
+    MemberFlight arrived = world.on(leg, 1);
+    world.tick(arrived, job(arrived, 1, ore, TradeSide.SALE), 60, "160");
+
+    assertThat(memberPrices()).hasSize(1);
+    assertThat(memberReports("counted")).isEqualTo(counted + 1);
+  }
+
+  @Test
+  void aPriceFarFromTheLastKnownOneIsCountedButNotHandedOn() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight ticked = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE), 100, "60");
+    double leftOut = memberReports("out_of_bounds");
+
+    world.on(ticked, 1);
+
+    assertThat(memberPrices()).isEmpty();
+    assertThat(memberReports("out_of_bounds")).isEqualTo(leftOut + 1);
   }
 
   @Test
@@ -851,5 +886,31 @@ class FlightsTest {
 
   private static void isStale(ThrowingCallable call) {
     assertThatThrownBy(call).isInstanceOf(ObjectOptimisticLockingFailureException.class);
+  }
+
+  /** Lists terminal, commodity, side, lowest and highest price of what members handed on. */
+  private List<Tuple> memberPrices() {
+    return jdbc.query(
+        "SELECT p.terminal_id, p.material_id, d.side, d.lowest, d.highest"
+            + " FROM trade_price_member_day d JOIN material_price p ON p.id = d.material_price_id"
+            + " WHERE p.terminal_id IN (?, ?)",
+        (row, _) ->
+            tuple(
+                row.getObject("terminal_id", UUID.class),
+                row.getObject("material_id", UUID.class),
+                row.getString("side"),
+                row.getBigDecimal("lowest").stripTrailingZeros().toPlainString(),
+                row.getBigDecimal("highest").stripTrailingZeros().toPlainString()),
+        a,
+        c);
+  }
+
+  private double memberReports(@NotNull String outcome) {
+    return context
+        .getBean(MeterRegistry.class)
+        .get("basetool.trade.price.member.reports")
+        .tag("outcome", outcome)
+        .counter()
+        .count();
   }
 }

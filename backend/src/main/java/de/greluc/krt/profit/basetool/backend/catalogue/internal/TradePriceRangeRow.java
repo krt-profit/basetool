@@ -24,7 +24,10 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
-/** A price row with UEX's range of the last month and the range of the kept reports, per side. */
+/**
+ * A price row with UEX's range of the last month and the range of the kept reports and members'
+ * prices, per side.
+ */
 interface TradePriceRangeRow {
 
   /**
@@ -92,7 +95,7 @@ interface TradePriceRangeRow {
   /**
    * Returns the lowest kept price where the member buys.
    *
-   * @return the price, or {@code null} without a report that counts
+   * @return the price, or {@code null} without one that counts
    */
   @Nullable
   BigDecimal getOwnBuyLow();
@@ -100,7 +103,7 @@ interface TradePriceRangeRow {
   /**
    * Returns the highest kept price where the member buys.
    *
-   * @return the price, or {@code null} without a report that counts
+   * @return the price, or {@code null} without one that counts
    */
   @Nullable
   BigDecimal getOwnBuyHigh();
@@ -115,7 +118,7 @@ interface TradePriceRangeRow {
   /**
    * Returns the lowest kept price where the member sells.
    *
-   * @return the price, or {@code null} without a report that counts
+   * @return the price, or {@code null} without one that counts
    */
   @Nullable
   BigDecimal getOwnSellLow();
@@ -123,7 +126,7 @@ interface TradePriceRangeRow {
   /**
    * Returns the highest kept price where the member sells.
    *
-   * @return the price, or {@code null} without a report that counts
+   * @return the price, or {@code null} without one that counts
    */
   @Nullable
   BigDecimal getOwnSellHigh();

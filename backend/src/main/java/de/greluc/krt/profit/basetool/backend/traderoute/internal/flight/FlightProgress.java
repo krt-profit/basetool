@@ -55,9 +55,11 @@ public class FlightProgress {
   private final FlightMetrics metrics;
   private final FlightViews views;
   private final MissionFlightDesk missions;
+  private final FlownPrices prices;
 
   /**
-   * Moves the convoy one step. A step that is taken already answers as done.
+   * Moves the convoy one step. A step that is taken already answers as done. When the convoy leaves
+   * a stop, the prices members met there other than planned go to the shared price ranges.
    *
    * @param writer who moves it
    * @param flightId the flight
@@ -83,6 +85,7 @@ public class FlightProgress {
       metrics.conflict(FlightMetrics.Part.POSITION);
       throw new ObjectOptimisticLockingFailureException(Flight.class, flightId);
     }
+    final ConvoyPosition left = loaded.position();
     ConvoyPosition target = new ConvoyPosition(to);
     boolean on = to == from + 1 && target.openStop() < loaded.terminals().size();
     boolean back = to == from - 1 && loaded.position().isOnLeg();
@@ -95,6 +98,9 @@ public class FlightProgress {
       steps.dropOutrun(loaded);
     }
     flights.write(loaded, writer, new FlightEvent.Stepped(from, to));
+    if (on && !left.isOnLeg()) {
+      prices.leave(loaded, left.stop());
+    }
     return views.of(loaded, null);
   }
 

@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -30,7 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Keeps the price reports of the last 30 days (REQ-TRADE-199). */
+/** Keeps the price reports and members' prices of the last 30 days (REQ-TRADE-199). */
 @Component
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class TradePriceReports {
@@ -54,13 +56,16 @@ public class TradePriceReports {
   }
 
   /**
-   * Deletes the reports that are too old to count.
+   * Deletes the reports that are too old to count, and the days of members' prices that began
+   * before the oldest kept report may.
    *
-   * @return the number of deleted reports
+   * @return the number of deleted reports and days
    */
   @Transactional
   public int deleteExpired() {
-    return reports.deleteReportedBefore(oldestKept());
+    Instant oldest = oldestKept();
+    return reports.deleteReportedBefore(oldest)
+        + reports.deleteMemberDaysUpTo(LocalDate.ofInstant(oldest, ZoneOffset.UTC));
   }
 
   /**

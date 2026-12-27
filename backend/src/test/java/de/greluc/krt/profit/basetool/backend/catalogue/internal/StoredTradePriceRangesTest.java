@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.UUID;
@@ -271,6 +272,64 @@ class StoredTradePriceRangesTest {
   }
 
   @Test
+  @DisplayName("members' prices widen the range of their side")
+  void membersPricesWidenTheRange() {
+    liveSince(daysAgo(20));
+    uexRange(LIVE_VERSION, daysAgo(20), "95", "105");
+    report(daysAgo(1), "100");
+    memberDay("SELL", 2, "92", "110");
+    memberDay("BUY", 2, "40", "45");
+
+    TradePriceRange range = range(null);
+
+    assertThat(range.sell().low()).isEqualByComparingTo("92");
+    assertThat(range.sell().high()).isEqualByComparingTo("110");
+    assertThat(range.buy().low()).isEqualByComparingTo("40");
+    assertThat(range.buy().high()).isEqualByComparingTo("45");
+  }
+
+  @Test
+  @DisplayName("members' prices show a movement, but never that a price is unmoved")
+  void membersPricesCountAsNoReport() {
+    liveSince(daysAgo(20));
+    uexRange(LIVE_VERSION, daysAgo(20), null, null);
+    memberDay("SELL", 3, "92", "92");
+    memberDay("SELL", 2, "92", "92");
+    memberDay("SELL", 1, "92", "92");
+
+    assertThat(range(null).sell()).isEqualTo(Side.UNKNOWN);
+
+    report(daysAgo(1), "100");
+
+    assertThat(range(null).sell().state()).isEqualTo(State.MOVED);
+    assertThat(range(null).sell().low()).isEqualByComparingTo("92");
+    assertThat(range(null).sell().high()).isEqualByComparingTo("100");
+  }
+
+  @Test
+  @DisplayName("a day of members' prices counts when all of it lies after the patch")
+  void theDayOfThePatchDoesNotCount() {
+    liveSince(daysAgo(20));
+    uexRange(LIVE_VERSION, daysAgo(20), "95", "105");
+    memberDay("SELL", 3, "80", "120");
+    memberDay("SELL", 2, "92", "110");
+
+    assertThat(range(daysAgo(3)).sell().low()).isEqualByComparingTo("92");
+    assertThat(range(daysAgo(4)).sell().low()).isEqualByComparingTo("80");
+    assertThat(range(daysAgo(1)).sell().low()).isEqualByComparingTo("95");
+  }
+
+  @Test
+  @DisplayName("members' prices from before the row's game version do not count")
+  void membersPricesOfAnEarlierVersionDoNotCount() {
+    liveSince(daysAgo(5));
+    uexRange(LIVE_VERSION, daysAgo(4), "95", "105");
+    memberDay("SELL", 5, "80", "120");
+
+    assertThat(range(null).sell().low()).isEqualByComparingTo("95");
+  }
+
+  @Test
   @DisplayName("other terminals and rows without a price are left out")
   void onlyPricedRowsOfTheTerminalsAreAnswered() {
     assertThat(ranges.at(Set.of(UUID.randomUUID()), null)).isEmpty();
@@ -322,6 +381,16 @@ class StoredTradePriceRangesTest {
         low == null ? null : new BigDecimal(low),
         high == null ? null : new BigDecimal(high),
         price);
+  }
+
+  private void memberDay(
+      @NotNull String side, int daysAgo, @NotNull String lowest, @NotNull String highest) {
+    rows.widenMemberDay(
+        price,
+        side,
+        LocalDate.ofInstant(daysAgo(daysAgo), ZoneOffset.UTC),
+        new BigDecimal(lowest),
+        new BigDecimal(highest));
   }
 
   private void report(@NotNull Instant reportedAt, @NotNull String sell) {

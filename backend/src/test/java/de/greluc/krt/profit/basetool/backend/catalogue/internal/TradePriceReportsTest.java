@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -115,6 +116,19 @@ class TradePriceReportsTest {
   }
 
   @Test
+  void aDayOfMembersPricesIsDeletedThirtyDaysAfterItBegan() {
+    LocalDate day = LocalDate.ofInstant(NOW, ZoneOffset.UTC);
+    rows.widenMemberDay(price, "SELL", day, BigDecimal.ONE, BigDecimal.TEN);
+    Instant began = day.atStartOfDay(ZoneOffset.UTC).toInstant();
+
+    reportsAt(began.plus(Duration.ofDays(30)).minusSeconds(1)).deleteExpired();
+    assertThat(memberDays()).isEqualTo(1);
+
+    reportsAt(began.plus(Duration.ofDays(30))).deleteExpired();
+    assertThat(memberDays()).isZero();
+  }
+
+  @Test
   void theReportsGoWithTheirPriceRow() {
     lastReport(NOW.minusSeconds(60), "90");
     reports.keepLastReportsOf(List.of(price));
@@ -137,11 +151,17 @@ class TradePriceReportsTest {
   }
 
   private int kept() {
+    return rowsOf("trade_price_report");
+  }
+
+  private int memberDays() {
+    return rowsOf("trade_price_member_day");
+  }
+
+  private int rowsOf(@NotNull String table) {
     Integer count =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM trade_price_report WHERE material_price_id = ?",
-            Integer.class,
-            price);
+            "SELECT COUNT(*) FROM " + table + " WHERE material_price_id = ?", Integer.class, price);
     return count == null ? 0 : count;
   }
 }

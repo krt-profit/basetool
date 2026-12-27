@@ -90,6 +90,7 @@ class TradeRouteMonitoringTest {
           exposed(TradeRouteMetricNames.SNAPSHOT_AGE, "_seconds"),
           exposed(TradeRouteMetricNames.PRICE_ROWS, ""),
           "basetool_uex_price_ranges",
+          "basetool_trade_price_member_reports_total",
           exposed(TradeRouteMetricNames.STOP_REPORTS, "_total"));
 
   @Test

@@ -141,11 +141,22 @@ hint for the member (REQ-TRADE-199); no price, search or profit is computed from
 `UexPriceRangeSchedulerTest`, `AttemptJobTest`, `UexClientTest` · **Code:** `UexPriceRangeScheduler`,
 `AttemptJob`, `UexPriceRangeSyncService`, `PriceRangeProperties`, `MaterialPrice`, V800
 
-#### REQ-TRADE-199 — A price range spans UEX's month and the reports kept here, never a patch
+#### REQ-TRADE-199 — A price range spans UEX's month and the prices kept here, never a patch
 
 `trade_price_report` keeps every report of a commodity price the hourly price run saw: the price row, its
 report time and both prices, for 30 days. A report without a price is not kept. The reports go with their
 price row, and each range run first deletes those older than 30 days, whether UEX answers or not.
+
+`trade_price_member_day` keeps the prices members met on their flights: per price row, side and UTC day only
+the lowest and the highest one. It names no member, no flight, no time and no number of prices.
+
+- When the convoy leaves a stop (REQ-TRADE-138), the price of every ticked job there that is not the planned
+  one joins the span of the day, in the transaction of the step. A price as planned tells nothing new, and one
+  that is never left behind, at the last stop or in an abandoned flight, is not taken.
+- It counts when it lies at most 25 % below or above the last known price of the row; any other, and one
+  without a last known price, is left out and only counted in
+  `basetool_trade_price_member_reports_total{outcome}` (`counted`, `out_of_bounds`), once the step is committed.
+- The spans go with their price row and 30 days after their day began, with the kept reports.
 
 `TradePriceRanges` answers for some terminals, per commodity and side, between which prices the side moved:
 
@@ -162,7 +173,9 @@ price row, and each range run first deletes those older than 30 days, whether UE
   has asked, about one hour later, and longer while UEX does not answer. In that time a row keeps UEX's old
   range, a new report joins with the kept ones from before the patch to one range, and no row says that it is
   from before the patch. An admin who records the patch change ends this for the kept reports at once.
-- The range goes from the lowest to the highest price of both sources.
+- A day of members' prices counts when all of it lies after the same time, so the day of a patch does not.
+- The range goes from the lowest to the highest price of all three sources. Members' prices widen it and are
+  no report, so they never make a price `UNMOVED`.
 
 | State | When | Range |
 | --- | --- | --- |
@@ -187,6 +200,9 @@ price row, and each range run first deletes those older than 30 days, whether UE
 
 - [x] The same report is kept once, a later one beside it, and none older than 30 days.
 - [x] UEX's range and the kept reports join to one range.
+- [x] A price met on a flight, at most 25 % off the last known one, widens the range once the convoy leaves the
+  stop; those of a patch day do not count.
+- [x] A day of members' prices keeps one lowest and one highest price per side and goes after 30 days.
 - [x] Reports from before the recorded patch, from before the live version and older than 30 days do not count.
 - [x] A version that was named too early and again later counts from the later time.
 - [x] A price is called unmoved from the third kept report on.
@@ -199,7 +215,8 @@ price row, and each range run first deletes those older than 30 days, whether UE
 
 **Enforced by:** `StoredTradePriceRangesTest`, `LiveGameVersionTest`, `TradePriceReportsTest`,
 `UexCommodityPriceRunIntegrationTest`, `UexPriceRangeSyncServiceTest`, `AnswerPriceRangesTest`,
-`PriceRangeAdviceTest`, `FlightsControllerTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
+`PriceRangeAdviceTest`, `FlightsControllerTest`, `StoredMemberTradePricesTest`, `FlightsTest` · **Code:**
+`TradePriceRanges`, `StoredTradePriceRanges`, `MemberTradePrices`, `StoredMemberTradePrices`, `FlownPrices`,
 `TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, `LiveGameVersionCheck`, `AnswerPriceRanges`, `PriceRangeAdvice`,
 V801
 
@@ -4963,7 +4980,7 @@ ceiling of REQ-AUDIT-006.
 **Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`,
 `AdminAuditLogModalRenderMvcTest` (the detail in the viewer's catalogue tab)
 
-#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
+#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports, personal flights and met prices are not audited
 
 Each is a documented exception of REQ-AUDIT-001:
 
@@ -4979,6 +4996,8 @@ Each is a documented exception of REQ-AUDIT-001:
   included (REQ-TRADE-118). A report's stored origin finds a misbehaving client's reports.
 - **Personal flights and the flight history** (ticks, marks, edits, ends, deletions): a member's own
   working state, where a trail would record personal habits; the metrics count them.
+- **The shared span of prices met on flights** (REQ-TRADE-199): it names nobody, and an audit row would name
+  the member. A tick of a mission flight is audited with its price as before (REQ-TRADE-173).
 
 **Acceptance**
 
