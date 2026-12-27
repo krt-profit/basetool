@@ -85,7 +85,7 @@ public class UexCommodityPriceSyncService {
   private final ApplicationEventPublisher events;
 
   /**
-   * Fetches the price matrix and stores it, announces stored prices and drops the cached materials.
+   * Fetches the price matrix and stores it, drops the cached materials and announces stored prices.
    * Deliberately holds no transaction: the fetch runs with none open, and each chunk of rows
    * commits on its own.
    *
@@ -93,15 +93,16 @@ public class UexCommodityPriceSyncService {
    */
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public int syncCommodityPrices() {
+    int stored;
     try {
-      int stored = storeListedPrices();
-      if (stored > 0) {
-        events.publishEvent(new TradeCatalogueChangedEvent());
-      }
-      return stored;
+      stored = storeListedPrices();
     } finally {
       caches.evictUexPricedMasterData();
     }
+    if (stored > 0) {
+      events.publishEvent(new TradeCatalogueChangedEvent());
+    }
+    return stored;
   }
 
   private int storeListedPrices() {

@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
@@ -38,6 +40,7 @@ public class CatalogueChange {
   private final CacheManager cacheManager;
   private final CatalogueLiveSync catalogueLiveSync;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final ApplicationEventPublisher events;
 
   /**
    * Evicts a cache and announces the catalogue room. Inside a transaction the cache is emptied
@@ -66,6 +69,15 @@ public class CatalogueChange {
   public void starmapLinksChanged() {
     evict(CacheConfig.LOCATIONS_CACHE);
     adminLiveSync.starmapLinksChanged();
+  }
+
+  /**
+   * Evicts the terminals and tells the trade routes about a changed one, in the order of {@link
+   * #evictAndAnnounce(String)}.
+   */
+  public void terminalsChanged() {
+    evict(CacheConfig.TERMINALS_CACHE);
+    events.publishEvent(new TradeCatalogueChangedEvent());
   }
 
   private void evict(@NotNull String cacheName) {

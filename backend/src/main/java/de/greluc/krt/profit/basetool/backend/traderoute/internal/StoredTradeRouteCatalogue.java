@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogue;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
@@ -53,10 +54,11 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Keeps the catalogue until the data version moves, a change of the catalogue is announced or the
@@ -94,13 +96,14 @@ class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
     return built;
   }
 
-  /** Lets the next caller read the catalogue again after a committed change to it. */
-  @TransactionalEventListener(
-      classes = {TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class},
-      phase = TransactionPhase.AFTER_COMMIT,
-      fallbackExecution = true)
-  public void onCatalogueChanged() {
-    changes.incrementAndGet();
+  /**
+   * Lets the next caller read the catalogue again from the commit of a change to it on, ahead of
+   * whatever else acts on the commit (REQ-DATA-011).
+   */
+  @EventListener({TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class})
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  public void onCatalogueChanging() {
+    FirstAtCommit.run(changes::incrementAndGet);
   }
 
   private boolean isCurrent(@NotNull Kept candidate, @NotNull RouteData data) {

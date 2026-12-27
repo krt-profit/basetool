@@ -40,6 +40,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ManufacturerMapperImp
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapperImpl;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncFanout;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -64,6 +66,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Whoever reads a catalogue because its change was announced gets the changed catalogue, through
@@ -84,6 +87,7 @@ class CatalogueAnnouncementOrderTest {
   private final ShipTypeConceptOverrideService overrides =
       context.getBean(ShipTypeConceptOverrideService.class);
   private final LocationService locations = context.getBean(LocationService.class);
+  private final TerminalService terminals = context.getBean(TerminalService.class);
   private final StarmapLinkChanger links = context.getBean(StarmapLinkChanger.class);
   private final Reader reader = context.getBean(Reader.class);
 
@@ -135,6 +139,15 @@ class CatalogueAnnouncementOrderTest {
     assertThat(reader.answer).succeedsWithin(LIMIT).isEqualTo("Lorville");
   }
 
+  @Test
+  void aTerminalsVisibility() {
+    reader.readsOnAnnouncement(() -> terminals.getTerminal(ID).hidden());
+
+    terminals.updateTerminalVisibility(ID, true);
+
+    assertThat(reader.answer).succeedsWithin(LIMIT).isEqualTo(true);
+  }
+
   /** Reads a catalogue on another thread as soon as an announcement arrives. */
   static class Reader implements LiveSyncFanout {
 
@@ -153,6 +166,16 @@ class CatalogueAnnouncementOrderTest {
 
     @Override
     public void publish(@NotNull LiveSyncTopic topic, @NotNull List<String> sections) {
+      answer();
+    }
+
+    /** Hears that the data of the trade routes changed. */
+    @TransactionalEventListener(TradeCatalogueChangedEvent.class)
+    public void onTradeCatalogueChanged() {
+      answer();
+    }
+
+    private void answer() {
       answer.complete(
           CompletableFuture.supplyAsync(read)
               .orTimeout(LIMIT.toSeconds(), TimeUnit.SECONDS)
@@ -173,6 +196,8 @@ class CatalogueAnnouncementOrderTest {
     LiveSyncPublisher.class,
     LocationService.class,
     LocationMapperImpl.class,
+    TerminalService.class,
+    TerminalMapperImpl.class,
     StarmapLinkChanger.class,
     ShipTypeMapperImpl.class,
     ManufacturerMapperImpl.class
@@ -234,6 +259,16 @@ class CatalogueAnnouncementOrderTest {
       LocationRepository repository = mock();
       when(repository.findById(ID)).thenReturn(Optional.of(location));
       when(repository.saveAndFlush(location)).then(returnsFirstArg());
+      return repository;
+    }
+
+    @Bean
+    TerminalRepository terminalRepository() {
+      Terminal terminal = new Terminal();
+      terminal.setId(ID);
+      TerminalRepository repository = mock();
+      when(repository.findById(ID)).thenReturn(Optional.of(terminal));
+      when(repository.save(terminal)).then(returnsFirstArg());
       return repository;
     }
 

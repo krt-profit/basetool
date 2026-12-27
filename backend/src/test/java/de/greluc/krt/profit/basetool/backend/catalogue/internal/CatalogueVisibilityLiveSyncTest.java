@@ -79,6 +79,7 @@ class CatalogueVisibilityLiveSyncTest {
         new CatalogueChange(
             new ConcurrentMapCacheManager(),
             new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry())),
+            mock(),
             mock());
     shipTypeService =
         new ShipTypeService(shipTypeRepository, shipTypeMapper, auditRecorder, catalogueChange);

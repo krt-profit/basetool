@@ -594,7 +594,7 @@ class UexCommodityPriceSyncServiceTest {
   }
 
   @Test
-  void aRun_countsTheStoredRowsAndClearsTheMaterialCachesAfterThem() {
+  void aRun_countsTheStoredRowsAndClearsTheMaterialCachesBeforeItAnnouncesThem() {
     when(uexClient.getCommoditiesPricesAll())
         .thenReturn(fetched(List.of(price(1, 10, "5"), price(1, 11, "6"))));
     when(materialRepository.findUexCommodityRefs()).thenReturn(List.of(ref(1, UUID.randomUUID())));
@@ -607,8 +607,8 @@ class UexCommodityPriceSyncServiceTest {
 
     var order = inOrder(materialPriceRepository, events, caches);
     order.verify(materialPriceRepository, times(2)).save(any());
-    order.verify(events).publishEvent(new TradeCatalogueChangedEvent());
     order.verify(caches).evictUexPricedMasterData();
+    order.verify(events).publishEvent(new TradeCatalogueChangedEvent());
   }
 
   @Test
@@ -627,6 +627,7 @@ class UexCommodityPriceSyncServiceTest {
 
     assertThrows(IllegalStateException.class, () -> priceSync.syncCommodityPrices());
 
+    verify(caches).evictUexPricedMasterData();
     verifyNoInteractions(materialPriceRepository, materialRepository, terminalRepository, events);
   }
 
