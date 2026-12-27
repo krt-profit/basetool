@@ -115,6 +115,17 @@ final class RoutePlannerSteps {
   }
 
   /**
+   * Names the live-sync room of the mission whose tab with the routes a page shows.
+   *
+   * @param page the page with the tab
+   * @return the room
+   */
+  @NotNull
+  static String missionRoom(@NotNull Page page) {
+    return "mission:" + page.locator("#mission-routes-tab").getAttribute("data-mission-id");
+  }
+
+  /**
    * Searches the seeded system for the most profit with the seeded ship.
    *
    * @param page the planner

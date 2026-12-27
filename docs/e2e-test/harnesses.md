@@ -25,3 +25,12 @@ Die Reihenfolge ist tragend: `playwrightInstall` installiert nur die Engine der 
 | **Testklasse** | [`FrontendAssetProfileE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FrontendAssetProfileE2eTest.java) |
 
 Der Browsertest trägt nur `@Tag("asset-profile")` und läuft deshalb weder in `e2eTest` noch in `smokeTest`, sondern allein über `./gradlew :frontend:assetProfileTest` mit `-PresourceProfileOutput=<Verzeichnis>` und `-PassetProfileBaselineCss=<Datei>`. Er fährt den ephemeren Stack hoch, misst in frischen Chromium-Kontexten auf einer Rechtsseite die kalt ausgelieferten Bytes der optionalen Frontend-Module und die Skriptkosten gegen eine Vergleichs-CSS und schreibt das Ergebnis in das angegebene Verzeichnis; eine andere Engine als Chromium lehnt er ab.
+
+## Proxy für WebKit
+
+| | |
+| --- | --- |
+| **Indexgruppe** | Werkzeuge der Suite (kein Use Case) |
+| **Testklasse** | [`LoopbackHostProxyE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/LoopbackHostProxyE2eTest.java) |
+
+WebKit erreicht `host.docker.internal` über `LoopbackHostProxy`. Der Test prüft ohne Stack und ohne Browser, dass eine große Antwort ganz ankommt, auch wenn ihr Leser erst spät liest. Der Proxy nutzt gewöhnliche Threads: Unter Windows weckt Java einen virtuellen Thread nicht, der auf das Schreiben in einen Socket wartet, solange ein anderer virtueller Thread aus demselben Socket lesen will ([Bericht auf loom-dev](https://mail.openjdk.org/pipermail/loom-dev/2026-February/008294.html)). Auf Linux tritt das nicht auf.

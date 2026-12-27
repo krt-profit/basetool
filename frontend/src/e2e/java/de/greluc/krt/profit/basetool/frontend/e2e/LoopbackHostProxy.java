@@ -27,6 +27,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ThreadFactory;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -47,6 +48,12 @@ final class LoopbackHostProxy {
   private static final int IPV6_LENGTH = 16;
   private static final byte[] NO_SIGN_IN = {VERSION, 0};
 
+  /**
+   * Platform threads: on Windows a virtual thread that waits to write to a socket is never woken
+   * while another virtual thread waits to read from it, as the two directions of a connection do.
+   */
+  private static final ThreadFactory THREADS = Thread.ofPlatform().daemon().factory();
+
   private final ServerSocket server;
   private final String mapped;
 
@@ -66,7 +73,7 @@ final class LoopbackHostProxy {
   static String start(@NotNull String mapped) {
     try {
       ServerSocket server = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
-      Thread.ofVirtual().start(new LoopbackHostProxy(server, mapped)::accept);
+      THREADS.newThread(new LoopbackHostProxy(server, mapped)::accept).start();
       return "socks5://127.0.0.1:" + server.getLocalPort();
     } catch (IOException e) {
       throw new UncheckedIOException("The proxy for WebKit found no free port", e);
@@ -77,7 +84,7 @@ final class LoopbackHostProxy {
     try {
       while (true) {
         Socket client = server.accept();
-        Thread.ofVirtual().start(() -> serve(client));
+        THREADS.newThread(() -> serve(client)).start();
       }
     } catch (IOException _) {
       return;
@@ -100,7 +107,8 @@ final class LoopbackHostProxy {
       }
       try (Socket target = new Socket(address, port)) {
         client.getOutputStream().write(new byte[] {VERSION, 0, 0, IPV4, 0, 0, 0, 0, 0, 0});
-        Thread answers = Thread.ofVirtual().start(() -> pass(target, client));
+        Thread answers = THREADS.newThread(() -> pass(target, client));
+        answers.start();
         pass(client, target);
         answers.join();
       }
