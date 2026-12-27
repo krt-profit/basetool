@@ -1774,16 +1774,19 @@ Every state a page shows has a mark, `<instance>.<ticks>` of the frontend's mono
 `meta[name="krt-live-sync-mark"]`, a background answer in the header `X-Live-Sync-Mark`, and
 `krtFetch.swap` writes it as `data-live-sync-mark` onto the container it fills. A receiver names the
 oldest mark of its sections, any other listener the page's. The first `subscribe` of a room carries
-the oldest one of its listeners as `since`; one after a lost connection carries none, because every
-section is read again then anyway. A room joined long after the page was opened therefore names the
+`first: true` and the oldest one of its listeners as `since`; one after a lost connection carries
+neither, because every section is read again then anyway. A room joined long after the page was opened therefore names the
 state of the part just drawn in, also for the widgets of the dashboard and the loadouts of a mission,
 which draw by themselves.
 
 The relay notes for each room when it last told of a change, for at most 10,000 rooms and 15 minutes
 back (`LiveSyncChangeMemory`). `subscribed` answers `missed`: `true` when the room was told of a
 change at the mark or after it, and whenever the relay cannot tell, which is the case for no or an
-unreadable mark, a mark of another instance, one older than the memory reaches and a room dropped for
-lack of space. The page then resyncs as after a reconnect. A change that meets the join is either in
+unreadable mark, a mark of another instance, one older than the memory reaches, one from before the
+relay last subscribed to the other replicas' changes and a room dropped for lack of space. The page
+then resyncs as after a reconnect, also when the answer lacks `missed`. A change that the room's limit
+drops is noted as well. A receiver sent to the room it holds stays in it, so a page whose reads fail
+reads once per announced change. A change that meets the join is either in
 the answer or relayed, never both. The comparison comes after the access check, and `denied` carries
 neither `missed` nor a mark. A second `subscribe` for a room whose check still runs gets the one
 answer of that check, for the older of the two marks. `subscribed` and `changed` carry the relay's
@@ -1879,6 +1882,9 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [x] A page that missed nothing reads nothing again after its first join; a refused page learns
   nothing about the room; a page of another instance, without a mark or older than 15 minutes reads
   once more (`LiveSyncWebSocketHandlerTest`, `LiveSyncChangeMemoryTest`).
+- [x] A page whose reads keep failing reads once per announced change (`krt-live-sync.test.mjs`,
+  `mission-templates.test.mjs`).
+- [x] A signed-in page carries a readable mark, a signed-out one none (`LiveSyncSectionKeysTest`).
 - [x] A part drawn in later is compared by its own mark (`krt-live-sync.test.mjs`,
   `krt-fetch-swap-press.test.mjs`).
 - [x] Two listeners of one room on a page both hear its changes, resyncs and denials; one that leaves

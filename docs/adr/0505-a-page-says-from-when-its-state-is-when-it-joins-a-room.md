@@ -28,17 +28,21 @@ reconnect resync, and neither saw that a first join has none.
    lack of space, the memory looks back only to the youngest change it dropped.
 4. **A part says from when it is by itself.** A container filled later, and a room joined with it hours
    after the page was opened, name the mark of the answer it shows.
-5. **A page's first `subscribe` names the oldest mark among the listeners of the room, and
-   `subscribed` answers `missed`.** If so the page does what it does after a reconnect: it reads
-   its sections again, collected and spread, and never over unsaved input.
+5. **A page's first `subscribe` of a room says that it is the first (`first`) and names the oldest
+   mark among the listeners of the room, and `subscribed` answers `missed`.** If so the page does what
+   it does after a reconnect: it reads its sections again, collected and spread, and never over unsaved
+   input.
 6. **On doubt the answer is `missed`:** no mark, one of another instance, one older than the memory
-   reaches, one from the future, or a room that was dropped for lack of space. A read too many is
-   harmless, a change too few is not.
+   reaches, one from the future, one from before the relay last subscribed to the changes of the other
+   replicas, or a room that was dropped for lack of space. A page also takes an answer without `missed`
+   for one. A read too many is harmless, a change too few is not.
 7. **Joining and announcing exclude each other per room.** A change is either in the answer or
    relayed, never both and never neither.
 8. **The comparison comes after the access check.** `denied` says nothing about the room.
 9. **`subscribed` and `changed` carry the relay's mark,** so a listener that joins a room its page
    holds already is compared on the page, without another frame.
+10. **A read never leads to another join of the same room.** A receiver that is sent to the room it
+    holds stays in it. So a page whose reads fail reads once per announced change, not in a circle.
 
 ## Consequences
 
@@ -51,6 +55,13 @@ reconnect resync, and neither saw that a first join has none.
   change within the past 15 minutes. An open page shows them the same.
 - A client that announces changes in invented rooms can push others out of the memory. The limits per
   socket and room bound it, and the effect is one read more per page open.
+- A change that a room's limit drops is noted, though nobody is told of it. One that its socket's
+  limit drops is not: the room may be invented, and one socket could push all others out of the memory.
+- A replica that lost its connection to the others' changes forgets its memory once it is subscribed
+  again. A page that joins while the connection is down can still be told that it missed nothing.
+- A page's own change does not come back to it, so the page has no mark of it. A part from before that
+  change that joins a room its page holds already is therefore not told to read again. The page draws
+  its parts anew after its own changes itself.
 - Every reconnect still reads everything again. The marks would allow to save that; it is not done.
 - Delivery stays best effort: a frame lost between two replicas is lost for the pages that were
   joined.

@@ -2975,8 +2975,9 @@ subscribe-outcomes panel plots the series beside the subscribe verdicts, and no 
 it. `basetool_livesync_first_join_total{topic_class,outcome}` counts what the relay answered a page
 that joins a room for the first time (REQ-FE-015, ADR-0505): `current` (no change since the page was
 read), `changed` (it missed one and reads again) or `unknown` (the relay cannot tell and the page
-reads again). `unknown` rises after a restart; a steady high share means that pages are rendered by
-another replica than the one they join, or that the mark no longer reaches the page. The `07`
+reads again, also for a page that names no mark). `unknown` rises after a restart; a steady high
+share means that pages are rendered by another replica than the one they join, or that the mark no
+longer reaches the page. The `07`
 first-join panel plots it, and no alert is wired on it: the page repairs itself either way. Together with the backend
 `basetool_sse_redis_*` counters above, a sustained `publish`-error stream on either fan-out drives the
 `LiveSyncRedisFanoutBroken` alert (both fire only where the Redis fan-out is enabled, i.e. prod). All labels are fixed literals, pure counts. The `frontend-sse-pool` and
