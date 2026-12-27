@@ -75,7 +75,9 @@ class FlightRouteWrites implements FlightRoutes {
     ConcealedDrives drives = flight.loadoutDrives();
     return drives.equals(ConcealedDrives.NONE)
         ? drives
-        : missions.seatOf(flight.flownRouteId(), flight.getFleet(), drives).concealed();
+        : missions
+            .seatOf(flight.flownRouteId(), flight.getFleet(), flight.getShips(), drives)
+            .concealed();
   }
 
   @Override

@@ -2581,7 +2581,8 @@ Recorded in
 - [x] Nobody is in the circle of a mission they may not see, and an admin whose narrowed view does not
   let them manage it sees only their own ships' loadouts. *`LoadoutCircleTest`.*
 - [x] A stored plan names no drive behind a chosen one, neither opened nor copied, with a fleet or
-  without.
+  without, also after a flight took over the ships of today and was written back.
+  *`ChosenDriveKeepingTest`.*
 - [x] A plan computed for one ship and stored after the unit got another tells the new ship's owner
   nothing of the first one's drive.
 - [x] Where the concealed drive is the only estimate, the route, a job and the flight are marked
@@ -2593,8 +2594,9 @@ Recorded in
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `RouteContentTest`, `FleetPlanTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`,
-`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `ConcealedDrivesTest`, `RouteEchoTest`,
-`RouteReopeningTest`, `TradeRouteTest`, `LoadoutSightTest`, `LoadoutCircleTest`,
+`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `LoadoutDriveReadersTest`,
+`ChosenDriveKeepingTest`, `ConcealedDrivesTest`, `RouteEchoTest`, `RouteReopeningTest`,
+`TradeRouteTest`, `LoadoutSightTest`, `LoadoutCircleTest`,
 `MissionRouteBoardServiceTest`, `MissionRoutesControllerTest`, `OperationRoutesServiceTest`,
 `:frontend:testMissionRoutesPageJs` · **Code:** `LoadoutCircle`, `LoadoutSight`, `ConcealedDrives`,
 `TradeRoute.toldWith`
@@ -2607,18 +2609,21 @@ a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the t
 a recomputed duration; the capacity stays. The copy carries no stop times of the mission; its
 reader's own apply. A copy out of a mission that is over starts from the ships of the stored plan, not
 from today's (REQ-TRADE-197). Once stored, it says why a drive is estimated as REQ-TRADE-104 tells it
-outside the circle, whoever stores it, since it leaves the mission.
+outside the circle, whoever stores it, since it leaves the mission. A member's own flight on a mission
+route (REQ-TRADE-137) is such a stored copy.
 
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
 - [x] A stored copy names no reason of another member's loadout, and no drive behind a chosen one;
   neither does the member's data export (REQ-SEC-058).
+- [x] A member's own flight on a mission route names no drive behind a chosen one, neither running nor
+  ended, planned again, saved, exported or read by a client. *`OwnFlightOfMissionRouteTest`.*
 - [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration, with
   a fleet and without one. *`MissionRouteJobsTest`, `MissionRouteWithoutFleetTest`.*
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteContentTest`,
-`SavedRouteServiceTest`
+`SavedRouteServiceTest`, `OwnFlightOfMissionRouteTest`
 
 #### REQ-TRADE-197 — The routes of a mission that is over are frozen
 
@@ -2633,8 +2638,8 @@ Decided by the owner on 2026-12-26.
 - Opening on today's data, planning another fleet or other stop times, a fleet search, adopting a plan,
   a write-back, adding a route and starting its flight answer `409` `TRADE_ROUTE_MISSION_FINISHED` and
   change nothing. This holds as well for a computation that started before the mission was over:
-  adopting a plan, adding a route and starting a flight hold the mission's row, so the end of the
-  mission and the change never cross.
+  adopting a plan and adding a route hold the mission's row, and starting a flight holds the route's,
+  which the end of the mission locks as well, so the end and the change never cross.
 - What a reader sees of a loadout follows REQ-TRADE-104 for the frozen plan and for its copy as well:
   once the mission is over, the drive out of a loadout is for its owner and admins only.
 - Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open

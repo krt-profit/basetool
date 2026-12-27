@@ -485,7 +485,9 @@ export class MissionRoutePanel {
         } else {
             if (!this.box.contains(this.tabs)) place.before(this.tabs);
             revealTab(
-                /** @type {HTMLElement} */ (this.tabs.querySelector(`[data-mission-tab="${shown}"]`)),
+                /** @type {HTMLElement} */ (
+                    this.tabs.querySelector(`[data-mission-tab="${shown}"]`)
+                ),
             );
         }
         const part = shown === 'plan' ? this.plan : this.today;

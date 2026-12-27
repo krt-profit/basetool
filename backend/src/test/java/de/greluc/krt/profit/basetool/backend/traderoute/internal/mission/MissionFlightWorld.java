@@ -127,16 +127,35 @@ public final class MissionFlightWorld {
     unit.setName("Alpha");
     unit.setShipType(entities.find(ShipType.class, hauler));
     entities.persist(unit);
+    joinCrew(unit, pilotId);
+    entities.flush();
+    return unit;
+  }
+
+  private void joinCrew(@NotNull MissionUnit unit, @NotNull UUID memberId) {
+    EntityManager entities = context.getBean(EntityManager.class);
     MissionParticipant participant = new MissionParticipant();
-    participant.setMission(mission);
-    participant.setUser(entities.find(User.class, pilotId));
+    participant.setMission(unit.getMission());
+    participant.setUser(entities.find(User.class, memberId));
     entities.persist(participant);
     MissionCrew crew = new MissionCrew();
     crew.setMissionUnit(unit);
     crew.setParticipant(participant);
     entities.persist(crew);
-    entities.flush();
-    return unit;
+  }
+
+  /** Puts another member into the unit's crew, who owns none of its ships. */
+  @NotNull
+  JobOwner crewMate(@NotNull CommittedRows committed) {
+    UUID mate =
+        HangarFixtures.of(context)
+            .withTag("Mate" + UUID.randomUUID())
+            .withCommitted(committed)
+            .member("mate")
+            .getId();
+    transaction.executeWithoutResult(
+        _ -> joinCrew(context.getBean(EntityManager.class).find(MissionUnit.class, unitId), mate));
+    return web(mate);
   }
 
   @NotNull
@@ -210,6 +229,29 @@ public final class MissionFlightWorld {
    * @param chosenDrive the drive the manager picks, or {@code null} for the ship's own
    */
   void storePlan(@Nullable UUID chosenDrive) {
+    UUID job = plan(chosenDrive);
+    as(
+        manager,
+        () -> {
+          context
+              .getBean(MissionRouteService.class)
+              .replaceContent(
+                  manager,
+                  missionId,
+                  routeId,
+                  new MissionRouteContentRequest(new RouteBase(job, 0), 0L, List.of(unitId), null));
+          return true;
+        });
+  }
+
+  /**
+   * Computes the route for the unit's ship.
+   *
+   * @param chosenDrive the drive the manager picks, or {@code null} for the ship's own
+   * @return the job, which is completed
+   */
+  @NotNull
+  UUID plan(@Nullable UUID chosenDrive) {
     RouteJobs jobs = context.getBean(RouteJobs.class);
     MissionRoutePlanRequest fleet =
         new MissionRoutePlanRequest(
@@ -230,18 +272,7 @@ public final class MissionFlightWorld {
                 .until(
                     () -> jobs.read(job, manager).status(),
                     status -> status == RouteJobStatus.COMPLETED));
-    as(
-        manager,
-        () -> {
-          context
-              .getBean(MissionRouteService.class)
-              .replaceContent(
-                  manager,
-                  missionId,
-                  routeId,
-                  new MissionRouteContentRequest(new RouteBase(job, 0), 0L, List.of(unitId), null));
-          return true;
-        });
+    return job;
   }
 
   /** Takes the pilot off the unit's crew. */

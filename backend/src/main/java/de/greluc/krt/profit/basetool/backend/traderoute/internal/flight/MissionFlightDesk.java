@@ -69,6 +69,7 @@ public interface MissionFlightDesk {
    *
    * @param routeId the mission route
    * @param fleet the units that fly
+   * @param ships what the flight counts with for each unit
    * @param loadoutDrives every ship of the flight that counts with a loadout
    * @return what the caller sees and may do
    */
@@ -76,6 +77,7 @@ public interface MissionFlightDesk {
   Seat seatOf(
       @NotNull UUID routeId,
       @NotNull List<FlownUnit> fleet,
+      @NotNull List<RouteJobShip> ships,
       @NotNull ConcealedDrives loadoutDrives);
 
   /**
@@ -119,13 +121,21 @@ public interface MissionFlightDesk {
    * The caller's part in a mission flight.
    *
    * @param part what the caller may do
+   * @param ships what the ship of each unit can do today
    * @param concealed the ships whose loadout the caller may not see (REQ-TRADE-104)
    * @param routeName what the mission route is called
    */
   record Seat(
       @NotNull MissionFlightPart part,
+      @NotNull @Unmodifiable List<ShipToday> ships,
       @NotNull ConcealedDrives concealed,
-      @NotNull String routeName) {}
+      @NotNull String routeName) {
+
+    /** Copies the list. */
+    public Seat {
+      ships = List.copyOf(ships);
+    }
+  }
 
   /**
    * What a unit's ship can do today.

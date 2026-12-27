@@ -82,7 +82,8 @@ class FlightViews {
     Map<UUID, String> names = namesOf(state);
     MissionFlightDesk.Seat seat =
         flight.isOfMission()
-            ? missions.seatOf(flight.flownRouteId(), flight.getFleet(), flight.loadoutDrives())
+            ? missions.seatOf(
+                flight.flownRouteId(), flight.getFleet(), flight.getShips(), flight.loadoutDrives())
             : null;
     ConcealedDrives concealed = seat == null ? ConcealedDrives.NONE : seat.concealed();
     List<RouteJobShip> told = concealed.without(plan.getRequest(), flight.getShips());
@@ -111,7 +112,11 @@ class FlightViews {
             .sorted(FLYING_ORDER)
             .map(loading -> describe(loading, names, tickers))
             .toList(),
-        shipsOf(flight, state, names, concealed),
+        shipsOf(
+            state,
+            seat == null ? ships.today(flight) : FlightShips.Today.of(seat.ships()),
+            names,
+            concealed),
         RouteDescriber.money(state.done().earned()),
         RouteDescriber.money(state.all().planned()),
         RouteDescriber.money(state.done().aboardCost()),
@@ -177,11 +182,10 @@ class FlightViews {
 
   @NotNull
   private List<FlightShip> shipsOf(
-      @NotNull Flight flight,
       @NotNull FlightState state,
+      @NotNull FlightShips.Today today,
       @NotNull Map<UUID, String> names,
       @NotNull ConcealedDrives concealed) {
-    FlightShips.Today today = ships.today(flight);
     List<ShipAccount> accounts = state.done().ships();
     List<@Nullable Long> cash = state.cashAtHand();
     return IntStream.range(0, accounts.size())

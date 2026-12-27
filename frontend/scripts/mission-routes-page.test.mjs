@@ -1331,6 +1331,22 @@ test('a computation that runs when the mission ends is followed no more', async 
     assert.match(page.document.getElementById('route-card').textContent, /Terminal a/);
 });
 
+test('an opening that is answered after the mission ended shows and follows nothing', async () => {
+    const opening = later();
+    const { page, told } = await tab({
+        answers: { [`POST ${ONE}/open`]: () => opening.answer, [`GET ${JOB}`]: RUNNING },
+    });
+    await page.press('[data-mission-open]');
+    await told({ frozen: true });
+    await opening.arrive(RUNNING());
+    await runTimers(page);
+
+    assert.equal(page.asked(`GET ${JOB}`).length, 0);
+    assert.ok(page.document.querySelector('[data-mission-tab]') === null);
+    assert.ok(page.document.querySelector('[data-route-action="adopt"]') === null);
+    assert.match(page.document.getElementById('route-card').textContent, /Terminal a/);
+});
+
 test('a search that runs when the mission ends leaves the page', async () => {
     const { page, told } = await tab({
         answers: { [`POST ${ROUTES}/search`]: RUNNING, [`GET ${JOB}`]: RUNNING },
