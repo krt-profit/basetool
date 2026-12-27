@@ -163,7 +163,7 @@ export class MapRatings {
             offer,
         ).map((object) => {
             const rating = latestRatings.ratingOf(object);
-            return krtHtml`<p><span>${routeText('rating.availability')} · ${routeText(
+            return krtHtml`<p><span>${routeText('scale.AVAILABILITY')} · ${routeText(
                 `report.side.${object.side}`,
             )}: ${rating ? aggregateText(rating) : krtHtml`<span class="text-muted">${routeText('rating.none')}</span>`}</span></p>${ownReport(
                 latestRatings.ownOf(object),

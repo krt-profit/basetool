@@ -132,7 +132,8 @@ const reads = (page) => page.asked.filter((url) => url.startsWith(RATINGS));
     const { markup } = page.element(BODY);
     assert.match(markup, /rating\.bugs[^]*<strong>2</);
     assert.match(markup, /marker\.own/, 'the own report stands beside them');
-    assert.match(markup, /report\.side\.PURCHASE[^]*85.%/);
+    assert.match(markup, /scale\.AVAILABILITY[^·]*· report\.side\.PURCHASE[^]*85.%/);
+    assert.doesNotMatch(markup, /rating\.availability/, 'a text with a value names no row');
     assert.match(markup, /report\.side\.SALE[^]*rating\.none/, 'a side without a report says so');
     assert.ok(reads(page).at(-1).endsWith('?terminalId=tdd'));
 
