@@ -2619,7 +2619,7 @@ in both message bundles. Phone means up to 768 px.
   happens to the snapshot: "jetzt auf diesem Stand" (saved), "nichts zurückgeschrieben" (unit),
   "verglichen mit dem Stand beim Teilen" (shared).
 - Three tiles Gewinn, Dauer and Pro Stunde: the new value, "vorher" and the change absolute and in
-  percent, green when better.
+  percent, green when better. A figure that is unknown now or was before shows no change.
 - A deviation box: "Harte Abweichungen" in the danger tint, "Preise ab 10 % geändert" in the
   warning tint, "Hinweise"; "Keine Abweichungen" in the success tint.
 - In the timeline a stop with a hard deviation has a danger frame; a cargo line shows "vorher
