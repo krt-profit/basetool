@@ -73,6 +73,7 @@ class ProductionGraphReleaseTest {
         .containsExactly(
             SELF + "$Direct.CLASSES",
             SELF + "$Late.classes",
+            SELF + "$Linked.CLASSES",
             SELF + "$Module.MODULES",
             SELF + "$Partial.KERNEL",
             SELF + "$Selected.SUBJECTS");
@@ -95,6 +96,10 @@ class ProductionGraphReleaseTest {
 
   private static final class Late {
     private static JavaClasses classes;
+  }
+
+  private static final class Linked {
+    private static final JavaClasses CLASSES = Direct.CLASSES;
   }
 
   private static final class Module {

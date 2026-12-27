@@ -52,8 +52,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * the life of the test JVM, read from the compiled test classes without loading them.
  *
  * <p>A graph field is an ArchUnit or Modulith domain object, or a {@code java.util} type of one. It
- * holds the production graph when its class's initializer reaches a production import, and it may
- * hold it when it is not final.
+ * holds the production graph when its class's initializer reaches a production import, through any
+ * method it calls and any class it initializes, and it may hold it when it is not final.
  */
 final class ProductionGraphHolders {
 
@@ -67,6 +67,8 @@ final class ProductionGraphHolders {
   /** The release of the graphs Modulith caches. */
   static final String MODULITH_RELEASE =
       "de/greluc/krt/profit/basetool/backend/architecture/ModulithGraphs.release";
+
+  private static final String INITIALIZER = "<clinit>";
 
   private static final String GRAPH_TYPE =
       "L(com/tngtech/archunit/core/domain/Java|org/springframework/modulith/core/)";
@@ -138,7 +140,7 @@ final class ProductionGraphHolders {
   List<String> callersOf(@NotNull String method) {
     return uses.entrySet().stream()
         .filter(entry -> entry.getValue().contains(method))
-        .map(entry -> entry.getKey().substring(0, entry.getKey().lastIndexOf('.')))
+        .map(entry -> ownerOf(entry.getKey()))
         .distinct()
         .sorted()
         .toList();
@@ -152,14 +154,15 @@ final class ProductionGraphHolders {
 
   private boolean initializerImportsProduction(ClassModel type) {
     Set<String> seen = new HashSet<>();
-    Deque<String> open = new ArrayDeque<>(List.of(key(type, "<clinit>")));
+    Deque<String> open = new ArrayDeque<>(List.of(key(type, INITIALIZER)));
     while (!open.isEmpty()) {
-      String method = open.pop();
-      if (method.equals(PRODUCTION_IMPORT) || method.equals(MODULITH_IMPORT)) {
+      String member = open.pop();
+      if (member.equals(PRODUCTION_IMPORT) || member.equals(MODULITH_IMPORT)) {
         return true;
       }
-      if (seen.add(method)) {
-        open.addAll(uses.getOrDefault(method, Set.of()));
+      if (seen.add(member)) {
+        open.addAll(uses.getOrDefault(member, Set.of()));
+        open.add(ownerOf(member) + "." + INITIALIZER);
       }
     }
     return false;
@@ -200,6 +203,10 @@ final class ProductionGraphHolders {
         .findAttribute(Attributes.signature())
         .map(signature -> signature.signature().stringValue())
         .orElseGet(() -> field.fieldType().stringValue());
+  }
+
+  private static String ownerOf(String member) {
+    return member.substring(0, member.lastIndexOf('.'));
   }
 
   private static String key(ClassModel type, String member) {
