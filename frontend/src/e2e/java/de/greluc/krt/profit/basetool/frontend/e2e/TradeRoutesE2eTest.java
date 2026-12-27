@@ -566,7 +566,7 @@ class TradeRoutesE2eTest {
       E2eSupport.assertLoginRedirect(signedOut, link);
       Page page = signedOut.newPage();
       E2eSupport.login(page, STACK.baseUrl(), USERNAME, PASSWORD);
-      assertThat(page).hasURL(Pattern.compile("^" + Pattern.quote(link) + "(\\?.*)?$"));
+      page.waitForURL(url -> url.split("\\?", 2)[0].equals(link));
       assertThat(page.locator("#route-title")).containsText(name);
       assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
     }

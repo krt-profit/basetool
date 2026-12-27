@@ -142,7 +142,7 @@ class TradeFlightE2eTest {
         tick(page);
         act(page, "on").click();
         assertThat(act(page, "back")).isVisible();
-        assertUsableInLowWindows(page, LAYER + " .flight-next__stop");
+        assertUsableInLowWindows(page, LAYER + " .flight-step__figures");
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         act(page, "on").click();
         tick(page);
