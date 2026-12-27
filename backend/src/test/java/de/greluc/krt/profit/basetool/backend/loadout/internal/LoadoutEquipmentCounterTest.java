@@ -25,8 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
+import de.greluc.krt.profit.basetool.backend.architecture.ModuleSubjects;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
@@ -113,12 +112,9 @@ class LoadoutEquipmentCounterTest {
 
   @Test
   void onlyTheKnownWriters_reachTheRowsOfTheSlots() {
-    JavaClasses module =
-        new ClassFileImporter()
-            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages("de.greluc.krt.profit.basetool.backend.loadout");
+    JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
-    assertThat(callersOf(module, LoadoutEquipmentStore.class, Set.of("write")))
+    assertThat(callersOf(production, LoadoutEquipmentStore.class, Set.of("write")))
         .as("one writer that raises the counter, and two that fill a new loadout")
         .containsExactlyInAnyOrder(
             LoadoutEquipmentWriter.class.getSimpleName(),
@@ -126,12 +122,12 @@ class LoadoutEquipmentCounterTest {
             LoadoutMementos.class.getSimpleName());
     assertThat(
             callersOf(
-                module,
+                production,
                 LoadoutItemReassignmentRepository.class,
                 Set.of("moveEntries", "movePaints")))
         .containsExactly(LoadoutItemReassignment.class.getSimpleName());
     assertThat(
-            module
+            production
                 .get(Loadout.class)
                 .getMethod("setPaintItemId", UUID.class)
                 .getCallsOfSelf()
@@ -143,8 +139,8 @@ class LoadoutEquipmentCounterTest {
   }
 
   private static @NotNull Set<String> callersOf(
-      @NotNull JavaClasses module, @NotNull Class<?> owner, @NotNull Set<String> methods) {
-    return module.get(owner).getMethodCallsToSelf().stream()
+      @NotNull JavaClasses production, @NotNull Class<?> owner, @NotNull Set<String> methods) {
+    return production.get(owner).getMethodCallsToSelf().stream()
         .filter(call -> methods.contains(call.getTarget().getName()))
         .map(call -> call.getOriginOwner())
         .map(JavaClass::getSimpleName)
