@@ -22,6 +22,10 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { chosenCategory, restoreCategory } from '/js/catalogue/category-filter.js';
+import { initMatrixCellHints } from '/js/catalogue/matrix-cell-hints.js';
+import { bestPrices, lastReportedText, positivePrice } from '/js/catalogue/matrix-prices.js';
+
+/** @typedef {import('/js/catalogue/matrix-prices.js').MatrixCell} MatrixCell */
 
 function initMaterialsMatrix() {
     /**
@@ -33,14 +37,6 @@ function initMaterialsMatrix() {
      * @property {string | null} [starSystemName] the star system
      * @property {string | null} [planetName] the effective planet
      * @property {string | null} [planetCssClass] the planet tint class
-     */
-
-    /**
-     * One price cell; either side may be absent.
-     *
-     * @typedef {object} MatrixCell
-     * @property {number | null} [priceBuy] the purchase price per SCU
-     * @property {number | null} [priceSell] the sale price per SCU
      */
 
     /**
@@ -81,11 +77,13 @@ function initMaterialsMatrix() {
     const colgroup = document.getElementById('matrixColgroup');
     const head = document.getElementById('matrixHead');
     const body = document.getElementById('matrixBody');
+    const table = document.getElementById('matrixTable');
+    const hintBubble = document.getElementById('matrixCellHint');
     const loading = document.getElementById('matrixLoading');
     const errorBox = document.getElementById('matrixError');
     const emptyBox = document.getElementById('matrixEmpty');
     const chipBox = document.getElementById('mtxActiveChips');
-    if (!config || !card || !scroller || !colgroup || !head || !body) {
+    if (!config || !card || !scroller || !colgroup || !head || !body || !table || !hintBubble) {
         return;
     }
     const tableCard = card;
@@ -93,6 +91,7 @@ function initMaterialsMatrix() {
     const colgroupEl = colgroup;
     const headEl = head;
     const bodyEl = body;
+    const tableEl = table;
 
     const DATA_URL = config.getAttribute('data-data-url') || '';
     const I18N = {
@@ -106,6 +105,11 @@ function initMaterialsMatrix() {
         all: config.getAttribute('data-label-all') || '',
         selectionOf: config.getAttribute('data-label-selection-of') || '',
         remove: config.getAttribute('data-label-remove') || '',
+        lastPrice: {
+            both: config.getAttribute('data-label-last-both') || '',
+            sell: config.getAttribute('data-label-last-sell') || '',
+            buy: config.getAttribute('data-label-last-buy') || '',
+        },
     };
 
     const NUM = new Intl.NumberFormat(document.documentElement.lang || undefined, {
@@ -115,6 +119,9 @@ function initMaterialsMatrix() {
     const DASH = '–';
 
     const BUFFER = 8;
+    const HEAD_LINES = 2;
+    const ASSUMED_ROW_HEIGHT = 52;
+    const ASSUMED_VIEWPORT = 600;
     /** @type {Record<string, boolean>} */
     const collapsed = {};
     const GROUP_PREF_KEY = 'materials_matrix_group_by_category';
@@ -138,6 +145,27 @@ function initMaterialsMatrix() {
     /** @type {number | null} */
     let filterTimer = null;
     let fetchToken = 0;
+
+    const cellHints = initMatrixCellHints(bodyEl, hintBubble, {
+        lines: () => flat.length,
+        cols: () => cols.length,
+        page: () => Math.max(1, Math.floor(viewportHeight() / lineHeight()) - 1),
+        isRow: (line) => flat[line].type === 'row',
+        reveal: (line) => {
+            scroll.scrollTop = line * lineHeight();
+            renderBody();
+        },
+    });
+
+    /** @returns {number} the measured height of a line in pixels, or the assumed one */
+    function lineHeight() {
+        return rowHeight || ASSUMED_ROW_HEIGHT;
+    }
+
+    /** @returns {number} the visible height of the grid in pixels, or the assumed one */
+    function viewportHeight() {
+        return scroll.clientHeight || ASSUMED_VIEWPORT;
+    }
 
     /** Restores the saved filters, wires the controls and loads the first grid. */
     function init() {
@@ -420,36 +448,8 @@ function initMaterialsMatrix() {
      * @returns {FlatItem} the line
      */
     function rowItem(row, kind) {
-        /** @type {number | null} */
-        let bestSell = null;
-        /** @type {number | null} */
-        let bestBuy = null;
-        for (let i = 0; i < cols.length; i++) {
-            const cell = row.prices ? row.prices[cols[i].name] : undefined;
-            if (!cell) {
-                continue;
-            }
-            const sell = positive(cell.priceSell);
-            const buy = positive(cell.priceBuy);
-            if (sell !== null && (bestSell === null || sell > bestSell)) {
-                bestSell = sell;
-            }
-            if (buy !== null && (bestBuy === null || buy < bestBuy)) {
-                bestBuy = buy;
-            }
-        }
-        return { type: 'row', kind, row, bestSell, bestBuy };
-    }
-
-    /**
-     * A price as a number when it is a positive amount.
-     *
-     * @param {unknown} value the raw price
-     * @returns {number | null} the price, or `null` for absent, zero or negative
-     */
-    function positive(value) {
-        const n = typeof value === 'number' ? value : value == null ? NaN : Number(value);
-        return isFinite(n) && n > 0 ? n : null;
+        const cells = cols.map((c) => (row.prices ? row.prices[c.name] : undefined));
+        return { type: 'row', kind, row, ...bestPrices(cells) };
     }
 
     /**
@@ -618,13 +618,16 @@ function initMaterialsMatrix() {
             );
         }
 
-        /** @param {FlatItem} item the line */
-        function appendKind(item) {
+        /**
+         * @param {FlatItem} item the line
+         * @param {number} line its index
+         */
+        function appendKind(item, line) {
             const kind = item.kind || '';
             const label = kind === I18N.unsortedSentinel ? I18N.unsorted : kind;
             const open = !collapsed[kind];
             bodyHtml.push(
-                krtHtml`<tr class="row-kind" data-kind="${kind}"><td colspan="${
+                krtHtml`<tr class="row-kind" data-kind="${kind}" aria-rowindex="${line + HEAD_LINES + 1}"><td colspan="${
                     span
                 }" class="mtx-kind-cell"><button type="button" class="mtx-kind-toggle" aria-expanded="${
                     open ? 'true' : 'false'
@@ -656,15 +659,18 @@ function initMaterialsMatrix() {
             });
         }
 
-        /** @param {FlatItem} item the line */
-        function appendRow(item) {
+        /**
+         * @param {FlatItem} item the line
+         * @param {number} line its index
+         */
+        function appendRow(item, line) {
             const r = /** @type {MatrixRow} */ (item.row);
             const spreadText =
                 item.bestSell !== null && item.bestBuy !== null
                     ? fmt(item.bestSell - item.bestBuy)
                     : DASH;
             bodyHtml.push(
-                krtHtml`<tr class="row-material${item.even ? ' row-even' : ''}"><td class="mtx-name-cell"><span class="mtx-name">`,
+                krtHtml`<tr class="row-material${item.even ? ' row-even' : ''}" data-line="${line}" aria-rowindex="${line + HEAD_LINES + 1}"><td class="mtx-name-cell"><span class="mtx-name">`,
             );
             appendWarnings(r);
             bodyHtml.push(
@@ -676,8 +682,9 @@ function initMaterialsMatrix() {
             for (let i = 0; i < cols.length; i++) {
                 const c = cols[i];
                 const cell = r.prices ? r.prices[c.name] : undefined;
-                const sell = cell ? positive(cell.priceSell) : null;
-                const buy = cell ? positive(cell.priceBuy) : null;
+                const sell = cell ? positivePrice(cell.priceSell) : null;
+                const buy = cell ? positivePrice(cell.priceBuy) : null;
+                const last = lastReportedText(cell, I18N.lastPrice, fmt);
                 let cls = `col-terminal${c.planetCssClass ? ` ${c.planetCssClass}` : ''}`;
                 if (sell !== null && sell === item.bestSell) {
                     cls += ' is-best-sell';
@@ -685,7 +692,7 @@ function initMaterialsMatrix() {
                 if (buy !== null && buy === item.bestBuy) {
                     cls += ' is-best-buy';
                 }
-                bodyHtml.push(krtHtml`<td class="${cls}">`);
+                bodyHtml.push(krtHtml`<td class="${cls}" data-col="${i}" tabindex="-1">`);
                 if (sell === null && buy === null) {
                     bodyHtml.push(krtHtml`<span class="mtx-empty">${DASH}</span>`);
                 }
@@ -695,13 +702,16 @@ function initMaterialsMatrix() {
                 if (buy !== null) {
                     bodyHtml.push(krtHtml`<span class="price-buy">${MINUS}${fmt(buy)}</span>`);
                 }
+                if (last) {
+                    bodyHtml.push(krtHtml`<span class="mtx-last visually-hidden">${last}</span>`);
+                }
                 bodyHtml.push(krtHtml`</td>`);
             }
             bodyHtml.push(krtHtml`</tr>`);
         }
 
-        const rh = rowHeight || 52;
-        const viewport = scroll.clientHeight || 600;
+        const rh = lineHeight();
+        const viewport = viewportHeight();
         const firstVisible = Math.floor(scroll.scrollTop / rh);
         const lastVisible = Math.ceil((scroll.scrollTop + viewport) / rh);
         const start = Math.max(0, firstVisible - BUFFER);
@@ -712,16 +722,19 @@ function initMaterialsMatrix() {
         }
         for (let i = start; i < end; i++) {
             if (flat[i].type === 'kind') {
-                appendKind(flat[i]);
+                appendKind(flat[i], i);
             } else {
-                appendRow(flat[i]);
+                appendRow(flat[i], i);
             }
         }
         if (end < flat.length) {
             appendSpacer((flat.length - end) * rh);
         }
-        krtHtml.set(bodyEl, bodyHtml);
-        applySpacerHeights();
+        tableEl.setAttribute('aria-rowcount', String(flat.length + HEAD_LINES));
+        cellHints.renderWith(() => {
+            krtHtml.set(bodyEl, bodyHtml);
+            applySpacerHeights();
+        });
         renderedStart = start;
         renderedEnd = end;
 
@@ -767,8 +780,8 @@ function initMaterialsMatrix() {
             if (!flat.length) {
                 return;
             }
-            const rh = rowHeight || 52;
-            const viewport = scroll.clientHeight || 600;
+            const rh = lineHeight();
+            const viewport = viewportHeight();
             const firstVisible = Math.floor(scroll.scrollTop / rh);
             const lastVisible = Math.ceil((scroll.scrollTop + viewport) / rh);
             if (firstVisible - BUFFER < renderedStart || lastVisible + BUFFER > renderedEnd) {

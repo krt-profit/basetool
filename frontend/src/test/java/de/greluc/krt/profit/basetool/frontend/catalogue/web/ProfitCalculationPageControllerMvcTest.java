@@ -182,6 +182,8 @@ class ProfitCalculationPageControllerMvcTest {
                 + " id=\"profitGroupByCategory\" checked")
         .contains("data-label-unsorted=\"Unsortiert\"")
         .containsPattern("id=\"profitHullC\"[^>]*hidden")
+        .containsPattern(
+            "data-testid=\"profit-price-hint\"[^>]*>Je Terminal zählt der UEX-Durchschnittspreis")
         .contains("id=\"resultsTable\" class=\"data-table data-table--stack profit-table\"")
         .contains("<tbody id=\"profitBody\"></tbody>")
         .contains("id=\"profitState\"");

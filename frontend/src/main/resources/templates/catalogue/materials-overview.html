@@ -40,6 +40,9 @@
          th:data-label-all="#{filter.all}"
          th:data-label-selection-of="#{materials.matrix.selectionOf('{0}', '{1}')}"
          th:data-label-remove="#{filter.remove}"
+         th:data-label-last-both="#{materials.matrix.lastPrice.both('{0}', '{1}')}"
+         th:data-label-last-sell="#{materials.matrix.lastPrice.sell('{0}')}"
+         th:data-label-last-buy="#{materials.matrix.lastPrice.buy('{0}')}"
          hidden></div>
 
     <section class="list-panel">
@@ -139,7 +142,7 @@
 
     <div class="card card--flush mtx-card" id="tableContainer" hidden>
         <div class="table-wrapper" id="matrixScroll">
-            <table class="matrix-table" id="matrixTable">
+            <table class="matrix-table" id="matrixTable" role="grid" aria-readonly="true" th:attr="aria-label=#{nav.materials.overview}">
                 <colgroup id="matrixColgroup"></colgroup>
                 <thead id="matrixHead"></thead>
                 <tbody id="matrixBody"></tbody>
@@ -148,7 +151,9 @@
     </div>
     </div>
 
-    <p class="mtx-hint" th:text="#{materials.matrix.hint}">Obere Zahl Verkauf (+), untere Einkauf (−), aUEC je SCU.</p>
+    <div class="scu-hint__bubble mtx-cell-hint" id="matrixCellHint" data-testid="matrix-cell-hint" aria-hidden="true"></div>
+
+    <p class="mtx-hint" data-testid="matrix-hint" th:text="#{materials.matrix.hint}">Obere Zahl Verkauf (+), untere Einkauf (−), aUEC je SCU.</p>
     </section>
 </main>
 

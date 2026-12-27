@@ -149,6 +149,7 @@
     .table-wrapper {
         overflow: auto;
         max-height: max(20rem, calc(var(--krt-panel-viewport-rest) - 16rem));
+        scroll-padding: 84px 0 0 220px;
     }
 
     .mtx-hint {
@@ -387,7 +388,26 @@
     }
 
     .matrix-table td.col-terminal {
+        position: relative;
         box-shadow: inset 2px 0 0 0 var(--mtx-stripe, transparent);
+    }
+
+    .matrix-table td.col-terminal:focus {
+        outline: none;
+    }
+
+    .matrix-table td.col-terminal:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -4px;
+    }
+
+    .mtx-cell-hint.is-open {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition:
+            opacity 0.2s ease,
+            visibility 0.2s ease;
     }
 
     .matrix-table td.col-terminal.is-best-buy {
@@ -552,6 +572,10 @@
         .mtx-legend {
             order: 5;
             flex-basis: 100%;
+        }
+
+        .table-wrapper {
+            scroll-padding-left: 150px;
         }
 
         .matrix-table th:first-child,

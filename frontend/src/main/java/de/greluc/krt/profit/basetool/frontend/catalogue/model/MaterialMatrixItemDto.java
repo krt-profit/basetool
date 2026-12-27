@@ -33,7 +33,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>{@code planetName} is the effective planet system of the terminal (direct, via its moon, or
  * via a like-named orbit), or {@code null} when the terminal belongs to no planet.
  *
+ * @param priceBuy the last reported purchase price per SCU
+ * @param priceSell the last reported sale price per SCU
  * @param materialNameDe the material's German name, or {@code null} (REQ-P4K-023)
+ * @param expectedPriceBuy the purchase price per SCU the tool computes with, or {@code null} when
+ *     the terminal sells none (REQ-DATA-030)
+ * @param expectedPriceSell the sale price per SCU the tool computes with, or {@code null} when the
+ *     terminal buys none (REQ-DATA-030)
  */
 @DtoMirror
 public record MaterialMatrixItemDto(
@@ -56,10 +62,12 @@ public record MaterialMatrixItemDto(
     Boolean isJumpPoint,
     Boolean hasLoadingDock,
     Boolean isAutoLoad,
-    @Nullable String materialNameDe) {
+    @Nullable String materialNameDe,
+    @Nullable BigDecimal expectedPriceBuy,
+    @Nullable BigDecimal expectedPriceSell) {
 
   /**
-   * Creates a matrix row without a German material name.
+   * Creates a matrix row without a German material name and without expected prices.
    *
    * @param materialId material id
    * @param materialName material name
@@ -121,6 +129,8 @@ public record MaterialMatrixItemDto(
         isJumpPoint,
         hasLoadingDock,
         isAutoLoad,
+        null,
+        null,
         null);
   }
 

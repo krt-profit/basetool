@@ -2494,7 +2494,10 @@ a tier bar (REQ-BANK-023, REQ-BANK-047).
 `GET /api/v1/materials/profit-calculation` answers each row with `buyTerminalName`,
 `buyTerminalLocation`, `sellTerminalName` and `sellTerminalLocation` — the terminals of the chosen
 lowest purchase and highest sale price, the first by name on a price tie, a location `null` when the
-terminal names no place.
+terminal names no place. Both sides are chosen and calculated with each terminal's expected price
+(REQ-DATA-030; decided by the owner on 2026-12-27), so `minBuyPrice` and `maxSellPrice` are expected
+prices, and the page's note says which price counts (`ProfitCalculationServiceTest`,
+`ProfitCalculationPageControllerMvcTest`).
 
 **Clean-up (phase 4, 2026-10-04):** `inline-migration.css` and its `<link>` in `kernel/fragments/head.html`
 are deleted. The last six one-off classes went to the design system or a page rule (the admin bank
