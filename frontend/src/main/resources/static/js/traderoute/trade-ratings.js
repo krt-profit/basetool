@@ -19,6 +19,7 @@
 
 /** The page "Stoppbewertungen": the list of places or the member's own reports (REQ-TRADE-129). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
@@ -151,7 +152,7 @@ async function start() {
     /** @type {typeof data} */
     let read;
     try {
-        read = await readAll();
+        read = await busyWhile(ratingPart('rating-content'), readAll);
     } catch (_ignored) {
         if (asked !== turn) return;
         lost.hidden = false;

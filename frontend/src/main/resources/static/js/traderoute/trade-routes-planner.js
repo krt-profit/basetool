@@ -19,6 +19,7 @@
 
 /** The planner page: it opens the working state of the tab and wires the page's parts together. */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { dropWish } from '/js/kernel/last-wish.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
@@ -225,17 +226,17 @@ async function start() {
     const lost = part('route-lost');
     loading.hidden = false;
     lost.hidden = true;
+    const result = part('route-result');
     /** @type {Awaited<ReturnType<typeof readRouteChoices>>} */
     let choices;
     try {
-        choices = await readRouteChoices();
+        choices = await busyWhile(result, readRouteChoices);
     } catch (_ignored) {
         loading.hidden = true;
         lost.hidden = false;
         return;
     }
     loading.hidden = true;
-    const result = part('route-result');
     const { savedRoute, flownFlight, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
     const requestBox = bindRequestBox(

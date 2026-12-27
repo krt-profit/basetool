@@ -971,9 +971,12 @@ a geometric check had no rule for:
   changes size, such as when a web font arrives after the rows). A page that loads its rows after the
   document (the profit calculation, both starmap lists, the lists of the shops, factions and items,
   the job, run, report, review and group lists of the P4K import, the routes of a mission with the
-  cards of its crew, the routes of an operation, and the short list of a route on the starmap) marks each result region
+  cards of its crew and the opened plan, the routes of an operation, the result of the route planner
+  and of a route page, the lists of the stop ratings and the ratings of a place, and the short list of
+  a route on the starmap) marks each result region
   `aria-busy="true"` until its current request has rendered or failed; a list that polls, as the job
-  list does, marks its first read only. A superseded request does not
+  list does, marks its first read only, and the result of a route search is busy until the first route
+  shows. A superseded request does not
   clear the current request's loading state, and independent lists finish independently.
   `TouchClassLayoutE2eTest` measures a page only once nothing in `main` is busy. The status bar of a stacked row runs
   along the card's edge, not over its first cell. A list rendered inline puts its comma after

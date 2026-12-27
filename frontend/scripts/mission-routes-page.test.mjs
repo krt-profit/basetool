@@ -389,6 +389,17 @@ test('the cards of the crew stay busy until the plans they name are read', async
     assert.equal(busy('crew'), 'false');
 });
 
+test('an opened plan is busy while it is read', async () => {
+    const reads = laterEach();
+    const { page } = await tab({ answers: { [`GET ${ONE}`]: reads.next } });
+    await page.press('[data-mission-open]');
+    const plan = page.document.querySelector('[data-mission-plan] .route-result');
+    assert.equal(plan.getAttribute('aria-busy'), 'true');
+    await reads.arrive(0, { body: { summary: summary(3), plan: PLAN } });
+    assert.equal(plan.getAttribute('aria-busy'), 'false');
+    assert.match(plan.textContent, /Terminal a/);
+});
+
 test('a change of the crew board on this page refreshes the routes', async () => {
     const { page } = await tab();
     const swapped = (id) =>

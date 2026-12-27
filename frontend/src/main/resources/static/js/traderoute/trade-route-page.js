@@ -19,6 +19,7 @@
 
 /** The page of a unit route or of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { dropWish } from '/js/kernel/last-wish.js';
@@ -129,10 +130,11 @@ async function start() {
     const lost = part('route-lost');
     loading.hidden = false;
     lost.hidden = true;
+    const result = part('route-result');
     /** @type {Awaited<ReturnType<typeof readRouteChoices>>} */
     let choices;
     try {
-        choices = await readRouteChoices();
+        choices = await busyWhile(result, readRouteChoices);
     } catch (_ignored) {
         loading.hidden = true;
         lost.hidden = false;
@@ -141,7 +143,6 @@ async function start() {
     loading.hidden = true;
     part('route-content').hidden = false;
     const work = workOf(draftOf(null));
-    const result = part('route-result');
     const toPlanner = (/** @type {string} */ address) => {
         dropWish();
         storeWork(() => window.sessionStorage, work);

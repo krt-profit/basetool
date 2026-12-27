@@ -20,6 +20,7 @@
 /** The page of a place with its danger, its terminals and what the member reports (REQ-TRADE-129). */
 
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
@@ -96,7 +97,7 @@ function keepFocus(cards, buttons) {
 }
 
 /** Reads the place and draws it, or says that there is none or that reading failed. */
-async function start() {
+async function readPlace() {
     const lost = placePart('lost');
     turn += 1;
     const asked = turn;
@@ -121,6 +122,9 @@ async function start() {
         if (asked === turn) placePart('loading').hidden = true;
     }
 }
+
+/** @returns {Promise<void>} settles once the newest state of the place shows or could not be read */
+const start = () => busyWhile(placePart('cards'), readPlace);
 
 /** Draws the place, after a press on its cards ended. */
 const render = heldDraw(placePart('cards'), () => {

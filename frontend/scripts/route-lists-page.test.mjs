@@ -24,7 +24,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CHOICES } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, openPage, READS, settle } from './route-page.mjs';
+import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const RATINGS = '/api/proxy/trade-routes/ratings';
 const TERMINALS = CHOICES.terminals.map((terminal) => ({
@@ -241,6 +241,35 @@ test('an older answer does not replace a newer one', async () => {
     await settle();
 
     assert.equal(page.document.querySelectorAll('.rating-goods li').length, 2);
+});
+
+test('the ratings of a place are busy until their newest read ends', async () => {
+    const reads = laterEach();
+    const page = await place({ [RATED]: reads.next });
+    const cards = page.document.getElementById('rating-cards');
+    assert.equal(cards.getAttribute('aria-busy'), 'true');
+
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    await reads.arrive(0, { body: { reportable: [] } });
+    assert.equal(cards.getAttribute('aria-busy'), 'true');
+    await reads.arrive(1, { status: 503 });
+    assert.equal(cards.getAttribute('aria-busy'), 'false');
+});
+
+test('the lists of the ratings are busy until all of them are read', async () => {
+    const reports = laterEach();
+    const page = await ratings({ [`GET ${RATINGS}/mine`]: reports.next });
+    const content = page.document.getElementById('rating-content');
+    assert.equal(content.getAttribute('aria-busy'), 'true');
+    await reports.arrive(0, { body: [] });
+    assert.equal(content.getAttribute('aria-busy'), 'false');
+
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    assert.equal(content.getAttribute('aria-busy'), 'true');
+    await reports.arrive(1, { status: 503 });
+    assert.equal(content.getAttribute('aria-busy'), 'false');
 });
 
 test('a refresh that fails says so and leaves what was read', async () => {
