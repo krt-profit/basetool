@@ -8,9 +8,9 @@
 
 ## Akteur
 
-- `test-admin` besitzt die Schiffe der ersten beiden Klassen und das Schiff mit der Notiz und liest beim Teilen als
-  Administrator mit.
-- `test-member` besitzt die geteilten Loadouts und das Schiff im Einsatz.
+- `test-admin` besitzt die Schiffe der ersten beiden Klassen, das Schiff mit der Notiz und das geteilte Loadout der
+  Handyansicht. Die übrigen geteilten Loadouts liest das Konto als Administrator mit.
+- `test-member` besitzt die übrigen geteilten Loadouts und das Schiff im Einsatz.
 - `test-order-reader` nimmt am Einsatz teil und sieht das gewählte Loadout nur.
 
 ## Vorbedingungen
@@ -29,6 +29,8 @@
 3. Wähle per Tastatur ein Teil, leere einen Slot, setze Herkunft und „Wer schießt?", ändere mehrere gleiche Slots auf
    einmal und verschiebe einen Eintrag samt Notiz.
 4. Speichere auf zwei Seiten verschiedene Slots. Übernimm danach einmal die eigenen Änderungen und verwirf sie einmal.
+5. Lege auf dem Handy viele Loadouts und eines mit dem längsten Namen an und klappe mehrere gleiche Slots per Tastatur auf.
+6. Lass die Werteleiste auf dem Handy mehrere Zeilen hoch werden.
 
 ### Tippen, während eine Antwort eintrifft (`ShipLoadoutTypingE2eTest`)
 
@@ -44,6 +46,7 @@
 3. Öffne das Loadout eines anderen Mitglieds im Fenster und schalte „Nur Abweichungen vom Standard" ein.
 4. Speichere eine private Notiz, lade die Seite neu und lösche die Notiz per Tastatur.
 5. Wähle im Einsatz das Loadout für das eigene Schiff und öffne es als anderer Teilnehmer.
+6. Öffne auf dem Handy ein geteiltes Loadout und klappe seine Werte auf.
 
 ## Erwartetes Ergebnis
 
@@ -54,7 +57,8 @@
 - Die offene geteilte Seite folgt dem neuen Namen und zeigt nach dem Ende der Freigabe „Signal verloren".
 - Mit dem Schalter bleiben nur abweichende Slots und die Slots darüber stehen.
 - Der andere Teilnehmer sieht die Teile des gewählten Loadouts, aber nicht seinen Namen.
-- Auf dem Handy (360 px) läuft keine Seite seitlich über.
+- Auf dem Handy läuft keine Seite seitlich über (360 px, die Loadout-Seite auch 375 px). Der Tab des offenen Loadouts
+  bleibt im Blick, und auch eine mehrzeilige Werteleiste lässt die Speicherleiste frei (375 und 412 px).
 
 ## Sonderfälle & Lehren
 
