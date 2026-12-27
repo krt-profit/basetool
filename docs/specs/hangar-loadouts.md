@@ -213,7 +213,7 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 **Acceptance**
 
 - [x] A note stays through a swap of the part and through a Build that removes the slot.
-- [ ] No read for anyone but the owner and the owner's applications returns a note.
+- [x] No read for anyone but the owner and the owner's applications returns a note.
 - [x] A note over 2000 characters is refused.
 - [x] Without the right to notes, a copy and a move take them along and say nothing of them.
 - [x] After a conflict the editor keeps the typed note, shows the stored one, and the next save
@@ -1006,7 +1006,7 @@ REQ-TRADE-090.
 **Acceptance**
 
 - [x] Sharing a shared loadout again gives the same code; after ending it, a new one.
-- [ ] Every member with the code reads the loadout; a visitor without a login signs in first.
+- [x] Every member with the code reads the loadout; a visitor without a login signs in first.
 - [ ] A change by the owner shows on an open share page without a reload.
 
 **Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`,
