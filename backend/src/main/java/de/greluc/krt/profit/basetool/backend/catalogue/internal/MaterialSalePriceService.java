@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ExpectedPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSalePrices;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSaleQuote;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSaleQuote.TerminalSalePrice;
@@ -28,6 +29,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -37,8 +39,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service-layer implementation of {@link MaterialSalePrices} over the UEX terminal prices
- * (REQ-INV-072).
+ * Service-layer implementation of {@link MaterialSalePrices} over the UEX terminal prices, each
+ * terminal entering with its {@link ExpectedPrice} (REQ-INV-072).
  */
 @Service
 @RequiredArgsConstructor
@@ -81,33 +83,37 @@ public class MaterialSalePriceService implements MaterialSalePrices {
    */
   @NotNull
   private static MaterialSaleQuote quote(@NotNull List<MaterialSaleRow> rows) {
-    MaterialSaleRow highest = rows.getFirst();
-    MaterialSaleRow lowest = rows.getFirst();
+    List<TerminalSalePrice> prices =
+        rows.stream().map(MaterialSalePriceService::terminalPrice).toList();
+    TerminalSalePrice highest = prices.getFirst();
+    TerminalSalePrice lowest = prices.getFirst();
     BigDecimal sum = BigDecimal.ZERO;
-    for (MaterialSaleRow row : rows) {
-      sum = sum.add(row.priceSell());
-      if (row.priceSell().compareTo(highest.priceSell()) > 0) {
-        highest = row;
+    for (TerminalSalePrice price : prices) {
+      sum = sum.add(price.pricePerScu());
+      if (price.pricePerScu().compareTo(highest.pricePerScu()) > 0) {
+        highest = price;
       }
-      if (row.priceSell().compareTo(lowest.priceSell()) < 0) {
-        lowest = row;
+      if (price.pricePerScu().compareTo(lowest.pricePerScu()) < 0) {
+        lowest = price;
       }
     }
     return new MaterialSaleQuote(
-        terminalPrice(highest),
-        terminalPrice(lowest),
-        sum.divide(BigDecimal.valueOf(rows.size()), AVERAGE_SCALE, RoundingMode.HALF_UP),
-        rows.size());
+        highest,
+        lowest,
+        sum.divide(BigDecimal.valueOf(prices.size()), AVERAGE_SCALE, RoundingMode.HALF_UP),
+        prices.size());
   }
 
   /**
-   * One row's price.
+   * One row's expected price.
    *
-   * @param row the row
+   * @param row the row, whose last reported price is positive
    * @return the price and its terminal
    */
   @NotNull
   private static TerminalSalePrice terminalPrice(@NotNull MaterialSaleRow row) {
-    return new TerminalSalePrice(row.priceSell(), row.terminalName());
+    BigDecimal expected =
+        Objects.requireNonNull(ExpectedPrice.of(row.priceSell(), row.priceSellAvg()));
+    return new TerminalSalePrice(expected, row.terminalName());
   }
 }

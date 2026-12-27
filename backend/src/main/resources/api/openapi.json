@@ -127549,6 +127549,12 @@
           "cityName" : {
             "type" : "string"
           },
+          "expectedPriceBuy" : {
+            "type" : "number"
+          },
+          "expectedPriceSell" : {
+            "type" : "number"
+          },
           "hasLoadingDock" : {
             "type" : "boolean"
           },
@@ -127638,6 +127644,12 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "expectedPriceBuy" : {
+            "type" : "number"
+          },
+          "expectedPriceSell" : {
+            "type" : "number"
           },
           "id" : {
             "type" : "string",

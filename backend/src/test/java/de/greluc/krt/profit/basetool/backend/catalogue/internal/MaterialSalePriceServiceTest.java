@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link MaterialSalePriceService} (REQ-INV-072): no query for no material, the
- * highest and lowest price with the first terminal by name on a tie, and the average rounded like
- * the material page's.
+ * highest and lowest price with the first terminal by name on a tie, the average rounded like the
+ * material page's, and each terminal's expected price (REQ-DATA-030).
  */
 class MaterialSalePriceServiceTest {
 
@@ -79,8 +79,48 @@ class MaterialSalePriceServiceTest {
                 1));
   }
 
+  /** The highest, the lowest and the mean price come from UEX's average of each terminal. */
+  @Test
+  void eachTerminalEntersWithItsUexAverage_orItsLastPriceWithoutOne() {
+    UUID agricium = UUID.randomUUID();
+    when(repository.findSaleRows(List.of(agricium)))
+        .thenReturn(
+            List.of(
+                row(agricium, "Alpha", "600", "540"),
+                row(agricium, "Bravo", "550", "560"),
+                row(agricium, "Charlie", "500", "0"),
+                row(agricium, "Delta", "490", "501")));
+
+    assertThat(service.quotes(List.of(agricium)))
+        .containsEntry(
+            agricium,
+            new MaterialSaleQuote(
+                price("560", "Bravo"), price("500", "Charlie"), new BigDecimal("525.25"), 4));
+  }
+
+  /** Equal averages tie by terminal name, whatever was reported last. */
+  @Test
+  void equalAverages_keepTheFirstTerminalByName() {
+    UUID agricium = UUID.randomUUID();
+    when(repository.findSaleRows(List.of(agricium)))
+        .thenReturn(
+            List.of(row(agricium, "Alpha", "510", "540"), row(agricium, "Bravo", "600", "540")));
+
+    assertThat(service.quotes(List.of(agricium)))
+        .containsEntry(
+            agricium,
+            new MaterialSaleQuote(
+                price("540", "Alpha"), price("540", "Alpha"), new BigDecimal("540.00"), 2));
+  }
+
   private static MaterialSaleRow row(UUID material, String terminal, String price) {
-    return new MaterialSaleRow(material, terminal, new BigDecimal(price));
+    return new MaterialSaleRow(material, terminal, new BigDecimal(price), null);
+  }
+
+  private static MaterialSaleRow row(
+      UUID material, String terminal, String lastReported, String average) {
+    return new MaterialSaleRow(
+        material, terminal, new BigDecimal(lastReported), new BigDecimal(average));
   }
 
   private static TerminalSalePrice price(String price, String terminal) {

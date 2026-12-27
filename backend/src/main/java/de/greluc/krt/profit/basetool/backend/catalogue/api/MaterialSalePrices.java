@@ -26,7 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Looks up the current sale prices of materials over the terminal set of the material overview and
+ * Looks up the expected sale prices of materials over the terminal set of the material overview and
  * the material page: the non-hidden terminals with a positive sale price (REQ-INV-072). Implemented
  * in the service layer.
  */

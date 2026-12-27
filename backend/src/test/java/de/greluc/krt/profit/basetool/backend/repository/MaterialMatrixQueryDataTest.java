@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategory
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialMatrixItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceOverviewService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialSaleRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialSellingTerminalDto;
@@ -69,6 +70,7 @@ class MaterialMatrixQueryDataTest {
   private static final Pageable PAGE = PageRequest.of(0, 1000);
 
   @Autowired private MaterialPriceRepository materialPriceRepository;
+  @Autowired private MaterialPriceOverviewService materialPriceOverviewService;
   @Autowired private MaterialRepository materialRepository;
   @Autowired private MaterialCategoryRepository materialCategoryRepository;
   @Autowired private TerminalRepository terminalRepository;
@@ -303,6 +305,8 @@ class MaterialMatrixQueryDataTest {
           assertThat(dto.priceSellAvg()).isEqualByComparingTo("88.5");
           assertThat(dto.priceBuyAvg()).isNull();
           assertThat(dto.scuSellAvg()).isEqualTo(4_368_560_000L);
+          assertThat(dto.expectedPriceSell()).isEqualByComparingTo("88.5");
+          assertThat(dto.expectedPriceBuy()).isNull();
           assertThat(dto.scuSellStockAvg()).isEqualTo(40L);
           assertThat(dto.scuBuyAvg()).isNull();
           assertThat(dto.containerSizes()).containsExactly(1, 2, 4, 8, 16, 24, 32);
@@ -401,7 +405,8 @@ class MaterialMatrixQueryDataTest {
     persistSellPrice(sellOnly, visible, 100);
 
     Page<MaterialPriceOverviewDto> page =
-        materialRepository.getMaterialPriceOverview(prefix, PageRequest.of(0, 2, Sort.by("name")));
+        materialPriceOverviewService.getMaterialPriceOverview(
+            prefix, PageRequest.of(0, 2, Sort.by("name")));
 
     assertThat(page.getTotalElements()).isEqualTo(2);
     assertThat(page.getContent())
@@ -412,6 +417,49 @@ class MaterialMatrixQueryDataTest {
         .containsExactly(
             tuple(buyOnly.getId(), BigDecimal.valueOf(50), null),
             tuple(sellOnly.getId(), null, BigDecimal.valueOf(100)));
+  }
+
+  /** The matrix rows and the price overview read UEX's averages (REQ-DATA-030). */
+  @Test
+  void matrixAndPriceOverview_computeWithTheUexAverages() {
+    String name = "Averaged-" + uid;
+    Material averaged = persistMaterial(name);
+    Terminal alpha = persistTerminal("Alpha-" + uid, stanton, false, false, false);
+    Terminal bravo = persistTerminal("Bravo-" + uid, stanton, false, false, false);
+    MaterialPrice first =
+        persistPrice(averaged, alpha, BigDecimal.valueOf(500), BigDecimal.valueOf(600));
+    first.setPriceBuyAvg(BigDecimal.valueOf(520));
+    first.setPriceSellAvg(BigDecimal.valueOf(540));
+    MaterialPrice second =
+        persistPrice(averaged, bravo, BigDecimal.valueOf(510), BigDecimal.valueOf(560));
+    second.setPriceBuyAvg(BigDecimal.valueOf(505));
+
+    assertThat(
+            materialPriceRepository
+                .findMatrixItems(List.of(name), null, null, null, null, PAGE)
+                .getContent())
+        .extracting(
+            MaterialMatrixItemDto::terminalName,
+            MaterialMatrixItemDto::priceBuy,
+            MaterialMatrixItemDto::priceSell,
+            MaterialMatrixItemDto::expectedPriceBuy,
+            MaterialMatrixItemDto::expectedPriceSell)
+        .containsExactlyInAnyOrder(
+            tuple(
+                "Alpha-" + uid,
+                BigDecimal.valueOf(500),
+                BigDecimal.valueOf(600),
+                BigDecimal.valueOf(520),
+                BigDecimal.valueOf(540)),
+            tuple(
+                "Bravo-" + uid,
+                BigDecimal.valueOf(510),
+                BigDecimal.valueOf(560),
+                BigDecimal.valueOf(505),
+                BigDecimal.valueOf(560)));
+    assertThat(materialPriceOverviewService.getMaterialPriceOverview(name, PAGE).getContent())
+        .extracting(MaterialPriceOverviewDto::minPriceBuy, MaterialPriceOverviewDto::maxPriceSell)
+        .containsExactly(tuple(BigDecimal.valueOf(505), BigDecimal.valueOf(560)));
   }
 
   @Test
@@ -425,11 +473,13 @@ class MaterialMatrixQueryDataTest {
     Terminal alpha = persistTerminal(prefix + "Alpha", stanton, false, false, false);
     Terminal charlie = persistTerminal(prefix + "Charlie", stanton, false, false, false);
     Terminal hidden = persistTerminal(prefix + "Hidden", stanton, false, false, true);
-    persistSellPrice(priced, bravo, 300);
+    persistPrice(priced, bravo, null, BigDecimal.valueOf(300))
+        .setPriceSellAvg(BigDecimal.valueOf(280));
     persistSellPrice(priced, alpha, 250);
     persistBuyPrice(priced, charlie, 100);
     persistSellPrice(priced, hidden, 999);
-    persistPrice(nonPositive, alpha, BigDecimal.TEN, BigDecimal.ZERO);
+    persistPrice(nonPositive, alpha, BigDecimal.TEN, BigDecimal.ZERO)
+        .setPriceSellAvg(BigDecimal.valueOf(400));
     persistPrice(nonPositive, bravo, null, BigDecimal.ONE.negate());
     persistSellPrice(hiddenOnly, hidden, 500);
     persistSellPrice(notAsked, alpha, 700);
@@ -440,10 +490,17 @@ class MaterialMatrixQueryDataTest {
 
     assertThat(rows)
         .extracting(
-            MaterialSaleRow::materialId, MaterialSaleRow::terminalName, MaterialSaleRow::priceSell)
+            MaterialSaleRow::materialId,
+            MaterialSaleRow::terminalName,
+            MaterialSaleRow::priceSell,
+            MaterialSaleRow::priceSellAvg)
         .containsExactly(
-            tuple(priced.getId(), prefix + "Alpha", BigDecimal.valueOf(250)),
-            tuple(priced.getId(), prefix + "Bravo", BigDecimal.valueOf(300)));
+            tuple(priced.getId(), prefix + "Alpha", BigDecimal.valueOf(250), null),
+            tuple(
+                priced.getId(),
+                prefix + "Bravo",
+                BigDecimal.valueOf(300),
+                BigDecimal.valueOf(280)));
   }
 
   /**
