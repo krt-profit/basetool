@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -43,7 +44,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * since been given another key is skipped, and {@link #add} indexes a row under the keys it holds
  * after a write or on creation. A run reads the P4K GUID through {@link P4kImportContext#p4kUuid}
  * and the class name and name through {@link P4kImportContext#key}, so a preview finds a row under
- * the GUID it stamped and the keys it wrote.
+ * the GUID it stamped and the keys it wrote. Rows sharing a key come in the order of their P4K
+ * GUIDs, those without one last by id, so a preview, its APPLY and the next run pick the same one.
  *
  * @param <T> the row type
  */
@@ -53,6 +55,7 @@ public final class P4kRowIndex<T extends P4kKeyedRow> {
   private final Function<T, UUID> wikiUuid;
   private final Function<T, String> className;
   private final Function<T, String> name;
+  private final Comparator<T> order;
   private final Map<UUID, Set<T>> byP4kUuid = new HashMap<>();
   private final Map<UUID, Set<T>> byWikiUuid = new HashMap<>();
   private final Map<String, Set<T>> byClassName = new HashMap<>();
@@ -77,6 +80,9 @@ public final class P4kRowIndex<T extends P4kKeyedRow> {
     this.wikiUuid = wikiUuid;
     this.className = className;
     this.name = name;
+    Comparator<UUID> nullsLast = Comparator.nullsLast(Comparator.naturalOrder());
+    this.order =
+        Comparator.comparing(p4kUuid, nullsLast).thenComparing(P4kKeyedRow::getId, nullsLast);
     rows.forEach(this::add);
   }
 
@@ -169,6 +175,6 @@ public final class P4kRowIndex<T extends P4kKeyedRow> {
   @NotNull
   @Unmodifiable
   private List<T> current(@Nullable Set<T> rows, @NotNull Predicate<T> holds) {
-    return rows == null ? List.of() : rows.stream().filter(holds).toList();
+    return rows == null ? List.of() : rows.stream().filter(holds).sorted(order).toList();
   }
 }

@@ -45,4 +45,14 @@ assert.deepEqual(
     ['a', 'b'],
     'an empty move changes nothing',
 );
+assert.deepEqual(
+    Array.from(mergeFavouriteOrder(['a', 'c'], ['c', 'b', 'a'])),
+    ['c', 'a'],
+    'a moved key that is no longer stored stays removed',
+);
+assert.deepEqual(
+    Array.from(mergeFavouriteOrder(['a', 'b', 'new'], ['b', 'a'])),
+    ['b', 'a', 'new'],
+    'a stored key the move does not know keeps its place',
+);
 console.log('nav-favourite-order tests passed');

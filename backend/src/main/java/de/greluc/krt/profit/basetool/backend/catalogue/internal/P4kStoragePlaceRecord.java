@@ -30,23 +30,25 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param object the object
  * @param place the place's name
+ * @param rows what the object holds within the run
  */
-record P4kStoragePlaceRecord(@NotNull StarmapObject object, @NotNull String place)
+record P4kStoragePlaceRecord(
+    @NotNull StarmapObject object, @NotNull String place, @NotNull P4kRunRows rows)
     implements P4kRecord {
 
   @Override
   public @NotNull String guid() {
-    return object.getP4kUuid().toString();
+    return String.valueOf(rows.p4kUuid(object));
   }
 
   @Override
   public @Nullable String className() {
-    return object.getClassName();
+    return rows.className(object);
   }
 
   @Override
   public @Nullable String recordPath() {
-    return object.getRecordPath();
+    return rows.recordPath(object);
   }
 
   @Override

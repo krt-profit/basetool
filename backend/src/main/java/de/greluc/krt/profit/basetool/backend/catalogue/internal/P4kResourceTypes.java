@@ -228,18 +228,19 @@ final class P4kResourceTypes {
    * reduced name (G2).
    *
    * @param material the material
+   * @param rows what the material holds within the run
    * @return the type, or {@code null} when the catalogue knows none for it
    */
   @Nullable
-  Type typeOf(@NotNull Material material) {
-    Type byIdentity = type(material.getScwikiUuid());
+  Type typeOf(@NotNull Material material, @NotNull P4kRunRows rows) {
+    Type byIdentity = type(rows.wikiUuid(material));
     if (byIdentity == null) {
       byIdentity = type(material.getP4kSubtypeUuid());
     }
     if (byIdentity != null) {
       return byIdentity;
     }
-    String name = reduce(material.getName());
+    String name = reduce(rows.name(material));
     List<Type> named = name == null ? List.of() : byName.getOrDefault(name, List.of());
     return named.size() == 1 ? named.getFirst() : null;
   }

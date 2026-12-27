@@ -69,10 +69,11 @@ class P4kMaterialRetirement {
       @NotNull P4kLeftoverRule rule,
       @NotNull P4kImportContext context) {
     context.getReport().merged(P4kKind.COMMODITY, record, twin.getName(), survivor.getName());
+    UUID id = Objects.requireNonNull(twin.getId());
+    context.mergeAway(P4kKind.COMMODITY, id);
     if (!context.isApply()) {
       return;
     }
-    UUID id = Objects.requireNonNull(twin.getId());
     deletionObserver.beforeMaterialDelete(id);
     materialRepository.delete(twin);
     materialRepository.flush();
@@ -93,7 +94,7 @@ class P4kMaterialRetirement {
       @NotNull P4kRecord record,
       @NotNull P4kLeftoverRule rule,
       @NotNull P4kImportContext context) {
-    reportHide(record, context);
+    markHidden(row, record, context);
     if (context.isApply()) {
       row.setP4kHiddenAt(context.getNow());
       audit(Objects.requireNonNull(row.getId()), row.getName(), rule, false, null, context);
@@ -121,7 +122,7 @@ class P4kMaterialRetirement {
     report.changed(
         P4kKind.COMMODITY, record, "p4k_uuid", Objects.toString(row.getP4kUuid(), null), null);
     report.changed(P4kKind.COMMODITY, record, "name", row.getName(), freedName);
-    reportHide(record, context);
+    markHidden(row, record, context);
     if (!context.isApply()) {
       return;
     }
@@ -140,12 +141,15 @@ class P4kMaterialRetirement {
   }
 
   /**
-   * Reports a hide as {@code CHANGED p4k_hidden_at}.
+   * Retires a row within the run and reports its hide as {@code CHANGED p4k_hidden_at}.
    *
+   * @param row the material hidden
    * @param record the record the report row names
    * @param context the run
    */
-  private static void reportHide(@NotNull P4kRecord record, @NotNull P4kImportContext context) {
+  private static void markHidden(
+      @NotNull Material row, @NotNull P4kRecord record, @NotNull P4kImportContext context) {
+    context.retire(P4kKind.COMMODITY, Objects.requireNonNull(row.getId()));
     context
         .getReport()
         .changed(P4kKind.COMMODITY, record, HIDDEN_COLUMN, null, context.getNow().toString());
