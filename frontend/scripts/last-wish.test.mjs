@@ -31,7 +31,10 @@ function load() {
     });
     const told = [];
     const exported = '{ askLast, dropWish, ReadFailure }';
-    return { ...vm.runInNewContext(`(() => { ${source}\nreturn ${exported}; })()`, { told }), told };
+    return {
+        ...vm.runInNewContext(`(() => { ${source}\nreturn ${exported}; })()`, { told }),
+        told,
+    };
 }
 
 /** Builds a wish that counts how often it hears that nothing comes of it. */
