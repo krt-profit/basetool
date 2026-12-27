@@ -25,6 +25,7 @@ import { ReadFailure } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { sayOnPage, takeBackOnPage } from '/js/traderoute/page-notice.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
+import { withWait } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
 
@@ -85,8 +86,10 @@ export function computeRoute(url, payload) {
                 if (route) resolve({ job, route });
                 else fail(null);
             },
-            onRefused: ({ status, message }) =>
-                fail(message ?? (isLost(status) ? routeText('mission.lost') : null)),
+            onRefused: (refusal) => {
+                const reason = isLost(refusal.status) ? 'mission.lost' : 'mission.notComputable';
+                fail(withWait(refusal, routeText(reason)));
+            },
             onLost: () => fail(routeText('mission.lost')),
             onSwitched: (isOff) => {
                 const text = routeText('status.off');

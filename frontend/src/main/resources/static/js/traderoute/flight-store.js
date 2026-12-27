@@ -181,23 +181,33 @@ function ratingsOf({ route }) {
  *     carried it, that of a stop off the route included
  * @property {number} asked the number of the request that brought its first state
  * @property {LostRatings} lost those it lost since
+ * @property {number} doubted the number of the request that last told of a loss together with another
+ *     plan, 0 for none. That plan may have been stored without the rating although enough members stand
+ *     for it by now.
  */
 
 /**
- * Finds the ratings a flight lost.
+ * Goes on from what was known about the ratings of a flight.
  *
  * @param {FlightRatings} rated what was known before this state
+ * @param {Flight} flight the state
  * @param {Map<string, boolean>} ratings the ratings of the state
  * @param {number} asked the number of its request
- * @returns {LostRatings} the ratings an earlier state showed and none has shown since
+ * @returns {FlightRatings} what is known with it
  */
-function lostBy(rated, ratings, asked) {
+function ratedNext(rated, flight, ratings, asked) {
     const lost = new Map(rated.lost);
+    let { doubted } = rated;
+    const isReplanned = flight.routeCounter !== rated.flight.routeCounter;
     for (const [key, isRated] of ratings) {
         if (isRated) lost.delete(key);
-        else if (rated.seen.get(key)) lost.set(key, asked);
+        else if (rated.seen.get(key)) {
+            lost.set(key, asked);
+            if (isReplanned) doubted = asked;
+        }
     }
-    return lost;
+    const seen = new Map([...rated.seen, ...ratings]);
+    return { flight, seen, asked: rated.asked, lost, doubted };
 }
 
 /** A flight as the page knows it. */
@@ -284,13 +294,8 @@ export class FlightStore {
         const ratings = ratingsOf(flight);
         const isKnown = rated !== null && rated.flight.id === flight.id;
         this.rated = isKnown
-            ? {
-                  flight,
-                  seen: new Map([...rated.seen, ...ratings]),
-                  asked: rated.asked,
-                  lost: lostBy(rated, ratings, asked),
-              }
-            : { flight, seen: ratings, asked, lost: new Map() };
+            ? ratedNext(rated, flight, ratings, asked)
+            : { flight, seen: ratings, asked, lost: new Map(), doubted: 0 };
     }
 
     /**

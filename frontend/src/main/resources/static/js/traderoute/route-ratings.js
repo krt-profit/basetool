@@ -118,6 +118,8 @@ export class RouteRatings {
         /** The number of the request the drawn route answered. */
         this.routeAsked = 0;
         this.lost = NONE_LOST;
+        /** The number of the last read this view asked for, whatever became of it. */
+        this.readAsked = 0;
         root.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
             const { routeRate } = button?.dataset ?? {};
@@ -126,19 +128,21 @@ export class RouteRatings {
     }
 
     /**
-     * Follows the route that is about to be drawn and reads the ratings once per set of terminals.
+     * Follows the route that is about to be drawn and reads the ratings once per set of terminals and once
+     * per doubt.
      *
      * @param {Stop[]} stops its stops
      * @param {number} asked the number of the request it answered, 0 for a route from before the page
      * @param {LostRatings} [lost] the ratings it lost since
+     * @param {number} [doubted] the number of the request since which a lost one may count again
      */
-    follow(stops, asked, lost = NONE_LOST) {
+    follow(stops, asked, lost = NONE_LOST, doubted = 0) {
         this.stops = stops;
         this.routeAsked = asked;
         this.lost = lost;
         const ids = stops.map(({ terminalId = '' }) => terminalId);
         const terminals = [...new Set(ids)].sort().join();
-        if (terminals === this.terminals) return;
+        if (terminals === this.terminals && doubted <= this.readAsked) return;
         this.terminals = terminals;
         this.refresh();
     }
@@ -148,6 +152,7 @@ export class RouteRatings {
         if (this.terminals === '') return;
         const ids = this.terminals.split(',');
         const asked = beginAsk();
+        this.readAsked = asked;
         const read = await this.ports.read(ids).catch(() => null);
         if (read) latestRatings.take(read, asked, ids);
         this.redraw();
