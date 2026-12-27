@@ -996,6 +996,17 @@ const loadGlobe = () =>
     await page.changed('catalogue', ['catalogue']);
     assert.equal(reads.length, 3, 'a price sync reads them again');
     assert.notEqual(page.voice(), said, 'without saying them again');
+    const release = page.hold('starmap-list', { mapId: 'lorville' });
+    answer = () =>
+        Promise.resolve({ ...gold, offers: [offer('lorville', 7, 'FRESH', undefined, 9)] });
+    await page.changed('catalogue', ['catalogue']);
+    assert.match(page.row('lorville'), /price">auec5</, 'a pressed row stays as it is');
+    await release();
+    assert.match(
+        page.row('lorville'),
+        /is-updated">good\.averageauec7<[^]*is-updated">good\.lastauec9</,
+        'and then shows both prices, each with the mark of its change',
+    );
 
     answer = () => Promise.resolve({ name: 'Rifle', offers: [offer('lorville', 5, 'EXPIRED')] });
     await page.turn('SELL');
