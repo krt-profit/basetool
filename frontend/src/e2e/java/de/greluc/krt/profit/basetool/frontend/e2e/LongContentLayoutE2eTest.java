@@ -47,6 +47,9 @@ class LongContentLayoutE2eTest {
 
   private static final int HEIGHT = 800;
 
+  /** The narrowest window whose lists are tables and not stacked cards, in CSS pixels. */
+  private static final int NARROWEST_TABLE = 769;
+
   private static final String PAGE =
       """
       <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
@@ -71,6 +74,20 @@ class LongContentLayoutE2eTest {
         const text = document.createRange();
         text.selectNodeContents(element);
         return new Set([...text.getClientRects()].map(line => Math.round(line.top))).size;
+      })
+      """;
+
+  /** Lists the words of each matching element that stand on more than one line. */
+  private static final String BROKEN_WORDS =
+      """
+      selector => [...document.querySelectorAll(selector)].flatMap(element => {
+        const text = element.firstChild;
+        return [...text.data.matchAll(/\\S+/g)].filter(word => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1;
+        }).map(word => word[0]);
       })
       """;
 
@@ -199,31 +216,57 @@ class LongContentLayoutE2eTest {
   @CsvSource({
     "savedRoutes, 360", "savedRoutes, 810", "savedRoutes, 1024", "savedRoutes, 1600",
     "unitRoutes, 360", "unitRoutes, 810", "unitRoutes, 1024", "unitRoutes, 1600",
-    "sharedRoutes, 360", "sharedRoutes, 810", "sharedRoutes, 1024", "sharedRoutes, 1600",
-    "endedFlights, 360", "endedFlights, 810", "endedFlights, 1024", "endedFlights, 1600"
+    "sharedRoutes, 360", "sharedRoutes, 810", "sharedRoutes, 1024", "sharedRoutes, 1600"
   })
   void aRouteNamedWithOneLongWord_staysInItsCard(String list, int width) throws IOException {
+    try (BrowserContext context = routeListContext(list, width)) {
+      Page page = openRouteList(context);
+      setText(page, ".cell-title, .cell-sub", RoutePlannerSteps.unbrokenName("E2EList"));
+
+      assertThat(overhang(page, "table", ".card")).isLessThanOrEqualTo(1);
+    }
+  }
+
+  /**
+   * Asserts that no list of trade routes breaks an ordinary word of a title, at the narrowest table
+   * and with larger text as well.
+   *
+   * @param list the template's name of the list
+   * @param textPercent the size of the text in percent of the browser's default
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "savedRoutes, 100", "savedRoutes, 125", "unitRoutes, 100", "unitRoutes, 125",
+    "sharedRoutes, 100", "sharedRoutes, 125", "endedFlights, 100", "endedFlights, 125"
+  })
+  void anOrdinaryTitleOfARoute_keepsItsWordsWhole(String list, int textPercent) throws IOException {
+    try (BrowserContext context = routeListContext(list, NARROWEST_TABLE)) {
+      Page page = openRouteList(context);
+      setText(page, "td > .chip:not(:has(~ .cell-sub))", "Abgebrochen an Stopp 2");
+      page.evaluate(
+          "percent => { document.documentElement.style.fontSize = percent + '%'; }", textPercent);
+
+      assertThat((List<?>) page.evaluate(BROKEN_WORDS, ".cell-title")).isEmpty();
+    }
+  }
+
+  private static BrowserContext routeListContext(String list, int width) throws IOException {
     String table =
         StaticFixtureServer.cut(
                 "templates/traderoute/routes.html",
                 "<div class=\"card card--flush\" th:unless=\"${" + list + ".isEmpty()}\"",
                 "</table>")
             .replaceAll(MENU_FRAGMENT, MENU);
-    try (BrowserContext context =
-        fixtureContext(
-            width,
-            "/css/pages/traderoute/routes.css",
-            "<div id=\"route-lists\">" + table + "</div></div>")) {
-      Page page = openFixture(context);
-      setText(page, ".utc-time, time", "27.12.2954, 15:26");
-      assertThat((List<?>) page.evaluate(LINES, ".cell-title"))
-          .as("an ordinary name")
-          .allMatch(Integer.valueOf(1)::equals);
+    return fixtureContext(
+        width,
+        "/css/pages/traderoute/routes.css",
+        "<div id=\"route-lists\">" + table + "</div></div>");
+  }
 
-      setText(page, ".cell-title, .cell-sub", RoutePlannerSteps.unbrokenName("E2EList"));
-
-      assertThat(overhang(page, "table", ".card")).isLessThanOrEqualTo(1);
-    }
+  private static Page openRouteList(BrowserContext context) {
+    Page page = openFixture(context);
+    setText(page, ".utc-time, time", "27.12.2954, 15:26");
+    return page;
   }
 
   private static void assertButtonInRow(int width, String css, String form, String row) {

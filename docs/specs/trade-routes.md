@@ -2605,7 +2605,8 @@ in both message bundles. Phone means up to 768 px.
 - **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
   and "Teilen widerrufen".
 - A fourth tab "Meine Flüge n" holds the flight history (REQ-TRADE-163).
-- A name, a note or a contributor written as one long word wraps inside its cell on every width.
+- A name, a note or a contributor written as one long word wraps inside its cell on every width;
+  the column keeps room for an ordinary word.
 
 **Acceptance**
 

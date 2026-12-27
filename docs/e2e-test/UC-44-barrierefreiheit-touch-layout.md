@@ -74,7 +74,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 
 ### Breite Inhalte in Listen und Formularzeilen (`LongContentLayoutE2eTest`, REQ-UI-009, REQ-UI-027)
 
-18. Ohne Stack das Markup der ausgelieferten Vorlagen laden: die Schiffstypen des Hangars mit der Anzahl „128", je eine Zeile mit Löschknopf aus Auftrag, Einbuchung und Raffinerieauftrag (360, 768, 1024 und 1280 px) und die vier Listen der Handelsrouten mit einem 80 Zeichen langen Wort als Name und Notiz (360, 810, 1024 und 1600 px).
+18. Ohne Stack das Markup der ausgelieferten Vorlagen laden: die Schiffstypen des Hangars mit der Anzahl „128", je eine Zeile mit Löschknopf aus Auftrag, Einbuchung und Raffinerieauftrag (360, 768, 1024 und 1280 px), die drei Listen gespeicherter, eingetragener und geteilter Handelsrouten mit einem 80 Zeichen langen Wort als Name und Notiz (360, 810, 1024 und 1600 px) und alle vier Listen der Handelsrouten mit gewöhnlichen Namen bei 769 px und 100 und 125 % Textgröße.
 
 ## Erwartetes Ergebnis
 
@@ -93,7 +93,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Zeilenlinks:** Jeder Punkt außerhalb eines Bedienelements öffnet den Link der eigenen Zeile; Knopf, Menü-Schalter und jeder Eintrag des offenen Menüs fangen ihre eigenen Klicks. Chevron und Titel leuchten bei Zeilen-Hover und Tastaturfokus orange, in Ruhe und beim Hover über ein Bedienelement nicht.
 - **Mehrere Aktionen je Zeile:** Jede Aktion und jede Einstellung liegt in jeder Breite ganz im Kasten der Tabelle, umgebrochene Aktionen berühren sich nicht, die leere Zelle nimmt auf dem Smartphone keinen Platz ein, und ein abgelehntes Feld hat mit und ohne Fokus den roten Rand.
 - **Kandidaten:** Der technische Name steht in einer eigenen Zeile unter dem Namen, und die Karten einer Reihe und ihre Vorschau-Knöpfe beginnen auf gleicher Höhe.
-- **Breite Inhalte:** Die Anzahl der Schiffe steht in einer Zeile, der Löschknopf endet mit seiner Zeile, und die Listen der Handelsrouten bleiben in ihrem Kasten; ein gewöhnlicher Name steht dort weiter in einer Zeile.
+- **Breite Inhalte:** Die Anzahl der Schiffe steht in einer Zeile, der Löschknopf endet mit seiner Zeile, die Listen der Handelsrouten bleiben mit dem langen Wort in ihrem Kasten, und kein gewöhnliches Wort eines Namens wird getrennt.
 - **Filter-Chips:** Zurücksetzen- und Hinzufügen-Knopf (`.filter-add`) sind auf den Touch-Klassen 44 px und auf dem Desktop 32 px hoch, ein Eintrag des Überlaufmenüs 44 bzw. 40 px; der Klick leert den aktiven Filter und blendet die Chip-Leiste aus.
 - **Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste:** Nach jeder Bewegung gehören beide Kanten der Checkbox ihr selbst, nicht der Kopfleiste, dem Footer, der Tab-Leiste oder der eingeblendeten Speichern-Leiste (Treffertest mit `elementFromPoint`). Ein Sprungziel liegt genau um seinen eigenen `scroll-margin-top` unter der Unterkante der Kopfleiste (± 2 px): nicht verdeckt und nicht um die Kopfleiste doppelt verschoben.
 - **Footer in niedrigen Fenstern:** Bis 500 px Höhe liegt der Footer unter dem ersten Bildschirm und schließt am Seitenende direkt an den Inhalt an; Navigationsleiste, Speichern-Leiste, Karte und Ortsliste reichen bis zur Unterkante des Fensters. Ab 501 px ist er angeheftet, und nichts endet unter ihm. Das fokussierte Feld bleibt beim Größenwechsel an seiner Stelle (± 1 px).

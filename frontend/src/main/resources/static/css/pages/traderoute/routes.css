@@ -663,9 +663,16 @@
         text-align: center;
     }
 
-    /* Members write the names and notes; a word without a break in it must not widen the table. */
-    #route-lists :is(.row-link, .cell-sub) {
+    /* Members write these texts; a word without a break in it must not widen the table. */
+    #route-lists :is(.row-link:not([data-flight-entry]), .chip + .cell-sub) {
         overflow-wrap: anywhere;
+    }
+
+    /* Keeps an ordinary word of a name whole, which the rule above would let the table break. */
+    @media (width > 768px) {
+        #route-lists td:has(> .row-link:not([data-flight-entry])) {
+            min-width: 8.5rem;
+        }
     }
 
     .route-code--row {
