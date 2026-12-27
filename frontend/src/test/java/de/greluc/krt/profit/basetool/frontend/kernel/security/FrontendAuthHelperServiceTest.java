@@ -72,6 +72,18 @@ class FrontendAuthHelperServiceTest {
   }
 
   @Test
+  void isKrtMemberOrAdmin_admitsOnlyTheTwoRoles() {
+    authenticateWith("ROLE_KRT_MEMBER");
+    assertTrue(service.isKrtMemberOrAdmin());
+    authenticateWith("ROLE_ADMIN");
+    assertTrue(service.isKrtMemberOrAdmin());
+    authenticateWith("ROLE_LOGISTICIAN", "ROLE_MISSION_MANAGER", "ROLE_BANK_MANAGEMENT");
+    assertFalse(service.isKrtMemberOrAdmin());
+    SecurityContextHolder.clearContext();
+    assertFalse(service.isKrtMemberOrAdmin());
+  }
+
+  @Test
   void isMemberOrAbove_withNoAuthentication_returnsFalse() {
     SecurityContextHolder.clearContext();
     assertFalse(service.isMemberOrAbove(), "missing authentication is not a member");

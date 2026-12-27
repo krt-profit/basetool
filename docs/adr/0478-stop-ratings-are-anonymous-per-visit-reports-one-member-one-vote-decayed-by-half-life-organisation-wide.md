@@ -48,7 +48,8 @@ exposed to the people it was dangerous because of.
 ## Consequences
 
 - A member's influence is bounded however often they report: frequent reports only keep their one
-  vote fresh. A web budget of 60 reports an hour and the exchange write quota bound the load.
+  vote fresh. A budget of 60 reports an hour, shared by the web and the exchange, and the exchange
+  write quota bound the load.
 - Sparse objects show no value until enough members reported (Amendment 1).
 - Reports clean themselves up: nothing older than four half-lives, and no bug or availability report
   older than the live patch, survives the daily job.

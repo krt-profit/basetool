@@ -73,6 +73,7 @@ public class StopRatingService {
   private final StopRatingRepository reports;
   private final RouteDataSource data;
   private final StopRatingBudget budget;
+  private final StopReportMetrics metrics;
   private final StopRatingNames names;
   private final LatestPatchChange patches;
   private final TradeRouteProperties properties;
@@ -147,9 +148,11 @@ public class StopRatingService {
    */
   public void report(
       @NotNull UUID memberId, @NotNull StopRatingRequest request, @NotNull String origin) {
-    budget.spend(memberId);
+    RatingScale scale = request.object().scale();
+    budget.spend(memberId, scale);
     new StopRatingRules(data.current().catalogue()).require(request.object());
     transaction.executeWithoutResult(_ -> store(memberId, request, origin));
+    metrics.count(scale, StopReportOutcome.STORED);
   }
 
   private void store(

@@ -2982,6 +2982,18 @@ val testLoanerPairsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
   }
 
+val testTradeRouteAdminJs =
+  registerNodeScriptTest(
+    "testTradeRouteAdminJs",
+    "Tests for the switch of the admin page Handelsrouten: the question before switching off, the echoed version and a refused save (REQ-TRADE-167).",
+    "scripts/trade-route-admin.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+  }
+
 val testLoanerTextsJs =
   registerNodeScriptTest(
     "testLoanerTextsJs",
@@ -3442,6 +3454,7 @@ tasks.named("check").configure {
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,
+    testTradeRouteAdminJs,
     testShipDataConceptJs,
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,

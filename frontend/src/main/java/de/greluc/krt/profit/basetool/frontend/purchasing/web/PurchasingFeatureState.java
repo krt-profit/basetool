@@ -19,32 +19,34 @@
 
 package de.greluc.krt.profit.basetool.frontend.purchasing.web;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedSwitch;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.PurchasingStateDto;
-import java.time.Duration;
-import java.time.Instant;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/**
- * Whether the purchasing surface is switched on (REQ-PUR-001), read from the backend and remembered
- * for a short while, because the sidebar asks on every page. A failed read answers {@code false}
- * and is not remembered, so a member the backend refuses never hides the entry from everyone else.
- * A session gate's refusal is such a failure, because the sidebar also renders on the pages a gate
- * leaves open; only a lost session propagates (ADR-0385).
- */
+/** Whether the purchasing surface is switched on (REQ-PUR-001); a failed read counts as off. */
 @Component
-@RequiredArgsConstructor
-@Slf4j
 public class PurchasingFeatureState {
-
-  /** How long a successful answer is kept. */
-  static final Duration TTL = Duration.ofSeconds(30);
 
   private final PurchasingRequestState requestState;
 
-  private volatile Remembered remembered;
+  private final RememberedSwitch surface;
+
+  /**
+   * Creates the state over the capability snapshot of the request.
+   *
+   * @param requestState reads the switch, once per request
+   */
+  public PurchasingFeatureState(@NotNull PurchasingRequestState requestState) {
+    this.requestState = requestState;
+    surface =
+        new RememberedSwitch(
+            "purchasing",
+            () -> {
+              PurchasingStateDto state = requestState.read();
+              return state == null ? null : state.enabled();
+            });
+  }
 
   /**
    * Tells whether the purchasing entries are shown.
@@ -52,30 +54,12 @@ public class PurchasingFeatureState {
    * @return {@code true} while the backend says the surface is on
    */
   public boolean enabled() {
-    Remembered current = remembered;
-    if (current != null && current.until().isAfter(Instant.now())) {
-      return current.enabled();
-    }
-    PurchasingStateDto state;
-    try {
-      state = requestState.read();
-    } catch (RuntimeException e) {
-      SectionFallback.rethrowIfReauthenticationRequired(e);
-      log.debug("Purchasing state unavailable: {}", e.getMessage());
-      return false;
-    }
-    if (state == null) {
-      return false;
-    }
-    remembered = new Remembered(state.enabled(), Instant.now().plus(TTL));
-    return state.enabled();
+    return surface.isOn();
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */
   public void evict() {
-    remembered = null;
+    surface.evict();
     requestState.forget();
   }
-
-  private record Remembered(boolean enabled, Instant until) {}
 }

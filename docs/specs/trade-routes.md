@@ -2925,9 +2925,14 @@ spec).
   member on the same object, scale and side on the same **UTC calendar day** replaces the first: an
   upsert on that key, so two concurrent reports of one member end as one row. What the replaced report
   counted at the last full hour goes on counting until the next one (REQ-TRADE-127).
-- A member reports at most 60 times an hour on the web (`traderoute.ratings.report-budget`); beyond
-  it `429` with `Retry-After`. A report that is refused, for example for an unknown object, counts
-  against that budget as well. A client's reports count against the exchange write quota.
+- A member reports at most 60 times an hour, on the web and through clients together
+  (`traderoute.ratings.report-budget`); beyond it `429` with `Retry-After`. A report that is refused,
+  for example for an unknown object, counts against that budget as well. A client's report also takes
+  a unit of the exchange write quota.
+- `basetool_traderoute_stop_reports_total{scale,outcome}` counts the reports of the web and of the
+  clients, `scale` = `danger`, `bugs`, `availability`, `outcome` = `stored` (a replacement included,
+  counted once its transaction has committed), `budget` (refused by the hourly budget); every pair
+  exists at zero. A report that is refused as invalid or could not be stored is not counted.
 - Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
   object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
   its reports until they end.
@@ -2936,9 +2941,10 @@ spec).
 
 - [x] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
 - [x] The 61st report within an hour answers `429`.
+- [x] A client's reports and those of the web use up the same hour.
 - [x] Deleting a member deletes their reports.
 
-**Enforced by:** `StopRatingServiceTest`
+**Enforced by:** `StopRatingServiceTest`, `StopRatingTransactionTest`
 
 #### REQ-TRADE-118 — Ratings are one organisation-wide pool, anonymous to everyone
 
@@ -4326,8 +4332,8 @@ golden `authorization-matrix.txt` (REQ-SEC-074).
 - [x] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
 
 **Enforced by (the golden):** `AuthorizationMatrixTest`; **(bank roles, web):**
-`TradeRouteRolesTest`, `OperationRoutesControllerTest`; **(bank roles, exchange):**
-`ExchangeTradeRouteGateTest`
+`TradeRouteGateTest`, `TradeRouteRolesTest`, `OperationRoutesControllerTest`; **(bank roles,
+exchange):** `ExchangeTradeRouteGateTest`
 
 #### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
 
@@ -4363,7 +4369,15 @@ On top of REQ-TRADE-165:
   "Speichern"; switching off asks first in the confirm dialog that names the consequence. Below, the
   card "Datenjobs" lists the price, distance and jump-point jobs and the rating and flight cleanups
   (REQ-TRADE-177) with interval, status, last run and result, and notes that the route snapshot is
-  built only while the switch is on.
+  built only while the switch is on. The card follows the section `sync-status` of the room
+  `admin-dashboard` (REQ-FE-015), so a finished run shows without a reload. A cleanup shows the
+  schedule and the status its cron expression gives it, and a failed run shows no count.
+- A flip reaches every other open admin page in place through the section `switch` of the global room
+  `traderoutes-admin`, authorized by a local check for `ADMIN` and published after the commit
+  whatever the switch; only the backend publishes it. An edit in progress, also one begun while the
+  update loads, is never overwritten: the page keeps the choice and the version it began on, shows
+  the pill of REQ-FE-010, and its save answers `409`. An update that stores the edited choice ends
+  the edit.
 - Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170). The general settings
   endpoint `PUT /api/v1/settings/{key}` therefore refuses the key.
 
@@ -4372,19 +4386,31 @@ On top of REQ-TRADE-165:
 - [x] A fresh database starts with the switch off.
 - [x] A flip records one audit event; a save without a change records none.
 - [x] A stale version of the setting answers `409`.
+- [x] A flip by one admin shows on another admin's untouched page without a reload, and leaves an
+  edit in progress alone.
 
-**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `SystemSettingServiceTest`,
-`StoredTradeDataJobsTest`, `TradeRouteAdminPageRenderTest` · **Code:** `TradeRouteSwitch`,
-`TradeRouteSettingsService`, `ModuleOwnedSettings`, `/admin/trade-routes`, V655 · **State:** the
-card "Datenjobs" lists the price, distance and jump-point jobs; the two cleanups join it with the
-jobs themselves
+**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `TradeRouteLiveSyncTest`,
+`LiveSyncSubscriptionAuthorizerTest`, `LiveSyncWebSocketHandlerTest`, `LiveSyncTopicTest`,
+`LiveSyncSectionMapParityTest`, `SystemSettingServiceTest`,
+`StoredTradeDataJobsTest`, `RouteDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
+`trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
+`TradeRouteSettingsService`, `ModuleOwnedSettings`, `RouteDataJobs`, `/admin/trade-routes`, V655,
+V750
 
 #### REQ-TRADE-168 — While the switch is off the route tool answers `404` and hides, and its data stays
 
 - Every route-tool endpoint except the state read and the admin endpoints answers
   `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
   flights and the history, web and exchange (REQ-TXCH-001). One guard before every controller of the
-  module decides this, so a new endpoint is closed unless it is marked to answer.
+  module decides this, so a new endpoint is closed unless it is marked to answer. A controller of
+  another module that shows the tool's data, as the routes of an operation, is marked to close.
+- The web pages have the same guard before every controller of their domain. The web app remembers the
+  switch for 30 seconds, so a flip reaches every running copy within that time, and a remembered
+  switch keeps answering through an outage.
+- While the switch is neither remembered nor readable, every page of the tool answers with the outage
+  page, never with "nicht eingeschaltet" and never with an empty planner; the navigation hides the
+  tool. A caller the backend refuses the switch sees that refusal (`403`), and one a session gate
+  holds goes to the page of that gate; neither answer is remembered for others.
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
@@ -4405,10 +4431,14 @@ jobs themselves
   `MissionRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
-**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module, and
-`TradeRouteSwitchDataTest` for saved routes, shares and reports;
-**(the navigation):** `TradeRouteNavigationAdviceTest`, `NavigationRegistryTest`,
-`TradeRoutePageRenderTest` · **Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
+**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module and
+finds a route-tool path another module serves ungated, and `TradeRouteSwitchDataTest` for saved
+routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGateTest`,
+`TradeRouteAdminPageRenderTest` (the page "Signal verloren"), `NavigationTradeRoutesTest`,
+`TradeRouteNavigationAdviceTest`, `NavigationRegistryTest`, `TradeRoutePageRenderTest`,
+`TradeRouteFeatureStateTest`, `RememberedAnswerTest` · **Code:** `TradeRouteGate`,
+`TradeRoutePageGate`, `TradeRouteFeatureState`, `RememberedAnswer`, `AnswersWhileSwitchedOff`,
+`ClosesWithRouteTool`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
@@ -4425,6 +4455,10 @@ jobs themselves
 
 - [x] With the switch off the price job still runs and stores prices, and no snapshot is built.
 - [x] Switching on builds a snapshot before the first route job runs.
+
+**Enforced by:** `UexCommodityPriceRunIntegrationTest#thePriceJobStoresPricesWhileTheRouteToolIsOff`,
+`RouteDataKeeperTest#nothingIsBuiltByAChangeOrTheCheckWhileTheToolIsOff`,
+`RouteDataKeeperTest#theCheckBuildsTheFirstDataOnceTheToolIsOn`
 
 ### Audit
 
@@ -4477,8 +4511,8 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
   complete.
 
 **Enforced by:** `SavedRouteServiceTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
-`TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `RouteLockOrderIntegrationTest`,
-`AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
+`TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `RouteLockOrderIntegrationTest` (the
+writes), `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
 `audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion)
 
 #### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
@@ -4555,7 +4589,8 @@ ceiling of REQ-AUDIT-006.
 
 - [x] An hourly price run records one `CATALOGUE_SYNC_RUN_FINISHED` with `job=prices`.
 
-**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`
+**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`,
+`AdminAuditLogModalRenderMvcTest` (the detail in the viewer's catalogue tab)
 
 #### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
 
@@ -4578,6 +4613,9 @@ Each is a documented exception of REQ-AUDIT-001:
 
 - [x] A search, a report and a personal flight's tick each record no audit row.
   *`RouteJobsControllerTest`, `ExchangeStopRatingsTest`, `FlightsTest`.*
+
+**Enforced by (the search and the stop overheads):** `TradeRouteUnauditedActionsTest` · **(the
+reports):** `StopRatingServiceTest`
 
 ### Notice
 
@@ -4623,15 +4661,22 @@ REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id
 | `uex_price_sync` | hourly (`traderoute.prices.interval`) | price rows stored |
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
-| `stop_rating_cleanup` | daily | reports deleted |
-| `traderoute_flight_cleanup` | daily | flights ended, history entries deleted and mission routes that forgot a ship |
+| `stop_rating_cleanup` | daily (`traderoute.ratings.cleanup-cron`, UTC) | reports deleted |
+| `traderoute_flight_cleanup` | daily (`traderoute.flight.cleanup-cron`, UTC) | flights ended, history entries deleted and mission routes that forgot a ship |
 
 Each reports executions, duration, last success, items, step failures and `enabled` through
-`TaskMetrics`. The price step leaves `uex_sync`.
+`TaskMetrics`. The price step leaves `uex_sync`. The cron expression `-` switches a cleanup
+off: it then publishes no `enabled`, so `ScheduledJobStale` does not expect it. The alert allows
+26 hours between two runs, so a cleanup that runs less often than daily fires it. A finished run
+whose row for the admin page cannot be stored stays a success and is logged.
 
 **Acceptance**
 
-- [ ] Each job publishes its executions, duration, items and enabled gauge after its first run.
+- [x] Each job publishes its executions, duration, items and enabled gauge after its first run.
+
+**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexTravelDataSchedulerTest` ·
+**(the cleanups):** `StopRatingCleanupTaskTest`, `FlightCleanupTaskTest`, `JobScheduleTest`,
+`RouteDataJobsTest`
 
 #### REQ-TRADE-178 — Route jobs are counted by lane, building block, length, channel and outcome
 
@@ -4639,36 +4684,62 @@ Each reports executions, duration, last success, items, step failures and `enabl
   - `lane` = `search`, `fast`;
   - `type` = `search`, `optimise_pinned`, `replan_cargo`, `candidates`, `alternatives` (the
     building block, REQ-TRADE-044); the build start and an append run under `candidates`, an edit
-    job in flight under its block;
+    job in flight under its block, and the cargo a reader outside the circle gets under
+    `replan_cargo`;
   - `length` = `short` (2–5 stops), `long` (6–10), by the stops the job plans, the boundary being
     the long-job constant of REQ-TRADE-042;
   - `channel` = `web`, `exchange`;
   - `outcome` = `completed`, `deadline`, `stopped`, `discarded` (replaced by a newer job of the
-    member, channel or tab), `lease_expired`, `failed`, `cache_hit`, `joined`.
+    member, channel or tab), `not_fitting` (the edit was refused with a reason instead of a route,
+    REQ-TRADE-044), `lease_expired`, `failed`, `cache_hit`, `joined`.
+  - Every job counts once. A job that an equal computation serves counts at its start as `joined` or
+    `cache_hit` and not again at its end. The job that started the computation counts at its end;
+    when a stop and the end meet, the first one to claim the job in the shared store counts it. A
+    job that left a shared computation counts by its own end, and a stopped job whose result cannot
+    be written counts as `failed`.
+  - A job whose replica shuts down counts as `lease_expired`; one whose replica died does so once
+    somebody reads it.
+  - A job pushed out by the member's newer ones is counted then, unless it was counted already: as
+    `discarded` while its computation still runs, else by its end.
+  - Three gaps are accepted: a job whose replica died and that nobody reads again is not counted, and
+    neither is an end whose storing or claim Redis never confirmed; and one start counts twice, as
+    `discarded` and as `joined` or `cache_hit`, when a newer search of the member replaces it in the
+    moment it loses the shared computation to an equal request.
 - `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
-  buckets up to the deadline.
+  buckets up to the deadline. It times computations, not jobs; one that a stop cut short or that
+  failed is left out.
 - `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
-  `long_slot_full`, `exchange_slot_busy`, `budget`, `daily_cap`; every reason registered at zero.
+  `long_slot_full`, `exchange_slot_busy`, `fast_lane_full`, `edit_limit` (a member's third edit step
+  at a time), `budget`; every reason registered at zero. A replica that shuts down refuses without
+  counting. The gateway refuses a client's jobs beyond the day's cap before the relay (REQ-TXCH-009)
+  and counts them in `basetool_ingest_exchange_refused_total{reason="daily_cap"}` (REQ-TXCH-020).
 - Exchange clients count here with `channel="exchange"` and in the generic per-client counters of
   REQ-XCH-028 (REQ-TXCH-020); the family has no per-route meter of its own.
 
 **Acceptance**
 
-- [ ] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
-- [ ] Each refusal of REQ-TRADE-042 counts once under its reason; every reason exists at zero.
+- [x] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
+- [x] Each refusal of REQ-TRADE-042 counts once under its reason, a client's daily cap at the
+  gateway; every reason of the backend exists at zero.
+
+**Enforced by:** `RouteJobMetricsTest`, `RouteJobsCountedTest`, `JobBudgetTest`,
+`ExchangeLimitFilterTest`
 
 #### REQ-TRADE-179 — Gauges show the switch, the snapshot's age and the prices' freshness
 
 - `basetool_traderoute_enabled`, `1` while the switch is on, else `0`; the guard of the engine
   alerts.
 - `basetool_traderoute_snapshot_age_seconds`, per replica, the age of the data version it computes
-  on; published only while the switch is on.
+  on, grown at each scrape since the last good read, so it also grows while the database is away;
+  published only while the switch is on.
 - `basetool_uex_price_rows{freshness}`, `freshness` = `fresh`, `stale`, `expired` by
   REQ-TRADE-004.
 
 **Acceptance**
 
-- [ ] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+- [x] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+
+**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
 
@@ -4694,22 +4765,28 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   - `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
-  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, for 10 minutes.
+  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, or a replica without one,
+    for 10 minutes. New searches and edit steps have by then been failing there for up to about
+    2 hours: from 15 minutes after the last good read on at the latest (REQ-TRADE-043), without a
+    job that could count as failed. The panel of the snapshot age and the backend log show it
+    earlier; the alert's text and its notes say so.
   - `TradeRouteJobFailures`: `failed` plus `lease_expired` above 5 % of all route jobs over
     30 minutes.
   - `TradeRouteSearchLaneSaturated`: more than 20 `search_lane_full` refusals in 15 minutes,
     sustained for 15 minutes.
   - `TradeRouteDeadlineHits`: more than 25 % of the `length="short"` searches ending at the
-    deadline over 1 hour.
+    deadline over 1 hour, with at least 10 such searches in that hour.
 - Long jobs raise no alert; their deadline share and the long slot's refusals show on the dashboard.
 
 **Acceptance**
 
-- [ ] Every engine alert stays silent while the switch is off, whatever its metrics.
+- [x] Every engine alert stays silent while the switch is off, whatever its metrics.
 - [x] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
 
 **Enforced by:** `trade_route_price_sync_stale_test.yml`,
-`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs)
+`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs),
+`trade_route_snapshot_stale_test.yml`, `trade_route_job_failures_test.yml`,
+`trade_route_search_lane_saturated_test.yml`, `trade_route_deadline_hits_test.yml` (the engine)
 
 #### REQ-TRADE-182 — The dashboard `16-trade-routes` shows jobs, route jobs and data age
 
@@ -4720,11 +4797,14 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   length; deadline share and cache hits.
 - **Refusals:** by reason, the long slot's apart.
 - **Data:** snapshot age per replica, price rows by freshness, the switch.
+- **Stop ratings:** reports by scale and outcome (REQ-TRADE-117).
 - **Flights:** flights by kind and outcome, conflicts by part.
 
 **Acceptance**
 
-- [ ] Every panel queries a metric of REQ-TRADE-177…180.
+- [x] Every panel queries a metric of REQ-TRADE-117 or REQ-TRADE-177…180.
+
+**Enforced by:** `TradeRouteMonitoringTest`
 
 ### Live update
 
@@ -4787,7 +4867,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - A global room with the section `data`, published when a replica builds a new data version
   (prices, geometry, rating aggregates). Authorized by a local role check (`KRT_MEMBER` or
-  `ADMIN`).
+  `ADMIN`). Only the backend publishes it; the relay drops a browser's frame.
 - An open route page shows "new prices – check route" and changes nothing by itself
   (REQ-TRADE-008); the stop ratings page swaps its aggregates in place.
 - A shared route is a frozen copy and has no room; a revoke does not touch a recipient's open page.
@@ -4797,6 +4877,10 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [x] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
   ratings page.
+- [x] A browser's frame for the room reaches nobody.
+
+**Enforced by (the room):** `LiveSyncWebSocketHandlerTest`, `LiveSyncSubscriptionAuthorizerTest`,
+`TradeRouteLiveSyncTest`
 
 **Enforced by:** `TradeRouteLiveSyncTest`, `:frontend:testRoutePlannerJs`,
 `:frontend:testRouteListPagesJs`

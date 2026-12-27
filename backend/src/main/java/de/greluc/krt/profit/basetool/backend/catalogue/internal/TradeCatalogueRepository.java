@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PriceRowAges;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterialJpql;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -123,6 +125,25 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
       ORDER BY p.terminal.id, p.material.id
       """)
   List<TradeOfferFacts> findOffers();
+
+  /**
+   * Counts the price rows with a price on one of their sides by their report time.
+   *
+   * @param freshSince from when on a row is fresh
+   * @param staleSince from when on an older row is stale
+   * @return the counts
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.PriceRowAges(
+          COUNT(CASE WHEN p.dateModified >= :freshSince THEN 1 END),
+          COUNT(CASE WHEN p.dateModified < :freshSince AND p.dateModified >= :staleSince
+                THEN 1 END),
+          COUNT(CASE WHEN p.dateModified IS NULL OR p.dateModified < :staleSince THEN 1 END))
+      FROM MaterialPrice p
+      WHERE p.priceBuy IS NOT NULL OR p.priceSell IS NOT NULL
+      """)
+  PriceRowAges countOffersByAge(Instant freshSince, Instant staleSince);
 
   /**
    * Finds the terminals among some ids, whatever their state.
