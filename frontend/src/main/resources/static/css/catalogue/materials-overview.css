@@ -149,10 +149,13 @@
     .table-wrapper {
         --mtx-name-width: 220px;
         --mtx-line-height: 3.25rem;
+        --mtx-system-height: 1.75rem;
+        --mtx-terminal-height: 3.5rem;
 
         overflow: auto;
         max-height: max(20rem, calc(var(--krt-panel-viewport-rest) - 16rem));
-        scroll-padding: 84px 0 0 var(--mtx-name-width);
+        scroll-padding: calc(var(--mtx-system-height) + var(--mtx-terminal-height)) 0 0
+            var(--mtx-name-width);
     }
 
     .mtx-hint {
@@ -301,7 +304,7 @@
 
     .matrix-table .row-system th {
         top: 0;
-        height: 28px;
+        height: var(--mtx-system-height);
         box-sizing: border-box;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -309,8 +312,8 @@
     }
 
     .matrix-table .row-terminal th {
-        top: 28px;
-        height: 56px;
+        top: var(--mtx-system-height);
+        height: var(--mtx-terminal-height);
         box-sizing: border-box;
         border-bottom: 2px solid var(--color-primary);
     }

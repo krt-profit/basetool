@@ -533,8 +533,8 @@ accepted this.
   lists the places whose shops sell it the same way, by the last reported price.
 - A commodity ranks by its expected price (REQ-DATA-030). Where that is an average that reads
   differently from the last reported price, the row shows „Ø 1.080 aUEC", then „zuletzt 1.100 aUEC" and
-  its age; otherwise it shows the one price. A line above the rows says what counts. An expired report stays below every other one, whatever
-  its average. Decided by the owner on 2026-12-27.
+  its age; otherwise it shows the one price. A line above the rows says what counts. An expired report
+  stays below every other one, whatever its average. Decided by the owner on 2026-12-27.
 - A place stands in the list once, with its best terminal. An item's price counts as expired after the
   days of REQ-MAP-018 (`starmap.shops.old-after-days`). The list covers all systems, whatever level is
   on screen, and names the systems that are not loaded.

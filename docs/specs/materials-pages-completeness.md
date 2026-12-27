@@ -84,10 +84,11 @@ text sits visually hidden in the cell, so a screen reader reads it with the cell
 move between the cells, left of the first terminal to the name, and pass over the category heads.
 Home and End go to the first and last terminal, Page Up and Page Down move by a screenful. A cell
 the keys reach is scrolled fully into view, clear of the head and the name column, and a row outside
-the drawn window is drawn first. Material rows and category heads have one height, `--mtx-line-height`,
-which grows with the text size and which the script measures. When scrolling removes the focused row, the focus goes to the first
-row in sight. While a cell has the focus, only a moved pointer takes the hint away from it. Decided
-by the owner on 2026-12-27.
+the drawn window is drawn first. Material rows and category heads have one height,
+`--mtx-line-height`, which the script measures; it and the height of the table's head grow with the
+text size. When scrolling removes the focused row, the focus goes to the first row in sight. While a
+cell has the focus, only a moved pointer takes the hint away from it. Decided by the owner on
+2026-12-27.
 
 „+ Filter" also holds „Nur mit Einkaufsmöglichkeit": it hides every material row that has no
 positive purchase price in any of the shown terminals, and a category left without rows disappears

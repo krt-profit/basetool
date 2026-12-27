@@ -1929,11 +1929,11 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   (REQ-INV-072), the profit calculator (REQ-UI-027) and the commodity filter of the star map with
   the best prices of its area (REQ-MAP-024, REQ-MAP-019). On a tie the sale value, the profit
   calculator and the material page take the terminal first by name, ignoring case; the star map takes
-  the later report. `MaterialPriceDto` and `MaterialMatrixItemDto` carry it as `expectedPriceBuy` and `expectedPriceSell` beside the last
-  reported prices, `StarmapOfferDto` as `price` beside `lastPrice`. The price table of the material
-  page, the terminal choice when stock is booked out as sold and the trade tab of a place on the star
-  map (REQ-MAP-017) show the last reported price. Decided by the owner
-  on 2026-12-27: over 7,181 reports the average missed the next reported price by 4.3 % on average
+  the later report. `MaterialPriceDto` and `MaterialMatrixItemDto` carry it as `expectedPriceBuy`
+  and `expectedPriceSell` beside the last reported prices, `StarmapOfferDto` as `price` beside
+  `lastPrice`. The price table of the material page, the terminal choice when stock is booked out as
+  sold and the trade tab of a place on the star map (REQ-MAP-017) show the last reported price.
+  Decided by the owner on 2026-12-27: over 7,181 reports the average missed the next reported price by 4.3 % on average
   and by 13.6 % at the 95th percentile, the last reported price by 4.7 % and 20.0 %.
 
 **Acceptance**
