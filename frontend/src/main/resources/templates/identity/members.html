@@ -123,7 +123,7 @@
             <th:block th:ref="consolidate-modal-body">
                 <div class="krt-modal-body">
                     <label for="consolidate-target" th:text="#{members.consolidate.modal.targetLabel}">Konto, das bleibt</label>
-                    <select id="consolidate-target" data-krt-combobox="remote-users"
+                    <select id="consolidate-target" required data-krt-combobox="remote-users"
                             th:attr="data-combobox-placeholder=#{members.consolidate.modal.targetPlaceholder}">
                         <option value="" th:text="#{members.consolidate.modal.targetPlaceholder}">-- Konto wählen --</option>
                     </select>

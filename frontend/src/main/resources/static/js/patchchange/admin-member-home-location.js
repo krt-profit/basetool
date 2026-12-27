@@ -191,7 +191,7 @@ function initMemberHomeLocation() {
             picked.name,
         ]);
         confirmSubmit.textContent = format(i18n.confirmSubmit, [picked.name]);
-        krtModal.open(MODAL_ID, { focus: confirmSubmit });
+        krtModal.open(MODAL_ID);
     });
     formEl.addEventListener('submit', (event) => {
         event.preventDefault();

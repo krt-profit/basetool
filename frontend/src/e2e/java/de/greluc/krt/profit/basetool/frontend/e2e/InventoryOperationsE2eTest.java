@@ -1504,6 +1504,7 @@ class InventoryOperationsE2eTest {
     assertThat(action).hasAttribute("data-stolen", String.valueOf(currentlyStolen));
     action.click();
     assertThat(page.locator("#stolenMarkModal")).isVisible();
+    assertThat(page.locator("#stolenMarkModal .krt-modal-foot .btn-ghost")).isFocused();
     if (amount == null) {
       page.locator("[data-testid='stolen-mark-all']").click();
     } else {

@@ -5,6 +5,7 @@
         position: fixed;
         inset: 0;
         background: color-mix(in srgb, var(--color-bg-black) 75%, transparent);
+        backdrop-filter: none;
         display: flex;
         align-items: center;
         justify-content: center;

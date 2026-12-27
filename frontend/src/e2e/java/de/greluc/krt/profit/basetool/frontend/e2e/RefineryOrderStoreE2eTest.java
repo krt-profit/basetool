@@ -112,6 +112,7 @@ class RefineryOrderStoreE2eTest {
         page.locator("[data-trigger='rod-open-store']").click();
         assertThat(page.locator("#storeModal"))
             .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));
+        assertThat(page.locator("#storeForm .krt-modal-foot .btn-ghost")).isFocused();
         page.waitForResponse(
             response ->
                 response.url().contains("/refinery-orders/" + orderId + "/store")

@@ -25,9 +25,10 @@
 
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
 const STUBS = {
+    '/js/kernel/just-disabled.js': UI_STUBS['/js/kernel/just-disabled.js'],
     '/js/kernel/krt-modal.js':
         'const krtModal = { open() {}, close() {}, isOpen() { return false; }, topmost() { return null; }, layerRoot() { return null; } };',
     '/js/kernel/toast.js': [
