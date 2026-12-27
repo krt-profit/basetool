@@ -915,9 +915,11 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   is divided by capacity instead, which loses nothing to rounding.
 - **Search:** a stop order is scored with the combined hold and the summed budgets as one pool;
   the beam's candidates and the alternatives are then re-planned with the exact per-ship LP and
-  ranked again. A stop order is a candidate once, however often the search meets it. With a minimum
-  profit a route becomes a candidate only once each ship's own cash reaches it. Only exact plans are
-  shown.
+  ranked again. A stop order is a candidate once, however often the search meets it. An order with a
+  stop at which the pool finds nothing to do is one as well while some ship cannot pay its share, as
+  a ship may trade there with its own cash; not under maximum profit, where every such detour would
+  tie with the order without it. With a minimum profit a route becomes a candidate only once each
+  ship's own cash reaches it. Only exact plans are shown.
 - The result shows per ship the shopping list per stop, the capital it needs (peak outlay),
   revenue, profit and aUEC/h (its profit ÷ the convoy duration), and the convoy total.
 - A ship with an unknown leg time makes that leg unknown; an estimated ship makes the route

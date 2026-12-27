@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import java.util.ArrayList;
@@ -400,18 +401,29 @@ public final class RouteSearch {
 
   /**
    * Keeps a route as an answer; one with a stop nobody asked for and nothing to do goes without.
+   * The route with the stop stays a candidate too while a ship may still trade there.
    */
   private void answerWith(@NotNull EvaluatedRoute route) {
     StopOrder busy = withoutIdleStops(route);
-    if (busy.size() == route.order().size()) {
-      if (offered.add(busy)) {
-        offer(route);
-      }
-    } else if (busy.size() >= StopRules.SMALLEST_ROUTE
+    boolean idle = busy.size() < route.order().size();
+    if ((!idle || mayBecomeBusy(route)) && offered.add(route.order())) {
+      offer(route);
+    }
+    if (idle
+        && busy.size() >= StopRules.SMALLEST_ROUTE
         && !offered.contains(busy)
         && evaluator.bound(busy).orElse(RouteGoal.NO_ANSWER) >= answerThreshold()) {
       evaluate(busy, answerThreshold());
     }
+  }
+
+  /**
+   * Whether a stop with nothing to do for the common purse is worth planning ship by ship: a ship
+   * that cannot pay its share may trade there. Under maximum profit such a stop costs nothing, so
+   * every detour would tie with the route without it and fill the candidates.
+   */
+  private boolean mayBecomeBusy(@NotNull EvaluatedRoute route) {
+    return !route.payable() && goal.objective() != RouteObjective.MAX_PROFIT;
   }
 
   /**

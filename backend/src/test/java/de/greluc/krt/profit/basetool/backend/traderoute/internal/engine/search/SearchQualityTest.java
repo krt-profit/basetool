@@ -99,7 +99,11 @@ class SearchQualityTest {
     "MAX_PROFIT, 2, 1043",
     "MAX_PROFIT, 2, 1874",
     "MAX_PROFIT, 3, 808",
-    "MAX_PROFIT, 3, 1741"
+    "MAX_PROFIT, 3, 1741",
+    "PROFIT_PER_HOUR, 2, 1073",
+    "PROFIT_PER_HOUR, 2, 1547",
+    "PROFIT_PER_HOUR, 3, 1974",
+    "FASTEST, 2, 523"
   })
   @DisplayName("a convoy short of cash gets the route its common purse rates too low")
   void aConvoyShortOfCashGetsTheRouteItsCommonPurseRatesTooLow(
