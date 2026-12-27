@@ -140,6 +140,14 @@ test('the focus moves above the editor only when another loadout is shown', asyn
     assert.equal(it.page.active.textContent, 'Name l2');
 });
 
+test('a press on the tab already on view keeps the focus on it', async () => {
+    const it = openLoadoutPage({ net: () => ({ delay: 20 }) });
+    await it.page.click(it.tab('l1'));
+    await it.idle();
+    assert.equal(it.shown(), 'l1');
+    focused(it, it.tab('l1'));
+});
+
 test('a loadout that cannot be shown after a copy leaves the address', async () => {
     const it = openLoadoutPage({ net: ({ method }) => ({ delay: 20, lost: method === 'GET' }) });
     const before = it.page.location.href;
