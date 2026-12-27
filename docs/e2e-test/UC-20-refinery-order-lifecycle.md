@@ -27,7 +27,7 @@ Der User öffnet die Detailseite `/refinery-orders/{id}` (Bearbeiten/Abbrechen) 
 2. **Abbrechen** — Detailseite, Abbrechen-Submit im `…/{id}/delete`-Formular; das KRT-Bestätigungsmodal öffnet (#575) und wird mit `.krt-confirm-overlay .krt-confirm-ok` bestätigt; gewartet wird auf die Antwort des Delete-`POST`.
 3. **Status-Filter** — `/refinery-orders` (Segment „Läuft", also `OPEN`+`IN_PROGRESS`) zeigt den abgebrochenen Auftrag nicht; `/refinery-orders?status=CANCELED` zeigt ihn.
 4. **API-Edges** — Anlegen an einer Nicht-Raffinerie-Location (400), Anlegen mit leerer Waren-Liste (400), Update mit veralteter `version` (409).
-5. **Live-Sync** (`RefineryOrderLiveSyncE2eTest`, #1238) — zwei Browser-Kontexte desselben Nutzers öffnen denselben Auftrag, setzen je den Reload-Marker und warten, bis `window.krtLiveSync.subscribedTopics()` nicht leer ist. Kontext A macht das Formular absendbar (erste Option der Eingangsmaterial-Combobox), ändert Ore-Sales und speichert; Kontext B schaut nur zu.
+5. **Live-Sync** (`RefineryOrderLiveSyncE2eTest`, #1238) — zwei Browser-Kontexte desselben Nutzers öffnen denselben Auftrag, setzen je den Reload-Marker und warten, bis Kontext B dem Raum `refinery-order:{id}` beigetreten ist (`E2eSupport.awaitRooms`). Kontext A macht das Formular absendbar (erste Option der Eingangsmaterial-Combobox), ändert Ore-Sales und speichert; Kontext B schaut nur zu.
 6. **Warenzeile** (`RefineryOrderGoodsRowE2eTest`, REQ-REFINERY-030) — ein Auftrag mit 29 Ausgangs-Units auf der deutschen Detailseite (`?lang=de`): Ore-Sales ändern und speichern. Ein zweiter Auftrag, dessen Eingangsmaterial nach dem Anlegen ausgeblendet wird (`hideMaterial`): Qualität ändern und speichern, danach in der Combobox die erste Option wählen.
 
 ## Erwartetes Ergebnis
