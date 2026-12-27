@@ -37,6 +37,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.BoundingBox;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -445,7 +446,10 @@ class TradeRoutesE2eTest {
         page.locator("#optab-missions").click();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
 
+        watching.setViewportSize(PHONE_WIDTH, WINDOW_HEIGHT);
         E2eSupport.navigate(watching, tab + "&lang=de");
+        assertThat(watching.locator("#tab-routes"))
+            .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
         watching.locator("[data-mission-open]").click();
         assertThat(watching.locator("[data-fleet-drive]")).isVisible();
         for (int width : WINDOW_WIDTHS) {

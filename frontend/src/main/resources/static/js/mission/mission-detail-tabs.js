@@ -23,6 +23,7 @@ import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
 import { readDraftFlags } from '/js/kernel/krt-draft-flags.js';
 import { freeBand } from '/js/kernel/krt-free-band.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 import { missionHooks } from '/js/mission/mission-hooks.js';
 
 /** The form key of the mission form while it edits a mission the member may edit (REQ-FE-041). */
@@ -117,6 +118,8 @@ function initMissionDetailTabs() {
         document.querySelectorAll('.tab-pane').forEach((p) => {
             p.classList.toggle('on', p.id === `pane-${key}`);
         });
+        const shown = tabs.find((t) => t.getAttribute('data-tab') === key);
+        if (shown) revealTab(shown);
         if (editBtn) {
             editBtn.setAttribute('aria-pressed', String(editing));
         }
