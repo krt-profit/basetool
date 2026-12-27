@@ -20,7 +20,7 @@
 /** The list of a mission's routes as a dialog stores into it, with the order it builds on (REQ-TRADE-111). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { cargoOf, figuresOf } from '/js/traderoute/route-content.js';
 import { readMissionRoutes } from '/js/traderoute/route-reads.js';
 
@@ -44,7 +44,6 @@ import { readMissionRoutes } from '/js/traderoute/route-reads.js';
  * @returns {MissionList} the list
  */
 export function missionList(missionId, shown, onRead) {
-    const url = missionRoutesUrl(missionId);
     let today = shown;
     return {
         today: () => today,
