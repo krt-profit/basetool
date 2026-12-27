@@ -19,15 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -275,6 +274,20 @@ public record P4kCatalogue(
     };
   }
 
+  /** Changes the records of one kind. */
+  @FunctionalInterface
+  private interface RecordChange {
+
+    /**
+     * Returns the records to list instead.
+     *
+     * @param records the listed records
+     * @return the records, each of the class of the list
+     */
+    @NotNull
+    List<? extends P4kRecord> changed(@NotNull List<? extends P4kRecord> records);
+  }
+
   /**
    * Returns a copy whose records of one kind went through a function; every other part stays.
    *
@@ -290,7 +303,7 @@ public record P4kCatalogue(
     if (kind == P4kKind.SHIP_PLEDGE) {
       throw new IllegalArgumentException("The pledge dataset is no list of records.");
     }
-    return replaced(head, kind, records -> records.stream().map(mapper));
+    return replaced(head, kind, records -> records.stream().map(mapper).toList());
   }
 
   /**
@@ -315,18 +328,19 @@ public record P4kCatalogue(
   }
 
   private static int repeats(@NotNull List<? extends P4kRecord> records) {
-    return records.size() - Math.toIntExact(firstOfEachGuid(records).count());
+    return records.size() - firstOfEachGuid(records).size();
   }
 
   @NotNull
-  private static Stream<? extends P4kRecord> firstOfEachGuid(
+  private static List<? extends P4kRecord> firstOfEachGuid(
       @NotNull List<? extends P4kRecord> records) {
     Set<UUID> seen = new HashSet<>();
     return records.stream()
         .filter(record -> {
           UUID guid = record.parsedGuid();
           return guid == null || seen.add(guid);
-        });
+        })
+        .toList();
   }
 
   /**
@@ -339,9 +353,7 @@ public record P4kCatalogue(
    */
   @NotNull
   private P4kCatalogue replaced(
-      @NotNull P4kCatalogueHead head,
-      @NotNull P4kKind kind,
-      @NotNull Function<List<? extends P4kRecord>, Stream<? extends P4kRecord>> change) {
+      @NotNull P4kCatalogueHead head, @NotNull P4kKind kind, @NotNull RecordChange change) {
     return new P4kCatalogue(
         head,
         mapped(kind, P4kKind.MANUFACTURER, manufacturers, P4kManufacturerDto.class, change),
@@ -436,7 +448,14 @@ public record P4kCatalogue(
       @NotNull P4kKind listKind,
       @NotNull @Unmodifiable List<T> records,
       @NotNull Class<T> type,
-      @NotNull Function<List<? extends P4kRecord>, Stream<? extends P4kRecord>> change) {
-    return kind == listKind ? change.apply(records).map(type::cast).toList() : records;
+      @NotNull RecordChange change) {
+    if (kind != listKind) {
+      return records;
+    }
+    List<T> changed = new ArrayList<>(records.size());
+    for (P4kRecord record : change.changed(records)) {
+      changed.add(type.cast(record));
+    }
+    return List.copyOf(changed);
   }
 }

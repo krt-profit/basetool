@@ -128871,6 +128871,9 @@
               "format" : "double"
             }
           },
+          "craftingScu" : {
+            "type" : "number"
+          },
           "fuelHydrogenScu" : {
             "type" : "number",
             "format" : "double"
@@ -128893,6 +128896,9 @@
           "medicalTier" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "miningScu" : {
+            "type" : "number"
           },
           "oreCapacityScu" : {
             "type" : "number",

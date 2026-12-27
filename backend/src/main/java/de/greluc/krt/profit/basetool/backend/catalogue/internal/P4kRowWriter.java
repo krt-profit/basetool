@@ -309,6 +309,26 @@ final class P4kRowWriter {
   }
 
   /**
+   * Clears a stored value the catalogue shows to be wrong without stating the right one.
+   *
+   * @param column the column cleared
+   * @param current the row's value
+   * @param setter writes the value
+   * @param label renders the value for the report
+   * @param <V> the value type
+   */
+  <V> void withdraw(
+      @NotNull String column,
+      @NotNull V current,
+      @NotNull Consumer<V> setter,
+      @NotNull Function<V, String> label) {
+    if (context.isApply()) {
+      setter.accept(null);
+    }
+    log(column, label.apply(current), null);
+  }
+
+  /**
    * Writes a sourced value the catalogue leads, as {@link #lead(String, Object, Object, Consumer,
    * Function)} does, and reports one it cannot read.
    *

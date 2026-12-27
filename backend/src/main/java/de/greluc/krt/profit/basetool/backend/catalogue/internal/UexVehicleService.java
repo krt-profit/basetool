@@ -378,7 +378,8 @@ public class UexVehicleService {
   /**
    * Copies every UEX-sourced column from the DTO onto the entity; a field missing upstream clears
    * the local value to {@code null}. Cargo, maximum crew and mass go through the P4K precedence
-   * (REQ-P4K-031), and the minimum crew never stays above the kept maximum.
+   * (REQ-P4K-031), where a cargo that is only the installed total counts as none, and the minimum
+   * crew never stays above the kept maximum.
    *
    * @param shipType local row being updated
    * @param dto inbound DTO
@@ -388,7 +389,7 @@ public class UexVehicleService {
       @NotNull ShipType shipType, @NotNull UexVehicleDto dto, @NotNull P4kLedColumns led) {
     shipType.setUexSlug(dto.slug());
     shipType.setNameFull(dto.nameFull());
-    led.write("scu", shipType.getScu(), dto.scu(), shipType::setScu);
+    led.write("scu", shipType.cargoCapacityScu(), dto.scu(), shipType::setScu);
     UexValues.CrewRange crew = UexValues.parseCrew(dto.crew());
     shipType.setCrewMin(crew.min());
     led.write("crew_max", shipType.getCrewMax(), crew.max(), shipType::setCrewMax);

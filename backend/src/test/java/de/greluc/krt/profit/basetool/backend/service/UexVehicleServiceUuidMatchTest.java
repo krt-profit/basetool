@@ -969,6 +969,27 @@ class UexVehicleServiceUuidMatchTest {
   }
 
   @Test
+  void aP4kKnownShipWhoseCargoIsOnlyTheInstalledTotal_takesTheUexCargo() {
+    UexVehicleDto dto = vehicleDto(5, "", "Avenger Titan");
+    ShipType open = new ShipType();
+    open.setId(UUID.randomUUID());
+    open.setName("Avenger Titan");
+    open.setUexVehicleId(5);
+    open.setP4kUuid(UUID.randomUUID());
+    open.setScu(new BigDecimal("14.000"));
+    open.setInstalledScu(new BigDecimal("14.000"));
+    open.setFreightComplete(false);
+    when(uexClient.getVehicles()).thenReturn(fetched(List.of(dto)));
+    when(shipTypeRepository.findByUexVehicleId(5)).thenReturn(Optional.of(open));
+    when(shipTypeRepository.save(any(ShipType.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    service.syncVehicles();
+
+    assertEquals(dto.scu(), open.getScu());
+    assertEquals(dto.scu(), open.cargoCapacityScu());
+  }
+
+  @Test
   void aShipWithoutAP4kGuidTakesTheUexValues() {
     UexVehicleDto dto = vehicleDto(5, "", "Avenger Titan");
     ShipType uexOnly = new ShipType();

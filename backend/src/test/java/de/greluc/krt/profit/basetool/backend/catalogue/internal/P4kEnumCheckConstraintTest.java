@@ -139,6 +139,8 @@ class P4kEnumCheckConstraintTest {
           "ship_type_loadout_port.mount_editability",
           "ship_type_loadout_port.visibility",
           "ship_type_loadout_port.visibility_value_origin",
+          "ship_type_loadout_port.cargo_purpose",
+          "ship_type_loadout_port.cargo_purpose_value_origin",
           "game_faction.faction_type",
           "game_faction.default_reaction",
           "game_faction_friendly_fire.reaction",

@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,7 +77,7 @@ class P4kReducedRowKeysTest {
     "definitions.ammoDefinitions,recordIndex,items",
     "definitions.damageResistanceMacros,source.guid,items",
     "projections.shipBaseFacts,shipGuid,ships",
-    "placements.facilityInstances,shipGuid,cargoContainers",
+    "placements.facilityInstances,shipRecordIndex,cargoContainers",
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
@@ -135,7 +136,7 @@ class P4kReducedRowKeysTest {
       @NotNull String row) {
     for (int copy = 0; copy < 3; copy++) {
       ObjectNode one = (ObjectNode) MAPPER.readTree(row);
-      keys.accept(path, one.put("guid", GUID).put("debugName", "Haul"));
+      keys.accept(path, one.put("guid", GUID).put("shipGuid", GUID).put("debugName", "Haul"));
     }
 
     P4kCatalogueHead narrowed = keys.narrow(head(catalogueField));
@@ -144,6 +145,26 @@ class P4kReducedRowKeysTest {
     assertThat(narrowed.unreadKeys())
         .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field, P4kUnreadKey::rows)
         .containsExactly(tuple(path, field, 3));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      quoteCharacter = '`',
+      value = {"`{\"shipRecordIndex\":7}`, 2", "`{\"shipRecordIndex\":\"seven\"}`, 2"})
+  void aShipsNumberThatJoinsNothing_isCounted_andLeavesTheShipsComplete(
+      @NotNull String row, int rows) {
+    for (int ship = 0; ship < rows; ship++) {
+      keys.accept(
+          P4kReducedShips.BASE_FACTS,
+          ((ObjectNode) MAPPER.readTree(row)).put("shipGuid", UUID.randomUUID().toString()));
+    }
+
+    P4kCatalogueHead narrowed = keys.narrow(head("ships"));
+
+    assertThat(narrowed.isComplete("ships")).isTrue();
+    assertThat(narrowed.unreadKeys())
+        .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field, P4kUnreadKey::rows)
+        .containsExactly(tuple(P4kReducedShips.BASE_FACTS, "shipRecordIndex", rows));
   }
 
   @Test
