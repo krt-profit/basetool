@@ -28,8 +28,10 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * The statements that leave the kept participation with one attendance where both accounts of a
- * merge take part in a mission (REQ-SEC-046). Two attendances are compared as closed windows, one
- * without a check-out as running until now.
+ * merge take part in a mission (REQ-SEC-046). Two attendances are compared as closed windows,
+ * clipped to the mission's actual start and end as in the payout; one without a check-out runs
+ * until now at most. {@code GREATEST} and {@code LEAST} ignore a start or an end the mission has
+ * not.
  */
 public interface SharedMissionAttendanceRepository extends Repository<MissionParticipant, UUID> {
 
@@ -47,13 +49,15 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
 
   /** The emptied participation's attendance as a closed window. */
   String EMPTIED_WINDOW =
-      "tstzrange(emptied.start_time,"
-          + " GREATEST(emptied.start_time, COALESCE(emptied.end_time, now())), '[]')";
+      "tstzrange(GREATEST(emptied.start_time, mission.actual_start_time),"
+          + " GREATEST(emptied.start_time, mission.actual_start_time,"
+          + " LEAST(COALESCE(emptied.end_time, now()), mission.actual_end_time)), '[]')";
 
   /** The kept participation's attendance as a closed window. */
   String KEPT_WINDOW =
-      "tstzrange(kept.start_time,"
-          + " GREATEST(kept.start_time, COALESCE(kept.end_time, now())), '[]')";
+      "tstzrange(GREATEST(kept.start_time, mission.actual_start_time),"
+          + " GREATEST(kept.start_time, mission.actual_start_time,"
+          + " LEAST(COALESCE(kept.end_time, now()), mission.actual_end_time)), '[]')";
 
   /**
    * Joins two attendances that overlap or touch: earliest check-in to latest check-out, open when
@@ -74,7 +78,7 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
                 THEN GREATEST(kept.end_time, emptied.end_time)
               END,
               version = kept.version + 1
-          FROM mission_participant emptied
+          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
           """
               + BOTH_ATTENDED
               + " AND "
@@ -93,7 +97,8 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
    */
   @Query(
       value =
-          "SELECT COUNT(*) FROM mission_participant kept, mission_participant emptied "
+          "SELECT COUNT(*) FROM mission_participant kept, mission_participant emptied"
+              + " JOIN mission ON mission.id = emptied.mission_id "
               + BOTH_ATTENDED
               + " AND NOT "
               + KEPT_WINDOW
@@ -118,7 +123,7 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
           SET start_time = emptied.start_time,
               end_time = emptied.end_time,
               version = kept.version + 1
-          FROM mission_participant emptied
+          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
           """
               + BOTH_ATTENDED
               + " AND NOT "
@@ -138,8 +143,8 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
   int takeLongerAttendances(@Param("source") UUID source, @Param("target") UUID target);
 
   /**
-   * Copies check-in, check-out and the payout choice made for them to the kept participation where
-   * that one has no check-in.
+   * Copies check-in and check-out to the kept participation where that one has no check-in. The
+   * payout choice made for them comes along only in a mission without an operation.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -152,9 +157,12 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
           UPDATE mission_participant kept
           SET start_time = emptied.start_time,
               end_time = emptied.end_time,
-              payout_preference = emptied.payout_preference,
+              payout_preference = CASE
+                WHEN mission.operation_id IS NULL THEN emptied.payout_preference
+                ELSE kept.payout_preference
+              END,
               version = kept.version + 1
-          FROM mission_participant emptied
+          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
           """
               + SHARED
               + " AND kept.start_time IS NULL AND emptied.start_time IS NOT NULL",

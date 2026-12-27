@@ -45,7 +45,7 @@ import org.springframework.stereotype.Component;
  * LockWaitBound#MEMBER_WRITE} and is then refused with {@link ShipsBusyException}. A patch change,
  * an account merge or deletion and an administrator's bulk undo have the bound for the grants lock
  * alone. Every wait without it, the daily repair run's included, ends with the transaction's own
- * {@code lock_timeout} or the general query timeout (REQ-DATA-009). Every bounded wait is timed in
+ * {@code lock_timeout} or the general lock timeout (REQ-DATA-009). Every bounded wait is timed in
  * {@code basetool_loaner_grants_wait_seconds{outcome}}.
  *
  * <p>The member locks are taken in ascending key order. A key is the member's id hashed, so the
@@ -95,7 +95,7 @@ class LoanerLocks {
   /**
    * Takes the shared loaner-grants lock, waiting at most {@link LockWaitBound#MEMBER_WRITE}, then
    * the given members' loaner locks for the transaction, waiting for another write of the same
-   * members up to the transaction's own {@code lock_timeout} or the general query timeout.
+   * members up to the transaction's own {@code lock_timeout} or the general lock timeout.
    *
    * @param members the members whose loaners the write can change
    * @throws ShipsBusyException when a catalogue trigger held the grants lock past the bound; the
@@ -125,7 +125,7 @@ class LoanerLocks {
 
   /**
    * Takes the shared loaner-grants lock and the given members' loaner locks for the transaction,
-   * waiting for a catalogue trigger up to the general query timeout.
+   * waiting for a catalogue trigger up to the general lock timeout (REQ-DATA-009).
    *
    * @param members the members whose loaners the write can change
    */

@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -45,35 +44,27 @@ final class ShopPlaces {
   private static final Set<String> CELESTIAL =
       Set.of("star", "solarsystem", "planet", "moon", "asteroid", "jumppoint", "anomaly");
 
-  /** The stored objects by id. */
-  private final Map<UUID, StarmapObject> byId = new HashMap<>();
+  /** The starmap tree. */
+  @NotNull private final P4kStarmapTree tree;
 
-  /** The ids of the objects by the lower-case entity name that places them. */
-  private final Map<String, List<UUID>> idsByEntityName = new HashMap<>();
+  /** The GUIDs of the objects by the lower-case entity name that places them. */
+  private final Map<String, List<UUID>> guidsByEntityName = new HashMap<>();
 
   /**
-   * Indexes the stored objects and the entity names the run's catalogue gives them.
+   * Indexes the entity names the run's catalogue gives the objects of a tree.
    *
-   * @param objects the stored starmap objects
+   * @param tree the starmap tree after the run
    * @param records the run's starmap records
    */
-  ShopPlaces(@NotNull List<StarmapObject> objects, @NotNull List<P4kStarmapObjectDto> records) {
-    Map<UUID, UUID> idByGuid = new HashMap<>();
-    for (StarmapObject object : objects) {
-      UUID id = object.getId();
-      if (id != null) {
-        byId.put(id, object);
-        idByGuid.put(object.getP4kUuid(), id);
-      }
-    }
+  ShopPlaces(@NotNull P4kStarmapTree tree, @NotNull List<P4kStarmapObjectDto> records) {
+    this.tree = tree;
     for (P4kStarmapObjectDto record : records) {
       UUID guid = record.parsedGuid();
-      UUID id = guid == null ? null : idByGuid.get(guid);
       String entityName = record.entityName();
-      if (id != null && entityName != null && !entityName.isBlank()) {
-        idsByEntityName
+      if (tree.object(guid) != null && entityName != null && !entityName.isBlank()) {
+        guidsByEntityName
             .computeIfAbsent(entityName.toLowerCase(Locale.ROOT), _ -> new ArrayList<>())
-            .add(id);
+            .add(guid);
       }
     }
   }
@@ -91,10 +82,10 @@ final class ShopPlaces {
     UUID refined = refine(place, containers);
     List<UUID> scopes = new ArrayList<>(List.of(refined));
     Set<UUID> visited = new HashSet<>(scopes);
-    UUID current = parentOf(refined);
+    UUID current = tree.parents().get(refined);
     while (current != null && visited.add(current) && !isCelestial(current)) {
       scopes.add(current);
-      current = parentOf(current);
+      current = tree.parents().get(current);
     }
     return List.copyOf(scopes);
   }
@@ -110,9 +101,10 @@ final class ShopPlaces {
   private UUID refine(@NotNull UUID place, @NotNull List<String> containers) {
     UUID refined = place;
     for (String container : containers) {
-      for (UUID id : idsByEntityName.getOrDefault(container.toLowerCase(Locale.ROOT), List.of())) {
-        if (id.equals(place) || isBelow(id, place)) {
-          refined = id;
+      for (UUID guid :
+          guidsByEntityName.getOrDefault(container.toLowerCase(Locale.ROOT), List.of())) {
+        if (guid.equals(place) || tree.isBelow(guid, place)) {
+          refined = guid;
         }
       }
     }
@@ -120,45 +112,14 @@ final class ShopPlaces {
   }
 
   /**
-   * Whether an object lies below another one, at any depth.
-   *
-   * @param id the object
-   * @param ancestor the presumed ancestor
-   * @return {@code true} when the ancestor is on the object's parent chain
-   */
-  private boolean isBelow(@NotNull UUID id, @NotNull UUID ancestor) {
-    Set<UUID> visited = new HashSet<>();
-    UUID current = parentOf(id);
-    while (current != null && visited.add(current)) {
-      if (current.equals(ancestor)) {
-        return true;
-      }
-      current = parentOf(current);
-    }
-    return false;
-  }
-
-  /**
-   * Returns an object's parent.
-   *
-   * @param id the object
-   * @return the parent's id, or {@code null} for a root or an object the tree lacks
-   */
-  @Nullable
-  private UUID parentOf(@NotNull UUID id) {
-    StarmapObject object = byId.get(id);
-    return object == null ? null : object.getParentId();
-  }
-
-  /**
    * Whether an object is a celestial body.
    *
-   * @param id the object
+   * @param guid the object
    * @return {@code true} when its type family is a celestial one
    */
-  private boolean isCelestial(@NotNull UUID id) {
-    StarmapObject object = byId.get(id);
-    String family = object == null ? null : StarmapPlaceKind.typeFamily(object.getType());
+  private boolean isCelestial(@NotNull UUID guid) {
+    StarmapMatchFacts object = tree.facts().get(guid);
+    String family = object == null ? null : StarmapPlaceKind.typeFamily(object.type());
     return family != null && CELESTIAL.contains(family);
   }
 }

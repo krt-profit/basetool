@@ -89,6 +89,7 @@ final class P4kReducedBlueprints {
   private static final String RECORD_INDEX = "recordIndex";
 
   private final List<Identity> blueprints = new ArrayList<>();
+  private final P4kReducedRecordNumbers<Long> numbers = new P4kReducedRecordNumbers<>();
   private final Map<Long, JsonNode> presentations = new HashMap<>();
   private final Map<Long, List<ReadTier>> tiers = new HashMap<>();
   private final List<Function<P4kReducedTexts, P4kBlueprintCategoryDto>> categories =
@@ -134,18 +135,21 @@ final class P4kReducedBlueprints {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
-      case BLUEPRINTS ->
-          blueprints.add(
-              new Identity(
-                  P4kReducedCells.whole(row.get(RECORD_INDEX)),
-                  P4kReducedCells.text(row.get(GUID)),
-                  P4kReducedCells.text(row.get(CLASS_NAME)),
-                  P4kReducedCells.text(row.get(RECORD_PATH)),
-                  P4kReducedCells.identityOrigin(row)));
+      case BLUEPRINTS -> {
+        Long number = P4kReducedCells.whole(row.get(RECORD_INDEX));
+        numbers.accept(number);
+        blueprints.add(
+            new Identity(
+                number,
+                P4kReducedCells.text(row.get(GUID)),
+                P4kReducedCells.text(row.get(CLASS_NAME)),
+                P4kReducedCells.text(row.get(RECORD_PATH)),
+                P4kReducedCells.identityOrigin(row)));
+      }
       case PRESENTATION -> {
         Long index = blueprintIndex(row);
         if (index != null) {
-          presentations.put(index, row);
+          presentations.putIfAbsent(index, row);
         }
       }
       case TIERS -> {
@@ -181,17 +185,18 @@ final class P4kReducedBlueprints {
   List<P4kBlueprintDto> blueprints(@NotNull P4kReducedTexts texts, boolean complete) {
     List<P4kBlueprintDto> out = new ArrayList<>(blueprints.size());
     for (Identity blueprint : blueprints) {
+      Long stated = blueprint.recordIndex();
+      Long number = stated == null || numbers.isRepeated(stated) ? null : stated;
       List<ReadTier> read =
-          blueprint.recordIndex() == null
+          number == null
               ? List.of()
-              : tiers.getOrDefault(blueprint.recordIndex(), List.of()).stream()
+              : tiers.getOrDefault(number, List.of()).stream()
                   .sorted(
                       Comparator.comparing(
                           ReadTier::tierIndex, Comparator.nullsFirst(Comparator.naturalOrder())))
                   .toList();
       JsonNode presentation =
-          P4kReducedCells.value(
-              blueprint.recordIndex() == null ? null : presentations.get(blueprint.recordIndex()));
+          P4kReducedCells.value(number == null ? null : presentations.get(number));
       boolean ordered = isOrdered(read);
       List<P4kBlueprintDto.Tier> blueprintTiers =
           read.stream()

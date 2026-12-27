@@ -141,6 +141,7 @@ final class P4kReducedContracts {
 
   private final List<Function<Texts, P4kContractDto>> contracts = new ArrayList<>();
   private final Map<String, P4kSourced<String>> descriptions = new HashMap<>();
+  private final P4kReducedRecordNumbers<String> sources = new P4kReducedRecordNumbers<>();
 
   /**
    * Takes one row of a dataset this part reads.
@@ -150,7 +151,10 @@ final class P4kReducedContracts {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
-      case CONTRACTS -> contracts.add(contract(row));
+      case CONTRACTS -> {
+        sources.accept(sourceKey(row.get("source")).value());
+        contracts.add(contract(row));
+      }
       case MISSION_TITLES -> {
         String key = sourceKey(row.get("contract")).value();
         if (key != null) {
@@ -172,6 +176,8 @@ final class P4kReducedContracts {
    */
   @NotNull
   List<P4kContractDto> build(@NotNull P4kReducedTexts texts) {
+    descriptions.replaceAll((key, description) ->
+        sources.isRepeated(key) ? P4kSourced.missing(P4kGap.UNREADABLE) : description);
     Texts resolved = new Texts(texts, descriptions);
     return contracts.stream().map(contract -> contract.apply(resolved)).toList();
   }

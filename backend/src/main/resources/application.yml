@@ -66,6 +66,7 @@ spring:
       max-lifetime: 1800000
       data-source-properties:
         reWriteBatchedInserts: true
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     properties:
@@ -96,6 +97,9 @@ logging:
 springdoc:
   auto-tag-classes: false
 app:
+  database:
+    lock:
+      timeout: ${APP_DB_LOCK_TIMEOUT_MS:25000}
   bootstrap:
     admin-subs: ${APP_BOOTSTRAP_ADMIN_SUBS:}
   inventory:

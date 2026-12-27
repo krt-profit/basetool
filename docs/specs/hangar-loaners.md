@@ -181,9 +181,10 @@ and applies the difference to their loaner rows, synchronously in the transactio
   (REQ-PATCH-064).
 
   The account erasure, the account merge, a patch change and the administrator's bulk undo have
-  this bound for the grants lock alone and wait for another write of the member up to 30 s
-  (REQ-DATA-009), a patch change up to 20 s. The daily repair run waits for the grants lock up to
-  30 s. A patch change takes both for all members whose ships it wipes or
+  this bound for the grants lock alone and wait for another write of the member up to the general
+  lock timeout (REQ-DATA-009), a patch change up to 20 s. The daily repair run waits for the grants
+  lock up to the general lock timeout. A member the run could not repair fails the run, and the next
+  one tries again. A patch change takes both for all members whose ships it wipes or
   whose active loadouts it clears, before its first ship (REQ-PATCH-065).
   An edit of a loaner's location, fitted mark or unit takes neither. A catalogue trigger takes no
   member lock and holds the grants lock exclusively for its own transaction: a revision, a mapping

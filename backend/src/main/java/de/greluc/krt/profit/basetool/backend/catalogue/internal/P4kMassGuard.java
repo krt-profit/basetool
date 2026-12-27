@@ -184,13 +184,34 @@ final class P4kMassGuard {
    * @return {@code true} when the admin ticked the box and the preview named at least that many
    */
   boolean releases(@NotNull P4kKind kind, @Nullable String table, int toRemove) {
-    Integer shown = released.get(new Guarded(kind, table));
-    if (shown == null) {
-      return false;
+    boolean covered = covers(kind, table, toRemove);
+    if (!covered) {
+      hold(kind, table);
     }
-    boolean covered = toRemove <= shown;
-    outgrown |= !covered;
     return covered;
+  }
+
+  /**
+   * Whether the admin released a removal, without a trace in the guard.
+   *
+   * @param kind the kind
+   * @param table the table's name in the report, {@code null} for the kind itself
+   * @param toRemove the rows the run would stamp or remove
+   * @return {@code true} when the admin ticked the box and the preview named at least that many
+   */
+  boolean covers(@NotNull P4kKind kind, @Nullable String table, int toRemove) {
+    Integer shown = released.get(new Guarded(kind, table));
+    return shown != null && toRemove <= shown;
+  }
+
+  /**
+   * Notes a removal the run holds back; {@link #isOutgrown()} tells when the admin had released it.
+   *
+   * @param kind the kind
+   * @param table the table's name in the report, {@code null} for the kind itself
+   */
+  void hold(@NotNull P4kKind kind, @Nullable String table) {
+    outgrown |= released.containsKey(new Guarded(kind, table));
   }
 
   /**

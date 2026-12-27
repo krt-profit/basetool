@@ -969,7 +969,8 @@ An incoming refresh must **never yank a section out from under an active edit**:
 focus sits inside the target section's container, or that container holds a form with unsaved edits
 (REQ-FE-024), the refresh is deferred behind a DS-styled "Aktualisierungen verfügbar" pill (no native
 dialog) that applies, on click, the held-back sections nothing holds any more. A click never discards
-an unsaved form; a section such a form holds back re-renders by itself once the form is saved or
+an unsaved form. A KRT confirm on the page holds nothing back, since it carries no edit. A section an
+unsaved form holds back re-renders by itself once the form is saved or
 reset, and focus inside that form, such as on its save or discard button, no longer holds it back.
 A re-render the page starts by itself drops the changes of that section known when it started, so no
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every

@@ -1265,6 +1265,49 @@ val testBankConfirmModalJs =
     )
   }
 
+val testOrdersMoneyCommitmentsJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyCommitmentsJs",
+    "Regression tests for the money commitment dialog: Enter in the amount saves it, and only its own button ends the commitment.",
+    "scripts/orders-money-commitments.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/joborder"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/templates/joborder/fragments/order-money-commitments.html",
+      ),
+    )
+  }
+
+val testConfirmDialogJs =
+  registerNodeScriptTest(
+    "testConfirmDialogJs",
+    "Regression tests for the KRT confirmation dialog: the keys, the focus, two questions at once and a question whose dialog closes.",
+    "scripts/krt-confirm.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testDialogFocusJs =
+  registerNodeScriptTest(
+    "testDialogFocusJs",
+    "Tests of where a dialog opens: one that only asks on its cancel button, one that is filled in on its first field; holds every template and script to it.",
+    "scripts/krt-dialog-focus.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates"))
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -2479,11 +2522,14 @@ tasks.named("check").configure {
     testBoardSyncJs,
     testBankLiveSyncJs,
     testBankConfirmModalJs,
+    testConfirmDialogJs,
+    testDialogFocusJs,
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,
     testOrdersMoneyPlayerBankJs,
     testOrdersMoneyAccountMovementJs,
+    testOrdersMoneyCommitmentsJs,
     testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,

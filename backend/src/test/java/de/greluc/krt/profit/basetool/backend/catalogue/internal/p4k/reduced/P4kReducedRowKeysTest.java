@@ -122,6 +122,41 @@ class P4kReducedRowKeysTest {
   }
 
   @ParameterizedTest
+  @CsvSource(
+      quoteCharacter = '`',
+      value = {
+        "definitions.blueprints, recordIndex, blueprints, `{\"recordIndex\":7}`",
+        "projections.contracts, source, contracts, `{\"source\":{\"recordIndex\":7}}`"
+      })
+  void aNumberSeveralRecordsState_countsEachOfThem(
+      @NotNull String path,
+      @NotNull String field,
+      @NotNull String catalogueField,
+      @NotNull String row) {
+    for (int copy = 0; copy < 3; copy++) {
+      ObjectNode one = (ObjectNode) MAPPER.readTree(row);
+      keys.accept(path, one.put("guid", GUID).put("debugName", "Haul"));
+    }
+
+    P4kCatalogueHead narrowed = keys.narrow(head(catalogueField));
+
+    assertThat(narrowed.isComplete(catalogueField)).isFalse();
+    assertThat(narrowed.unreadKeys())
+        .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field, P4kUnreadKey::rows)
+        .containsExactly(tuple(path, field, 3));
+  }
+
+  @Test
+  void theTiersOfABlueprint_mayShareItsRecordNumber() {
+    ObjectNode tier = row();
+    tier.putObject("blueprint").put("recordIndex", 7);
+    keys.accept(P4kReducedBlueprints.TIERS, tier);
+    keys.accept(P4kReducedBlueprints.TIERS, tier);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"unreadable", "invalid", "unsupported", "absent", "null"})
   void aKeyCellWithoutAValue_namesNoRecord(@NotNull String state) {
     ObjectNode row = row();
@@ -240,7 +275,7 @@ class P4kReducedRowKeysTest {
     keys.accept(path, row().put("guid", GUID).put("recordIndex", 1));
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
 
-    keys.accept(path, row().put("guid", GUID).put("recordIndex", 1).put(field, 5));
+    keys.accept(path, row().put("guid", GUID).put("recordIndex", 2).put(field, 5));
 
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field, P4kUnreadKey::rows)

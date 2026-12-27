@@ -239,6 +239,26 @@ class P4kGameFactionImportTest {
   }
 
   @Test
+  void aPerkWhoseRewardTheRunCreates_isOneChangedList_whichThePreviewReportsAlike() {
+    byte[] catalogue = P4kTestCatalogues.bytes(linkedTree());
+    runs.apply(catalogue, false);
+    assertThat(stored(perkListRepository, WIKELO).getPerks().getFirst().rewardItemId()).isNull();
+
+    final P4kImportService.P4kPreview preview = runs.previewWithReport(catalogue);
+    assertThat(stored(perkListRepository, WIKELO).getPerks().getFirst().rewardItemId()).isNull();
+    P4kImportResultDto applied = runs.apply(catalogue, true);
+
+    assertThat(stored(perkListRepository, WIKELO).getPerks().getFirst().rewardItemId())
+        .isEqualTo(stored(itemRepository, SMG).getId());
+    assertThat(applied.reputationPerkLists().enriched()).isEqualTo(1);
+    assertThat(preview.result().reputationPerkLists()).isEqualTo(applied.reputationPerkLists());
+    P4kImportRuns.assertAlike(
+        preview.changes(),
+        P4kImportRuns.report(changeRepository, applied.runId()),
+        P4kKind.REPUTATION_PERK_LIST);
+  }
+
+  @Test
   void anItemMerge_movesAPerksRewardOntoTheSurvivingItem() {
     runs.apply(P4kTestCatalogues.bytes(linkedTree()), true);
     UUID retired = stored(itemRepository, SMG).getId();
@@ -282,12 +302,10 @@ class P4kGameFactionImportTest {
 
     assertThat(result.gameFactions()).isNotNull();
     assertThat(result.gameFactions().enriched()).isEqualTo(1);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changeRepository, result.runId()), P4kKind.GAME_FACTION);
-    assertThat(applied).containsExactly("CHANGED " + CREATURES_CLASS + " default_reaction");
-    assertThat(P4kImportRuns.lines(previewed, P4kKind.GAME_FACTION))
-        .containsExactlyElementsOf(applied);
+    List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, result.runId());
+    assertThat(P4kImportRuns.lines(applied, P4kKind.GAME_FACTION))
+        .containsExactly("CHANGED " + CREATURES_CLASS + " default_reaction");
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.GAME_FACTION);
     assertThat(stored(factionRepository, CREATURES).getDefaultReaction())
         .isEqualTo(GameFactionReaction.NEUTRAL);
   }

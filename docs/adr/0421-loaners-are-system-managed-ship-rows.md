@@ -195,8 +195,8 @@ patch change was through, and a retry added the ship a second time.
 **Decision.** A write someone waits for takes both loaner locks within the one bound of 1.5 s
 (`LockWaitBound#MEMBER_WRITE`) and is refused with `409 HANGAR_LOANERS_BUSY` past it, whichever of
 the two is busy. The account erasure, the account merge, the patch change and the administrator's
-bulk undo wait longer for a member lock, up to the 20 s of the patch change's own bound or the 30 s
-of the general query timeout (REQ-DATA-009): refusing them for one member's short write would make
+bulk undo wait longer for a member lock, up to the 20 s of the patch change's own bound or the 25 s
+of the general lock timeout (REQ-DATA-009): refusing them for one member's short write would make
 an administrator repeat the whole action.
 
 A write that locks ships without a loaner lock has the same bound for each ship it waits for, not

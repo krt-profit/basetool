@@ -176,12 +176,20 @@ public class P4kStarmapReconciler {
     }
     StarmapObject target = row;
     P4kRowWriter writer = new P4kRowWriter(context, KIND, record);
-    writer.lead(
+    writer.leadKey(
+        P4kRowKey.CLASS_NAME,
         P4kReportColumns.CLASS_NAME,
-        target.getClassName(),
+        target,
+        StarmapObject::getClassName,
         record.className(),
         target::setClassName);
-    writer.lead(RECORD_PATH, target.getRecordPath(), record.recordPath(), target::setRecordPath);
+    writer.leadKey(
+        P4kRowKey.RECORD_PATH,
+        RECORD_PATH,
+        target,
+        StarmapObject::getRecordPath,
+        record.recordPath(),
+        target::setRecordPath);
     P4kStarmapFacts.FACTS.mirror(record, target, writer);
     writer.leadGameText(
         NAME, target.getName(), P4kLocalisedText.enOf(record.name()), target::setName);

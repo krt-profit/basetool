@@ -33,11 +33,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Verifies the global statement timeout (REQ-DATA-009) cancels a long-running query against real
- * Postgres. Overrides the timeout to 1 s on the same property path production uses, so a passing
+ * Postgres. Overrides the timeout to 3 s on the same property path production uses, so a passing
  * test also proves the production binding reaches Hibernate.
+ *
+ * <p>Shares its context with {@code DatabaseLockTimeoutConfigTest} through the same two properties.
  */
 @SpringBootTest
-@TestPropertySource(properties = "spring.jpa.properties.jakarta.persistence.query.timeout=1000")
+@TestPropertySource(
+    properties = {
+      "spring.jpa.properties.jakarta.persistence.query.timeout=3000",
+      "app.database.lock.timeout=1000"
+    })
 @Transactional
 class QueryTimeoutConfigTest {
 
@@ -52,7 +58,7 @@ class QueryTimeoutConfigTest {
   @Test
   void queryTimeoutProperty_isBoundOnTheEntityManagerFactory() {
     assertThat(entityManagerFactory.getProperties())
-        .containsEntry("jakarta.persistence.query.timeout", "1000");
+        .containsEntry("jakarta.persistence.query.timeout", "3000");
   }
 
   /**
@@ -67,7 +73,7 @@ class QueryTimeoutConfigTest {
             () -> entityManager.createNativeQuery("SELECT pg_sleep(10)").getSingleResult());
 
     assertThat(thrown)
-        .as("a 10s sleep under a 1s query timeout must be cancelled, not run to completion")
+        .as("a 10s sleep under a 3s query timeout must be cancelled, not run to completion")
         .isNotNull();
     assertThat(thrown).hasStackTraceContaining("canceling statement");
   }

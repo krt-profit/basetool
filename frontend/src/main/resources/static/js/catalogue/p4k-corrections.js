@@ -549,7 +549,7 @@ function onFormSubmit(e) {
 }
 
 /**
- * Opens the lift confirmation for a live curator's correction.
+ * Opens the lift confirmation for a live curator's correction, with the focus on its cancel button.
  *
  * @param {P4kCorrection} correction the correction
  */
@@ -561,8 +561,7 @@ function openLift(correction) {
     const address = $('krt-p4k-correction-lift-address');
     if (address) address.textContent = `${correction.recordGuid || ''} · ${fieldOf(correction)}`;
     form.hidden = false;
-    const confirm = $('krt-p4k-correction-lift-confirm');
-    if (confirm) confirm.focus();
+    $('krt-p4k-correction-lift-cancel')?.focus();
 }
 
 /** Closes the lift confirmation without a write. */

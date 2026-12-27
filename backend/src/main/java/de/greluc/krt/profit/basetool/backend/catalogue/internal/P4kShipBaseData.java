@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
@@ -80,6 +81,7 @@ class P4kShipBaseData {
   private static final String AGGREGATE = "ship_type";
 
   private final SyncReportService syncReportService;
+  private final ShipTypeRepository shipTypeRepository;
 
   /** Takes one led column; a method reference to a generic method implements it. */
   @FunctionalInterface
@@ -126,12 +128,14 @@ class P4kShipBaseData {
         ShipType::getClassName,
         StringNormalization.blankToNull(ship.className()),
         row::setClassName);
+    Manufacturer manufacturer = context.shipManufacturer(ship).value();
     writer.lead(
         MANUFACTURER,
-        row.getManufacturer(),
-        context.shipManufacturer(ship).value(),
+        context.getShips().manufacturer(row),
+        manufacturer,
         row::setManufacturer,
-        Manufacturer::getName);
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName));
+    context.getShips().leadManufacturer(row, manufacturer);
     facts(row, ship, new Leading(writer));
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
@@ -574,13 +578,12 @@ class P4kShipBaseData {
     if (target == null || target.equals(current)) {
       return;
     }
-    boolean held =
-        context.shipRows().byName(target).stream()
-            .anyMatch(other -> !other.getId().equals(row.getId()));
+    boolean held = context.shipRows().byName(target).stream().anyMatch(other -> !other.equals(row));
     if (held) {
       disagreement(row, ship, context, P4kFields.disagreement("name", current, target));
       return;
     }
+    context.getReleasedNames().take(P4kKind.SHIP, target, shipTypeRepository::flush);
     writer.leadKey(P4kRowKey.NAME, "name", row, ShipType::getName, target, row::setName);
   }
 

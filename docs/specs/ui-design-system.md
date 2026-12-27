@@ -413,8 +413,9 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > 107 call sites wrote `overlay.style.display` directly; every one now calls the contract, and so do
 > the shared `open-modal-display` / `close-modal-display` triggers and the mission page's
 > `krtModalOpen` / `krtModalClose` (kept as aliases). What the contract guarantees for every dialog:
-> the class state below; focus moves in on open (`[autofocus]`, else the first visible field, else
-> the frame — never a button, so Enter can not hit „Löschen") and returns to the opening control on
+> the class state below; focus moves in on open (`[autofocus]`, else the cancel button of a dialog
+> that only asks, else the first visible field, else the frame — never a button that acts, so Enter
+> can not hit „Löschen") and returns to the opening control on
 > close; **Escape closes the topmost dialog** by clicking its own close control, so whatever the page
 > does on close still runs (a dialog may opt out with `data-modal-static`). **A press that started
 > inside the dialog frame never dismisses it:** a text selection dragged out of a field and released
@@ -427,19 +428,52 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > and background lock that before existed only on two pages. The class
 > stays on the element (live sync's "is a dialog open?" probe, the layout guard and the E2E suite key
 > on it), `styles.css` undoes the user-agent dialog box so it is the same full-viewport scrim, and a
-> dialog shown by its class alone (a server-rendered open dialog, the layout guard revealing every
-> dialog) is still shown — and upgraded to a modal one by the contract's observer, which also closes
-> the modal state of any dialog hidden without the contract, so no code path can leave an invisible
-> dialog holding the page inert. Because the page behind an open dialog is inert, a toast, the KRT
-> confirm and a programmatic download link are appended to `krtModal.layerRoot()` — the open dialog —
-> and a toast is handed back to the body when its dialog closes.
+> dialog shown by its class alone (the layout guard revealing every dialog) is still shown, but it is
+> no modal one: a dialog the server renders open is opened through `krtModal.open` on load, and a
+> test fails on a script that shows or hides a dialog past the contract. The contract's observer
+> closes the modal state of any dialog hidden without the contract, so no code path can leave an
+> invisible dialog holding the page inert. Because the page behind an open dialog is inert, a toast and a
+> programmatic download link are appended to `krtModal.layerRoot()` — the open dialog. A toast and
+> the maintenance banner move with the topmost dialog: into one that opens above them, and on to the
+> dialog under it, else to the body, when it closes. The topmost dialog is the one opened last,
+> wherever it stands in the document.
 >
-> **The focus returns also from a question, and also to a control rendered anew.** The KRT confirm gives
-> the focus back like a dialog, before its promise settles, and Enter and Escape in it do not reach the
-> control that gets it. When that control left the page meanwhile, the one with the same `id` takes the
-> focus. Without one, or when it is disabled or hidden, `krt:focus-lost` names the control on the
-> document, so a page that renders its controls anew can choose another (REQ-LOADOUT-032). A control
-> whose dialog can outlive a refresh therefore has an `id`. Code: `kernel/focus-return.js`.
+> **A dialog that only asks opens on its cancel button** (owner decision, 2026-12-26), so two quick
+> presses of Enter delete, reverse and book nothing. The same holds for a dialog that opens on a
+> preset amount and is ready to send. `krtModal` recognises a question: its foot offers `.btn-ghost`,
+> the cancel button, beside another action, and it either shows no field, or its action is a
+> `.btn-danger` and no `required` field is empty. While a required reason or word is missing, the
+> focus is on the first field instead. Where the safe button is not a `.btn-ghost`, or a dialog with
+> fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
+> „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY, booking stock out,
+> marking it as stolen, receiving a donation, storing the yield of a refinery order, the delivery,
+> acceptance and settlement of a purchase, and the Bank repair of order money. A dialog that opens on
+> a stored value and changes nothing when it is sent unchanged keeps its first field. A dialog that
+> opens on a button of its foot is described by its text. An Enter or Escape held down since any
+> dialog opened or closed is ignored until it is released. The confirmations inside a page (lifting a
+> P4K correction, the preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is
+> filled in and sent with Enter keeps the focus on its first field.
+>
+> **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
+> question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
+> it is disabled or hidden, `krt:focus-lost` names the control on the document, so a page that
+> renders its controls anew can choose another (REQ-LOADOUT-032). A control whose dialog can outlive a
+> refresh therefore has an `id`. Code: `kernel/focus-return.js`.
+>
+> **The KRT confirm is a dialog of this contract.** `showKrtConfirm` (`kernel/toast.js`) builds a
+> `<dialog class="krt-modal-overlay krt-confirm-overlay">` in the body and opens and closes it
+> through `krtModal`, so the browser decides which one of several dialogs gets a key and keeps the
+> focus out of the page. It is an `alertdialog` named by its heading and, where it has a text,
+> described by it. The cancel button has the focus at once, in every question, so two quick presses of
+> Enter delete nothing (owner decision, 2026-12-26). Tab goes on to the confirm button. Enter presses
+> the button that has the focus and does nothing while none has it; Escape and a click beside the frame
+> cancel; the opener gets the focus back. An Escape on a question does not reach the page's own listeners, which would
+> close the dialog under it and lose what was typed. An Enter or Escape that is held down since a
+> question opened or closed neither answers one nor acts on the page. `krtModal` fires
+> `krt:modal-closing` on a dialog before it closes it, and a question whose dialog closes is
+> cancelled. A control that opens a question stays enabled until the answer, or it cannot take the
+> focus back; `krtFetch` enables the control of a stale save before it asks, also one that its page
+> disabled for the save.
 >
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
@@ -515,6 +549,19 @@ the frame.
 - [x] Every dialog on every page route and on a seeded mission, operation, order, refinery order and
   bank account opens modally with a title, an accessible name and a visible ✕, takes focus, and
   closes on Escape and on its ✕. A declared dialog the walk does not reach is listed with its reason.
+- [x] A key answers only the topmost of two questions, a dialog above a question takes the keys, and
+  a question is cancelled when the dialog under it closes.
+- [x] A question opens with the focus on „Abbrechen": a second Enter cancels it, and Tab and Enter
+  confirm it. A held Enter neither answers one nor opens it again.
+- [x] A dialog that only asks opens on „Abbrechen", and one whose required field is empty on its
+  first field. Templates set `autofocus` only on a safe button, every dialog
+  that asks names its cancel button, and no script gives the focus to a button that confirms.
+- [x] A dialog whose first field is a preset number opens on „Abbrechen", unless the number is a
+  stored value.
+- [x] An Enter held down opens a dialog once and leaves it open.
+- [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
+  save button has the focus again.
+- [x] A dialog that opens takes the toasts and the maintenance banner with it and hands them back.
 - [x] A page script that binds a dialog's close by `closeClass` binds **every** control carrying
   that class (`querySelectorAll`), the ✕ in the head and a footer's „Abbrechen" alike — the wrapper
   renders the ✕ first, so a `querySelector` binds only the ✕ and leaves the footer button dead
@@ -523,7 +570,9 @@ the frame.
 **Enforced by:** `SingleModalShapeTest` (`everyOverlayIsANativeDialog`,
 `everyDialogIsRenderedByTheWrapper`), `ModalWrapperRenderTest`, `DialogA11yE2eTest`
 (`everyDialogFollowsTheContract`), `AdminMissionDataCrudE2eTest`
-(`cancelButtonClosesEachCreateDialog`),
+(`cancelButtonClosesEachCreateDialog`), `scripts/krt-confirm.test.mjs`,
+`MissionTemplateEditorE2eTest` and `PersonalInventoryCrudE2eTest`
+(`escapeOnTheQuestionOfAStaleSaveKeepsTheDialogAndItsText`, the KRT confirm),
 `AdminPersonalBlueprintsPageControllerMvcTest`,
 `TouchClassLayoutE2eTest`
 

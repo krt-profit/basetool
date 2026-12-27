@@ -102,7 +102,11 @@ public class P4kShipReconciler {
     P4kSeededShipRetirement.Retirement retirement = seededRetirement.plan(found, catalogue.ships());
     List<P4kShipTwins.Twin> twinRows =
         twins.find(
-            found, catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), retirement.ids());
+            found,
+            context.getShips().manufacturerWords(found),
+            catalogue.ships(),
+            catalogue.head().isComplete(P4kKind.SHIP),
+            retirement.ids());
     twins.lockBeforeMerging(twinRows, context);
     Set<UUID> retired = seededRetirement.retire(retirement, found, context);
     Set<UUID> twinIds =
@@ -129,7 +133,7 @@ public class P4kShipReconciler {
         new P4kRowIndex<>(
             stored,
             p4kUuid,
-            ShipType::getExternalUuid,
+            context.getShips()::wikiUuid,
             context.keys(P4kKind.SHIP, P4kRowKey.CLASS_NAME, ShipType::getClassName),
             name);
     context.indexShipRows(rows);
@@ -142,13 +146,16 @@ public class P4kShipReconciler {
             catalogue.ships(),
             p4kUuid,
             name,
-            P4kShipRsiBinding.of(catalogue.shipStoreSlugs(), rsiIdentities.findAll(), stored));
+            P4kShipRsiBinding.of(
+                catalogue.shipStoreSlugs(),
+                context.getShips().settled(rsiIdentities.findAll()),
+                stored));
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,
             rows::byP4kUuid,
             rows::byWikiUuid,
-            ShipType::getExternalUuid,
+            context.getShips()::wikiUuid,
             P4kReportColumns.EXTERNAL_UUID,
             className -> P4kShipClassAliases.classMatches(rows, aliased, className),
             rows::byName,
@@ -293,7 +300,7 @@ public class P4kShipReconciler {
         .getReport()
         .changed(
             P4kKind.SHIP, base, P4kReportColumns.P4K_UUID, oldGuid.toString(), guid.toString());
-    if (oldGuid.equals(row.getExternalUuid()) && rows.byWikiUuid(guid).isEmpty()) {
+    if (oldGuid.equals(context.getShips().wikiUuid(row)) && rows.byWikiUuid(guid).isEmpty()) {
       if (context.isApply()) {
         row.setExternalUuid(guid);
       }
@@ -382,7 +389,8 @@ public class P4kShipReconciler {
 
   /**
    * Creates an unmatched ship when the run's checkbox and the seeding rule allow it and its name is
-   * free, else reports it unmatched, with a name the catalogue cannot give.
+   * free, else reports it unmatched, with a name the catalogue cannot give. A preview keeps the
+   * unsaved row for the rest of its run.
    *
    * @param ship the record
    * @param guid the record's GUID, or {@code null}
@@ -412,12 +420,11 @@ public class P4kShipReconciler {
       return;
     }
     manufacturerReconciler.seed(ship.manufacturerGuid().value(), context);
-    if (context.isApply()) {
-      row.setManufacturer(context.shipManufacturer(ship).value());
-      attest(row, ship, context);
-      context.stamp(P4kKind.SHIP, ship, row, guid);
-      context.shipRows().add(shipTypeRepository.save(row));
-    }
+    row.setManufacturer(context.shipManufacturer(ship).value());
+    attest(row, ship, context);
+    context.stamp(P4kKind.SHIP, ship, row, guid);
+    context.getReleasedNames().take(P4kKind.SHIP, name.strip(), shipTypeRepository::flush);
+    context.shipRows().add(context.isApply() ? shipTypeRepository.save(row) : row);
     context.getReport().added(P4kKind.SHIP, ship);
     baseData.reportUnreadable(ship, context);
   }
@@ -427,7 +434,7 @@ public class P4kShipReconciler {
    *
    * @param ship the record
    * @param name the ship's name
-   * @return the unsaved row without its manufacturer
+   * @return the row without its manufacturer, neither stamped nor saved
    */
   @NotNull
   private ShipType newRow(@NotNull P4kShipDto ship, @NotNull String name) {

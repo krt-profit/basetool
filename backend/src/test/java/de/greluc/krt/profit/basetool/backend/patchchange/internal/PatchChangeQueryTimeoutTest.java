@@ -48,7 +48,11 @@ import org.springframework.web.context.WebApplicationContext;
  * administrator to try again (REQ-PATCH-005, REQ-DATA-009).
  */
 @SpringBootTest
-@TestPropertySource(properties = "spring.jpa.properties.jakarta.persistence.query.timeout=1000")
+@TestPropertySource(
+    properties = {
+      "spring.jpa.properties.jakarta.persistence.query.timeout=1000",
+      "app.database.lock.timeout=500"
+    })
 class PatchChangeQueryTimeoutTest {
 
   private static final String LABEL = "0.1";
