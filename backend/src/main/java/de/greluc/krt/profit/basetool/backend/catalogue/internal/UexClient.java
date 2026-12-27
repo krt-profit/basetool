@@ -24,8 +24,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCategoryD
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceRangeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCompanyDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexFactionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexGameVersionsDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemPriceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
@@ -51,9 +53,11 @@ import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.resilience.annotation.ConcurrencyLimit;
@@ -80,6 +84,9 @@ public class UexClient {
    * executor's maximum pool size.
    */
   static final int MAX_CONCURRENT_CALLS = 4;
+
+  /** Most terminals UEX answers the prices of in one call. */
+  static final int MAX_TERMINALS_PER_CALL = 10;
 
   /**
    * Largest response body one UEX call may deliver (16 MiB). An oversized body fails the fetch into
@@ -163,6 +170,54 @@ public class UexClient {
         uexProperties.commoditiesPricesEndpoint(),
         new ParameterizedTypeReference<>() {},
         "commodities prices");
+  }
+
+  /**
+   * Fetches the price ranges of every commodity at some terminals.
+   *
+   * @param terminalIds the UEX terminal ids, at most {@value #MAX_TERMINALS_PER_CALL}
+   * @return the ranges; {@code data} is empty on error or an empty 200
+   */
+  public FetchResult<UexCommodityPriceRangeDto> getCommodityPriceRanges(
+      @NotNull List<Integer> terminalIds) {
+    String ids = terminalIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+    return fetchListWithOutcome(
+        uexProperties.terminalPricesEndpoint() + "?id_terminal=" + ids,
+        new ParameterizedTypeReference<>() {},
+        "price ranges of " + terminalIds.size() + " terminal(s)");
+  }
+
+  /**
+   * Fetches the game version UEX holds for the live one.
+   *
+   * @return the version, or {@code null} on error or when UEX names none
+   */
+  public @Nullable String getLiveGameVersion() {
+    String version = null;
+    try {
+      UexGameVersionsDto body =
+          retry.read(
+              "game versions",
+              () ->
+                  client
+                      .get()
+                      .uri(uexProperties.gameVersionsEndpoint())
+                      .retrieve()
+                      .body(UexGameVersionsDto.class));
+      if (body != null && body.data() != null && !declaresFailure(body.status())) {
+        version = UexValues.parseGameVersion(body.data().live());
+      }
+      if (version == null) {
+        log.warn("UEX API named no live game version.");
+      }
+    } catch (RuntimeException e) {
+      log.warn("Failed to fetch game versions from UEX API", e);
+    }
+    if (version == null) {
+      recordFetchError();
+      progress.fetched(0, 0, false);
+    }
+    return version;
   }
 
   /**
@@ -450,6 +505,7 @@ public class UexClient {
       case UexCityDto dto -> dto.id() != null;
       case UexCommodityDto dto -> dto.id() != null;
       case UexCommodityPriceDto dto -> dto.idCommodity() != null && dto.idTerminal() != null;
+      case UexCommodityPriceRangeDto dto -> dto.idCommodity() != null && dto.idTerminal() != null;
       case UexCompanyDto dto -> dto.id() != null;
       case UexFactionDto dto -> dto.id() != null;
       case UexItemDto dto -> dto.id() != null;
@@ -488,9 +544,7 @@ public class UexClient {
   private <T> FetchResult<T> unwrapEnvelope(@NotNull UexResponseDto<T> body, String resourceLabel) {
     String status = LogSafe.text(body.status(), MAX_STATUS_LOG_LENGTH);
     List<T> rows = body.data() == null ? Collections.emptyList() : body.data();
-    if (body.status() != null
-        && !body.status().isBlank()
-        && !ENVELOPE_STATUS_OK.equalsIgnoreCase(body.status().trim())) {
+    if (declaresFailure(body.status())) {
       log.warn(
           "UEX API answered 200 for {} with envelope status '{}' instead of '{}' ({} row(s)"
               + " received) — importing them anyway, but the payload may be partial.",
@@ -513,6 +567,12 @@ public class UexClient {
     log.info(
         "Fetched {} {} from UEX API (envelope status '{}').", rows.size(), resourceLabel, status);
     return FetchResult.of(rows);
+  }
+
+  private static boolean declaresFailure(@Nullable String status) {
+    return status != null
+        && !status.isBlank()
+        && !ENVELOPE_STATUS_OK.equalsIgnoreCase(status.trim());
   }
 
   /**

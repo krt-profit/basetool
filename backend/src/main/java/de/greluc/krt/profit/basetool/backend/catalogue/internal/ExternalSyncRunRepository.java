@@ -80,6 +80,17 @@ public interface ExternalSyncRunRepository extends JpaRepository<ExternalSyncRun
       SyncSourceSystem sourceSystem, SyncAggregate aggregate, List<SyncRunStatus> statuses);
 
   /**
+   * Reads the latest attempt of one slice that worked on a known source build.
+   *
+   * @param sourceSystem the external source
+   * @param aggregate independently applied slice or complete source sweep
+   * @return the attempt, or empty when none resolved a build
+   */
+  Optional<ExternalSyncRun>
+      findFirstBySourceSystemAndAggregateAndGameVersionIsNotNullOrderByStartedAtDesc(
+          SyncSourceSystem sourceSystem, SyncAggregate aggregate);
+
+  /**
    * Reads one latest attempt per bounded source and slice for startup metric restoration.
    *
    * @return latest attempts ordered by source and slice

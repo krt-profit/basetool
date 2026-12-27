@@ -1,0 +1,91 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - the range job has never succeeded
+    interval: 1m
+    start_timestamp: 50400
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x90"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_range_sync"}'
+        values: "1x90"
+    alert_rule_test:
+      - eval_time: 1h10m
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts: []
+      - eval_time: 1h15m
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "uex_price_range_sync"
+            exp_annotations:
+              summary: "Commodity price ranges stale >15h"
+              description: "The six-hourly read of UEX's price ranges last succeeded more than 15 hours ago — the trade routes show old or no price ranges at their stops; prices, searches and profits are not affected. UEX did not name its live game version, a call failed, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
+
+  - name: fires - the range job stopped succeeding
+    interval: 1m
+    start_timestamp: 50400
+    input_series:
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_range_sync"}'
+        values: "1x90"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_range_sync"}'
+        values: "60x90"
+    alert_rule_test:
+      - eval_time: 1h10m
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts: []
+      - eval_time: 1h15m
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "uex_price_range_sync"
+            exp_annotations:
+              summary: "Commodity price ranges stale >15h"
+              description: "The six-hourly read of UEX's price ranges last succeeded more than 15 hours ago — the trade routes show old or no price ranges at their stops; prices, searches and profits are not affected. UEX did not name its live game version, a call failed, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
+
+  - name: silent - a run of up to seven hours ago is on time
+    interval: 1m
+    start_timestamp: 50400
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x90"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_range_sync"}'
+        values: "1x90"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_range_sync"}'
+        values: "25200x90"
+    alert_rule_test:
+      - eval_time: 1h15m
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts: []
+
+  - name: silent - a fresh start waits for its first run
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x300"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_range_sync"}'
+        values: "1x300"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts: []
+
+  - name: silent - a range job that is off is not a stale one
+    interval: 1m
+    start_timestamp: 50400
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x90"
+      - series: 'basetool_scheduled_job_enabled{task="uex_price_range_sync"}'
+        values: "0x90"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_range_sync"}'
+        values: "60x90"
+    alert_rule_test:
+      - eval_time: 1h15m
+        alertname: TradeRoutePriceRangeSyncStale
+        exp_alerts: []

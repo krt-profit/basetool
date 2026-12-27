@@ -61,6 +61,7 @@ class TradeRouteMonitoringTest {
   private static final Set<String> DATA_JOBS =
       Set.of(
           "uex_price_sync",
+          "uex_price_range_sync",
           "uex_distance_sync",
           "uex_jump_point_sync",
           "stop_rating_cleanup",
@@ -88,6 +89,7 @@ class TradeRouteMonitoringTest {
           exposed(TradeRouteMetricNames.ENABLED, ""),
           exposed(TradeRouteMetricNames.SNAPSHOT_AGE, "_seconds"),
           exposed(TradeRouteMetricNames.PRICE_ROWS, ""),
+          "basetool_uex_price_ranges",
           exposed(TradeRouteMetricNames.STOP_REPORTS, "_total"));
 
   @Test
@@ -114,12 +116,15 @@ class TradeRouteMonitoringTest {
   }
 
   @Test
-  void theFiveDataJobsAreInTheirPanelsAndStalenessAlerts() throws IOException {
+  void theDataJobsAreInTheirPanelsAndStalenessAlerts() throws IOException {
     List<String> panels =
         queriesOf(dashboard()).stream()
             .filter(query -> metricsOf(query).stream().anyMatch(SCHEDULED_JOBS::contains))
             .toList();
-    String stale = expressionOf("ScheduledJobStale") + expressionOf("TradeRoutePriceSyncStale");
+    String stale =
+        expressionOf("ScheduledJobStale")
+            + expressionOf("TradeRoutePriceSyncStale")
+            + expressionOf("TradeRoutePriceRangeSyncStale");
 
     assertThat(panels).hasSize(3);
     assertThat(DATA_JOBS)
@@ -136,6 +141,7 @@ class TradeRouteMonitoringTest {
     assertThat(alerts)
         .containsOnlyKeys(
             "TradeRoutePriceSyncStale",
+            "TradeRoutePriceRangeSyncStale",
             "TradeRouteSnapshotStale",
             "TradeRouteJobFailures",
             "TradeRouteSearchLaneSaturated",

@@ -93,6 +93,15 @@ groups:
           summary: "Commodity price sync stale >3h"
           description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. The price list could not be read, was empty or cut off, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
 
+      - alert: TradeRoutePriceRangeSyncStale
+        expr: ((time() - (basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_range_sync"} > 0)) > 54000 and on() (basetool_scheduled_job_enabled{task="uex_price_range_sync"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="uex_price_range_sync"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 54000 and on() (basetool_scheduled_job_enabled{task="uex_price_range_sync"} == 1))
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Commodity price ranges stale >15h"
+          description: "The six-hourly read of UEX's price ranges last succeeded more than 15 hours ago — the trade routes show old or no price ranges at their stops; prices, searches and profits are not affected. UEX did not name its live game version, a call failed, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
+
       - alert: TradeRouteSnapshotStale
         expr: (basetool_traderoute_snapshot_age_seconds > 7200 and on(instance) basetool_traderoute_enabled == 1) or (basetool_traderoute_enabled == 1 unless on(instance) basetool_traderoute_snapshot_age_seconds)
         for: 10m

@@ -35,8 +35,8 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.stereotype.Component;
 
 /**
- * Schedules the weekly read of the RSI loaner article with an {@link AttemptTrigger} and runs
- * it under the {@link SyncCoordinator}, waiting for a running sync (REQ-HANGAR-024).
+ * Schedules the weekly read of the RSI loaner article with an {@link AttemptTrigger} and runs it
+ * under the {@link SyncCoordinator}, waiting for a running sync (REQ-HANGAR-024).
  *
  * <p>A firing reads only when the read is due and no firing of its own is still waiting or reading:
  * a "read now" since the trigger placed the firing moves the read a week past it.

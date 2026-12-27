@@ -37,6 +37,15 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.orphan.sweep.skipped";
 
   /**
+   * Gauge {@code basetool_uex_price_ranges} — tags {@link #TAG_SIDE} and {@link #TAG_STATE}: the
+   * priced sides by what UEX's price range tells about them (REQ-TRADE-179).
+   */
+  public static final String PRICE_RANGES = "basetool.uex.price.ranges";
+
+  /** Tag of the side of a price: {@code buy} or {@code sell}, as the member sees it. */
+  public static final String TAG_SIDE = "side";
+
+  /**
    * Untagged counter of items whose SC Wiki {@code class} or P4K {@code itemClass} is no {@link
    * ShipComponentClass} (REQ-OBS-023).
    */

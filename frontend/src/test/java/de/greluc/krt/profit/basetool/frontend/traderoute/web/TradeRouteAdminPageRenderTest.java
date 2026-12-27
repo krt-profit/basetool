@@ -82,6 +82,8 @@ class TradeRouteAdminPageRenderTest {
         .thenReturn(
             List.of(
                 new TradeDataJob("uex_price_sync", 3_600, true, STARTED, STARTED, "PARTIAL", 2_120),
+                new TradeDataJob(
+                    "uex_price_range_sync", 21_600, true, STARTED, STARTED, "SUCCESS", 1_894),
                 new TradeDataJob("uex_distance_sync", 0, false, null, null, null, 0),
                 new TradeDataJob(
                     "uex_jump_point_sync", 86_400, true, STARTED, STARTED, "FAILED", 0),
@@ -129,6 +131,10 @@ class TradeRouteAdminPageRenderTest {
         .contains("2954-06-15T12:00:00Z")
         .contains("Teilweise \u00fcbernommen")
         .contains("2.120 gespeichert");
+    assertThat(row(page, "uex_price_range_sync"))
+        .contains("Preisspannen")
+        .contains("alle 360 Minuten")
+        .contains("1.894 gespeichert");
     assertThat(row(page, "uex_distance_sync"))
         .contains("Entfernungen")
         .contains("Abgeschaltet")

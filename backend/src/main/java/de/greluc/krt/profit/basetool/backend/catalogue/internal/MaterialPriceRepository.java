@@ -278,4 +278,52 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
       e
       """)
   List<PairKeyRef> findPriceKeyRefs();
+
+  /**
+   * Returns the terminals with a commodity price on one of their sides.
+   *
+   * @return the UEX ids in their order
+   */
+  @Query(
+      """
+      SELECT DISTINCT t.idTerminal
+      FROM MaterialPrice p
+      JOIN p.terminal t
+      WHERE t.idTerminal IS NOT NULL
+      AND (p.priceBuy > 0 OR p.priceSell > 0)
+      ORDER BY t.idTerminal
+      """)
+  List<Integer> findPricedTerminalUexIds();
+
+  /**
+   * Counts the priced sides of all rows by what UEX's price range tells about them: {@code
+   * outdated} for a last report of another game version, {@code none} without a range, {@code flat}
+   * for an equal lowest and highest price, else {@code moved}.
+   *
+   * @param liveVersion the live game version as UEX names it
+   * @return the counts above 0
+   */
+  @Query(
+      value =
+          """
+          SELECT side AS "side", state AS "state", COUNT(*) AS "sides"
+          FROM (
+            SELECT s.side,
+                   CASE
+                     WHEN p.game_version IS DISTINCT FROM CAST(:liveVersion AS TEXT) THEN 'outdated'
+                     WHEN s.low IS NULL THEN 'none'
+                     WHEN s.low = s.high THEN 'flat'
+                     ELSE 'moved'
+                   END AS state
+            FROM material_price p
+            CROSS JOIN LATERAL (
+              VALUES ('buy', p.price_buy, p.range_buy_low, p.range_buy_high),
+                     ('sell', p.price_sell, p.range_sell_low, p.range_sell_high)
+            ) AS s (side, price, low, high)
+            WHERE s.price > 0
+          ) sides
+          GROUP BY side, state
+          """,
+      nativeQuery = true)
+  List<PriceRangeCount> countRangeStates(@Param("liveVersion") String liveVersion);
 }

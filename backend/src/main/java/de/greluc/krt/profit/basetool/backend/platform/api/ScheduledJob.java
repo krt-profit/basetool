@@ -80,6 +80,12 @@ public enum ScheduledJob {
   UEX_PRICE_SYNC("uex_price_sync"),
 
   /**
+   * The read of UEX's price ranges every six hours ({@code UexPriceRangeScheduler}, REQ-TRADE-198);
+   * its items are the price rows whose range it stored.
+   */
+  UEX_PRICE_RANGE_SYNC("uex_price_range_sync"),
+
+  /**
    * The daily UEX jump-point sync ({@code UexTravelDataScheduler}, REQ-TRADE-028); its items are
    * the edges of the system graph.
    */

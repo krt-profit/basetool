@@ -733,8 +733,8 @@ The coverage list holds the **Katalog** area
     the administrator for a "read now", subject the run
     id, recorded in the transaction that stores the run's outcome, with `source`, `aggregate`,
     `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`, and for
-    the UEX jobs with a schedule of their own `job` (`prices`, `distances`, `jump_points`,
-    REQ-TRADE-174); the detail stays in `external_sync_report`;
+    the UEX jobs with a schedule of their own `job` (`prices`, `price_ranges`, `distances`,
+    `jump_points`, REQ-TRADE-174); the detail stays in `external_sync_report`;
   - `CATALOGUE_LOANER_MATRIX_READ_REQUESTED`, an administrator's "read now" of the RSI loaner
     article (REQ-HANGAR-025), no target user, recorded after the read with `outcome`
     (`NEW_REVISION`, `UNCHANGED`, `RESHAPED` or `FAILED`); when the read kept or confirmed a
@@ -960,8 +960,9 @@ The coverage list gains the **Handelsrouten** area and entries in two existing a
   state change of a mission flight (`MISSION_FLIGHT_*`, the expiry with the system as actor,
   REQ-TRADE-173). Ids, quantities and amounts only; the crew-board's "fleet changed" marker is no
   event of its own.
-- **Katalog** — `CATALOGUE_SYNC_RUN_FINISHED` of the hourly price job and the daily orbit-distance and
-  jump-point jobs carries the detail `job` (`prices`, `distances`, `jump_points`, REQ-TRADE-174).
+- **Katalog** — `CATALOGUE_SYNC_RUN_FINISHED` of the hourly price job, the price range job and the
+  daily orbit-distance and jump-point jobs carries the detail `job` (`prices`, `price_ranges`,
+  `distances`, `jump_points`, REQ-TRADE-174).
 
 **Deliberately not audited** (REQ-TRADE-175): route jobs of every lane and channel, with a working
 state's edits and marks — computations, counted by their metrics; a saved route's automatic snapshot

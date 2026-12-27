@@ -91,8 +91,7 @@ class LoanerMatrixOverviewServiceTest {
     assertThat(overview.lastRead().status()).isEqualTo("SUCCESS");
     assertThat(overview.nextReadAt())
         .isEqualTo(
-            schedule.regularNext(
-                new AttemptSchedule.LastAttempt(run.getId(), run.getStartedAt())));
+            schedule.regularNext(new AttemptSchedule.LastAttempt(run.getId(), run.getStartedAt())));
     assertThat(overview.revisionCount()).isEqualTo(1);
     assertThat(overview.revisions())
         .containsExactly(new LoanerRevisionHistoryDto(revision, null, null, false));

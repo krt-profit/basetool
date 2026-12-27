@@ -40,7 +40,7 @@ In this order:
 | Nothing writes storage places, starmap links or starmap objects from before the backup until 1.31.0 serves | REQ-P4K-115 | section 2, step 2 |
 | A fresh backup directly before the update, its restore checked | this runbook | section 2, step 3 |
 | The storage-place check finds nothing, again | REQ-P4K-115 | section 2, step 4 |
-| **After** the update: Prometheus has loaded the changed alert rules, with the five new ones for trade routes among them: `TradeRoutePriceSyncStale`, `TradeRouteSnapshotStale`, `TradeRouteJobFailures`, `TradeRouteSearchLaneSaturated` and `TradeRouteDeadlineHits`. The deploy brings them | REQ-OBS-006 | [`alerts.md`](../monitoring/alerts.md) |
+| **After** the update: Prometheus has loaded the changed alert rules, with the six new ones for trade routes among them: `TradeRoutePriceSyncStale`, `TradeRoutePriceRangeSyncStale`, `TradeRouteSnapshotStale`, `TradeRouteJobFailures`, `TradeRouteSearchLaneSaturated` and `TradeRouteDeadlineHits`. The deploy brings them | REQ-OBS-006 | [`alerts.md`](../monitoring/alerts.md) |
 | **After** the update, because the texts of the consent page come with its login theme: `provision-keycloak-realm.py`, first the dry run, then `--apply`. It creates the six scopes of the trade-route exchange, and no client can get one before | REQ-OPS-033 | [`deployment.md` → Keycloak realm shape](deployment.md#keycloak-realm-shape) |
 
 ## 1. The storage-place check

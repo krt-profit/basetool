@@ -459,6 +459,8 @@ travel-data jobs:
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
 | `traderoute.prices.interval` | `PT1H` | Pause between two runs of the commodity price job; at least five minutes. |
 | `traderoute.prices.initial-delay` | `PT1M` | Wait after the boot before the first price run, which then waits for the boot's UEX sweep. |
+| `traderoute.price-ranges.interval` | `PT6H` | Time from one complete read of UEX's price ranges to the next; at least one hour. |
+| `traderoute.price-ranges.spread` | `PT1H` | Largest random shift of that read, either way; shorter than half the interval. |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
 ### Trade routes

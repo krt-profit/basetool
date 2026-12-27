@@ -1908,6 +1908,11 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   `scu_sell_stock`, since UEX delivers SCU figures beyond the `INTEGER` range; `container_sizes` as
   `INTEGER[]` in UEX order. A blank or partly non-numeric list (`UexValues.parseContainerSizes`) is
   stored as `NULL`, never half-parsed.
+- **`GET /commodities_prices?id_terminal=…` → `material_price`** (REQ-TRADE-198).
+  `price_buy_min_month`, `price_buy_max_month`, `price_sell_min_month` and `price_sell_max_month` as
+  `range_buy_low`, `range_buy_high`, `range_sell_low` and `range_sell_high`, `NUMERIC`; a side is
+  `NULL` when UEX sends 0 or a lowest price above the highest. `game_version` as text and the first
+  report of that version as `game_version_since`.
 - **`GET /vehicles` → `ship_type`.** `container_sizes` as `INTEGER[]`, parsed like the list of a
   price row (REQ-TRADE-018).
 - **`GET /terminals` → `terminal`.** `max_container_size` as `INTEGER`; `is_refinery`, `is_refuel`

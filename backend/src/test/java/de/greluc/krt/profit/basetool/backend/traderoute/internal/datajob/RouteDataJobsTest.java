@@ -71,6 +71,7 @@ class RouteDataJobsTest {
         .extracting(TradeDataJob::job)
         .containsExactly(
             "uex_price_sync",
+            "uex_price_range_sync",
             "uex_distance_sync",
             "uex_jump_point_sync",
             "stop_rating_cleanup",

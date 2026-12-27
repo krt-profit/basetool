@@ -153,8 +153,7 @@ class LoanerMatrixSchedulerTest {
   @Test
   void theTriggerPlacesTheReadFromTheLastAttemptOnTheSchedulersClock() {
     AttemptSchedule.LastAttempt last =
-        new AttemptSchedule.LastAttempt(
-            UUID.randomUUID(), Instant.parse("2026-11-20T08:00:00Z"));
+        new AttemptSchedule.LastAttempt(UUID.randomUUID(), Instant.parse("2026-11-20T08:00:00Z"));
     when(attempts.lastAttempt()).thenReturn(last);
     AttemptTrigger trigger =
         new AttemptTrigger(schedule, attempts::lastAttempt, RandomGenerator.getDefault());

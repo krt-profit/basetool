@@ -30,6 +30,8 @@ public enum SyncAggregate {
   COMMODITY,
   /** Market prices of tradable resources, stored by a job of their own (REQ-TRADE-002). */
   COMMODITY_PRICE("prices"),
+  /** Lowest and highest prices of the last month, read by a job of their own (REQ-TRADE-198). */
+  COMMODITY_PRICE_RANGE("price_ranges"),
   /** Spacecraft and ground vehicles. */
   SHIP_TYPE,
   /** Player equipment and other game items. */

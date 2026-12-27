@@ -94,6 +94,37 @@ traded at that terminal. The buy side is the side where the member buys and the 
 `V650MaterialPriceInventoryGradesMigrationTest` · **Code:** `MaterialPrice`,
 `UexCommodityPriceSyncService`, `UexValues`, V650
 
+#### REQ-TRADE-198 — UEX's price range of each row is read about every six hours
+
+`material_price` stores for each side the lowest and highest price UEX holds for the last month, the
+game version of the row's last report, and the first report of that version known here. The range is a
+hint for the member (REQ-TRADE-199); no price, search or profit is computed from it.
+
+- One run asks `/game_versions` for the live version and `/commodities_prices` for every terminal with
+  a price, ten terminals a call and a random one to three seconds between two calls: 15 calls in all.
+- The next run falls six hours after the last complete one (`traderoute.price-ranges.interval`), up to
+  one hour earlier or later at random (`traderoute.price-ranges.spread`, shorter than half the
+  interval). When that moment has passed, after downtime or an incomplete run, it follows after a
+  random 5 to 60 minutes. The interval is at least one hour.
+- A failed call keeps the ranges of its terminals and leaves the run `PARTIAL`; without the live version
+  the run reads no price. A side without a range, or with a contradicting one, stores none.
+- UEX starts lowest, highest and average anew with the first report of a new game version. A row nobody
+  reported since a patch keeps its old version and range, so its range counts only while its version is
+  the live one.
+- The run changes no price and no data version (REQ-TRADE-008).
+
+**Acceptance**
+
+- [x] A run stores the range of both sides and records the live game version with its attempt.
+- [x] The first report of a version stays its start until the row gets another version.
+- [x] A failed call keeps the stored ranges and leaves the run incomplete.
+- [x] The terminals are asked ten at a time with a pause between two calls.
+- [x] The next run falls five to seven hours after the last complete one, an overdue one within the hour.
+
+**Enforced by:** `UexPriceRangeRunIntegrationTest`, `UexPriceRangeSyncServiceTest`,
+`UexPriceRangeSchedulerTest`, `UexClientTest` · **Code:** `UexPriceRangeScheduler`,
+`UexPriceRangeSyncService`, `PriceRangeProperties`, `MaterialPrice`, V800
+
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time
 
 A price's age is UEX's report time of the row (`date_modified`, stored as `uexUpdatedAt`), not the
@@ -4605,7 +4636,8 @@ routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGa
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
-- The hourly price job (REQ-TRADE-002, it also serves `/materials`), the daily orbit-distance job
+- The hourly price job (REQ-TRADE-002, it also serves `/materials`), the price range job
+  (REQ-TRADE-198), the daily orbit-distance job
   (REQ-TRADE-010), the daily jump-point job (REQ-TRADE-028), the rating cleanup (REQ-TRADE-123) and
   the flight cleanup (REQ-TRADE-154) run whatever the switch, so the data is current the moment the
   tool is switched on.
@@ -4739,9 +4771,9 @@ writes), `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageContr
 
 #### REQ-TRADE-174 — The trade data jobs record their runs in `CATALOGUE`
 
-Every finished run of the price, orbit-distance and jump-point jobs (REQ-TRADE-169) records one
-`CATALOGUE_SYNC_RUN_FINISHED`, as each UEX sync run does, with the detail `job` = `prices`,
-`distances` or `jump_points` beside the existing details. About 26 rows a day, under the 730-day
+Every finished run of the price, price range, orbit-distance and jump-point jobs (REQ-TRADE-169)
+records one `CATALOGUE_SYNC_RUN_FINISHED`, as each UEX sync run does, with the detail `job` =
+`prices`, `price_ranges`, `distances` or `jump_points` beside the existing details. About 30 rows a day, under the 730-day
 ceiling of REQ-AUDIT-006.
 
 **Acceptance**
@@ -4813,11 +4845,12 @@ These rules are the trade-route part of the business metrics
 REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id as a label
 (REQ-OBS-006).
 
-#### REQ-TRADE-177 — Five scheduled jobs report through `TaskMetrics`
+#### REQ-TRADE-177 — Six scheduled jobs report through `TaskMetrics`
 
 | `ScheduledJob` | Schedule | Items |
 | --- | --- | --- |
 | `uex_price_sync` | hourly (`traderoute.prices.interval`) | price rows stored |
+| `uex_price_range_sync` | about every six hours (`traderoute.price-ranges.interval`, `.spread`) | price rows whose range was stored |
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
 | `stop_rating_cleanup` | daily (`traderoute.ratings.cleanup-cron`, UTC) | reports deleted |
@@ -4833,7 +4866,8 @@ whose row for the admin page cannot be stored stays a success and is logged.
 
 - [x] Each job publishes its executions, duration, items and enabled gauge after its first run.
 
-**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexTravelDataSchedulerTest` ·
+**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexPriceRangeSchedulerTest`,
+`UexTravelDataSchedulerTest` ·
 **(the cleanups):** `StopRatingCleanupTaskTest`, `FlightCleanupTaskTest`, `JobScheduleTest`,
 `RouteDataJobsTest`
 
@@ -4893,12 +4927,17 @@ whose row for the admin page cannot be stored stays a success and is logged.
   published only while the switch is on.
 - `basetool_uex_price_rows{freshness}`, `freshness` = `fresh`, `stale`, `expired` by
   REQ-TRADE-004.
+- `basetool_uex_price_ranges{side,state}`, the priced sides (`buy`, `sell`) by what UEX's range
+  tells (REQ-TRADE-198): `moved`, `flat` (lowest equals highest), `none`, or `outdated` for a last
+  report of an earlier game version; counted after each range run and at the start.
 
 **Acceptance**
 
+- [x] Every priced side counts once under its state, and a state without a side reads `0`.
 - [x] With the switch off the enabled gauge reads `0` and no snapshot age is published.
 
-**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`
+**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`,
+`PriceRangeGaugesTest`
 
 #### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
 
@@ -4921,6 +4960,8 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   switch:
   - `TradeRoutePriceSyncStale`: no successful `uex_price_sync` for 3 hours. `ExternalSyncStale` no
     longer covers prices.
+  - `TradeRoutePriceRangeSyncStale`: no complete `uex_price_range_sync` for 15 hours, two runs at
+    their latest. Only the ranges are old then.
   - `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
@@ -4940,9 +4981,11 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 **Acceptance**
 
 - [x] Every engine alert stays silent while the switch is off, whatever its metrics.
-- [x] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
+- [x] `TradeRoutePriceSyncStale` and `TradeRoutePriceRangeSyncStale` stay silent while their job is
+  disabled.
 
 **Enforced by:** `trade_route_price_sync_stale_test.yml`,
+`trade_route_price_range_sync_stale_test.yml`,
 `scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs),
 `trade_route_snapshot_stale_test.yml`, `trade_route_job_failures_test.yml`,
 `trade_route_search_lane_saturated_test.yml`, `trade_route_deadline_hits_test.yml` (the engine)
@@ -4951,11 +4994,11 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 
 `monitoring/grafana/dashboards/16-trade-routes.json`, with the rows:
 
-- **Data jobs:** last success, duration and items of the five jobs.
+- **Data jobs:** last success, duration and items of the six jobs.
 - **Route jobs:** rate by type and outcome, split by length and channel; p95 duration by type and
   length; deadline share and cache hits.
 - **Refusals:** by reason, the long slot's apart.
-- **Data:** snapshot age per replica, price rows by freshness, the switch.
+- **Data:** snapshot age per replica, price rows by freshness, price ranges by state, the switch.
 - **Stop ratings:** reports by scale and outcome (REQ-TRADE-117).
 - **Flights:** flights by kind and outcome, conflicts by part.
 

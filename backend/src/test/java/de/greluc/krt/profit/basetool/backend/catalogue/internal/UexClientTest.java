@@ -28,6 +28,7 @@ import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceRangeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDistanceDto;
@@ -53,6 +54,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -388,6 +391,71 @@ class UexClientTest {
   }
 
   @Test
+  void getCommodityPriceRanges_asksForTheTerminalsAndReadsTheMonthsRange() throws Exception {
+    server.enqueue(
+        jsonOk(
+            """
+            {"status":"ok","data":[
+              {"id_commodity": 5, "id_terminal": 12, "commodity_name": "Aluminum",
+               "price_buy_min_month": 0, "price_buy_max_month": 0,
+               "price_sell_min_month": 3700, "price_sell_max_month": 3900.5,
+               "price_sell_min_week": 3800, "game_version": "5.0.0", "date_modified": 1798377640}
+            ]}
+            """));
+
+    UexClient.FetchResult<UexCommodityPriceRangeDto> result =
+        client.getCommodityPriceRanges(List.of(12, 13));
+
+    assertEquals(
+        "/commodities_prices?id_terminal=12,13",
+        server.takeRequest(1, TimeUnit.SECONDS).getPath().replace("//", "/"));
+    assertTrue(result.complete());
+    assertEquals(
+        List.of(
+            new UexCommodityPriceRangeDto(
+                5,
+                "Aluminum",
+                12,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                new BigDecimal("3700"),
+                new BigDecimal("3900.5"),
+                "5.0.0",
+                1_798_377_640L)),
+        result.data());
+  }
+
+  @Test
+  void getLiveGameVersion_readsTheVersionOfTheLiveServers() throws Exception {
+    server.enqueue(
+        jsonOk(
+            """
+            {"status":"ok","http_code":200,"data":{"live":"5.0.0","ptu":null},"message":""}
+            """));
+
+    assertEquals("5.0.0", client.getLiveGameVersion());
+
+    assertEquals(
+        "/game_versions", server.takeRequest(1, TimeUnit.SECONDS).getPath().replace("//", "/"));
+    assertNull(meterRegistry.find(CatalogueMetricNames.EXTERNAL_FETCH_ERRORS).counter());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"status\":\"ok\",\"data\":{\"live\":\" \"}}",
+        "{\"status\":\"ok\",\"data\":null}",
+        "{\"status\":\"error\",\"data\":{\"live\":\"5.0.0\"}}",
+        "{\"status\":\"ok\",\"data\":[]}"
+      })
+  void getLiveGameVersion_withoutAUsableVersion_isACountedFailure(String body) {
+    server.enqueue(jsonOk(body));
+
+    assertNull(client.getLiveGameVersion());
+    assertEquals(1.0, fetchErrorCount());
+  }
+
+  @Test
   void getCommoditiesPricesAll_unavailableOnEveryAttempt_returnsEmptyList() {
     for (int attempt = 0; attempt < properties.maxAttempts(); attempt++) {
       server.enqueue(new MockResponse().setResponseCode(503));
@@ -502,7 +570,8 @@ class UexClientTest {
 
     UexClient.FetchResult<UexJumpPointDto> result = client.getJumpPoints();
 
-    assertEquals("/jump_points", server.takeRequest().getPath().replace("//", "/"));
+    assertEquals(
+        "/jump_points", server.takeRequest(1, TimeUnit.SECONDS).getPath().replace("//", "/"));
     assertTrue(result.complete());
     assertEquals(List.of(new UexJumpPointDto(1, 68, 64, 360, 398)), result.data());
   }
@@ -522,7 +591,7 @@ class UexClientTest {
 
     assertEquals(
         "/orbits_distances?id_star_system_origin=68&id_star_system_destination=64",
-        server.takeRequest().getPath().replace("//", "/"));
+        server.takeRequest(1, TimeUnit.SECONDS).getPath().replace("//", "/"));
     assertTrue(result.complete());
     assertEquals(List.of(new UexOrbitDistanceDto(7, 360, 398, 77)), result.data());
   }
