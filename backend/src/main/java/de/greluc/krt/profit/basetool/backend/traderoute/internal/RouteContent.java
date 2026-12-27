@@ -110,6 +110,17 @@ public class RouteContent {
   }
 
   /**
+   * Reads the snapshot for somebody who learns nothing of its ships. It is marked as an estimate
+   * only as far as the ships tell a reason (REQ-TRADE-104).
+   *
+   * @return the route
+   */
+  @NotNull
+  public TradeRoute toldRoute() {
+    return route.toldWith(ships);
+  }
+
+  /**
    * Tells which of the member's own things its figures come from.
    *
    * @return what counts in it

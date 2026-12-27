@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteUserErasure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -205,6 +206,21 @@ class UnitRoutesControllerTest {
   }
 
   @Test
+  void aShownRouteMarksNoEstimateWhoseReasonItsShipsConceal() throws Exception {
+    RouteBase source = computed(contributor, made.routeWithoutReasons());
+    String id = id(add(contributor, unit, source).andExpect(status().isCreated()));
+    entityManager.flush();
+    jdbc.update(
+        "UPDATE trade_route_unit SET route = jsonb_set(route, '{estimated}', 'true') WHERE id = ?",
+        UUID.fromString(id));
+    entityManager.clear();
+
+    perform(as(contributor), get(PATH + "/" + id), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.plan.estimated").value(false));
+  }
+
+  @Test
   void aRouteIsSeenInItsUnitAndByTheLeadershipAboveItOnly() throws Exception {
     String id = id(add(contributor, unit).andExpect(status().isCreated()));
     RequestPostProcessor stranger = as(memberOf("stranger", sibling));
@@ -273,7 +289,7 @@ class UnitRoutesControllerTest {
     perform(
             as(manager, new OrgUnitContextualAuthority(Roles.MISSION_MANAGER, sibling.getId())),
             post(PATH),
-            creation(manager, sibling))
+            creation(sibling, computed(manager)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.manageable").value(true));
   }
@@ -487,12 +503,16 @@ class UnitRoutesControllerTest {
   }
 
   private ResultActions add(User member, OrgUnit owner) throws Exception {
-    return perform(as(member), post(PATH), creation(member, owner));
+    return add(member, owner, computed(member));
   }
 
-  private String creation(User member, OrgUnit owner) {
+  private ResultActions add(User member, OrgUnit owner, RouteBase source) throws Exception {
+    return perform(as(member), post(PATH), creation(owner, source));
+  }
+
+  private static String creation(OrgUnit owner, RouteBase source) {
     return "{\"owningOrgUnitId\":\"%s\",\"name\":\"Handle\",\"note\":\"secret\",\"source\":%s}"
-        .formatted(owner.getId(), json(computed(member)));
+        .formatted(owner.getId(), json(source));
   }
 
   private String content(User member, long version) {
@@ -521,8 +541,11 @@ class UnitRoutesControllerTest {
   }
 
   private RouteBase computed(User member) {
-    return JobsForSaving.ended(
-        jobs, new JobOwner(member.getId(), RouteJobChannel.WEB), made.route());
+    return computed(member, made.route());
+  }
+
+  private RouteBase computed(User member, TradeRoute found) {
+    return JobsForSaving.ended(jobs, new JobOwner(member.getId(), RouteJobChannel.WEB), found);
   }
 
   private RouteBase computedWithHangarShip() {

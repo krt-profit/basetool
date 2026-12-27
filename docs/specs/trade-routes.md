@@ -2587,7 +2587,9 @@ Recorded in
   nothing of the first one's drive.
 - [x] Where the concealed drive is the only estimate, the route, a job and the flight are marked
   estimated within the circle alone, and the history, which conceals it from everybody, not at all.
-  *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`.*
+  A saved or a unit's route that the map shows as stored is marked only for a reason its ships tell.
+  *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`,
+  `SavedRouteServiceTest`, `UnitRoutesControllerTest`.*
 - [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
   without room names a loadout to them.

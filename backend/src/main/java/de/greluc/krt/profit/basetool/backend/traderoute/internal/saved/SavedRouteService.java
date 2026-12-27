@@ -246,7 +246,7 @@ public class SavedRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   public SavedRouteDetail show(@NotNull UUID memberId, @NotNull UUID routeId) {
     SavedRoute route = own(memberId, routeId);
-    return new SavedRouteDetail(summary(route), route.getContent().getRoute());
+    return new SavedRouteDetail(summary(route), route.getContent().toldRoute());
   }
 
   /**

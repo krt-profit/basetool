@@ -321,7 +321,7 @@ public class UnitRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   public UnitRouteDetail show(@NotNull UUID memberId, @NotNull UUID routeId) {
     Read read = read(memberId, routeId);
-    return new UnitRouteDetail(read.summary(), read.stored().content().getRoute());
+    return new UnitRouteDetail(read.summary(), read.stored().content().toldRoute());
   }
 
   /**

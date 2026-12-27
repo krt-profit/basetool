@@ -318,6 +318,17 @@ class SavedRouteServiceTest {
   }
 
   @Test
+  void theShownSnapshotMarksNoEstimateWhoseReasonItsShipsConceal() {
+    SavedRouteSummary saved = saved("one");
+    StoredRoute opened = service.read(member, saved.id());
+
+    service.refresh(member, opened, snapshot(opened, made.routeWithoutReasons()));
+
+    assertThat(service.read(member, saved.id()).content().getRoute().estimated()).isTrue();
+    assertThat(service.show(member, saved.id()).plan().estimated()).isFalse();
+  }
+
+  @Test
   void aRefreshOfADeletedRouteIsDropped() {
     SavedRouteSummary seen = saved("one");
     StoredRoute opened = service.read(member, seen.id());
