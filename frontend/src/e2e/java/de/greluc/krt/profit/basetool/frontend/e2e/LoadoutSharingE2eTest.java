@@ -205,6 +205,8 @@ class LoadoutSharingE2eTest {
         confirm(page);
         page.getByTestId("loadout-share-link").click();
         assertThat(page.getByTestId("shared-loadout-name")).hasText("Eskorte");
+        // The values bar only listens once the modules of the opened page have run.
+        page.waitForLoadState();
         assertNoSidewaysScroll(page);
 
         page.getByTestId("loadout-values-toggle").click();
