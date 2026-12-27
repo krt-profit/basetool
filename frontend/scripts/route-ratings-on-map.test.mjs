@@ -34,7 +34,15 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
 krtHtml.set = (...parts) => window.krtHtml.set(...parts);`,
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.liveSync;',
     '/js/kernel/toast.js': 'export const showFrontendErrorToast = () => {};',
-    '/js/traderoute/flight-layer.js': 'export const closeFlight = () => {};',
+    '/js/traderoute/flight-layer.js': `
+import { StopRatings } from '/js/traderoute/rating-objects.js';
+import { RouteRatings } from '/js/traderoute/route-ratings.js';
+export const closeFlight = () => {};
+export const rateOpenFlight = () => {
+    void window.flightRatings?.refresh();
+    return Boolean(window.flightRatings);
+};
+Object.assign(window, { RouteRatings, StopRatings });`,
     '/js/traderoute/map-flight-view.js': 'export const openFlightView = () => {};',
     '/js/traderoute/map-mission-flight.js':
         'export const missionFlightOnMap = () => {};\nexport const readFlightsOnReturn = () => {};',
@@ -434,6 +442,112 @@ test('a report sent elsewhere shows by itself', async () => {
     assert.match(shown(page), /marker\.own/);
 });
 
+/** Opens the ratings of a flight view over the map, planned with a danger at the market. */
+const openFlightRatings = async (page, danger, readRated) => {
+    const { RouteRatings } = page.window;
+    const planned = route([stop('tdd', [], { placeId: 'market', danger })]);
+    const ratings = new RouteRatings(
+        { addEventListener() {} },
+        { terminal: (id) => ({ id, placeId: 'market' }) },
+        { read: async () => new page.window.StopRatings(await readRated()), report() {} },
+        () => {},
+    );
+    ratings.follow(planned.stops, 0);
+    page.window.flightRatings = ratings;
+    await page.rest();
+    return () => ratings.complete(planned).stops[0].danger?.value;
+};
+
+for (const [name, signal] of Object.entries({
+    'new data': (page) => page.changed('traderoutes-data', ['data']),
+    'a report elsewhere': (page) => page.changed('traderoutes:me', ['reports']),
+    'a gap in the connection': (page) => page.reconnected('traderoutes:me'),
+    'the return to the page': async (page) => {
+        page.tabShown(true);
+        await page.rest();
+    },
+})) {
+    test(`${name} makes an open flight read its ratings again while the map shows none`, async () => {
+        let rated = Promise.resolve({ ...ANSWER, ratings: [aggregate(DANGER, 3)] });
+        const page = await openMarket({
+            readRoute: () => Promise.resolve(ANSWER),
+            address: '?object=camp',
+            prepare: (element) => {
+                element('starmap-route').dataset.liveSyncTopic = 'traderoutes:me';
+            },
+        });
+        const danger = await openFlightRatings(page, aggregate(DANGER, 4), () => rated);
+        assert.equal(danger(), 3);
+        const late = Promise.withResolvers();
+        rated = late.promise;
+        await signal(page);
+        assert.equal(danger(), 3, 'what was read shows until the answer comes');
+        late.reject(new Error('down'));
+        await page.rest();
+        assert.equal(danger(), 3, 'and stays without one');
+        rated = Promise.resolve({ ...ANSWER, ratings: [aggregate(DANGER, 2)] });
+        await signal(page);
+        assert.equal(danger(), 2);
+        assert.equal(reads(page).length, 0, 'the map itself reads none');
+    });
+}
+
+test('an answer that comes after the ratings were dropped is not shown later', async () => {
+    const { waiting, read } = answering();
+    const page = await openMarket({ readRoute: read });
+    await page.click('starmap-list', { mapId: 'camp' });
+    await page.changed('traderoutes-data', ['data']);
+    for (const answer of waiting) answer.resolve(ANSWER);
+    await page.rest();
+    await page.click('starmap-list', { mapId: 'market' });
+    assert.doesNotMatch(page.element(HEAD).markup, /rating\./);
+});
+
+test('a flight opened again after new data waits for the new ratings', async () => {
+    const page = await openMarket({ readRoute: () => Promise.resolve(ANSWER) });
+    await page.click('starmap-list', { mapId: 'camp' });
+    await page.changed('traderoutes-data', ['data']);
+    const danger = await openFlightRatings(page, undefined, () => refused(503));
+    assert.equal(danger(), undefined);
+});
+
+test('a stored route read after the ratings warns by its own danger', async () => {
+    let danger = null;
+    const page = await openMarket({
+        address: `?savedRoute=${SAVED}`,
+        readRoute: (url) =>
+            Promise.resolve(
+                url.startsWith(RATINGS)
+                    ? { ...ANSWER, ratings: [] }
+                    : {
+                          summary: { name: 'Morning', contentVersion: 1 },
+                          plan: route([stop('tdd', [], { placeId: 'market', danger })]),
+                      },
+            ),
+        prepare: (element) => {
+            element('starmap-route').dataset.liveSyncTopic = 'traderoutes:me';
+        },
+    });
+    assert.doesNotMatch(listed(page), /map\.danger/);
+    danger = aggregate(DANGER, 4);
+    await page.changed('traderoutes:me', ['saved']);
+    assert.match(listed(page), /map\.danger/);
+    await page.changed('traderoutes-data', ['data']);
+    assert.doesNotMatch(listed(page), /map\.danger/);
+});
+
+test('a refused member sees no danger of a route opened later either', async () => {
+    const page = await openRated('stored', () => refused(403), aggregate(DANGER, 4));
+    assert.doesNotMatch(listed(page), /map\.danger/);
+    await page.click('starmap-list', { mapId: 'camp' });
+    await page.click('starmap-route-body', { mapRouteClose: '' });
+    page.tabShown(true);
+    await page.rest();
+    await page.back();
+    assert.match(listed(page), /Terminal tdd/);
+    assert.doesNotMatch(listed(page), /map\.danger/);
+});
+
 test('an older answer does not replace a newer one', async () => {
     const { waiting, read } = answering();
     let late = false;
@@ -445,6 +559,23 @@ test('an older answer does not replace a newer one', async () => {
     waiting[0].resolve({ ...ANSWER, ratings: [aggregate(DANGER, 1.5)] });
     await page.rest();
     assert.match(page.element(HEAD).markup, /<strong>4,5</);
+});
+
+test('a late answer for the place before does not take the ratings of the next one away', async () => {
+    const { waiting, read } = answering();
+    const page = await openMarket({
+        ...MARKETS,
+        readPlace: (what) =>
+            Promise.resolve(what.endsWith('/trade') ? seller(what.split('/')[0]) : {}),
+        readRoute: read,
+    });
+    await page.click('starmap-list', { mapId: 'bazaar' });
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    const [newest, ...older] = waiting.reverse();
+    newest.resolve({ ...ANSWER, terminals: ['bazaar'] });
+    for (const answer of older) answer.resolve({ ...ANSWER, terminals: ['market'] });
+    await page.rest();
+    assert.match(page.element(BODY).markup, /data-map-report="bazaar"/);
 });
 
 test('new data ends a refusal', async () => {

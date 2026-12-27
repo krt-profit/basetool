@@ -98,6 +98,7 @@ export class TabOnMap {
         keepTabRoutes(this.kept);
         this.onState = onState;
         this.address = {};
+        this.rated = { asked: 0 };
         this.notes = /** @type {ReadNote[]} */ ([]);
     }
 

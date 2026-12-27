@@ -24,6 +24,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { latestRatings } from '/js/traderoute/latest-ratings.js';
 import { aggregateText, ownReport, rated } from '/js/traderoute/rating-markup.js';
 import {
     availabilityOf,
@@ -73,8 +74,8 @@ export class MapRatings {
         map.addDetails(this);
     }
 
-    /** @returns {StopRatings | null} the ratings, or null before they are read and for a refused member */
-    get ratings() {
+    /** @returns {StopRatings | null} what can be rated, or null before it is read and for a refused member */
+    get ratable() {
         return this.today.current;
     }
 
@@ -115,15 +116,14 @@ export class MapRatings {
      *     rate
      */
     head({ id, name }) {
-        const { ratings } = this;
-        if (!ratings?.isPlace(id)) return null;
+        if (!this.ratable?.isPlace(id)) return null;
         const danger = dangerOf(id);
         return krtHtml`<div class="place-rating" data-testid="place-danger"><p>${rated(
             'danger',
-            ratings.of(danger),
+            latestRatings.ratingOf(danger),
         )} <a class="btn btn-ghost btn-xs" href="${placeAddress({ placeId: id })}" aria-label="${routeText(
             'rate.all',
-        )}: ${name}">${routeText('rate.all')}</a></p>${ownReport(ratings.ownOf(danger))}</div>`;
+        )}: ${name}">${routeText('rate.all')}</a></p>${ownReport(latestRatings.ownOf(danger))}</div>`;
     }
 
     /**
@@ -134,16 +134,15 @@ export class MapRatings {
      *     for a terminal the route tool does not know
      */
     terminal({ id = '', name = '' }) {
-        const { ratings } = this;
-        if (!ratings?.isTerminal(id)) return null;
+        if (!this.ratable?.isTerminal(id)) return null;
         const bugs = bugsOf(id);
         return krtHtml`<div class="place-rating" data-testid="terminal-bugs"><p>${rated(
             'bugs',
-            ratings.of(bugs),
+            latestRatings.ratingOf(bugs),
         )} <button type="button" class="btn btn-ghost btn-xs" data-map-report="${id}" aria-label="${routeText(
             'report.of',
             name,
-        )}">${routeText('report')}</button></p>${ownReport(ratings.ownOf(bugs))}</div>`;
+        )}">${routeText('report')}</button></p>${ownReport(latestRatings.ownOf(bugs))}</div>`;
     }
 
     /**
@@ -154,17 +153,16 @@ export class MapRatings {
      * @returns {KrtHtml | null} a line per side, or null where the terminal shows no bugs either
      */
     offer(terminal, offer) {
-        const { ratings } = this;
-        if (!ratings?.isTerminal(terminal.id ?? '')) return null;
+        if (!this.ratable?.isTerminal(terminal.id ?? '')) return null;
         return krtHtml`<div class="place-rating" data-testid="offer-availability">${sidesOf(
             terminal,
             offer,
         ).map((object) => {
-            const rating = ratings.of(object);
+            const rating = latestRatings.ratingOf(object);
             return krtHtml`<p><span>${routeText('rating.availability')} · ${routeText(
                 `report.side.${object.side}`,
             )}: ${rating ? aggregateText(rating) : krtHtml`<span class="text-muted">${routeText('rating.none')}</span>`}</span></p>${ownReport(
-                ratings.ownOf(object),
+                latestRatings.ownOf(object),
             )}`;
         })}</div>`;
     }
@@ -201,11 +199,11 @@ export class MapRatings {
             ),
         );
         const nameOf = (/** @type {RatingObject} */ object) => names.get(objectKey(object)) ?? '';
-        const goods = (this.ratings?.tradedAt(id) ?? [])
+        const goods = (this.ratable?.tradedAt(id) ?? [])
             .filter((object) => names.has(objectKey(object)))
             .sort((left, right) => nameOf(left).localeCompare(nameOf(right)));
         return [
-            ...(this.ratings?.isPlace(place.id)
+            ...(this.ratable?.isPlace(place.id)
                 ? [{ title: routeText('report.danger', place.name), objects: [dangerOf(place.id)] }]
                 : []),
             { title: routeText('report.bugs'), objects: [bugsOf(id)] },

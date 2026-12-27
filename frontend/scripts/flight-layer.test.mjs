@@ -132,29 +132,54 @@ test('a view that is closed waits for nothing', async () => {
     assert.equal(waiting().length, 0);
 });
 
-test('opening another flight or closing the view takes back what is under way', async () => {
+/** Loads the layer on stand-ins, whose view counts how often it reads its ratings. */
+function bareLayer() {
     const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/last-wish.js'], {
         ...UI_STUBS,
         '/js/kernel/krt-html.js': '',
-        '/js/traderoute/flight-view.js': 'class FlightView { leave() {} }',
+        '/js/traderoute/flight-view.js':
+            'class FlightView { ratings = { refresh() { did.rated += 1; } }; leave() {} }',
         '/js/traderoute/route-text.js': 'const routeText = (key) => key;',
     });
     const document = miniDocument(
         ['', '-title', '-content'].map((end) => `<div id="${LAYER}${end}"></div>`).join(''),
     );
-    const { askLast, openFlight: openLayer } = vm.runInNewContext(
-        `(() => { ${source}\nreturn { askLast, openFlight }; })()`,
-        { document },
-    );
+    const did = { rated: 0 };
+    const names = 'askLast, openFlight, rateOpenFlight';
+    const layer = vm.runInNewContext(`(() => { ${source}\nreturn { ${names} }; })()`, {
+        document,
+        did,
+    });
+    return {
+        ...layer,
+        did,
+        open: () => layer.openFlight({ store: { flight: null, listen: () => () => {} } }),
+        close: () => document.getElementById(LAYER).fire('close'),
+    };
+}
+
+test('only an open flight reads its ratings again', () => {
+    const { did, open, close, rateOpenFlight } = bareLayer();
+    assert.equal(rateOpenFlight(), false);
+    open();
+    assert.equal(rateOpenFlight(), true);
+    assert.equal(did.rated, 1);
+    close();
+    assert.equal(rateOpenFlight(), false);
+    assert.equal(did.rated, 1);
+});
+
+test('opening another flight or closing the view takes back what is under way', async () => {
+    const { askLast, open, close } = bareLayer();
     const read = Promise.withResolvers();
     const opening = askLast({ what: 'flight' }, () => read.promise);
-    openLayer({ store: { flight: null, listen: () => () => {} } });
+    open();
     read.resolve('choices');
     assert.equal(await opening, null);
 
     const entry = Promise.withResolvers();
     const reading = askLast({ what: 'entry' }, () => entry.promise);
-    document.getElementById(LAYER).fire('close');
+    close();
     entry.resolve('entry');
     assert.equal(await reading, null, 'closing the view takes back what was pressed in it');
 });

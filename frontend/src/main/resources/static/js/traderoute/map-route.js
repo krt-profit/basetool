@@ -39,13 +39,14 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { FlightAddress, StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
-/** @import { RatingsOfToday } from '/js/traderoute/ratings-of-today.js' */
+/** @import { RatingsAge, RatingsOfToday } from '/js/traderoute/ratings-of-today.js' */
 
 /**
  * A route the map has open, wherever it comes from.
  *
  * @typedef {object} OpenRoute
  * @property {Route | null} plan the shown state, or null while it is not there
+ * @property {RatingsAge} rated how old the ratings are that it came with
  * @property {string} name what it is called
  * @property {string} note which state it is
  * @property {string | null} page the page it leads back to, null for a flight that is over
@@ -118,8 +119,8 @@ export class MapRoute {
 
     /** @returns {Route | null} the shown route with the danger of today, or null while none is there */
     get plan() {
-        const plan = this.opened?.plan ?? null;
-        return plan && this.ratings.along(plan);
+        const { opened } = this;
+        return opened?.plan ? this.ratings.along(opened.plan, opened.rated) : null;
     }
 
     /** @returns {Record<string, string>} the route in the address */

@@ -24,21 +24,34 @@
 
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
-import { dangerOf } from '/js/traderoute/rating-objects.js';
+import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
+import { beginAsk, latestRatings } from '/js/traderoute/latest-ratings.js';
+import { dangerAtKey, dangerOf } from '/js/traderoute/rating-objects.js';
 import { ReadAgain } from '/js/traderoute/read-again.js';
 import { DATA_TOPIC } from '/js/traderoute/route-live.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { AnswerTimers } from '/js/traderoute/answer-time.js' */
+/** @import { LostRatings } from '/js/traderoute/latest-ratings.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 /** @import { StopRatings } from '/js/traderoute/rating-objects.js' */
+
+/** @typedef {NonNullable<Route['stops']>[number]} Stop */
 
 /** The answers to a member who may not use the route tool and while its switch is off. */
 const REFUSED = [403, 404];
 
 /** What stands for the ratings of a refused member. */
 const REFUSAL = 'refused';
+
+/**
+ * How old the ratings are that a route came with.
+ *
+ * @typedef {object} RatingsAge
+ * @property {number} asked the number of the request that brought them
+ * @property {LostRatings} [lost] those the route lost since, left out for a route that keeps them
+ */
 
 /**
  * Asks for the ratings.
@@ -68,23 +81,27 @@ export class RatingsOfToday {
     constructor(map, ownTopic, timers) {
         this.map = map;
         this.timers = timers;
-        /** The ratings, null before they are read and for a refused member. After a failure they stay. */
+        /**
+         * The last answer, which tells what can be rated. Null before there is one and for a refused member.
+         * After a failure it stays.
+         */
         this.current = /** @type {StopRatings | null} */ (null);
+        /** Whether the last answer refused the member. */
         this.refused = false;
-        /** Whether an answer stands behind that, even one that refused the member. */
-        this.isAnswered = false;
+        /** Whether nothing changed since that could end the refusal. */
+        this.resting = false;
         /** The terminals each part of the map shows ratings of. */
         this.shown = /** @type {Map<object, string[]>} */ (new Map());
         /** The terminals of the read under way, null while none is. */
         this.reading = /** @type {Set<string> | null} */ (null);
-        /** Counts the reads, so that an older answer cannot replace a newer one. */
-        this.turn = 0;
+        /** The number of the last request, so that an older answer cannot replace a newer one. */
+        this.asked = 0;
         const visible = () => document.visibilityState !== 'hidden';
         this.again = new ReadAgain({ ...timers, visible }, () => void this.read());
         if (ownTopic) map.join(ownTopic, { reports: () => this.refresh() });
         map.join(DATA_TOPIC, {
             data: () => {
-                this.refused = false;
+                this.resting = false;
                 this.refresh();
             },
         });
@@ -113,36 +130,46 @@ export class RatingsOfToday {
         this.shown.delete(part);
     }
 
-    /** Reads the ratings again. While nothing shows them they are dropped, as they may be outdated. */
+    /**
+     * Reads the ratings again, and those of a flight view over the map. While neither shows them they are
+     * dropped, as they may be outdated.
+     */
     refresh() {
+        const isFlightOpen = rateOpenFlight();
         if (this.shown.size > 0) {
             void this.read();
             return;
         }
-        this.turn += 1;
+        this.asked = 0;
         this.reading = null;
         this.current = null;
-        this.isAnswered = false;
+        if (!isFlightOpen) latestRatings.forget();
     }
 
     /** Reads the ratings for all that shows them. */
     async read() {
-        if (this.refused || this.shown.size === 0) return;
-        this.turn += 1;
-        const { turn } = this;
-        const asked = new Set([...this.shown.values()].flat());
-        this.reading = asked;
-        const answer = await answerWithin(ask([...asked]), null, this.timers);
-        if (turn !== this.turn) return;
+        if (this.resting || this.shown.size === 0) return;
+        const asked = beginAsk();
+        this.asked = asked;
+        this.reading = new Set([...this.shown.values()].flat());
+        const terminalIds = [...this.reading];
+        const answer = await answerWithin(ask(terminalIds), null, this.timers);
+        if (asked !== this.asked) return;
         this.reading = null;
         if (answer === null) {
             this.again.ask();
             return;
         }
         this.again.rest();
-        this.isAnswered = true;
         this.refused = answer === REFUSAL;
-        this.current = answer === REFUSAL ? null : answer;
+        this.resting = this.refused;
+        if (answer === REFUSAL) {
+            this.current = null;
+            latestRatings.forget();
+        } else {
+            this.current = answer;
+            latestRatings.take(answer, asked, terminalIds);
+        }
         this.map.render();
     }
 
@@ -150,17 +177,23 @@ export class RatingsOfToday {
      * Rates the danger of the stops of a route, all the map says of the ratings along it.
      *
      * @param {Route} route the route
-     * @returns {Route} the route with the danger of today, none for a refused member, or as it came before
-     *     anybody answered
+     * @param {RatingsAge} age how old the ratings are that it came with
+     * @returns {Route} the route with the danger that counts (REQ-TRADE-131), or without one for a refused
+     *     member
      */
-    along(route) {
-        const { current } = this;
-        if (!this.isAnswered) return route;
-        const dangerAt = (/** @type {string | null | undefined} */ placeId) =>
-            (placeId && current?.of(dangerOf(placeId))) || undefined;
+    along(route, { asked, lost }) {
+        const dangerAt = (/** @type {Stop} */ { danger, placeId, terminalId = '' }) =>
+            latestRatings.pick(
+                danger,
+                lost?.get(dangerAtKey(terminalId)) ?? asked,
+                placeId ? dangerOf(placeId) : null,
+            );
         return {
             ...route,
-            stops: route.stops?.map((stop) => ({ ...stop, danger: dangerAt(stop.placeId) })),
+            stops: route.stops?.map((stop) => ({
+                ...stop,
+                danger: (!this.refused && dangerAt(stop)) || undefined,
+            })),
         };
     }
 }

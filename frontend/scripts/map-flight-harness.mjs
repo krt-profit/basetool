@@ -72,8 +72,9 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
 export const openFlight = (ports) => window.views.push(ports);
 window.cancelOpening = () => dropWish();
 `,
-    '/js/traderoute/route-reads.js':
-        'export const readRatings = () => Promise.reject(new Error("down"));\nexport const readRouteChoices = () => window.readChoices();',
+    '/js/traderoute/route-reads.js': `import { StopRatings } from '/js/traderoute/rating-objects.js';
+export const readRatings = async () => new StopRatings(await window.readRated());
+export const readRouteChoices = () => window.readChoices();`,
     '/js/traderoute/browser-flight.js': `
 import { FlightStore } from '/js/traderoute/flight-store.js';
 export const timers = {
@@ -106,6 +107,7 @@ window.connected = true;
 window.now = () => Date.now();
 window.views = [];
 window.reads = 0;
+window.readRated = () => Promise.reject(new Error('down'));
 window.readChoices = async () => { window.reads += 1; return { limits: { historySteps: 50 } }; };
 window.flightFetch = {
     getJson: async (url) => window.serve('GET', { url }),
@@ -164,7 +166,7 @@ export class Backend {
 /** Opens the starmap on a flight. */
 export async function openFlight(
     state,
-    { backend = new Backend(state), real = null, ...options } = {},
+    { backend = new Backend(state), real = null, readRated = null, ...options } = {},
 ) {
     const page = await open({
         parts: real ? { [BODY]: real.getElementById(BODY) } : {},
@@ -174,6 +176,7 @@ export async function openFlight(
             TEXTS,
             (window) => {
                 window.serve = (method, request) => backend.serve(method, request);
+                if (readRated) window.readRated = readRated;
                 window.focusOf = real && (() => real.activeElement);
             },
             "if (window.focusOf) Object.defineProperty(document, 'activeElement', { get: () => window.focusOf() });",

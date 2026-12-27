@@ -75,6 +75,33 @@ test('the jobs of the whole convoy count', () => {
     assert.match(String(flightSteps(convoy, FREE)), /map\.flight\.jobs&lt;2\|/);
 });
 
+/** Rates the danger at the first stop of a flight. */
+const endangered = (state, danger) => {
+    const [first, ...others] = state.route.stops;
+    return { ...state, route: { ...state.route, stops: [{ ...first, danger }, ...others] } };
+};
+const DANGER = { value: 4, members: 4, ageDays: 2 };
+
+test('a later state of a flight does not bring back a danger too few members stand for', async () => {
+    const state = endangered(ticked(flying()), DANGER);
+    const page = await openFlight(state, { readRated: async () => ({}) });
+    assert.match(page.list(), /Terminal a/);
+    assert.doesNotMatch(page.list(), /map\.danger/);
+    await page.press('on');
+    assert.doesNotMatch(page.list(), /map\.danger/);
+});
+
+test('a danger the flight lost goes before the ratings are read again', async () => {
+    const object = { scale: 'DANGER', placeId: 'lorville' };
+    const page = await openFlight(endangered(ticked(flying()), DANGER), {
+        readRated: async () => ({ ratings: [{ ...DANGER, object }] }),
+    });
+    assert.match(page.list(), /map\.danger/);
+    page.backend.state = endangered(later(page.backend.state, {}), null);
+    await page.signal();
+    assert.doesNotMatch(page.list(), /map\.danger/);
+});
+
 test('a step names the counter of the flight the list shows', async () => {
     const page = await openFlight(ticked(flying({ step: 1, stepCounter: 7 })));
     await page.press('on');

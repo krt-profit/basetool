@@ -20,6 +20,7 @@
 /** A stored route on the starmap: the state its address names, which follows its changes (REQ-TRADE-193). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
 import { isRouteAddress, routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { hearRoute } from '/js/traderoute/map-route-live.js';
@@ -33,6 +34,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
+/** @import { RatingsAge } from '/js/traderoute/ratings-of-today.js' */
 
 /**
  * What the lists of saved, unit and mission routes say alike.
@@ -52,7 +54,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {Route} plan the stored state
  */
 
-/** @typedef {{ stored: StoredRoute } | { lost: 'map.notFound' | 'map.off' }} RouteAnswer */
+/** @typedef {{ stored: StoredRoute, asked: number } | { lost: 'map.notFound' | 'map.off' }} RouteAnswer */
 
 /**
  * What hears of a route that is read.
@@ -95,8 +97,10 @@ export function lostText(error) {
  */
 async function readRoute(address) {
     if (!isRouteAddress(address)) return { lost: 'map.notFound' };
+    const asked = beginAsk();
     try {
-        return { stored: await krtFetch.getJson(storedRouteUrl(address.kind, address)) };
+        const stored = await krtFetch.getJson(storedRouteUrl(address.kind, address));
+        return { stored, asked };
     } catch (error) {
         const lost = lostText(error);
         if (lost === null) throw error;
@@ -123,6 +127,7 @@ export class StoredOnMap {
         this.events = events;
         /** @type {StoredRoute | null} */
         this.stored = null;
+        this.rated = /** @type {RatingsAge} */ ({ asked: 0 });
         /** @type {(() => void) | null} */
         this.leaveRoom = null;
         this.reading = this.readingOf(place);
@@ -240,7 +245,7 @@ export class StoredOnMap {
             return;
         }
         const before = this.stored;
-        this.stored = answer.stored;
+        this.show(answer);
         if (before === null) {
             this.leaveRoom = hearRoute(
                 this.map.join,
@@ -314,7 +319,17 @@ export class StoredOnMap {
         }
         this.follow(reading, null);
         this.place = place;
-        this.stored = answer.stored;
+        this.show(answer);
+    }
+
+    /**
+     * Shows a state of the route.
+     *
+     * @param {{ stored: StoredRoute, asked: number }} answer the state with the number of its request
+     */
+    show({ stored, asked }) {
+        this.stored = stored;
+        this.rated = { asked };
     }
 
     /** Stops following the route. */

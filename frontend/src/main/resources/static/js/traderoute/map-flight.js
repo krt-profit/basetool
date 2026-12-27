@@ -39,12 +39,13 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { RouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
+/** @import { RatingsAge } from '/js/traderoute/ratings-of-today.js' */
 
 /**
  * What a flight on the map works with.
  *
  * @typedef {object} MapFlightPorts
- * @property {Pick<FlightStore, 'flight' | 'hidden' | 'failure' | 'word' | 'read' | 'listen' | 'move' | 'note'>} store
+ * @property {Pick<FlightStore, 'flight' | 'rated' | 'hidden' | 'failure' | 'word' | 'read' | 'listen' | 'move' | 'note'>} store
  *     holds the flight and hears its changes
  * @property {(flight: Flight) => Pick<FlightRights, 'fly'>} rights tells whether the member may step it
  * @property {Pick<FlightPorts, 'later' | 'cancel'>} timers runs something after a delay
@@ -73,6 +74,7 @@ export class FlightOnMap {
         this.events = events;
         /** @type {Flight | null} */
         this.flight = null;
+        this.rated = /** @type {RatingsAge} */ ({ asked: 0 });
         /** Whether it is over; its route stays. */
         this.ended = false;
         /** Ends the hearing of others' changes. */
@@ -210,6 +212,7 @@ export class FlightOnMap {
         if (flight && this.isIt(flight)) {
             if (before?.step !== flight.step) this.notice = null;
             this.flight = flight;
+            this.rated = this.ports.store.rated ?? this.rated;
             if (this.steps) this.pace.follow(flight, stepsOf(flight));
             if (before === null) {
                 this.leaveRoom = this.ports.hear?.() ?? null;

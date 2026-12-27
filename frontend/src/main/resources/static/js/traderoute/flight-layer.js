@@ -65,9 +65,14 @@ const part = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** The ratings of the flight that is open, null while none is. */
 let openRatings = /** @type {FlightView['ratings'] | null} */ (null);
 
-/** Reads the ratings of the open flight anew. */
+/**
+ * Reads the ratings of the open flight anew.
+ *
+ * @returns {boolean} whether one is open
+ */
 export function rateOpenFlight() {
     void openRatings?.refresh();
+    return openRatings !== null;
 }
 
 /** @returns {HTMLElement} an element that fills the layer */
