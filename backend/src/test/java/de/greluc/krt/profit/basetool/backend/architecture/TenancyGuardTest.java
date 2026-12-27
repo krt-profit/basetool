@@ -114,7 +114,7 @@ import org.junit.jupiter.api.Test;
  */
 class TenancyGuardTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackages("de.greluc.krt.profit.basetool.guardfixture.tenancy");
@@ -514,10 +514,10 @@ class TenancyGuardTest {
 
   @Test
   void everyOrgUnitReferenceOfAnEntityIsClassified() {
-    assertThat(TenancyGuardRules.markerViolations(PRODUCTION, NOT_TENANT_SCOPE)).isEmpty();
+    assertThat(TenancyGuardRules.markerViolations(production, NOT_TENANT_SCOPE)).isEmpty();
 
     long references =
-        TenancyGuardRules.entities(PRODUCTION).stream()
+        TenancyGuardRules.entities(production).stream()
             .mapToLong(entity -> TenancyGuardRules.orgUnitReferences(entity).size())
             .sum();
     assertThat(references).isGreaterThanOrEqualTo(REFERENCE_FLOOR);
@@ -525,7 +525,7 @@ class TenancyGuardTest {
 
   @Test
   void theScopedAggregatesCarryTheMarker() {
-    assertThat(TenancyGuardRules.tenantData(PRODUCTION)).containsAll(MARKED_FLOOR);
+    assertThat(TenancyGuardRules.tenantData(production)).containsAll(MARKED_FLOOR);
     for (Class<?> aggregate : MARKED_FLOOR) {
       assertThat(aggregate.isAnnotationPresent(TenantScoped.class))
           .as("%s carries @TenantScoped", aggregate.getSimpleName())
@@ -537,8 +537,8 @@ class TenancyGuardTest {
   void writeEndpointsOfControllersWritingTenantDataGateOnTheScopeService() {
     GateReport report =
         TenancyGuardRules.writeGateReport(
-            PRODUCTION,
-            TenancyGuardRules.tenantData(PRODUCTION),
+            production,
+            TenancyGuardRules.tenantData(production),
             SCOPE_GATE_TYPES,
             SERVICE_GATED,
             NOT_TENANT_WRITES,

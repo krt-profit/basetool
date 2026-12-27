@@ -92,7 +92,7 @@ class GdprParticipantCoverageTest {
           "\\b(?:where|or)\\s+(?:([a-z_][a-z0-9_]*)\\.)?([a-z_][a-z0-9_]*)\\s*=\\s*(?:cast\\(\\s*)?"
               + ":userid\\b");
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final Pattern FIRST_FROM = Pattern.compile("\\bfrom\\s+([a-z_][a-z0-9_]*)");
 
@@ -473,9 +473,9 @@ class GdprParticipantCoverageTest {
     return gaps;
   }
 
-  private static Set<String> missingDeletionCalls(Map<String, DeletionStep> steps) {
+  private Set<String> missingDeletionCalls(Map<String, DeletionStep> steps) {
     Set<String> calls = new TreeSet<>();
-    for (JavaClass type : PRODUCTION) {
+    for (JavaClass type : production) {
       if (type.isEquivalentTo(UserDeletionService.class)
           || (!type.isInterface() && type.isAssignableTo(UserErasureParticipant.class))) {
         for (JavaMethodCall call : type.getMethodCallsFromSelf()) {

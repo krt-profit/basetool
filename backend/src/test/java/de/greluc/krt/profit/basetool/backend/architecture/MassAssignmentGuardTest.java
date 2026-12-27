@@ -109,7 +109,7 @@ import org.junit.jupiter.api.Test;
  */
 class MassAssignmentGuardTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter()
@@ -436,7 +436,7 @@ class MassAssignmentGuardTest {
 
   @Test
   void noReturnedTypeIsBoundAsARequestBodyBeyondTheReviewedList() {
-    List<Handler> handlers = MassAssignmentGuardRules.handlers(PRODUCTION);
+    List<Handler> handlers = MassAssignmentGuardRules.handlers(production);
 
     assertThat(MassAssignmentGuardRules.dualUseViolations(handlers, DUAL_USE.keySet())).isEmpty();
     assertThat(handlers).hasSizeGreaterThanOrEqualTo(HANDLER_FLOOR);
@@ -448,7 +448,7 @@ class MassAssignmentGuardTest {
   void requestTypesCarryNoServerManagedComponentBeyondTheReviewedInputs() {
     assertThat(
             MassAssignmentGuardRules.serverManagedComponentViolations(
-                MassAssignmentGuardRules.handlers(PRODUCTION),
+                MassAssignmentGuardRules.handlers(production),
                 DUAL_USE.keySet(),
                 REVIEWED_CLIENT_INPUTS))
         .isEmpty();
@@ -485,7 +485,7 @@ class MassAssignmentGuardTest {
   @Test
   void everyRequestBodyIsValidated() {
     MassAssignmentGuardRules.ValidationReport report =
-        MassAssignmentGuardRules.unvalidatedBodies(MassAssignmentGuardRules.handlers(PRODUCTION));
+        MassAssignmentGuardRules.unvalidatedBodies(MassAssignmentGuardRules.handlers(production));
 
     assertThat(report.violations()).isEmpty();
     assertThat(report.bodies()).isGreaterThanOrEqualTo(REQUEST_BODY_FLOOR);
