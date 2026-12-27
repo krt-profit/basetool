@@ -2252,16 +2252,13 @@ val testUndoLeftOutJs =
 val testUndoOutcomeJs =
   registerNodeScriptTest(
     "testUndoOutcomeJs",
-    "Regression tests for the undo answers that leave open whether the undo happened.",
+    "Regression tests for the failed answers of an undo: an open outcome offers to reload, a refusal shows its own text.",
     "scripts/connected-apps-undo-outcome.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
-      layout.projectDirectory.file(
-        "src/main/resources/static/js/exchange/connected-apps-undo-outcome.js",
-      ),
-    )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/exchange"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testOwnerPickerJs =

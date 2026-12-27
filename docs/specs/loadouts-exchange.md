@@ -240,10 +240,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   which the member's answer names (REQ-LOADOUT-019). It skips as `CHANGED_AFTERWARDS` a loadout whose name,
   link, slots, paint or assignment changed since, whose name or place on the ship is taken, and a mark set
   since; as `GONE` one whose ship is gone or whose state the journal cannot read.
-- **Ships are set back first, then their loadouts, then the active marks.** An undo locks every ship it
-  touches at its start, in the ascending order of REQ-LXCH-006. When it sets a ship back, the member's
-  loaners are among them, since the end of the undo can end or change any of them. The marks of those ships
-  follow in the same order.
+- **Ships are set back first, then their loadouts, then the active marks.** An undo locks the ships of the
+  loadouts it sets back at its start, in the ascending order of REQ-LXCH-006. When it sets a ship or a
+  loaner back, it locks every ship of the member and then their mission units, since the end of the undo can
+  end or change any loaner. The marks of the locked ships follow in the same order.
 - **An undo holds the items it can write once, before every other row:** those of the loadouts that can
   return and those of the personal and shared stock it sets back, in one statement by id, right after the
   member's undo lock (REQ-XCH-022). A catalogue item merge locks its two items in that order. A change

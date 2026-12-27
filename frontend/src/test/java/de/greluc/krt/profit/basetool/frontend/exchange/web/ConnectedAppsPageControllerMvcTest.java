@@ -556,6 +556,31 @@ class ConnectedAppsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
+  void anUndoRefusedBesideAnotherOne_reachesTheMemberWithItsOwnText() throws Exception {
+    String text = "Another undo is still running.";
+    when(backendApiClient.post(
+            eq("/api/v1/connected-apps/{clientId}/undo"),
+            any(ExchangeUndoRequestDto.class),
+            eq(ExchangeUndoResultDto.class),
+            eq("versekit")))
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 409, "EXCHANGE_UNDO_RUNNING", null, List.of(), text));
+
+    mockMvc
+        .perform(
+            post("/connected-apps/versekit/undo")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"since\":\"2026-09-27T10:00:00Z\"}")
+                .with(csrf()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("EXCHANGE_UNDO_RUNNING"))
+        .andExpect(jsonPath("$.detail").value(text));
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
   void thePageOffersTheUndoForEachApplication() throws Exception {
     stubApps();
 
