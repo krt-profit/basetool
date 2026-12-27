@@ -74,6 +74,7 @@ final class P4kFaultVerdict {
           Map.entry("dismantle_time_seconds", Set.of("time_seconds", "dismantle")),
           Map.entry("p4k_grade_raw", Set.of("grade")),
           Map.entry("abbreviation", Set.of("code")),
+          Map.entry("freight_scu", Set.of("cargo_scu")),
           Map.entry("description_en", Set.of("description")),
           Map.entry("p4k_subtype_uuid", Set.of("subtype_guid")),
           Map.entry("category_id", Set.of("type_guid")),
