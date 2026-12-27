@@ -454,6 +454,9 @@ idempotency is not proof of logical-operation idempotency.
   (`order-money-recovery.test.mjs`).
 - [x] A replacement whose facts change between its reads answers `OPTIMISTIC_LOCK`; one whose revision
   another attempt has taken answers `BUSINESS_CONFLICT` (`JobOrderLinkedMoneyRepairRaceTest`).
+- [x] A repair recorded outside the Bank answers its repeat with the stored outcome, also after the
+  order was rejected (`aRecordedRepairAnswersItsRepeatAfterTheOrderWasRejected` in
+  `JobOrderLegacyLinkedAttemptIntegrationTest`).
 
 **Enforced by:** `JobOrderMoneyIntegrationTest` covers durable provision replay, refusal, terms
 and current authority against PostgreSQL. `JobOrderMoneyE2eTest` covers actual committed response

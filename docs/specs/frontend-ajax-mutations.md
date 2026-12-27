@@ -403,9 +403,10 @@ stale save 409s instead of silently clobbering a concurrent edit; the fresh vers
   three requests in several writes ask, and no script outside the listed ones compares the status
   itself; the list also holds how often each may (`lock-held.test.mjs`).
 - [x] The profile's description, payout and blueprint-sharing saves, the material create and update,
-  the inventory note and the mission's actual time relay a backend refusal with its status, code and
-  message (`ProfileControllerTest`, `AdminMaterialsPageControllerTest`, `InventoryPageControllerTest`,
-  `MissionPageControllerMvcTest`).
+  the inventory note, the mission's actual time and the operation's paid-out switch relay a backend
+  refusal with its status, code and message (`ProfileControllerTest`,
+  `AdminMaterialsPageControllerTest`, `InventoryPageControllerTest`, `MissionPageControllerMvcTest`,
+  `OperationPageControllerMvcTest`).
 - [ ] A write whose response feeds an in-place version writeback returns the flushed
   (post-increment) version — `saveAndFlush` wherever the DTO is mapped inside the transaction.
 - [ ] The mission unit and crew edit forms echo the child `@Version`; a stale full-form unit/crew
