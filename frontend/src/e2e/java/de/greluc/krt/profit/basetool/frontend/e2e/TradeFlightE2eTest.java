@@ -97,6 +97,7 @@ class TradeFlightE2eTest {
   private static final String NOTICE = LAYER + " [data-flight-notice]";
   private static final String END = LAYER + " [data-flight-end='close']";
   private static final String BAR = "[data-testid='flight-bar']";
+  private static final String REACHABLE_AGAIN = "#krt-maintenance-banner[data-state='back']";
   private static final String TICKS = "**/api/proxy/trade-routes/flight/*/loading-jobs/*";
 
   private static Playwright playwright;
@@ -186,6 +187,8 @@ class TradeFlightE2eTest {
         assertThat(flying.locator(NOTICE)).isVisible();
         assertThat(flying.locator(TICK)).not().isChecked();
         PageLayout.assertTidy(flying);
+        flying.locator(REACHABLE_AGAIN + " button").click();
+        assertThat(flying.locator(NOTICE)).isVisible();
         assertUsableInLowWindows(flying, TICK);
         flying.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
         flying.unroute(TICKS);
