@@ -214,6 +214,13 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V587** — kept free and given up with V574.
 - **V588** — kept free and given up with V574.
 - **V589** — kept free and given up with V574.
+- **V594** — kept free for the measuring migrations of #4377, which ended below it; the loadout
+  migrations already started at V600.
+- **V595** — kept free and given up with V594.
+- **V596** — kept free and given up with V594.
+- **V597** — kept free and given up with V594.
+- **V598** — kept free and given up with V594.
+- **V599** — kept free and given up with V594.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.
