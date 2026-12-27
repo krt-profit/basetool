@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -71,6 +72,15 @@ final class ExchangeE2eSupport {
           "exchange.blueprints.write",
           "exchange.stock.read",
           "exchange.stock.write");
+
+  /** The width of the phone a member approves a device login on. */
+  static final int PHONE_WIDTH = 360;
+
+  /** The height of the phone a member approves a device login on. */
+  static final int PHONE_HEIGHT = 640;
+
+  /** The text colour of the login theme on its boxes. */
+  private static final String CONSENT_TEXT_COLOR = "rgb(215, 218, 222)";
 
   /** The canonical IRIDIUM Squadron every exchange member is homed in. */
   static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
@@ -161,7 +171,10 @@ final class ExchangeE2eSupport {
   static void approveOnTheDevicePage(
       Browser browser, ExchangeTestClient.DeviceLogin login, String member, String password) {
     try (BrowserContext context =
-        browser.newContext(new Browser.NewContextOptions().setIgnoreHTTPSErrors(true))) {
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
       Page page = context.newPage();
       try {
         page.navigate(login.verificationUri());
@@ -175,6 +188,7 @@ final class ExchangeE2eSupport {
           if (accept.count() > 0) {
             assertThat(page.locator("#krt-device-consent-warning")).isVisible();
             assertThat(page.locator("#krt-device-user-code")).hasText(login.userCode());
+            assertConsentReadable(page);
             consentPageSeen = true;
             accept.click();
             detached(accept);
@@ -202,6 +216,41 @@ final class ExchangeE2eSupport {
         throw failure;
       }
     }
+  }
+
+  /**
+   * Fails when the heading that names the application starts above the page or lies under the
+   * language switch, when the page is wider than the window, or when the warning is dimmer than the
+   * rest of the page.
+   *
+   * @param page the consent page
+   */
+  private static void assertConsentReadable(Page page) {
+    assertAll(
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(
+                    "() => { const heading = document.querySelector('h1').getBoundingClientRect();"
+                        + " return heading.top + window.scrollY >= 0; }"),
+                "the consent page shows the application's name"),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(
+                    "() => { const heading = document.querySelector('h1').getBoundingClientRect();"
+                        + " const locale = document.querySelector('#kc-locale')"
+                        + ".getBoundingClientRect(); return locale.bottom <= heading.top; }"),
+                "the language switch leaves the application's name uncovered"),
+        () ->
+            assertThat(page.locator("#krt-device-consent-warning p").first())
+                .hasCSS("color", CONSENT_TEXT_COLOR),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(
+                    "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
+                "the consent page does not scroll sideways"));
   }
 
   /**
