@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -56,6 +57,10 @@ class RouteMarksLayoutE2eTest {
 
   /** The text size of the browser's default, in percent. */
   private static final int USUAL_TEXT = 100;
+
+  /** The name of a commodity that is one word wider than the phone. */
+  private static final String LONG_COMMODITY =
+      "Quantumtreibstoffzusatzkonzentratbehaelterersatzteilpaket";
 
   /** What the names of the route tool's texts start with in the message bundle. */
   private static final String TEXTS = "traderoute.page.";
@@ -248,10 +253,25 @@ class RouteMarksLayoutE2eTest {
    * @param commodity a name of several words, or of one word wider than the phone
    */
   @ParameterizedTest
-  @ValueSource(
-      strings = {"Medical Supplies", "Quantumtreibstoffzusatzkonzentratbehaelterersatzteilpaket"})
+  @ValueSource(strings = {"Medical Supplies", LONG_COMMODITY})
   void theMarksOfACandidateWrapOnAPhone(String commodity) {
     assertTidyWith(DRAW_CANDIDATE, commodity);
+  }
+
+  /** Asserts that the unfolded reasons of a candidate wrap a commodity wider than the phone. */
+  @Test
+  void theReasonsOfACandidateWrapOnAPhone() {
+    try (BrowserContext context = fixtureContext(PHONE_WIDTH)) {
+      Page page = draw(context, USUAL_TEXT, DRAW_CANDIDATE, LONG_COMMODITY);
+
+      page.locator(".route-candidate__reasons > summary").click();
+
+      assertThat(
+              page.locator(".route-candidate__reasons li")
+                  .filter(RoutePlannerSteps.named(LONG_COMMODITY)))
+          .isVisible();
+      PageLayout.assertTidy(page);
+    }
   }
 
   /**

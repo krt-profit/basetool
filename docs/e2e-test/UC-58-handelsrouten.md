@@ -31,7 +31,8 @@ Use the isolated E2E stack and `test-admin`, a member of the IRIDIUM squadron. `
 ### Marks and lists of terminals (`RouteMarksLayoutE2eTest`)
 
 1. Without a stack draw a candidate with every mark and a mission route with a ship, each with the scripts of the route tool, at 360 px: once with a name of several words and once with a name of one very long word.
-2. Draw a terminal that is on the route already as a candidate and as a hit of the terminal search, at 360, 1025 and 1280 px and with text of 100 % and 125 %. No word stands on two lines.
+2. Unfold the reasons of the candidate with the very long word at 360 px.
+3. Draw a terminal that is on the route already as a candidate and as a hit of the terminal search, at 360, 1025 and 1280 px and with text of 100 % and 125 %. No word stands on two lines.
 
 ## Expected result
 
