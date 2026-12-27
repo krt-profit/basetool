@@ -2002,13 +2002,16 @@ UEX-first and Wiki-first arrivals produce the same verified source link. Repairi
 persisted equivalent rows runs atomically, locks both catalogue identities in deterministic
 order, and delegates reference changes to each owning module through its catalogue SPI.
 The catalogue row locks fence concurrent FK inserts. Reconciliation acquires stock advisory
-locks without waiting while holding that fence. A merge gives way to every other write: it waits
-at most 500 ms for one lock, from its first statement to the end of its transaction, so a write
+locks without waiting while holding that fence. A merge gives way to a write it has to wait for: it
+waits at most 500 ms for one lock, from its first statement to the end of its transaction, so a write
 that holds a row the merge needs and names one of its items goes on instead of ending as a deadlock
-victim, but for the narrow case the concurrency guide names (`docs/agents/backend-concurrency.md`). A
+victim, but for a narrow case. A write that holds nothing the merge needs waits for the merge and is
+then refused with `409 DATA_INTEGRITY_VIOLATION`; nothing is stored. The concurrency guide names both
+cases (`docs/agents/backend-concurrency.md`). A
 busy lot, a lock not granted in time or a deadlock rolls the whole merge back. The two item syncs
-then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion records a
-deferred failure and suppresses cleanup. A merge an administrator confirms in the P4K review is
+then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion counts as a
+failed item of that sync and leaves the pair to its next run; the SC Wiki sync then also skips its
+cleanup, while the UEX sync still runs its own, which goes by the listings UEX sent. A merge an administrator confirms in the P4K review is
 tried once; past the bound the answer is `409 PESSIMISTIC_LOCK`, nothing is stored, and the page
 asks to try again in a few seconds (`ItemMergeLockOrderTest`, `UexItemTwinMergerTest`,
 `ScWikiItemSyncServiceBackfillTest`).

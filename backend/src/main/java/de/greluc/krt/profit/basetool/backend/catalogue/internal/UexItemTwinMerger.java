@@ -33,6 +33,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -77,6 +78,12 @@ class UexItemTwinMerger {
                     () -> reconciliation.mergeUexTwin(twin, census, runId))))) {
           merged++;
         }
+      } catch (PessimisticLockingFailureException _) {
+        reports.recordFailed(1);
+        log.warn(
+            "Locks stayed busy for UEX item twin {} into {}; deferring the merge to the next run",
+            twin.twinId(),
+            twin.targetId());
       } catch (RuntimeException e) {
         reports.recordFailed(1);
         log.error("Failed to merge UEX item twin {} into {}", twin.twinId(), twin.targetId(), e);

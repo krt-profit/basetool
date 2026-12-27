@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
+import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemReassignment;
+import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemReassignment;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -75,6 +77,8 @@ class ItemMergeLockOrderTest {
   @Autowired private GameItemStatRepository stats;
   @Autowired private GameItemWeaponModeRepository weaponModes;
   @Autowired private List<GameItemReassignmentParticipant> participants;
+  @Autowired private JobOrderItemReassignment orderLines;
+  @Autowired private InventoryItemReassignment stock;
   @Autowired private SyncReportService reports;
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
   @Autowired private AuditRecorder auditRecorder;
@@ -160,49 +164,46 @@ class ItemMergeLockOrderTest {
   @Test
   @DisplayName("a merge that waits for an order line lets the booking go on and merges after it")
   void aMergeThatWaitsForTheLine_mergesAfterTheBooking() throws Exception {
-    Boolean merged =
-        race.whileLockIsAwaited(
-            () -> {
-              hierarchy.lockForOrderWrite();
-              bookProductionOnTheLine();
-            },
-            null,
-            this::storeTheProduct,
-            null,
-            () -> BusyReconciliationRetry.whileBusy(() -> merge(reconciliation)));
+    CountDownLatch triedAgain = new CountDownLatch(2);
+    ItemReconciliationService observed = service(triedAgain::countDown, orderLines);
 
-    assertThat(merged).isTrue();
+    Future<Boolean> merge =
+        transactions.execute(_ -> {
+          hierarchy.lockForOrderWrite();
+          bookProductionOnTheLine();
+          Future<Boolean> started =
+              race.start(null, () -> BusyReconciliationRetry.whileBusy(() -> merge(observed)));
+          await(triedAgain);
+          storeTheProduct();
+          return started;
+        });
+
+    assertThat(LockRace.finish(merge)).isTrue();
     assertTheBookingMoved();
   }
 
   @Test
   @DisplayName("a booking that waits for the item of a merge is not the one that fails")
   void aBookingThatWaitsForTheItem_isKept() throws Exception {
-    CountDownLatch booked = new CountDownLatch(1);
     CountDownLatch itemsLocked = new CountDownLatch(1);
-    Future<Boolean> booking =
-        race.start(
-            null,
-            () ->
-                transactions.execute(_ -> {
-                  hierarchy.lockForOrderWrite();
-                  bookProductionOnTheLine();
-                  booked.countDown();
-                  await(itemsLocked);
-                  storeTheProduct();
-                  return true;
-                }));
-    List<GameItemReassignmentParticipant> observed = new ArrayList<>();
-    observed.add((_, _) -> {
-      itemsLocked.countDown();
-      awaitAWaitForThisTransaction();
-      return 0;
-    });
-    observed.addAll(participants);
-    await(booked);
-    Future<Boolean> merge = race.start(null, () -> merge(service(observed)));
+    ItemReconciliationService observed =
+        service(
+            () -> {
+              itemsLocked.countDown();
+              awaitAWaitForThisTransaction();
+            },
+            orderLines);
 
-    assertThat(LockRace.finish(booking)).isTrue();
+    Future<Boolean> merge =
+        transactions.execute(_ -> {
+          hierarchy.lockForOrderWrite();
+          bookProductionOnTheLine();
+          Future<Boolean> started = race.start(null, () -> merge(observed));
+          await(itemsLocked);
+          storeTheProduct();
+          return started;
+        });
+
     assertGaveWay(merge);
     assertThat(merge(reconciliation)).isTrue();
     assertTheBookingMoved();
@@ -211,28 +212,31 @@ class ItemMergeLockOrderTest {
   @Test
   @DisplayName("a merge that queues behind a patch change lets the write before both go on")
   void aMergeBehindAPatchChange_letsTheWriteGoOn() throws Exception {
+    CountDownLatch itemsLocked = new CountDownLatch(1);
+    ItemReconciliationService observed = service(itemsLocked::countDown, stock);
     List<Future<Boolean>> patchChange = new ArrayList<>();
-    List<Future<Boolean>> merge = new ArrayList<>();
 
-    transactions.executeWithoutResult(_ -> {
-      hierarchy.lockForOrderWrite();
-      patchChange.add(
-          race.start(
-              null,
-              () ->
-                  transactions.execute(_ -> {
-                    hierarchy.lockExclusively();
-                    return true;
-                  })));
-      awaitWaitsForTheHierarchy(1);
-      merge.add(race.start(null, () -> merge(reconciliation)));
-      awaitWaitsForTheHierarchy(2);
-      bookProductionOnTheLine();
-      storeTheProduct();
-    });
+    Future<Boolean> merge =
+        transactions.execute(_ -> {
+          hierarchy.lockForOrderWrite();
+          patchChange.add(
+              race.start(
+                  null,
+                  () ->
+                      transactions.execute(_ -> {
+                        hierarchy.lockExclusively();
+                        return true;
+                      })));
+          awaitAWaitForTheHierarchy();
+          Future<Boolean> started = race.start(null, () -> merge(observed));
+          await(itemsLocked);
+          bookProductionOnTheLine();
+          storeTheProduct();
+          return started;
+        });
 
     assertThat(LockRace.finish(patchChange.getFirst())).isTrue();
-    assertGaveWay(merge.getFirst());
+    assertGaveWay(merge);
     assertThat(merge(reconciliation)).isTrue();
     assertTheBookingMoved();
   }
@@ -261,17 +265,18 @@ class ItemMergeLockOrderTest {
         .isOne();
   }
 
-  private void awaitWaitsForTheHierarchy(int waits) {
-    Awaitility.await(waits + " transactions wait for the hierarchy")
+  private void awaitAWaitForTheHierarchy() {
+    Awaitility.await("a transaction waits for the hierarchy")
         .pollInSameThread()
         .pollDelay(Duration.ZERO)
         .pollInterval(Duration.ofMillis(10))
         .atMost(Duration.ofSeconds(10))
         .until(() ->
-            jdbc.queryForObject(
-                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
-                    Integer.class)
-                == waits);
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks"
+                        + " WHERE locktype = 'advisory' AND NOT granted)",
+                    Boolean.class)));
   }
 
   /** Writes the order line as a production booking does before it stores the product. */
@@ -300,8 +305,19 @@ class ItemMergeLockOrderTest {
     return transactions.execute(_ -> service.mergeUexTwin(pair, census, run));
   }
 
+  /**
+   * The merge service, observed from inside: once a merge holds its items it runs the step, and
+   * then asks for the lock the test is about before any other module's.
+   */
   private @NotNull ItemReconciliationService service(
-      @NotNull List<GameItemReassignmentParticipant> observed) {
+      @NotNull Runnable onceItemsAreLocked, @NotNull GameItemReassignmentParticipant next) {
+    List<GameItemReassignmentParticipant> observed = new ArrayList<>();
+    observed.add((_, _) -> {
+      onceItemsAreLocked.run();
+      return 0;
+    });
+    observed.add(next);
+    participants.stream().filter(participant -> participant != next).forEach(observed::add);
     return new ItemReconciliationService(
         items,
         redirects,

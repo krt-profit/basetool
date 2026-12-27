@@ -77,7 +77,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
@@ -632,11 +634,13 @@ class ScWikiItemSyncServiceBackfillTest {
     when(self.getObject()).thenReturn(writer);
     when(writer.upsertBackfillItemWithinTransaction(any(), any(), any(), any(), any(), any()))
         .thenThrow(new CatalogueReconciliationBusyException())
+        .thenThrow(new CannotAcquireLockException("lock timeout"))
+        .thenThrow(new PessimisticLockingFailureException("deadlock detected"))
         .thenReturn(ScWikiItemSyncService.BackfillOutcome.RECONCILED);
 
     assertEquals(1, service.syncItems());
 
-    verify(writer, times(2))
+    verify(writer, times(4))
         .upsertBackfillItemWithinTransaction(any(), any(), any(), any(), any(), any());
     verify(syncReportService).recordApplied(1);
     verify(syncReportService, never()).recordFailed(anyLong());

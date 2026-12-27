@@ -86,7 +86,7 @@ The backend serves requests with a login that owns, or may act as the owner of, 
 
 ### PostgresDeadlocks
 
-The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
+The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`. During a UEX or SC Wiki item sync or a P4K review, a statement on `game_item` points to an item merge that met another write: the write was refused with `409 PESSIMISTIC_LOCK` and stored nothing, or the merge rolled back and tries again. A single one needs no action.
 
 ### PostgresLongTransaction
 
