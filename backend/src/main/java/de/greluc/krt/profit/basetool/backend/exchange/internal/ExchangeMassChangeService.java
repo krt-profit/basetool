@@ -117,7 +117,7 @@ public class ExchangeMassChangeService {
   /**
    * Applies a staged change set the member confirmed in one transaction, recorded as the client's
    * own write and audited with it. An org-stock set confirmed again under its key gets the first
-   * result and is neither booked nor audited again (REQ-XCH-045).
+   * result and is neither booked, audited nor counted as confirmed again (REQ-XCH-045).
    *
    * @param member the member
    * @param request the staged change set
@@ -135,17 +135,20 @@ public class ExchangeMassChangeService {
     ExchangeCaller caller =
         new ExchangeCaller(member, request.clientId(), request.installationKey());
     TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-    ExchangeChangeResultDto result =
+    ExchangeKeyedWrites.Outcome<ExchangeChangeResultDto> outcome =
         ChangeSource.asClient(
             request.clientId(),
             request.installationKey(),
             () ->
                 transaction.execute(
                     _ -> once(caller, request, () -> applyAudited(caller, client, request))));
-    if (result == null) {
+    if (outcome == null) {
       throw new IllegalStateException("The confirmed change set returned no result");
     }
-    counter(client.getClientId(), resourceOf(request)).increment();
+    if (!outcome.replayed()) {
+      counter(client.getClientId(), resourceOf(request)).increment();
+    }
+    ExchangeChangeResultDto result = outcome.result();
     return toDto(client, request, result, hiddenLoaners(member, request, result));
   }
 
@@ -155,14 +158,14 @@ public class ExchangeMassChangeService {
    * @param caller the client, installation and member
    * @param request the staged change set
    * @param write applies the change set
-   * @return the write's result, or the first one for a repeat
+   * @return the write's result, or the first one for a repeat, and which of the two it is
    */
-  private @NotNull ExchangeChangeResultDto once(
+  private @NotNull ExchangeKeyedWrites.Outcome<ExchangeChangeResultDto> once(
       @NotNull ExchangeCaller caller,
       @NotNull ConnectedAppMassChangeRequestDto request,
       @NotNull Supplier<@NotNull ExchangeChangeResultDto> write) {
     if (resourceOf(request) != ExchangeResource.ORG_STOCK) {
-      return write.get();
+      return new ExchangeKeyedWrites.Outcome<>(write.get(), false);
     }
     ExchangeOrgStockChangeSet read = read(request, ExchangeOrgStockChangeSet.class);
     return orgStockWriteService.once(

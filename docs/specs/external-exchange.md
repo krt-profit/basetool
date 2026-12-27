@@ -3538,13 +3538,22 @@ a stale one is refused `VERSION_CONFLICT` for that op (see *Per op* below). Only
   journal row. The key is kept in the transaction of the ops, when at least one of them was applied;
   a set that was held back, failed or applied nothing keeps no key, and a dry run neither reads nor
   keeps one. A set the member confirms in the browser (REQ-XCH-021) runs under the key it was
-  staged with, so neither a second confirmation nor a repeat by the client books again.
+  staged with, so neither a second confirmation nor a repeat by the client books again. A repeat
+  counts `basetool_exchange_writes_total{resource="org_stock", outcome="replayed"}` once and no op,
+  and a second confirmation does not count as confirmed again.
+  - The result is the one of the first request, also after an undo, after the entries changed or were
+    removed, and after the member lost the unit or the right to write to its pool; what the pool holds
+    is read from the entries.
+  - The gateway answers the repeat of a set that applied nothing from its own cache for its hour
+    (REQ-XCH-020); the set is evaluated again under a new key.
   - A repeat that arrives while the first request still runs waits for it on an advisory lock per
     member, client and key. A wait that reaches the database's lock timeout is `409
     PESSIMISTIC_LOCK`, below the gateway's 30 s, and keeps nothing.
   - Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED` and writes nothing. Bank raises
     and job-order creates differ: their backend answers a known key with what it created first,
-    whatever the content.
+    whatever the content. The refusal's text sends a client that meant a repeat to the entries first.
+  - The hash leaves out absent fields and sorts the rest by name, so a release that adds an optional
+    field to an op still recognises a repeat of a request sent before it.
   - Kept are the member, the client, the key, a SHA-256 of the ops and the result without the
     client's op ids, which the repeat brings along: counts, positions, outcomes, reason codes and a
     refusal's patch change, and so no note, name or amount. The rows go after 7 days
@@ -3623,12 +3632,20 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
   is sent again after the first one rolled back. *`ExchangeOrgStockRepeatTest`, with two real
   transactions.*
 - [x] Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED` and books nothing; the same key
-  of another client books on its own. The gateway passes the refusal on and does not cache it.
-  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`.*
+  of another client or another member books on its own. The gateway passes the refusal on and does not
+  cache it; the confirmation page says that nothing was changed.
+  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`, `connected-apps-confirm.test.mjs`.*
+- [x] The hash of a fixed change set is pinned; an added optional field and another order of the fields
+  leave it as it is. *`ExchangeKeyedWritesTest`.*
+- [x] A repeat after the member undid the write, and one after the member lost the Logistician flag, get
+  the first result and book nothing. *`ExchangeOrgStockRepeatTest`.*
+- [x] The gateway answers the repeat of a set that applied nothing from its cache, and a new key has it
+  evaluated again. *`ExchangeChangeRouteTest`.*
 - [x] A set that was held back, applied nothing or was rolled back, a dry run and a set without a key
   keep nothing. *`ExchangeOrgStockRepeatTest`.*
 - [x] A held set confirmed in the browser runs under its key: a second confirmation and a repeat by
-  the client get its result, and the audit holds one `EXCHANGE_MASS_CHANGE_CONFIRMED`.
+  the client get its result, the audit holds one `EXCHANGE_MASS_CHANGE_CONFIRMED`, and it counts as
+  confirmed once and as replayed twice.
   *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`, `ConnectedAppsConfirmControllerMvcTest`.*
 - [x] The kept result holds no note, name, amount, op id or id of a pool, holder, material or place,
   and the repeat still gets its op ids. *`ExchangeOrgStockRepeatTest`,

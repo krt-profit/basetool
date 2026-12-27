@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChang
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeRefDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -63,7 +64,8 @@ class ExchangeOrgStockKeptResultTest {
           runner,
           mock(OrgStockPlanner.class),
           mock(OrgStockExecutor.class),
-          new ExchangeKeyedWrites(repository, mapper));
+          new ExchangeKeyedWrites(repository, mapper),
+          new SimpleMeterRegistry());
 
   @Test
   void theOpIdsAreNotKeptAndTheRepeatGetsThemBack() {

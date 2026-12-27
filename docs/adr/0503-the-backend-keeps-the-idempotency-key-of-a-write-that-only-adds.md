@@ -21,7 +21,9 @@ column of the row they create. A change set creates up to 500 rows, or none, and
 
 1. **The backend keeps the key of an org-stock change set in a table of its own,
    `exchange_keyed_write`,** unique per member, client and key, with a SHA-256 of the ops and the
-   result. The row is written in the transaction of the ops, so either both exist or neither.
+   result. The row is written in the transaction of the ops, so either both exist or neither. The hash
+   covers the ops without their absent fields and with the rest sorted by name, so an optional field a
+   release adds does not make an honest repeat look like another request.
 2. **The gateway relays the key in the header the two existing routes use**
    (`X-Exchange-Idempotency-Key`). A backend that gets none books as before, so either side can be
    deployed first.
@@ -29,25 +31,32 @@ column of the row they create. A change set creates up to 500 rows, or none, and
    ends and then reads its row. The wait is bounded by the pool's lock timeout and ends in the
    retryable `409 PESSIMISTIC_LOCK`.
 4. **Another content under the key is refused with `422 IDEMPOTENCY_KEY_REUSED`,** the code the gateway
-   uses. The gateway does not cache this refusal. Bank raises and job-order creates keep answering
-   with what they created first.
+   uses. The gateway does not cache this refusal. Its text and the client documentation tell a client
+   that meant a repeat to read the entries first, because a fresh key books again. Bank raises and
+   job-order creates keep answering with what they created first.
 5. **Only a set that applied something is kept.** Repeating one that applied nothing cannot double
-   anything, and its retry should see the current state.
+   anything. The gateway still answers its repeat from its cache for an hour, as it does every `2xx`; a
+   client that wants it evaluated again uses a new key.
 6. **The result is kept without the client's op ids.** They are free text, and the repeat brings them
    along. What remains is counts, positions, outcomes, reason codes and the patch change of a refusal.
 7. **Rows live 7 days.** A client retries within minutes, or after a weekend at the latest when the
    device was off. The 90 days of the journal would keep member data longer than any retry needs. The
    nightly `exchange_change_retention` run purges them.
-8. **`ExchangeKeyedWrites` knows nothing of org stock.** It takes the key, the operation, the content and
+8. **A repeat gets the first result whatever happened since:** after an undo, after a change to the
+   entries, and after the member lost the unit or the right. It says what the request did, not what the
+   pool holds, and it shows nothing beyond counts, positions, outcomes and reason codes.
+9. **`ExchangeKeyedWrites` knows nothing of org stock.** It takes the key, the operation, the content and
    how to keep and restore the result, so another write that only adds can use it. Only org stock does.
 
 ## Consequences
 
 - A lost answer costs a retry and no correction by hand.
 - Each org-stock change set with a key costs one lock, one read and one insert more.
-- The backend hashes the ops as it parsed them. A release that adds a field to an op changes the hash,
-  so a retry across that deployment is refused with `422` instead of being answered. It is not booked
-  twice.
+- A release that renames or removes a field of an op, or fills an absent one with a default, changes
+  the hash, and a retry across that deployment is refused with `422`. A client that then took a fresh
+  key would book twice. `ExchangeKeyedWritesTest` pins the hash of a fixed set, so such a change fails
+  the build.
+- Repeats are visible as the outcome `replayed` of `basetool_exchange_writes_total`.
 - A mass change held for confirmation carries the key through the staging, the member's session and the
   confirmation.
 - Member data gets a new place: privacy text, retention table, Art. 15 export and account merge name

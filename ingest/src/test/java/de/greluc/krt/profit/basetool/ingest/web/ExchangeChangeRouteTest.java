@@ -359,7 +359,7 @@ class ExchangeChangeRouteTest {
                 HttpStatus.UNPROCESSABLE_CONTENT.value(),
                 null,
                 "IDEMPOTENCY_KEY_REUSED",
-                "Use a fresh key."))
+                "Read the entries first."))
         .thenReturn(ok(RESULT));
 
     post("/exchange/v1/org-stock/changes", bookOuts(2), "reused-key-1")
@@ -368,6 +368,26 @@ class ExchangeChangeRouteTest {
     post("/exchange/v1/org-stock/changes", bookOuts(1), "reused-key-1")
         .andExpect(status().isOk())
         .andExpect(header().doesNotExist(ExchangeIdempotencyFilter.REPLAYED));
+  }
+
+  @Test
+  void aSetThatAppliedNothingAnswersItsRepeatFromTheGatewayWhileItHoldsTheAnswer()
+      throws Exception {
+    ExchangeTestSupport.storeAnswersInMemory(idempotency);
+    when(relay.forward(any(), anyString(), any(), any(), any(), any()))
+        .thenReturn(ok(RESULT.replace("\"applied\":1", "\"applied\":0")))
+        .thenReturn(ok(RESULT));
+
+    post("/exchange/v1/org-stock/changes", bookOuts(1), "nothing-applied-1")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(0));
+    post("/exchange/v1/org-stock/changes", bookOuts(1), "nothing-applied-1")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(0))
+        .andExpect(header().string(ExchangeIdempotencyFilter.REPLAYED, "true"));
+    post("/exchange/v1/org-stock/changes", bookOuts(1), "nothing-applied-2")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(1));
   }
 
   @Test

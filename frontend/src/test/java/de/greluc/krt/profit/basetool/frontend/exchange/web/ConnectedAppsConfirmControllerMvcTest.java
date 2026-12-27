@@ -364,6 +364,18 @@ class ConnectedAppsConfirmControllerMvcTest {
   }
 
   @Test
+  void thePageCarriesTheTextForAKeyThatStandsForAnotherChangeSet() throws Exception {
+    mockMvc
+        .perform(
+            get("/connected-apps/confirm")
+                .param("handoff", HANDOFF)
+                .param("lang", "en")
+                .with(user("member").roles("KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-key-reused=\"Nothing was changed: ")));
+  }
+
+  @Test
   void anExpiredHandoffIsNotFound() throws Exception {
     when(ingestHandoffService.consume(eq(SUB), eq(HANDOFF), eq(HandoffKind.MASS_CHANGE), any()))
         .thenReturn(Optional.empty());

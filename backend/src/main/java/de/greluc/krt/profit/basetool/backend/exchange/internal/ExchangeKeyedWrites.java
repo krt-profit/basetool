@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -36,7 +37,9 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Runs a client write that adds something without a natural key once per idempotency key: a repeat
@@ -45,6 +48,18 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @RequiredArgsConstructor
 public class ExchangeKeyedWrites {
+
+  /**
+   * Writes a request the way it is hashed: absent fields are left out and the rest is sorted by
+   * name, so a release that adds an optional field or moves one still recognises a repeat.
+   */
+  private static final JsonMapper HASHED_FORM =
+      JsonMapper.builder()
+          .changeDefaultPropertyInclusion(
+              inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
+          .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+          .disable(MapperFeature.SORT_CREATOR_PROPERTIES_FIRST)
+          .build();
 
   private final ExchangeKeyedWriteRepository repository;
   private final ObjectMapper objectMapper;
@@ -71,6 +86,15 @@ public class ExchangeKeyedWrites {
       @NotNull Function<K, R> restore) {}
 
   /**
+   * How a write under a key ended.
+   *
+   * @param result the write's result, or the first one for a repeat
+   * @param replayed whether the write was a repeat, which wrote nothing
+   * @param <R> the result
+   */
+  record Outcome<R>(@NotNull R result, boolean replayed) {}
+
+  /**
    * Runs a write unless the caller's client already ran it under this key for the member. A repeat
    * that arrives while the write still runs waits for it. What is kept commits or rolls back with
    * the write.
@@ -80,17 +104,18 @@ public class ExchangeKeyedWrites {
    * @param write the write
    * @param <R> the result
    * @param <K> what is kept of it
-   * @return the write's result, or the first one for a repeat
+   * @return the write's result, or the first one for a repeat, whatever happened to what the first
+   *     one wrote since
    * @throws ExchangeProblemException {@code 422 IDEMPOTENCY_KEY_REUSED} when the key stands for
    *     another request
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public <R, K> @NotNull R once(
+  public <R, K> @NotNull Outcome<R> once(
       @NotNull ExchangeCaller caller,
       @NotNull KeyedRequest<R, K> request,
       @NotNull Supplier<@NotNull R> write) {
     repository.lockKey(caller.member(), caller.clientId(), request.key());
-    String hash = hashOf(request);
+    String hash = hashOf(request.operation(), request.content());
     Optional<ExchangeKeyedWrite> first =
         repository.findByUserIdAndClientIdAndIdempotencyKey(
             caller.member(), caller.clientId(), request.key());
@@ -98,9 +123,8 @@ public class ExchangeKeyedWrites {
       if (!first.get().getContentHash().equals(hash)) {
         throw ExchangeProblemException.idempotencyKeyReused();
       }
-      return request
-          .restore()
-          .apply(objectMapper.readValue(first.get().getResult(), request.keptType()));
+      K kept = objectMapper.readValue(first.get().getResult(), request.keptType());
+      return new Outcome<>(request.restore().apply(kept), true);
     }
     R result = write.get();
     K kept = request.keep().apply(result);
@@ -116,7 +140,7 @@ public class ExchangeKeyedWrites {
               .recordedAt(clock.instant())
               .build());
     }
-    return result;
+    return new Outcome<>(result, false);
   }
 
   /**
@@ -133,11 +157,12 @@ public class ExchangeKeyedWrites {
   /**
    * Hashes what a key stands for.
    *
-   * @param request the request
-   * @return the SHA-256 of its operation and content, in lower-case hex
+   * @param operation the operation
+   * @param content the parsed request
+   * @return the SHA-256 of both, in lower-case hex
    */
-  private @NotNull String hashOf(@NotNull KeyedRequest<?, ?> request) {
-    String text = request.operation() + '\n' + objectMapper.writeValueAsString(request.content());
+  static @NotNull String hashOf(@NotNull String operation, @NotNull Object content) {
+    String text = operation + '\n' + HASHED_FORM.writeValueAsString(content);
     try {
       return HexFormat.of()
           .formatHex(

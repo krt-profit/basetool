@@ -241,8 +241,9 @@ public class ExchangeRelay {
                       + " it."),
               Map.entry(
                   ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
-                  "This Idempotency-Key was used with a different request; nothing was written, use"
-                      + " a fresh key."),
+                  "This Idempotency-Key belongs to a request with other content; this request wrote"
+                      + " nothing. If it was meant as a repeat, read the entries first and send"
+                      + " only what is missing under a new key."),
               Map.entry(
                   HANGAR_LOANERS_BUSY,
                   "A catalogue update holds the member's ships and loaners; nothing was applied,"

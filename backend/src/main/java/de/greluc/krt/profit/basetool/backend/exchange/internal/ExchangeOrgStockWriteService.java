@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgSt
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUnitDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -62,6 +63,7 @@ public class ExchangeOrgStockWriteService
   private final OrgStockPlanner planner;
   private final OrgStockExecutor executor;
   private final ExchangeKeyedWrites keyedWrites;
+  private final MeterRegistry meterRegistry;
 
   /**
    * Applies one change set in one transaction, op by op in its order, unless it takes so much out
@@ -83,39 +85,47 @@ public class ExchangeOrgStockWriteService
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeOrgStockChangeSet changeSet,
       @Nullable String idempotencyKey) {
-    return once(caller, changeSet, idempotencyKey, () -> runner.run(caller, this, changeSet, true));
+    return once(caller, changeSet, idempotencyKey, () -> runner.run(caller, this, changeSet, true))
+        .result();
   }
 
   /**
    * Runs a write of a change set once per key, in the caller's transaction. A change set that
-   * applied nothing is not kept, and a dry run neither reads nor keeps the key (REQ-XCH-045).
+   * applied nothing is not kept, and a dry run neither reads nor keeps the key (REQ-XCH-045). A
+   * repeat counts as {@code replayed} on the write counter.
    *
    * @param caller the client, installation and writer
    * @param changeSet the writes
    * @param idempotencyKey the client's key, or {@code null} to run the write as it is
    * @param write applies the change set
-   * @return the write's result, or the first one for a repeat
+   * @return the write's result, or the first one for a repeat, and which of the two it is
    * @throws ExchangeProblemException {@code 422 IDEMPOTENCY_KEY_REUSED} when the key stands for
    *     another change set
    */
-  public @NotNull ExchangeChangeResultDto once(
+  public @NotNull ExchangeKeyedWrites.Outcome<ExchangeChangeResultDto> once(
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeOrgStockChangeSet changeSet,
       @Nullable String idempotencyKey,
       @NotNull Supplier<@NotNull ExchangeChangeResultDto> write) {
     if (idempotencyKey == null || changeSet.dryRun()) {
-      return write.get();
+      return new ExchangeKeyedWrites.Outcome<>(write.get(), false);
     }
-    return keyedWrites.once(
-        caller,
-        new ExchangeKeyedWrites.KeyedRequest<>(
-            idempotencyKey,
-            OPERATION,
-            changeSet.ops(),
-            ExchangeChangeResultDto.class,
-            ExchangeOrgStockWriteService::kept,
-            kept -> withOpIds(kept, op -> changeSet.ops().get(op.index()).opId())),
-        write);
+    ExchangeKeyedWrites.Outcome<ExchangeChangeResultDto> outcome =
+        keyedWrites.once(
+            caller,
+            new ExchangeKeyedWrites.KeyedRequest<>(
+                idempotencyKey,
+                OPERATION,
+                changeSet.ops(),
+                ExchangeChangeResultDto.class,
+                ExchangeOrgStockWriteService::kept,
+                kept -> withOpIds(kept, op -> changeSet.ops().get(op.index()).opId())),
+            write);
+    if (outcome.replayed()) {
+      ExchangeWrites.count(
+          meterRegistry, caller.clientId(), resource().feed(), ExchangeOps.REPLAYED);
+    }
+    return outcome;
   }
 
   /**

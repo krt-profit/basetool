@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.jayway.jsonpath.JsonPath;
+import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeRetentionTask;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
@@ -40,7 +41,10 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -101,6 +105,7 @@ class ExchangeOrgStockRepeatTest {
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private JsonMapper jsonMapper;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private MeterRegistry meterRegistry;
 
   private final List<UUID> users = new ArrayList<>();
   private final List<String> clients = new ArrayList<>();
@@ -190,6 +195,34 @@ class ExchangeOrgStockRepeatTest {
         .isEqualTo(1);
     assertThat(count("SELECT count(*) FROM exchange_journal WHERE user_id = ?", writer))
         .isEqualTo(1);
+    assertThat(writes("applied")).isEqualTo(1);
+    assertThat(writes("replayed")).isEqualTo(1);
+  }
+
+  @Test
+  void aRepeatAfterTheMemberUndidTheWriteGetsTheFirstResultAndBooksNothing() throws Exception {
+    String changeSet = ops(bookIn("50"));
+    MockHttpServletResponse first = send(changeSet, key);
+
+    MockHttpServletResponse undone =
+        inTheBrowser(
+            "/api/v1/connected-apps/" + client + "/undo",
+            "{\"since\":\"" + Instant.now().minus(Duration.ofHours(1)) + "\"}");
+    assertThat(undone.getStatus()).as(undone.getContentAsString()).isEqualTo(200);
+    assertThat(bookedAmounts()).isEmpty();
+
+    assertThat(json(send(changeSet, key))).isEqualTo(json(first));
+    assertThat(bookedAmounts()).isEmpty();
+  }
+
+  @Test
+  void aRepeatAfterTheMemberLostTheRightGetsTheFirstResultAndBooksNothing() throws Exception {
+    String changeSet = ops(bookIn("50"));
+    MockHttpServletResponse first = send(changeSet, key);
+    jdbc.update("UPDATE org_unit_membership SET is_logistician = FALSE WHERE user_id = ?", writer);
+
+    assertThat(json(send(changeSet, key))).isEqualTo(json(first));
+    assertThat(bookedAmounts()).containsExactly(50.0);
   }
 
   @Test
@@ -376,6 +409,18 @@ class ExchangeOrgStockRepeatTest {
   }
 
   @Test
+  void theSameKeyOfAnotherMemberBooksOnItsOwn() throws Exception {
+    send(ops(bookIn("50")), key);
+    writer = user("other");
+    joins(writer, true);
+    holderRef = holderRef();
+
+    assertThat(applied(send(ops(bookIn("50")), key))).isEqualTo(1);
+
+    assertThat(bookedAmounts().stream().mapToDouble(Double::doubleValue).sum()).isEqualTo(100.0);
+  }
+
+  @Test
   void aHeldSetIsKeptOnceTheMemberConfirmsItSoNeitherARepeatNorASecondConfirmationBooksAgain()
       throws Exception {
     List<String> ops = new ArrayList<>();
@@ -404,6 +449,8 @@ class ExchangeOrgStockRepeatTest {
                     + " AND event_type = 'EXCHANGE_MASS_CHANGE_CONFIRMED'",
                 writer))
         .isEqualTo(1);
+    assertThat(counted(ExchangeMetricNames.EXCHANGE_MASS_CHANGES_CONFIRMED)).isEqualTo(1);
+    assertThat(writes("replayed")).isEqualTo(2);
   }
 
   @Test
@@ -512,11 +559,23 @@ class ExchangeOrgStockRepeatTest {
                 changeSet.replace("\"", "\\\""),
                 Instant.now(),
                 idempotencyKey);
+    return inTheBrowser("/api/v1/connected-apps/mass-changes/confirm", request);
+  }
+
+  /**
+   * Posts a request from the member's own browser session.
+   *
+   * @param path the path
+   * @param body the JSON body
+   * @return the answer
+   */
+  private @NotNull MockHttpServletResponse inTheBrowser(@NotNull String path, @NotNull String body)
+      throws Exception {
     return mockMvc
         .perform(
-            post("/api/v1/connected-apps/mass-changes/confirm")
+            post(path)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(request)
+                .content(body)
                 .with(
                     jwt()
                         .jwt(t -> t.subject(writer.toString()).claim("azp", "basetool-frontend"))
@@ -542,6 +601,33 @@ class ExchangeOrgStockRepeatTest {
   private long count(@NotNull String sql, @NotNull Object... args) {
     Long count = jdbc.queryForObject(sql, Long.class, args);
     return count == null ? 0 : count;
+  }
+
+  /**
+   * Reads the write counter of the current client for one outcome.
+   *
+   * @param outcome the outcome
+   * @return its count, {@code 0} when it has none yet
+   */
+  private double writes(@NotNull String outcome) {
+    return counted(ExchangeMetricNames.EXCHANGE_WRITES, MetricNames.TAG_OUTCOME, outcome);
+  }
+
+  /**
+   * Reads one of the current client's org-stock counters.
+   *
+   * @param name the counter's name
+   * @param tags its further tags, names and values in turn
+   * @return its count, {@code 0} when it has none yet
+   */
+  private double counted(@NotNull String name, @NotNull String... tags) {
+    Counter counter =
+        meterRegistry
+            .find(name)
+            .tags(MetricNames.TAG_CLIENT_ID, client, ExchangeMetricNames.TAG_RESOURCE, "org_stock")
+            .tags(tags)
+            .counter();
+    return counter == null ? 0 : counter.count();
   }
 
   private long keptWrites() {

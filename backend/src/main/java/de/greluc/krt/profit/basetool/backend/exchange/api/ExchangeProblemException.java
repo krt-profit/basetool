@@ -444,7 +444,7 @@ public final class ExchangeProblemException extends DomainProblem {
     return new ExchangeProblemException(
         HttpStatus.UNPROCESSABLE_CONTENT,
         IDEMPOTENCY_KEY_REUSED,
-        "The idempotency key stands for another request of the client.");
+        "The idempotency key stands for a request of the client with other content.");
   }
 
   /**

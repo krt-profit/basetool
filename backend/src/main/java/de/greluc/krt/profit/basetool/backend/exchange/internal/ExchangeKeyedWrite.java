@@ -22,13 +22,17 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.data.domain.Persistable;
 
 /**
  * A client write kept under its idempotency key, so a repeat of it is answered with its result and
@@ -40,7 +44,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ExchangeKeyedWrite {
+public class ExchangeKeyedWrite implements Persistable<UUID> {
 
   /** The row's id. */
   @Id
@@ -70,4 +74,19 @@ public class ExchangeKeyedWrite {
   /** When the write ran. */
   @Column(name = "recorded_at", nullable = false, updatable = false)
   private Instant recordedAt;
+
+  /** Whether the row is in the database already. */
+  @Transient private boolean stored;
+
+  @Override
+  public boolean isNew() {
+    return !stored;
+  }
+
+  /** Notes that the row is in the database, once it was inserted or read. */
+  @PostPersist
+  @PostLoad
+  void markStored() {
+    stored = true;
+  }
 }
