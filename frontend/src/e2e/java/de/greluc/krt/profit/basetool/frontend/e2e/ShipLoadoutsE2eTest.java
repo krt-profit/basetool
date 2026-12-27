@@ -146,8 +146,6 @@ class ShipLoadoutsE2eTest {
       try {
         Page other = context.newPage();
         open(other, shipId);
-        other.getByTestId("loadout-tab-default").click();
-        assertThat(other.getByTestId("loadout-shown")).isFocused();
         open(page, shipId);
         page.evaluate("window.__krtNoReload = true;");
         assertThat(page.getByTestId("loadout-tab-default")).hasAttribute("aria-current", "page");
@@ -159,12 +157,18 @@ class ShipLoadoutsE2eTest {
         assertThat(tab(page, "Eskorte")).hasAttribute("aria-current", "page");
         assertThat(page).hasURL(CHOSEN);
         assertThat(tab(other, "Eskorte")).isVisible();
+        tab(other, "Eskorte").click();
+        assertThat(other.getByTestId("loadout-shown")).hasText("Eskorte");
+        other.getByTestId("loadout-tab-default").click();
+        assertThat(other.getByTestId("loadout-tab-default")).hasAttribute("aria-current", "page");
+        assertThat(other.getByTestId("loadout-shown")).isFocused();
 
         openMore(page, "loadout-label-open");
         assertThat(page.getByTestId("loadout-name")).hasValue("Eskorte");
         page.getByTestId("loadout-erkul-url").fill("https://www.erkul.games/loadout/abc");
         saveName(page, "Geleitschutz");
         assertThat(tab(page, "Geleitschutz")).isVisible();
+        assertThat(tab(other, "Geleitschutz")).isVisible();
         assertThat(page.getByTestId("loadout-erkul-link")).isVisible();
 
         page.getByTestId("loadout-activate").click();
