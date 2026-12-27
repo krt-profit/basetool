@@ -72,12 +72,14 @@ rebooking and transfer notices to focused services; org-stock planning and execu
 sealed plan model beneath the change-set adapter. Mission HTTP handlers are grouped by core,
 schedule, roster, units/crew and steps/objectives while retaining every route, gate, transaction
 and section-version contract. The route/gate inventory is pinned by `MissionHttpRoutesParityTest`.
-Production bytecode is imported by `ModuleSubjects` only, as one graph the test classes of a JVM
-share until memory pressure clears it; the next caller then imports it again. Planted fixtures
-retain independent imports and every architecture selection floor remains binding. No static field
-is filled from the shared graph, and a class that imports through Spring Modulith empties Modulith's
-caches in an `@AfterAll`. `ProductionGraphReleaseTest` checks this on the compiled test classes and
-names the shapes it does not see.
+`ModuleSubjects` imports the production bytecode as one graph the test classes of a JVM share until
+memory pressure clears it; the next caller then imports it again. Beside it, Spring Modulith imports
+a graph of its own, and `CacheGuardRulesTest` names one production class next to its fixtures.
+Planted fixtures retain independent imports and every architecture selection floor remains binding.
+No static field keeps the shared graph, and a class that imports through Spring Modulith empties
+Modulith's caches in an `@AfterAll`. `ProductionGraphReleaseTest` checks this on the compiled test
+classes. The guard sees a static field written in the method that takes the graph, and a static
+method that takes it and returns an ArchUnit type; any other way to a static field is not seen.
 Test graphs construct real collaborators through explicit constructors (ADR-0365).
 
 ### REQ-MOD-002 — Every class belongs to exactly one module; no dead rule; unique simple names

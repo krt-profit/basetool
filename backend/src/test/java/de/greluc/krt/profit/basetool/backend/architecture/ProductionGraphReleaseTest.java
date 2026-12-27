@@ -49,15 +49,18 @@ import org.springframework.modulith.docs.Documenter;
 
 /**
  * No test class keeps the production class graph after its last test, read from the compiled test
- * classes: only {@link ModuleSubjects} imports production classes, no static member hands the graph
- * on, and whoever imports through Spring Modulith empties its caches in an {@code @AfterAll}.
+ * classes: only the {@link #IMPORTERS} build a class importer, no static field keeps the graph, and
+ * whoever imports through Spring Modulith empties its caches in an {@code @AfterAll}.
  *
- * <p>Not seen: a production import by one of the {@link #IMPORTERS}, and a static field filled
- * through a supplier or through a static method that returns the graph inside another type.
+ * <p>The guard sees a static field written in the method that takes the graph, and a static method
+ * that takes it and returns an ArchUnit type; any other way to a static field is not seen.
  */
 class ProductionGraphReleaseTest {
 
-  /** The one production import, and the classes that import planted fixtures only. */
+  /**
+   * {@link ModuleSubjects} with the shared production graph, and the classes that import planted
+   * fixtures; {@link CacheGuardRulesTest} adds one production class to its own.
+   */
   private static final List<String> IMPORTERS =
       List.of(
           "ArchitectureRuleFailureTest",
@@ -104,7 +107,11 @@ class ProductionGraphReleaseTest {
 
   @Test
   void onlyModuleSubjectsAndTheListedFixtureTestsImportClasses() {
-    assertThat(typesThatCall(IMPORT)).containsExactlyElementsOf(IMPORTERS);
+    assertThat(typesThatCall(IMPORT))
+        .as(
+            "read production classes through ModuleSubjects; add a class that imports planted"
+                + " fixtures to IMPORTERS, and remove one that no longer imports")
+        .containsExactlyElementsOf(IMPORTERS);
   }
 
   @Test
@@ -114,6 +121,7 @@ class ProductionGraphReleaseTest {
         type.methods().forEach(method -> collectHolders(name + ".", method, members)));
 
     assertThat(members)
+        .as("take the graph in the test or in an instance field, not in a static field or method")
         .containsExactly(
             nameOf(Planted.class) + ".CLASSES",
             nameOf(Planted.class) + ".MODULES",
@@ -127,6 +135,7 @@ class ProductionGraphReleaseTest {
 
     assertThat(importers).contains("architecture/ModularityTest");
     assertThat(importers)
+        .as("call ModulithGraphs.release() in an @AfterAll of the class that imports")
         .filteredOn(name ->
             types.get(name).methods().stream()
                 .noneMatch(method -> calls(method, RELEASE) && isAfterAll(method)))
