@@ -69,7 +69,7 @@ interface MapOfferRepository extends Repository<MaterialPrice, UUID> {
   @Query(
       """
       SELECT p.terminal.id AS terminalId, p.priceBuy AS priceBuy, p.priceSell AS priceSell,
-        p.dateModified AS reportedAt
+        p.priceBuyAvg AS priceBuyAvg, p.priceSellAvg AS priceSellAvg, p.dateModified AS reportedAt
       FROM MaterialPrice p
       WHERE p.material.id = :id AND (p.priceBuy > 0 OR p.priceSell > 0)
       """)
@@ -140,20 +140,36 @@ interface MapOfferRepository extends Repository<MaterialPrice, UUID> {
     UUID getTerminalId();
 
     /**
-     * Returns what a member pays.
+     * Returns what a member last paid.
      *
-     * @return the price per SCU; {@code null} or zero when the terminal sells none
+     * @return the last reported price per SCU; {@code null} or zero when the terminal sells none
      */
     @Nullable
     BigDecimal getPriceBuy();
 
     /**
-     * Returns what a member gets.
+     * Returns what a member last got.
      *
-     * @return the price per SCU; {@code null} or zero when the terminal buys none
+     * @return the last reported price per SCU; {@code null} or zero when the terminal buys none
      */
     @Nullable
     BigDecimal getPriceSell();
+
+    /**
+     * Returns what a member pays on average.
+     *
+     * @return UEX's average price per SCU; {@code null} or zero when UEX has none
+     */
+    @Nullable
+    BigDecimal getPriceBuyAvg();
+
+    /**
+     * Returns what a member gets on average.
+     *
+     * @return UEX's average price per SCU; {@code null} or zero when UEX has none
+     */
+    @Nullable
+    BigDecimal getPriceSellAvg();
 
     /**
      * Returns when UEX's data was reported.

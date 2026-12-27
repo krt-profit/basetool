@@ -147,8 +147,15 @@
     }
 
     .table-wrapper {
+        --mtx-name-width: 220px;
+        --mtx-line-height: 3.25rem;
+        --mtx-system-height: 1.75rem;
+        --mtx-terminal-height: 3.5rem;
+
         overflow: auto;
         max-height: max(20rem, calc(var(--krt-panel-viewport-rest) - 16rem));
+        scroll-padding: calc(var(--mtx-system-height) + var(--mtx-terminal-height)) 0 0
+            var(--mtx-name-width);
     }
 
     .mtx-hint {
@@ -283,7 +290,7 @@
         border-left: var(--border-hairline);
     }
 
-    .matrix-table th {
+    .matrix-table thead th {
         position: sticky;
         z-index: 20;
         background-color: var(--surface-bar);
@@ -297,7 +304,7 @@
 
     .matrix-table .row-system th {
         top: 0;
-        height: 28px;
+        height: var(--mtx-system-height);
         box-sizing: border-box;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -305,8 +312,8 @@
     }
 
     .matrix-table .row-terminal th {
-        top: 28px;
-        height: 56px;
+        top: var(--mtx-system-height);
+        height: var(--mtx-terminal-height);
         box-sizing: border-box;
         border-bottom: 2px solid var(--color-primary);
     }
@@ -355,9 +362,9 @@
     .matrix-table th:first-child,
     .matrix-table td:first-child,
     .matrix-table col.mtx-col-first {
-        width: 220px;
-        min-width: 220px;
-        max-width: 220px;
+        width: var(--mtx-name-width);
+        min-width: var(--mtx-name-width);
+        max-width: var(--mtx-name-width);
     }
 
     .matrix-table th:first-child,
@@ -379,15 +386,35 @@
         text-transform: uppercase;
     }
 
+    .matrix-table tbody th,
     .matrix-table tbody td {
-        height: 52px;
+        height: var(--mtx-line-height);
         box-sizing: border-box;
         vertical-align: middle;
         font-variant-numeric: tabular-nums;
     }
 
     .matrix-table td.col-terminal {
+        position: relative;
         box-shadow: inset 2px 0 0 0 var(--mtx-stripe, transparent);
+    }
+
+    .matrix-table [data-col]:focus {
+        outline: none;
+    }
+
+    .matrix-table [data-col]:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: -4px;
+    }
+
+    .mtx-cell-hint.is-open {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition:
+            opacity 0.2s ease,
+            visibility 0.2s ease;
     }
 
     .matrix-table td.col-terminal.is-best-buy {
@@ -427,8 +454,13 @@
         color: var(--color-gray-3);
     }
 
-    .matrix-table td.mtx-name-cell {
+    .matrix-table .mtx-name-cell {
         padding-left: var(--space-4);
+        font-size: inherit;
+        font-weight: var(--fw-regular);
+        letter-spacing: 0;
+        text-transform: none;
+        scroll-margin-left: calc(-1 * var(--mtx-name-width));
     }
 
     .mtx-name {
@@ -438,13 +470,17 @@
         min-width: 0;
     }
 
-    .mtx-name__text {
+    .mtx-name__text,
+    .mtx-kind-toggle > span {
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         overflow: hidden;
         white-space: normal;
-        line-height: 1.25;
+        line-height: 1.2;
+    }
+
+    .mtx-name__text {
         color: var(--color-text-strong);
         font-size: var(--fs-sm);
         font-weight: var(--fw-bold);
@@ -452,6 +488,7 @@
 
     .mtx-spread {
         display: block;
+        line-height: 1.2;
         color: var(--color-success-text);
         font-size: var(--fs-xs);
         font-weight: var(--fw-bold);
@@ -484,7 +521,7 @@
         background-color: var(--table-stripe-bg);
     }
 
-    .matrix-table tbody tr.row-even td:first-child {
+    .matrix-table tbody tr.row-even .mtx-name-cell {
         background-color: var(--table-stripe-bg);
     }
 
@@ -502,7 +539,6 @@
     }
 
     .matrix-table tbody tr.row-kind td.mtx-kind-cell {
-        height: 40px;
         padding: 0;
         background-color: var(--color-surface-input);
         text-align: left;
@@ -514,6 +550,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
+        max-width: 100%;
         min-height: 40px;
         padding: 0 var(--space-4);
         background: none;
@@ -523,11 +560,13 @@
         font-size: var(--fs-xs);
         font-weight: var(--fw-bold);
         letter-spacing: 0.06em;
+        text-align: left;
         text-transform: uppercase;
         cursor: pointer;
     }
 
     .mtx-kind-toggle .krt-icon {
+        flex: none;
         width: 14px;
         height: 14px;
     }
@@ -554,12 +593,8 @@
             flex-basis: 100%;
         }
 
-        .matrix-table th:first-child,
-        .matrix-table td:first-child,
-        .matrix-table col.mtx-col-first {
-            width: 150px;
-            min-width: 150px;
-            max-width: 150px;
+        .table-wrapper {
+            --mtx-name-width: 150px;
         }
     }
 }

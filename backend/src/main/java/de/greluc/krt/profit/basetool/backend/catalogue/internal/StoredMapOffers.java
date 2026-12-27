@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ExpectedPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapGoodOffers;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapOffer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapOfferReader;
@@ -61,13 +62,15 @@ class StoredMapOffers implements MapOfferReader {
         .map(commodity -> {
           Map<UUID, Report> reports = new HashMap<>();
           for (CommodityPriceRow row : offers.findCommodityPrices(materialId)) {
-            BigDecimal price =
+            Report report =
                 switch (side) {
-                  case BUY -> row.getPriceBuy();
-                  case SELL -> row.getPriceSell();
+                  case BUY ->
+                      Report.of(row.getPriceBuy(), row.getPriceBuyAvg(), row.getReportedAt());
+                  case SELL ->
+                      Report.of(row.getPriceSell(), row.getPriceSellAvg(), row.getReportedAt());
                 };
-            if (price != null && price.signum() > 0) {
-              reports.put(row.getTerminalId(), new Report(price, row.getReportedAt()));
+            if (report != null) {
+              reports.put(row.getTerminalId(), report);
             }
           }
           MapPlaceContents there = contents.among(reports.keySet(), List.of());
@@ -87,10 +90,10 @@ class StoredMapOffers implements MapOfferReader {
                   .collect(
                       Collectors.toMap(
                           MapOfferRepository.ItemPriceRow::getTerminalId,
-                          row ->
-                              new Report(
-                                  BigDecimal.valueOf(row.getPriceBuy()),
-                                  timeOf(row.getReportedAt()))));
+                          row -> {
+                            BigDecimal last = BigDecimal.valueOf(row.getPriceBuy());
+                            return new Report(last, last, timeOf(row.getReportedAt()));
+                          }));
           MapPlaceContents there = contents.among(reports.keySet(), offers.findShopsWith(itemId));
           return offersOf(
               item,
@@ -127,7 +130,12 @@ class StoredMapOffers implements MapOfferReader {
                 .filter(terminal -> terminal.kind() == kind)
                 .flatMap(terminal -> Optional.ofNullable(reports.get(terminal.id())).stream())
                 .map(report ->
-                    new MapOffer(place.getKey(), kind, report.price(), report.reportedAt())));
+                    new MapOffer(
+                        place.getKey(),
+                        kind,
+                        report.price(),
+                        report.lastPrice(),
+                        report.reportedAt())));
   }
 
   @NotNull
@@ -143,6 +151,7 @@ class StoredMapOffers implements MapOfferReader {
                       place.getKey(),
                       shop.terminalId() == null ? null : kinds.get(shop.terminalId()),
                       null,
+                      null,
                       null));
         });
   }
@@ -153,10 +162,28 @@ class StoredMapOffers implements MapOfferReader {
   }
 
   /**
-   * A price and when it was reported.
+   * What a terminal reported.
    *
-   * @param price the price, above zero
+   * @param price the price that counts, above zero
+   * @param lastPrice the last reported price, above zero
    * @param reportedAt the time, or {@code null}
    */
-  private record Report(@NotNull BigDecimal price, @Nullable Instant reportedAt) {}
+  private record Report(
+      @NotNull BigDecimal price, @NotNull BigDecimal lastPrice, @Nullable Instant reportedAt) {
+
+    /**
+     * What a terminal reported for one side of a commodity, counting with its expected price.
+     *
+     * @param last the last reported price
+     * @param average UEX's average price
+     * @param reportedAt when it was reported
+     * @return the report, or {@code null} when the terminal does not trade the side
+     */
+    @Nullable
+    private static Report of(
+        @Nullable BigDecimal last, @Nullable BigDecimal average, @Nullable Instant reportedAt) {
+      BigDecimal expected = ExpectedPrice.of(last, average);
+      return last == null || expected == null ? null : new Report(expected, last, reportedAt);
+    }
+  }
 }

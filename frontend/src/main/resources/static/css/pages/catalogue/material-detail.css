@@ -9,7 +9,14 @@
     }
 
     .md-kpis {
-        margin-bottom: var(--space-6);
+        margin-bottom: var(--space-3);
+    }
+
+    .md-kpi-hint {
+        max-width: var(--measure);
+        margin: 0 0 var(--space-6);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
     }
 
     .md-kpi--sell {

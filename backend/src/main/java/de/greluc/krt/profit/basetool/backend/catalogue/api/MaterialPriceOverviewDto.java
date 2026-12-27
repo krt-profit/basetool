@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One material of the price overview with its best buy and sell price across every visible
- * terminal.
+ * terminal, each terminal entering with its {@link ExpectedPrice}.
  *
  * @param id the material's id
  * @param name the material's name
@@ -34,8 +34,8 @@ import org.jetbrains.annotations.Nullable;
  * @param isIllegal whether the material is contraband
  * @param isVolatileQt whether the material decays during quantum travel
  * @param isVolatileTime whether the material decays over time
- * @param minPriceBuy the lowest positive buy price, or {@code null}
- * @param maxPriceSell the highest positive sell price, or {@code null}
+ * @param minPriceBuy the lowest expected buy price, or {@code null}
+ * @param maxPriceSell the highest expected sell price, or {@code null}
  * @param nameDe the material's German name, or {@code null} (REQ-P4K-023)
  */
 public record MaterialPriceOverviewDto(
@@ -45,8 +45,8 @@ public record MaterialPriceOverviewDto(
     @JsonProperty("isIllegal") boolean isIllegal,
     @JsonProperty("isVolatileQt") boolean isVolatileQt,
     @JsonProperty("isVolatileTime") boolean isVolatileTime,
-    BigDecimal minPriceBuy,
-    BigDecimal maxPriceSell,
+    @Nullable BigDecimal minPriceBuy,
+    @Nullable BigDecimal maxPriceSell,
     @Nullable String nameDe) {
   /**
    * Creates an overview row without a German name.
@@ -57,8 +57,8 @@ public record MaterialPriceOverviewDto(
    * @param isIllegal whether the material is contraband
    * @param isVolatileQt whether the material decays during quantum travel
    * @param isVolatileTime whether the material decays over time
-   * @param minPriceBuy the lowest positive buy price, or {@code null}
-   * @param maxPriceSell the highest positive sell price, or {@code null}
+   * @param minPriceBuy the lowest expected buy price, or {@code null}
+   * @param maxPriceSell the highest expected sell price, or {@code null}
    */
   public MaterialPriceOverviewDto(
       UUID id,
@@ -67,8 +67,8 @@ public record MaterialPriceOverviewDto(
       boolean isIllegal,
       boolean isVolatileQt,
       boolean isVolatileTime,
-      BigDecimal minPriceBuy,
-      BigDecimal maxPriceSell) {
+      @Nullable BigDecimal minPriceBuy,
+      @Nullable BigDecimal maxPriceSell) {
     this(
         id,
         name,
@@ -82,26 +82,26 @@ public record MaterialPriceOverviewDto(
   }
 
   /**
-   * Convenience constructor used by JPA tuple-mapping queries: flattened category columns get
-   * wrapped into a {@link MaterialCategoryDto}, and UEX-style {@code Integer} flag columns are
-   * normalised to {@code boolean}.
+   * Creates an overview row from flat catalogue columns: the category columns get wrapped into a
+   * {@link MaterialCategoryDto}, and UEX-style {@code Integer} flags are normalised to {@code
+   * boolean}.
    */
   public MaterialPriceOverviewDto(
       UUID id,
       String name,
-      UUID categoryId,
-      String categoryName,
-      Long categoryVersion,
-      Integer isIllegal,
-      Integer isVolatileQt,
-      Integer isVolatileTime,
-      BigDecimal minPriceBuy,
-      BigDecimal maxPriceSell,
+      @Nullable UUID categoryId,
+      @Nullable String categoryName,
+      @Nullable Long categoryVersion,
+      @Nullable Integer isIllegal,
+      @Nullable Integer isVolatileQt,
+      @Nullable Integer isVolatileTime,
+      @Nullable BigDecimal minPriceBuy,
+      @Nullable BigDecimal maxPriceSell,
       @Nullable String nameDe) {
     this(
         id,
         name,
-        categoryId != null
+        categoryId != null && categoryName != null && categoryVersion != null
             ? new MaterialCategoryDto(categoryId, categoryName, categoryVersion)
             : null,
         isIllegal != null && isIllegal == 1,
@@ -125,8 +125,8 @@ public record MaterialPriceOverviewDto(
       boolean isIllegal,
       boolean isVolatileQt,
       boolean isVolatileTime,
-      BigDecimal minPriceBuy,
-      BigDecimal maxPriceSell) {
+      @Nullable BigDecimal minPriceBuy,
+      @Nullable BigDecimal maxPriceSell) {
     this(
         id,
         name,

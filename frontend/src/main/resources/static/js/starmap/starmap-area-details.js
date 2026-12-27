@@ -36,11 +36,12 @@ import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { isMeasurable } from '/js/starmap/starmap-measurement.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
+import { offerPrice } from '/js/starmap/starmap-offer-price.js';
 import { objectRow, pathOf, systemRow } from '/js/starmap/starmap-rows.js';
 import { STOCK_BLOCKS } from '/js/starmap/starmap-stock-places.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
-import { priceText, reportText } from '/js/starmap/starmap-values.js';
+import { reportText } from '/js/starmap/starmap-values.js';
 
 /** @import { FoundGood } from '/js/starmap/starmap-good-field.js' */
 /** @import { Good, GoodAnswer, PlaceOffer } from '/js/starmap/starmap-good.js' */
@@ -159,13 +160,24 @@ export class AreaDetails {
         if (updateRegion(head, areaHead(model, id, places.length))) applyTones(head);
         const { wanted } = this.prices.BUY;
         this.field.show(wanted);
-        body.setAttribute('aria-busy', 'false');
+        const busy = [...this.priceNews, ...this.stockNews].includes('loading');
+        body.setAttribute('aria-busy', String(busy));
         updateRegion(
             body,
             krtHtml`${this.priceSection(places)}<p class="place-facts form-hint">${mapText(
                 'area.hint',
             )}</p>${countSections(places)}${this.stockSection(places)}`,
         );
+    }
+
+    /** @returns {(ReadState | null)[]} what the member has to hear of the reads of the prices */
+    get priceNews() {
+        return TRADE_SIDES.map((side) => this.prices[side].reading?.news ?? null);
+    }
+
+    /** @returns {(ReadState | null)[]} what the member has to hear of the reads of the stock */
+    get stockNews() {
+        return STOCK_BLOCKS.map((block) => this.stock.of(block).news);
     }
 
     /**
@@ -189,11 +201,13 @@ export class AreaDetails {
             const place = here.get(best?.placeId ?? '');
             return offer && place ? [priceRow(side, place, offer)] : [];
         });
-        const news = TRADE_SIDES.map((side) => this.prices[side].reading?.news ?? null);
+        const news = this.priceNews;
         const quiet = news.every((state) => state === null);
         const name = wanted.name || this.prices.SELL.wanted?.name || mapText('good.unnamed');
         return krtHtml`<h3 class="place-list__title">${mapText('area.prices', name)}</h3>${
-            rows.length > 0 ? krtHtml`<ul class="place-list">${rows}</ul>` : ''
+            rows.length > 0
+                ? krtHtml`<p class="place-facts form-hint">${mapText('area.pricesHint')}</p><ul class="place-list">${rows}</ul>`
+                : ''
         }${newsNote(news)}${
             rows.length === 0 && quiet
                 ? krtHtml`<p class="empty-state">${mapText('area.noPrice', name)}</p>`
@@ -227,7 +241,7 @@ export class AreaDetails {
             ({ step }) => step,
             ({ entries, places }) => [`${entries} ${places}`],
         );
-        const news = STOCK_BLOCKS.map((block) => this.stock.of(block).news);
+        const news = this.stockNews;
         if (lines.length === 0 && news.every((state) => state === null)) return krtHtml``;
         return krtHtml`<h3 class="place-list__title">${mapText('tab.stock')}</h3>${
             lines.length > 0 ? krtHtml`<ul class="place-list">${lines.map(stockLine)}</ul>` : ''
@@ -308,15 +322,17 @@ function stockLine({ row: { step, section, entries, places }, changed: [isNew] }
  *
  * @param {'BUY' | 'SELL'} side what the member would do
  * @param {MapObject} place the place
- * @param {LiveRow<PlaceOffer>} offer its offer and whether the price just changed
+ * @param {LiveRow<PlaceOffer>} offer its offer and which of its prices just changed
  * @returns {KrtHtml} the row
  */
-function priceRow(side, place, { row: { price, age = 'FRESH', reportedAt }, changed: [isNew] }) {
+function priceRow(side, place, offer) {
+    const { age = 'FRESH', reportedAt } = offer.row;
     return krtHtml`<li><button type="button" class="master-row" data-map-id="${place.id}"><span class="place-list__main">${place.name}<span class="place-list__sub">${mapText(
         `area.${side}`,
-    )}</span></span><span class="place-list__value"><span class="place-list__price${isNew ? UPDATED : ''}">${priceText(
-        price ?? 0,
-    )}</span><span class="place-list__sub">${reportText(age, reportedAt)}</span></span></button></li>`;
+    )}</span></span><span class="place-list__value">${offerPrice(
+        offer,
+        reportText(age, reportedAt),
+    )}</span></button></li>`;
 }
 
 /**

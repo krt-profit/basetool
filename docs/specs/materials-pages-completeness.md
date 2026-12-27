@@ -23,15 +23,25 @@ The material card list at `/materials` shows a material if at least one visible 
 positive buy or sell price for it. The backend price overview applies this rule before pagination.
 The rule applies to both the grouped and flat card lists.
 
+„Min. Einkaufspreis" and „Max. Verkaufspreis" are the lowest and highest expected prices across the
+visible terminals (REQ-DATA-030; decided by the owner on 2026-12-27) with up to two decimals like the
+material page's figures, and a line below the cards says so. `GET /api/v1/materials/prices-overview`
+reads one row per material and trading terminal in a single query, then condenses, orders and pages
+them in memory, so an order by either price follows the shown price; materials without that price
+come last.
+
 **Acceptance**
 
 - [ ] A material with only a positive buy price or only a positive sell price appears with that
-  price.
+  side's expected price only.
 - [ ] Materials with missing, zero or negative prices on both sides are excluded. Positive prices
   at hidden terminals do not qualify a material or contribute to its displayed prices.
 - [ ] Pagination counts only qualifying materials.
+- [ ] An order by a price follows the shown price in both directions, and one query serves the list.
 
-**Enforced by:** `MaterialMatrixQueryDataTest`. **Code:** `MaterialRepository.getMaterialPriceOverview`.
+**Enforced by:** `MaterialMatrixQueryDataTest`, `MaterialPriceOverviewServiceTest`,
+`MaterialsPageControllerMvcTest`. **Code:** `MaterialPriceOverviewService`,
+`MaterialPriceRepository.findTradeRows`, `catalogue/materials.html`.
 
 ### REQ-UI-014 — The trade matrix is filtered server-side
 
@@ -65,6 +75,21 @@ and each cell a planet stripe; the material column and the head stay put while s
 title carries the freshness chip „UEX · vor n min" (minutes, hours or days since the newest
 `uexSyncedAt` of the cached terminal catalogue; absent when that catalogue is unavailable).
 
+The cells show each terminal's expected prices (REQ-DATA-030), and the rings and „Spanne" follow
+them, for sale and purchase alike; the line below the grid says which price is shown. The last
+reported prices stand in the cell's hint, a shared bubble that opens on hover and on keyboard focus,
+follows its cell, is closed while the cell is scrolled out of sight and closes on Escape; the same
+text sits visually hidden in the cell, so a screen reader reads it with the cell. The table is a
+`role="grid"` with a single tab stop; the material's name is the header of its row. The arrow keys
+move between the cells, left of the first terminal to the name, and pass over the category heads.
+Home and End go to the first and last terminal, Page Up and Page Down move by a screenful. A cell
+the keys reach is scrolled fully into view, clear of the head and the name column, and a row outside
+the drawn window is drawn first. Material rows and category heads have one height,
+`--mtx-line-height`, which the script measures; it and the height of the table's head grow with the
+text size. When scrolling removes the focused row, the focus goes to the first row in sight. While a
+cell has the focus, only a moved pointer takes the hint away from it. Decided by the owner on
+2026-12-27.
+
 „+ Filter" also holds „Nur mit Einkaufsmöglichkeit": it hides every material row that has no
 positive purchase price in any of the shown terminals, and a category left without rows disappears
 with its head. Like the grouping switch it is client-side presentation over the fetched grid and
@@ -86,13 +111,20 @@ control (orange tint and border).
   page-walk (and bypasses the unfiltered cache), while no selection uses the cached page-walk.
 - [ ] Changing a filter re-fetches and re-renders; out-of-order responses are discarded; a failed
   re-fetch hides the stale grid; grouping / collapse do not re-fetch.
+- [ ] A cell shows the expected prices, the rings and „Spanne" follow them, and its hint names the
+  last reported prices of the sides the terminal trades.
+- [ ] Every cell and every material name is reachable by keyboard from one tab stop and fully in view
+  then; a cell's hint opens on focus and closes on Escape and out of sight.
+- [ ] Every line of the table is equally high (`MaterialsOverviewMatrixRendersE2eTest`).
 
-**Enforced by:** `MaterialMatrixQueryDataTest` (JPQL filters + intersection + hidden/active-side) ·
+**Enforced by:** `MaterialMatrixQueryDataTest` (JPQL filters + intersection + hidden/active-side,
+averages) · `scripts/materials-matrix.test.mjs` (shown and last prices, rings, spread, keyboard) ·
 `MaterialControllerTest` / `MaterialServiceTest` (param relay + empty→null) ·
 `MaterialsPageControllerTest` (filtered page-walk vs cached path) · **Code:**
 `MaterialPriceRepository.findMatrixItems`, `MaterialService.getMatrixItems`,
 `MaterialController.getMaterialMatrixItems`, `MaterialsPageController.getMatrixData`,
-`static/js/catalogue/materials-matrix.js` · **Issues:** —
+`static/js/catalogue/materials-matrix.js`, `matrix-prices.js`, `matrix-cell-hints.js` ·
+**Issues:** —
 
 ### REQ-UI-016 — The matrix filter selection persists per browser
 
@@ -138,7 +170,11 @@ Above the table the page head names the material with chips for its category and
 a danger chip, the two volatility flags as warning chips), followed by four figures: „Bester
 Verkauf" (highest sale price and its terminal), „Bester Einkauf" (lowest purchase price and its
 terminal), „Ø Verkauf" (mean of the positive sale prices, with the number of buying terminals) and
-„Aktualisiert" (age of the last UEX sweep, labelled „Letzter UEX-Sync"). The table lists Terminal ·
+„Aktualisiert" (age of the last UEX sweep, labelled „Letzter UEX-Sync"). The three price figures
+compute with each terminal's expected price (REQ-DATA-030), name the terminal first by name on a
+tie and so equal the Lager's sale value (REQ-INV-072); a line below them says which price counts.
+Decided by the owner on 2026-12-27. The table keeps the last reported price and its order, so its
+first row need not be the „Bester Verkauf" terminal. The table lists Terminal ·
 Ort · Verkauf · Einkauf · Container (SCU) · UEX-Stand; below each price UEX's positive average
 price („Ø 3.750"), the positive SCU averages as the price cell's tooltip, and the container sizes
 as a range with the full list as tooltip (REQ-DATA-030). The location and the planet stripe come from the cached price
@@ -175,6 +211,7 @@ time shows „–".
 - [ ] Every column header of the price table is a sort `<button>`; the sale column starts active and
   descending, and no separate sort segment is rendered.
 - [ ] At phone width the sort buttons are visible and sort the table.
+- [ ] The price figures use the expected prices while the rows show the last reported ones.
 
 **Enforced by:** `MaterialsPageControllerTest` /
 `MaterialsPageControllerMvcTest.getMaterialDetail_*` / `MaterialTerminalPricesTest` / `UexAgeTest` /

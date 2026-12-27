@@ -20,11 +20,11 @@
 /** Renders the places of a commodity or item as one list, best price first (REQ-MAP-024). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { UPDATED } from '/js/starmap/starmap-live-rows.js';
+import { offerPrice } from '/js/starmap/starmap-offer-price.js';
 import { objectRow, pathOf, rowItem } from '/js/starmap/starmap-rows.js';
 import { pendingNotes } from '/js/starmap/starmap-search-list.js';
 import { mapText } from '/js/starmap/starmap-text.js';
-import { ageText, priceText, reportText } from '/js/starmap/starmap-values.js';
+import { ageText, reportText } from '/js/starmap/starmap-values.js';
 
 /** @import { Good, PlaceOffer, ShownGood } from '/js/starmap/starmap-good.js' */
 /** @import { LiveRow } from '/js/starmap/starmap-live-rows.js' */
@@ -64,13 +64,14 @@ export function offersHeading(offers, model) {
 }
 
 /**
- * Renders what a place asks or pays, with the age of its price. An expired or unknown price is muted.
+ * Renders what a place asks or pays, with the age of its report. An expired or unknown price is muted.
  *
  * @param {Good} good the good
- * @param {LiveRow<PlaceOffer>} offer the offer and whether its price just changed
+ * @param {LiveRow<PlaceOffer>} offer the offer and which of its prices just changed
  * @returns {KrtHtml} the value of the row
  */
-function offerValue({ type }, { row: { price, reportedAt, age = 'FRESH' }, changed: [isNew] }) {
+function offerValue({ type }, offer) {
+    const { price, reportedAt, age = 'FRESH' } = offer.row;
     if (price == null) {
         return krtHtml`<span class="place-list__value text-muted">${mapText('shop.unpriced')}</span>`;
     }
@@ -79,9 +80,7 @@ function offerValue({ type }, { row: { price, reportedAt, age = 'FRESH' }, chang
         type === 'item' && expired
             ? mapText('shop.old', ageText(reportedAt))
             : reportText(age, reportedAt);
-    return krtHtml`<span class="place-list__value${expired ? ' text-muted' : ''}"><span class="place-list__price${isNew ? UPDATED : ''}">${priceText(
-        price,
-    )}</span><span class="place-list__sub">${told}</span></span>`;
+    return krtHtml`<span class="place-list__value${expired ? ' text-muted' : ''}">${offerPrice(offer, told)}</span>`;
 }
 
 /**
