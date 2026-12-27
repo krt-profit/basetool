@@ -123,7 +123,9 @@ public class MaterialPrice extends AbstractEntity<UUID> {
   @Nullable private BigDecimal rangeSellHigh;
 
   /** The game version of the row's last report, as UEX names it. */
-  @Nullable private String gameVersion;
+  @Column(length = 32)
+  @Nullable
+  private String gameVersion;
 
   /** The earliest report of {@link #gameVersion} known here. */
   @Nullable private Instant gameVersionSince;
