@@ -11,6 +11,14 @@ The full test rules, above all the credential rule for tests and local stacks.
   (`scripts/check-test-sleeps.py`) unless the wait itself is the behaviour under test — a stub that
   answers after a client timeout, an idle connection, a retry backoff — and its file is listed in
   `config/test-sleeps.txt` with the count and the reason. The list only shrinks.
+- **No test class keeps the production class graph in a static field.** Read it through
+  `ModuleSubjects.importBackendMainClasses()` in the test or in an instance field: with its rules
+  evaluated the graph takes about 400 MB, which the Spring contexts of the same JVM need. After
+  `ApplicationModules.of` or `new Documenter(Class)`, call `ModulithGraphs.release()` in an
+  `@AfterAll`. A class that imports planted fixtures itself goes onto the list of
+  `ProductionGraphReleaseTest`, which checks this. The guard sees a static field written in the
+  method that takes the graph, and a static method that takes it and returns an ArchUnit type; any
+  other way to a static field is not seen.
 - **Use only throwaway credentials for tests and local verification stacks**, including unit tests,
   integration tests and manually started stacks. Keep production and shared credentials out of
   worktrees, logs, volumes, screenshots and backups. This covers database, SMTP, Keycloak and OIDC

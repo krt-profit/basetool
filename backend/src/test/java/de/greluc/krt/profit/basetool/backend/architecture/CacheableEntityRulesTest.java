@@ -52,7 +52,7 @@ import org.springframework.cache.annotation.Cacheable;
  */
 class CacheableEntityRulesTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackagesOf(CachedEntityFixtures.class);
@@ -70,7 +70,7 @@ class CacheableEntityRulesTest {
   @Test
   @DisplayName("no @Cacheable method returns an entity")
   void noCacheReturnsAnEntity() {
-    List<JavaMethod> cacheable = cacheableMethods(PRODUCTION);
+    List<JavaMethod> cacheable = cacheableMethods(production);
     assertThat(cacheable)
         .as("@Cacheable methods (an emptied selection would pass vacuously)")
         .hasSizeGreaterThanOrEqualTo(CACHEABLE_FLOOR);
@@ -87,7 +87,7 @@ class CacheableEntityRulesTest {
   @Test
   @DisplayName("no class edits an entity it obtained from another class's cache")
   void noClassEditsAnotherClassesCachedEntity() {
-    assertThat(foreignCachedEntityEdits(PRODUCTION))
+    assertThat(foreignCachedEntityEdits(production))
         .as(
             """
             Methods that call another class's @Cacheable method and a setter on the entity it \
