@@ -307,7 +307,8 @@ export class MapRoute {
             () =>
                 /** @type {HTMLElement | null} */ (body.querySelector('[data-map-flight-buttons]')),
         );
-        this.follow(this.room.fit());
+        this.room.fit();
+        this.follow();
         this.drawn = opened.flight ?? null;
         this.enter();
     }
@@ -315,13 +316,12 @@ export class MapRoute {
     /**
      * Brings the entry of the step into view after a step. While the list is out of view, that waits.
      *
-     * @param {boolean} covered whether the row of buttons covers more of the list than before
      * @returns {boolean} whether it moved the list
      */
-    follow(covered) {
+    follow() {
         if (!this.room.shown) return false;
         const step = this.opened?.step ?? null;
-        const moves = step !== null && (covered || step !== this.step);
+        const moves = step !== null && step !== this.step;
         this.step = step;
         if (moves) {
             this.parts.body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
@@ -336,7 +336,7 @@ export class MapRoute {
      * @param {number} before how much of the list was in view, in pixels
      */
     keep(before) {
-        if (this.follow(false) || this.room.free >= before) return;
+        if (this.follow() || this.room.free >= before) return;
         const { section, body } = this.parts;
         const entry = body.querySelector('.is-current');
         if (!entry) return;

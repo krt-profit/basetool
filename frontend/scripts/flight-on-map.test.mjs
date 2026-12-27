@@ -236,6 +236,9 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     row.offsetHeight = 160;
     await page.press('on');
     assert.match(page.list(), /role="alert"/);
+    assert.deepEqual(seen, [], 'the list moves with its new size');
+    page.element(BODY).clientHeight += 30;
+    await page.resize(300, 300);
     assert.deepEqual(seen, ['160px'], 'the notice alone moves the list, once there is room');
     page.element(BODY).parts = {};
     page.backend.state = null;

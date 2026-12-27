@@ -61,23 +61,17 @@ export class ActionsRoom {
         return this.section.clientHeight - this.height;
     }
 
-    /**
-     * Makes the room as high as the row is. A list out of view keeps the room it had.
-     *
-     * @returns {boolean} whether the row covers more of the list than before
-     */
+    /** Makes the room as high as the row is. A list out of view keeps the room it had. */
     fit() {
-        if (!this.shown) return false;
+        if (!this.shown) return;
         const row = /** @type {HTMLElement | null} */ (
             this.body.querySelector('[data-map-flight-buttons]')
         );
         const before = this.height;
-        const height = row?.offsetHeight ?? 0;
-        this.height = height;
+        this.height = row?.offsetHeight ?? 0;
         this.free = Math.max(this.free, this.room);
-        if (height === before) return false;
-        if (height > 0) this.section.style.setProperty(ROOM, `${height}px`);
+        if (this.height === before) return;
+        if (this.height > 0) this.section.style.setProperty(ROOM, `${this.height}px`);
         else this.section.style.removeProperty(ROOM);
-        return height > before;
     }
 }

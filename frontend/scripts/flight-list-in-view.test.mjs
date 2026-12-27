@@ -64,6 +64,13 @@ async function openList() {
         room,
         draw,
         size,
+        /** Draws the page with a higher row of buttons, and lets the browser tell the size. */
+        grow: async (more) => {
+            row.offsetHeight = ROW + more;
+            await draw();
+            page.element(BODY).clientHeight += more;
+            await page.resize(300, 300);
+        },
         hide: () => size(0),
         /** Shows the list by drawing the page, before the browser tells the size. */
         showDrawn: async () => {
@@ -110,6 +117,17 @@ test('the entry stays in view when the list comes back with less room', async ()
     await hide();
     await size(ROOM_IN_VIEW - 60);
     assert.equal(list.moves, 1, 'one the member scrolled away stays there');
+});
+
+test('a notice keeps an entry in view and leaves one the member scrolled away', async () => {
+    const { list, grow } = await openList();
+    list.entry = 300;
+    await grow(40);
+    assert.equal(list.moves, 0);
+    await grow(0);
+    list.entry = 200;
+    await grow(40);
+    assert.equal(list.moves, 1);
 });
 
 test('a flight that is opened again shows its step', async () => {

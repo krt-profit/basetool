@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.choos
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.named;
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.save;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -115,6 +116,7 @@ class TradeRoutesE2eTest {
   private static final int LEAST_SIDEWAYS_WIDTH = 568;
   private static final int LEAST_SIDEWAYS_HEIGHT = 320;
   private static final int LOW_BAR_HEIGHT = 46;
+  private static final int TOUCH_ROW_HEIGHT = 46;
   private static final int LEAST_NAME_WIDTH = 64;
   private static final int TABLET_WIDTH = 810;
   private static final int WINDOW_HEIGHT = 800;
@@ -649,7 +651,9 @@ class TradeRoutesE2eTest {
     BoundingBox reason = notice.boundingBox();
     BoundingBox step = page.locator("[data-map-flight='on']").boundingBox();
     assertEquals(step.y, reason.y, 1, "the reason stands beside the button");
-    assertEquals(step.height, reason.height, 2, "the reason makes the row no higher");
+    assertTrue(
+        step.height <= TOUCH_ROW_HEIGHT,
+        () -> "the reason makes the row " + step.height + "px high");
     page.unroute(POSITION);
   }
 
@@ -674,7 +678,10 @@ class TradeRoutesE2eTest {
    */
   private static void assertDetailsLeaveTheList(Page page) {
     Locator list = page.locator("#starmap-route");
-    list.evaluate("list => { list.scrollTop = 0; }");
+    Object scrolled =
+        list.evaluate("list => { list.scrollTop = list.scrollHeight; return list.scrollTop; }");
+    assertNotEquals(0, ((Number) scrolled).intValue(), "the list scrolls");
+    assertEquals(false, page.evaluate(ENTRY_IS_CLEAR), "the entry is out of view");
     list.locator("[data-map-route-stop]").first().dispatchEvent("click");
     Locator close = page.locator("[data-details-close]");
     assertThat(close).isVisible();
@@ -682,7 +689,7 @@ class TradeRoutesE2eTest {
     close.click();
     assertThat(list).isVisible();
     page.evaluate("() => new Promise(done => requestAnimationFrame(() => setTimeout(done)))");
-    assertEquals(0, ((Number) list.evaluate("list => list.scrollTop")).intValue());
+    assertEquals(scrolled, list.evaluate("list => list.scrollTop"));
   }
 
   /** Checks that the focus on a button of the flight does not scroll the list under it. */
