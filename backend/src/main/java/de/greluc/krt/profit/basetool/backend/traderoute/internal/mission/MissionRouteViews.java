@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.MarketToday;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import java.math.BigDecimal;
@@ -95,7 +96,8 @@ public class MissionRouteViews {
   }
 
   /**
-   * Shows one route with its stored plan, which carries today's ratings (REQ-TRADE-131).
+   * Shows one route with its stored plan, which carries today's ratings (REQ-TRADE-131) and none
+   * once the mission is over (REQ-TRADE-197).
    *
    * @param missionId the mission
    * @param routeId the route
@@ -111,11 +113,13 @@ public class MissionRouteViews {
             routes.findByIdAndMissionId(routeId, missionId), "Mission route not found");
     RouteData data = source.current();
     FleetBoard board = fleets.read(missionId);
+    RouteRatings ratings = mission.finished() ? RouteRatings.NONE : data.ratings();
     return new MissionRouteDetail(
         summaries(List.of(route), board, data, mission).getFirst(),
-        RatedRoutes.of(route.getContent(), data.catalogue().terminals(), data.ratings())
+        RatedRoutes.of(route.getContent(), data.catalogue().terminals(), ratings)
             .toldWith(told(route, board, mission)),
-        route.getContent().getRequest().maxStops());
+        route.getContent().getRequest().maxStops(),
+        mission.finished());
   }
 
   @NotNull

@@ -54,7 +54,8 @@ import {
  * @property {Route} route the route
  * @property {RouteJob} job its job, with the request and the ships
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
- * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
+ * @property {Pick<RouteRatings, 'at'>} [ratings] the ratings of its stops, left out for a route that
+ *     shows none
  * @property {EditMarkup} [editing] the controls that change the route, left out where nobody edits it
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  * @property {boolean} [mapped] whether small maps accompany it
@@ -367,7 +368,7 @@ function stopTile(stop, index, source) {
         )}</div>
         ${terminalSymbols(choices.terminal(terminalId))}
         ${deviation?.obstacle ? krtHtml`<p class="text-danger">${routeText(`obstacle.${deviation.obstacle}`)}</p>` : ''}
-        ${source.ratings.at(stop, index)}
+        ${source.ratings?.at(stop, index)}
         ${
             trades.length + vanished.length + marked.length > 0
                 ? krtHtml`<ul class="route-cargos">${trades.map((trade) => cargo(trade, { index, terminalId }, became(trade), source))}${vanished}${marked}</ul>`

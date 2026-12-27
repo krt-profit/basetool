@@ -1376,6 +1376,76 @@ test('a mission that ends while a route is open leaves its plan, and opens it ag
     assert.equal(page.document.getElementById('mission-routes-add').hidden, false);
 });
 
+test('a route shows no rating of its stops while the mission is over', async () => {
+    const terminalId = 'a';
+    const rating = (object, value) => ({ object, value, members: 3, ageDays: 1 });
+    const danger = rating({ scale: 'DANGER', placeId: 'place-a' }, 4);
+    const bugs = rating({ scale: 'BUGS', terminalId }, 4.2);
+    const gold = { scale: 'AVAILABILITY', terminalId, commodityId: 'gold', side: 'PURCHASE' };
+    const availability = rating(gold, 85);
+    const rated = route([
+        stop('a', [trade('PURCHASE', { availability })], {
+            danger,
+            bugs,
+            violations: ['BUGS', 'EXCLUDED'],
+        }),
+        stop('b', [trade('SALE')]),
+    ]);
+    const planned = route([
+        stop('a', [trade('PURCHASE')], { violations: ['EXCLUDED'] }),
+        stop('b', [trade('SALE')]),
+    ]);
+    let frozen = false;
+    const answers = {
+        [`GET ${ONE}`]: () => ({
+            body: { summary: summary(3), plan: frozen ? planned : rated, frozen },
+        }),
+        [READ_RATINGS]: () => ({
+            body: {
+                ratings: [danger, bugs, availability],
+                own: [{ object: bugs.object, value: 4, reportedAt: new Date().toISOString() }],
+            },
+        }),
+    };
+    const { page, told } = await tab({ answers });
+    const end = (over) => {
+        frozen = over;
+        return told({ frozen: over });
+    };
+    const says = () => page.document.querySelector('[data-panel-shown]').textContent;
+    const shows = () => {
+        assert.match(says(), /violation\.BUGS.*rating\.bugs[^:]*: 4,2.*rating\.availability/s);
+        assert.ok(page.document.querySelector('[data-route-rate="0"]') !== null);
+    };
+    const hides = () => {
+        assert.match(says(), /Terminal a.*violation\.EXCLUDED/s);
+        assert.doesNotMatch(says(), /rating\.|violation\.BUGS|warn\.danger|marker\.own/);
+        for (const part of ['.route-ratings', '[data-route-rate]', '[data-warning="danger"]']) {
+            assert.ok(page.document.querySelector(`[data-panel-shown] ${part}`) === null, part);
+        }
+    };
+    await page.press('[data-mission-open]');
+    shows();
+
+    await end(true);
+    hides();
+    page.did.topics.own.onChanged(['reports']);
+    await settle();
+    hides();
+
+    await end(false);
+    shows();
+
+    frozen = true;
+    const later = await tab({ state: { frozen: true }, answers });
+    await later.page.press('[data-mission-open]');
+    assert.doesNotMatch(
+        later.page.document.querySelector('[data-panel-shown]').textContent,
+        /rating\./,
+    );
+    assert.equal(later.page.asked(READ_RATINGS).length, 0);
+});
+
 test('the tab of today comes into view again after the mission was over', async () => {
     const { page, told } = await tab();
     await page.press('[data-mission-open]');

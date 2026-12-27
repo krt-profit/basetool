@@ -47,7 +47,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  *
  * @typedef {object} OpenRoute
  * @property {Route | null} plan the shown state, or null while it is not there
- * @property {RatingsAge} rated how old the ratings are that it came with
+ * @property {RatingsAge | null} rated how old the ratings are that it came with, null for one that shows
+ *     none (REQ-TRADE-197)
  * @property {string} name what it is called
  * @property {string} note which state it is
  * @property {string | null} page the page it leads back to, null for a flight that is over
@@ -118,10 +119,13 @@ export class MapRoute {
         parts.body.addEventListener('click', (event) => this.act(event));
     }
 
-    /** @returns {Route | null} the shown route with the danger of today, or null while none is there */
+    /**
+     * @returns {Route | null} the shown route with the danger of today where it shows ratings, or null
+     *     while none is there
+     */
     get plan() {
-        const { opened } = this;
-        return opened?.plan ? this.ratings.along(opened.plan, opened.rated) : null;
+        const { plan = null, rated = null } = this.opened ?? {};
+        return plan && rated ? this.ratings.along(plan, rated) : plan;
     }
 
     /** @returns {Record<string, string>} the route in the address */
@@ -287,7 +291,7 @@ export class MapRoute {
         const { opened, plan } = this;
         section.hidden = !plan || this.map.measuring();
         if (!plan || !opened) return;
-        this.ratings.settle(opened.rated);
+        if (opened.rated) this.ratings.settle(opened.rated);
         title.textContent = `${routeText('map.title')} · ${opened.name}`;
         const { choices, chosen, note, page, step = null, controls = null } = opened;
         this.map.write(

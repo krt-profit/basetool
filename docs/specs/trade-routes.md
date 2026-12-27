@@ -2629,12 +2629,17 @@ route (REQ-TRADE-137) is such a stored copy.
 
 #### REQ-TRADE-197 — The routes of a mission that is over are frozen
 
-Decided by the owner on 2026-12-26.
+Decided by the owner on 2026-12-26, for the ratings on 2026-12-27.
 
 - While a mission is `COMPLETED` or `CANCELLED`, its routes show only what was planned then: stops,
   cargo, times and fleet as stored, units and ship types as the plan names them. Nothing is compared
   with today's ships, loadouts or prices, and there is neither "Flotte geändert" nor "Preis geändert",
   also for a ship whose loadout nobody reads any more (REQ-LOADOUT-033).
+- Their stops show no ratings either, neither those of today nor those of the time of planning: no
+  danger, bugs or availability, no violation of a rating limit, no warning or sign on the starmap or a
+  small map, and neither the member's own report nor "Bewerten". The answer with the plan holds none and
+  says that the mission is over. The page of the place and the place details of the starmap keep the
+  ratings and the report. A copy of the route and a flight that still runs show ratings as any other.
 - Reading, renaming, reordering and removing a route stay possible, as does copying it into one's own
   routes, into a unit or a share. The copy starts from the ships of the stored plan.
 - Opening on today's data, planning another fleet or other stop times, a fleet search, adopting a plan,
@@ -2647,7 +2652,8 @@ Decided by the owner on 2026-12-26.
 - Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open
   tab then drops a running computation, its result, a running fleet search and what the manager typed
   and did not store, closes the dialog that adds a route, and shows the stored plan alone with a line
-  that says why. Reopening brings computing, the marks and adding back, for an opened plan at once.
+  that says why. The ratings go with the same signal, on an open starmap too. Reopening brings computing,
+  the marks, the ratings and adding back, for an opened plan at once.
 - A transfer leg of a route chain (REQ-TRADE-103) is stored nowhere. It is computed from the stored
   stops and drives on the current map.
 
@@ -2663,12 +2669,15 @@ Decided by the owner on 2026-12-26.
   loadout.
 - [x] A tab that is open while the mission ends leaves its computation, closes the dialog that adds a
   route and shows the stored plan alone; once the mission is opened again it computes again.
+- [x] No stop of a route of a mission that is over shows a rating, on the open mission page and on the
+  open starmap, whatever the page itself read; once the mission is opened again they return
+  (`MissionRouteViewsTest`, `mission-routes-page.test.mjs`, `route-ratings-on-map.test.mjs`).
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRouteFreezeTest`,
 `MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`, `MissionNotificationPublisherTest`,
 `MissionEndFleetTest`, `MissionEndLiveSyncTest`, `MissionFlightsTest`,
 `:frontend:testMissionRoutesPageJs`, `:frontend:testMissionRoutesJs`, `:frontend:testRouteSourceJs`,
-`:frontend:testRoutePlannerJs`
+`:frontend:testRoutePlannerJs`, `:frontend:testRouteRatingsOnMapJs`
 
 ### Writing back an edited route
 
@@ -3363,7 +3372,8 @@ spec).
   flight) shows the place's danger, the terminal's bugs and the availability of each planned commodity
   on its side, with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan
   shows the same ratings and carries "Bewerten" only (REQ-TRADE-112). A stop shows the value, the
-  members and the age; the distribution stands on the place page only.
+  members and the age; the distribution stands on the place page only. The routes of a mission that is
+  over show none of this (REQ-TRADE-197).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
@@ -5180,11 +5190,11 @@ backend's registry where the backend publishes, under the section-map parity of 
 - A computed or shared route lives in the browser tab: it survives a reload and has no link, so a new
   tab opens the starmap without it. A share code never appears in the map's address (REQ-TRADE-089).
 - The map warns of a dangerous stop by the rating that counts by the order of requests (REQ-TRADE-131), on
-  every route and flight. What the map read counts for the details of the place too (REQ-TRADE-196). Until
-  a rating is read, a stored route or a flight shows the danger the server sent with it, and a computed or
-  shared one none, as the tab keeps it without combined ratings (REQ-TRADE-125). A refusal takes the
-  danger away until the server sends one again, with the ratings or with a route that is read later
-  (REQ-TRADE-131).
+  every route and flight but the routes of a mission that is over (REQ-TRADE-197). What the map read
+  counts for the details of the place too (REQ-TRADE-196). Until a rating is read, a stored route or a
+  flight shows the danger the server sent with it, and a computed or shared one none, as the tab keeps it
+  without combined ratings (REQ-TRADE-125). A refusal takes the danger away until the server sends one
+  again, with the ratings or with a route that is read later (REQ-TRADE-131).
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
   nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
   `404`: a link may come from anyone, and the map must not confirm that a mission exists.

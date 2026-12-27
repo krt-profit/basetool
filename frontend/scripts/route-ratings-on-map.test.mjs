@@ -575,6 +575,38 @@ test('a flight opened again after new data waits for the new ratings', async () 
     assert.equal(danger(), undefined);
 });
 
+test('a mission route warns of no danger while its mission is over', async () => {
+    const mission = '00000000-0000-0000-0000-000000000002';
+    let frozen = true;
+    const page = await openMarket({
+        address: `?mission=${mission}&missionRoute=${SAVED}`,
+        readRoute: (url) => {
+            if (url.startsWith(RATINGS)) return Promise.resolve(DANGEROUS);
+            if (url.endsWith('/trade-routes')) return Promise.resolve({ frozen, routes: [] });
+            const danger = frozen ? null : aggregate(DANGER, 4);
+            return Promise.resolve({
+                summary: { name: 'Morning', contentVersion: 1 },
+                plan: route([stop('tdd', [], { placeId: 'market', danger })]),
+                frozen,
+            });
+        },
+    });
+    assert.match(listed(page), /Terminal tdd/);
+    assert.doesNotMatch(listed(page), /map\.danger/);
+    await page.changed('traderoutes-data', ['data']);
+    assert.doesNotMatch(listed(page), /map\.danger/);
+
+    frozen = false;
+    await page.changed(`mission:${mission}`, ['routes']);
+    assert.match(listed(page), /map\.danger/);
+
+    frozen = true;
+    await page.changed(`mission:${mission}`, ['routes']);
+    assert.doesNotMatch(listed(page), /map\.danger/);
+    await page.click('starmap-list', { mapId: 'market' });
+    assert.match(page.element(HEAD).markup, /rating\.danger[^]*<strong>4/, 'the place keeps it');
+});
+
 test('a stored route read after the ratings warns by its own danger', async () => {
     let danger = null;
     const page = await openMarket({

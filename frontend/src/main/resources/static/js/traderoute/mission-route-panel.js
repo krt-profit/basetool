@@ -196,7 +196,7 @@ export class MissionRoutePanel {
         this.draw = heldDraw(this.box, () => this.render());
         this.plan = document.createElement('div');
         this.plan.className = 'route-result';
-        /** The ratings at the stops of the stored plan (REQ-TRADE-131). */
+        /** The ratings at the stops of the stored plan while the mission is not over (REQ-TRADE-131). */
         this.ratings = new RouteRatings(
             this.plan,
             ports.choices,
@@ -454,12 +454,16 @@ export class MissionRoutePanel {
         this.form.draw();
     }
 
-    /** Draws the stored plan with the ships it was read with, unless the known ones are its own. */
+    /**
+     * Draws the stored plan with the ships it was read with, unless the known ones are its own. The plan
+     * of a mission that is over shows no ratings (REQ-TRADE-197).
+     */
     renderPlan() {
-        const { plan, summary } = this.detail ?? {};
+        const { plan, summary, frozen } = this.detail ?? {};
         if (!plan) return;
-        this.ratings.follow(plan.stops ?? [], { asked: this.shownRead.number });
-        const route = this.ratings.complete(plan);
+        const ratings = frozen ? undefined : this.ratings;
+        this.ratings.follow(ratings ? (plan.stops ?? []) : [], { asked: this.shownRead.number });
+        const route = ratings?.complete(plan) ?? plan;
         const known = this.route();
         const isKnown = known.contentVersion === this.shownRead.version;
         const planned = isKnown ? known : (summary ?? known);
@@ -471,7 +475,7 @@ export class MissionRoutePanel {
                     route,
                     job: { ships: ships.map(plannedShip) },
                     choices: this.ports.choices,
-                    ratings: this.ratings,
+                    ratings,
                     fleet: plannedShips(planned),
                     mapped: true,
                 },

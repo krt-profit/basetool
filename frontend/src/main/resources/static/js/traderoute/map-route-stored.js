@@ -52,6 +52,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @typedef {object} StoredRoute
  * @property {RouteSummary} summary what its list says about it
  * @property {Route} plan the stored state
+ * @property {boolean} [frozen] whether it belongs to a mission that is over, whose routes show no ratings
  */
 
 /** @typedef {{ stored: StoredRoute, asked: number } | { lost: 'map.notFound' | 'map.off' }} RouteAnswer */
@@ -127,7 +128,7 @@ export class StoredOnMap {
         this.events = events;
         /** @type {StoredRoute | null} */
         this.stored = null;
-        this.rated = /** @type {RatingsAge} */ ({ asked: 0 });
+        this.rated = /** @type {RatingsAge | null} */ (null);
         /** @type {(() => void) | null} */
         this.leaveRoom = null;
         this.reading = this.readingOf(place);
@@ -329,7 +330,7 @@ export class StoredOnMap {
      */
     show({ stored, asked }) {
         this.stored = stored;
-        this.rated = { asked };
+        this.rated = stored.frozen ? null : { asked };
     }
 
     /** Stops following the route. */

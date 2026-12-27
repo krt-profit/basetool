@@ -129635,6 +129635,9 @@
       "MissionRouteDetail" : {
         "type" : "object",
         "properties" : {
+          "frozen" : {
+            "type" : "boolean"
+          },
           "maxStops" : {
             "type" : "integer",
             "format" : "int32"
