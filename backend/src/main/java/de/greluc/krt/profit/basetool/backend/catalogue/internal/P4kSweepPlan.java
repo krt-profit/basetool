@@ -27,23 +27,32 @@ import org.jetbrains.annotations.Unmodifiable;
  * What the orphan sweep does with one kind (REQ-P4K-011, REQ-P4K-012).
  *
  * @param outcome whether it marks the kind, or why it skips it
- * @param live how many P4K-known rows no sweep marked yet
- * @param vanished those of them a complete catalogue does not list; empty when the catalogue lets
- *     no comparison
+ * @param base the rows the mass guard measures the removal against
+ * @param unlisted the P4K-known rows no sweep marked yet that the catalogue does not list, whether
+ *     or not it allows the conclusion that they are gone
  * @param overridden whether it marks the kind only because of the admin's override
  */
 record P4kSweepPlan(
     @NotNull P4kSweepOutcome outcome,
-    int live,
-    @NotNull @Unmodifiable List<P4kKnownRow> vanished,
+    @NotNull P4kMassGuard.Base base,
+    @NotNull @Unmodifiable List<P4kKnownRow> unlisted,
     boolean overridden) {
 
   /**
-   * Whether the sweep marks the vanished rows.
+   * Whether the sweep marks the unlisted rows.
    *
    * @return {@code true} for a swept kind
    */
   boolean marks() {
     return outcome == P4kSweepOutcome.SWEPT;
+  }
+
+  /**
+   * Whether the run compared every row of the kind with the catalogue.
+   *
+   * @return {@code true} for a kind the sweep marks or only the mass guard holds back
+   */
+  boolean isJudged() {
+    return outcome.isJudged();
   }
 }

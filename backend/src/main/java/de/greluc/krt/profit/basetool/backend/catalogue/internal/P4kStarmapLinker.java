@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -71,6 +72,7 @@ public class P4kStarmapLinker {
   private final LocationRepository locationRepository;
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final P4kRunResolvedCases runResolvedCases;
+  private final StarmapRunHistory runHistory;
 
   /**
    * What the run's links mean for the storage places.
@@ -120,6 +122,7 @@ public class P4kStarmapLinker {
     StarmapLinkRun run =
         new StarmapLinkRun(
             new StarmapCandidates(tree, absence.unlinkable()),
+            new StarmapSoleMatch(tree, absence.unlinkable()),
             new StarmapCaseRules(
                 tree, rows.getOrDefault(StarmapPlaceKind.TERMINAL, List.of()), carriers),
             rows.getOrDefault(StarmapPlaceKind.PLANET, List.of()));
@@ -130,7 +133,9 @@ public class P4kStarmapLinker {
             tree,
             guidById,
             placeGuids(places, guidById),
+            absence,
             new EnumMap<>(StarmapPlaceKind.class),
+            new HashSet<>(),
             new HashSet<>(),
             context);
     StarmapGonePlaces gone = new StarmapGonePlaces(places, guidById, absence.gone());
@@ -142,16 +147,13 @@ public class P4kStarmapLinker {
         }
       }
       if (kind == StarmapPlaceKind.SPACE_STATION) {
-        outcome = settle(gone, absence.marked() ? gone.successors(carriers) : Map.of(), pass);
+        outcome = settle(gone, successors(gone, claimants(rows), pass), pass);
       }
     }
     if (context.isApply()) {
       pass.writes().forEach(placeRows::autoLink);
-      runResolvedCases.settle(KIND, REASONS, pass.found(), context.getNow());
-    }
-    for (P4kStoragePlaceFollower.Move move : outcome.moves()) {
-      placeByGuid.remove(move.object().getP4kUuid());
-      placeByGuid.put(move.successor().getP4kUuid(), move.placeId());
+      runResolvedCases.settleWithin(
+          KIND, REASONS, pass.found(), guid -> !pass.undecided().contains(guid), context.getNow());
     }
     return new StoragePlaces(
         outcome.moves(),
@@ -160,9 +162,51 @@ public class P4kStarmapLinker {
   }
 
   /**
+   * Finds the new object each place without its object follows its station to.
+   *
+   * @param gone the places and their rows
+   * @param claimants the outposts and points of interest an object may belong to as well
+   * @param pass the run's state, with every city and space station decided
+   * @return the object's GUID by place, none unless the run marks the vanished objects
+   */
+  @NotNull
+  private Map<UUID, UUID> successors(
+      @NotNull StarmapGonePlaces gone,
+      @NotNull List<StarmapPlaceRow> claimants,
+      @NotNull LinkPass pass) {
+    UUID preceding = runHistory.precedingComparison(pass.context().getRunId());
+    if (preceding == null || !pass.absence().marked()) {
+      return Map.of();
+    }
+    return gone.successors(
+        place -> pass.isLastListedBy(place, preceding),
+        pass.tree()::isAdded,
+        pass.run(),
+        claimants);
+  }
+
+  /**
+   * Lists the outposts and points of interest the import links, which it decides after the cities
+   * and space stations.
+   *
+   * @param rows the rows by table
+   * @return the rows without those an admin linked
+   */
+  @NotNull
+  @Unmodifiable
+  private static List<StarmapPlaceRow> claimants(
+      @NotNull Map<StarmapPlaceKind, List<StarmapPlaceRow>> rows) {
+    return Stream.of(StarmapPlaceKind.OUTPOST, StarmapPlaceKind.POI)
+        .flatMap(kind -> rows.getOrDefault(kind, List.of()).stream())
+        .filter(row -> !row.manual())
+        .toList();
+  }
+
+  /**
    * Links the rows of the places whose object left the game to the new object their place follows
    * them to. A place without one keeps its rows' links; when they match objects nonetheless, it
-   * raises one link case, else its storage case follows (REQ-P4K-088).
+   * raises one link case, else, and when an admin closed that case before, its storage case follows
+   * (REQ-P4K-088).
    *
    * @param gone the places and their rows
    * @param successors the GUID of the new object of each place that has one
@@ -184,8 +228,9 @@ public class P4kStarmapLinker {
       if (object == null || successor == null) {
         StarmapPlaceRow matched = held.reviewRow();
         if (matched != null) {
-          pass.review(new PlaceRecord(matched), P4kReviewReason.STARMAP_LINK_PROTECTED);
-          reviewed.add(place);
+          if (pass.review(new PlaceRecord(matched), P4kReviewReason.STARMAP_LINK_PROTECTED)) {
+            reviewed.add(place);
+          }
         }
         held.rows()
             .forEach(row -> pass.run().record(row, pass.guidById().get(row.starmapObjectId())));
@@ -216,7 +261,8 @@ public class P4kStarmapLinker {
 
   /**
    * Links one row the import owns, reporting a changed link, an unmatched row and its case; a row
-   * with a storage place links to no object but the place's.
+   * with a storage place links to no object but the place's. While the run cannot tell whether that
+   * object left the game, it neither opens nor closes a case of the row.
    *
    * @param row the row
    * @param pass the run's state
@@ -231,7 +277,11 @@ public class P4kStarmapLinker {
     if (!Objects.equals(current, target)) {
       if (pass.placeGuids().containsKey(row.id())
           && !Objects.equals(pass.placeGuids().get(row.id()), target)) {
-        pass.review(record, P4kReviewReason.STARMAP_LINK_PROTECTED);
+        if (pass.absence().isUndecided(pass.placeGuids().get(row.id()))) {
+          pass.undecided().add(record.caseGuid());
+        } else {
+          pass.review(record, P4kReviewReason.STARMAP_LINK_PROTECTED);
+        }
         return current;
       }
       pass.write(record, target);
@@ -287,8 +337,10 @@ public class P4kStarmapLinker {
    * @param guidById the GUIDs of the stored objects by id
    * @param placeGuids the starmap object of the storage place of each city and space station row
    *     that has one
+   * @param absence the objects that left the game
    * @param writes the links the APPLY writes by table and row, extended while it links
    * @param found the cases the run found, extended while it links
+   * @param undecided the GUIDs of the cases the run could not judge, extended while it links
    * @param context the import run
    */
   private record LinkPass(
@@ -296,9 +348,23 @@ public class P4kStarmapLinker {
       @NotNull P4kStarmapTree tree,
       @NotNull Map<UUID, UUID> guidById,
       @NotNull Map<UUID, UUID> placeGuids,
+      @NotNull P4kStarmapAbsence absence,
       @NotNull Map<StarmapPlaceKind, Map<UUID, UUID>> writes,
       @NotNull Set<P4kRunResolvedCases.Found> found,
+      @NotNull Set<UUID> undecided,
       @NotNull P4kImportContext context) {
+
+    /**
+     * Whether a run is the last one that listed the object of a storage place.
+     *
+     * @param place the place
+     * @param runId the run
+     * @return {@code true} when no later run listed it
+     */
+    boolean isLastListedBy(@NotNull UUID place, @NotNull UUID runId) {
+      StarmapObject object = tree.object(guidById.get(place));
+      return object != null && runId.equals(object.getP4kSeenRunId());
+    }
 
     /**
      * Returns the change report of the run.
@@ -337,10 +403,11 @@ public class P4kStarmapLinker {
      *
      * @param record the row
      * @param reason why it is up for review
+     * @return {@code false} when an admin closed the case, so it stays closed
      */
-    void review(@NotNull PlaceRecord record, @NotNull P4kReviewReason reason) {
+    boolean review(@NotNull PlaceRecord record, @NotNull P4kReviewReason reason) {
       found.add(new P4kRunResolvedCases.Found(record.caseGuid(), reason));
-      report().review(KIND, record, record.caseGuid(), reason, null);
+      return report().review(KIND, record, record.caseGuid(), reason, null);
     }
   }
 

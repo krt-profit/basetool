@@ -44,13 +44,9 @@ import de.greluc.krt.profit.basetool.backend.purchasing.api.TrancheKind;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.TrancheState;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,7 +69,6 @@ class PurchasingDealCurrencyWipeLockOrderIntegrationTest {
 
   private static final Instant LIVE_AT = Instant.parse("2000-01-01T00:00:00Z");
   private static final Instant BEFORE = Instant.parse("1999-06-01T00:00:00Z");
-  private static final Duration STEP_TIMEOUT = Duration.ofSeconds(30);
 
   @Autowired private PurchasingDealService dealService;
   @Autowired private PurchasingDealRepository dealRepository;
@@ -142,28 +137,16 @@ class PurchasingDealCurrencyWipeLockOrderIntegrationTest {
 
   @Test
   void aDealCancellationAndTheWipeOnTheSameDealBothFinish() throws Exception {
-    CountDownLatch dealLocked = new CountDownLatch(1);
-    CountDownLatch proceed = new CountDownLatch(1);
     try (LockRace race = new LockRace(transactions, jdbc)) {
-      Future<DealStatus> cancellation =
-          race.start(
-              null,
-              () ->
-                  transactions.execute(_ -> {
-                    PurchasingDeal locked = dealService.lock(deal);
-                    dealLocked.countDown();
-                    await(proceed);
-                    dealService.cancelWithinTransaction(locked, "MANUAL");
-                    return locked.getStatus();
-                  }));
-      await(dealLocked);
-      Future<BankCurrencyWipe.Effect> wipe =
-          race.startWaiting(
-              null, () -> transactions.execute(_ -> bankWipe.apply(LIVE_AT, patchChange)));
-      proceed.countDown();
-
-      assertThat(LockRace.finish(cancellation)).isEqualTo(DealStatus.CANCELLED);
-      LockRace.finish(wipe);
+      race.whileLockIsAwaited(
+          () -> dealService.lock(deal),
+          null,
+          () -> {
+            dealService.cancelWithinTransaction(dealService.lock(deal), "MANUAL");
+            return null;
+          },
+          null,
+          () -> transactions.execute(_ -> bankWipe.apply(LIVE_AT, patchChange)));
     }
 
     Map<String, Object> cancelled =
@@ -236,21 +219,5 @@ class PurchasingDealCurrencyWipeLockOrderIntegrationTest {
     created.setAreaName(name);
     created.setStatus(BankAccountStatus.ACTIVE);
     return accountRepository.save(created).getId();
-  }
-
-  /**
-   * Waits for a latch, failing the test when it is not counted down in time.
-   *
-   * @param latch the latch
-   */
-  private static void await(@NotNull CountDownLatch latch) {
-    try {
-      assertThat(latch.await(STEP_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
-          .as("step reached in time")
-          .isTrue();
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(interrupted);
-    }
   }
 }

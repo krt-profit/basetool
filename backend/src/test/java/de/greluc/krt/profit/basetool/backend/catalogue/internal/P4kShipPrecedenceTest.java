@@ -186,7 +186,7 @@ class P4kShipPrecedenceTest {
     UUID stale = UUID.randomUUID();
     variantRepository.save(new ShipTypeP4kVariant(stale, "TEST_Stale_Variant", HORNET_BASE, null));
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
     entityManager.flush();
     entityManager.clear();
 

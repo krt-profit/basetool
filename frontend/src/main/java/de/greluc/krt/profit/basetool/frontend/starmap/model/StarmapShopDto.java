@@ -25,13 +25,15 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Frontend mirror of the backend {@code StarmapShopDto}: a shop at a place (REQ-MAP-018).
+ * Frontend mirror of the backend {@code StarmapShopDto}: a row of the shops at a place
+ * (REQ-MAP-018).
  *
  * @param id the shop, with which its items are read
  * @param name its name
  * @param kind the kind of the game's shop, e.g. {@code WEAPON}, or {@code null}
  * @param terminalKind what its UEX terminal is for, or {@code null} for a shop without prices
  * @param itemCount how many items it lists, or {@code null} for one that shows by name only
+ * @param shopCount how many shops the row stands for
  */
 @DtoMirror
 public record StarmapShopDto(
@@ -39,4 +41,5 @@ public record StarmapShopDto(
     String name,
     @Nullable String kind,
     @Nullable @BackendEnumAsString String terminalKind,
-    @Nullable Integer itemCount) {}
+    @Nullable Integer itemCount,
+    int shopCount) {}

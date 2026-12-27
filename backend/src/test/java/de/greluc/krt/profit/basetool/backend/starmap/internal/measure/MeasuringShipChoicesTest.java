@@ -71,7 +71,7 @@ class MeasuringShipChoicesTest {
     ShipType cargo = type("avenger", false);
     ShipType withdrawn = type("Old", true);
     MemberShip unnamed = new MemberShip(UUID.randomUUID(), withdrawn.getId(), null);
-    MemberShip named = new MemberShip(UUID.randomUUID(), fighter.getId(), "Alpha");
+    MemberShip named = new MemberShip(UUID.randomUUID(), fighter.getId(), "Zulu");
     MemberShip groundVehicle = new MemberShip(UUID.randomUUID(), UUID.randomUUID(), "Rover");
     when(quantumDrives.capableShipTypes())
         .thenReturn(Set.of(fighter.getId(), cargo.getId(), withdrawn.getId()));
@@ -87,8 +87,8 @@ class MeasuringShipChoicesTest {
             new OfferedType(fighter.getId(), "Gladius", null));
     assertThat(ships.own())
         .containsExactly(
-            new OwnShip(named.id(), fighter.getId(), "Alpha", "Gladius", null),
-            new OwnShip(unnamed.id(), withdrawn.getId(), null, "Old", null));
+            new OwnShip(unnamed.id(), withdrawn.getId(), null, "Old", null),
+            new OwnShip(named.id(), fighter.getId(), "Zulu", "Gladius", null));
   }
 
   @Test

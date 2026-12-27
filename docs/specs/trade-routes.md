@@ -853,8 +853,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
   P4K import, the distance or jump-point job or an admin change to a place's link or visibility, on
   the replica that made the change at once and on every other one after `travel.geometry.max-age`
-  (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
-  every replica, and a rebuild that finds nothing new keeps the geometry.
+  (15 minutes) at the latest. The replica that made the change hands out no older geometry once it
+  announces the change to the open starmaps (REQ-DATA-011). Its version is a digest of the data, so
+  equal data has equal versions on every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
   commodity, terminal attributes, the ends of the legs taken from `travel`, and the rating
   aggregates. It is rebuilt after a price
@@ -1711,13 +1712,18 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 - [x] Codes are unique, ten characters long and from the Crockford alphabet.
 - [x] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
 - [ ] A signed-out visitor of a link reaches the route after sign-in.
-- [ ] A loadout's code entered on the planner opens the loadout, and a route's code in „Meine Schiffe"
-  the route.
+- [ ] A loadout's code entered on the planner opens the loadout.
+- [x] A route's code entered in „Meine Schiffe" or on the page of a lost loadout leads to the route's
+  link.
 
 `issued_share_code` keeps every code ever handed out, without a member or a target, so an ended code
 never comes back. The code is stored as it is, because its owner sees it again.
 
-**Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`
+**Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`,
+`ShareCodeProxyControllerTest`, `HangarLoadoutWaysMvcTest`, `open-code.test.mjs`
+
+> Built: "Code öffnen" in „Meine Schiffe" and on the page of a lost loadout. The form is the fragment
+> `sharing/open-code`, and `kernel/krt-share-code.js` alone turns a kind into its address.
 
 #### REQ-TRADE-089 — A share code reaches no log, trace or audit detail
 
@@ -1745,8 +1751,9 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
   call comes back exactly one period after it was made. Beyond the budget the answer is `429` with
   `Retry-After`; a refused lookup spends nothing.
 - An unknown and a revoked code answer alike: `404`, and the page "Signal verloren – Dieser Code
-  wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner". The page is titled
-  "Code öffnen", since an unknown code does not say what it was for.
+  wurde widerrufen oder ist unbekannt." with a code field and the way back to "Zum Routenplaner" or, on
+  a loadout's link, to the hangar. The page is titled "Code öffnen", since an unknown code does not say
+  what it was for.
 
 **Acceptance**
 
@@ -1757,7 +1764,8 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
 The budget holds for the web's lookup of both kinds; the exchange's lookup joins with its resource and
 calls the same `sharing.api.ShareLookup`. A malformed code spends a call and answers as an unknown one.
 
-**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`
+**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`,
+`ShareCodeProxyControllerTest`, `SharedLoadoutMvcTest`
 
 #### REQ-TRADE-091 — A recipient re-plans a shared route and writes nothing back
 

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.blueprint.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -50,7 +51,10 @@ import org.jetbrains.annotations.Nullable;
  * @param flightDistance the metres a projectile flies before it expires, or {@code null} when not
  *     stated
  * @param alpha the damage of one discharge, or {@code null} for a mode without one
- * @param nominalDps the theoretical damage per second, or {@code null} for a mode without one
+ * @param nominalDps the theoretical damage per second, that of all steps for a sequence, or {@code
+ *     null} for a mode without one
+ * @param nominalDpsAssumptions the assumptions it rests on, e.g. {@code "SEQUENCE_TIMING"}; empty
+ *     when it is evidenced
  */
 @DtoMirror
 public record BlueprintWeaponModeDto(
@@ -70,4 +74,5 @@ public record BlueprintWeaponModeDto(
     @Nullable Double collectionRate,
     @Nullable Double flightDistance,
     @Nullable Double alpha,
-    @Nullable Double nominalDps) {}
+    @Nullable Double nominalDps,
+    List<String> nominalDpsAssumptions) {}

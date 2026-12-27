@@ -221,14 +221,14 @@ export function renderMeasurement(view, { hint, body, flight }) {
             : ''
     }${flightFacts(view, flight).map(
         (fact) => krtHtml`<p class="measure__note">${fact}</p>`,
-    )}${notesMarkup(view, hint)}<div class="measure__actions">${
+    )}${notesMarkup(view, hint)}${
         body
-            ? krtHtml`<button type="button" class="btn btn-ghost" data-measure-do="body">${mapText(
+            ? krtHtml`<div class="measure__actions"><button type="button" class="btn btn-ghost" data-measure-do="body">${mapText(
                   'measure.body',
                   body.name,
-              )}</button>`
+              )}</button></div>`
             : ''
-    }${
+    }<div class="measure__actions measure__actions--chain">${
         points.length > 0
             ? krtHtml`<button type="button" class="btn btn-ghost" data-measure-do="back">${mapText(
                   'measure.back',

@@ -168,6 +168,12 @@ app:
       enabled: ${APP_PRIVACY_ERASURE_REGISTER_ENABLED:true}
       max-age: ${APP_PRIVACY_ERASURE_REGISTER_MAX_AGE:P365D}
       interval: ${APP_PRIVACY_ERASURE_REGISTER_INTERVAL:PT24H}
+  loadouts:
+    reports-per-hour: ${APP_LOADOUTS_REPORTS_PER_HOUR:10}
+    report-retention:
+      enabled: ${APP_LOADOUTS_REPORT_RETENTION_ENABLED:true}
+      max-age: ${APP_LOADOUTS_REPORT_RETENTION_MAX_AGE:P90D}
+      interval: ${APP_LOADOUTS_REPORT_RETENTION_INTERVAL:PT24H}
   notifications:
     retention:
       enabled: ${APP_NOTIFICATIONS_RETENTION_ENABLED:true}

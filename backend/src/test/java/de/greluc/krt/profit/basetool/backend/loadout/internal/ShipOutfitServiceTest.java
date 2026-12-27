@@ -26,7 +26,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
@@ -399,12 +398,7 @@ class ShipOutfitServiceTest {
 
   private @NotNull UUID drive(@NotNull String name, double speed) {
     UUID drive = parts.item(name, "QuantumDrive", 1);
-    values.stat(drive, BlueprintStatProperty.QUANTUM_SPEED, speed);
-    values.fact(drive, GameItemFact.QUANTUM_ENGAGE_SPEED, speed / 10);
-    values.fact(drive, GameItemFact.QUANTUM_STAGE_ONE_ACCEL_RATE, 1_000_000);
-    values.fact(drive, GameItemFact.QUANTUM_STAGE_TWO_ACCEL_RATE, 2_000_000);
-    values.fact(drive, GameItemFact.QUANTUM_SPOOL_UP_TIME, 5);
-    values.fact(drive, GameItemFact.QUANTUM_COOLDOWN_TIME, 10);
+    values.quantumDrive(drive, speed);
     return drive;
   }
 

@@ -22,14 +22,25 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveOutcome;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMoveRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueReportRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -55,6 +66,7 @@ public class ShipLoadoutRelayController {
   private static final String AJAX = "X-Requested-With=XMLHttpRequest";
 
   private final LoadoutBackendClient loadouts;
+  private final LoadoutShareBackendClient shares;
 
   /**
    * Creates a loadout that equals the default loadout.
@@ -103,6 +115,54 @@ public class ShipLoadoutRelayController {
   }
 
   /**
+   * Replaces everything a loadout sets.
+   *
+   * @param loadoutId the loadout
+   * @param request the slots, the paint, the weapon assignments and the counter last read
+   * @return what the loadout sets now, or the relayed refusal
+   */
+  @PutMapping(value = "/{loadoutId}/equipment", headers = AJAX)
+  public ResponseEntity<Object> saveLoadoutEquipment(
+      @PathVariable @NotNull UUID loadoutId,
+      @RequestBody @NotNull LoadoutEquipmentRequest request) {
+    return relay(
+        log,
+        "save loadout equipment (ajax)",
+        () -> ResponseEntity.ok(loadouts.saveEquipment(loadoutId, request)));
+  }
+
+  /**
+   * Moves an entry with everything below it to another slot.
+   *
+   * @param loadoutId the loadout
+   * @param request the two slots, the confirmation and the counter the page last read
+   * @param locale the page's language
+   * @return the names of what did not fit and stayed, or the relayed refusal
+   */
+  @PostMapping(value = "/{loadoutId}/moves", headers = AJAX)
+  public ResponseEntity<Object> moveLoadoutEntry(
+      @PathVariable @NotNull UUID loadoutId,
+      @RequestBody @NotNull LoadoutMoveRequest request,
+      @NotNull Locale locale) {
+    return relay(
+        log,
+        "move loadout entry (ajax)",
+        () -> ResponseEntity.ok(outcome(loadouts.move(loadoutId, request), locale)));
+  }
+
+  private static @NotNull LoadoutMoveOutcome outcome(
+      @Nullable LoadoutMoveDto moved, @NotNull Locale locale) {
+    return new LoadoutMoveOutcome(
+        moved == null
+            ? List.of()
+            : moved.stayed().stream()
+                .map(SlotPartDto::part)
+                .filter(Objects::nonNull)
+                .map(part -> part.displayName(locale))
+                .toList());
+  }
+
+  /**
    * Marks the ship's active loadout, or none.
    *
    * @param shipId the ship
@@ -131,6 +191,54 @@ public class ShipLoadoutRelayController {
         "delete loadout (ajax)",
         () -> {
           loadouts.delete(loadoutId);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Reports a wrong value of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @param request the value, the number the game showed and the slots on view
+   * @return {@code 204}, or the relayed refusal
+   */
+  @PostMapping(value = "/{loadoutId}/value-reports", headers = AJAX)
+  public ResponseEntity<Object> reportLoadoutValue(
+      @PathVariable @NotNull UUID loadoutId,
+      @RequestBody @NotNull LoadoutValueReportRequest request) {
+    return relay(
+        log,
+        "report loadout value (ajax)",
+        () -> {
+          loadouts.reportValue(loadoutId, request);
+          return ResponseEntity.noContent().build();
+        });
+  }
+
+  /**
+   * Shares a loadout by code, or answers with its running share.
+   *
+   * @param loadoutId the loadout
+   * @return the share, or the relayed refusal
+   */
+  @PutMapping(value = "/{loadoutId}/share", headers = AJAX)
+  public ResponseEntity<Object> shareLoadout(@PathVariable @NotNull UUID loadoutId) {
+    return relay(log, "share loadout (ajax)", () -> ResponseEntity.ok(shares.share(loadoutId)));
+  }
+
+  /**
+   * Ends the share of a loadout.
+   *
+   * @param loadoutId the loadout
+   * @return {@code 204}, or the relayed refusal
+   */
+  @DeleteMapping(value = "/{loadoutId}/share", headers = AJAX)
+  public ResponseEntity<Object> endLoadoutShare(@PathVariable @NotNull UUID loadoutId) {
+    return relay(
+        log,
+        "end loadout share (ajax)",
+        () -> {
+          shares.endShare(loadoutId);
           return ResponseEntity.noContent().build();
         });
   }

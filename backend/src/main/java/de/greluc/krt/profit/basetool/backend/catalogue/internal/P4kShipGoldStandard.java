@@ -103,8 +103,8 @@ final class P4kShipGoldStandard {
    * @return whether a player owns it and it is no variant
    */
   private static boolean isPlayerBase(@NotNull P4kShipDto record) {
-    return !StringUtils.hasText(record.variantOf().value())
-        && P4kClosedSet.parse(P4kShipPlayability.class, record.playability())
+    return record.headsGroup()
+        && P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value())
             == P4kShipPlayability.PLAYER;
   }
 }

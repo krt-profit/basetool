@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -59,6 +60,7 @@ class HangarShipOrgUnitServiceTest {
     service =
         new HangarShipOrgUnitService(
             shipRepository,
+            new GrantedShipLocks(),
             orgUnitStampingService,
             auditRecorder,
             unitLiveSync,

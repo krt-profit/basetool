@@ -51,6 +51,7 @@ class UserErasureOrderTest {
   /** The participants of today's modules, earliest first, as {@code Phase:Class}. */
   private static final List<String> EXPECTED_ORDER =
       List.of(
+          "DELETE:SharingAccountLocks",
           "DELETE:MaterialExchangeOfferErasure",
           "DELETE:InventoryUserErasure",
           "DELETE:LoadoutUserErasure",

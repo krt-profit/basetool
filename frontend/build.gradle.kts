@@ -983,7 +983,22 @@ val testMaintenanceJs =
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-maintenance.js"),
     )
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/focus-return.js"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/toast.js"))
+  }
+
+val testKrtMapSymbolsJs =
+  registerNodeScriptTest(
+    "testKrtMapSymbolsJs",
+    "Tests of the map symbols a script puts behind place names: redraws, long lists, failed and late answers.",
+    "scripts/krt-map-symbols.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-html.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
   }
 
 val testKrtFetchSwapPressJs =
@@ -1044,6 +1059,19 @@ val testSafeUrl =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/safe-url.js"))
+  }
+
+val testScrollCue =
+  registerNodeScriptTest(
+    "testScrollCue",
+    "Tests of the faded edges of tab strips and filter chips that scroll sideways, also after a swap.",
+    "scripts/krt-scroll-cue.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-scroll-cue.js"),
+    )
   }
 
 val testTableSort =
@@ -1253,12 +1281,28 @@ val testShortcutsJs =
 val testNavRailJs =
   registerNodeScriptTest(
     "testNavRailJs",
-    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once.",
+    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once, the shield keeps its name.",
     "scripts/nav-rail.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-rail.js"))
+  }
+
+val testNavToggleNamesJs =
+  registerNodeScriptTest(
+    "testNavToggleNamesJs",
+    "Tests for the star and the start-page button: a press changes the state, never the name.",
+    "scripts/nav-toggle-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-favourites.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-start-page.js"),
+    )
   }
 
 val testSearchJs =
@@ -1271,6 +1315,17 @@ val testSearchJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-search.js"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-frequent.js"))
+  }
+
+val testPaletteEntitySearchJs =
+  registerNodeScriptTest(
+    "testPaletteEntitySearchJs",
+    "Tests of the quick access's entity search: the kinds it asks for and what a hit says.",
+    "scripts/krt-palette-entity-search.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testNumberFormatJs =
@@ -1334,7 +1389,7 @@ val testRowFocusJs =
 val testTabStripsJs =
   registerNodeScriptTest(
     "testTabStripsJs",
-    "Regression tests for the tab strips: the current tab in view, wide tabs and scroll cues, also after a swap.",
+    "Regression tests for the tab strips: the current tab in view and wide tabs, also after a swap.",
     "scripts/krt-tab-strips.test.mjs",
     "npmSetup",
   ) {
@@ -1344,6 +1399,37 @@ val testTabStripsJs =
     )
   }
 
+val testInventoryNoteModalJs =
+  registerNodeScriptTest(
+    "testInventoryNoteModalJs",
+    "Regression tests for the message after a refused note of an inventory entry.",
+    "scripts/inventory-note-modal.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/inventory/inventory-note-modal.js",
+      ),
+    )
+  }
+
+val dialogPressSources =
+  files(
+    "src/main/resources/static/js/kernel/last-wish.js",
+    "src/main/resources/static/js/kernel/own-dialog.js",
+    "src/main/resources/static/js/kernel/run-once.js",
+  )
+
+val loadoutPageSources =
+  files(
+    "scripts/browser-page.mjs",
+    "scripts/flatten-module.mjs",
+    "scripts/loadout-page.mjs",
+    fileTree("src/main/resources/static/js/kernel"),
+    fileTree("src/main/resources/static/js/loadout"),
+  )
+
 val testShipLoadoutsJs =
   registerNodeScriptTest(
     "testShipLoadoutsJs",
@@ -1351,9 +1437,166 @@ val testShipLoadoutsJs =
     "scripts/ship-loadouts.test.mjs",
     "npmSetup",
   ) {
+    inputs.files(loadoutPageSources)
+  }
+
+val testShipLoadoutDraftJs =
+  registerNodeScriptTest(
+    "testShipLoadoutDraftJs",
+    "Regression tests for the unsaved state of the loadout page: edits, a refused save, refreshes and discarding.",
+    "scripts/ship-loadout-draft.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(loadoutPageSources)
+  }
+
+val testShipLoadoutHandsJs =
+  registerNodeScriptTest(
+    "testShipLoadoutHandsJs",
+    "Regression tests for typing, pressing and dialogs on the loadout page while answers are under way, late or lost.",
+    "scripts/ship-loadout-hands.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(loadoutPageSources)
+  }
+
+val testDialogPressesJs =
+  registerNodeScriptTest(
+    "testDialogPressesJs",
+    "Regression tests for the openings of a dialog, the last press that waits, the run that happens once and the focus after a dialog or a question.",
+    "scripts/dialog-presses.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testShipLoadoutNotesJs =
+  registerNodeScriptTest(
+    "testShipLoadoutNotesJs",
+    "Regression tests for the notes and the move dialog of the loadout page.",
+    "scripts/ship-loadout-notes.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(loadoutPageSources)
+  }
+
+val testShipLoadoutValuesJs =
+  registerNodeScriptTest(
+    "testShipLoadoutValuesJs",
+    "Regression tests for the values bar and the report of a wrong value of the loadout page.",
+    "scripts/ship-loadout-values.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
+  }
+
+val testLoadoutLinesJs =
+  registerNodeScriptTest(
+    "testLoadoutLinesJs",
+    "Regression tests for the lines that lead to other members' loadouts.",
+    "scripts/loadout-lines.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-lines.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-places.js"),
+    )
+  }
+
+val testHangarSquadronJs =
+  registerNodeScriptTest(
+    "testHangarSquadronJs",
+    "Regression tests for the owner rows of the unit overview.",
+    "scripts/hangar-squadron.test.mjs",
+    "npmSetup",
+  ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/loadout/ship-loadouts.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-squadron.js"),
+    )
+  }
+
+val testMissionDetailTabsJs =
+  registerNodeScriptTest(
+    "testMissionDetailTabsJs",
+    "Regression tests for the tab of the loadouts on the mission page.",
+    "scripts/mission-detail-tabs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-detail-tabs.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-hooks.js"),
+    )
+  }
+
+val testMissionLoadoutsJs =
+  registerNodeScriptTest(
+    "testMissionLoadoutsJs",
+    "Regression tests for the loadouts of a mission's ships.",
+    "scripts/mission-loadouts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/mission-loadouts.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-places.js"),
+    )
+  }
+
+val testLoadoutWindowJs =
+  registerNodeScriptTest(
+    "testLoadoutWindowJs",
+    "Regression tests for the window that shows a loadout to someone who cannot edit it.",
+    "scripts/loadout-window.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
+  }
+
+val testLoadoutSharingJs =
+  registerNodeScriptTest(
+    "testLoadoutSharingJs",
+    "Regression tests for sharing a loadout and for what administrators do about reports and bans.",
+    "scripts/loadout-sharing.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
+  }
+
+val testSharedLoadoutJs =
+  registerNodeScriptTest(
+    "testSharedLoadoutJs",
+    "Regression tests for the page of a shared loadout: the comparison, taking over and reporting.",
+    "scripts/shared-loadout.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(dialogPressSources)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/loadout"))
+  }
+
+val testOpenCodeJs =
+  registerNodeScriptTest(
+    "testOpenCodeJs",
+    "Regression tests for the form that opens a share code.",
+    "scripts/open-code.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-share-code.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/sharing/open-code.js"),
     )
   }
 
@@ -1492,6 +1735,33 @@ val testCatalogueAdminJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
+  }
+
+val testP4kJobPollJs =
+  registerNodeScriptTest(
+    "testP4kJobPollJs",
+    "Tests of the P4K import's job poll: when it reads the list, what ends it and which answer counts.",
+    "scripts/p4k-job-poll.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/p4k-job-poll.js"),
+    )
+  }
+
+val testP4kLostAnswerJs =
+  registerNodeScriptTest(
+    "testP4kLostAnswerJs",
+    "Tests of what the P4K import page shows after an upload or an APPLY without an answer, with the real transport, maintenance mode and toasts.",
+    "scripts/p4k-lost-answer.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testShipTypePickerJs =
@@ -1546,6 +1816,9 @@ val testHangarPageJs =
       layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar.js"),
     )
     inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-loadout-loss.js"),
+    )
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
     )
   }
@@ -1597,6 +1870,10 @@ val testReputationUnitJs =
     )
   }
 
+/** The texts of the starmap page as its node tests read them. */
+val starmapTexts =
+  files("scripts/starmap-dictionary.mjs", "src/main/resources/templates/starmap/starmap.html")
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -1630,6 +1907,19 @@ val testStarmapSceneJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/css/kernel/starmap.css"),
     )
+  }
+
+val testStarmapNamesJs =
+  registerNodeScriptTest(
+    "testStarmapNamesJs",
+    "Tests of the names on the crowded levels of an export: clear of names, markers, buttons and rings.",
+    "scripts/starmap-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-figures.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testStarmapGlobeJs =
@@ -1674,6 +1964,7 @@ val testStarmapSearchJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1686,6 +1977,7 @@ val testStarmapShopsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1698,6 +1990,7 @@ val testStarmapStockJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1715,6 +2008,30 @@ val testStarmapSurfaceJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/css/kernel/styles.css"))
   }
 
+val testStarmapFilterJs =
+  registerNodeScriptTest(
+    "testStarmapFilterJs",
+    "Tests of the starmap's filters: which places a kind or a piece of equipment leaves, and what stays.",
+    "scripts/starmap-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapLiveJs =
+  registerNodeScriptTest(
+    "testStarmapLiveJs",
+    "Tests of what keeps an open starmap current: reads, rooms, changed systems and rows.",
+    "scripts/starmap-live.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapMenuJs =
   registerNodeScriptTest(
     "testStarmapMenuJs",
@@ -1723,6 +2040,7 @@ val testStarmapMenuJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1735,6 +2053,7 @@ val testStarmapMovesJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -1763,8 +2082,55 @@ val testStarmapMeasureJs =
     inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapTextsJs =
+  registerNodeScriptTest(
+    "testStarmapTextsJs",
+    "Tests that the starmap page hands its scripts every text they ask for.",
+    "scripts/starmap-texts.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+  }
+
+val testSearchableSelectJs =
+  registerNodeScriptTest(
+    "testSearchableSelectJs",
+    "Tests of the combobox: what a listener of its change event finds chosen, and a failed search.",
+    "scripts/krt-searchable-select.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files("scripts/flatten-module.mjs", "scripts/fake-form.mjs")
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapGoodFieldJs =
+  registerNodeScriptTest(
+    "testStarmapGoodFieldJs",
+    "Tests of the starmap's field for a commodity or item with the shipped combobox and search.",
+    "scripts/starmap-good-field.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files("scripts/flatten-module.mjs", "scripts/fake-form.mjs")
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testOrderCollectionLiveJs =
+  registerNodeScriptTest(
+    "testOrderCollectionLiveJs",
+    "Tests that a transfer on an order's collection pages tells the open Lager pages and maps.",
+    "scripts/order-collection-live.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.files("scripts/flatten-module.mjs", "scripts/fake-page.mjs")
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/joborder"))
   }
 
 val testStarmapPageJs =
@@ -1932,6 +2298,25 @@ val testOrdersDetailProductionJs =
     )
   }
 
+val testOrdersDetailInventoryJs =
+  registerNodeScriptTest(
+    "testOrdersDetailInventoryJs",
+    "Tests of the stock a job order unfolds below a material: the symbol that opens a place's stock on the starmap.",
+    "scripts/orders-detail-inventory.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-detail-reports.js",
+      ),
+    )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-html.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
+  }
+
 val testOrgUnitContextSyncJs =
   registerNodeScriptTest(
     "testOrgUnitContextSyncJs",
@@ -1940,9 +2325,8 @@ val testOrgUnitContextSyncJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/org-unit-context-sync.js"),
-    )
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val vendorThreeScript = layout.projectDirectory.file("scripts/vendor-three.mjs")
@@ -2085,6 +2469,11 @@ val exchangeDocsChecks =
       listOf(".github/scripts/prepare_exchange_reference.py", "--selftest"),
     ),
     exchangeDocsPython(
+      "selftestExchangeReferenceRender",
+      "Self-tests the browser check of the exchange OpenAPI reference page.",
+      listOf(".github/scripts/check_exchange_reference_render.py", "--selftest"),
+    ),
+    exchangeDocsPython(
       "prepareExchangeReference",
       "Prepares the exchange OpenAPI reference page into the build directory.",
       listOf(
@@ -2108,14 +2497,17 @@ tasks.named("check").configure {
     testKrtFetchReadJs,
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
+    testKrtMapSymbolsJs,
     testPageSectionsJs,
     testTrustedTypesJs,
     testClientErrorCspJs,
     testSafeUrl,
+    testScrollCue,
     testTableSort,
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,
+    testNavToggleNamesJs,
     testFavouriteOrderJs,
     testBoardSyncJs,
     testBankLiveSyncJs,
@@ -2128,12 +2520,27 @@ tasks.named("check").configure {
     testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
+    testPaletteEntitySearchJs,
     testNumberFormatJs,
     testNumberInputSwapJs,
     testLocalisedNameJs,
     testRowFocusJs,
     testTabStripsJs,
     testShipLoadoutsJs,
+    testShipLoadoutDraftJs,
+    testShipLoadoutHandsJs,
+    testDialogPressesJs,
+    testInventoryNoteModalJs,
+    testShipLoadoutNotesJs,
+    testShipLoadoutValuesJs,
+    testLoadoutSharingJs,
+    testSharedLoadoutJs,
+    testOpenCodeJs,
+    testLoadoutLinesJs,
+    testHangarSquadronJs,
+    testMissionDetailTabsJs,
+    testMissionLoadoutsJs,
+    testLoadoutWindowJs,
     testRefusedShipTypesJs,
     testMissionTemplateSourceJs,
     testNotificationBellLabelJs,
@@ -2142,6 +2549,8 @@ tasks.named("check").configure {
     testBlueprintQualityRequestJs,
     testBlueprintEvidenceJs,
     testCatalogueAdminJs,
+    testP4kJobPollJs,
+    testP4kLostAnswerJs,
     testShipTypePickerJs,
     testListFilterJs,
     testLocationFilterJs,
@@ -2150,9 +2559,12 @@ tasks.named("check").configure {
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testStarmapDataJs,
+    testStarmapFilterJs,
     testStarmapGlobeJs,
+    testStarmapLiveJs,
     testStarmapMenuJs,
     testStarmapMovesJs,
+    testStarmapNamesJs,
     testStarmapPageJs,
     testStarmapSceneJs,
     testStarmapSearchJs,
@@ -2163,6 +2575,10 @@ tasks.named("check").configure {
     testStarmapMeasureJs,
     testStarmapRegionJs,
     testStarmapWaysJs,
+    testStarmapTextsJs,
+    testStarmapGoodFieldJs,
+    testSearchableSelectJs,
+    testOrderCollectionLiveJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,
@@ -2172,6 +2588,7 @@ tasks.named("check").configure {
     testUndoLeftOutJs,
     testUndoOutcomeJs,
     testOwnerPickerJs,
+    testOrdersDetailInventoryJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,
     testEslintBans,

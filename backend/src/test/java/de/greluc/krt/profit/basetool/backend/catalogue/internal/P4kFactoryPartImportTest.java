@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValuesReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
@@ -37,9 +38,13 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +78,7 @@ class P4kFactoryPartImportTest {
   private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
 
   private static final String RESOURCES = "configurations.resourceComponents";
+  private static final String TURRETS = "configurations.turretHealth";
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -163,6 +169,7 @@ class P4kFactoryPartImportTest {
     P4kReducedRecords.rows(root, "configurations.explosives").add(P4kValueRows.missile(CANNON));
     P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.generator(CANNON));
     P4kReducedRecords.rows(root, RESOURCES).add(P4kValueRows.idleConsumer(SALVAGE_HEAD));
+    P4kReducedRecords.rows(root, TURRETS).add(P4kValueRows.turret(CANNON, P4kCells.cell("false")));
     P4kReducedRecords.rows(root, "configurations.ifcs").add(P4kValueRows.controller(SALVAGE_HEAD));
     P4kValueRows.grid(root, SALVAGE_HEAD, P4kCells.number(46), P4kCells.cell("false"));
 
@@ -174,6 +181,7 @@ class P4kFactoryPartImportTest {
     assertThat(cannon.missile()).isNotNull();
     assertThat(cannon.output()).isNotNull();
     assertThat(cannon.signature()).isNotNull();
+    assertThat(cannon.pilotControl()).isEqualTo(new PilotControlValues(false));
     LoadoutItemValues head = values.readFactoryParts(Set.of(SALVAGE_HEAD)).get(SALVAGE_HEAD);
     assertThat(head.flight()).isNotNull();
     assertThat(head.cargoGrid()).isNotNull();
@@ -205,9 +213,10 @@ class P4kFactoryPartImportTest {
     item(BRACER);
     entityManager.flush();
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     entityManager.clear();
 
+    assertThat(skipped(result)).isEmpty();
     assertThat(parts.findAll())
         .extracting(LoadoutFactoryPartRow::getItemGuid)
         .containsExactlyInAnyOrder(GIMBAL, GATLING);
@@ -273,6 +282,58 @@ class P4kFactoryPartImportTest {
     assertThat(parts.count()).isEqualTo(3);
   }
 
+  @ParameterizedTest
+  @MethodSource("catalogueThatDoesNotTellEveryPart")
+  void aCatalogueThatDoesNotTellEveryPart_keepsTheRows_andTheReportSaysSo(
+      @NotNull Consumer<ObjectNode> change) {
+    apply(P4kTestCatalogues.tree());
+    ObjectNode untold = P4kTestCatalogues.tree();
+    change.accept(untold);
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(untold), false, true);
+
+    assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL.name());
+    assertThat(parts.count()).isEqualTo(3);
+  }
+
+  private static @NotNull Stream<Consumer<ObjectNode>> catalogueThatDoesNotTellEveryPart() {
+    return Stream.of(
+        root -> weaponSlot(root).put("itemGuid", "no guid"),
+        root -> weaponSlot(root).put("types", 5),
+        root ->
+            P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP)
+                .put("playability", "somewhere"));
+  }
+
+  private static @NotNull ObjectNode weaponSlot(@NotNull ObjectNode root) {
+    return P4kReducedRecords.port(
+        P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP),
+        "hardpoint_weapon_class2_nose");
+  }
+
+  @Test
+  void unreadableValuesOfAPart_keepTheStoredOnes_unattested() {
+    apply(P4kTestCatalogues.tree());
+    LoadoutFactoryPartRow before = row(BRACER);
+    entityManager.clear();
+    ObjectNode unreadable = P4kTestCatalogues.tree();
+    P4kReducedRecords.attachment(unreadable, BRACER).put("size", "wide").put("itemType", 5);
+    P4kReducedRecords.row(unreadable, RESOURCES, "ownerGuid", BRACER.toString()).put("states", 5);
+
+    apply(unreadable);
+
+    LoadoutFactoryPartRow kept = row(BRACER);
+    assertThat(kept.getType()).isEqualTo("Cooler").isEqualTo(before.getType());
+    assertThat(kept.getSize()).isEqualTo(1);
+    assertThat(kept.getPartValues()).isEqualTo(before.getPartValues());
+    assertThat(kept.getPartValues().output()).isNotNull();
+    assertThat(kept.getP4kValueOrigin()).isNull();
+
+    apply(P4kTestCatalogues.tree());
+
+    assertThat(row(BRACER).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
   @Test
   void aChangedPart_isRewritten_andAnUnchangedOneStaysAsItIs() {
     apply(P4kTestCatalogues.tree());
@@ -289,6 +350,81 @@ class P4kFactoryPartImportTest {
   }
 
   @Test
+  void whoFiresAPart_isAllowed_notAllowed_orNotStated() {
+    apply(piloted(P4kCells.cell("true")));
+    assertThat(row(BRACER).getPartValues().pilotControl()).isEqualTo(new PilotControlValues(true));
+
+    apply(piloted(P4kCells.cell("false")));
+    assertThat(row(BRACER).getPartValues().pilotControl()).isEqualTo(new PilotControlValues(false));
+
+    apply(piloted(P4kCells.ABSENT));
+    assertThat(row(BRACER).getPartValues().pilotControl()).isNull();
+  }
+
+  @Test
+  void anUnreadableStatementOnWhoFires_keepsTheStoredOne_unattested_andIsReported() {
+    apply(piloted(P4kCells.cell("false")));
+    ObjectNode unreadable = piloted(P4kCells.UNREADABLE);
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(unreadable), false);
+    entityManager.clear();
+
+    assertThat(row(BRACER).getPartValues().pilotControl()).isEqualTo(new PilotControlValues(false));
+    assertThat(row(BRACER).getP4kValueOrigin()).isNull();
+    assertThat(unreadPilotStatements(result)).containsExactly("pilotControl.allowVehiclePilot");
+    List<?> before = places();
+    apply(unreadable);
+    assertThat(places()).isEqualTo(before);
+
+    apply(piloted(P4kCells.cell("false")));
+
+    assertThat(row(BRACER).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void anUnreadableStatementNothingWasStoredFor_isNotStated_andIsReported() {
+    P4kImportResultDto result =
+        runs.apply(P4kTestCatalogues.bytes(piloted(P4kCells.UNREADABLE)), false);
+    entityManager.clear();
+
+    assertThat(row(BRACER).getPartValues().pilotControl()).isNull();
+    assertThat(row(BRACER).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(unreadPilotStatements(result)).containsExactly("pilotControl.allowVehiclePilot");
+  }
+
+  @Test
+  void aRowStoredWithoutTheStatement_getsIt_thoughNothingElseChanged() {
+    ObjectNode root = piloted(P4kCells.cell("false"));
+    apply(root);
+    LoadoutItemValues complete = row(BRACER).getPartValues();
+    entityManager
+        .createNativeQuery(
+            "UPDATE loadout_factory_part SET part_values = part_values - 'pilotControl'")
+        .executeUpdate();
+    entityManager.clear();
+    assertThat(row(BRACER).getPartValues().pilotControl()).isNull();
+    entityManager.clear();
+
+    apply(root);
+
+    assertThat(row(BRACER).getPartValues()).isEqualTo(complete);
+    assertThat(complete.pilotControl()).isEqualTo(new PilotControlValues(false));
+  }
+
+  @Test
+  void anIncompleteTurretDataset_keepsTheStatement() {
+    apply(piloted(P4kCells.cell("false")));
+    ObjectNode partial = P4kTestCatalogues.tree();
+    P4kReducedRecords.partial(partial, TURRETS);
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(partial), false);
+    entityManager.clear();
+
+    assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL.name());
+    assertThat(row(BRACER).getPartValues().pilotControl()).isEqualTo(new PilotControlValues(false));
+  }
+
+  @Test
   void aPreview_storesNothing() {
     runs.preview(P4kTestCatalogues.fixtureBytes());
 
@@ -298,15 +434,15 @@ class P4kFactoryPartImportTest {
   @Test
   void moreRemovedPartsThanTheMassGuardAllows_stay_withoutTheOverride() {
     apply(P4kTestCatalogues.tree());
-    item(BRACER);
-    entityManager.flush();
+    ObjectNode unmounted = P4kTestCatalogues.tree();
+    weaponSlot(unmounted).putNull("itemGuid");
 
-    P4kImportResultDto result = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(unmounted), false);
     entityManager.clear();
 
     assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD.name());
     assertThat(parts.count()).isEqualTo(3);
-    assertThat(row(BRACER).getP4kValueOrigin()).isNull();
+    assertThat(row(GIMBAL).getP4kValueOrigin()).isNull();
   }
 
   /**
@@ -336,6 +472,32 @@ class P4kFactoryPartImportTest {
             change.getChangeType() == P4kChangeType.SWEEP_SKIPPED
                 && P4kCatalogue.FACTORY_PARTS.equals(change.getClassName()))
         .map(P4kImportChange::getFieldName)
+        .toList();
+  }
+
+  /**
+   * Builds the catalogue with a turret component on a factory part.
+   *
+   * @param vehiclePilot the cell that says whether the pilot can fire it
+   * @return the catalogue
+   */
+  private static @NotNull ObjectNode piloted(@NotNull String vehiclePilot) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.rows(root, TURRETS).add(P4kValueRows.turret(BRACER, vehiclePilot));
+    return root;
+  }
+
+  /**
+   * Reads the unread pilot statements a run reports.
+   *
+   * @param result the run
+   * @return the fields its report names
+   */
+  private @NotNull List<String> unreadPilotStatements(@NotNull P4kImportResultDto result) {
+    return P4kImportRuns.report(changeRepository, result.runId()).stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .map(P4kImportChange::getFieldName)
+        .filter(field -> field != null && field.startsWith(P4kCatalogue.PILOT_CONTROL))
         .toList();
   }
 

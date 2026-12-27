@@ -27,7 +27,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompressi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.api.Assertions;
+import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -61,7 +64,7 @@ record P4kImportRuns(
 
   /**
    * Applies a catalogue with the mass-guard choice, also when the newest applied run carries its
-   * Build.
+   * Build; with the box it applies a preview of right before.
    *
    * @param plain the plain catalogue JSON
    * @param createItemsAndShips the run's checkbox
@@ -75,7 +78,8 @@ record P4kImportRuns(
   }
 
   /**
-   * Applies a catalogue with the admin's choices.
+   * Applies a catalogue with the admin's choices; with the mass-guard box it applies a preview of
+   * right before.
    *
    * @param plain the plain catalogue JSON
    * @param choices the boxes the admin ticked
@@ -83,6 +87,27 @@ record P4kImportRuns(
    */
   @NotNull
   P4kImportResultDto apply(byte @NotNull [] plain, @NotNull P4kApplyChoices choices) {
+    return apply(plain, choices, choices.overrideMassGuard() ? preview(plain) : null);
+  }
+
+  /**
+   * Applies an earlier preview with the mass-guard box, also when the newest applied run carries
+   * its Build.
+   *
+   * @param plain the plain catalogue JSON
+   * @param preview the result the admin saw, or {@code null} when it cannot be read any more
+   * @return the result
+   */
+  @NotNull
+  P4kImportResultDto applyShown(byte @NotNull [] plain, @Nullable P4kImportResultDto preview) {
+    return apply(plain, new P4kApplyChoices(true, true, true), preview);
+  }
+
+  @NotNull
+  private P4kImportResultDto apply(
+      byte @NotNull [] plain,
+      @NotNull P4kApplyChoices choices,
+      @Nullable P4kImportResultDto preview) {
     P4kImportJob job = new P4kImportJob();
     job.setKind(P4kImportJobKind.APPLY);
     job.setStatus(P4kImportJobStatus.RUNNING);
@@ -90,7 +115,7 @@ record P4kImportRuns(
     jobRepository.save(job);
     return service.applyImport(
         P4kCompression.toStoredPayload(plain),
-        new P4kImportService.P4kApplyRequest(job.getId(), ADMIN, choices));
+        new P4kImportService.P4kApplyRequest(job.getId(), ADMIN, choices, preview));
   }
 
   /**
@@ -126,6 +151,24 @@ record P4kImportRuns(
   static List<P4kImportChange> report(
       @NotNull P4kImportChangeRepository changeRepository, @NotNull UUID runId) {
     return changeRepository.findPage(runId, null, null, Pageable.unpaged()).getContent();
+  }
+
+  /**
+   * Reads the report rows of the skipped sweeps of one table.
+   *
+   * @param changes report rows of a preview or an APPLY
+   * @param kind the kind the table belongs to
+   * @param table the table's name in the report
+   * @return the outcome and the rows it would have removed, one tuple per row
+   */
+  @NotNull
+  static List<Tuple> skippedSweeps(
+      @NotNull List<P4kImportChange> changes, @NotNull P4kKind kind, @NotNull String table) {
+    return changes.stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
+        .filter(change -> change.getKind() == kind && table.equals(change.getClassName()))
+        .map(change -> Assertions.tuple(change.getFieldName(), change.getNewValue()))
+        .toList();
   }
 
   /**

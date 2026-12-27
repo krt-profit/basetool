@@ -36,8 +36,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class StarmapObjectMoverColumnsTest {
 
   /** The columns that belong to the row itself. */
-  private static final List<String> ROW_COLUMNS =
-      List.of("id", "version", "created_at", "updated_at");
+  private static final List<String> ROW_COLUMNS = List.of("id", "version", "updated_at");
 
   @Autowired private JdbcTemplate jdbc;
 
@@ -52,7 +51,10 @@ class StarmapObjectMoverColumnsTest {
     assertThat(columns)
         .containsExactlyInAnyOrderElementsOf(
             Stream.of(
-                    StarmapObjectMover.GAME_COLUMNS, StarmapObjectMover.ADMIN_COLUMNS, ROW_COLUMNS)
+                    StarmapObjectMover.GAME_COLUMNS,
+                    StarmapObjectMover.ADMIN_COLUMNS,
+                    List.of(StarmapObjectMover.FIRST_LISTED_COLUMN),
+                    ROW_COLUMNS)
                 .flatMap(List::stream)
                 .toList());
   }

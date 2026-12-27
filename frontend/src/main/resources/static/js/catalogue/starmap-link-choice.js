@@ -26,7 +26,7 @@
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { byId as $ } from '/js/catalogue/catalogue-link-admin.js';
-import { objectName, t } from '/js/catalogue/starmap-common.js';
+import { questionLabel, t } from '/js/catalogue/starmap-common.js';
 
 /** @typedef {ApiDto<'StarmapObjectAdminDto'>} LinkTarget */
 /** @typedef {ApiDto<'StarmapPlaceLinkDto'>} LinkedRow */
@@ -62,18 +62,6 @@ let pressed = null;
  * @type {((change: StoragePlaceChange | null) => void) | null}
  */
 let answer = null;
-
-/**
- * Names an object for a question: its name and, where it differs, its class name, which tells two
- * objects of one name apart.
- *
- * @param {LinkTarget | ApiDto<'StarmapObjectRefDto'>} o the object
- * @returns {string} the label
- */
-function questionLabel(o) {
-    const name = objectName(o);
-    return o.className && o.className !== name ? `${name} (${o.className})` : name;
-}
 
 /**
  * Fills the numbered placeholders of a dictionary text.

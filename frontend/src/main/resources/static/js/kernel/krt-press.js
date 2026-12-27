@@ -33,27 +33,41 @@ const PRESS_CLICK_GRACE_MS = 100;
 let pointerPress = null;
 /** @type {number | null} */
 let settleTimer = null;
+/**
+ * The text an input method composes, from its `compositionstart` until it settles.
+ *
+ * @type {{ target: Node } | null}
+ */
+let composition = null;
 /** @type {Set<{ element: Element, release: () => void }>} */
 const waiters = new Set();
 
 /**
- * Tells whether a press that began inside the element has not settled yet.
+ * Tells whether a press or a composition that began inside the element has not settled yet. One whose
+ * target left the document holds nothing.
  *
  * @param {Element} element the element
- * @returns {boolean} true while such a press holds the element
+ * @returns {boolean} true while one of them holds the element
  */
-function pressHolds(element) {
-    return pointerPress !== null && element.contains(pointerPress.target);
+function isHeld(element) {
+    return [pointerPress, composition].some(
+        (held) => held?.target.isConnected && element.contains(held.target),
+    );
 }
 
-/** Forgets an ended press and releases every waiter no press holds any longer. */
+/** Forgets an ended press and releases every waiter nothing holds any longer. */
 function settlePress() {
     settleTimer = null;
     if (pointerPress && pointerPress.ended) {
         pointerPress = null;
     }
+    releaseWaiters();
+}
+
+/** Releases every waiter nothing holds any longer. */
+function releaseWaiters() {
     for (const waiter of waiters) {
-        if (!pressHolds(waiter.element)) {
+        if (!isHeld(waiter.element)) {
             waiters.delete(waiter);
             waiter.release();
         }
@@ -122,18 +136,43 @@ window.addEventListener(
     },
     true,
 );
+/** Forgets the present composition once the handlers of its last event ran, unless a next one began. */
+function endComposition() {
+    const ended = composition;
+    window.setTimeout(() => {
+        if (composition === ended) composition = null;
+        releaseWaiters();
+    }, 0);
+}
+
 window.addEventListener('blur', () => endPress(0));
+window.addEventListener(
+    'compositionstart',
+    ({ target }) => {
+        composition = target instanceof Node ? { target } : null;
+    },
+    true,
+);
+window.addEventListener('compositionend', endComposition, true);
+// A field that loses the focus composes nothing, also when no compositionend tells so.
+window.addEventListener(
+    'focusout',
+    ({ target }) => {
+        if (composition && composition.target === target) endComposition();
+    },
+    true,
+);
 
 /**
- * Resolves once no press of the primary pointer's main button that began inside the element is in
- * progress; an ended press settles in the macrotask after its `click`, so the pressed control's
- * click handlers run first (REQ-FE-038).
+ * Resolves once neither a press of the primary pointer's main button nor the text an input method
+ * composes, begun inside the element, is in progress; both settle in the macrotask after their last
+ * event, so the handlers of the `click` or the `input` run first (REQ-FE-038).
  *
  * @param {Element} element the element about to be re-rendered
- * @returns {Promise<void>} resolved at once when no press holds the element
+ * @returns {Promise<void>} resolved at once when nothing holds the element
  */
 export function pressSettled(element) {
-    if (!pressHolds(element)) {
+    if (!isHeld(element)) {
         return Promise.resolve();
     }
     return new Promise((release) => {

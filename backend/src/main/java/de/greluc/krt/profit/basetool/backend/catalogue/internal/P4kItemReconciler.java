@@ -29,7 +29,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -93,6 +92,9 @@ public class P4kItemReconciler {
   /** Closes the item cases a run no longer finds and reopens those it finds again. */
   private final P4kRunResolvedCases resolvedCases;
 
+  /** Finds the items a shop sells or a blueprint produces. */
+  private final P4kObtainableItems obtainableItems;
+
   /** Hides the seeded items no rule would create and no member references (REQ-P4K-056). */
   private final P4kSeededItemRetirement seededRetirement;
 
@@ -106,6 +108,7 @@ public class P4kItemReconciler {
    * @param manufacturerReconciler creates the manufacturer a seeded item references
    * @param itemClassResolver resolves and counts the catalogue's class values
    * @param resolvedCases settles the item cases of a run
+   * @param obtainableItems finds the items a shop sells or a blueprint produces
    * @param seededRetirement hides the unreferenced seeded items no rule would create
    * @param meterRegistry the registry the counter lives in
    */
@@ -114,12 +117,14 @@ public class P4kItemReconciler {
       @NotNull P4kManufacturerReconciler manufacturerReconciler,
       @NotNull ItemClassResolver itemClassResolver,
       @NotNull P4kRunResolvedCases resolvedCases,
+      @NotNull P4kObtainableItems obtainableItems,
       @NotNull P4kSeededItemRetirement seededRetirement,
       @NotNull MeterRegistry meterRegistry) {
     this.gameItemRepository = gameItemRepository;
     this.manufacturerReconciler = manufacturerReconciler;
     this.itemClassResolver = itemClassResolver;
     this.resolvedCases = resolvedCases;
+    this.obtainableItems = obtainableItems;
     this.seededRetirement = seededRetirement;
     this.unknownGrades = meterRegistry.counter(CatalogueMetricNames.CATALOGUE_ITEM_GRADE_UNKNOWN);
   }
@@ -160,7 +165,7 @@ public class P4kItemReconciler {
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
             P4kItemCoverage.of(items, stored, p4kUuid, className));
-    P4kItemSeeding seeding = P4kItemSeeding.of(catalogue, loadouts);
+    P4kItemSeeding seeding = P4kItemSeeding.of(obtainableItems.of(catalogue), catalogue, loadouts);
     seededRetirement.retire(stored, items, seeding, context);
     matcher.forEachMovesFirst(
         items,
@@ -175,7 +180,8 @@ public class P4kItemReconciler {
   }
 
   /**
-   * Matches one item under its seeding rule; an unknown playability is reported.
+   * Matches one item under its seeding rule; an unknown playability is reported. A seeded item of
+   * which the catalogue does not tell all the rule asks for is matched like one it would create.
    *
    * @param item the record
    * @param seeding the seeding rules of the catalogue's items
@@ -189,9 +195,9 @@ public class P4kItemReconciler {
       @NotNull P4kRowMatcher<GameItem> matcher,
       @NotNull P4kRowIndex<GameItem> rows,
       @NotNull P4kImportContext context) {
-    String rawPlayability = item.playability();
+    String rawPlayability = item.playability().value();
     if (rawPlayability != null
-        && P4kClosedSet.parse(P4kItemPlayability.class, rawPlayability) == null) {
+        && P4kClosedSet.isUnknown(P4kItemPlayability.class, rawPlayability)) {
       context.getReport().unknownValue(P4kKind.ITEM, item, PLAYABILITY, rawPlayability);
     }
     matcher.reconcile(
@@ -248,10 +254,13 @@ public class P4kItemReconciler {
             Map.entry("type", item.type()),
             Map.entry("subType", item.subType()),
             Map.entry("size", item.size()),
+            Map.entry(PLAYABILITY, item.playability()),
             Map.entry(ITEM_CLASS, item.itemClass()),
             Map.entry("mass", item.mass()))
-        .filter(cell -> cell.getValue().gap() == P4kGap.UNREADABLE)
-        .forEach(cell -> context.getReport().unreadable(P4kKind.ITEM, item, cell.getKey()));
+        .forEach(cell ->
+            context.getReport().ifUnreadable(P4kKind.ITEM, item, cell.getKey(), cell.getValue()));
+    context.getReport().ifUnreadable(P4kKind.ITEM, item, P4kReportColumns.NAME, item.name());
+    context.getReport().ifUnreadable(P4kKind.ITEM, item, "description_en", item.description());
   }
 
   /**
@@ -406,7 +415,8 @@ public class P4kItemReconciler {
 
   /**
    * Creates an unmatched item when the run's checkbox and the seeding rule allow it, else reports
-   * it unmatched; an item without a usable name is only counted.
+   * it unmatched; an item without a usable name is only counted, one whose name the catalogue
+   * cannot give reported as well.
    *
    * @param item the record
    * @param guid the record's GUID, or {@code null}
@@ -418,33 +428,56 @@ public class P4kItemReconciler {
       @Nullable UUID guid,
       @NotNull P4kSeeding seeding,
       @NotNull P4kImportContext context) {
-    if (P4kItemValues.usableName(item.nameEn()) == null) {
-      P4kSeeding.COUNT_ONLY.notCreated(P4kKind.ITEM, item, guid, context);
+    boolean named = P4kItemValues.usableName(item.nameEn()) != null;
+    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
+      (named ? seeding : P4kSeeding.COUNT_ONLY).notCreated(P4kKind.ITEM, item, guid, context);
       return;
     }
-    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
-      seeding.notCreated(P4kKind.ITEM, item, guid, context);
+    if (!named) {
+      context.getReport().ifUnreadable(P4kKind.ITEM, item, P4kReportColumns.NAME, item.name());
+      context.getReport().unmatched(P4kKind.ITEM, item);
+      return;
+    }
+    P4kItemValues values = values(item, context);
+    GameItem row = newRow(item, values);
+    if (!P4kNewRows.admit(P4kKind.ITEM, item, row, context)) {
+      context.getReport().unmatched(P4kKind.ITEM, item);
       return;
     }
     manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
-    P4kItemValues values = values(item, context);
     if (context.isApply()) {
-      GameItem row = new GameItem();
-      row.setClassName(StringNormalization.blankToNull(item.className()));
-      row.setNameDe(P4kFields.germanName(item.name()));
-      values.storeOn(row);
-      values.leadOnto(row);
-      row.setDescriptionEn(
-          StringNormalization.blankToNull(P4kLocalisedText.enOf(item.description())));
-      row.setDescriptionDe(
-          StringNormalization.blankToNull(P4kLocalisedText.deOf(item.description())));
-      row.setKind(GameItemKind.GENERIC);
-      row.setSourceSystems(GameItemSourceSystem.P4K);
-      row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
-      attest(row, item, values);
+      P4kItemValues resolved =
+          values.withManufacturer(context.manufacturer(item.manufacturerGuid().value()));
+      row.setManufacturer(resolved.manufacturer());
+      row.setP4kManufacturer(resolved.manufacturer());
+      attest(row, item, resolved);
       context.stamp(P4kKind.ITEM, item, row, guid);
       context.itemRows().add(gameItemRepository.save(row));
     }
     context.getReport().added(P4kKind.ITEM, item);
+  }
+
+  /**
+   * Builds the row of an item the run creates.
+   *
+   * @param item the record
+   * @param values the P4K's values
+   * @return the unsaved row
+   */
+  @NotNull
+  private static GameItem newRow(@NotNull P4kItemDto item, @NotNull P4kItemValues values) {
+    GameItem row = new GameItem();
+    row.setClassName(StringNormalization.blankToNull(item.className()));
+    row.setNameDe(P4kFields.germanName(item.name()));
+    values.storeOn(row);
+    values.leadOnto(row);
+    row.setDescriptionEn(
+        StringNormalization.blankToNull(P4kLocalisedText.enOf(item.description())));
+    row.setDescriptionDe(
+        StringNormalization.blankToNull(P4kLocalisedText.deOf(item.description())));
+    row.setKind(GameItemKind.GENERIC);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
+    return row;
   }
 }

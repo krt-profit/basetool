@@ -28,10 +28,12 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param systems the star systems with their objects, by name
  * @param connections one entry per jump connection between two of these systems (REQ-MAP-011)
+ * @param maxMeasuringPoints how many points a measurement holds at most (REQ-MAP-001)
  */
 public record StarmapResponse(
     @NotNull @Unmodifiable List<StarmapSystemDto> systems,
-    @NotNull @Unmodifiable List<StarmapConnectionDto> connections) {
+    @NotNull @Unmodifiable List<StarmapConnectionDto> connections,
+    int maxMeasuringPoints) {
 
   /** Copies both lists. */
   public StarmapResponse {

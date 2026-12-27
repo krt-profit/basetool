@@ -25,6 +25,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 /** An element that knows the parts a test gives it and keeps what is set on it. */
 class FakeElement {
@@ -74,7 +75,7 @@ class FakeElement {
 const page = new FakeElement();
 const context = vm.createContext({
     window: {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
     },
     document: page,
@@ -170,13 +171,15 @@ function menu() {
     });
     const same = (actual, expected) =>
         assert.equal(JSON.stringify(actual), JSON.stringify(expected));
+    const noFilter = { kinds: {}, equipment: [] };
     const measure = { ship: null, avoid: false };
-    const first = { view: null, layers: {}, stars: true, measure };
+    const first = { view: null, layers: {}, stars: true, filter: noFilter, measure };
     same(readChoices(storage), first);
     const chosen = {
         view: 'schema',
         layers: { own: false },
         stars: false,
+        filter: noFilter,
         measure: { ship: { own: null, type: 'gladius', drive: null }, avoid: true },
     };
     storeChoices(storage, chosen);

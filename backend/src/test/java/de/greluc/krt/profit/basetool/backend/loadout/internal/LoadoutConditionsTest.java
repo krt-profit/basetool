@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -85,8 +86,12 @@ class LoadoutConditionsTest {
   @Autowired private LoadoutMarksService marks;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutRepository repository;
-  @Autowired private LoadoutStatusRecheckRepository rechecks;
   @Autowired private ActiveLoadoutRepository activeMarks;
+  @Autowired private ShareCodes shareCodes;
+  @Autowired private LoadoutShareReportRepository shareReports;
+  @Autowired private LoadoutValueReportRepository valueReports;
+  @Autowired private DisputedValueRepository disputedValues;
+  @Autowired private LoadoutCalculator calculator;
   @Autowired private ApplicationContext context;
   @Autowired private ApplicationEvents events;
   @Autowired private EntityManager entityManager;
@@ -388,7 +393,12 @@ class LoadoutConditionsTest {
             repository,
             activeMarks,
             new LoadoutConditionCounts(conditions, time.withZone(ZoneOffset.UTC)),
-            rechecks);
+            shareCodes,
+            shareReports,
+            valueReports,
+            disputedValues,
+            calculator,
+            time.withZone(ZoneOffset.UTC));
     gauges.register(registry);
     assertThat(gauge(registry, LoadoutMetricNames.STATE_STALE)).isZero();
     gauges.sample();

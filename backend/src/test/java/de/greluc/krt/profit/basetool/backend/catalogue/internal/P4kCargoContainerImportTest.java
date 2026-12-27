@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +60,7 @@ class P4kCargoContainerImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private EntityManager entityManager;
 
@@ -120,10 +122,8 @@ class P4kCargoContainerImportTest {
     ShipType titan = titan();
     runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
     ObjectNode unjudged = withSmallGrid();
-    ObjectNode grid =
-        P4kReducedRecords.row(
-            unjudged, P4kReducedRecords.FACILITIES, "ownerGuid", GRID_OWNER.toString());
-    grid.putObject("miningOnly")
+    grid(unjudged)
+        .putObject("miningOnly")
         .put("state", "absent")
         .putNull("value")
         .put("containsEncryptedSource", false);
@@ -131,6 +131,44 @@ class P4kCargoContainerImportTest {
     runs.apply(P4kTestCatalogues.bytes(unjudged), false);
 
     assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+  }
+
+  @Test
+  void aLimitInAnotherForm_andAMountNobodyCanRead_keepTheStoredSizes_andAreReported() {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode limit = withSmallGrid();
+    ((ObjectNode) grid(limit).at("/maxPermittedItemSize/value/y/value")).put("finite", "wide");
+    ObjectNode mount = withSmallGrid();
+    P4kReducedRecords.row(
+            mount,
+            P4kReducedRecords.FACILITY_MOUNTS,
+            "shipGuid",
+            P4kTestCatalogues.PLAYER_SHIP.toString())
+        .put("configurations", 5);
+    ObjectNode space = withSmallGrid();
+    P4kReducedRecords.attachment(space, P4kTestCatalogues.SHIELD)
+        .put("inventoryOccupancyVolume", 5);
+
+    for (ObjectNode wrong : List.of(limit, mount, space)) {
+      assertThat(sizesReported(wrong)).isTrue();
+      assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+    }
+  }
+
+  @Test
+  void aLimitTheRowLacks_andAnUnlistedFacility_keepTheStoredSizes_unreported() {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode lacking = withSmallGrid();
+    grid(lacking).remove("maxPermittedItemSize");
+    ObjectNode unlisted = withSmallGrid();
+    P4kReducedRecords.mountFacility(unlisted, P4kTestCatalogues.PLAYER_SHIP, GRID_OWNER, 7);
+
+    for (ObjectNode open : List.of(lacking, unlisted)) {
+      assertThat(sizesReported(open)).isFalse();
+      assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+    }
   }
 
   @Test
@@ -153,6 +191,21 @@ class P4kCargoContainerImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(reload(titan).getCargoContainerScu()).isNull();
+  }
+
+  @NotNull
+  private static ObjectNode grid(@NotNull ObjectNode root) {
+    return P4kReducedRecords.row(
+        root, P4kReducedRecords.FACILITIES, "ownerGuid", GRID_OWNER.toString());
+  }
+
+  /** Applies a catalogue and tells whether it reports the Titan's sizes as unreadable. */
+  private boolean sizesReported(@NotNull ObjectNode root) {
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+    return P4kImportRuns.report(changeRepository, runId).stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filter(change -> P4kTestCatalogues.PLAYER_SHIP.equals(change.getGuid()))
+        .anyMatch(change -> "cargo_container_scu".equals(change.getFieldName()));
   }
 
   /**

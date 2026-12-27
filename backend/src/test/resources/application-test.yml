@@ -76,6 +76,11 @@ app:
       enabled: false
     erasure-register:
       enabled: false
+  loadouts:
+    report-retention:
+      enabled: false
+    status-recheck:
+      enabled: false
   notifications:
     retention:
       enabled: false
@@ -86,9 +91,6 @@ app:
       enabled: false
   hangar:
     loaner-reconcile:
-      enabled: false
-  loadouts:
-    status-recheck:
       enabled: false
   monitoring:
     business-metrics:

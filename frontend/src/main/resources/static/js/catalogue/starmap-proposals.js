@@ -33,10 +33,12 @@ import { byId as $, idOf } from '/js/catalogue/catalogue-link-admin.js';
 import {
     PAGE_URL,
     objectName,
+    questionLabel,
     readJson,
     readList,
     storageChips,
     t,
+    typeAndSystem,
 } from '/js/catalogue/starmap-common.js';
 
 /** @typedef {ApiDto<'StarmapStorageProposalDto'>} StarmapProposal */
@@ -107,9 +109,9 @@ export function proposalRow(p) {
           )}</span>`;
     return krtHtml`<tr data-testid="starmap-proposal-row" data-proposal-id="${idOf(p)}"><td><span class="cell-title">${objectName(
         p,
-    )}</span><span class="cell-sub data-value--mono">${p.className || ''}</span>${uex}${hidden}</td><td>${
-        p.type || ''
-    }</td><td>${p.starSystem || ''}</td><td data-testid="starmap-proposal-storage">${storage}${sharedBy}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-proposal-create>${t(
+    )}</span><span class="cell-sub data-value--mono">${p.className || ''}</span>${uex}${hidden}</td><td data-testid="starmap-proposal-storage">${typeAndSystem(
+        p,
+    )}<span class="cell-sub">${storage}</span>${sharedBy}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-proposal-create>${t(
         'storageCreate',
     )}</button> <button type="button" class="btn btn-quiet-danger btn-xs" data-proposal-dismiss>${t(
         'proposalDismiss',
@@ -159,7 +161,7 @@ function dismissProposal(p, button) {
     if (!seams) return;
     showKrtConfirm(
         t('proposalDismissTitle'),
-        t('proposalDismissText').replace('{0}', objectName(p)),
+        t('proposalDismissText').replace('{0}', questionLabel(p)),
         t('proposalDismissConfirm'),
     ).then((confirmed) => {
         if (!confirmed) return;

@@ -20,19 +20,25 @@
 package de.greluc.krt.profit.basetool.frontend.hangar.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One ship of a ship type on the unit hangar overview.
  *
+ * @param shipId the ship, by which its loadout is read
  * @param ownerName the owner's effective name
- * @param locationName the ship's location, or {@code null}
+ * @param locationId the ship's location, or {@code null} when it has none
+ * @param locationName that location's name, or {@code null}
  * @param fitted whether the ship is fitted
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023)
  * @param loaner whether the row is a loaner, shown with the chip „Loaner" (REQ-HANGAR-001)
  */
 @DtoMirror
 public record SquadronShipDetailDto(
+    UUID shipId,
     String ownerName,
+    @Nullable UUID locationId,
     String locationName,
     boolean fitted,
     boolean relocationPending,

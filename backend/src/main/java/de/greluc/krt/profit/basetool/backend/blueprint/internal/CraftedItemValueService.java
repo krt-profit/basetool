@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedItemValues;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedPartQualities;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeChoice;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
@@ -30,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -80,32 +82,16 @@ public class CraftedItemValueService implements CraftedItemValues {
     }
     Map<CraftedPartQualities, QualityEffect> effects = new HashMap<>();
     for (CraftedPartQualities part : parts) {
-      Blueprint recipe = recipeOf(part, recipes.getOrDefault(part.itemId(), List.of()));
+      Blueprint recipe =
+          RecipeChoice.of(
+              part.blueprintGuid(),
+              recipes.getOrDefault(part.itemId(), List.of()),
+              Blueprint::getP4kUuid);
       if (recipe != null) {
         effects.put(part, RecipeQualityEffect.of(recipe, part.qualities()));
       }
     }
     return Collections.unmodifiableMap(effects);
-  }
-
-  /**
-   * Picks the recipe a part was crafted by.
-   *
-   * @param part the part
-   * @param options the recipes that craft its item
-   * @return the named one, the only one when none is named, or {@code null}
-   */
-  @Nullable
-  private static Blueprint recipeOf(
-      @NotNull CraftedPartQualities part, @NotNull List<Blueprint> options) {
-    UUID named = part.blueprintGuid();
-    if (named == null) {
-      return options.size() == 1 ? options.getFirst() : null;
-    }
-    return options.stream()
-        .filter(option -> named.equals(option.getP4kUuid()))
-        .findFirst()
-        .orElse(null);
   }
 
   /**
@@ -119,7 +105,7 @@ public class CraftedItemValueService implements CraftedItemValues {
   @NotNull
   RecipeQualityResponse valuesOf(@NotNull Blueprint recipe, @NotNull RecipeQualityRequest request) {
     GameItem item = recipe.getOutputItem();
-    return RecipeQualities.of(recipe, baseStats(item), weaponModes(item), request);
+    return RecipeQualities.of(recipe, baseStats(item), storedModes(item), request);
   }
 
   /**
@@ -148,11 +134,13 @@ public class CraftedItemValueService implements CraftedItemValues {
    */
   @NotNull
   List<BlueprintWeaponModeDto> weaponModes(@Nullable GameItem outputItem) {
-    if (outputItem == null || outputItem.getId() == null) {
-      return List.of();
-    }
-    return gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId()).stream()
-        .map(BlueprintWeaponModeDto::of)
-        .toList();
+    return BlueprintWeaponModeDto.of(storedModes(outputItem));
+  }
+
+  @NotNull
+  private List<GameItemWeaponMode> storedModes(@Nullable GameItem outputItem) {
+    return outputItem == null || outputItem.getId() == null
+        ? List.of()
+        : gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId());
   }
 }

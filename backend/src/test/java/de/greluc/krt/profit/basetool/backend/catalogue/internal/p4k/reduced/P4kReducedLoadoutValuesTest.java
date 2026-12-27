@@ -68,6 +68,25 @@ class P4kReducedLoadoutValuesTest {
   }
 
   @Test
+  void aBomb_statesItsDamagePerTypeAndItsRadii_likeAMissile() {
+    values.accept(
+        P4kReducedLoadoutValues.BOMBS,
+        explosive("bomb", damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile())
+        .isEqualTo(
+            stated(new MissileValues(new DamageByType(735.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.0)));
+  }
+
+  @Test
+  void anExplosiveInTheDatasetOfTheOtherKind_statesNone() {
+    values.accept(
+        P4kReducedLoadoutValues.BOMBS, missile(damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile()).isEqualTo(stated(null));
+  }
+
+  @Test
   void anEncryptedRadius_makesTheMissileEncrypted_andAnAbsentOneStatesNone() {
     values.accept(
         P4kReducedLoadoutValues.EXPLOSIVES,
@@ -101,9 +120,19 @@ class P4kReducedLoadoutValuesTest {
   void anExplosiveOfAnotherKind_isNoMissile() {
     values.accept(
         P4kReducedLoadoutValues.EXPLOSIVES,
-        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+        component(ITEM, 1, "configuration", cell(object("type", "\"bomb\""))));
 
     assertThat(read().missile()).isEqualTo(stated(null));
+  }
+
+  @Test
+  void anExplosiveOfAnUnknownKind_isReported() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+
+    assertThat(read().missile().value()).isNull();
+    assertThat(read().missile().unreadable()).containsExactly("configuration.type");
   }
 
   @Test
@@ -216,6 +245,10 @@ class P4kReducedLoadoutValuesTest {
     assertThat(silent.of(ITEM, null).pilotControl()).isEqualTo(stated(null));
   }
 
+  /** The path of the amount {@link #consumption} states. */
+  private static final String DRAWN_AMOUNT =
+      "states.deltas.consumption.resourceAmountPerSecond.standardResourceUnits";
+
   @Test
   void aComponentThatDrawsInAnotherStateThanOnline_drawsAnUnstatedAmount() {
     values.accept(
@@ -235,21 +268,31 @@ class P4kReducedLoadoutValuesTest {
             drawing(
                 "Online", consumption("Power", UNREADABLE), consumption("Coolant", number(3)))));
 
-    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, false)));
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly(DRAWN_AMOUNT);
   }
 
   @Test
-  void aComponentThatStatesItsOnlineDraw_orDrawsNothing_hasNoUnstatedDraw() {
+  void aComponentWhoseStatesAreUnreadable_mayDrawBothResources() {
+    values.accept(RESOURCES, component(ITEM, 2, "states", UNREADABLE));
+
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, true));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly("states");
+  }
+
+  @Test
+  void aComponentThatStatesItsOnlineDraw_orDrawsNothing_drawsNeitherResourceUnstated() {
     values.accept(
         RESOURCES,
         states(
             drawing("Idle", consumption("Power", number(1)), consumption("Coolant", number(1))),
             drawing("Online", consumption("Power", number(3)))));
-    assertThat(read().unstatedDraw()).isEqualTo(stated(null));
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(false, false)));
 
     P4kReducedLoadoutValues silent = new P4kReducedLoadoutValues();
     silent.accept(RESOURCES, states(drawing("Idle")));
-    assertThat(silent.of(ITEM, null).unstatedDraw()).isEqualTo(stated(null));
+    assertThat(silent.of(ITEM, null).unstatedDraw())
+        .isEqualTo(stated(new UnstatedDrawValues(false, false)));
   }
 
   @Test
@@ -259,7 +302,8 @@ class P4kReducedLoadoutValuesTest {
         states(
             drawing("Online", consumption("Power", UNREADABLE), consumption("Power", number(3)))));
 
-    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, false)));
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly(DRAWN_AMOUNT);
   }
 
   @Test
@@ -271,7 +315,7 @@ class P4kReducedLoadoutValuesTest {
               ITEM,
               ordinal,
               "configuration",
-              configuration(damage("info", number(ordinal)), number(1), number(1))));
+              configuration("missile", damage("info", number(ordinal)), number(1), number(1))));
     }
 
     assertThat(read().missile().value().damage().physical()).isEqualTo(2.0);
@@ -300,16 +344,28 @@ class P4kReducedLoadoutValuesTest {
   @NotNull
   private static JsonNode missile(
       @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
-    return component(ITEM, 1, "configuration", configuration(damage, minRadius, maxRadius));
+    return explosive("missile", damage, minRadius, maxRadius);
+  }
+
+  @NotNull
+  private static JsonNode explosive(
+      @NotNull String kind,
+      @NotNull String damage,
+      @NotNull String minRadius,
+      @NotNull String maxRadius) {
+    return component(ITEM, 1, "configuration", configuration(kind, damage, minRadius, maxRadius));
   }
 
   @NotNull
   private static String configuration(
-      @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
+      @NotNull String kind,
+      @NotNull String damage,
+      @NotNull String minRadius,
+      @NotNull String maxRadius) {
     return cell(
         object(
             "type",
-            "\"missile\"",
+            '"' + kind + '"',
             "value",
             object(
                 "explosionParams",

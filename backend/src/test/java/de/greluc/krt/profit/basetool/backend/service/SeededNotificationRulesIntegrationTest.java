@@ -287,6 +287,36 @@ class SeededNotificationRulesIntegrationTest {
             false,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.SHARING_BAN_SET,
+            NotificationType.SHARING_BAN_SET,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.SHARING_BAN_LIFTED,
+            NotificationType.SHARING_BAN_LIFTED,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.LOADOUT_SHARE_REPORTED,
+            NotificationType.LOADOUT_SHARE_REPORTED,
+            false,
+            SelectorKind.ROLE),
+        rule(
+            NotificationEventType.LOADOUT_VALUE_DISPUTED,
+            NotificationType.LOADOUT_VALUE_DISPUTED,
+            false,
+            SelectorKind.ROLE),
+        rule(
+            NotificationEventType.LOADOUT_SHARE_ENDED_BY_ADMIN,
+            NotificationType.LOADOUT_SHARE_ENDED_BY_ADMIN,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
+            NotificationEventType.LOADOUT_DELETED_BY_ADMIN,
+            NotificationType.LOADOUT_DELETED_BY_ADMIN,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
             NotificationEventType.HANGAR_LOADOUTS_LOST,
             NotificationType.HANGAR_LOADOUTS_LOST,
             false,

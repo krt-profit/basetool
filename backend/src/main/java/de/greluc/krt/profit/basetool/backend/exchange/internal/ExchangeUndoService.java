@@ -34,6 +34,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -67,6 +68,10 @@ public class ExchangeUndoService {
 
   private static final String RESTORED = "restored";
   private static final String SKIPPED = "skipped";
+
+  /** The resources whose undo writes ships or loaners of the member. */
+  private static final Set<ExchangeResource> HANGAR =
+      Collections.unmodifiableSet(EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER));
 
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeClientRepository clientRepository;
@@ -224,7 +229,12 @@ public class ExchangeUndoService {
             member,
             clientId,
             SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)),
-            shipLocks.lock(member, clientId, shipsOf(groups, loadouts), !ships.isEmpty()));
+            shipLocks.lock(
+                member,
+                clientId,
+                shipsOf(groups, loadouts),
+                !of(groups, HANGAR).isEmpty(),
+                pools == null));
     Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {
@@ -306,7 +316,7 @@ public class ExchangeUndoService {
       @NotNull Map<String, List<ExchangeJournalEntry>> groups,
       @NotNull ExchangeLoadoutWrites loadouts) {
     Set<UUID> ids = new HashSet<>(loadouts.byShip().keySet());
-    of(groups, EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER)).stream()
+    of(groups, HANGAR).stream()
         .map(group -> ExchangeIds.parse(group.getFirst().getEntityKey()))
         .filter(Objects::nonNull)
         .forEach(ids::add);

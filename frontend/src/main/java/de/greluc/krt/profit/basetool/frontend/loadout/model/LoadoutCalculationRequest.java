@@ -29,16 +29,21 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param entries the slots the member sets at present, each at most once; a slot that is not named
  *     follows the default loadout
+ * @param assignments who fires the assigned top mounts
  */
 @DtoMirror
-public record LoadoutCalculationRequest(@NotNull @Unmodifiable List<SlotEntryRequest> entries) {
+public record LoadoutCalculationRequest(
+    @NotNull @Unmodifiable List<SlotEntryRequest> entries,
+    @NotNull @Unmodifiable List<SlotAssignmentDto> assignments) {
 
   /**
    * Copies the lists.
    *
    * @param entries the slots the member sets at present
+   * @param assignments who fires the assigned top mounts
    */
   public LoadoutCalculationRequest {
     entries = List.copyOf(entries);
+    assignments = List.copyOf(assignments);
   }
 }

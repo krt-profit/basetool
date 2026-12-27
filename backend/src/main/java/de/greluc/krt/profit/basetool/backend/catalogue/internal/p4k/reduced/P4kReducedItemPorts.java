@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPorts;
@@ -57,6 +58,9 @@ final class P4kReducedItemPorts {
 
   /** The port name. */
   private static final String NAME = "name";
+
+  /** The text id of the port's display name. */
+  private static final String DISPLAY_NAME = "displayName";
 
   /** The item types the port takes. */
   private static final String TYPES = "types";
@@ -168,7 +172,7 @@ final class P4kReducedItemPorts {
       @NotNull P4kValueOrigin origin) {
 
     /**
-     * Resolves the display name; a text id the tables lack stores no name and leaves the origin.
+     * Resolves the display name; a text without a key names nothing and leaves the origin.
      *
      * @param texts the text tables
      * @return the port
@@ -257,7 +261,7 @@ final class P4kReducedItemPorts {
      *
      * @param texts the text tables
      * @return the ports in the order of container and ordinal, none when one has no certain place,
-     *     with the unreadable fields
+     *     with the unreadable fields, among them a display name the tables lack
      */
     @NotNull
     private P4kItemPorts build(@NotNull P4kReducedTexts texts) {
@@ -265,6 +269,11 @@ final class P4kReducedItemPorts {
           unplaced
               ? List.of()
               : ports.stream().sorted(ORDER).map(port -> port.resolve(texts)).toList();
+      if (ports.stream()
+          .map(port -> texts.resolve(port.displayNameId()))
+          .anyMatch(P4kLocalisedText::isUnreadable)) {
+        unreadable.add(DISPLAY_NAME);
+      }
       return new P4kItemPorts(placed, unreadable);
     }
 
@@ -321,6 +330,10 @@ final class P4kReducedItemPorts {
         List<String> flags = tags(restrictions.get(FLAGS), FLAGS);
         List<String> portTags = tags(restrictions.get(PORT_TAGS), PORT_TAGS);
         List<String> requiredTags = tags(restrictions.get(REQUIRED_PORT_TAGS), REQUIRED_PORT_TAGS);
+        P4kSourced<String> displayName = P4kReducedCells.sourcedText(port.get(DISPLAY_NAME));
+        if (displayName.gap() == P4kGap.UNREADABLE) {
+          fail(DISPLAY_NAME);
+        }
         if (ordinal == null || name == null) {
           unplaced = true;
           return null;
@@ -329,7 +342,7 @@ final class P4kReducedItemPorts {
             container,
             ordinal,
             name,
-            P4kReducedCells.sourcedText(port.get("displayName")),
+            displayName,
             minSize,
             maxSize,
             types,

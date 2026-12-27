@@ -248,6 +248,7 @@ class ResolvedLoadoutServiceTest {
         .comparingOnlyFields(
             "path",
             "parentPath",
+            "name",
             "minSize",
             "maxSize",
             "fixed",
@@ -255,7 +256,6 @@ class ResolvedLoadoutServiceTest {
             "part",
             "unknownPart")
         .isEqualTo(shown);
-    assertThat(read.name().kind()).isEqualTo(shown.kind());
     assertThat(read.memberSet()).isEqualTo(shown.origin() == PartOrigin.ENTRY);
     assertThat(read.standIn() != null).isEqualTo(shown.origin() == PartOrigin.STAND_IN);
     assertThat(read.mount() != null && read.mount().assignable())

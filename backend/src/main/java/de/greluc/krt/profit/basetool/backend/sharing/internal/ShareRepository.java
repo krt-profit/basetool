@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -59,6 +60,24 @@ public interface ShareRepository extends JpaRepository<Share, UUID> {
    * @return the shares, in no particular order
    */
   List<Share> findByKindAndTargetIdIn(ShareKind kind, Collection<UUID> targetIds);
+
+  /**
+   * Finds every share of one kind that a member runs.
+   *
+   * @param kind the kind
+   * @param ownerId the member
+   * @return the shares, in no particular order
+   */
+  List<Share> findByKindAndOwnerId(ShareKind kind, UUID ownerId);
+
+  /**
+   * Tells whether a share of one kind runs.
+   *
+   * @param id the share's id
+   * @param kind the kind
+   * @return {@code true} while it runs
+   */
+  boolean existsByIdAndKind(UUID id, ShareKind kind);
 
   /**
    * Takes a code out of the space of unused ones, for good.
@@ -99,13 +118,33 @@ public interface ShareRepository extends JpaRepository<Share, UUID> {
       @Param("ownerId") UUID ownerId);
 
   /**
-   * Deletes the share of a target.
+   * Counts the running shares of one kind.
    *
-   * @param kind the target's kind
-   * @param targetId the target's id
-   * @return {@code 1} when a share ran, {@code 0} otherwise
+   * @param kind the kind
+   * @return their number
    */
-  @Modifying(clearAutomatically = true, flushAutomatically = true)
-  @Query("DELETE FROM Share s WHERE s.kind = :kind AND s.targetId = :targetId")
-  int deleteByTarget(@Param("kind") ShareKind kind, @Param("targetId") UUID targetId);
+  long countByKind(ShareKind kind);
+
+  /**
+   * Deletes the shares of some targets.
+   *
+   * @param kind the name of the {@link ShareKind}
+   * @param targetIds the targets
+   * @return the targets that were shared
+   */
+  @NativeQuery(
+      "DELETE FROM share_code WHERE kind = :kind AND target_id IN (:targetIds) RETURNING target_id")
+  List<UUID> deleteByTargets(
+      @Param("kind") String kind, @Param("targetIds") Collection<UUID> targetIds);
+
+  /**
+   * Deletes every share of one kind that a member runs.
+   *
+   * @param kind the name of the {@link ShareKind}
+   * @param ownerId the member
+   * @return the targets that were shared
+   */
+  @NativeQuery(
+      "DELETE FROM share_code WHERE kind = :kind AND owner_id = :ownerId RETURNING target_id")
+  List<UUID> deleteByOwner(@Param("kind") String kind, @Param("ownerId") UUID ownerId);
 }

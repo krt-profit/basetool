@@ -4,7 +4,7 @@
   Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges;
   Amendment 4 gives a tool beam's mode a kind and values of its own; Amendment 5 shows a mining
   laser's own values in the fire-mode list; Amendment 6 adds a projectile's flight distance, alpha
-  and damage per second
+  and damage per second; Amendment 7 stores the steps of a fire sequence
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
@@ -247,3 +247,28 @@ p4kx states per `nominalBullet` row of `projections.weaponCombatBases` the damag
 5. **Reported in monitoring.** `basetool_catalogue_weapon_projectile_modes{flight_distance}` counts
    the projectile entries with and without a flight distance; `P4kWeaponFlightDistanceMissing`
    fires when none has one for 48h (REQ-OBS-023).
+
+## Amendment 7 (2026-12-25) — the steps of a fire sequence
+
+p4kx 0.5.7 states the delay, its unit and the repetitions of every step of a `sequence` node. The
+damage per second of a whole sequence (p4kx formula version 3) needs them for every step, while the
+stored list merges the steps that fire one and the same shot into one entry.
+
+1. **The steps are a detail of the entry.** `WeaponModeDetails` (JSON) gains the sequence's mode, its
+   length and the steps that fire the entry's shot. Merged rows join their steps, so the list of
+   entries stays what the recipe view shows. A table of its own would repeat the mode's key for
+   values nothing queries.
+2. **The length makes a gap visible.** A reader has the whole sequence only when the entries of the
+   mode hold every position exactly once. A position held twice means alternatives, such as two
+   ammunitions; a missing one a step without a stated shot. Neither gives a damage per second.
+3. **Stored as stated.** A zero delay stays zero, and a missing delay stays missing: the nominal rate
+   of the step's action is another value and never replaces it.
+4. **A step says whether it fires a single shot.** The formula covers no burst, and the burst timing
+   of an entry does not tell: rows that disagree on it state none. The mark on the step survives the
+   merge.
+5. **One formula for both views.** `SequenceDps` (`catalogue.api`) computes the damage per second of a
+   sequence for the loadout page and for the recipe view, so a gun has one value. It replaces the
+   value from the action's rate that Amendment 6 gave a sequence. Every entry of the mode states it,
+   under a name of its own, since it belongs to none of them alone.
+6. **No migration.** Entries stored before hold no sequence until the next APPLY of an export of
+   p4kx 0.5.7 or later.

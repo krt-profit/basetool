@@ -10,6 +10,15 @@ the one narrowing on a transition named in [versioning](versioning.md).
   blindly, since the goods would be booked in twice: pull first. The guide lists what every other op
   answers when it had been applied
   ([when the answer was lost](sync-guide.md#when-the-answer-was-lost)). Nothing behaves differently.
+- **Changed: `HANGAR_LOANERS_BUSY` covers every change that locks the member's ships and loaners.**
+  A ship or loaner change set that meets a patch change or another write of the same member waits at
+  most 1.5 seconds and is then refused, as behind a catalogue update; it waited longer before.
+  Retry it the same way ([errors](errors.md#request-errors)). No schema changes.
+- **Changed: a home-location choice can answer `409 HANGAR_LOANERS_BUSY`.**
+  `POST /exchange/v1/me/patch-change/home-location` waits at most 1.5 seconds for a ship another
+  change holds and is then refused; nothing moved. It waited longer before and could end in a
+  `5xx`. Retry the same request under the same key
+  ([patch change](resources/patch-change.md#errors)). No schema changes.
 
 ## 2026-12-25
 

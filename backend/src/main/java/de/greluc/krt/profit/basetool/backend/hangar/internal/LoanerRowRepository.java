@@ -61,22 +61,15 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   int lockMemberLoaners(@Param("key") int key);
 
   /**
-   * Reads the transaction's {@code lock_timeout}, so a bounded lock wait can put it back.
+   * Takes a member's loaner lock for the transaction if no other transaction holds it.
    *
-   * @return the setting as PostgreSQL prints it, {@code 0} when lock waits are unbounded
+   * @param key the member's key, as {@link #lockMemberLoaners(int)} takes it
+   * @return whether the transaction holds the lock now
    */
-  @Query(value = "SELECT current_setting('lock_timeout')", nativeQuery = true)
-  String currentLockTimeout();
-
-  /**
-   * Sets {@code lock_timeout} for the rest of the transaction ({@code set_config} with {@code
-   * is_local}); it reverts when the transaction ends.
-   *
-   * @param timeout the setting, such as {@code 1500ms}
-   * @return the setting now in force
-   */
-  @Query(value = "SELECT set_config('lock_timeout', :timeout, true)", nativeQuery = true)
-  String changeLockTimeout(@Param("timeout") String timeout);
+  @Query(
+      value = "SELECT pg_try_advisory_xact_lock(" + MEMBER_LOANERS_LOCK_SPACE + ", :key)",
+      nativeQuery = true)
+  boolean tryLockMemberLoaners(@Param("key") int key);
 
   /**
    * Lists the members' own ships as the grant rule reads them: id, owner, type and unit.
@@ -96,14 +89,15 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
    * Lists the members' loaner rows.
    *
    * @param owners the members, not empty
-   * @return one row per loaner
+   * @return one row per loaner, by row id
    */
   @Query(
       "SELECT new"
           + " de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerRowRepository$LoanerRow("
           + "s.id, s.owner.id, s.shipType.id, s.loanerGrantingTypes) FROM Ship s"
           + " WHERE s.owner.id IN :owners AND s.origin ="
-          + LOANER)
+          + LOANER
+          + "ORDER BY s.id")
   List<LoanerRow> findLoanerRows(@Param("owners") Collection<UUID> owners);
 
   /**

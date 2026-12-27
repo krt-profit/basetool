@@ -4,7 +4,7 @@
 > [ADR-0482](../adr/0482-the-starmap-draws-three-views-from-one-scene.md),
 > [ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md),
 > [ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)
-> **Status:** Implementation in progress; a ticked acceptance item is built. The decisions come from the wayfinder map
+> **Status:** Implemented; an open acceptance item still lacks its proof. The decisions come from the wayfinder map
 > [#4338](https://github.com/krt-profit/basetool/issues/4338); the roadmap item is
 > [#2827](https://github.com/krt-profit/basetool/issues/2827).
 
@@ -26,9 +26,7 @@ Configurable values are Spring properties of the module `starmap`, bound and val
 value given here is the default.
 
 The map is built in two steps and ships in one version. The **base map** (every section below except
-*Measuring*) is finished in all three views first; measuring follows. Until the quick access
-(REQ-UI-033), the map symbols behind place names and the navigation entry land, the page is reachable
-for every signed-in member but linked nowhere.
+*Measuring*) is finished in all three views first; measuring follows.
 
 ## Requirements
 
@@ -41,7 +39,7 @@ for every signed-in member but linked nowhere.
 - A hidden object with a position and a storage place is drawn too, marked „im Spiel ausgeblendet",
   unless an admin set it to `HIDDEN`.
 - **In the place list and the search only**, with a mark that says why, stand: an object without a
-  position that has a UEX link or a storage place („Position unbekannt"), a storage place an admin set
+  position that has a UEX place or a storage place („Position unbekannt"), a storage place an admin set
   to `HIDDEN`, and a storage place whose object the last import no longer has („nicht mehr im Spiel").
   They are listed for every member, whether anything lies there or not, storage places taken out of
   the pickers (`location.hidden`) included.
@@ -54,11 +52,12 @@ for every signed-in member but linked nowhere.
 
 - [x] A hidden object is drawn once it carries a storage place, and is not drawn when an admin set it
   to `HIDDEN`; the list names it in both cases.
-- [x] An object without a position, link or storage place appears nowhere.
+- [x] An object without a position, UEX place or storage place appears nowhere.
 
 #### REQ-MAP-010 — Nine kinds tell the objects apart, and three start switched off
 
-The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX link:
+The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX place: the
+planet, moon, city, station, outpost or point of interest of UEX linked to it. A terminal is none:
 
 | Kind | Rule | At first |
 | --- | --- | --- |
@@ -73,16 +72,14 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Special site | `PointOfInterest`, `NavPoint` | off |
 
 - The first matching rule from the top decides.
-- **Gap:** the import does not store `navIcon` yet (REQ-P4K-034), so no object becomes a landing zone,
-  and a station is known by its UEX link alone. Landing zones show as special sites until then.
-- In the **starting state** a single object of a kind that is off still shows when it has a UEX link
+- In the **starting state** a single object of a kind that is off still shows when it has a UEX place
   or a storage place. Once a member switches a kind, off means off for all its objects.
-  *Zurücksetzen* restores the starting state.
+  *Alle zurücksetzen* restores the starting state.
 
 **Acceptance**
 
-- [ ] Each rule gives its kind on a fixture object, and a gateway is never a station.
-- [ ] An asteroid base with a UEX link shows in the starting state and disappears when the member
+- [x] Each rule gives its kind on a fixture object, and a gateway is never a station.
+- [x] An asteroid base with a UEX place shows in the starting state and disappears when the member
   switches its kind off.
 
 #### REQ-MAP-011 — Places belong to the nearest body, and the map has four levels
@@ -108,20 +105,153 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   Choosing it zooms in until it dissolves, or lists its places when it cannot.
 - Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
   that would overlap is pushed aside with a thin line to its true spot.
+- No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
+  shows; where nothing is free, it stands where it covers least, with its line over something else
+  only when the letters would cover more. Where no place is clear of the edge, the buttons and the filter
+  chips either, it stands where least of it is covered or hidden.
+- In the top view and in 3D the name of a celestial body or of the chosen object may stand up to 48 px
+  from its outermost ring when nothing beside it is free (owner decision 2026-12-25). A thin line with
+  a dot at the object then joins them; a name within 10 px has none.
+- That line begins on the map, covers no other name, no body, no button, no filter chip, no badge or
+  sign and no symbol of a place and crosses no other name's line, and the name stands more than 10 px
+  from every other body. The level's own planet is such a body too, except for the line of a place on
+  its surface. Where that cannot be kept, the name is left out. Only the name of the chosen object
+  shows even then.
+- An object wholly outside the map has no name, except the chosen one.
+- The rules above for the place of a name hold while the map rests. While it is dragged, zoomed or
+  turned, a name keeps its place beside its object or is left out; none but the chosen object's moves
+  elsewhere (owner decision 2026-12-26):
+  - The name of a celestial body and its line may pass over markers, signs and other bodies, but not
+    over another name, a name's line, a button, a filter chip or the edge of the map. Only in the
+    first 300 ms after its return a name may still lie over a line, a button, a chip or the edge.
+  - A name with a line that stands within 10 px of another body is left out, as at rest.
+  - The name of a place is left out as soon as something is in its way, and comes back at rest.
+  - The name of a body that was left out comes back at its own place, after 300 ms at the earliest, and
+    then stays at least as long, unless it would lie on another name or read as that of another body.
+  - The name of the chosen object shows as long as the object is on the map. When it would leave
+    the map or come under a button or chip, it moves at once to the free place farthest from the edge,
+    the buttons and the chips, one beside the object first, with the whole name before its short code.
+    Where none is free, it covers least among the places at least 28 px from all of them, and takes
+    the farthest of those that cover the same; only where there is no such place does it take the
+    farthest of all, whatever that covers.
+- Badges lie over the names. While the map moves, the name of a celestial body or of the chosen object
+  and its line pass under a badge, so that the badge stays readable and the name does not vanish. At
+  rest every name but the chosen one keeps clear of the badges.
+- The names look for new places when the map has rested for a fifth of a second, or at once when the
+  view jumps in one step, as with reduced motion. A name that still stands well beside its object keeps
+  its side then, right beyond the ring or the signs the object has by now.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
+- The whole level and the names keep out from under the buttons and the filter chips on the map, on a
+  phone too. What lies over the map is cut off at the side where that costs the least room. Where the
+  chips would leave less than 200 × 120 px, the level takes the room beside the buttons alone, and the
+  chips may lie over it.
+- Below 768 px of the page's width or 520 px of its height the filter chips are one row that scrolls
+  sideways beside the buttons and fades at a cut edge; on a larger page they wrap. A chip wider than the
+  row ends in an ellipsis and has its full text in `title`. An added chip comes into view, one added
+  under a full sheet once the sheet is lower, and so does one with the keyboard focus. When a chip is
+  taken away, the focus goes to the button of the next one, else of the one before it, else to the
+  filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
+- Names lie over the ways of the layers and carry the canvas-coloured outline of the design system. Among
+  the free spots of its text beside the object a name takes one that no way runs through, if there is
+  one. A way alone never shortens a name. Only when the map rests does a name leave its place beside
+  the object for such a spot; a name that stands apart keeps its place. In *Schema* the ways run
+  beside the names.
+- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
+  beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
+  second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
+  its own; the moving name of a celestial body or of the chosen object that meets them lies over the
+  signs and under the badges. In *Schema* the badges stand left of the marker, or right of it where
+  the left is cut, and the signs between marker and name. Only where nothing is free do they take the
+  spot that covers least.
+- The text of a way stands beside its line and on no name, line of a name, marker or its ring, badge,
+  sign, button or other text, the number of places under a system included: above or below a point of
+  the line, or left or right of it, at most 30 px away, in all three views. On a steep line a text
+  above or below a point may lie across the line. No other way may lie nearer to a text than its own,
+  so a number never seems to belong to the wrong way. Without such a spot it is left out; the panel has
+  the number. The mark where a way leaves the level stands whole on the map, at the nearest free spot
+  around its place, on no line of a name either.
 
 **Acceptance**
 
 - [x] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
+- [x] With the figures of an export, no name of the crowded levels Pyro and Hurston lies on another
+  name, a marker or a button, in the top view and in 3D, on a phone, in a low window and on a desktop;
+  the chosen object always has its name (`starmap-names.test.mjs`).
+- [x] With the same figures, a name that stands apart has a line that leads from its own ring to it and
+  covers nothing, no name is farther than 48 px away, a name beside its mark has no line, and nothing
+  out of sight has a name. Checked on a phone upright and sideways, in a low window and on a desktop,
+  opened, zoomed, moved and turned (`starmap-names.test.mjs`).
+- [x] Through a whole turn, a zoom in and out and a drag, no name jumps, no new one appears, and a
+  drawing tries at most one place per name (`starmap-names.test.mjs`). Wheel, drag and smooth movement
+  wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
+- [x] In the same movements no name of a body comes back within 300 ms, and one that has come back goes
+  sooner only for another name or beside another body; no name of a place comes back; no name lies on
+  another, and none with a line stands within 10 px of another body. In a full turn a name comes or goes
+  twice at most on average, and on a desktop five of the seven bodies of Pyro have their name on average
+  (`starmap-names.test.mjs`).
+- [x] Tested with three bodies and two places of Pyro, each chosen and dragged in four directions over
+  the top view at zoom 1.5, on five map sizes and without signs of a layer: the name lies on the map
+  and clear of the buttons as long as the middle of the object is on the map. It moves only when it
+  would come within 20 px of the edge or of a button, and not in two steps running
+  (`starmap-names.test.mjs`).
+- [x] In the same drags, 320 px each, with every object of Pyro chosen in turn and as long as its middle
+  is on the map, its name moves at most three times in a drag. It then covers no more than the place
+  where it would stand at rest, up to the 60 px² that a line over something counts, if that place is
+  48 px from the edge and the buttons. The name of a Lagrange point, chosen and dragged like that,
+  has no line when it would stand free beside the object at rest, and stays whole when the whole name
+  would stand there (`starmap-names.test.mjs`).
+- [x] On a phone upright, in the top view at zoom 1.5 moved to every side, the name of each object of
+  Pyro, once chosen, rests on the map and clear of the buttons as long as the middle of the object is
+  on the map (`starmap-names.test.mjs`).
+- [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
+  without a line (`starmap-names.test.mjs`).
+- [x] At rest a name gives way to a new way where a spot beside it is open, in a movement it stays, and
+  the mark where a way leaves the level lies on no line of a name (`starmap-ways.test.mjs`).
+- [x] The moving name of a celestial body and its line pass over a sign and under a badge, that of a
+  place gives way to both (`starmap-ways.test.mjs`, `starmap-names.test.mjs`).
+- [x] When a filter chip comes over a name while the map moves, that of a place and one whose line it
+  covers are left out, and the chosen name moves clear of it (`starmap-ways.test.mjs`).
+- [x] With long names of the Lagrange points of Pyro, no new way shortens a name whose place is free.
+  The text of a way lies on no line of a name, no such line runs over a badge or under a filter
+  chip, and no name stands under a chip, one that comes under it included (`starmap-names.test.mjs`).
+- [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
+  views (`starmap-names.test.mjs`).
+- [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
+  three views.
+- [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
+  name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
+  level lie on no name, marker, badge or button, and on no ring of the keyboard cursor or the choice
+  (`starmap-ways.test.mjs`).
+- [x] In the overview, in all three views and on small maps too, the text of a way lies on neither the
+  name of a system nor its number of places (`starmap-ways.test.mjs`).
+- [x] In all three views no other way lies nearer to the text of a way than its own
+  (`starmap-ways.test.mjs`).
+- [x] In all three views a way runs through no name that has another free spot, and a name lies over the
+  ways, the names of the systems in the overview too (`starmap-ways.test.mjs`).
+- [x] No button lies on a marker or name of a level as it opens, and no filter chip while enough room
+  stays, in all three views (`starmap-scene.test.mjs`, `starmap-steps.test.mjs`).
+- [x] However many rows of chips lie over a small map, more than the root of a level has a place beside
+  the buttons, in all three views (`starmap-scene.test.mjs`).
+- [x] The faded edges follow the scroll position and the chips that come and go
+  (`krt-scroll-cue.test.mjs`); an added chip and one with the keyboard focus come into view, one that is
+  tapped does not move, and the focus stays in the row when a chip is taken away
+  (`starmap-steps.test.mjs`).
+- [x] A lone chip shows its whole text on one line on a phone (`StarmapE2eTest`).
+- [x] At the end of the row on a phone, upright or sideways, the last chip's button and the reset can be tapped
+  (`StarmapE2eTest`).
+- [x] In *Schema* a badge at the root lies whole on the map, also before a way exists
+  (`starmap-ways.test.mjs`).
 
 ### Loading and live update
 
 #### REQ-MAP-013 — The objects load system by system from one cached catalogue
 
-- An **overview** loads first: the systems with their counts, the jump connections and a checksum per
-  system. Then the chosen system loads, and the others after it unasked.
+- An **overview** loads first: the systems with their counts, the jump connections, a checksum per
+  system and how many points a measurement may have (REQ-MAP-001). Then the chosen system loads, and
+  the others after it unasked.
 - The objects carry what the browser searches and filters: names, codes, nickname, kind, position,
   equipment, terminals and shops. Details, prices, item lists and stock load only when opened.
 - While a system is missing, search, list and filters say so („Pyro wird noch geladen"), and „Keine
@@ -147,19 +277,29 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Inventar | read again when the tab opens, when *Mein Bestand* is switched on and when the window returns to the front | none |
 
 - The hint appears only when a checksum differs, so a sync that changes prices alone raises none.
+- Map objects that change while a click swaps the systems raise the hint again
+  (`starmap-live.test.mjs`).
 - A visibility override, a place link, a shop link, a storage place or a surface type an admin
   changes announces the room `catalogue` beside `catalogue-admin` and empties the frontend's
   catalogue.
-- Stock is read again only while its tab is open or a stock switch is on.
+- Stock is read again only while its tab or the details of a star system or celestial body are open, or
+  a stock switch is on.
+- Every write that changes a stock the map shows announces the room of its row, whoever makes it: a
+  page, the Exchange, an import, the erasure or merge of an account, or a member's first org unit
+  joined or last one left, which moves their shared stock (REQ-INV-004).
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.
 - An account outside the roles of the room `catalogue` sees a change on its next load.
 
 **Acceptance**
 
-- [ ] An admin's visibility change raises the hint on another member's open map, and a price sync does
+- [x] An admin's visibility change raises the hint on another member's open map, and a price sync does
   not.
-- [ ] Applying the hint keeps the selected object, its tab and the filters.
+- [x] Applying the hint keeps the selected object, its tab and the filters.
+- [x] Booking in, a handover, a delivery and the erasure or merge of an account update the stock on an
+  open map.
+- [x] A member's first org unit joined and last one left announce the stock once when a row moved, and
+  not when none did (`InventoryOrgUnitReconcilerTest`).
 
 ### Place details
 
@@ -174,9 +314,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - A button for more rows or for another try stays while it waits, and hands the focus to the first new
   row or the new content.
 - **Überblick:** the equipment, the refinery yields with their 7- and 30-day averages
-  (REQ-REFINERY-026) and, at the very bottom, the game's description.
-- A place without a UEX link says „Keine Handelsdaten verknüpft". One no longer in the game shows head
-  and stock only.
+  (REQ-REFINERY-026) and, at the very bottom, the game's description, marked with its language.
+- A place with neither a UEX place nor a shown terminal says „Keine Handelsdaten verknüpft". One no
+  longer in the game shows head and stock only.
 
 **Acceptance**
 
@@ -190,7 +330,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip and, for a member without a pointer, in the list *Herkunft der Angaben* below the equipment. An amenity the map does not know shows under its English name |
 | Loading dock | an admin's override beats both |
 | Refinery | REQ-REFINERY-020 only, so the map names the refineries a refinery order offers |
-| Faction, jurisdiction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
+| Jurisdiction | the archive's name leads (REQ-P4K-034), in the page's game-text language (REQ-P4K-023) and in English where it has no German one; UEX names it only where the archive gives no name |
+| Faction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
 | Armistice, monitoring | UEX only |
 
 An out-of-service station shows the equipment the archive lists, also in filters and counts; the owner
@@ -200,6 +341,8 @@ accepted this.
 
 - [x] A clinic only UEX names and a freight elevator only the archive names both show, each with its
   origin.
+- [x] A place shows the archive's name of its jurisdiction although UEX gives another, and the name
+  UEX gives where the archive has none.
 - [x] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
 
 #### REQ-MAP-017 — *Handel* lists the commodity terminals with prices and ages
@@ -213,13 +356,22 @@ accepted this.
 
 **Acceptance**
 
-- [ ] An expired price is shown muted at the place and is not named as the best price of its area.
+- [x] An expired price is shown muted at the place and is not named as the best price of its area.
 
 #### REQ-MAP-018 — *Läden* lists the shops and searches their items
 
-- One row per shop with name, kind and number of items. A shop opens its item list with price and age,
-  loaded page by page and searchable. A price older than 30 days (`starmap.shops.old-after-days`) is
-  marked „alt" and stays.
+- One row per shop with name, kind and number of items, by name. Shops with the same name keep a
+  fixed order.
+- A shop linked to a UEX terminal has the terminal's name. Any other shows its registry name, or that
+  of its entity, tidied: a technical prefix (`SCShop_`, `RS_`, `XS_`, `S_`, `M_`, `L_`, `XL_`, `XT_`)
+  and the name of its place go, underscores become spaces, and words written together stay
+  („TammanyAndSons_Lorville" → „TammanyAndSons"). Where nothing would be left, the name stays as it
+  is. Every page names a shop this way (REQ-P4K-044).
+- Shops without items to open that share name and kind fold into one row with their number
+  („CryAstro Resupply All · Laden · 7×"), which opens nothing. A shop with items always has its own
+  row. The tab counts shops, not rows.
+- A shop opens its item list with price and age, loaded page by page and searchable. A price older
+  than 30 days (`starmap.shops.old-after-days`) is marked „alt" and stays.
 - Items only the linked P4K shop's list names stand below as „Preis unbekannt". A P4K shop without a
   UEX terminal appears without prices.
 - Vehicle dealers, rentals and fuel stations show by name only, since their prices are not synced.
@@ -232,20 +384,27 @@ accepted this.
 **Acceptance**
 
 - [x] A shop with about 1,000 items opens page by page, and its search reaches all of them.
+- [x] An unlinked shop shows its tidied name, on the map and on an item's page.
+- [x] Shops of one name and kind without items are one row with their number; one with items or of
+  another kind has its own row, and the tab still counts every shop.
+- [x] A shop is found by its shown name and by its name in the game.
 
 #### REQ-MAP-019 — A celestial body and a system count what lies on them
 
+- The first row of a level („Über Hurston") opens them, and so does choosing the level on screen again.
 - Counts per kind and per equipment („Raffinerie 3"), and per stock source the entries and places
   („Mein Lager: 14 Einträge an 3 Orten"). The counts ignore the filters. Amounts are never summed.
 - Choosing a count sets the map's filter (REQ-MAP-022); the filter's chip flashes, and a message
-  offers *Rückgängig*. Choosing a stock source switches on its block and *Nur Orte mit Bestand* and
-  narrows both to that source.
+  offers *Rückgängig*, which hands the keyboard focus to the filter button. Choosing a stock source
+  switches on its block and *Nur Orte mit Bestand* and narrows both to that source.
 - A search for one commodity sets the commodity filter and names the area's best buy and sell price
-  with place and age.
+  with place and age. An expired or unknown price is never the best, and neither price nor name of the
+  commodity before stands there while the next one loads or fails.
+- The details read both stock blocks while they are open, whatever stock layers are on.
 
 **Acceptance**
 
-- [ ] Choosing „Raffinerie 3" on a planet filters the map, and *Rückgängig* restores the filters.
+- [x] Choosing „Raffinerie 3" on a planet filters the map, and *Rückgängig* restores the filters.
 
 ### Stock
 
@@ -266,7 +425,10 @@ accepted this.
   dir"). A section's count is the number of entries its rows stand for; the tab's count adds them up,
   an entry that stands in both blocks counted once.
 - The tab is read again each time it opens and when the window returns to the front, and keeps the
-  pages of a section that were loaded. A tab that failed to load stays and offers to be read again.
+  pages of a section that were loaded, one asked for meanwhile included.
+- A tab of the details that never loaded says so and offers to be read again. Once it has loaded, a
+  failed read keeps its content with an open shop, its page and the typed text, and a note above it
+  („Nicht aktualisiert. Du siehst den letzten Stand.") offers *Erneut versuchen*.
 
 **Nothing leaks.** These rules bind every read of stock on the map:
 
@@ -282,9 +444,9 @@ accepted this.
 
 - [x] For each source, the map shows a caller exactly the entries its page shows them at the place,
   for a member, a Logistician, an officer and an admin.
-- [ ] Another member's ship at a place changes no row, count, sign or filter result for an officer.
-  The tab is built; signs and filters are not.
+- [x] Another member's ship at a place changes no row, count, sign or filter result for an officer.
 - [x] A place where only entries outside the caller's reach lie looks the same as an empty one.
+- [x] A failed read of an open tab leaves what it shows and adds the note.
 
 #### REQ-MAP-021 — Two layers mark the places with stock
 
@@ -292,12 +454,14 @@ accepted this.
   data loads only once one is on.
 - A place with stock carries a small crate, filled for own stock, outlined for the unit's, side by
   side when both apply. A group marker and a celestial body carry it when something below them has it.
-  The crate has no number.
+  The crate has no number. The rows of the list show the same crates with their names.
+- The places are read again when a layer is switched on and when the window returns to the front. A
+  read that failed keeps the crates and offers to be repeated.
 
 **Acceptance**
 
-- [ ] With both layers off the map requests no stock.
-- [ ] A planet carries the filled crate when own stock lies on one of its moons.
+- [x] With both layers off the map requests no stock.
+- [x] A planet carries the filled crate when own stock lies on one of its moons.
 
 ### Search and filters
 
@@ -331,33 +495,54 @@ accepted this.
 
 - Filters apply to all systems; the overview shows the matches per system. A place that does not match
   leaves the map. Celestial bodies and gateways stay, and their numbers count matches only. The chosen
-  object stays whatever would hide it.
+  object stays whatever would hide it, and so does one a link names while measuring, until the member
+  chooses again or leaves the level.
+- The list leaves out a gateway that does not match, and with a filter besides the kinds a star, planet
+  or moon that holds no match, unless the chosen object lies on it. With the celestial bodies switched off, a planet
+  or moon that still holds a shown place stays, because the way to that place leads through it.
+- *Nur Orte mit Bestand* is not remembered and switches off with the last stock layer. It reads the same
+  places as the layers, so a place it leaves out lies outside the caller's stock or outside their
+  rights, and the page does not tell which.
+- Switching a stock block off takes the filter by one of its sources (REQ-MAP-019) with it.
+- Emptying the field for the commodity or choosing „Keine Ware" ends its filter; typing alone changes
+  nothing. A search that failed says so in the list. Escape closes the open list first and the panel
+  then.
+- The filter panel offers the equipment that at least one loaded place has. Its numbers are those of
+  the star system on screen, in the overview those of all systems, whatever the filters are. A tile
+  holds its longest name and a number of three digits, on two lines where it is narrow.
 - A match whose kind is off stays off, and the list says „5 weitere Treffer in ausgeschalteten Arten:
   einblenden".
-- Active filters show as removable chips and are counted on the filter button. *Zurücksetzen* restores
-  the kinds' starting state and clears the rest.
+- Active filters show as removable chips and are counted on the filter button. *Alle
+  zurücksetzen* restores the kinds' starting state and clears the rest.
 - Commodity, item and stock are asked from the backend, which returns the matching places only. A
   failed request is shown as one, never as „Keine Treffer".
 
 **Acceptance**
 
-- [ ] Two equipment values leave only places that have both; two kinds leave places of either.
-- [ ] A failed stock filter shows the failure and keeps the last state.
+- [x] Two equipment values leave only places that have both; two kinds leave places of either.
+- [x] With a stock filter the list names no moon without a match.
+- [x] Every tile of the panel holds its name and a three-digit number, on a phone and a desktop.
+- [x] A failed stock filter shows the failure and keeps the last state.
+- [x] An emptied commodity field and „Keine Ware" after typing end the filter.
 
 #### REQ-MAP-024 — A commodity filter lists its places by price
 
 - The matches are all places that trade the commodity in the chosen direction, best price first, with
   the price's age. Expired prices and „Preis unbekannt" follow at the end, muted. An item filter lists
   the places whose shops sell it the same way.
+- A place stands in the list once, with its best terminal. An item's price counts as expired after the
+  days of REQ-MAP-018 (`starmap.shops.old-after-days`). The list covers all systems, whatever level is
+  on screen, and names the systems that are not loaded.
 - The filter starts empty on every visit and is not remembered.
 
 **Acceptance**
 
-- [ ] A better but expired price stands below every price that is not expired.
+- [x] A better but expired price stands below every price that is not expired.
 
 #### REQ-MAP-025 — One place list is the result list and the text alternative
 
-- Without a search it lists the area on screen, grouped by celestial body; with a filter the matches;
+- Without a search it lists the area on screen, grouped by celestial body, in *Schema* the whole
+  level, whatever part of the tree is on screen; with a filter the matches;
   with a search the hits of all systems.
 - A body stands first in its own group, followed by its places, ordered by kind and then by name. A
   moon is a group of its own after its planet. The star and the places without a body stand first,
@@ -369,8 +554,10 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
-  alone.
+- [x] In *Schema* the list names every place of a level that is higher than the map
+  (`starmap-steps.test.mjs`).
+- [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
+  alone (`StarmapMeasuringE2eTest`).
 
 ### Views and drawing
 
@@ -380,11 +567,13 @@ accepted this.
   map opens in *Aufsicht*; the browser remembers the last choice.
 - A view keeps the direction and compresses the distance from the centre as `(d / dmax)^0.6`. *Schema*
   shows the tree of bodies and places without position or distance. Numbers are always real.
-- Switching the view keeps level, selection, filters, layers and measurement.
+- Switching the view keeps level, selection, filters, layers and measurement. All views stand on the
+  canvas colour.
 
 **Acceptance**
 
-- [ ] Each acceptance scenario of selection, filter, stock and measuring passes in all three views.
+- [x] Each acceptance scenario of selection, filter, stock and measuring passes in all three views
+  (`starmap-steps.test.mjs`, `starmap-measure.test.mjs`).
 
 #### REQ-MAP-027 — A member moves through the levels by tap, zoom, breadcrumb and keyboard
 
@@ -393,16 +582,19 @@ accepted this.
 - A screen reader hears the level entered, the object the keyboard stands on, a selection, a group
   zoomed into or opened in the list, and a cleared selection.
 - An object stays in view from its choice until the member moves the map, also when its details take
-  room from the map.
+  room from the map. The list shows its row, wherever the choice came from, and the page never scrolls.
 - Arrow keys go to the next object in that direction, Enter selects or enters, Escape clears the
   selection and then goes one level up, plus and minus zoom. Buttons for one level up, zoom and reset
   stand on the map. In the overview the button for one level up stays in place and has no effect, which
   a screen reader hears.
+- The drawing shows its focus frame to the keyboard only; a tap or a drag does not bring it up.
 - `prefers-reduced-motion` replaces movements by a cut.
 
 **Acceptance**
 
 - [x] The way from the overview to a moon's outpost and back works by keyboard alone.
+- [x] Dragging the map with the mouse shows no focus frame; reaching it by keyboard shows the one of
+  the design system (`StarmapFocusFrameE2eTest`).
 
 #### REQ-MAP-028 — The 3D view loads on demand and is optional
 
@@ -418,7 +610,7 @@ accepted this.
 **Acceptance**
 
 - [x] The page in *Aufsicht* requests no file of three.js.
-- [ ] The view runs under the enforced Trusted Types policy without a violation.
+- [x] The view runs under the enforced Trusted Types policy without a violation.
 - [x] A place on the far side has no marker, is named so in the list and comes to the front when it is
   chosen.
 
@@ -460,9 +652,10 @@ accepted this.
   that leaves waypoints out (*Schema*) joins the ends instead. A way there and a way back run beside
   each other, and an arc bends over its body.
 - Where a path leaves the level, a mark names the next level and leads there by tap, click or key.
-  Where it enters the level, a mark names the level it comes from in the same way.
+  Where it enters the level, a mark names the level it comes from in the same way. The mark stands at
+  the gateway; in *Schema*, when the gateway is not shown, at the nearest object of the way that is.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
-- The first layers are the two of REQ-MAP-021; the measurement and the trade route follow.
+- The first layers are the two of REQ-MAP-021; the measurement is the third, and the trade route follows.
 - View, layers and star field share one menu on the map, whose button names the current view.
 
 **Acceptance**
@@ -470,7 +663,7 @@ accepted this.
 - [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
 - [x] A path between two systems carries a mark at the gateway of either system
-  (`starmap-ways.test.mjs`).
+  (`starmap-ways.test.mjs`), also with the gateways switched off.
 
 #### REQ-MAP-032 — The page has three arrangements
 
@@ -478,15 +671,42 @@ accepted this.
 - **768 to 1199 px:** one column on the right; the details replace the list, and closing brings it
   back.
 - **Below 768 px:** the details are a sheet from below with three heights (head only, half, 82 %). The
-  place list uses the same sheet.
+  place list uses the same sheet, whose search stands in its head and shows at every height.
+- While a measurement has points, the half-open sheet shows its first way and *Beenden* instead of the
+  search. While the member searches there, so while the search has the focus or a term, search and hits
+  take the place of the measurement. A hit that becomes a point ends the search, and the list shows the
+  level of the point.
+- The first way fits there without scrolling on a page from 667 px height and 375 px width, as long as it
+  has no warning. With warnings, more ways or less room the measurement scrolls, and *Letzten Punkt
+  entfernen* and *Beenden* stay in place below it.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
   page is a size container and arranges itself by container queries (REQ-UI-009).
+- A ship or drive whose name is too long for its field ends in an ellipsis.
+- From 768 px on the measurement takes at most 60 % of the panel and scrolls. It fades at a cut upper or
+  lower edge like the filter chips (REQ-UI-009), but not while its list of ships is open, which reaches
+  beyond it.
+- The map fills the window between the header and the pinned footer, on a phone the tab bar, and the
+  page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
+  reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
+  height the end of the map comes to lie above the footer or the tab bar.
 
 **Acceptance**
 
-- [ ] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
+- [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
+- [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
+  measurement, on a planet too; a point with the focus stands above the buttons
+  (`StarmapMeasuringE2eTest`).
+- [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).
+- [x] The measurement fades where it is cut (`krt-scroll-cue.test.mjs`).
+- [x] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).
+- [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
+  a point clears it, a refused one does not (`starmap-measure.test.mjs`).
+- [x] On a phone held sideways and in a low desktop window the map with its buttons and the list show
+  in full on the first screen (`PageFooterE2eTest`, `StarmapE2eTest`).
+- [x] The page scrolls only in a low window, and there the map can be scrolled out from under the
+  footer or the tab bar, its buttons included.
 
 ### Address, jumps and access
 
@@ -499,15 +719,17 @@ accepted this.
   Bestand*, a stock source and a measurement.
 - Filters in a link replace the remembered ones (REQ-UI-017); a commodity is applied but not
   remembered. A link without filters leaves the remembered ones alone.
-- An unknown id opens the map with „Ort nicht gefunden". The id of an object that was merged or moved
-  opens the object it redirects to (REQ-P4K-115, REQ-P4K-116).
+- An unknown id opens the map with „Ort nicht gefunden". An unknown commodity or item is dropped
+  with „Ware oder Gegenstand nicht gefunden", without an offer to try again. The id of an object
+  that was merged or moved opens the object it redirects to (REQ-P4K-115, REQ-P4K-116).
 - Choosing an object adds a step to the browser history, a filter change does not. A link opens in the
   same tab.
 
 **Acceptance**
 
-- [ ] A copied address opens the same object, tab and filters for another member.
-- [ ] A link to a moved id opens the place it redirects to.
+- [x] A copied address opens the same object, tab and filters for another member.
+- [x] A link to a moved id opens the place it redirects to.
+- [x] A link with an unknown commodity opens the map without a filter and says so.
 
 #### REQ-MAP-034 — A map symbol leads from a place name to the map, and the map leads back
 
@@ -515,10 +737,11 @@ accepted this.
   Sternenkarte zeigen", with a touch area of 44 px on a phone. The name itself is no link.
 - **From:** Mein Lager, Einheitslager, Hangar, Inventar, the refinery list and detail, stock and
   refinery orders on job orders and missions, purchasing deliveries, the terminals of the material
-  page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte*. Not from selection
+  page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection
   fields, a mission's meeting point and other admin pages.
 - A jump from stock opens *Bestand*, one from a terminal *Handel*, any other *Überblick*. A name
-  without a map object has no symbol.
+  without a map object has no symbol. After a redraw no symbol leads to the place that stood there
+  before; while the map does not answer, a name a script renders stands without one.
 - The material page links „Verkaufsorte auf der Karte" and „Kauforte auf der Karte", each only when
   such places exist.
 - **Back:** each section of *Bestand* opens its page filtered to the place by id: the two Lager pages,
@@ -527,8 +750,12 @@ accepted this.
 
 **Acceptance**
 
-- [ ] Each listed page shows the symbol at a linked place and none at an unlinked one.
-- [ ] A link from *Bestand* opens a page that lists exactly the section's entries.
+- [x] Each listed page shows the symbol at a linked place and none at an unlinked one.
+- [x] The stock a job order unfolds below a material shows it at each entry and opens *Bestand*
+  (`orders-detail-inventory.test.mjs`).
+- [x] A redrawn list and a late answer leave no symbol of another place, and a list of more than 100
+  places gets its symbols (`krt-map-symbols.test.mjs`).
+- [x] A link from *Bestand* opens a page that lists exactly the section's entries.
 
 #### REQ-MAP-035 — Every signed-in member may open the map
 
@@ -538,25 +765,29 @@ accepted this.
   verwalten" (REQ-UI-026). The quick access finds places (REQ-UI-033).
 - Reads of commodity and stock filters share a budget of 120 per minute and member
   (`starmap.filter.budget`, REQ-SEC-033). Beyond it the last state stays with a note, and the page
-  tries again after `Retry-After`.
-- Stock is cached nowhere (`no-store`, REQ-SEC-031). Place and commodity ids travel in the query
-  string. No log line and no metric label names a member, place, search text, commodity, ship or
-  stock.
+  tries again after `Retry-After`, never before, whatever the member switches meanwhile.
+- Stock is cached nowhere (`no-store`, REQ-SEC-031). Every read that names a place, a shop, a commodity,
+  an item or a ship type carries its id in the query string, on the page's addresses and on the
+  backend's; a star system stands in the path, because the page reads every system anyway. No log line
+  and no metric label names a member, place, search text, commodity, ship, ship type or stock.
 - Reading the map changes nothing and records no audit event (REQ-AUDIT-001). Its one writing place,
   the step buttons of a running flight, follows the flight's rules (REQ-TRADE-194).
 
 **Acceptance**
 
-- [ ] A signed-out request is sent to the login; an account without a unit opens the map without the
+- [x] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
-- [ ] The 121st filter request within a minute answers `429` with `Retry-After`.
+- [x] A member who has used up the 120 filter requests gets `429` with `Retry-After`.
+- [x] The log of a read of a place, a shop, a commodity, an item or the drives of a ship type holds none
+  of their ids (`StarmapControllerTest`, `MeasurementControllerTest`, `StarmapControllersMvcTest`), and
+  the log of a call to the backend leaves the query string out (`WebClientLoggingFilterTest`).
 
 #### REQ-MAP-036 — The map is measured and watched
 
 - `basetool_starmap_objects{kind}` counts the map objects by kind. The measuring metrics are
   REQ-MAP-007. Request times, caches, refused requests and the quick access use the existing metrics.
 - Alerts, all `warning`, each with a promtool rule test that fires and stays silent:
-  - `StarmapObjectsMissing`: no map objects, or over 20 % fewer than the day before.
+  - `StarmapObjectsMissing`: no map objects, or over 20 % fewer than the day before, for 15 minutes.
   - `StarmapErrors`: over 5 % server errors on the map's addresses for 10 minutes.
   - `StarmapSlow`: the p95 of the map's addresses above 1 s for 10 minutes.
 - The dashboard `17-starmap` shows objects by kind, requests, errors and times of the map's addresses,
@@ -564,7 +795,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] Every alert has a rule test; every panel queries an existing metric.
+- [x] Every alert has a rule test; every panel queries an existing metric.
 
 ### Measuring
 
@@ -582,8 +813,10 @@ accepted this.
   time, the total reads "unbekannt", and the page sends no request with it. The other sections keep
   their values. Removing the point joins its neighbours and measures again. A refusal while no point is missing is a failure
   (REQ-MAP-006).
-- A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The way between two consecutive
-  points is a **section**. Each section and the total show.
+- A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The
+  page takes the limit from the server and names it when it refuses a point. A stored chain with more
+  points than the limit loses those beyond it, and the page says so. The way between two
+  consecutive points is a **section**. Each section and the total show.
 - A measurement lives in the browser tab. It survives a reload and a change of page and ends with
   *Beenden* or with the tab. It is not in the address of the map and is stored nowhere else.
 
@@ -595,6 +828,10 @@ accepted this.
 - [x] A point an admin hides while the chain is open is marked, keeps the other sections' values and
   can be removed; the page sends no further request with it (`starmap-measure.test.mjs`).
 - [x] An eleventh point is refused by the page (`starmap-measure.test.mjs`).
+- [x] With a lower limit in the settings the page refuses the first point above it and names the limit
+  (`StarmapServiceTest`, `StarmapControllersMvcTest`, `starmap-measure.test.mjs`).
+- [x] A chain stored under a higher limit is cut down to the present one with a sentence, and no request
+  carries more points (`starmap-measure.test.mjs`).
 - [x] A reload keeps the chain; a new tab starts without one (`starmap-measure.test.mjs`).
 
 #### REQ-MAP-002 — The distance of a section is the flown path
@@ -605,8 +842,8 @@ accepted this.
 - The straight line shows beside it only where it differs within one system. Between systems there is
   none, since each system has a frame of its own.
 - A section across systems names its gateways.
-- Every distance carries "≈". Bodies turn in the game while the stored positions are fixed; the help
-  says so, and a single section carries no note of its own.
+- Every distance carries "≈". Bodies turn in the game while the stored positions are fixed; a
+  sentence at the end of the measuring panel says so, and a single section carries no note of its own.
 
 **Acceptance**
 
@@ -614,6 +851,8 @@ accepted this.
   between two systems carries no straight line and names its gateways in order
   (`MeasurementServiceTest`).
 - [x] The page shows both (`starmap-measure.test.mjs`).
+- [x] The page says in German and English why a distance is approximate
+  (`StarmapControllersMvcTest`).
 
 #### REQ-MAP-003 — A celestial body is measured to its surface
 
@@ -742,7 +981,9 @@ accepted this.
 - **Extend:** while measuring, choosing a marker, a row of the place list or a search hit appends it;
   the last point can be taken back. Tapping a celestial body enters it; "… selbst messen" appends the
   body itself.
-- **End:** *Beenden* or Esc.
+- **End:** *Beenden* or Esc. Esc closes an open list or menu and empties the search field first.
+- A link to a place brings it into view without making it a point; it stays as a chosen object does
+  (REQ-MAP-023).
 - All of it works from the place list by keyboard and screen reader.
 - The path is a white dashed line with lettered points, in all three views, its numbers real while
   the drawing is compressed. In the Schema a section is one line with its distance and time.
@@ -752,8 +993,11 @@ accepted this.
 **Acceptance**
 
 - [x] A chain of three points is built, shortened and ended by keyboard alone
+  (`StarmapMeasuringE2eTest`).
+- [x] Esc ends the measurement from its own fields, and from the search field once that is empty
   (`starmap-measure.test.mjs`).
-- [ ] A measuring point stays drawn when a filter is set that does not match it.
+- [x] A measuring point stays drawn when a filter is set that does not match it
+  (`starmap-steps.test.mjs`).
 
 ## Out of scope
 

@@ -23,9 +23,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
@@ -148,7 +148,7 @@ public class P4kResourceGroupReconciler {
 
   /**
    * Writes the names the P4K leads onto a matched group, a shared name told apart by the class
-   * name.
+   * name; a name the catalogue cannot read is reported and leaves the stored one.
    *
    * @param writer the row's writer
    * @param row the group
@@ -160,13 +160,17 @@ public class P4kResourceGroupReconciler {
       @NotNull MaterialCategory row,
       @NotNull P4kResourceGroupDto group,
       @NotNull P4kResourceGroupNames names) {
-    writer.leadKey(
-        P4kRowKey.NAME,
-        P4kReportColumns.NAME,
-        row,
-        MaterialCategory::getName,
-        names.english(group).value(),
-        row::setName);
+    if (P4kLocalisedText.isUnreadable(group.name())) {
+      writer.reportUnreadable(P4kReportColumns.NAME, group.name());
+    } else {
+      writer.leadKey(
+          P4kRowKey.NAME,
+          P4kReportColumns.NAME,
+          row,
+          MaterialCategory::getName,
+          names.english(group).value(),
+          row::setName);
+    }
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),
@@ -189,7 +193,8 @@ public class P4kResourceGroupReconciler {
    * @param names the written names of the catalogue's groups
    * @param guid the record's GUID, {@code null} when it has none
    * @param context the run
-   * @return the created group (unsaved in a preview), or {@code null} when it has no GUID or name
+   * @return the created group (unsaved in a preview), or {@code null} when it has no GUID or no
+   *     name its column holds
    */
   @Nullable
   private MaterialCategory create(
@@ -205,12 +210,18 @@ public class P4kResourceGroupReconciler {
     row.setName(name);
     row.setNameDe(names.german(group).value());
     row.setClassName(group.className());
+    if (!P4kNewRows.admit(P4kKind.RESOURCE_GROUP, group, row, context)) {
+      return null;
+    }
     if (context.isApply()) {
       context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
       repository.save(row);
     }
     context.indexResourceGroup(guid, row);
     context.getReport().added(P4kKind.RESOURCE_GROUP, group);
+    context
+        .getReport()
+        .ifUnreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.NAME, group.name());
     return row;
   }
 
@@ -231,9 +242,9 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kImportContext context) {
     P4kSourced<String> stated = group.parentGuid();
     if (stated.keepsStored()) {
-      if (stated.gap() == P4kGap.UNREADABLE) {
-        context.getReport().unreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.PARENT_ID);
-      }
+      context
+          .getReport()
+          .ifUnreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.PARENT_ID, stated);
       return;
     }
     MaterialCategory parent = context.resourceGroup(stated.value());

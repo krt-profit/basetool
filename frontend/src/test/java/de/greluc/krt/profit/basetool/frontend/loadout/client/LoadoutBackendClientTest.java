@@ -63,7 +63,7 @@ class LoadoutBackendClientTest {
     client.ofShip(SHIP);
     client.equipment(LOADOUT);
     client.preview(SHIP, new LoadoutPreviewRequest(List.of(), null, List.of()));
-    client.calculate(SHIP, new LoadoutCalculationRequest(List.of()));
+    client.calculate(SHIP, new LoadoutCalculationRequest(List.of(), List.of()));
     client.create(SHIP, new LoadoutCreateRequest("Eskorte", null));
     client.copy(LOADOUT, new LoadoutCopyRequest("Eskorte 2"));
     client.label(LOADOUT, new LoadoutLabelRequest("Eskorte", null, 2L));

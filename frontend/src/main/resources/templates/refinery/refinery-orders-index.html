@@ -65,7 +65,7 @@
                         </a>
                     </td>
                     <td th:attr="data-label=#{refineryorder.list.refinery}">
-                        <span class="cell-title refinery-location" th:text="${o.location != null ? o.location.name : '—'}">ARC-L1</span>
+                        <span class="cell-title refinery-location"><span th:replace="~{starmap/fragments/place-map :: name(${o.location?.id}, ${o.location?.name ?: '—'}, 'stock')}">ARC-L1</span></span>
                         <span class="cell-sub" th:if="${o.refiningMethod != null}" th:text="${o.refiningMethod.name}">Dinyx Solventation</span>
                     </td>
                     <td class="refinery-done" th:attr="data-label=#{refineryorder.list.done}">

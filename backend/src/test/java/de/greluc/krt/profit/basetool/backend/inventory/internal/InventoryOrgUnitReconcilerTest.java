@@ -61,6 +61,7 @@ class InventoryOrgUnitReconcilerTest {
   @Mock private InventoryItemRepository inventoryItemRepository;
 
   @Mock private AuditService auditService;
+  @Mock private LagerLiveSync liveSync;
   private InventoryOrgUnitReconciler reconciler;
 
   private Material matA;
@@ -75,7 +76,8 @@ class InventoryOrgUnitReconcilerTest {
                 inventoryItemRepository,
                 org.mockito.Mockito.mock(OrderLinkedStockWriteObserver.class)),
             inventoryItemRepository,
-            auditService);
+            auditService,
+            liveSync);
     matA = new Material();
     matA.setId(UUID.randomUUID());
     matB = new Material();
@@ -204,6 +206,47 @@ class InventoryOrgUnitReconcilerTest {
     assertNull(a.getOwningOrgUnit());
     assertNull(b.getOwningOrgUnit());
     verify(auditService, never()).record(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void joiningTheFirstOrgUnit_tellsTheOpenLagerOnce() {
+    UUID userId = UUID.randomUUID();
+    InventoryItem a = sharedRow(null, 4.0, matA, 900);
+    InventoryItem b = sharedRow(null, 6.0, matB, 900);
+    when(inventoryItemRepository.findByUserIdAndPersonalFalse(userId)).thenReturn(List.of(a, b));
+
+    reconciler.onUserGainedFirstOrgUnit(userId, squadron(UUID.randomUUID()));
+
+    verify(liveSync).stockChanged();
+  }
+
+  @Test
+  void leavingTheLastOrgUnit_tellsTheOpenLagerOnce() {
+    UUID userId = UUID.randomUUID();
+    OrgUnit org = squadron(UUID.randomUUID());
+    InventoryItem a = sharedRow(org, 4.0, matA, 900);
+    InventoryItem b = sharedRow(org, 6.0, matB, 900);
+    when(inventoryItemRepository.findByUserIdAndPersonalFalse(userId)).thenReturn(List.of(a, b));
+
+    reconciler.onUserLostLastOrgUnit(userId);
+
+    verify(liveSync).stockChanged();
+  }
+
+  @Test
+  void aMembershipThatMovesNoRow_tellsNobody() {
+    UUID userId = UUID.randomUUID();
+    OrgUnit org = squadron(UUID.randomUUID());
+    InventoryItem stamped = sharedRow(org, 4.0, matA, 900);
+    InventoryItem ownerless = sharedRow(null, 4.0, matA, 900);
+    when(inventoryItemRepository.findByUserIdAndPersonalFalse(userId))
+        .thenReturn(List.of(stamped))
+        .thenReturn(List.of(ownerless));
+
+    reconciler.onUserGainedFirstOrgUnit(userId, squadron(UUID.randomUUID()));
+    reconciler.onUserLostLastOrgUnit(userId);
+
+    verify(liveSync, never()).stockChanged();
   }
 
   private InventoryItem sharedRow(OrgUnit org, double amount, Material material, int quality) {

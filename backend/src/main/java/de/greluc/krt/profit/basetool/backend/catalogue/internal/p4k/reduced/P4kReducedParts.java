@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -68,6 +69,7 @@ final class P4kReducedParts {
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
   private final P4kReducedJumpPoints jumpPoints = new P4kReducedJumpPoints();
   private final P4kReducedStarmapAmenities starmapAmenities = new P4kReducedStarmapAmenities();
+  private final P4kReducedJurisdictions jurisdictions = new P4kReducedJurisdictions();
   private final P4kReducedStorage storage = new P4kReducedStorage();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
@@ -163,6 +165,8 @@ final class P4kReducedParts {
       jumpPoints.accept(path, row);
     } else if (P4kReducedStarmapAmenities.AMENITIES.equals(path)) {
       starmapAmenities.accept(row);
+    } else if (P4kReducedJurisdictions.JURISDICTIONS.equals(path)) {
+      jurisdictions.accept(row);
     } else if (P4kReducedStorage.INVENTORIES.equals(path)) {
       storage.accept(row);
     } else if (P4kReducedBlueprints.PATHS.contains(path)) {
@@ -200,11 +204,12 @@ final class P4kReducedParts {
   P4kCatalogue build(@NotNull P4kCatalogueHead stated) {
     P4kCatalogueHead head = rowKeys.narrow(stated);
     P4kShipStorePledges shipStorePledges = pledges.build();
-    Map<P4kCargoShape, P4kValueOrigin> containerShapes = items.containerShapes();
+    P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
         head.withCompleteness(
-            P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
+            P4kKind.SHIP_PLEDGE,
+            shipStorePledges.isComplete(head.exportComplete()) && isPledgeReadable(head)),
         listings.manufacturers(texts),
         items.build(
             texts,
@@ -219,9 +224,14 @@ final class P4kReducedParts {
             guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
             powerPools),
         resources.commodities(texts),
-        blueprints.blueprints(texts),
+        blueprints.blueprints(texts, head.isComplete(P4kKind.BLUEPRINT)),
         starmap.build(
-            texts, storage, jumpPoints, starmapAmenities, head.isComplete(P4kKind.STARMAP_OBJECT)),
+            texts,
+            storage,
+            jumpPoints,
+            starmapAmenities,
+            jurisdictions,
+            head.isComplete(P4kKind.STARMAP_OBJECT)),
         listings.shops(),
         listings.storeSlugs(),
         shipStorePledges,
@@ -230,11 +240,16 @@ final class P4kReducedParts {
         resources.types(texts),
         cargoLoading.build(),
         blueprints.categories(texts),
-        blueprintPools.build(texts),
+        blueprintPools.build(texts, head.isComplete(P4kKind.BLUEPRINT_POOL)),
         blueprints.references(texts),
         reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
         new P4kContractCatalogue(contracts.build(texts), scenarios.build()),
         texts.byKey());
+  }
+
+  private static boolean isPledgeReadable(@NotNull P4kCatalogueHead head) {
+    return head.unreadKeys().stream()
+        .noneMatch(key -> P4kReducedPledges.PATHS.contains(key.dataset()));
   }
 
   /**
@@ -275,6 +290,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedStarmap.PATHS);
     held.addAll(P4kReducedJumpPoints.PATHS);
     held.add(P4kReducedStarmapAmenities.AMENITIES);
+    held.add(P4kReducedJurisdictions.JURISDICTIONS);
     held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);

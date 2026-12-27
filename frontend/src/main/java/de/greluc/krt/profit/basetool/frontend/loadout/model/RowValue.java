@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.frontend.loadout.model;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One key value in a row of the slot table.
+ * One key value of a part, in a row of the slot table or of the part dialog.
  *
  * @param labelKey the message key of its label
  * @param text the formatted value with its unit
+ * @param amount the plain number, which the part dialog sorts by
  * @param estimated whether it rests on an assumption (REQ-LCALC-001)
  */
-public record RowValue(@NotNull String labelKey, @NotNull String text, boolean estimated) {}
+public record RowValue(
+    @NotNull String labelKey, @NotNull String text, double amount, boolean estimated) {}

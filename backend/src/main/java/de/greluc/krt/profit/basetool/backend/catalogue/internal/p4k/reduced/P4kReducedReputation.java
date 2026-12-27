@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationContextDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
@@ -94,6 +95,9 @@ final class P4kReducedReputation {
   /** The field naming the scope a context entry or a standing rule points at. */
   private static final String SCOPE = "scope";
 
+  /** The field linking a standing. */
+  private static final String STANDING = "standing";
+
   private final List<Function<P4kReducedTexts, P4kReputationStandingDto>> standings =
       new ArrayList<>();
   private final List<Function<P4kReducedTexts, P4kReputationScopeDto>> scopes = new ArrayList<>();
@@ -109,6 +113,14 @@ final class P4kReducedReputation {
    * flags, by faction reputation GUID.
    */
   private final Map<String, P4kValueOrigin> earnedOrigins = new HashMap<>();
+
+  /** Why the scopes of a faction reputation a gain names are not known, by its GUID. */
+  private final Map<String, P4kGap> earnerGaps = new HashMap<>();
+
+  /**
+   * Why a gain or a contract's gains are not known, or {@code null} when each names its faction.
+   */
+  private @Nullable P4kGap gainsGap;
 
   /**
    * Takes one row.
@@ -199,14 +211,15 @@ final class P4kReducedReputation {
     P4kSourced<String> scopeName = P4kReducedCells.sourcedText(row.get("scopeName"));
     P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get(DISPLAY_NAME));
     JsonNode map = row.get("standingMap");
+    P4kValueOrigin mapOrigin = P4kReducedCells.origin(map);
     P4kSourced<Long> initial =
-        within(map, P4kReducedCells.sourcedWhole(P4kReducedCells.child(map, "initialReputation")));
+        P4kReducedCells.sourcedIn(map, "initialReputation", P4kReducedCells::sourcedWhole)
+            .and(mapOrigin);
     P4kSourced<Long> ceiling =
-        within(map, P4kReducedCells.sourcedWhole(P4kReducedCells.child(map, "reputationCeiling")));
-    JsonNode ladder = P4kReducedCells.child(map, "standings");
-    List<String> standingGuids = P4kReducedCells.links(ladder);
-    P4kValueOrigin standingsOrigin =
-        P4kReducedCells.origin(map).and(P4kReducedCells.strictest(ladder));
+        P4kReducedCells.sourcedIn(map, "reputationCeiling", P4kReducedCells::sourcedWhole)
+            .and(mapOrigin);
+    P4kSourced<List<String>> standingGuids =
+        P4kReducedCells.sourcedIn(map, "standings", P4kReducedLists::links).and(mapOrigin);
     return texts ->
         new P4kReputationScopeDto(
             guid,
@@ -217,8 +230,7 @@ final class P4kReducedReputation {
             texts.resolve(nameId),
             initial,
             ceiling,
-            standingGuids,
-            standingsOrigin);
+            standingGuids);
   }
 
   /**
@@ -229,14 +241,6 @@ final class P4kReducedReputation {
    */
   @NotNull
   private static P4kReputationContextDto context(@NotNull JsonNode row) {
-    JsonNode scopeList = row.get("scopeContextList");
-    List<String> scopeGuids = null;
-    if (P4kReducedCells.value(scopeList).isArray()) {
-      scopeGuids = new ArrayList<>();
-      for (JsonNode entry : P4kReducedCells.list(scopeList)) {
-        scopeGuids.add(P4kReducedCells.link(entry.get(SCOPE)));
-      }
-    }
     JsonNode primary = row.get("primaryScopeContext");
     return new P4kReputationContextDto(
         guid(row),
@@ -244,36 +248,51 @@ final class P4kReducedReputation {
         recordPath(row),
         P4kReducedCells.identityOrigin(row),
         P4kReducedCells.sourcedText(row.get("sortOrderScope")),
-        P4kSourced.of(
-            P4kReducedCells.link(P4kReducedCells.child(primary, SCOPE)),
-            P4kReducedCells.strictest(primary)),
-        scopeGuids,
-        P4kReducedCells.strictest(scopeList));
+        P4kReducedCells.sourcedIn(primary, SCOPE, P4kReducedCells::sourcedLink)
+            .and(P4kReducedCells.strictest(primary)),
+        P4kReducedEntry.readList(row.get("scopeContextList"), entry -> entry.link(SCOPE)));
   }
 
   /**
    * Records the scopes a contract grants reputation in, when the contract belongs to a released
-   * build; a gain without a faction or a scope is left out. Every gain naming a faction, released
-   * or not, adds its origin and that of the contract's release flags to the faction's earned-scope
-   * origin.
+   * build; a gain the source gives no faction or no scope is left out. Every gain naming a faction,
+   * released or not, adds its origin and that of the contract's release flags to the faction's
+   * earned-scope origin. A gain that does not tell its faction and a contract that does not tell
+   * its gains may belong to any faction, so no faction's earned scopes are known; a gain that does
+   * not tell its scope or release leaves those of its faction unknown.
    *
    * @param row the contract's kept fields
    */
   private void earn(@NotNull JsonNode row) {
     boolean released = true;
+    boolean releaseUnreadable = false;
     P4kValueOrigin flagsOrigin = P4kValueOrigin.UNENCRYPTED;
     for (String flag : UNRELEASED_FLAGS) {
+      releaseUnreadable |= P4kReducedCells.isUnusable(row.get(flag), P4kReducedCells::bool);
       released &= !Boolean.TRUE.equals(P4kReducedCells.bool(row.get(flag)));
       flagsOrigin = flagsOrigin.and(flagOrigin(row, flag));
     }
     JsonNode gains = row.get(REPUTATION_GAINS);
+    if (!P4kReducedCells.value(gains).isArray()) {
+      gainsGap = worse(gainsGap, P4kReducedCells.gap(gains));
+    }
     P4kValueOrigin listOrigin = P4kReducedCells.origin(gains).and(flagsOrigin);
     for (JsonNode cell : P4kReducedCells.elements(gains)) {
       JsonNode gain = P4kReducedCells.value(cell);
-      String faction = P4kReducedCells.text(gain.get("factionReputationGuid"));
-      String scope = P4kReducedCells.text(gain.get("scopeGuid"));
+      P4kSourced<String> named =
+          gain.isObject()
+              ? P4kReducedCells.sourcedGuid(gain.get("factionReputationGuid"))
+              : P4kSourced.missing(P4kGap.UNREADABLE);
+      String faction = named.value();
       if (faction == null) {
+        gainsGap = worse(gainsGap, named.gap());
         continue;
+      }
+      P4kSourced<String> granted = P4kReducedCells.sourcedGuid(gain.get("scopeGuid"));
+      String scope = granted.value();
+      P4kGap gap = worse(releaseUnreadable ? P4kGap.UNREADABLE : null, granted.gap());
+      if (gap != null) {
+        earnerGaps.merge(faction, gap, P4kReducedReputation::worse);
       }
       earnedOrigins.merge(
           faction, listOrigin.and(P4kReducedCells.strictest(cell)), P4kValueOrigin::and);
@@ -281,6 +300,22 @@ final class P4kReducedReputation {
         earnedScopes.computeIfAbsent(faction, _ -> new TreeSet<>()).add(scope);
       }
     }
+  }
+
+  /**
+   * Returns the gap that is reported of two.
+   *
+   * @param one a gap, or {@code null}
+   * @param other another gap, or {@code null}
+   * @return {@link P4kGap#UNREADABLE} when either is, else {@link P4kGap#UNKNOWN} when either is,
+   *     else {@code null}
+   */
+  @Nullable
+  private static P4kGap worse(@Nullable P4kGap one, @Nullable P4kGap other) {
+    if (one == P4kGap.UNREADABLE || other == P4kGap.UNREADABLE) {
+      return P4kGap.UNREADABLE;
+    }
+    return one == P4kGap.UNKNOWN || other == P4kGap.UNKNOWN ? P4kGap.UNKNOWN : null;
   }
 
   /**
@@ -316,21 +351,11 @@ final class P4kReducedReputation {
     P4kSourced<Boolean> npc = P4kReducedCells.sourcedBool(row.get("isNpc"));
     P4kSourced<String> contextGuid =
         P4kReducedCells.sourcedLink(row.get("reputationContextPropertiesUi"));
-    JsonNode alliesNode = row.get("allies");
-    List<String> allies = P4kReducedCells.links(alliesNode);
-    P4kValueOrigin alliesOrigin = P4kReducedCells.strictest(alliesNode);
-    JsonNode enemiesNode = row.get("enemies");
-    List<String> enemies = P4kReducedCells.links(enemiesNode);
-    P4kValueOrigin enemiesOrigin = P4kReducedCells.strictest(enemiesNode);
-    JsonNode hostilityNode = row.get("hostilityParams");
-    P4kStandingRule hostility = rule(hostilityNode);
-    P4kValueOrigin hostilityOrigin = P4kReducedCells.strictest(hostilityNode);
-    JsonNode alliedNode = row.get("alliedParams");
-    P4kStandingRule allied = rule(alliedNode);
-    P4kValueOrigin alliedOrigin = P4kReducedCells.strictest(alliedNode);
-    JsonNode perkListsNode = row.get("perkReputationRewardList");
-    List<String> perkLists = P4kReducedCells.links(perkListsNode);
-    P4kValueOrigin perkListsOrigin = P4kReducedCells.strictest(perkListsNode);
+    P4kSourced<List<String>> allies = P4kReducedLists.links(row.get("allies"));
+    P4kSourced<List<String>> enemies = P4kReducedLists.links(row.get("enemies"));
+    P4kSourced<P4kStandingRule> hostility = rule(row.get("hostilityParams"));
+    P4kSourced<P4kStandingRule> allied = rule(row.get("alliedParams"));
+    P4kSourced<List<String>> perkLists = P4kReducedLists.links(row.get("perkReputationRewardList"));
     return texts ->
         new P4kFactionReputationDto(
             guid,
@@ -343,52 +368,54 @@ final class P4kReducedReputation {
             npc,
             contextGuid,
             allies,
-            alliesOrigin,
             enemies,
-            enemiesOrigin,
             hostility,
-            hostilityOrigin,
             allied,
-            alliedOrigin,
-            guid == null
-                ? List.of()
-                : List.copyOf(earnedScopes.getOrDefault(guid, Collections.emptyNavigableSet())),
-            guid == null
-                ? P4kValueOrigin.ENCRYPTED
-                : earnedOrigins.getOrDefault(guid, P4kValueOrigin.ENCRYPTED),
-            perkLists,
-            perkListsOrigin);
+            earned(guid),
+            perkLists);
+  }
+
+  /**
+   * Returns the scopes released contracts grant a faction's reputation in; call it after every
+   * contract.
+   *
+   * @param guid the GUID of the faction reputation, or {@code null}
+   * @return the scope GUIDs in their order, an empty list when no gain names the faction; {@link
+   *     P4kGap#UNREADABLE} when a gain that may name the faction cannot be read, {@link
+   *     P4kGap#UNKNOWN} when one lacks a field
+   */
+  @NotNull
+  private P4kSourced<List<String>> earned(@Nullable String guid) {
+    P4kGap gap = worse(gainsGap, guid == null ? null : earnerGaps.get(guid));
+    if (gap != null) {
+      return P4kSourced.missing(gap);
+    }
+    return guid == null
+        ? new P4kSourced<>(List.of(), P4kValueOrigin.ENCRYPTED)
+        : new P4kSourced<>(
+            List.copyOf(earnedScopes.getOrDefault(guid, Collections.emptyNavigableSet())),
+            earnedOrigins.getOrDefault(guid, P4kValueOrigin.ENCRYPTED));
   }
 
   /**
    * Reads a standing rule of a faction reputation.
    *
    * @param node the rule's cell, or {@code null}
-   * @return the rule, {@link P4kStandingRule#NONE} when the record states none
+   * @return the rule with the strictest origin of its cells, {@link P4kStandingRule#NONE} when the
+   *     source leaves it out; a draft of it when a cell of it cannot be used
    */
   @NotNull
-  private static P4kStandingRule rule(@Nullable JsonNode node) {
-    JsonNode rule = P4kReducedCells.value(node);
-    if (!rule.isObject()) {
-      return P4kStandingRule.NONE;
+  private static P4kSourced<P4kStandingRule> rule(@Nullable JsonNode node) {
+    if (node == null || !P4kReducedCells.value(node).isObject()) {
+      P4kGap gap = P4kReducedCells.gap(node);
+      return gap == P4kGap.UNSTATED
+          ? new P4kSourced<>(P4kStandingRule.NONE, P4kReducedCells.strictest(node))
+          : P4kSourced.missing(gap);
     }
-    return new P4kStandingRule(
-        P4kReducedCells.text(rule.get("sourceType")),
-        P4kReducedCells.link(rule.get(SCOPE)),
-        P4kReducedCells.link(rule.get("standing")));
-  }
-
-  /**
-   * Narrows a nested value's origin by the marker of the cell that holds it.
-   *
-   * @param parent the enclosing cell, or {@code null}
-   * @param value the nested value with its own origin
-   * @param <T> the value type
-   * @return the value with the stricter of both origins
-   */
-  @NotNull
-  private static <T> P4kSourced<T> within(@Nullable JsonNode parent, @NotNull P4kSourced<T> value) {
-    return P4kSourced.of(value.value(), P4kReducedCells.origin(parent).and(value.origin()));
+    P4kReducedEntry fields = P4kReducedEntry.of(node);
+    P4kStandingRule read =
+        new P4kStandingRule(fields.text("sourceType"), fields.link(SCOPE), fields.link(STANDING));
+    return fields.asWhole(read, Map.of(SCOPE, "scopeGuid", STANDING, "standingGuid"));
   }
 
   /**

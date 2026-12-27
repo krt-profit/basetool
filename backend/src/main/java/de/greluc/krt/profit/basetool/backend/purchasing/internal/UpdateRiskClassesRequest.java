@@ -34,7 +34,7 @@ import java.util.List;
  *
  * @param classes the classes with their new values and the echoed versions
  */
-public record UpdateRiskClassesRequest(@NotEmpty @Valid List<UpdateRiskClassEntry> classes) {
+public record UpdateRiskClassesRequest(@NotEmpty List<@Valid UpdateRiskClassEntry> classes) {
 
   /**
    * One class to change.

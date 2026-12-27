@@ -116,9 +116,9 @@ class NavigationMenuTest {
         .containsExactly("bank.dashboard", "bank.manage", "bank.requests");
   }
 
-  /** Every group is open and a fully entitled member has 9 links, bank staff 10. */
+  /** Every group is open and a fully entitled member has 10 links, bank staff 11. */
   @Test
-  void aFullyEntitledMemberHasNineLinksAndBankStaffTen() {
+  void aFullyEntitledMemberHasTenLinksAndBankStaffEleven() {
     Set<NavigationFlag> flags =
         Set.of(
             NavigationFlag.ORDER_WORKSPACE,
@@ -129,8 +129,8 @@ class NavigationMenuTest {
     NavigationMenu member = resolve(Set.of("KRT_MEMBER"), flags);
     NavigationMenu bank = resolve(Set.of("KRT_MEMBER", "BANK_EMPLOYEE"), flags);
 
-    assertThat(links(member)).hasSize(9);
-    assertThat(links(bank)).hasSize(10);
+    assertThat(links(member)).hasSize(10);
+    assertThat(links(bank)).hasSize(11);
     assertThat(member.main()).noneMatch(group -> group.group().collapsed());
   }
 
@@ -287,7 +287,7 @@ class NavigationMenuTest {
   }
 
   /**
-   * An administrator gets the hub, 14 links and the merged pages' tab bars with the current tab.
+   * An administrator gets the hub, 15 links and the merged pages' tab bars with the current tab.
    */
   @Test
   void administratorGetsTheHubTheLinksAndTheTabBars() {
@@ -296,7 +296,7 @@ class NavigationMenuTest {
     assertThat(menu.adminTop().links())
         .extracting(NavigationEntry::key)
         .containsExactly("admin.dashboard");
-    assertThat(menu.admin().stream().mapToInt(group -> group.links().size()).sum()).isEqualTo(14);
+    assertThat(menu.admin().stream().mapToInt(group -> group.links().size()).sum()).isEqualTo(15);
     assertThat(menu.pageTabs("admin.terms", "/admin/terms"))
         .extracting(tab -> tab.entry().key() + ":" + tab.current())
         .containsExactly(
@@ -380,7 +380,7 @@ class NavigationMenuTest {
 
     NavigationMenu menu = NavigationMenu.resolve(registry, access, Set.of("missions.list"));
 
-    assertThat(keys(menu, "operations")).containsExactly("hangar.overview");
+    assertThat(keys(menu, "operations")).containsExactly("hangar.overview", "starmap.map");
     assertThat(group(menu, "operations").hiddenLinks())
         .extracting(NavigationEntry::key)
         .containsExactly("missions.list");
@@ -421,10 +421,11 @@ class NavigationMenuTest {
         new NavigationAccess(Set.of("KRT_MEMBER"), Set.of(NavigationFlag.LANGUAGE_DE));
 
     NavigationMenu menu =
-        NavigationMenu.resolve(registry, access, Set.of("missions.list", "hangar.overview"));
+        NavigationMenu.resolve(
+            registry, access, Set.of("missions.list", "hangar.overview", "starmap.map"));
 
     assertThat(group(menu, "operations").links()).isEmpty();
-    assertThat(group(menu, "operations").hiddenLinks()).hasSize(2);
+    assertThat(group(menu, "operations").hiddenLinks()).hasSize(3);
   }
 
   private static NavigationMenu.Group group(NavigationMenu menu, String key) {

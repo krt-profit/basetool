@@ -44,7 +44,8 @@ class QuickAccessSearchMetricsTest {
     assertThat(meters).hasSize(QuickAccessSearchKind.values().length * 4);
     assertThat(meters)
         .extracting(m -> m.getId().getTag(MetricNames.TAG_KIND))
-        .containsOnly("mission", "operation", "material", "blueprint", "ship", "job_order");
+        .containsOnly(
+            "mission", "operation", "material", "blueprint", "ship", "job_order", "place");
     assertThat(meters)
         .extracting(m -> m.getId().getTag(MetricNames.TAG_OUTCOME))
         .containsOnly("hits", "empty", "error", "timeout");

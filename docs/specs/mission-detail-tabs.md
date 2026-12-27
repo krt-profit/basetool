@@ -127,7 +127,7 @@ lists instead of the summary strip; the details form is a numbered `.form-layout
 `MissionDetailPatternRenderTest`, `MissionTabsMockupCheckE2eTest` and
 `MissionDesignFixesCheckE2eTest`.
 
-A fourth tab „Loadouts" is specified and not implemented (REQ-MISSION-039).
+The fourth tab „Loadouts" stands beside them for the circle of the mission (REQ-MISSION-039).
 
 ### REQ-MISSION-033 — The mission head is compact on the phone class
 
@@ -377,26 +377,34 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
 
 ### REQ-MISSION-039 — The tab „Loadouts" lists the assigned ships' loadouts
 
-**Specified, not implemented** (map #4316). Managers and registered participants get a tab „Loadouts"
-(`?tab=loadouts`) until the mission is `COMPLETED` or `CANCELLED`; for everyone else it does not exist.
+Managers and registered participants get a tab „Loadouts" (`?tab=loadouts`) until the mission is
+`COMPLETED` or `CANCELLED`; for everyone else it is hidden and holds nothing. The page asks the backend
+with each fresh crew board and overview, so the tab comes and goes without a reload.
 
 - One row per assigned ship: DPS, shield, missile damage, quantum speed and cargo of the loadout that
   counts (REQ-LOADOUT-033). A row opens the window of REQ-LOADOUT-035.
 - The crew board shows a line with DPS and shield on each assigned ship, with the same window behind it.
 - A ship whose owner is no registered participant stays in the list without a loadout.
-- The loadouts are read by a request of their own, one per mission, and never with the mission.
+- The loadouts are read by a request of their own, one per mission, and never with the mission:
+  `GET /api/v1/loadouts/missions/{missionId}`, the window by `…/units/{unitId}`, and the question who
+  belongs to the circle by `…/access`. Outside the circle each answers `404` like an unknown mission.
+- The page follows the room `mission-loadouts:{missionId}` (REQ-LOADOUT-048). A refused read empties the
+  units, closes the window and leaves the room.
 
 **Acceptance**
 
-- [ ] A reader outside the circle gets no tab, no line on the crew board and a refusal from the
+- [x] A reader outside the circle gets no tab, no line on the crew board and a refusal from the
   backend; an old `?tab=loadouts` link opens the overview.
-- [ ] The number of queries does not grow with the number of assigned ships.
-- [ ] A loadout that changes shows anew without a reload.
+- [x] The number of queries does not grow with the number of assigned ships.
+- [x] A loadout that changes shows anew without a reload.
+
+**Tests:** `MissionLoadoutReadsTest`, `MissionLoadoutsMvcTest`, `MissionPageControllerMvcTest`,
+`mission-loadouts.test.mjs`, `mission-detail-tabs.test.mjs`
 
 ### REQ-MISSION-040 — The owner chooses the loadout of their ship for a mission
 
-**Specified, not implemented** (map #4316). On the unit their own ship is assigned to, the owner finds
-„Mein Loadout für diesen Einsatz", preset to the active loadout, with a hint who sees it.
+On the unit their own ship is assigned to, the owner finds „Mein Loadout für diesen Einsatz", preset to
+the active loadout, with a hint who sees it. Without a loadout of the ship there is no control.
 
 - Only the owner of the ship chooses, neither a manager nor an admin, and only among the loadouts of
   that ship.
@@ -409,13 +417,29 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
   fitted in the game.
 - The choice has a version of its own: it never collides with an edit of the unit or its crew
   (REQ-MISSION-016).
-- A completed or cancelled mission takes no choice.
+- A completed or cancelled mission takes no choice (`409 MISSION_FINISHED`).
+- A unit that carries no ship of the caller, or whose mission they cannot see or does not have them on
+  its roster, answers like an unknown unit, for a manager and an admin as well. A dormant loadout is not
+  chosen.
+- Assigning another ship ends the choice for good: it does not come back with the former ship. The
+  counter goes on, so a page that still shows the former choice is refused as stale.
+- Other modules read a mission's ships with the choice, or else the active loadout, through
+  `mission.api.MissionLoadoutReader` in one query. It leaves out a ship whose owner is off the roster and
+  answers nothing for a finished mission.
+- Each change is `MISSION_UNIT_LOADOUT_CHOSEN` with the unit and whether a loadout was chosen or the
+  choice taken back, never which one.
 
 **Acceptance**
 
-- [ ] A choice by a manager, by an admin for a member's ship, and of another ship's loadout are refused.
-- [ ] Choosing while a manager edits the unit conflicts with neither.
-- [ ] Assigning another ship removes the choice; deleting the chosen loadout falls back to the active one.
+- [x] A choice by a manager, by an admin for a member's ship, and of another ship's loadout are refused.
+- [x] Choosing while a manager edits the unit conflicts with neither.
+- [x] Assigning another ship removes the choice; deleting the chosen loadout falls back to the active one.
+- [x] While the owner is off the roster the choice is stored and shows nothing; a finished mission takes and
+  shows none.
+- [x] A choice and the deletion of its loadout at the same time leave the active one.
+
+**Tests:** `MissionLoadoutChoiceMvcTest`, `MissionLoadoutChoiceRaceTest`, `MissionLoadoutReadsTest`,
+`MissionLoadoutsMvcTest`, `mission-loadouts.test.mjs`
 
 ### REQ-MISSION-032 — Check in and check out every participant at once
 
@@ -668,7 +692,8 @@ their expenses (REQ-SEC-042 holds the same for a refinery order's mission link).
   `deleted_<participantId>` when the name is removed) in the same statement, and the split stays
   the same. When other rows of the operation still carry the old name, the mark is copied so both
   keys stay paid. A rename onto a name another external participant of the operation carries would
-  merge two payout rows and stays frozen (V441). The existing payout-clear gate can reverse the marks. Ordinary changes can resume
+  merge two payout rows and stays frozen (V441). For the same reason an account merge that would
+  join two payout rows of a settled operation is refused (REQ-SEC-046). The existing payout-clear gate can reverse the marks. Ordinary changes can resume
   once the last current mark is cleared. Required identity unlink and ownership reassignment during
   account erasure retain their own rules (REQ-DATA-008). Authorized payout reviewers see any mark
   without a current row separately. Its opaque key can reverse that operation's mark through the

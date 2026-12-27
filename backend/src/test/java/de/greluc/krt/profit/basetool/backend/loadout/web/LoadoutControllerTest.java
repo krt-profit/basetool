@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentSe
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutSharingDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.ShipLoadoutsDto;
@@ -78,7 +79,15 @@ class LoadoutControllerTest {
   void readAndCreate_actOnTheCallersShip() {
     ShipLoadoutsDto view =
         new ShipLoadoutsDto(
-            SHIP, "Ada", "Gladius", true, ACTIVE, List.of(STORED), List.of(STORED.id()));
+            SHIP,
+            "Ada",
+            "Gladius",
+            true,
+            ACTIVE,
+            List.of(STORED),
+            List.of(STORED.id()),
+            new LoadoutSharingDto(false, List.of()),
+            List.of());
     LoadoutCreateRequest request = new LoadoutCreateRequest("Escort", null);
     when(service.view(CALLER, SHIP)).thenReturn(view);
     when(commands.create(CALLER, SHIP, request)).thenReturn(STORED);
@@ -134,7 +143,8 @@ class LoadoutControllerTest {
   @Test
   void aPreview_isForTheCallersShip() {
     LoadoutPreviewRequest request = new LoadoutPreviewRequest(List.of(), null, List.of());
-    LoadoutPreviewDto answer = new LoadoutPreviewDto(SHIP, SHIP, false, null, List.of(), List.of());
+    LoadoutPreviewDto answer =
+        new LoadoutPreviewDto(SHIP, SHIP, false, null, List.of(), List.of(), List.of());
     when(views.preview(CALLER, SHIP, request)).thenReturn(answer);
 
     assertThat(controller.previewLoadout(SHIP, request, CALLER)).isSameAs(answer);

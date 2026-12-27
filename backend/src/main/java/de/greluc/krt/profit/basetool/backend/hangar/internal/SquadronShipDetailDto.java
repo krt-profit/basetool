@@ -19,20 +19,26 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * One ship of a ship type on the squadron overview.
  *
+ * @param shipId the ship, by which its loadout is read apart (REQ-LOADOUT-034)
  * @param ownerName the owner's effective name, or {@code Unknown}
- * @param locationName the ship's location, or {@code null} when it has none
+ * @param locationId the ship's location, or {@code null} when it has none
+ * @param locationName that location's name, or {@code null}
  * @param fitted whether the ship is fitted
  * @param relocationPending whether a pending relocation locks the ship (REQ-PATCH-023)
  * @param loaner whether the row is a loaner the system keeps (REQ-HANGAR-035); its granting type is
  *     never named here
  */
 public record SquadronShipDetailDto(
+    @NotNull UUID shipId,
     String ownerName,
+    @Nullable UUID locationId,
     @Nullable String locationName,
     boolean fitted,
     boolean relocationPending,

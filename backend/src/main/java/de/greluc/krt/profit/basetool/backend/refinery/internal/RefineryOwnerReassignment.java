@@ -40,6 +40,7 @@ public class RefineryOwnerReassignment implements UserErasureParticipant {
 
   private final UserRepository userRepository;
   private final RefineryOrderRepository refineryOrderRepository;
+  private final RefineryQueueLiveSync liveSync;
 
   @Override
   public @NotNull Phase phase() {
@@ -52,7 +53,8 @@ public class RefineryOwnerReassignment implements UserErasureParticipant {
   }
 
   /**
-   * Reassigns every refinery order of the member through one bulk update.
+   * Reassigns every refinery order of the member through one bulk update and announces them after
+   * the commit.
    *
    * @param userId the departing member's {@code app_user.id}
    * @param fallbackAdminId the admin that becomes the owner
@@ -62,7 +64,10 @@ public class RefineryOwnerReassignment implements UserErasureParticipant {
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
     User departing = userRepository.getReferenceById(userId);
     User admin = userRepository.getReferenceById(fallbackAdminId);
-    return Map.of(
-        Erased.REFINERY_ORDERS_REASSIGNED, refineryOrderRepository.updateOwner(departing, admin));
+    int reassigned = refineryOrderRepository.updateOwner(departing, admin);
+    if (reassigned > 0) {
+      liveSync.ordersChanged();
+    }
+    return Map.of(Erased.REFINERY_ORDERS_REASSIGNED, reassigned);
   }
 }

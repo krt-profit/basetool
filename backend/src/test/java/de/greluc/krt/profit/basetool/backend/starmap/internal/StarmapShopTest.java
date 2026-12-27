@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -84,6 +85,17 @@ class StarmapShopTest {
         .isEqualTo(new MapShopStock(ARMS.id(), ARMS.id(), List.of()));
   }
 
+  @Test
+  @DisplayName("shops with one name keep their order, whatever order they are read in")
+  void sameNamesKeepTheirOrder() {
+    List<MapShopFacts> twins =
+        IntStream.range(0, 5)
+            .mapToObj(i -> new MapShopFacts(idOf("twin" + i), "Twin", "Twin_" + i, null, null))
+            .toList();
+
+    assertThat(shops(List.of(), twins.reversed())).isEqualTo(shops(List.of(), twins));
+  }
+
   private static List<StarmapShop> shops(
       List<MapTerminalFacts> terminals, List<MapShopFacts> shops) {
     return StarmapShop.at(
@@ -98,7 +110,7 @@ class StarmapShopTest {
   }
 
   private static MapShopFacts shop(String name, String kind, UUID terminalId) {
-    return new MapShopFacts(idOf(name), name, kind, terminalId);
+    return new MapShopFacts(idOf(name), name, name, kind, terminalId);
   }
 
   private static UUID idOf(String name) {

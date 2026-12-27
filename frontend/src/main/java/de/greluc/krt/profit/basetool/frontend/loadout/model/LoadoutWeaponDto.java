@@ -35,10 +35,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param fireModes how many fire modes the weapon has, zero when the catalogue states none
  * @param alpha the damage of one discharge per damage type
  * @param nominalDps the damage per second of continuous fire per damage type
+ * @param nominalDpsAssumptions the assumptions the damage per second rests on, empty when it is
+ *     evidenced
  * @param damagePerBurst the damage of one burst per damage type
  * @param fireRate the discharges per minute
- * @param fireRateAssumptions the assumptions the fire rate and the damage per second rest on, empty
- *     when they are evidenced
+ * @param fireRateAssumptions the assumptions the fire rate rests on, empty when it is evidenced
  * @param flightDistance the metres a projectile flies
  * @param beam the values of a beam weapon
  * @param burst the timing of a burst
@@ -54,6 +55,7 @@ public record LoadoutWeaponDto(
     int fireModes,
     @Nullable Channels alpha,
     @Nullable Channels nominalDps,
+    @NotNull @Unmodifiable List<ValueAssumption> nominalDpsAssumptions,
     @Nullable Channels damagePerBurst,
     @Nullable Double fireRate,
     @NotNull @Unmodifiable List<ValueAssumption> fireRateAssumptions,
@@ -73,9 +75,10 @@ public record LoadoutWeaponDto(
    * @param fireModes how many fire modes the weapon has
    * @param alpha the damage of one discharge per damage type
    * @param nominalDps the damage per second of continuous fire per damage type
+   * @param nominalDpsAssumptions the assumptions the damage per second rests on
    * @param damagePerBurst the damage of one burst per damage type
    * @param fireRate the discharges per minute
-   * @param fireRateAssumptions the assumptions the fire rate and the damage per second rest on
+   * @param fireRateAssumptions the assumptions the fire rate rests on
    * @param flightDistance the metres a projectile flies
    * @param beam the values of a beam weapon
    * @param burst the timing of a burst
@@ -85,6 +88,7 @@ public record LoadoutWeaponDto(
    * @param falloff the damage falloff of a projectile
    */
   public LoadoutWeaponDto {
+    nominalDpsAssumptions = List.copyOf(nominalDpsAssumptions);
     fireRateAssumptions = List.copyOf(fireRateAssumptions);
   }
 }

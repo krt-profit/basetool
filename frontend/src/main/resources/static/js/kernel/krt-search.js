@@ -100,6 +100,7 @@ export const KRT_SEARCH_PREFIXES = Object.freeze([
     { kind: 'material', symbol: '', words: ['material'] },
     { kind: 'blueprint', symbol: '', words: ['blueprint'] },
     { kind: 'ship', symbol: '', words: ['schiff', 'ship'] },
+    { kind: 'place', symbol: '', words: ['ort', 'place'] },
 ]);
 
 const PREFIX_WORD = /^([a-z]+):\s*/i;

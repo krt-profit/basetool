@@ -47,6 +47,9 @@ target|JOB_ORDER|job_order_money_operation|selected_accountless_name|order_id|JO
 target|JOB_ORDER|job_order_money_recipient|accountless_name|order_id|JOB_ORDER
 target|JOB_ORDER|job_order|comment|id|JOB_ORDER
 target|JOB_ORDER|job_order|handle|id|JOB_ORDER
+target|LOADOUT|loadout_share_report|report_text|id|null
+target|LOADOUT|loadout_share_report|reported_name|id|null
+target|LOADOUT|loadout_value_report|report_text|id|null
 target|LOADOUT|ship_loadout_note|note|id|null|withheld
 target|LOADOUT|ship_loadout|erkul_url|id|null
 target|LOADOUT|ship_loadout|name|id|null
@@ -220,7 +223,14 @@ exempt-column|job_order_money_target_change.client_id
 exempt-column|job_type.archetype
 exempt-column|job_type.description
 exempt-column|job_type.name
+exempt-column|loadout_share_report.outcome
+exempt-column|loadout_share_report.ship_type_name
 exempt-column|loadout_status_recheck.judged
+exempt-column|loadout_value_report.build_version
+exempt-column|loadout_value_report.outcome
+exempt-column|loadout_value_report.setup
+exempt-column|loadout_value_report.ship_type_name
+exempt-column|loadout_value_report.value_kind
 exempt-column|material_category.class_name
 exempt-column|material_category.name
 exempt-column|material_category.name_de
@@ -290,6 +300,7 @@ exempt-column|p4k_correction.last_seen_raw_value
 exempt-column|p4k_correction.raw_value
 exempt-column|p4k_correction.source
 exempt-column|p4k_import_job.error_message
+exempt-column|p4k_import_job.failure_reason
 exempt-column|p4k_import_job.kind
 exempt-column|p4k_import_job.result_json
 exempt-column|p4k_import_job.source_filename
@@ -400,6 +411,7 @@ exempt-table|game_item_weapon_mode
 exempt-table|issued_share_code
 exempt-table|jump_point_edge
 exempt-table|jurisdiction
+exempt-table|loadout_disputed_value
 exempt-table|loadout_factory_part
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision
@@ -438,6 +450,7 @@ exempt-table|reputation_standing
 exempt-table|resource_type
 exempt-table|resource_type_cargo_container
 exempt-table|share_code
+exempt-table|sharing_ban
 exempt-table|ship_loadout_entry
 exempt-table|ship_loadout_weapon_assignment
 exempt-table|ship_type

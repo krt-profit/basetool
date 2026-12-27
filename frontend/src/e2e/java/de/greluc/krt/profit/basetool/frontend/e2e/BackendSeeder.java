@@ -74,7 +74,8 @@ public final class BackendSeeder {
       "http://localhost:18080/auth/realms/basetool/protocol/openid-connect/token";
   private static final String BACKEND_BASE_URL = "https://localhost:11261";
   private static final String CLIENT_ID = "basetool-frontend";
-  private static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
+  private static final String STARMAP_OBJECTS_PATH = "/api/v1/catalog/admin/starmap/objects";
+  static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
 
   /**
    * The endpoints that write org units and their members, on which a member's rights depend. The
@@ -137,6 +138,52 @@ public final class BackendSeeder {
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.ensureIridiumMembership failed", e);
     }
+  }
+
+  /**
+   * Shows a seeded object of the starmap over the API, which lets the backend read the starmap
+   * again. A seed over JDBC alone does not reach a starmap that a page asked for before.
+   *
+   * @param username the administrator
+   * @param password their password
+   * @param objectId the id of the seeded object
+   */
+  void showSeededMapObject(String username, String password, String objectId) {
+    int status =
+        putForStatus(
+            username,
+            password,
+            STARMAP_OBJECTS_PATH + "/" + objectId + "/visibility",
+            "{\"override\":\"VISIBLE\",\"version\":"
+                + mapObjectVersion(username, password, objectId)
+                + "}");
+    if (status != 200) {
+      throw new IllegalStateException("Showing a map object answered " + status);
+    }
+  }
+
+  /**
+   * Reads the current version of a starmap object.
+   *
+   * @param username the administrator
+   * @param password their password
+   * @param objectId the id of the object
+   * @return the version an edit has to echo
+   */
+  private long mapObjectVersion(String username, String password, String objectId) {
+    try {
+      JsonObject page =
+          getJson(STARMAP_OBJECTS_PATH + "?size=1000", passwordGrant(username, password));
+      for (JsonElement element : page.getAsJsonArray("content")) {
+        JsonObject object = element.getAsJsonObject();
+        if (objectId.equals(object.get("id").getAsString())) {
+          return object.get("version").getAsLong();
+        }
+      }
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.mapObjectVersion failed", e);
+    }
+    throw new IllegalStateException("No starmap object " + objectId);
   }
 
   /**
@@ -2351,18 +2398,36 @@ public final class BackendSeeder {
    * @return the created game item's id
    */
   public String seedStockableItem(String gameItemName, String wikiType, String wikiSubType) {
+    return insertTypedItem(
+        E2eSeedStatement.STOCKABLE_GAME_ITEM, gameItemName, wikiType, wikiSubType);
+  }
+
+  /**
+   * Seeds over JDBC a ship part with the type the game files give it, which decides where a loadout
+   * takes it and whether it is a weapon. Local-stack only.
+   *
+   * @param name the part's name
+   * @param type the type in the game files, e.g. {@code WeaponGun}
+   * @param subType the subtype in the game files, e.g. {@code Gun}
+   * @return the created game item's id
+   */
+  public String seedLoadoutPart(String name, String type, String subType) {
+    return insertTypedItem(E2eSeedStatement.GAME_FILE_PART, name, type, subType);
+  }
+
+  private String insertTypedItem(
+      E2eSeedStatement insert, String name, String type, String subType) {
     UUID gameItemId = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
-        PreparedStatement ps =
-            connection.prepareStatement(E2eSeedStatement.STOCKABLE_GAME_ITEM.getSql())) {
+        PreparedStatement ps = connection.prepareStatement(insert.getSql())) {
       ps.setObject(1, gameItemId);
-      ps.setString(2, gameItemName);
-      ps.setString(3, wikiType);
-      ps.setString(4, wikiSubType);
+      ps.setString(2, name);
+      ps.setString(3, type);
+      ps.setString(4, subType);
       ps.executeUpdate();
       return gameItemId.toString();
     } catch (Exception e) {
-      throw new IllegalStateException("BackendSeeder.seedStockableItem failed", e);
+      throw new IllegalStateException("BackendSeeder failed on " + insert, e);
     }
   }
 
@@ -2423,22 +2488,95 @@ public final class BackendSeeder {
    * @param position the port's place among the ports of the ship type
    * @param portName the port's name in the game files, e.g. {@code hardpoint_nose}
    * @param portType the port's item type, e.g. {@code WeaponGun}
-   * @param gameItemId the id of the game item it holds
+   * @param gameItemId the id of a part seeded via {@link #seedLoadoutPart}
+   * @return the created port's id
    */
-  public void seedLoadoutPort(
+  public String seedLoadoutPort(
       String shipTypeId, int position, String portName, String portType, String gameItemId) {
+    UUID id = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
             connection.prepareStatement(E2eSeedStatement.SHIP_LOADOUT_PORT.getSql())) {
-      ps.setObject(1, UUID.randomUUID());
+      ps.setObject(1, id);
       ps.setObject(2, UUID.fromString(shipTypeId));
       ps.setInt(3, position);
       ps.setString(4, portName);
       ps.setString(5, portType);
       ps.setObject(6, UUID.fromString(gameItemId));
-      ps.executeUpdate();
+      if (ps.executeUpdate() != 1) {
+        throw new IllegalStateException("No loadout part " + gameItemId);
+      }
+      return id.toString();
+    } catch (IllegalStateException e) {
+      throw e;
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.seedLoadoutPort failed", e);
+    }
+  }
+
+  /**
+   * Seeds over JDBC a port below another one of a default loadout, with a factory part. Local-stack
+   * only.
+   *
+   * @param portId the id of a port seeded via {@link #seedLoadoutPort}
+   * @param portName the port's name in the game files
+   * @param portType the port's item type, e.g. {@code WeaponGun}
+   * @param gameItemId the id of a part seeded via {@link #seedLoadoutPart}
+   */
+  public void seedLoadoutPortBelow(
+      String portId, String portName, String portType, String gameItemId) {
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement ps =
+            connection.prepareStatement(E2eSeedStatement.NESTED_SHIP_LOADOUT_PORT.getSql())) {
+      ps.setObject(1, UUID.randomUUID());
+      ps.setString(2, portName);
+      ps.setString(3, portType);
+      ps.setObject(4, UUID.fromString(gameItemId));
+      ps.setObject(5, UUID.fromString(portId));
+      if (ps.executeUpdate() != 1) {
+        throw new IllegalStateException("No loadout port " + portId + " or no part " + gameItemId);
+      }
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.seedLoadoutPortBelow failed", e);
+    }
+  }
+
+  /**
+   * Seeds over JDBC a blueprint of the game files for an item, with one recipe position that takes
+   * a quality (REQ-LOADOUT-028). Local-stack only.
+   *
+   * @param gameItemName the name of an item seeded before
+   * @param blueprintName the blueprint's name, which the editor offers
+   */
+  public void seedPartBlueprint(String gameItemName, String blueprintName) {
+    UUID blueprintId = UUID.randomUUID();
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement item =
+            connection.prepareStatement(E2eSeedStatement.GAME_ITEM_BY_NAME.getSql());
+        PreparedStatement blueprint =
+            connection.prepareStatement(E2eSeedStatement.GAME_FILE_BLUEPRINT.getSql());
+        PreparedStatement quality =
+            connection.prepareStatement(E2eSeedStatement.RECIPE_QUALITY.getSql())) {
+      item.setString(1, gameItemName);
+      try (ResultSet found = item.executeQuery()) {
+        if (!found.next()) {
+          throw new IllegalStateException("No game item " + gameItemName);
+        }
+        blueprint.setObject(3, found.getObject(1, UUID.class));
+      }
+      blueprint.setObject(1, blueprintId);
+      blueprint.setObject(2, UUID.randomUUID());
+      blueprint.setString(4, blueprintName);
+      blueprint.executeUpdate();
+      quality.setObject(1, UUID.randomUUID());
+      quality.setObject(2, blueprintId);
+      quality.executeUpdate();
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.seedPartBlueprint failed", e);
     }
   }
 
@@ -2451,18 +2589,58 @@ public final class BackendSeeder {
    * @return the created ship's id
    */
   public String seedShipWithSlots(String username, String password, String name) {
+    return seedShip(username, password, name, seedShipTypeWithSlots(name), "LTI");
+  }
+
+  /**
+   * Creates a loadout on a ship of the user and shares it.
+   *
+   * @param username the Keycloak username of the ship's owner
+   * @param password the Keycloak password of the owner
+   * @param shipId the ship's id
+   * @param name the loadout's name
+   * @return the code of the share
+   */
+  public String shareNewLoadout(String username, String password, String shipId, String name) {
+    JsonObject request = new JsonObject();
+    request.addProperty("name", name);
+    String created =
+        postBody(username, password, "/api/v1/loadouts/ships/" + shipId, request.toString());
+    String loadoutId = JsonParser.parseString(created).getAsJsonObject().get("id").getAsString();
+    try {
+      int status =
+          put(passwordGrant(username, password), "/api/v1/loadouts/" + loadoutId + "/share", "");
+      if (status != 200) {
+        throw new IllegalStateException(
+            "Sharing the loadout failed: HTTP " + status + " " + lastBodyForMessage());
+      }
+      return JsonParser.parseString(lastResponseBody).getAsJsonObject().get("code").getAsString();
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.shareNewLoadout failed", e);
+    }
+  }
+
+  /**
+   * Seeds a ship type that has a gun and three missiles from the factory.
+   *
+   * @param name part of the names of the type and its parts
+   * @return the created ship type's id
+   */
+  public String seedShipTypeWithSlots(String name) {
     String shipTypeId = seedListedShipType(name + " Type");
     seedLoadoutPort(
         shipTypeId,
         0,
         "hardpoint_weapon_nose",
         "WeaponGun",
-        seedStockableItem(name + " Repeater", "WeaponGun", "Gun"));
-    String missile = seedStockableItem(name + " Missile", "Missile", "Missile");
+        seedLoadoutPart(name + " Repeater", "WeaponGun", "Gun"));
+    String missile = seedLoadoutPart(name + " Missile", "Missile", "Missile");
     for (int index = 1; index <= 3; index++) {
       seedLoadoutPort(shipTypeId, index, "missile_0" + index, "Missile", missile);
     }
-    return seedShip(username, password, name, shipTypeId, "LTI");
+    return shipTypeId;
   }
 
   /**
@@ -3094,7 +3272,7 @@ public final class BackendSeeder {
     return response.statusCode();
   }
 
-  /** The body of the most recent {@link #patch} response, included in failure messages. */
+  /** The body of the most recent {@link #patch} or {@link #put} response. */
   private String lastResponseBody = "";
 
   /**
@@ -3128,7 +3306,9 @@ public final class BackendSeeder {
             .header("Content-Type", "application/json")
             .PUT(HttpRequest.BodyPublishers.ofString(jsonBody))
             .build();
-    return send(request).statusCode();
+    HttpResponse<String> response = send(request);
+    lastResponseBody = response.body();
+    return response.statusCode();
   }
 
   /**

@@ -89,6 +89,21 @@
         list-style: none;
     }
 
+    /* The grid's gap spaces the cards. */
+    .p4k-review-candidates > .card {
+        margin: 0;
+    }
+
+    /* The preview button keeps its corner beside a title of any length. */
+    .p4k-review-candidate > .p4k-review-heading {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+    }
+
+    .p4k-review-candidate > .p4k-review-heading > .btn {
+        flex-shrink: 0;
+    }
+
     .p4k-review-candidate,
     .p4k-review-source-path,
     .p4k-review-facts dd {

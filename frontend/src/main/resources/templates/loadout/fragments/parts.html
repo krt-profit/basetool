@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="parts">
+    <p th:if="${#lists.isEmpty(parts.rows())}" class="form-hint" data-testid="loadout-parts-empty"
+       th:text="#{loadout.parts.none}">Die Spieldaten kennen kein Teil, das hier passt.</p>
+    <th:block th:unless="${#lists.isEmpty(parts.rows())}">
+        <div class="toolbar">
+            <div class="toolbar__search">
+                <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-search"/></svg>
+                <input type="search" id="loadout-part-search" autocomplete="off" data-testid="loadout-part-search"
+                       th:attr="placeholder=#{loadout.parts.search},aria-label=#{loadout.parts.search}">
+            </div>
+        </div>
+        <p id="loadout-part-no-match" class="form-hint" role="status" hidden data-testid="loadout-part-no-match"
+           th:text="#{loadout.parts.noMatch}">Kein passendes Teil tr&auml;gt diesen Namen.</p>
+        <div class="table-responsive">
+            <table id="loadout-part-table" class="data-table data-table--stack" data-testid="loadout-part-table">
+                <thead>
+                    <tr>
+                        <th scope="col" data-sort-col="name" aria-sort="none">
+                            <button type="button" class="sort-header" data-sort-key="name" data-sort-first="asc">
+                                <span th:text="#{loadout.parts.name}">Teil</span>
+                                <span class="sort-header__mark" aria-hidden="true"></span>
+                            </button>
+                        </th>
+                        <th th:each="column : ${parts.columns()}" scope="col" class="num" th:data-sort-col="${column}" aria-sort="none">
+                            <button type="button" class="sort-header" th:data-sort-key="${column}" data-sort-first="desc">
+                                <span th:text="#{__${column}__}">Alpha</span>
+                                <span class="sort-header__mark" aria-hidden="true"></span>
+                            </button>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${parts.rows()}" th:with="part=${row.candidate().part()}" th:data-name="${row.name()}"
+                        data-testid="loadout-part">
+                        <td>
+                            <button type="button" class="btn btn-ghost lo-pick" data-trigger="loadout-part-pick"
+                                    data-testid="loadout-part-pick" th:data-item-id="${part.itemId()}"
+                                    th:attr="aria-current=${part.itemId() == mounted} ? 'true' : null"
+                                    th:text="${row.name()}">Attrition-3</button>
+                            <span class="lo-chips">
+                                <span th:if="${part.size() != null}" class="chip chip--muted" th:text="#{loadout.slot.size(${part.size()})}">S3</span>
+                                <span th:if="${part.itemId() == mounted}" class="chip chip--success" th:text="#{loadout.parts.mounted}">Eingebaut</span>
+                                <span th:if="${row.candidate().factoryPart()}" class="chip chip--muted" th:text="#{loadout.parts.factory}">Ab Werk</span>
+                                <span th:if="${row.unverified()}" class="chip chip--info" th:text="#{loadout.chip.unverified}">Ungepr&uuml;ft</span>
+                                <span th:if="${row.candidate().blueprintOwned() == true}" class="chip chip--success" th:text="#{loadout.parts.blueprint}">Blueprint vorhanden</span>
+                            </span>
+                        </td>
+                        <td th:each="column : ${parts.columns()}" class="num" th:with="value=${row.value(column)}"
+                            th:data-label="#{__${column}__}" th:data-column="${column}" th:data-amount="${value == null ? null : value.amount()}"
+                            ><th:block th:text="${value == null} ? '–' : ${value.text()}">540</th:block><th:block
+                                th:if="${value != null and value.estimated()}" th:text="| (#{loadout.value.estimated})|"> (gesch&auml;tzt)</th:block></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+</th:block>
+</body>
+</html>

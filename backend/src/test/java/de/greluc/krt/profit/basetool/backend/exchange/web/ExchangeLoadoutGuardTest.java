@@ -211,15 +211,14 @@ class ExchangeLoadoutGuardTest {
    */
   private @NotNull List<String> whileLocked(
       @NotNull String lock, @NotNull Request first, @NotNull Request second) throws Exception {
-    try (LockRace race = new LockRace(transactions, jdbc)) {
-      List<Future<String>> running =
-          transactions.execute(_ -> {
-            jdbc.queryForList(lock, UUID.class, member);
-            return List.of(
-                race.startWaiting(null, () -> body(first)),
-                race.startWaiting(null, () -> body(second)));
-          });
-      return List.of(LockRace.finish(running.getFirst()), LockRace.finish(running.getLast()));
+    try (LockRace holder = new LockRace(transactions, jdbc);
+        LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<List<UUID>> held =
+          holder.hold(null, () -> jdbc.queryForList(lock, UUID.class, member));
+      Future<String> one = race.startWaiting(null, () -> body(first));
+      Future<String> other = race.startWaiting(null, () -> body(second));
+      held.commit();
+      return List.of(LockRace.finish(one), LockRace.finish(other));
     }
   }
 

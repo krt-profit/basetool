@@ -58,6 +58,7 @@ class P4kEnumCheckConstraintTest {
   /** The tables of the P4K import whose enum columns this test covers. */
   private static final Set<String> P4K_TABLES =
       Set.of(
+          "p4k_import_job",
           "p4k_import_run",
           "p4k_import_run_kind",
           "p4k_import_change",
@@ -99,6 +100,7 @@ class P4kEnumCheckConstraintTest {
   /** Columns that must be found, so a mapping change cannot make the test pass on nothing. */
   private static final Set<String> REQUIRED_COLUMNS =
       Set.of(
+          "p4k_import_job.failure_reason",
           "p4k_import_run_kind.kind",
           "blueprint_requirement_group.recipe_root",
           "blueprint_requirement_modifier.recipe_root",

@@ -48,6 +48,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.SquadronDto;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -80,6 +81,12 @@ public class CatalogueBackendClient {
 
   /** The P4K import-job collection. */
   private static final String JOBS_URI = "/api/v1/catalog/admin/import/p4k/jobs";
+
+  /**
+   * How long an upload may take: the backend reads and checks the whole catalogue before it creates
+   * the preview job (REQ-P4K-122).
+   */
+  static final Duration UPLOAD_RESPONSE_BUDGET = BackendApiClient.EDGE_RESPONSE_BUDGET;
 
   /** The page size of the sync-report listing. */
   private static final ParameterizedTypeReference<PageResponse<MaterialPriceOverviewDto>>
@@ -626,7 +633,8 @@ public class CatalogueBackendClient {
   }
 
   /**
-   * Uploads a P4K catalogue as a multipart {@code file} part and enqueues its preview job.
+   * Uploads a P4K catalogue as a multipart {@code file} part and enqueues its preview job. The
+   * backend may take up to {@link #UPLOAD_RESPONSE_BUDGET}.
    *
    * @param catalogue the streaming catalogue resource
    * @param filename the part's file name
@@ -648,7 +656,8 @@ public class CatalogueBackendClient {
                 .uri(JOBS_URI)
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(BodyInserters.fromMultipartData(builder.build())),
-        spec -> spec.bodyToMono(P4kImportJobDto.class));
+        spec -> spec.bodyToMono(P4kImportJobDto.class),
+        UPLOAD_RESPONSE_BUDGET);
   }
 
   /**

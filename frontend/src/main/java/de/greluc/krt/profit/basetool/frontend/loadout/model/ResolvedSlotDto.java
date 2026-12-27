@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param path the port names from the ship down joined with {@code /}, the key of the slot
  * @param parentPath the path of the next listed slot above it, or {@code null}
- * @param kind the equipment it takes
+ * @param name the building blocks of its name, with the equipment it takes
  * @param group the group it is listed under
  * @param displayName the English display name, a game text, or {@code null}
  * @param displayNameDe the German display name, a game text, or {@code null}
@@ -43,12 +43,13 @@ import org.jetbrains.annotations.Nullable;
  * @param entry the member's entry, or {@code null} without one
  * @param weaponAssignable whether it is a top mount the member can assign (REQ-LOADOUT-010)
  * @param weaponAssignment who fires it where the member said so, or {@code null} for the preset
+ * @param deviates whether an entry that counts puts another part here than the factory one
  */
 @DtoMirror
 public record ResolvedSlotDto(
     @NotNull String path,
     @Nullable String parentPath,
-    @NotNull LoadoutSlotKind kind,
+    @NotNull SlotName name,
     @NotNull LoadoutSlotGroup group,
     @Nullable String displayName,
     @Nullable String displayNameDe,
@@ -61,4 +62,5 @@ public record ResolvedSlotDto(
     boolean unknownPart,
     @Nullable ResolvedEntryDto entry,
     boolean weaponAssignable,
-    @Nullable WeaponAssignment weaponAssignment) {}
+    @Nullable WeaponAssignment weaponAssignment,
+    boolean deviates) {}

@@ -64,8 +64,14 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
   `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
-  optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
-  found by the admin name search; exported, erased with the ship or the account, except the copy the write
+  optional link to a build on erkul.games, which the Basetool never calls; read by the member and by
+  admins in full but for the notes, found by the admin name search; without name, link and acquisition
+  read by the managers and registered participants of an open mission the ship is assigned to and by
+  officer reach in the ship's unit, REQ-LOADOUT-033, REQ-LOADOUT-034; without link, acquisition,
+  qualities and owner read by everyone with its share code, REQ-LOADOUT-038; Art. 6(1)(b) for the
+  member's own use and shares, Art. 6(1)(f) for the view of the mission and the unit, the interest in
+  planning with the ships as they are fitted, weighed by leaving out what is private and by the member
+  deciding which loadout is active; exported, erased with the ship or the account, except the copy the write
   journal of A11 keeps for the undo of a ship a connected application deleted,
   REQ-LOADOUT-019, REQ-LOADOUT-050),
   `ship_loadout_entry` (the parts the member set on the ship's slots, how the member got each and the
@@ -78,9 +84,24 @@ requires it and duplicating it into further files spreads personal data for no g
   REQ-LOADOUT-051),
   `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
   like the loadout),
+  `mission_unit_loadout_choice` (which of them the member chose for an own ship in a mission, no free
+  text; read by the member and through the missions module, exported and erased with the ship,
+  REQ-MISSION-040),
   `share_code` (the code that opens a loadout or route the member shares, and since when; exported,
   deleted when the member ends the share or with the account), beside `issued_share_code` (every code
   ever handed out, without a member or a target, so that none is used twice),
+  `sharing_ban` (that an administrator banned the member from sharing by code, and since when; admins
+  see it with the member's name, the member is told; exported, erased with the account,
+  REQ-LOADOUT-042),
+  `loadout_share_report` (a member's report about a shared loadout: the loadout's name and ship type at
+  that moment, its owner, the reporter and an optional sentence, free text; admins alone read it, the
+  owner is not told who reported or that a report exists; both see their part in the export, the owner
+  without the reporter and the sentence; Art. 6(1)(f), the interest in stopping abusive shares, weighed
+  by hiding the reporter from the owner and by the deletion period; REQ-LOADOUT-041, REQ-LOADOUT-050),
+  `loadout_value_report` (a member's report about a value of the loadout calculator: the ship type, both
+  numbers, the parts with their qualities and an optional sentence, free text; admins alone read it;
+  exported, erased with the reporter's account; Art. 6(1)(f), the interest in correct values;
+  REQ-LCALC-009), beside `loadout_disputed_value` (which values three members reported, without a member),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -473,6 +494,9 @@ The single table every other statement about retention must agree with.
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
 | Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
+| Issued share codes                      | Kept for good, without a member or a target, so that none is issued twice       | `issued_share_code` holds the code alone                                   | —                                                       |
+| Report about a calculator value         | Until an admin closes it, then **90 days**; at most the life of the reporter's account | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from `app_user` | `app.loadouts.report-retention.max-age` |
+| Report about a shared loadout           | Until an admin closes it, then **90 days**; at most the life of the owner's account. When the reporter's account goes, an open report stays without name and sentence | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from the owner's `app_user` | `app.loadouts.report-retention.max-age` |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
 | Unread notifications                    | **180 days** after being raised                                                | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.unread-max-age`            |

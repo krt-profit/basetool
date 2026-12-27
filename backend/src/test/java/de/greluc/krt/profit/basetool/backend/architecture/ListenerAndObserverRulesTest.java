@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.architecture.fixture.ListenerAndObs
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAuditService;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.kernel.RequestMemo;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
@@ -74,7 +75,7 @@ class ListenerAndObserverRulesTest {
       new ClassFileImporter().importPackagesOf(ListenerAndObserverFixtures.class);
 
   /** Today's count of after-commit and asynchronous methods. */
-  private static final int AFTER_COMMIT_OR_ASYNC_FLOOR = 18;
+  private static final int AFTER_COMMIT_OR_ASYNC_FLOOR = 19;
 
   /** Today's count of listener methods: after-commit, asynchronous and synchronous. */
   private static final int LISTENER_FLOOR = 35;
@@ -182,6 +183,7 @@ class ListenerAndObserverRulesTest {
     String owner = ListenerAndObserverFixtures.PlantedAuditingListener.class.getName();
     assertThat(auditingMethods(afterCommitOrAsyncMethods(FIXTURES)))
         .containsExactlyInAnyOrder(
+            owner + ".recordsAtTheCommit",
             owner + ".recordsDirectly",
             owner + ".recordsThroughAHelper",
             owner + ".recordsInALambda");
@@ -221,8 +223,14 @@ class ListenerAndObserverRulesTest {
         classes,
         m ->
             m.isAnnotatedWith(TransactionalEventListener.class)
+                || actsAtTheCommit(m)
                 || m.isAnnotatedWith(Async.class)
                 || m.getOwner().isAnnotatedWith(Async.class));
+  }
+
+  private static boolean actsAtTheCommit(JavaMethod method) {
+    return method.getMethodCallsFromSelf().stream()
+        .anyMatch(call -> call.getTargetOwner().isEquivalentTo(FirstAtCommit.class));
   }
 
   private static List<JavaMethod> listenerMethods(JavaClasses classes) {

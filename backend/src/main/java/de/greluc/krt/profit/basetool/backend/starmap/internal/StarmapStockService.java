@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockBlock;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
@@ -98,6 +99,22 @@ public class StarmapStockService {
         .map(source -> source.read(id, PageRequest.of(page, ROWS_PER_PAGE)))
         .filter(answer -> answer.entries() > 0)
         .map(answer -> StarmapStockSectionDto.of(section, answer));
+  }
+
+  /**
+   * Reads the places where the caller has stock.
+   *
+   * @param block whose stock to read
+   * @return the places of each source with any; a source without one is left out
+   */
+  @NotNull
+  public StarmapStockPlacesDto places(@NotNull MapStockBlock block) {
+    return new StarmapStockPlacesDto(
+        sources.values().stream()
+            .filter(source -> source.section().getBlock() == block)
+            .map(source -> new StarmapStockPlacesSectionDto(source.section(), source.places()))
+            .filter(section -> !section.places().isEmpty())
+            .toList());
   }
 
   @NotNull

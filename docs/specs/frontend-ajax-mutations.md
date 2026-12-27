@@ -162,8 +162,9 @@ redirect` flash pattern. Handler-specific form re-population and `409`/concurren
 stay in the handler (the helper carries only the generic toast).
 
 **Every backend call of a controller goes through `BackendApiClient`.** A call shape the typed verbs
-do not cover — a multipart upload, a binary download, a bodiless delete, a collected `Flux`, a
-per-request timeout — uses `BackendApiClient#execute(method, uri, request, decode)`, which builds the
+do not cover — a multipart upload, a binary download, a bodiless delete, a collected `Flux` — uses
+`BackendApiClient#execute(method, uri, request, decode)`, with a response budget as fifth argument
+when the operation may outlast the ordinary call budget, which builds the
 request on the same authenticated `webClient` and maps every failure exactly like `get`/`post`: an
 RFC 7807 refusal becomes a `BackendServiceException` (status and `code`), a connection failure a
 `504`, an unusable OAuth2 token the `ReauthenticationRequiredException` that
@@ -254,8 +255,9 @@ behaves on session loss and at the consent gate exactly like a write. There is o
   navigated away or when the answer came through a redirect, which for a background read is a login
   or consent page rather than the resource. Any other answer is resolved as the `Response`, ok or
   not; a transport failure or an abort rejects, as `fetch` does. `opts`: `accept`, extra `headers`,
-  an `AbortSignal` (`signal`), and a supersede `key` — a later read with the same key aborts the
-  earlier one still in flight.
+  an `AbortSignal` (`signal`), a supersede `key` — a later read with the same key aborts the
+  earlier one still in flight — and `onGate`, called only when a gate handled the answer, so a poll
+  can tell that from a refused redirect.
 - **`krtFetch.getJson(url, opts)`** reads through `get` with `Accept: application/json` and resolves
   the parsed body of a 2xx JSON answer (null for a `204`). Anything else rejects with a
   `KrtReadError` (`reason` `refused` / `status` / `not-json`, the `status`, and the parsed problem
@@ -973,9 +975,10 @@ A re-render the page starts by itself drops the changes of that section known wh
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every
 change when it fails.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
-`--krt-form-actions-height` (REQ-UI-041), so it never covers a form's save button.
+`--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
+button, also where the bar rests at the end of the page.
 On the starmap the same pill holds back changed map objects for reading, without an open form, so the
-map never moves under the reader (REQ-MAP-014; specified, not built).
+map never moves under the reader (REQ-MAP-014).
 Bursts are coalesced (a debounce window jittered like the reconnect backoff — `COALESCE_MS +
 random()*COALESCE_MS` — so peers that all received the same `changed` frame within microseconds do
 not fire their fragment refetches in one synchronized spike, #1125), and a dropped-then-reconnected
@@ -1310,6 +1313,14 @@ progress**, and writes once the press has ended:
   and the scroll restore happen as for any swap, and the returned promise resolves `true`;
 - a press outside the container holds nothing.
 
+**Text an input method composes inside the container holds the write in the same way**, from
+`compositionstart` until the macrotask after `compositionend` or after the field lost the focus, and no
+longer than the field is on the page: replacing the field would break the composition off.
+
+`krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
+under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
+after it, so a page can carry the focus and the caret over.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
@@ -1319,9 +1330,14 @@ progress**, and writes once the press has ended:
   another control does not.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
+- [x] A swap that arrives while an input method composes inside the container writes after the text is
+  confirmed; a composition elsewhere holds nothing.
+- [x] A composition whose field lost the focus or was removed holds nothing, also without a
+  `compositionend`.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
-`FragmentSwapPressE2eTest` · **Code:** `krt-fetch.js` (`swap`), `krt-press.js` (`pressSettled`) ·
+`FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
+**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`) ·
 **ADR:** ADR-0405
 
 ### REQ-FE-039 — A fragment swap keeps the scroll position it finds at its write
@@ -1444,10 +1460,9 @@ mission whose earmarked Lager rows it removed (MissionEarmarkLossRefresh, REQ-PA
 mission's stock list drops them. No browser made either change, so no page sends it; the room's
 subscribe authorization stays the frontend's.
 
-> [!note] Specified, not implemented
-> The loadouts of hangar ships add the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
-> `loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`
-> (REQ-LOADOUT-048).
+The loadouts of hangar ships have the rooms `loadouts:{userId}`, `mission-loadouts:{missionId}`,
+`loadout-share:{id}` and `loadout-admin`, and the section `loadouts` in `hangar:{userId}`. The backend
+writes into them (REQ-LOADOUT-048).
 
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on
@@ -1496,6 +1511,13 @@ pokes `inventory`/`stock` — the existing seam, so Lager viewers see the fresh 
 seam-map change — and refreshes + broadcasts the order room's own `item-stock` section, because the
 book-in auto-earmark changes the Item-Bestand panel (REQ-ORDERS-028); the panel's delivered toggle
 likewise broadcasts `item-stock` on success.
+
+Writes a page does not broadcast itself publish from the frontend's server after they succeeded
+(`LiveSyncLocalBus.publishStockChanged`): book-in, the handovers of a job order, a purchase delivery,
+a recorded or received donation, and storing a refinery order. A write without a page, such as the
+erasure or merge of an account, or a first org unit joined or last one left that moves the member's
+shared stock, publishes from the backend after its commit (`LagerLiveSync`,
+`RefineryQueueLiveSync`).
 
 The four **Phase-3 rooms** (#1235) close ADR-0094's tracked coverage gap; all four are global rooms
 whose receivers re-fetch the viewer's *own* filter and page:
@@ -1925,6 +1947,15 @@ arrives. Rendering such a late answer showed the unfiltered list under a typed t
 the rows again when the typed term's answer followed, so a press that began on the first rows
 ended on new ones and the pick was lost. `SupplyItemPickerE2eTest` holds both answers and checks
 the order.
+
+**The selection is settled before `change` fires (binding).** A listener that asks
+`krtCombobox.selection()` inside `change` finds the new choice. Emptying an optional field clears the
+selection, and its row for none is heard after typing as well. Any other typed text empties the hidden
+value and keeps the selection, which leaving the field or Escape brings back.
+`krt-searchable-select.test.mjs` runs the shipped component.
+
+**A search that failed says so (binding).** The remote sources reject, and the listbox
+shows `krtComboboxI18n.failed` instead of the text for no matches.
 
 **Free-text terms cross the frontend→backend hop as URI-template variables, encoded exactly once
 (binding).** A page-controller relay that forwards a free-text search term (`q` / `query` /
@@ -2541,6 +2572,12 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   drafted form keeps its draft while it carries the mark (REQ-FE-041). An untracked dialog form
   that keeps drafts carries the draft mark `data-krt-draft-edited` instead, which only the drafts
   read; a clear removes either mark.
+- **A page can watch work of its own.** `watchUnsavedWork(holds)` keeps the guard armed while `holds()`
+  says that something would be lost, such as a write under way; neither a submit nor
+  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go once: when the
+  page stays, as after a link that starts a download, the guard asks again. It keeps the forms' drafts.
+  The reload after an org-unit switch says that input is lost, so it clears the marks first, which drops
+  the drafts.
 
 **Acceptance**
 
@@ -2552,7 +2589,7 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
 - [x] A successful save or a reset clears the form's mark; a failed or unreachable save keeps it.
 
 **Enforced by:** `UnsavedChangesGuardE2eTest` · `unsaved-changes.test.mjs` (marking, reset,
-submit) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
+submit, watched work) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
 `unsaved-changes.js`, `krt-unsaved-marks.js`, `krt-fetch.js`, `kernel/fragments/unsaved-modal.html`,
 `admin-terms.js`, `identity/admin/terms.html` · **Related:** REQ-FE-005, REQ-FE-010, REQ-FE-015,
 REQ-FE-021
@@ -3252,9 +3289,12 @@ member knowing that, rather than reading "save failed" and reloading the page aw
   static file the frontend serves itself, so the probe neither creates nor refreshes a session
   (ADR-0088) and opens no new public path. The first regular answer — of the probe or of any
   `krtFetch` request — switches the banner to "saving works again" and hides it after 8 s. The
-  member can close the banner; the next failure shows it again.
+  member can close the banner; the next failure shows it again. The end of the mode raises
+  `krt:reachable` on the document, so a page can then tell what it had to keep to itself.
 - **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
   can hit a request the server already processed. The member saves again once the banner says so.
+  A page whose repeated write would do harm says so in the page itself, not as a toast, for as long
+  as that holds (the P4K import, REQ-P4K-122).
 - **The page knows early.** The frontend closes every `/ws/sync` socket with `1012 Service Restart`
   before the web server's graceful shutdown (`LiveSyncRestartNotice`, a `SmartLifecycle` in the
   default phase) and refuses a new socket with the same code until it stops; `krt-live-sync.js`
@@ -3268,7 +3308,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
 - [x] The banner shows the localized text on the topmost layer, error toasts stay silent while it
   is on, and a dialog that closes hands it back to the body.
 - [x] The probe asks the favicon without a cookie, keeps waiting on a maintenance answer or a
-  failure, and the first regular answer switches the banner to "back" and hides it after 8 s.
+  failure, and the first regular answer switches the banner to "back", raises `krt:reachable` and
+  hides the banner after 8 s.
 - [x] `krtFetch` hands each answer of a write and a read to the check and enters the mode on a
   transport failure; no write is resent.
 - [x] The frontend closes every live-sync socket with `1012` ahead of the graceful shutdown and

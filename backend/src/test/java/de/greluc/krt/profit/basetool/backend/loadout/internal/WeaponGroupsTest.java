@@ -20,31 +20,20 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.CombatQualityVectors;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControl;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemPilotControlRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -63,22 +52,7 @@ class WeaponGroupsTest {
   private static final String POINT_DEFENCE = "PDCTurret";
   private static final int CREWED = 2;
 
-  private final Map<UUID, GameItemPilotControl> stated = new HashMap<>();
-  private final GameItemPilotControlRepository pilotControls =
-      mock(GameItemPilotControlRepository.class);
-  private final WeaponGroups groups = new WeaponGroups(pilotControls);
-
-  @BeforeEach
-  void answerWhatIsStated() {
-    when(pilotControls.findAllById(any()))
-        .thenAnswer(call -> {
-          Iterable<UUID> asked = call.getArgument(0);
-          return StreamSupport.stream(asked.spliterator(), false)
-              .map(stated::get)
-              .filter(Objects::nonNull)
-              .toList();
-        });
-  }
+  private final Map<ResolvedSlot, Boolean> stated = new IdentityHashMap<>();
 
   @TestFactory
   List<DynamicTest> thePreset_decidesEveryVectorAsTheContractDoes() {
@@ -140,7 +114,7 @@ class WeaponGroupsTest {
             part("mount/c", GUN, null),
             part("mount/d", GUN, null));
 
-    assertThat(groups.of(loadout(turret), CREWED, Map.of()))
+    assertThat(groups(loadout(turret), CREWED, Map.of()))
         .containsExactly(
             new WeaponGroups.FiredMount(new TopMount(turret, false), WeaponAssignment.OWN_GROUP));
   }
@@ -173,14 +147,25 @@ class WeaponGroupsTest {
   }
 
   @Test
-  void everyMount_isAnsweredInGameOrder_withOneQuery() {
+  void aTurretThatIsNoItem_isFiredByWhomTheGameFilesSay() {
+    ResolvedSlot forAGunner = slot(MOUNT, TURRET, null, true);
+    ResolvedSlot forThePilot = slot(MOUNT, TURRET_BASE, null, true);
+    state(forAGunner, false);
+    state(forThePilot, true);
+
+    assertThat(firedBy(CREWED, null, forAGunner)).isEqualTo(WeaponAssignment.OWN_GROUP);
+    assertThat(firedBy(CREWED, null, forThePilot)).isEqualTo(WeaponAssignment.PILOT);
+  }
+
+  @Test
+  void everyMount_isAnsweredInGameOrder() {
     ResolvedSlot nose = part("nose", TURRET, null);
     state(nose, false);
     ResolvedSlot left = part("Left", GUN, null);
     ResolvedSlot right = part("right", GUN, null);
 
     List<WeaponGroups.FiredMount> fired =
-        groups.of(
+        groups(
             loadout(nose, left, part("shield", "Shield", null), right),
             CREWED,
             Map.of("left", new SlotAssignment("Left", WeaponAssignment.OWN_GROUP)));
@@ -188,7 +173,6 @@ class WeaponGroupsTest {
     assertThat(fired)
         .extracting(mount -> mount.mount().slot().path() + " " + mount.firedBy())
         .containsExactly("nose OWN_GROUP", "Left OWN_GROUP", "right PILOT");
-    verify(pilotControls, times(1)).findAllById(any());
   }
 
   private void checkVector(@NotNull JsonNode vector) {
@@ -221,7 +205,7 @@ class WeaponGroupsTest {
         assigned == null
             ? Map.of()
             : Map.of(SlotEntry.key(mount.path()), new SlotAssignment(mount.path(), assigned));
-    return groups.of(loadout(mount), crewSize, assignments).stream()
+    return groups(loadout(mount), crewSize, assignments).stream()
         .collect(Collectors.collectingAndThen(Collectors.toList(), List::getFirst))
         .firedBy();
   }
@@ -233,8 +217,28 @@ class WeaponGroupsTest {
    * @param vehiclePilot whether the pilot can
    */
   private void state(@NotNull ResolvedSlot turret, boolean vehiclePilot) {
-    UUID item = Objects.requireNonNull(turret.itemId());
-    stated.put(item, new GameItemPilotControl(item, new PilotControlValues(vehiclePilot), null));
+    stated.put(turret, vehiclePilot);
+  }
+
+  /**
+   * Resolves the groups of a loadout whose turrets state what the test set.
+   *
+   * @param resolved the loadout
+   * @param crewSize the crew, or {@code null}
+   * @param assignments the member's assignments
+   * @return the top mounts with who fires them
+   */
+  private @NotNull List<WeaponGroups.FiredMount> groups(
+      @NotNull ResolvedLoadout resolved,
+      @Nullable Integer crewSize,
+      @NotNull Map<String, SlotAssignment> assignments) {
+    List<CountedPart> parts = new ArrayList<>();
+    resolved.walk(slot -> {
+      if (slot.item() != null || slot.unknownPart()) {
+        parts.add(CountedPartFixtures.piloted(slot, stated.get(slot)));
+      }
+    });
+    return WeaponGroups.of(resolved, crewSize, assignments, parts);
   }
 
   private static @NotNull ResolvedLoadout loadout(ResolvedSlot... slots) {

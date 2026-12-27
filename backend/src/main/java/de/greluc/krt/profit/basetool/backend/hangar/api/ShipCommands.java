@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
+import java.util.Collection;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,15 +34,33 @@ import tools.jackson.databind.JsonNode;
 public interface ShipCommands {
 
   /**
-   * Takes the loaner locks of the member before a batch of writes, before any ship row is read or
-   * locked: the shared loaner-grants lock, waiting a bounded time for a catalogue trigger, and the
-   * member's loaner lock, waiting for the member's other writes.
+   * Takes the loaner locks of the member before a batch of writes its sender waits for, before any
+   * ship row is read or locked: the shared loaner-grants lock and the member's loaner lock, waiting
+   * a bounded time for both together.
    *
    * @param member the member whose ships the batch writes
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past the
-   *     bound; the caller's transaction can only roll back
+   * @throws ShipsBusyException when a catalogue trigger, a patch change or another write of the
+   *     member held one of them past the bound; the caller's transaction can only roll back
    */
   void lockLoaners(@NotNull UUID member);
+
+  /**
+   * Takes the locks of {@link #lockLoaners(UUID)} for a run in the background: the bound covers the
+   * loaner-grants lock alone, and a running write of the member is waited for.
+   *
+   * @param member the member whose ships the run writes
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past the bound;
+   *     the caller's transaction can only roll back
+   */
+  void lockLoanersForRun(@NotNull UUID member);
+
+  /**
+   * Locks the mission units that carry some ships, in ascending id order, before a batch of writes
+   * releases them one after the other; the caller holds the ships' row locks.
+   *
+   * @param shipIds the ships the batch deletes, retypes or hides
+   */
+  void lockMissionUnits(@NotNull Collection<UUID> shipIds);
 
   /**
    * Brings the member's loaners in line with their ships after a batch of writes; the caller took

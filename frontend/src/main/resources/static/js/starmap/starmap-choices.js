@@ -17,7 +17,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Remembers view, layers, star field and the conditions of a measurement per browser (REQ-UI-017). */
+/**
+ * Remembers view, layers, star field, kinds, equipment and the conditions of a measurement per browser
+ * (REQ-UI-017).
+ */
+
+import { ALL_EQUIPMENT } from '/js/starmap/starmap-equipment.js';
+import { ALL_KINDS } from '/js/starmap/starmap-kinds.js';
+
+/** @import { FilterChoices } from '/js/starmap/starmap-filter.js' */
 
 /**
  * What the member measures with.
@@ -36,6 +44,7 @@
  * @property {Record<string, boolean>} layers the switched layers
  * @property {boolean} stars whether the star field shows
  * @property {MeasuringChoice} measure what the member measures with
+ * @property {FilterChoices} filter the switched kinds and the wanted equipment
  */
 
 /** The key of the stored choices. */
@@ -43,7 +52,13 @@ const STORAGE_KEY = 'starmap_choices';
 
 /** @returns {MapChoices} the choices of a member who made none */
 function untouched() {
-    return { view: null, layers: {}, stars: true, measure: { ship: null, avoid: false } };
+    return {
+        view: null,
+        layers: {},
+        stars: true,
+        filter: { kinds: {}, equipment: [] },
+        measure: { ship: null, avoid: false },
+    };
 }
 
 /**
@@ -63,6 +78,22 @@ function measuringChoice(stored) {
 }
 
 /**
+ * Reads stored switches.
+ *
+ * @param {Record<string, unknown> | undefined} stored the switches by name
+ * @param {(name: string) => boolean} known whether a switch of that name exists
+ * @returns {Record<string, boolean>} the switches that can be used
+ */
+function switchesOf(stored, known) {
+    /** @type {Record<string, boolean>} */
+    const switches = {};
+    for (const [name, on] of Object.entries(stored || {})) {
+        if (typeof on === 'boolean' && known(name)) switches[name] = on;
+    }
+    return switches;
+}
+
+/**
  * Reads the choices.
  *
  * @param {() => Pick<Storage, 'getItem'>} storage opens the browser's storage, which may refuse
@@ -71,13 +102,15 @@ function measuringChoice(stored) {
 export function readChoices(storage) {
     try {
         const stored = JSON.parse(storage().getItem(STORAGE_KEY) || '{}') || {};
-        const layers = Object.entries(stored.layers || {}).filter(
-            ([, on]) => typeof on === 'boolean',
-        );
+        const { kinds, equipment } = stored.filter || {};
         return {
             view: typeof stored.view === 'string' ? stored.view : null,
-            layers: Object.fromEntries(layers),
+            layers: switchesOf(stored.layers, () => true),
             stars: stored.stars !== false,
+            filter: {
+                kinds: switchesOf(kinds, (kind) => ALL_KINDS.includes(kind)),
+                equipment: ALL_EQUIPMENT.filter((part) => (equipment || []).includes(part)),
+            },
             measure: measuringChoice(stored.measure),
         };
     } catch (_ignored) {

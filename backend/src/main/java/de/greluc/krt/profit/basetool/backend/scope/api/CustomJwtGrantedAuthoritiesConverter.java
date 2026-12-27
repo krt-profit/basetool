@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationServ
 import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.UserRolesChangedEvent;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitCascadeService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
@@ -55,8 +56,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -64,8 +69,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Translates a Keycloak JWT into the authorities checked by {@code @PreAuthorize}.
@@ -148,13 +151,7 @@ public class CustomJwtGrantedAuthoritiesConverter
    * <p>Keyed by {@link #authoritiesCacheKey(Jwt)} for the configured {@link
    * AuthoritiesCacheProperties#ttl() TTL}. Only successful results are cached, as immutable copies.
    */
-  private final Cache<String, Collection<GrantedAuthority>> authoritiesCache;
-
-  /**
-   * Counts the committed role changes; an assembly that saw it move does not keep its result in
-   * {@link #authoritiesCache}, since it may have read the roles before the change.
-   */
-  private final AtomicLong roleChanges = new AtomicLong();
+  private final MemberAuthoritiesCache authoritiesCache;
 
   /** Counts {@link ScopeMetricNames#ADMIN_SECOND_FACTOR_WITHHELD}. */
   private final Counter adminSecondFactorWithheld;
@@ -184,13 +181,14 @@ public class CustomJwtGrantedAuthoritiesConverter
     this.clientDirectory = clientDirectory;
     this.orgUnitMembershipRepository = orgUnitMembershipRepository;
     this.orgUnitCascadeService = orgUnitCascadeService;
-    this.authoritiesCache =
+    Cache<String, Collection<GrantedAuthority>> entries =
         Caffeine.newBuilder()
             .maximumSize(AUTHORITIES_CACHE_MAX_SIZE)
             .expireAfterWrite(authoritiesCacheProperties.ttl())
             .recordStats()
             .build();
-    CaffeineCacheMetrics.monitor(meterRegistry, authoritiesCache, AUTHORITIES_CACHE_NAME);
+    CaffeineCacheMetrics.monitor(meterRegistry, entries, AUTHORITIES_CACHE_NAME);
+    this.authoritiesCache = new MemberAuthoritiesCache(entries);
     this.adminSecondFactorWithheld =
         Counter.builder(ScopeMetricNames.ADMIN_SECOND_FACTOR_WITHHELD)
             .description("Authority assemblies that withheld the stored Admin role (REQ-SEC-082)")
@@ -214,20 +212,15 @@ public class CustomJwtGrantedAuthoritiesConverter
   public Collection<GrantedAuthority> convert(@NonNull Jwt jwt) {
     String cacheKey = authoritiesCacheKey(jwt);
     if (cacheKey != null) {
-      Collection<GrantedAuthority> cached = authoritiesCache.getIfPresent(cacheKey);
+      Collection<GrantedAuthority> cached = authoritiesCache.find(cacheKey);
       if (cached != null) {
         return cached;
       }
     }
-    long generation = roleChanges.get();
+    long evictionsBefore = authoritiesCache.evictions();
     Collection<GrantedAuthority> authorities = List.copyOf(assembleAuthorities(jwt));
     if (cacheKey != null && !authorities.contains(PENDING_APPROVAL_AUTHORITY)) {
-      authoritiesCache.put(cacheKey, authorities);
-      // Put before the check: an eviction either bumped the generation already, or removes the
-      // entry after this put.
-      if (roleChanges.get() != generation) {
-        authoritiesCache.invalidate(cacheKey);
-      }
+      authoritiesCache.storeUnlessEvictedSince(evictionsBefore, cacheKey, authorities);
     }
     return authorities;
   }
@@ -282,49 +275,40 @@ public class CustomJwtGrantedAuthoritiesConverter
   }
 
   /**
-   * Drops every cached authority set of a member whose role set changed, once the change is
-   * committed, so the member's next request is assembled from the new {@code user_roles}.
+   * Drops every cached authority set of a member whose role set changed, at the commit of the
+   * change, so the member's next request is assembled from the new {@code user_roles}.
    *
-   * @param event the committed role change
+   * @param event the role change
    */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
+  @Order(Ordered.HIGHEST_PRECEDENCE)
   public void onRolesChanged(@NonNull UserRolesChangedEvent event) {
-    roleChanges.incrementAndGet();
-    evict(event.userId());
+    FirstAtCommit.run(() -> authoritiesCache.evict(event.userId()));
   }
 
   /**
-   * Drops every cached authority set of a deleted account once the deletion is committed, so a
+   * Drops every cached authority set of a deleted account at the commit of the deletion, so a
    * still-valid token of it reaches the reconciliation again and is refused (REQ-DATA-048).
    *
-   * @param event the committed deletion
+   * @param event the deletion
    */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
+  @Order(Ordered.HIGHEST_PRECEDENCE)
   public void onAccountErased(@NonNull AccountErasedEvent event) {
-    evict(event.userId());
+    FirstAtCommit.run(() -> authoritiesCache.evict(event.userId()));
   }
 
   /**
-   * Drops every cached authority set of a departed member once the departure is committed, so a
+   * Drops every cached authority set of a departed member at the commit of the departure, so a
    * still-valid token of an account disabled in Keycloak reaches the reconciliation again and is
    * refused instead of being served from the cache (REQ-SEC-088).
    *
-   * @param event the committed departure
+   * @param event the departure
    */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
+  @Order(Ordered.HIGHEST_PRECEDENCE)
   public void onMemberDeparted(@NonNull MemberDepartedEvent event) {
-    roleChanges.incrementAndGet();
-    evict(event.userId());
-  }
-
-  /**
-   * Removes the cached authority sets of one member.
-   *
-   * @param userId the member whose entries go
-   */
-  private void evict(@NonNull UUID userId) {
-    String prefix = keyPrefix(userId.toString());
-    authoritiesCache.asMap().keySet().removeIf(key -> key.startsWith(prefix));
+    FirstAtCommit.run(() -> authoritiesCache.evict(event.userId()));
   }
 
   /**
@@ -570,5 +554,71 @@ public class CustomJwtGrantedAuthoritiesConverter
       contextual.add(new OrgUnitContextualAuthority("MISSION_MANAGER", cascadedOrgUnitId));
     }
     authorities.addAll(contextual);
+  }
+
+  /**
+   * The assembled authorities per cache key. Once an eviction has returned, nobody reads
+   * authorities whose assembly began before it (REQ-SEC-088).
+   */
+  @RequiredArgsConstructor
+  static final class MemberAuthoritiesCache {
+
+    private final Object lock = new Object();
+
+    private final Cache<String, Collection<GrantedAuthority>> entries;
+
+    /** The number of evictions; raised under {@link #lock}, which a store holds as well. */
+    private final AtomicLong evictions = new AtomicLong();
+
+    /**
+     * Looks up the authorities of one key.
+     *
+     * @param key the cache key
+     * @return the stored authorities, or {@code null} when none are stored
+     */
+    @Nullable
+    Collection<GrantedAuthority> find(@NonNull String key) {
+      return entries.getIfPresent(key);
+    }
+
+    /**
+     * Counts the evictions so far; ask before the authorities are assembled.
+     *
+     * @return the count to hand to {@link #storeUnlessEvictedSince}
+     */
+    long evictions() {
+      return evictions.get();
+    }
+
+    /**
+     * Stores assembled authorities, unless an eviction has made them doubtful.
+     *
+     * @param evictionsBefore the count of {@link #evictions()} from before the assembly
+     * @param key the cache key
+     * @param authorities the assembled authorities
+     */
+    void storeUnlessEvictedSince(
+        long evictionsBefore,
+        @NonNull String key,
+        @NonNull Collection<GrantedAuthority> authorities) {
+      synchronized (lock) {
+        if (evictions.get() == evictionsBefore) {
+          entries.put(key, authorities);
+        }
+      }
+    }
+
+    /**
+     * Removes every entry of one member and keeps each assembly under way from storing its result.
+     *
+     * @param userId the member whose entries go
+     */
+    void evict(@NonNull UUID userId) {
+      synchronized (lock) {
+        evictions.incrementAndGet();
+      }
+      String prefix = keyPrefix(userId.toString());
+      entries.asMap().keySet().removeIf(key -> key.startsWith(prefix));
+    }
   }
 }

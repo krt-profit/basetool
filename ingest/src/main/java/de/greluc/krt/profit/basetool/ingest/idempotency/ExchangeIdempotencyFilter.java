@@ -83,7 +83,7 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
   /**
    * The refusal codes whose answer is never cached although their status is: a staged mass change,
    * a lock conflict or a pending relocation the client is told to retry under the same key, and
-   * {@code HANGAR_LOANERS_BUSY}, which ends with the catalogue update (REQ-HANGAR-036).
+   * {@code HANGAR_LOANERS_BUSY}, which ends with the change that holds the ships (REQ-HANGAR-036).
    */
   static final Set<String> NOT_CACHED_CODES =
       Set.of(

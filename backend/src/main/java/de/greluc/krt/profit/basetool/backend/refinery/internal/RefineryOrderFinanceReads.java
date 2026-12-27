@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderFinanceRe
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderLine;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -64,6 +65,11 @@ public class RefineryOrderFinanceReads implements RefineryOrderFinanceReader {
             Collectors.toMap(
                 RefineryMissionProfitAggregate::missionId,
                 RefineryMissionProfitAggregate::profitSum));
+  }
+
+  @Override
+  public @NotNull Set<UUID> missionsWithCostsAdvancedBy(@NotNull UUID ownerId) {
+    return refineryOrderRepository.findMissionIdsWithCostsAdvancedBy(ownerId);
   }
 
   private List<RefineryOrderLine> lines(List<RefineryOrder> orders) {

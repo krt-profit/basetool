@@ -34,14 +34,16 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
  * Keeps what the catalogue states about the parts that player ships, and the items a member can
  * mount on them, bring from the factory and that are no item themselves (REQ-P4K-123): one row per
  * part, written while the catalogue lists every loadout, every item and every value. A part that
- * became an item or that nothing mounts any more loses its row; a row that is kept without the
- * catalogue confirming it loses its attestation.
+ * nothing mounts any more loses its row as far as the mass guard allows, one that became an item in
+ * any case, as the item holds its values; a row that is kept without the catalogue confirming it
+ * loses its attestation.
  */
 @Slf4j
 @Component
@@ -60,7 +62,8 @@ class P4kFactoryPartReconciler {
           P4kCatalogue.RESOURCE_OUTPUT,
           P4kCatalogue.SIGNATURES,
           P4kCatalogue.FLIGHT_CONTROLLERS,
-          P4kCatalogue.UNSTATED_DRAW);
+          P4kCatalogue.UNSTATED_DRAW,
+          P4kCatalogue.PILOT_CONTROL);
 
   private final LoadoutFactoryPartRepository repository;
   private final EntityManager entityManager;
@@ -69,38 +72,40 @@ class P4kFactoryPartReconciler {
    * Reconciles the rows of a run.
    *
    * @param mounted the parts of {@link P4kMountedParts}
-   * @param ownersKnown whether every loadout told whose it is; without it a part may be missing
+   * @param allMounted whether the catalogue tells every such part; without it one may be missing
    *     from the set, and the stored rows stay
+   * @param items the items by P4K GUID
    * @param catalogue the catalogue
    * @param context the run
    */
   void reconcile(
       @NotNull Set<UUID> mounted,
-      boolean ownersKnown,
+      boolean allMounted,
+      @NotNull P4kRowIds items,
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
     P4kCatalogueHead head = catalogue.head();
     Map<UUID, LoadoutFactoryPartRow> stored = storedRows();
     List<LoadoutFactoryPartRow> changed =
-        rows(mounted, catalogue).stream()
+        rows(mounted, catalogue, stored, context).stream()
             .filter(row -> !row.equals(stored.get(row.getItemGuid())))
             .toList();
-    List<UUID> removed = stored.keySet().stream().filter(guid -> !mounted.contains(guid)).toList();
-    boolean listed =
-        !mounted.isEmpty() && ownersKnown && SOURCES.stream().allMatch(head::isComplete);
-    boolean removes =
-        listed
-            && new P4kTableSweep(head, context)
-                .removes(P4kCatalogue.FACTORY_PARTS, stored.size(), removed.size());
-    if (!listed) {
-      context
-          .getReport()
-          .sweepTable(
-              P4kCatalogue.FACTORY_PARTS,
-              mounted.isEmpty() ? P4kSweepOutcome.SKIPPED_EMPTY : P4kSweepOutcome.SKIPPED_PARTIAL,
-              stored.size(),
-              0);
+    List<UUID> becameItems = new ArrayList<>();
+    List<UUID> gone = new ArrayList<>();
+    for (UUID guid : stored.keySet()) {
+      if (!mounted.contains(guid)) {
+        (items.id(guid.toString()) == null ? gone : becameItems).add(guid);
+      }
     }
+    P4kSweepOutcome keeps = keepsRows(mounted, allMounted, head);
+    boolean listed = keeps == null;
+    boolean removes =
+        new P4kTableSweep(P4kKind.ITEM, head, context)
+                .removesListed(
+                    P4kCatalogue.FACTORY_PARTS,
+                    keeps,
+                    new P4kTableSweep.Rows(stored.size(), listed ? gone.size() : 0, 0))
+            && listed;
     if (!context.isApply()) {
       return;
     }
@@ -109,22 +114,50 @@ class P4kFactoryPartReconciler {
             .map(LoadoutFactoryPartRow::getItemGuid)
             .filter(stored::containsKey)
             .toList();
-    List<UUID> kept = new ArrayList<>(removes ? List.of() : removed);
+    List<UUID> kept = new ArrayList<>(removes ? List.of() : gone);
     if (listed) {
-      write(changed, replaced, removes ? removed : List.of());
+      List<UUID> removed = new ArrayList<>(becameItems);
+      removed.addAll(removes ? gone : List.of());
+      write(changed, replaced, removed);
     } else {
+      kept.addAll(becameItems);
       kept.addAll(replaced);
     }
-    new P4kItemAttestations(entityManager, LoadoutFactoryPartRow.class, "itemGuid").withdraw(kept);
+    new P4kRowAttestations(entityManager, LoadoutFactoryPartRow.class, "itemGuid").withdraw(kept);
+  }
+
+  /**
+   * Tells why a run keeps every stored row.
+   *
+   * @param mounted the parts of the catalogue's loadouts
+   * @param allMounted whether the catalogue tells every part its loadouts mount
+   * @param head the catalogue's head
+   * @return the reason, or {@code null} when the catalogue states every part
+   */
+  private static @Nullable P4kSweepOutcome keepsRows(
+      @NotNull Set<UUID> mounted, boolean allMounted, @NotNull P4kCatalogueHead head) {
+    if (!allMounted) {
+      return P4kSweepOutcome.SKIPPED_PARTIAL;
+    }
+    if (mounted.isEmpty()) {
+      return P4kSweepOutcome.SKIPPED_EMPTY;
+    }
+    return SOURCES.stream().allMatch(head::isComplete) ? null : P4kSweepOutcome.SKIPPED_PARTIAL;
   }
 
   private @NotNull List<LoadoutFactoryPartRow> rows(
-      @NotNull Set<UUID> mounted, @NotNull P4kCatalogue catalogue) {
+      @NotNull Set<UUID> mounted,
+      @NotNull P4kCatalogue catalogue,
+      @NotNull Map<UUID, LoadoutFactoryPartRow> stored,
+      @NotNull P4kImportContext context) {
     Map<UUID, LoadoutFactoryPartRow> rows = HashMap.newHashMap(mounted.size());
     for (P4kItemDto item : catalogue.items()) {
       UUID guid = item.parsedGuid();
       if (guid != null && mounted.contains(guid)) {
-        rows.putIfAbsent(guid, P4kFactoryPartFacts.of(guid, item));
+        rows.putIfAbsent(
+            guid,
+            P4kFactoryPartFacts.of(
+                guid, item, stored.get(guid), context.corrections(P4kKind.ITEM, item.guid())));
       }
     }
     mounted.forEach(guid -> rows.computeIfAbsent(guid, P4kFactoryPartFacts::undefined));

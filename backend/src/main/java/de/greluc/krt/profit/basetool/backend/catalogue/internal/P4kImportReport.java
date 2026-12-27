@@ -21,8 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -93,8 +96,11 @@ public final class P4kImportReport {
   /** The mutable counts per kind. */
   private final Map<P4kKind, Tally> tallies = new EnumMap<>(P4kKind.class);
 
-  /** What the run did with the tables of item values, in run order. */
+  /** What the run did with the guarded tables, in run order. */
   private final List<P4kImportResultDto.Sweep> tableSweeps = new ArrayList<>();
+
+  /** The holds of earlier runs this one leaves standing. */
+  private final List<P4kImportResultDto.Hold> standingHolds = new ArrayList<>();
 
   /** The GUIDs of the records the run created a row from, or in a preview would, per kind. */
   private final Map<P4kKind, Set<UUID>> addedGuids = new EnumMap<>(P4kKind.class);
@@ -283,65 +289,119 @@ public final class P4kImportReport {
    *
    * @param kind the kind
    * @param outcome the sweep's outcome
-   * @param known the kind's P4K-known rows
+   * @param base the kind's P4K-known rows the share is taken of
    * @param toStamp the rows the sweep stamps, or would have stamped
    */
-  public void sweep(
-      @NotNull P4kKind kind, @NotNull P4kSweepOutcome outcome, int known, int toStamp) {
+  void sweep(
+      @NotNull P4kKind kind,
+      @NotNull P4kSweepOutcome outcome,
+      P4kMassGuard.@NotNull Base base,
+      int toStamp) {
     Tally tally = tally(kind);
     tally.sweep = outcome;
-    tally.known = known;
+    tally.base = base;
     tally.toStamp = toStamp;
-    addSkippedSweep(kind, null, outcome, known, toStamp);
+    addSkippedSweep(kind, null, outcome, base, toStamp);
   }
 
   /**
-   * Records what the run did with the rows of a table of item values whose item no longer states
-   * one, and a report row when it kept them (REQ-P4K-119).
+   * Records what the run did with the rows of a kind's table the catalogue no longer supports, and
+   * a report row when it kept them (REQ-P4K-012).
    *
-   * @param dataset the completeness key of the table
+   * @param kind the kind the table belongs to
+   * @param dataset the table's name in the report
    * @param outcome whether the rows were removed or why they were kept
-   * @param known the table's rows
+   * @param base the table's rows the share is taken of
    * @param toRemove the rows the run removes, or would have removed
    */
   void sweepTable(
-      @NotNull String dataset, @NotNull P4kSweepOutcome outcome, int known, int toRemove) {
+      @NotNull P4kKind kind,
+      @NotNull String dataset,
+      @NotNull P4kSweepOutcome outcome,
+      P4kMassGuard.@NotNull Base base,
+      int toRemove) {
     int removed = outcome == P4kSweepOutcome.SWEPT ? toRemove : 0;
     tableSweeps.add(
-        new P4kImportResultDto.Sweep(P4kKind.ITEM, dataset, outcome, known, toRemove, removed, 0));
-    addSkippedSweep(P4kKind.ITEM, dataset, outcome, known, toRemove);
+        new P4kImportResultDto.Sweep(
+            kind, dataset, outcome, base.rows(), toRemove, removed, 0, stored(base)));
+    addSkippedSweep(kind, dataset, outcome, base, toRemove);
   }
 
   /**
-   * Adds the report row of a skipped sweep.
+   * Records an earlier run's hold this one leaves standing, with its report row (REQ-P4K-012).
+   *
+   * @param hold the hold
+   */
+  void holdStands(P4kImportResultDto.@NotNull Hold hold) {
+    standingHolds.add(hold);
+    addSweepSkipped(hold.kind(), hold.dataset(), P4kMassGuard.HOLD_STANDS, hold.known(), 0);
+  }
+
+  /**
+   * Returns the holds of earlier runs this one leaves standing.
+   *
+   * @return the holds, in the order they were recorded
+   */
+  @NotNull
+  @Unmodifiable
+  List<P4kImportResultDto.Hold> standingHolds() {
+    return List.copyOf(standingHolds);
+  }
+
+  /**
+   * Returns the stored rows of a base that counts fewer.
+   *
+   * @param base the base
+   * @return their number, {@code null} when the base counts them all
+   */
+  @Nullable
+  private static Integer stored(P4kMassGuard.@NotNull Base base) {
+    return base.isHeld() ? base.stored() : null;
+  }
+
+  /**
+   * Adds the report row of a skipped sweep; it names a base that counts fewer rows than are stored.
    *
    * @param kind the kind
-   * @param dataset the completeness key of a table, {@code null} for the kind itself
+   * @param dataset the name of a table, {@code null} for the kind itself
    * @param outcome the outcome; a sweep that ran has no row
-   * @param known the rows the sweep covers
+   * @param base the rows the share is taken of
    * @param toRemove the rows it would have stamped or removed
    */
   private void addSkippedSweep(
       @NotNull P4kKind kind,
       @Nullable String dataset,
       @NotNull P4kSweepOutcome outcome,
-      int known,
+      P4kMassGuard.@NotNull Base base,
       int toRemove) {
     if (outcome == P4kSweepOutcome.SWEPT) {
       return;
     }
+    String reason =
+        outcome == P4kSweepOutcome.SKIPPED_MASS_GUARD && base.isHeld()
+            ? P4kMassGuard.HELD_BASE
+            : outcome.name();
+    addSweepSkipped(kind, dataset, reason, base.rows(), toRemove);
+  }
+
+  private void addSweepSkipped(
+      @NotNull P4kKind kind,
+      @Nullable String dataset,
+      @NotNull String reason,
+      int rows,
+      int toRemove) {
     P4kImportChange change = new P4kImportChange();
     change.setKind(kind);
     change.setChangeType(P4kChangeType.SWEEP_SKIPPED);
     change.setClassName(dataset);
-    change.setFieldName(outcome.name());
-    change.setOldValue(Integer.toString(known));
+    change.setFieldName(reason);
+    change.setOldValue(Integer.toString(rows));
     change.setNewValue(Integer.toString(toRemove));
     add(change);
   }
 
   /**
-   * Returns what the run did with the tables of item values.
+   * Returns what the run did with the guarded tables.
    *
    * @return the sweep results in run order
    */
@@ -404,6 +464,42 @@ public final class P4kImportReport {
   }
 
   /**
+   * Records a value when the catalogue states it but cannot read it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param value the value
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @NotNull P4kSourced<?> value) {
+    if (value.gap() == P4kGap.UNREADABLE) {
+      unreadable(kind, record, field);
+    }
+  }
+
+  /**
+   * Records a text when the record names it but the catalogue cannot give it.
+   *
+   * @param kind the kind
+   * @param record the record
+   * @param field the column or catalogue field
+   * @param text the text, or {@code null}
+   */
+  public void ifUnreadable(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @Nullable P4kLocalisedText text) {
+    if (P4kLocalisedText.isUnreadable(text)) {
+      unreadable(kind, record, field);
+    }
+  }
+
+  /**
    * Records the rows of a dataset whose key cannot be read, which belong to a record nobody can
    * name (REQ-P4K-003); {@code class_name} holds the dataset and {@code old_value} the number of
    * rows.
@@ -455,22 +551,25 @@ public final class P4kImportReport {
    * @param guid the record's P4K GUID
    * @param reason why the record is on the review list
    * @param rowId the Basetool row, or {@code null}
+   * @return {@code false} when an admin closed the case
    */
-  public void review(
+  public boolean review(
       @NotNull P4kKind kind,
       @NotNull P4kRecord record,
       @NotNull UUID guid,
       @NotNull P4kReviewReason reason,
       @Nullable UUID rowId) {
     P4kReviewKey key = new P4kReviewKey(kind, guid, reason);
-    if (adminClosed.contains(key)
-        || reviews.putIfAbsent(key, new ReviewFinding(kind, guid, reason, rowId)) != null) {
-      return;
+    if (adminClosed.contains(key)) {
+      return false;
     }
-    tally(kind).review++;
-    P4kImportChange change = row(kind, record, P4kChangeType.REVIEW);
-    change.setFieldName(reason.name());
-    add(change);
+    if (reviews.putIfAbsent(key, new ReviewFinding(kind, guid, reason, rowId)) == null) {
+      tally(kind).review++;
+      P4kImportChange change = row(kind, record, P4kChangeType.REVIEW);
+      change.setFieldName(reason.name());
+      add(change);
+    }
+    return true;
   }
 
   /**
@@ -659,7 +758,7 @@ public final class P4kImportReport {
   public P4kImportResultDto.Sweep sweepResult(@NotNull P4kKind kind) {
     Tally t = tally(kind);
     return new P4kImportResultDto.Sweep(
-        kind, null, t.sweep, t.known, t.toStamp, t.vanished, t.reappeared);
+        kind, null, t.sweep, t.base.rows(), t.toStamp, t.vanished, t.reappeared, stored(t.base));
   }
 
   /**
@@ -778,7 +877,7 @@ public final class P4kImportReport {
     private int unknownValues;
     private int reappeared;
     private int vanished;
-    private int known;
+    private P4kMassGuard.Base base = P4kMassGuard.Base.of(0);
     private int toStamp;
     @Nullable private P4kSweepOutcome sweep;
   }

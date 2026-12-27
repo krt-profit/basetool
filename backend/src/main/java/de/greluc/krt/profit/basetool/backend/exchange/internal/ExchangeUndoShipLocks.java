@@ -19,18 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.HeldLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -44,19 +42,21 @@ class ExchangeUndoShipLocks {
 
   private final ShipCommands shipCommands;
   private final HeldShipRepository ships;
+  private final ShipRepository shipRepository;
   private final StoredLoadoutReader loadouts;
   private final ExchangeClientWork clientWork;
   private final LoadoutBatch batch;
 
   /**
-   * Takes the member's loaner locks, then the ships and then their active marks, each in ascending
-   * order of the ships' ids, and reads what loadouts they hold.
+   * Takes the member's loaner locks, then the ships, their mission units and their active marks,
+   * each in ascending id order, and reads what loadouts the ships hold.
    *
    * @param member the member
    * @param clientId the client whose writes are undone
    * @param shipIds every ship and loaner the undo touches; an unknown one is left out
-   * @param settlesLoaners whether the undo sets ships back, which can end or change any loaner of
-   *     the member
+   * @param wholeHangar whether the undo sets ships or loaners back, which can end or change any
+   *     loaner of the member; it then locks every ship of the member and their mission units
+   * @param run whether an administrator's run undoes, which waits for a running write of the member
    * @return the locked ships
    */
   @NotNull
@@ -64,17 +64,23 @@ class ExchangeUndoShipLocks {
       @NotNull UUID member,
       @NotNull String clientId,
       @NotNull Collection<UUID> shipIds,
-      boolean settlesLoaners) {
+      boolean wholeHangar,
+      boolean run) {
     if (shipIds.isEmpty()) {
       return ExchangeUndoShips.none();
     }
-    shipCommands.lockLoaners(member);
-    Set<UUID> ids = new HashSet<>(shipIds);
-    if (settlesLoaners) {
-      ships.findLoanersOf(member).stream().map(HeldLoaner::id).forEach(ids::add);
+    if (run) {
+      shipCommands.lockLoanersForRun(member);
+    } else {
+      shipCommands.lockLoaners(member);
     }
-    List<UUID> locked =
-        ships.lockAllHeldByOrderById(ids, member).stream().map(Ship::getId).toList();
+    List<UUID> locked;
+    if (wholeHangar) {
+      locked = shipRepository.lockIdsOwnedBy(List.of(member));
+      shipCommands.lockMissionUnits(locked);
+    } else {
+      locked = ships.lockAllHeldByOrderById(shipIds, member).stream().map(Ship::getId).toList();
+    }
     batch.holdMarks(locked);
     List<UUID> held = locked.stream().filter(shipIds::contains).toList();
     Map<UUID, StoredShipLoadouts> stored = loadouts.onShips(member, held);

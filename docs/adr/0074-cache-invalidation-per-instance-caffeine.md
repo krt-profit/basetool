@@ -71,3 +71,22 @@ replacing the eviction-sensitive caches with a shared/broadcast eviction scheme.
 - **Leave the single-instance assumption undocumented.** Rejected: every other place with the same
   hazard already documents it (the live-sync relay, token single-flight, ADR-0019); REQ-DATA-007 was the
   lone silent carrier, so CACHE-DIST-01 closes a consistency gap.
+
+## Amendment 1 (2026-12-26) — an eviction also covers the reads that are under way
+
+An eviction removed only what was stored. A value read before it and stored after it stayed for the whole
+TTL, in both modules. Eviction-on-mutation stays; what surrounds it changed:
+
+- **Backend.** Every cache is an `EvictionGuardedCache`, which `EvictionGuardedCacheResolver` opens for
+  one read. A read that began before an eviction stores nothing, and an eviction inside a transaction
+  clears again when the transaction ends. `@Cacheable(sync = true)` and `@CachePut` store past the guard
+  and are refused. REQ-DATA-011 names the cases that stay open.
+- **Frontend.** The key of a cached catalogue holds the number of evictions of its domain
+  (`CatalogueGenerations`), because `clear()` skips an entry whose value is still being read.
+- **Order.** A write that announces the catalogue evicts first, both through `CatalogueChange`. The cache
+  proxy lies around the transaction proxy, so `@CacheEvict` evicts after the announcement.
+
+Rejected: evicting by key in the frontend, because it waits for the running read; and putting the cache
+proxy inside the transaction proxy, because every cache hit would then open a transaction.
+
+Both guards count within one JVM. The single-instance precondition above is unchanged.

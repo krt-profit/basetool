@@ -126,6 +126,7 @@ class PatchChangeTriggerIntegrationTest {
     assertThat(order)
         .containsExactly(
             StockWipeEffect.class,
+            MemberLockEffect.class,
             ShipWipeEffect.class,
             RefineryCancellationEffect.class,
             CurrencyWipeEffect.class,

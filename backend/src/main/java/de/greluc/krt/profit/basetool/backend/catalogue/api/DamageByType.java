@@ -21,9 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -87,6 +89,23 @@ public record DamageByType(
         "thermal", thermal,
         "biochemical", biochemical,
         "stun", stun);
+  }
+
+  /**
+   * Lists the damage types after a change of each amount.
+   *
+   * @param change the change; it gives {@code null} when the changed amount is unknown
+   * @return the changed damage by the name of its type, or {@code null} unless every type is stated
+   */
+  @Nullable
+  public Map<String, Double> channels(@NotNull Function<Double, Double> change) {
+    Map<String, Double> stated = channels();
+    if (stated == null) {
+      return null;
+    }
+    Map<String, Double> changed = new HashMap<>();
+    stated.forEach((type, amount) -> changed.put(type, change.apply(amount)));
+    return changed;
   }
 
   /**

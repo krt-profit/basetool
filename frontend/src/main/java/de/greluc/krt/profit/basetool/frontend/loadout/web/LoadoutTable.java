@@ -59,6 +59,7 @@ class LoadoutTable {
    *
    * @param slots the listed slots in game order, each before the ones below it
    * @param values the key values by slot path
+   * @param noted the paths of the slots with a note, which stand alone
    * @param locale the page's language
    * @return the groups that have a slot, in the order of the table
    */
@@ -67,8 +68,9 @@ class LoadoutTable {
   List<LoadoutBand> bands(
       @NotNull List<ResolvedSlotDto> slots,
       @NotNull Map<String, List<RowValue>> values,
+      @NotNull Set<String> noted,
       @NotNull Locale locale) {
-    List<Placed> placed = place(slots, values, locale);
+    List<Placed> placed = place(slots, values, noted, locale);
     Map<LoadoutSlotGroup, List<LoadoutRow>> rows = new EnumMap<>(LoadoutSlotGroup.class);
     int from = 0;
     while (from < placed.size()) {
@@ -87,16 +89,15 @@ class LoadoutTable {
   private @NotNull List<Placed> place(
       @NotNull List<ResolvedSlotDto> slots,
       @NotNull Map<String, List<RowValue>> values,
+      @NotNull Set<String> noted,
       @NotNull Locale locale) {
-    List<SlotNames.SlotName> slotNames = names.of(slots, locale);
     Set<String> parents = new HashSet<>();
     slots.stream().map(ResolvedSlotDto::parentPath).filter(Objects::nonNull).forEach(parents::add);
     Map<String, Placed> byPath = new HashMap<>();
     List<Placed> placed = new ArrayList<>();
-    for (int index = 0; index < slots.size(); index++) {
-      ResolvedSlotDto slot = slots.get(index);
+    for (ResolvedSlotDto slot : slots) {
       Placed above = slot.parentPath() == null ? null : byPath.get(slot.parentPath());
-      SlotNames.SlotName name = slotNames.get(index);
+      SlotNames.Wording name = names.of(slot, locale);
       Placed here =
           new Placed(
               new LoadoutRow(
@@ -107,7 +108,7 @@ class LoadoutTable {
                   List.of()),
               name,
               above == null ? slot.group() : above.group(),
-              !parents.contains(slot.path()) && !marked(slot));
+              !parents.contains(slot.path()) && !noted.contains(slot.path()) && !marked(slot));
       byPath.putIfAbsent(slot.path(), here);
       placed.add(here);
     }
@@ -166,7 +167,7 @@ class LoadoutTable {
    */
   private record Placed(
       @NotNull LoadoutRow row,
-      @NotNull SlotNames.SlotName name,
+      @NotNull SlotNames.Wording name,
       @NotNull LoadoutSlotGroup group,
       boolean joins) {
 
@@ -175,7 +176,7 @@ class LoadoutTable {
       ResolvedSlotDto two = other.row.slot();
       return other.joins
           && Objects.equals(one.parentPath(), two.parentPath())
-          && one.kind() == two.kind()
+          && one.name().kind() == two.name().kind()
           && Objects.equals(one.minSize(), two.minSize())
           && Objects.equals(one.maxSize(), two.maxSize())
           && one.fixed() == two.fixed()

@@ -209,6 +209,8 @@ class DialogA11yE2eTest {
       String shipId =
           seeder.seedShipWithSlots(USERNAME, PASSWORD, "E2E Dialog Ship " + UUID.randomUUID());
       SEEDED_DETAILS.add("/hangar/ships/" + shipId + "/loadouts");
+      SEEDED_DETAILS.add(
+          "/loadouts/code/" + seeder.shareNewLoadout(USERNAME, PASSWORD, shipId, "E2E Dialog"));
     }
   }
 

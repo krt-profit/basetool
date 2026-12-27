@@ -1013,7 +1013,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Live UEX cities and space stations without a storage place whose proposal was not dismissed: 'proposed' has an open proposal, 'waiting' links to no starmap object yet. REQ-P4K-086, REQ-OBS-022.",
+      "description": "Live UEX cities and space stations without a storage place whose proposal was not dismissed: 'proposed' has an open proposal, 'waiting' links to no starmap object, or to one that left the game or was hidden. REQ-P4K-086, REQ-OBS-022.",
       "id": 37,
       "title": "UEX places without a storage place",
       "type": "stat",
@@ -1725,9 +1725,9 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_grants_wait_seconds_count{outcome=\"refused\"}: the member writes that can change loaners and were refused with HANGAR_LOANERS_BUSY within the last hour, because a catalogue trigger held the loaner-grants lock longer than the 1.5 s they wait. LoanerWritesRefused fires above 5 within 15 minutes. REQ-HANGAR-036, REQ-OBS-022.",
+      "description": "basetool_loaner_grants_wait_seconds_count{outcome=\"refused\"} and basetool_ship_lock_refusals_total: the writes refused with HANGAR_LOANERS_BUSY within the last hour, because another change held the loaner locks (loaner locks) or a ship (ships) longer than the 1.5 s they wait. LoanerWritesRefused fires above 5 within 15 minutes. REQ-HANGAR-036, REQ-OBS-022.",
       "id": 23,
-      "title": "Loaner writes refused (1h)",
+      "title": "Ship or loaner writes refused (1h)",
       "type": "stat",
       "gridPos": {
         "h": 6,
@@ -1779,7 +1779,17 @@
             "uid": "prometheus"
           },
           "expr": "sum(increase(basetool_loaner_grants_wait_seconds_count{job=\"basetool-backend\",outcome=\"refused\"}[1h]))",
+          "legendFormat": "loaner locks",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(basetool_ship_lock_refusals_total{job=\"basetool-backend\"}[1h]))",
+          "legendFormat": "ships",
+          "refId": "B"
         }
       ]
     },
@@ -1881,7 +1891,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_grants_wait_seconds: how long the members' writes that can change loaners waited for the shared loaner-grants lock, as the 95th percentile and the maximum over 5 minutes; a wait reaches 1.5 s only when it is refused. REQ-HANGAR-036, REQ-OBS-022.",
+      "description": "basetool_loaner_grants_wait_seconds: how long the members' writes that can change loaners waited for the loaner locks, as the 95th percentile and the maximum over 5 minutes; a wait reaches 1.5 s only when it is refused. REQ-HANGAR-036, REQ-OBS-022.",
       "id": 26,
       "title": "Members' loaner lock wait",
       "type": "timeseries",

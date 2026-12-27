@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKindOwner;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareTarget;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.HashSet;
@@ -51,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ShareLookupServiceTest {
 
   @Autowired private ShareCodes shareCodes;
+  @Autowired private SharingBans bans;
   @Autowired private ShareRepository shares;
   @Autowired private SharingProperties properties;
   @Autowired private ApplicationContext context;
@@ -75,7 +77,8 @@ class ShareLookupServiceTest {
     OpenedShare expected = new OpenedShare(code, route);
 
     assertThat(lookup.open(code.value(), reader)).isEqualTo(expected);
-    assertThat(lookup.open(code.grouped().toLowerCase(Locale.ROOT), reader)).isEqualTo(expected);
+    String inGroups = code.value().replaceAll("(.{4})(?=.)", "$1-");
+    assertThat(lookup.open(inGroups.toLowerCase(Locale.ROOT), reader)).isEqualTo(expected);
     assertThat(lookup.open(code.value().replace('1', 'l').replace('0', 'o'), reader))
         .isEqualTo(expected);
   }
@@ -101,6 +104,21 @@ class ShareLookupServiceTest {
                 .isExactlyInstanceOf(NotFoundException.class)
                 .hasMessage(ShareLookupService.NOT_FOUND));
     assertThat(counted(ShareLookupOutcome.UNKNOWN)).isEqualTo(answers.size());
+  }
+
+  @Test
+  void theCodesOfABannedMember_answerLikeUnknownOnes_alsoAfterTheBan() {
+    List<ShareCode> codes =
+        List.of(
+            shareCodes.share(target(ShareKind.LOADOUT), owner),
+            shareCodes.share(target(ShareKind.ROUTE), owner));
+    codes.forEach(code -> assertThat(lookup.open(code.value(), reader)).isNotNull());
+
+    bans.ban(owner);
+
+    assertThat(codes).allSatisfy(this::assertUnknown);
+    bans.lift(owner);
+    assertThat(codes).allSatisfy(this::assertUnknown);
   }
 
   @Test
@@ -141,10 +159,16 @@ class ShareLookupServiceTest {
         .containsExactlyInAnyOrder("loadout", "route", "unknown", "limited");
   }
 
+  private void assertUnknown(ShareCode code) {
+    assertThat(catchThrowable(() -> lookup.open(code.value(), reader)))
+        .isExactlyInstanceOf(NotFoundException.class)
+        .hasMessage(ShareLookupService.NOT_FOUND);
+  }
+
   private ShareLookupService lookupWith(ShareKindOwner... owners) {
     registry = new SimpleMeterRegistry();
     return new ShareLookupService(
-        shares, new ShareLookupMetrics(registry), List.of(owners), properties);
+        shares, new ShareLookupMetrics(registry), new ShareKindOwners(List.of(owners)), properties);
   }
 
   private double counted(ShareLookupOutcome outcome) {

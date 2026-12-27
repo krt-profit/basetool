@@ -38,9 +38,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.groups.Tuple;
@@ -141,6 +143,113 @@ class P4kItemValueGuardImportTest {
   }
 
   @Test
+  void theFireModesOfAStampedWeapon_doNotKeepTheHold() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    for (JsonNode row : P4kReducedRecords.rows(root, COMBAT_BASES)) {
+      ((ObjectNode) row).put(OWNER, UUID.randomUUID().toString());
+    }
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    gameItemRepository.findById(smg.getId()).orElseThrow().setP4kDeletedAt(Instant.EPOCH);
+    ObjectNode later = P4kTestCatalogues.tree();
+    P4kReducedRecords.unlistItem(later, SMG);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(later), false).runId();
+
+    assertThat(
+            P4kImportRuns.skippedSweeps(
+                P4kImportRuns.report(changeRepository, runId), P4kKind.ITEM, "weaponModes"))
+        .isEmpty();
+    assertThat(modeRepository.findByGameItemIdOrderByPosition(smg.getId())).hasSize(2);
+  }
+
+  @Test
+  void theFireModesOfAStampedWeaponTheExportDoesNotList_loseTheirAttestation() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    assertThat(modes(smg)).extracting(GameItemWeaponMode::getP4kValueOrigin).doesNotContainNull();
+    stamp(smg);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.unlistItem(root, SMG);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(modes(smg))
+        .hasSize(2)
+        .extracting(GameItemWeaponMode::getP4kValueOrigin)
+        .containsOnlyNulls();
+    assertThat(attestations(smg)).isNotEqualTo(P4kValueOrigins.NONE);
+  }
+
+  @Test
+  void aStampedWeaponListedAgainButHeldForReview_takesTheModesTheExportStates() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final List<Integer> before = modes(smg).stream().map(GameItemWeaponMode::getModeIndex).toList();
+    final List<Double> statsBefore = stats(smg).stream().map(GameItemStat::getBaseValue).toList();
+    assertThat(stats(smg)).extracting(GameItemStat::getP4kValueOrigin).doesNotContainNull();
+    stamp(smg);
+    gameItemRepository
+        .findById(smg.getId())
+        .orElseThrow()
+        .setSourceSystems(GameItemSourceSystem.P4K);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.item(root, SMG).put("playability", "mission");
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    List<P4kImportChange> preview = runs.previewWithReport(catalogue).changes();
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    assertThat(modes(smg)).extracting(GameItemWeaponMode::getModeIndex).isEqualTo(before);
+    assertThat(modes(smg)).extracting(GameItemWeaponMode::getP4kValueOrigin).doesNotContainNull();
+    assertThat(stats(smg))
+        .isNotEmpty()
+        .extracting(GameItemStat::getP4kValueOrigin)
+        .containsOnlyNulls();
+    assertThat(stats(smg))
+        .extracting(GameItemStat::getBaseValue)
+        .containsExactlyInAnyOrderElementsOf(statsBefore);
+    assertThat(gameItemRepository.findById(smg.getId()).orElseThrow().getP4kDeletedAt())
+        .isEqualTo(Instant.EPOCH);
+    List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, runId);
+    assertThat(applied)
+        .filteredOn(change -> SMG.equals(change.getGuid()))
+        .extracting(P4kImportChange::getFieldName)
+        .contains(P4kReviewReason.SEEDED_NOT_CREATABLE.name());
+    assertThat(P4kImportRuns.lines(applied, P4kKind.ITEM))
+        .isEqualTo(P4kImportRuns.lines(preview, P4kKind.ITEM));
+  }
+
+  @Test
+  void aStampedItemListedAgainButHeldForReview_keepsItsStatsAndFacts_withoutTheirAttestation() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final List<Double> statsBefore =
+        stats(shield).stream().map(GameItemStat::getBaseValue).toList();
+    final List<GameItemFact> factsBefore =
+        facts(shield).stream().map(GameItemFactValue::getFact).toList();
+    stamp(shield);
+    gameItemRepository
+        .findById(shield.getId())
+        .orElseThrow()
+        .setSourceSystems(GameItemSourceSystem.P4K);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("playability", "mission");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(stats(shield))
+        .extracting(GameItemStat::getBaseValue)
+        .containsExactlyInAnyOrderElementsOf(statsBefore);
+    assertThat(stats(shield)).extracting(GameItemStat::getP4kValueOrigin).containsOnlyNulls();
+    assertThat(facts(shield))
+        .extracting(GameItemFactValue::getFact)
+        .containsExactlyInAnyOrderElementsOf(factsBefore);
+    assertThat(facts(shield)).extracting(GameItemFactValue::getP4kValueOrigin).containsOnlyNulls();
+  }
+
+  @Test
   void factsPastTheMassGuard_stay_areReported_andLoseTheirAttestation() {
     GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
@@ -216,23 +325,18 @@ class P4kItemValueGuardImportTest {
       @NotNull ObjectNode root, @NotNull String table, @NotNull String toRemove) {
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
-    List<Tuple> preview = skipped(runs.previewWithReport(catalogue).changes(), table);
+    List<Tuple> preview =
+        P4kImportRuns.skippedSweeps(
+            runs.previewWithReport(catalogue).changes(), P4kKind.ITEM, table);
     UUID runId = runs.apply(catalogue, false).runId();
     entityManager.flush();
     entityManager.clear();
 
     assertThat(preview).containsExactly(tuple(HELD, toRemove));
-    assertThat(skipped(P4kImportRuns.report(changeRepository, runId), table)).isEqualTo(preview);
-  }
-
-  @NotNull
-  private static List<Tuple> skipped(
-      @NotNull List<P4kImportChange> changes, @NotNull String table) {
-    return changes.stream()
-        .filter(change -> change.getChangeType() == P4kChangeType.SWEEP_SKIPPED)
-        .filter(change -> change.getKind() == P4kKind.ITEM && table.equals(change.getClassName()))
-        .map(change -> tuple(change.getFieldName(), change.getNewValue()))
-        .toList();
+    assertThat(
+            P4kImportRuns.skippedSweeps(
+                P4kImportRuns.report(changeRepository, runId), P4kKind.ITEM, table))
+        .isEqualTo(preview);
   }
 
   @NotNull
@@ -251,6 +355,22 @@ class P4kItemValueGuardImportTest {
         .filter(event -> runId.equals(event.subjectId()))
         .map(AuditEventDto::details)
         .toList();
+  }
+
+  private void stamp(@NotNull GameItem item) {
+    gameItemRepository.findById(item.getId()).orElseThrow().setP4kDeletedAt(Instant.EPOCH);
+  }
+
+  @NotNull
+  private P4kValueOrigins attestations(@NotNull GameItem item) {
+    return gameItemRepository.findById(item.getId()).orElseThrow().getP4kValueOrigins();
+  }
+
+  @NotNull
+  private List<GameItemWeaponMode> modes(@NotNull GameItem item) {
+    entityManager.flush();
+    entityManager.clear();
+    return modeRepository.findByGameItemIdOrderByPosition(item.getId());
   }
 
   @NotNull

@@ -25,11 +25,13 @@ import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
-import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerGrantsBusyException;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -37,17 +39,22 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The two loaner lock levels under concurrency (REQ-HANGAR-036): a member-side write waits a
- * bounded time while a catalogue trigger holds the loaner-grants lock and is refused once the bound
- * runs out, two writes of different members do not wait for each other, two writes of one member
- * do, and the repair run waits as long as the trigger runs.
+ * bounded time while a catalogue trigger holds the loaner-grants lock or another write the member's
+ * lock and is refused once the bound of both runs out, two writes of different members do not wait
+ * for each other, two writes of one member do, a background run and a patch change wait for the
+ * member's write and the repair run for the trigger as long as it takes, and a further member's
+ * lock is taken without waiting or not at all.
  */
 @SpringBootTest
 class LoanerLocksIntegrationTest {
@@ -55,6 +62,7 @@ class LoanerLocksIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private MemberLoaners memberLoaners;
+  @Autowired private LoanerLocks loanerLocks;
   @Autowired private MeterRegistry meterRegistry;
   @Autowired private JdbcTemplate jdbc;
 
@@ -93,16 +101,55 @@ class LoanerLocksIntegrationTest {
 
     assertThatThrownBy(() -> LockRace.finish(write))
         .isInstanceOf(ExecutionException.class)
-        .hasCauseInstanceOf(LoanerGrantsBusyException.class);
+        .hasCauseInstanceOf(ShipsBusyException.class);
     assertThat(Duration.ofNanos(System.nanoTime() - start))
-        .isGreaterThanOrEqualTo(LoanerLocks.GRANTS_WAIT_BOUND)
-        .isLessThan(LoanerLocks.GRANTS_WAIT_BOUND.plusSeconds(2));
+        .isGreaterThanOrEqualTo(LockWaitBound.MEMBER_WRITE)
+        .isLessThan(LockWaitBound.MEMBER_WRITE.plusSeconds(2));
     assertThat(waits(HangarMetricNames.GRANTS_WAIT_REFUSED)).isEqualTo(refusedBefore + 1);
     trigger.commit();
   }
 
   @Test
-  void theBoundCoversTheGrantsLockAlone_soTheWriteKeepsItsOwnLockTimeoutAndIsTimed() {
+  void aMemberSideWriteIsRefusedOnceAnotherWriteOfTheMemberRunsPastTheBound() throws Exception {
+    UUID member = UUID.randomUUID();
+    LockRace.Held<Void> other = race.hold(null, () -> lockMemberHere(member));
+    long refusedBefore = waits(HangarMetricNames.GRANTS_WAIT_REFUSED);
+
+    Future<Void> write = race.start(null, () -> lockMember(member));
+
+    assertThatThrownBy(() -> LockRace.finish(write))
+        .isInstanceOf(ExecutionException.class)
+        .hasCauseInstanceOf(ShipsBusyException.class);
+    assertThat(waits(HangarMetricNames.GRANTS_WAIT_REFUSED)).isEqualTo(refusedBefore + 1);
+    other.commit();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aRunAndAPatchChangeWaitPastTheBoundForAWriteOfTheMember(boolean run) throws Exception {
+    UUID member = UUID.randomUUID();
+    LockRace.Held<Void> write = race.hold(null, () -> lockMemberHere(member));
+
+    Future<Void> waiting =
+        race.startWaiting(
+            null,
+            () -> {
+              transactions.executeWithoutResult(_ -> {
+                if (run) {
+                  memberLoaners.lockForRun(member);
+                } else {
+                  loanerLocks.forMembers(List.of(member));
+                }
+              });
+              return null;
+            });
+    awaitPastTheBound(waiting);
+    write.commit();
+    LockRace.finish(waiting);
+  }
+
+  @Test
+  void theBoundCoversTheTwoLocksAlone_soTheWriteKeepsItsOwnLockTimeoutAndIsTimed() {
     long acquiredBefore = waits(HangarMetricNames.GRANTS_WAIT_ACQUIRED);
 
     String timeout =
@@ -128,10 +175,7 @@ class LoanerLocksIntegrationTest {
               transactions.executeWithoutResult(_ -> memberLoaners.lockWaiting(UUID.randomUUID()));
               return null;
             });
-    await("the repair run still waits past the bound")
-        .during(LoanerLocks.GRANTS_WAIT_BOUND.plusMillis(500))
-        .atMost(LoanerLocks.GRANTS_WAIT_BOUND.plusSeconds(2))
-        .until(() -> !repair.isDone());
+    awaitPastTheBound(repair);
     trigger.commit();
     LockRace.finish(repair);
   }
@@ -148,8 +192,37 @@ class LoanerLocksIntegrationTest {
     LockRace.finish(sameMember);
   }
 
+  @Test
+  void aFurtherMembersLock_isTakenWhenItIsFreeOrHeldAlready_andNeverWaitedFor() throws Exception {
+    UUID own = UUID.randomUUID();
+    UUID busy = UUID.randomUUID();
+    LockRace.Held<Void> write = race.hold(null, () -> lockMemberHere(busy));
+
+    transactions.executeWithoutResult(_ -> {
+      loanerLocks.forMembers(List.of(own));
+      loanerLocks.forFurtherMembers(List.of(own, UUID.randomUUID()));
+    });
+    assertThatThrownBy(() ->
+            transactions.executeWithoutResult(
+                _ -> loanerLocks.forFurtherMembers(List.of(own, busy))))
+        .isInstanceOf(CannotAcquireLockException.class);
+    write.commit();
+  }
+
   /**
-   * Reads how many members' waits for the loaner-grants lock ended with an outcome.
+   * Checks that a write goes on waiting when the bound of a member's own write is over.
+   *
+   * @param write the waiting write
+   */
+  private static void awaitPastTheBound(@NotNull Future<Void> write) {
+    await("the write still waits past the bound")
+        .during(LockWaitBound.MEMBER_WRITE.plusMillis(500))
+        .atMost(LockWaitBound.MEMBER_WRITE.plusSeconds(2))
+        .until(() -> !write.isDone());
+  }
+
+  /**
+   * Reads how many bounded waits for the loaner locks ended with an outcome.
    *
    * @param outcome {@link HangarMetricNames#GRANTS_WAIT_ACQUIRED} or {@link
    *     HangarMetricNames#GRANTS_WAIT_REFUSED}

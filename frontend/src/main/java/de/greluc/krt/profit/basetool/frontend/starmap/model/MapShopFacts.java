@@ -27,10 +27,11 @@ import org.jetbrains.annotations.Nullable;
  * Frontend mirror of the backend {@code MapShopFacts}: a shop of the game at a place.
  *
  * @param id the shop
- * @param name the name of its entity or registry entry
+ * @param name its name
+ * @param gameName the name of its registry entry or entity
  * @param kind its kind, e.g. {@code WEAPON}, or {@code null}
  * @param terminalId the UEX terminal it is linked to, or {@code null}
  */
 @DtoMirror
 public record MapShopFacts(
-    UUID id, String name, @Nullable String kind, @Nullable UUID terminalId) {}
+    UUID id, String name, String gameName, @Nullable String kind, @Nullable UUID terminalId) {}

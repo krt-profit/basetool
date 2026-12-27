@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -69,6 +70,7 @@ class StoredMapCatalogueIntegrationTest {
   @Autowired private StoredMapCatalogue catalogue;
   @Autowired private MapPresenceReader presence;
   @Autowired private MapPlaceReader places;
+  @Autowired private StarmapObjectRedirectRepository redirects;
   @Autowired private EntityManager entities;
 
   private StoredMapRows rows;
@@ -83,13 +85,17 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("an object carries its names, position and star system")
   void anObjectCarriesItsNamesAndPosition() {
-    StarmapObject object = rows.stored(row -> row.setBodyRadius(1_000_000.5));
+    StarmapObject object =
+        rows.stored(row -> {
+          row.setNavIcon("LandingZone");
+          row.setBodyRadius(1_000_000.5);
+        });
 
     MapObjectFacts facts = read(object);
 
     assertThat(facts.systemId()).isEqualTo(system.getId());
     assertThat(facts.type()).isEqualTo("Manmade");
-    assertThat(facts.navIcon()).isNull();
+    assertThat(facts.navIcon()).isEqualTo("LandingZone");
     assertThat(facts.className()).isEqualTo("MapTest");
     assertThat(facts.name()).isEqualTo("Map Test");
     assertThat(facts.nameDe()).isEqualTo("Kartentest");
@@ -101,6 +107,18 @@ class StoredMapCatalogueIntegrationTest {
     assertThat(facts.storage()).isFalse();
     assertThat(catalogue.read().systems())
         .contains(new MapSystemFacts(system.getId(), StoredMapRows.SYSTEM, true));
+  }
+
+  @Test
+  @DisplayName("the id a merged or moved object gave up leads to that object, any other nowhere")
+  void aFormerIdLeadsToItsObject() {
+    StarmapObject object = rows.stored(_ -> {});
+    UUID formerId = UUID.randomUUID();
+    redirects.alias(formerId, object.getId());
+
+    assertThat(catalogue.redirectOf(formerId)).contains(object.getId());
+    assertThat(catalogue.redirectOf(object.getId())).isEmpty();
+    assertThat(catalogue.redirectOf(UUID.randomUUID())).isEmpty();
   }
 
   @Test
@@ -223,8 +241,24 @@ class StoredMapCatalogueIntegrationTest {
             new MapTerminalFacts(own.getId(), "B desk", "DSK", MapTerminalKind.COMMODITY));
     assertThat(facts.shops())
         .containsExactly(
-            new MapShopFacts(placed.getId(), "a-shop", "BAR", null),
-            new MapShopFacts(byTerminal.getId(), "b-shop", "BAR", own.getId()));
+            new MapShopFacts(placed.getId(), "a-shop", "a-shop", "BAR", null),
+            new MapShopFacts(byTerminal.getId(), "B desk", "b-shop", "BAR", own.getId()));
+  }
+
+  @Test
+  @DisplayName("an unlinked shop has its tidied name, and carries that of the game for the search")
+  void anUnlinkedShopHasItsTidiedName() {
+    StarmapObject object = rows.stored(row -> row.setName("New Harbour"));
+    rows.shop(
+        "key",
+        shop -> {
+          shop.setStarmapObjectId(object.getId());
+          shop.setRegistryName("L_TDD_Transfers_NewHarbour");
+        });
+
+    assertThat(read(object).shops())
+        .extracting(MapShopFacts::name, MapShopFacts::gameName)
+        .containsExactly(tuple("TDD Transfers", "L_TDD_Transfers_NewHarbour"));
   }
 
   @Test
@@ -359,6 +393,28 @@ class StoredMapCatalogueIntegrationTest {
         .containsExactly(
             new MapRefineryYield(iron.getId(), "Map Iron", null, 9, 8, null),
             new MapRefineryYield(gold.getId(), "Map Gold", null, 3, 2, null));
+  }
+
+  @Test
+  @DisplayName("the archive's name of the jurisdiction leads, and UEX names it where it has none")
+  void theArchiveNamesTheJurisdictionBeforeUex() {
+    StarmapObject named =
+        rows.stored(row -> {
+          row.setJurisdictionName("People's Alliance");
+          row.setJurisdictionNameDe("Volksbund");
+        });
+    StarmapObject englishOnly = rows.stored(row -> row.setJurisdictionName("Ungoverned"));
+    StarmapObject unnamed = rows.stored(row -> row.setJurisdiction("derived"));
+    for (StarmapObject object : List.of(named, englishOnly, unnamed)) {
+      rows.station(object, station -> station.setJurisdictionName("UEE"));
+    }
+    entities.flush();
+
+    assertThat(List.of(named, englishOnly, unnamed))
+        .extracting(object -> places.details(object.getId()).orElseThrow())
+        .extracting(MapPlaceDetails::jurisdiction, MapPlaceDetails::jurisdictionDe)
+        .containsExactly(
+            tuple("People's Alliance", "Volksbund"), tuple("Ungoverned", null), tuple("UEE", null));
   }
 
   @Test

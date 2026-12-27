@@ -1,0 +1,46 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires on a single write and resolves 15 minutes later
+    interval: 1m
+    input_series:
+      - series: 'basetool_http_error_total{code="QUERY_TIMEOUT", application="basetool-backend"}'
+        values: "0x10 1x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BackendWriteQueryTimeouts
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BackendWriteQueryTimeouts
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Writes ended by the query timeout (backend)"
+              description: "In the last 15 minutes the general query timeout (30 s) ended a statement of a request that can write. Nothing was saved and the user was asked to try again (409 PESSIMISTIC_LOCK), so no 5xx shows it. Either the write waited for a lock another transaction held, or its own statement is slow. The backend's WARN line 'A write ran into the query timeout' names the route and the correlation id; look for a patch change, a catalogue import or a long statement at that time."
+      - eval_time: 24m
+        alertname: BackendWriteQueryTimeouts
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Writes ended by the query timeout (backend)"
+              description: "In the last 15 minutes the general query timeout (30 s) ended a statement of a request that can write. Nothing was saved and the user was asked to try again (409 PESSIMISTIC_LOCK), so no 5xx shows it. Either the write waited for a lock another transaction held, or its own statement is slow. The backend's WARN line 'A write ran into the query timeout' names the route and the correlation id; look for a patch change, a catalogue import or a long statement at that time."
+      - eval_time: 25m
+        alertname: BackendWriteQueryTimeouts
+        exp_alerts: []
+
+  - name: silent - lost locks alone are no slow writes
+    interval: 1m
+    input_series:
+      - series: 'basetool_http_error_total{code="PESSIMISTIC_LOCK", application="basetool-backend"}'
+        values: "0+3x30"
+      - series: 'basetool_http_error_total{code="QUERY_TIMEOUT", application="basetool-backend"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BackendWriteQueryTimeouts
+        exp_alerts: []

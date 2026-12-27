@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -48,6 +49,57 @@ public interface OperationRepository extends JpaRepository<Operation, UUID> {
       value = "SELECT 1 FROM pg_advisory_xact_lock(operation_payout_lock_key(:operationId))",
       nativeQuery = true)
   int lockPayoutCalculation(@Param("operationId") UUID operationId);
+
+  /**
+   * Finds the operations in which an account takes part or holds a payout mark.
+   *
+   * @param userId the account
+   * @param participantKey the account's id as a payout key
+   * @return the operation ids
+   */
+  @Query(
+      """
+      SELECT o.id FROM Operation o
+      WHERE EXISTS (
+        SELECT 1 FROM MissionParticipant p
+        WHERE p.mission.operationId = o.id AND p.user.id = :userId
+      ) OR EXISTS (
+        SELECT 1 FROM OperationPayoutStatus mark
+        WHERE mark.operation.id = o.id AND mark.participantKey = :participantKey
+      )
+      """)
+  Set<UUID> findIdsWithPayoutRowOf(
+      @Param("userId") UUID userId, @Param("participantKey") String participantKey);
+
+  /**
+   * Finds the operations the given missions belong to.
+   *
+   * @param missionIds the missions
+   * @return the operation ids; a mission without an operation adds none
+   */
+  @Query(
+      """
+      SELECT DISTINCT m.operationId FROM Mission m
+      WHERE m.id IN :missionIds AND m.operationId IS NOT NULL
+      """)
+  Set<UUID> findIdsByMissionIds(@Param("missionIds") Collection<UUID> missionIds);
+
+  /**
+   * Names those of the given operations that have a current paid mark.
+   *
+   * @param ids the operations
+   * @return the names in ascending order
+   */
+  @Query(
+      """
+      SELECT o.name FROM Operation o
+      WHERE o.id IN :ids AND EXISTS (
+        SELECT 1 FROM OperationPayoutStatus mark
+        WHERE mark.operation.id = o.id AND mark.paidOut = true
+      )
+      ORDER BY o.name
+      """)
+  List<String> findNamesOfSettled(@Param("ids") Collection<UUID> ids);
 
   /**
    * Counts operations in the given lifecycle status, backing the {@code basetool_operation_open_*}

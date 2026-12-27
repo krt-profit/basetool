@@ -2,6 +2,7 @@
 
 - **Status:** Accepted — Amendment 1 puts a place whose player storage is gone up for review;
   Amendment 2 proposes storage the game hides in the starmap and drops storage inside storage;
+  Amendment 3 gives a place whose object left the game a reason of its own;
   [ADR-0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) proposes UEX cities and
   stations as well
 - **Date:** 2026-12-13
@@ -103,3 +104,14 @@ Against the catalogue of this decision the list grows by 160 proposals. The 40 Q
 copies share one game name, so an admin names each one or dismisses it. The alternative, an admin
 override to visible on each object, would have needed 160 audited writes before the first
 confirmation and would outlive the patch that set the flag.
+
+## Amendment 3 (2026-12-26) — an object that left the game is a finding of its own
+
+Amendment 1 opened one case for an object without player storage and for one that left the game. A place
+an admin confirmed without player storage gets that case at once, and the admin keeps it. When its object
+later left the game, the kept case covered that as well, and nobody learned of it.
+
+The loss of the object therefore has its own reason, `STORAGE_PLACE_OBJECT_GONE`, beside
+`STORAGE_REGISTRATION_GONE` for an object the game still has. Each is settled and kept on its own, and a
+kept one is still never reopened (REQ-P4K-088). Letting a kept case reopen once when the object leaves was
+the alternative; it would have broken that rule and needed a mark of what the admin had seen.

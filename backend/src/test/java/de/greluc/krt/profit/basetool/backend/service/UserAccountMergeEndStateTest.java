@@ -294,7 +294,7 @@ class UserAccountMergeEndStateTest {
 
     assertThatThrownBy(() -> mergeService.merge(source, target, admin))
         .isInstanceOf(BusinessConflictException.class)
-        .hasMessageContaining("bank ledger");
+        .hasMessage("error.account_merge.two_bank_ledgers");
 
     assertThat(count(Followed.NOTIFICATION_RECIPIENT, source)).isEqualTo(1);
     assertThat(count(Followed.NOTIFICATION_RECIPIENT, target)).isZero();

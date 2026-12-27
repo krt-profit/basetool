@@ -6,31 +6,34 @@ evaluation_interval: 10m
 tests:
   - name: suppressed - never-succeeded sentinel 0 does not read as 1970 staleness (ExternalSyncStale)
     interval: 5m
+    start_timestamp: 180000
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="scwiki_sync"}'
-        values: "0x720"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 52h
+      - eval_time: 2h
         alertname: ExternalSyncStale
         exp_alerts: []
 
   - name: suppressed - sentinel 0 does not page the critical bank sweep rule
     interval: 5m
+    start_timestamp: 180000
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="bank_ledger_integrity"}'
-        values: "0x720"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 52h
+      - eval_time: 2h
         alertname: BankLedgerIntegritySweepStale
         exp_alerts: []
 
   - name: fires - genuine >48h staleness on a real timestamp (ExternalSyncStale)
     interval: 5m
+    start_timestamp: 180000
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="scwiki_sync"}'
-        values: "3600x720"
+        values: "3600x24"
     alert_rule_test:
-      - eval_time: 52h
+      - eval_time: 2h
         alertname: ExternalSyncStale
         exp_alerts:
           - exp_labels:
@@ -42,11 +45,12 @@ tests:
 
   - name: fires - genuine >6h staleness on a real timestamp (BankLedgerIntegritySweepStale)
     interval: 5m
+    start_timestamp: 180000
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="bank_ledger_integrity"}'
-        values: "3600x720"
+        values: "3600x24"
     alert_rule_test:
-      - eval_time: 52h
+      - eval_time: 2h
         alertname: BankLedgerIntegritySweepStale
         exp_alerts:
           - exp_labels:
@@ -58,10 +62,11 @@ tests:
 
   - name: silent - healthy sync with a recent success
     interval: 5m
+    start_timestamp: 180000
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_sync"}'
-        values: "176400x720"
+        values: "176400x24"
     alert_rule_test:
-      - eval_time: 52h
+      - eval_time: 2h
         alertname: ExternalSyncStale
         exp_alerts: []

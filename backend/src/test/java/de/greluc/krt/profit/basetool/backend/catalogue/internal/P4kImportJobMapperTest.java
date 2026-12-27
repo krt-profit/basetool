@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,6 +30,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
@@ -37,6 +39,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
@@ -56,8 +60,9 @@ class P4kImportJobMapperTest {
 
   private final P4kImportJobMapper mapper =
       new P4kImportJobMapper(
-          JsonMapper.builder().build(),
-          new P4kBuildOrder(runRepository, new P4kRejections(new SimpleMeterRegistry())));
+          new P4kImportResultCodec(JsonMapper.builder().build()),
+          new P4kBuildOrder(runRepository, new P4kRejections(new SimpleMeterRegistry())),
+          runRepository);
 
   /**
    * A finished preview whose result names a Build of the given change number.
@@ -86,7 +91,12 @@ class P4kImportJobMapperTest {
    * @param changeNumber its change number
    */
   private void newestRun(long changeNumber) {
+    newestRun(changeNumber, UUID.randomUUID());
+  }
+
+  private void newestRun(long changeNumber, UUID id) {
     P4kImportRun run = new P4kImportRun();
+    run.setId(id);
     run.setChangeNumber(changeNumber);
     run.setBuildVersion("4.10.0-LIVE." + changeNumber);
     run.setAppliedAt(APPLIED_AT);
@@ -99,7 +109,7 @@ class P4kImportJobMapperTest {
     P4kImportJob job = new P4kImportJob();
     job.setResultJson("{\"dryRun\": \"" + MARKER + "\"}");
 
-    Logger logger = (Logger) LoggerFactory.getLogger(P4kImportJobMapper.class);
+    Logger logger = (Logger) LoggerFactory.getLogger(P4kImportResultCodec.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
     logger.addAppender(appender);
@@ -128,6 +138,31 @@ class P4kImportJobMapperTest {
     job.setResultJson("  ");
 
     assertThat(mapper.toDto(job).result()).isNull();
+  }
+
+  @Test
+  void aFailedApply_tellsWhetherItsRunWasCommitted_andTheRunsAreReadOnce() {
+    P4kImportJob committed = failedApply();
+    P4kImportJob refused = failedApply();
+    P4kImportJob running = failedApply();
+    running.setStatus(P4kImportJobStatus.RUNNING);
+    when(runRepository.findJobIdsAmong(List.of(committed.getId(), refused.getId())))
+        .thenReturn(Set.of(committed.getId()));
+
+    List<P4kImportJobDto> dtos = mapper.toDtos(List.of(committed, refused, running));
+
+    assertThat(dtos).extracting(P4kImportJobDto::applied).containsExactly(true, false, false);
+    assertThat(dtos.getFirst().failureReason()).isEqualTo(P4kImportFailure.INTERRUPTED);
+    verify(runRepository).findJobIdsAmong(any());
+  }
+
+  private static P4kImportJob failedApply() {
+    P4kImportJob job = new P4kImportJob();
+    job.setId(UUID.randomUUID());
+    job.setKind(P4kImportJobKind.APPLY);
+    job.setStatus(P4kImportJobStatus.FAILED);
+    job.setFailureReason(P4kImportFailure.INTERRUPTED);
+    return job;
   }
 
   @Test
@@ -164,6 +199,31 @@ class P4kImportJobMapperTest {
 
     assertThat(dto.buildCheck())
         .isEqualTo(new P4kImportJobDto.BuildCheck(P4kBuildStanding.NEWER, null, null, null));
+  }
+
+  @Test
+  void aPreview_isOutdated_onceTheNewestRunIsNotTheOneItWasComputedAgainst() {
+    UUID first = UUID.randomUUID();
+    P4kImportJob current = finishedPreview("13400000", first);
+    P4kImportJob older = finishedPreview("13400000", UUID.randomUUID());
+    P4kImportJob legacy = finishedPreview("13400000");
+    P4kImportJob apply = finishedPreview("13400000", UUID.randomUUID());
+    apply.setKind(P4kImportJobKind.APPLY);
+
+    assertThat(mapper.toDto(legacy).outdated()).isFalse();
+    newestRun(13_220_821L, first);
+
+    assertThat(mapper.toDtos(List.of(current, older, legacy, apply)))
+        .extracting(P4kImportJobDto::outdated)
+        .containsExactly(false, true, true, false);
+  }
+
+  private static P4kImportJob finishedPreview(String changeNumber, UUID basedOnRunId) {
+    P4kImportJob job = finishedPreview(changeNumber);
+    job.setResultJson(
+        job.getResultJson()
+            .replace("{\"dryRun\"", "{\"basedOnRunId\": \"" + basedOnRunId + "\", \"dryRun\""));
+    return job;
   }
 
   @Test

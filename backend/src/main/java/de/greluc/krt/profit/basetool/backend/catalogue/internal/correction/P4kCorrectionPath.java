@@ -160,6 +160,15 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
   }
 
   /**
+   * Tells whether the path ends at a list entry its last segment selects.
+   *
+   * @return {@code true} when the corrected value is the entry itself
+   */
+  boolean endsAtEntry() {
+    return last().selector() != null;
+  }
+
+  /**
    * One segment: a record component, optionally narrowed to one entry of the list it holds.
    *
    * @param component the record component's name

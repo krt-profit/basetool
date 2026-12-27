@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractC
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
@@ -34,8 +35,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufactu
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -152,11 +155,11 @@ final class ScmdbP4kRecords {
         sourced("Civilian"),
         sourced(12.5),
         sourced(manufacturerGuid),
-        "player",
+        sourced("player"),
         null,
         null,
         null,
-        null,
+        P4kSourced.missing(P4kGap.UNKNOWN),
         null,
         null,
         null,
@@ -188,10 +191,10 @@ final class ScmdbP4kRecords {
         P4kSourced.absent(),
         sourced(producedItemGuid),
         sourced(60),
-        null,
+        P4kSourced.absent(),
         tiers,
         sourced(true),
-        null);
+        P4kSourced.absent());
   }
 
   /**
@@ -205,35 +208,60 @@ final class ScmdbP4kRecords {
   static P4kBlueprintDto.Tier tier(
       @Nullable P4kBlueprintDto.CostLine mandatory,
       @Nullable List<P4kBlueprintDto.CostLine> optional) {
-    return new P4kBlueprintDto.Tier(sourced(60), mandatory, optional, P4kValueOrigin.UNENCRYPTED);
+    return new P4kBlueprintDto.Tier(
+        sourced(60), mandatory, optional, P4kValueOrigin.UNENCRYPTED, Set.of());
   }
 
   /**
    * Builds a selection cost line.
    *
    * @param slot the selection's debug name, or {@code null}
-   * @param options the options
+   * @param options the options, {@code null} for one the export does not give
    * @return the line
    */
   @NotNull
   static P4kBlueprintDto.CostLine select(
       @Nullable String slot, P4kBlueprintDto.CostLine... options) {
     return new P4kBlueprintDto.CostLine(
-        "select", 1, slot, List.of(options), null, null, null, null, null, null, null, null);
+        "select",
+        1,
+        slot,
+        Arrays.asList(options),
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        Set.of());
   }
 
   /**
    * Builds a resource cost line with modifiers.
    *
    * @param slot the line's debug name, or {@code null}
-   * @param modifiers the modifiers
+   * @param modifiers the modifiers, {@code null} for one the export cannot read
    * @return the line
    */
   @NotNull
   static P4kBlueprintDto.CostLine line(
       @Nullable String slot, P4kBlueprintDto.Modifier... modifiers) {
     return new P4kBlueprintDto.CostLine(
-        "resource", null, slot, null, null, null, 0.5, null, 0, null, List.of(modifiers), null);
+        "resource",
+        null,
+        slot,
+        null,
+        null,
+        null,
+        0.5,
+        null,
+        0,
+        null,
+        Arrays.asList(modifiers),
+        null,
+        Set.of());
   }
 
   /**
@@ -246,7 +274,7 @@ final class ScmdbP4kRecords {
   @NotNull
   static P4kBlueprintDto.Modifier modifier(
       @NotNull String propertyGuid, P4kBlueprintDto.Range... ranges) {
-    return new P4kBlueprintDto.Modifier(propertyGuid, List.of(ranges));
+    return new P4kBlueprintDto.Modifier(propertyGuid, List.of(ranges), Set.of());
   }
 
   /**
@@ -258,7 +286,7 @@ final class ScmdbP4kRecords {
    */
   @NotNull
   static P4kBlueprintDto.Range range(double atStart, double atEnd) {
-    return new P4kBlueprintDto.Range("multiplier", 0.0, 1000.0, atStart, atEnd);
+    return new P4kBlueprintDto.Range("multiplier", 0.0, 1000.0, atStart, atEnd, Set.of());
   }
 
   /**

@@ -202,6 +202,15 @@ final class NotificationTargets {
           Map.entry("HANGAR_POSSIBLE_FORMER_LOANERS", page(HANGAR)),
           Map.entry("LOADOUT_ACTIVE_CLEARED_BY_PATCH", page(HANGAR)),
           Map.entry("LOADOUT_STALE_AFTER_IMPORT", page(HANGAR)),
+          Map.entry("SHARING_BAN_SET", page(HANGAR)),
+          Map.entry("SHARING_BAN_LIFTED", page(HANGAR)),
+          Map.entry("LOADOUT_SHARE_ENDED_BY_ADMIN", page(HANGAR)),
+          Map.entry("LOADOUT_DELETED_BY_ADMIN", page(HANGAR)),
+          Map.entry(
+              "LOADOUT_SHARE_REPORTED", forViewer(Viewer::admin, page("/admin/loadout-reports"))),
+          Map.entry(
+              "LOADOUT_VALUE_DISPUTED",
+              forViewer(Viewer::admin, page("/admin/loadout-reports?tab=values"))),
           Map.entry("HANGAR_LOADOUTS_LOST", page(HANGAR)),
           Map.entry(
               "LOANER_MATRIX_REVISION_WAITING",

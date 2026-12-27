@@ -40,6 +40,9 @@ public record P4kPledgeSnapshot(
     @Nullable Integer revision,
     @Nullable String scope) {
 
+  /** The part of the catalogue that holds the stamp. */
+  public static final String DATASET = "shipStorePledges.snapshot";
+
   /** The only scope the dataset states: every reviewed candidate. */
   private static final String REVIEWED_CANDIDATES = "reviewedCandidates";
 

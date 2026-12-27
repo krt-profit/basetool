@@ -151,11 +151,9 @@ before the swap stays as it is.
 
 - [x] After a turret is swapped for one with the same port names, its guns are entries of the new
   one, with acquisition and qualities.
-- [ ] A gun the new turret refuses is not carried over, and the member sees which.
+- [x] A gun the new turret refuses is not carried over, and the member sees which.
 
-The answer names the dropped parts; the second box closes with the editor that shows them.
-
-**Tests:** `LoadoutSwapServiceTest`
+**Tests:** `LoadoutSwapServiceTest`, `LoadoutDraftMvcTest`
 
 #### REQ-LOADOUT-007 — An entry records how the member got the part, and the qualities of a crafted one
 
@@ -218,10 +216,12 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 - [ ] No read for anyone but the owner and the owner's applications returns a note.
 - [x] A note over 2000 characters is refused.
 - [x] Without the right to notes, a copy and a move take them along and say nothing of them.
+- [x] After a conflict the editor keeps the typed note, shows the stored one, and the next save
+  replaces it.
 
 **Code:** `LoadoutNoteService`, `/api/v1/loadouts/{loadoutId}/notes` · **Tests:**
 `LoadoutNoteServiceTest`, `LoadoutConcurrencyTest`, `LoadoutAccessMvcTest`, `LoadoutRequestValidationTest`,
-`LoadoutCommandsTest`
+`LoadoutCommandsTest`, `ship-loadout-notes.test.mjs`
 
 #### REQ-LOADOUT-010 — A loadout stores who fires a weapon mount
 
@@ -377,15 +377,17 @@ qualities, its note and everything below it to another slot of the same loadout.
 - A target that refuses the entry itself refuses the move. A note on a slot below moves with its slot's
   entry; where the slot has none, it moves when the target has such a slot without a note.
 - A move works on the saved loadout, raises its equipment counter and leaves one
-  `LOADOUT_EQUIPMENT_CHANGED` row, like a save.
+  `LOADOUT_EQUIPMENT_CHANGED` row, like a save. The editor therefore asks to save or discard first.
 
 **Acceptance**
 
 - [x] Moving a turret moves its guns; a gun that does not fit stays and is named.
 - [x] Moving onto a slot with a note keeps both notes.
-- [ ] The confirmation names the entry at the target and every entry below it that goes with it.
+- [x] The confirmation names the entry at the target and every entry below it that goes with it.
+- [x] The editor starts no move while something is not saved.
 
-**Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`
+**Tests:** `LoadoutMoveServiceTest`, `LoadoutConcurrencyTest`, `LoadoutDraftMvcTest`,
+`ship-loadout-notes.test.mjs`
 
 #### REQ-LOADOUT-019 — What a change of the ship does to its loadouts
 
@@ -415,15 +417,17 @@ qualities, its note and everything below it to another slot of the same loadout.
 **Acceptance**
 
 - [x] Each row of the table holds, for loadouts, entries and notes.
-- [ ] The confirmation shows the number, and none when there is none.
+- [x] The confirmation shows the number, and none when there is none.
 - [x] The undo of a ship deletion names, per loadout, the parts that were left out.
   *`ExchangeLoadoutUndoLeftOutTest`*
 
 The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
-REQ-LOADOUT-026; the second box closes with the confirmation that shows them.
+REQ-LOADOUT-026. When it cannot be read, the confirmation says that loadouts go too. A new type for a
+ship with loadouts is confirmed as well: the dialog says what stays, what is marked and that shares end
+(REQ-LOADOUT-040).
 
 **Tests:** `ShipLoadoutEffectsTest`, `ShipTypeMergeLoanersIntegrationTest`, `ExchangeUndoControllerTest`,
-`HangarServiceTest`
+`HangarServiceTest`, `LoadoutMarksControllerTest`, `hangar-page.test.mjs`
 
 #### REQ-LOADOUT-055 — A member hears when a ship they did not remove took loadouts along
 
@@ -523,7 +527,7 @@ A dormant loadout carries no flag. The import compares the loadouts before and a
 admin's hide of an item shows the flag at once and sends no notice. A loadout that was dormant before an
 import is not announced by it either, since its owner may have heard of it before; its flag shows.
 
-**Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`
+**Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`, `HangarLoadoutWaysMvcTest`
 
 #### REQ-LOADOUT-023 — A patch change can clear the active marks
 
@@ -536,13 +540,19 @@ whether the game returns them fitted is not evidenced. `fitted` is not touched.
 
 - [x] A mark set before the live time is cleared, one set after it stays.
 - [x] The preview counts the ships whose mark would go.
+- [x] Emptying a hangar, an account deletion and a catalogue trigger that marks two types as concept
+  ships take marks in another order than the reset and do not deadlock with it.
+- [x] A mark that comes back while the patch change waits for a member is cleared too; one that comes
+  back beside another hangar write of its member refuses the patch change, which rolls back whole.
 
 The effect runs after the ship wipe, so a mark that went with its ship is not counted, in the preview
 either. The same holds for the mark of a loaner that ends because the wipe takes the ships granting
-it. The reset takes the marks' locks and no ship's; a member's write that waited for one is refused as
-stale. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
+it. The reset takes the marks' locks in ascending ship order and no ship's; a member's write that waited
+for one is refused as stale. Before the patch change locks its first ship it takes the loaner locks of
+every member whose mark the reset clears (REQ-PATCH-065, REQ-HANGAR-036), so a hangar write that takes
+several marks runs before or after it. `patchchange` reaches it through `loadout.api.LoadoutPatchReset`.
 
-**Tests:** `LoadoutPatchResetServiceTest`, `LoadoutFullWipeIntegrationTest`, `PatchChangeOptionsTest`,
+**Tests:** `LoadoutPatchResetServiceTest`, `LoadoutPatchResetRaceTest`, `MemberLockEffectTest`, `LoadoutFullWipeIntegrationTest`, `PatchChangeOptionsTest`,
 `PatchChangeTriggerIntegrationTest`, `AdminPatchChangePageControllerMvcTest`
 
 #### REQ-LOADOUT-024 — Reads resolve a loadout in one place
@@ -555,14 +565,15 @@ game order, each with the path of the next listed slot above it. A slot whose fa
 catalogue does not know says so instead of reading as empty. A dormant loadout
 reads without slots, with every entry listed as one without a slot. `POST
 /api/v1/loadouts/ships/{shipId}/preview` resolves slots, paint and weapon assignments the owner sends, saved or
-not, in the same way; without any it answers the default loadout. It stores nothing.
+not, in the same way; without any it answers the default loadout. It stores nothing. The answer also
+lists the blueprints of the crafted parts with the recipe positions that take a quality.
 
 **Acceptance**
 
-- [ ] The editor's read, the calculator and the trade-route read agree on the part of every slot.
+- [x] The editor's read, the calculator and the trade-route read agree on the part of every slot.
 - [x] The number of queries does not grow with the number of slots.
 
-**Tests:** `LoadoutViewServiceTest`
+**Tests:** `LoadoutViewServiceTest`, `LoadoutSurfacesAgreeTest`
 
 ### The module
 
@@ -663,9 +674,10 @@ second request is `GET /api/v1/loadouts/marks`.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
 The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
-starmap and the trade routes ask as well, so an active loadout has one drive for all three. The open
-box is closed by the slice in which the measuring tool takes a ship of the member's hangar
-(REQ-MAP-004); until then it takes a ship type only.
+starmap and the trade routes ask as well, so an active loadout has one drive for all three. The
+measuring tool takes a ship of the member's own hangar with the drive of its active loadout
+(REQ-MAP-004). The box stays open because it also needs the trade route, which comes with the
+trade-route epic (#4175).
 
 **Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
 
@@ -683,7 +695,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 
 - Below a ship's name and type, a line links its active loadout, with „+n weitere", and a button in
   the action column opens the editor. A loadout that needs attention (REQ-LOADOUT-022) shows „Loadout
-  prüfen" there.
+  prüfen" there. With loadouts and none active, the line says so and counts them. A ship without a
+  loadout has the button alone, a concept ship without one neither (REQ-LOADOUT-014).
 - The editor's switcher lists the ship's loadouts. Its first entry is the **default loadout**: read
   only, with parts and values and „Als neues Loadout übernehmen". It does not count towards the ten.
 - „Als aktiv markieren" stands on an inactive loadout. Name, Erkul link, copying and deleting are in
@@ -692,23 +705,31 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   managers and participants of a mission the ship is assigned to.
 - Deleting asks first. The confirmation says that notes go too, that the default loadout counts from
   then on when the active one is deleted, and which unfinished missions the member had chosen it for.
+- A loadout that is gone when the deletion arrives, as after one whose answer got lost, counts as deleted.
 - A dormant loadout opens read only, with the reason and „Löschen".
 - Saving a name or link that another page changed meanwhile keeps the typed text in the dialog and shows
   what is stored; saving again replaces it. The dialog says that a copy takes the private notes along.
-- After a switch or a write the focus rests above the editor, so the page keeps following other pages.
+- After a switch the focus rests on the loadout's name above the editor, so the page keeps following other
+  pages. REQ-LOADOUT-032 says where it rests after every other action.
+- **A press works on the loadout it was made on.** A dialog and a write keep the loadout they were opened
+  for. A late answer closes only its own dialog, a second press waits for the first one's outcome instead
+  of being refused, and a dialog never opens over another one.
 
 **Acceptance**
 
 - [x] A ship without loadouts opens on the default loadout, and taking it over makes an inactive one.
-- [ ] The delete confirmation names the unfinished missions with that choice, and none without.
+- [x] The delete confirmation names the unfinished missions with that choice, and none without.
 - [x] The page of another member's ship is refused.
 - [x] After a conflict the name dialog keeps the typed text, names what is stored only when it could be
   read, and saves with the next press; a loadout that can no longer be named closes it with a message.
 - [x] The focus moves above the editor only when the loadout was shown, and the heading of a ship without
   a name follows its type.
+- [x] A second press while the first one is answered shows no error, and a late answer leaves a dialog that
+  was opened meanwhile alone.
 
-**Tests:** `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`, `LoadoutServiceTest`,
-`ship-loadouts.test.mjs`, `ShipLoadoutsE2eTest`
+**Tests:** `HangarLoadoutWaysMvcTest`, `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`,
+`LoadoutServiceTest`, `ship-loadouts.test.mjs`, `ship-loadout-hands.test.mjs`, `dialog-presses.test.mjs`,
+`ShipLoadoutsE2eTest`, `ShipLoadoutTypingE2eTest`
 
 #### REQ-LOADOUT-028 — The editor is one table of slots with the values beside it
 
@@ -721,16 +742,23 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   (REQ-LOADOUT-018), acquisition with the blueprint hint, quality per recipe position, private note,
   and for a top mount who fires it: „Vorgabe", „Pilot" or „eigene Gruppe".
 - A part is chosen in a dialog with only the parts that fit, a search, sortable value columns, and
-  marks for the factory part, an unverified fit and an owned blueprint.
+  marks for the factory part, an unverified fit and an owned blueprint. `POST
+  /api/v1/loadouts/ships/{shipId}/candidates` lists them for a slot of the state the editor holds, each
+  with its own values (REQ-LCALC-008). A retired part is left out, the slot's own factory part apart; a
+  fixed slot lists its factory part only. `GET …/paints` lists the paints of the ship type.
 - A fixed part with changeable slots below it shows as „Fest" and cannot be changed.
 - The calculator ([`loadout-calculator.md`](loadout-calculator.md)) stays in view beside the table; on
-  a phone a bar at the bottom shows damage and shield and opens all values.
+  a phone a bar at the bottom shows damage and shield and opens all values. It sticks together with the
+  save bar, so neither covers the other, however many lines they take. The bars keep their height: the
+  open list of values takes what the window leaves between header and tab bar, and scrolls.
 - „Einträge ohne Slot" and „Notizen ohne Slot" stand above the table, each with move and remove.
 
 **Acceptance**
 
 - [ ] Every action of a row works by keyboard and at phone width.
-- [ ] The part dialog offers no part the fit rule refuses.
+- [x] The part dialog offers no part the fit rule refuses.
+
+**Tests:** `LoadoutCandidateServiceTest`, `ShipLoadoutTypingE2eTest` (the bars on four phone sizes)
 
 #### REQ-LOADOUT-029 — Only equipment slots are listed
 
@@ -769,17 +797,22 @@ slot's type followed by the position words found in the port name, such as „Wa
 links" / "weapon mount wing left".
 
 - Position words are `nose`, `wing`, `side`, `left`, `right`, `top`, `upper`, `bottom`, `lower`,
-  `front`, `rear`, `aft`, `outer`, `inner` and `center`. Other words are ignored.
-- A torpedo bay, a remote turret and point defence have type words of their own.
-- Names that are the same under one parent get a number.
+  `front`, `rear`, `aft`, `outer`, `inner` and `center`. Other words are ignored. Each has a word of
+  its own in either language: `top` is „Oberseite", `upper` is „oben".
+- Slots under one parent with the same kind and the same positions are numbered in game order. The
+  backend derives kind, positions and number once, for the pages and for the clients of the exchange
+  (REQ-LXCH-004), so a slot has the same number everywhere.
+- The page words them. A torpedo bay, a remote turret and point defence have type words of their own.
+  They do not change the number, so a remote turret can be a „2" without a „1" beside it.
 - Both word lists stand in the message bundles. The path stays the key; the name is never stored.
 
 **Acceptance**
 
 - [x] No two slots under one parent share a name, in either language.
 - [x] A port name without any known word gives the type word, numbered if needed.
+- [x] The page and the exchange give a slot the same number.
 
-**Tests:** `SlotNamesTest`
+**Tests:** `ResolvedLoadoutServiceTest`, `SlotNamesTest`
 
 #### REQ-LOADOUT-031 — Equal neighbours form one row
 
@@ -789,22 +822,79 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] „Alle ändern" sets every slot of the row in one save.
-- [ ] A note on one of twelve missiles splits it from the row.
+- [x] „Alle ändern" sets every slot of the row in one save.
+- [x] A note on one of twelve missiles splits it from the row.
+
+**Tests:** `LoadoutTableTest`, `LoadoutDraftsTest`, `ship-loadout-draft.test.mjs`
 
 #### REQ-LOADOUT-032 — Changes are saved together, and a conflict loses nothing
 
 - A save bar appears with the first change and counts the changes of slots, paint and weapon
   assignment. A note saves on its own (REQ-LOADOUT-015).
-- Leaving with unsaved changes asks first.
+- Leaving with unsaved changes asks first. An edit whose answer is still under way and a quality that is
+  typed and not sent count as unsaved: another tab waits for them and then asks, and marking, naming,
+  copying or sharing a loadout leaves the loadout on view.
+- **Nothing typed is lost without a word, and nothing is saved to another loadout**, however late the
+  answers come or whether they come at all. An answer is shown only while its loadout is on view; a
+  quality without an answer stays in its field.
+- **An answer never takes the page from under the member's hands.** It waits for a press inside the
+  editor and for text an input method composes there (REQ-FE-038), keeps the text and the caret of the
+  field being typed in and the focus on the control in use, and a choice whose write got no answer goes
+  back to what is stored. Text whose slot, field or loadout is gone after an answer is shown in a message,
+  so it can be copied. Only what the member gives up is not: the changes they discard, and what they typed
+  before confirming the deletion of its loadout. While the tool is being updated, the page shows no error
+  messages, these included ([REQ-FE-040](frontend-ajax-mutations.md)). A quality whose request got lost
+  after its field was gone is told when the tool answers again, and leaving asks until then; one the
+  server failed to handle is told at once. No text moves into the field of another part: it is told, and
+  the focus goes to the line of the slot.
+- **A deletion ends on the default loadout.** When its request gets lost, it comes once the tool answers
+  again. When the server fails to load it, a message asks for a reload, and the deleted loadout stays on
+  view until then. A change made after confirming the deletion is told as lost with the loadout, not as a
+  change made elsewhere.
+- **A held Enter presses one button of the editor once**, also when the focus goes on to the next one.
+- **The focus is never lost.** It stays on the control in use, also after its write, its dialog or its
+  question. When that control is gone or cannot be used any more, the focus goes to the line of its slot
+  or to the button of its menu. From an entry or a note without a slot it goes to the same button of the
+  next one, and from the button that reapplies unsaved changes to „Speichern". It goes to the loadout's
+  name above the editor only
+  - when another loadout is on view, and
+  - from the controls that go with what they did: the buttons that save or discard unsaved changes,
+    „Als aktiv markieren", „Freigabe beenden", „Link kopieren" of a sharing that has ended, the buttons of
+    the last entry or note without a slot, and the tab of a loadout that is gone.
+- **A dialog belongs to the loadout on view.** A press on „Name" or „Auf anderen Slot übertragen" that
+  waits for a save keeps its loadout on view, so a copy made meanwhile only gets its tab.
+- **What a lost answer left stored counts as saved.** When the server refuses the next press because it
+  already holds the same slots, note, or name and link, the page says so instead of naming a change made
+  elsewhere.
+- Leaving asks as long as an edit, a save, a note, a move, a name, a deletion or a value report is under
+  way, also after its form was sent, and while a dialog holds a name or a report that could not be stored.
+  The active mark and sharing hold nothing typed and do not ask.
 - **On a conflict** nothing is saved and the member's changes stay. The notice names what changed
   elsewhere and offers two ways: apply the own changes to the new state, check and save; or drop them.
-  Where both changed the same slot, the own change wins.
+  Where both changed the same slot, the own change wins. A save made after an edit that was sent while an
+  own move was still under way meets the same notice, which then names the move as changed elsewhere;
+  applying the own changes keeps both.
 
 **Acceptance**
 
 - [ ] After a conflict, applying the own changes keeps the other tab's change to another slot.
 - [ ] Dropping them shows the new state, and nothing was written.
+- [x] An edit right before another tab or another active loadout is kept or asked about, and never
+  reaches the other loadout, also in random order and with lost answers.
+- [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
+  across an answer saves.
+- [x] Leaving asks while a save is under way.
+- [x] After every action, in a wide and a narrow window, the focus is on the page, and on the loadout's
+  name only in the cases above.
+- [x] A note and a name whose answer got lost are saved by the next press, without a conflict.
+- [x] A note whose stored state cannot be read after a refusal is not called saved.
+- [x] After a deletion made on another page, a message holds each text that was typed and not saved.
+
+**Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,
+`ShipLoadoutTypingE2eTest`
+
+> `ship-loadout-hands.test.mjs` runs the page's own scripts in a model of the browser and the server and
+> also plays random members, from a seed. `LOADOUT_SEEDS=<from>-<to>` chooses other seeds.
 
 ### Who sees a loadout
 
@@ -813,14 +903,17 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 | Circle | Where | Which loadout | Until |
 | --- | --- | --- | --- |
 | Owner | „Meine Schiffe", own connected applications | all, every field | – |
-| Managers (whoever may edit the mission) and registered participants of a mission | the unit the ship is assigned to | the owner's choice for this mission (REQ-MISSION-040), else the active one | the mission is `COMPLETED` or `CANCELLED` |
+| Managers (whoever may edit the mission) and registered participants of a mission, as far as they can see it | the unit the ship is assigned to | the owner's choice for this mission (REQ-MISSION-040), else the active one | the mission is `COMPLETED` or `CANCELLED` |
 | Officer reach in the ship's owning unit (REQ-SEC-015) | the owner rows of the unit tab (REQ-HANGAR-003) | the active one | – |
 | Admin | the member hangar, missions, the unit tab | all of them in the member hangar | – |
 
 - Everyone else reads none: a member who only reads the mission, a unit member without officer reach,
   and an external participant.
-- **In a mission** a loadout shows only while its owner is a registered participant and the ship is
-  assigned. The managers' ship picker shows no loadout and no value.
+- **Whoever is refused the mission is refused its loadouts**, with the answer of an unknown mission. That
+  holds for its owner and co-managers too, for example of an internal mission of a unit they left, and
+  for the owner's choice (REQ-MISSION-040).
+- **In a mission** managers and participants see a loadout only while its owner is a registered
+  participant and the ship is assigned. The managers' ship picker shows no loadout and no value.
 - **There is no switch to hide a loadout.** Whoever wants to show nothing marks none as active and
   chooses none for a mission.
 - Views are live and hold no copy: a finished mission shows no loadout, and none is kept in it.
@@ -830,9 +923,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] Each circle reads what the table says, and every other caller is refused by the backend.
-- [ ] After the owner leaves the roster, and after the mission is completed, the read is refused.
-- [ ] A ship without an org unit gives the OL its count and no loadout.
+- [x] Each circle reads what the table says, and every other caller is refused by the backend.
+- [x] After the owner leaves the roster, and after the mission is completed, the read is refused.
+- [x] A ship without an org unit gives the OL its count and no loadout.
+
+**Tests:** `UnitLoadoutReadsTest`, `MissionLoadoutReadsTest`, `HangarUnitOverviewServiceTest`
 
 #### REQ-LOADOUT-034 — The two circles never see what is private
 
@@ -851,7 +946,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] The answer for either circle has no field for a note, a name, an acquisition or a link.
+- [x] The answer for either circle has no field for a note, a name, an acquisition or a link. The list of
+  a mission's ships names the loadouts of an own ship to its owner alone, for the choice of
+  REQ-MISSION-040.
+
+**Tests:** `UnitLoadoutReadsTest`, `MissionLoadoutReadsTest`, `UnitLoadoutsMvcTest`
 
 #### REQ-LOADOUT-035 — Another member's loadout opens in a window
 
@@ -867,14 +966,23 @@ the bottom, and compares with the default loadout only.
 
 - [ ] With the switch on, only slots whose part differs from the factory part are listed, with the
   slots above them.
-- [ ] A loadout that changes while the window is open is shown anew; one the reader may no longer see
+- [x] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
+
+**Tests:** `MemberLoadoutsMvcTest`, `UnitLoadoutsMvcTest`, `MissionLoadoutsMvcTest`,
+`SharedLoadoutServiceTest`, `loadout-window.test.mjs`, `loadout-lines.test.mjs`,
+`mission-loadouts.test.mjs`, `HangarLoadoutWaysMvcTest`, `hangar-squadron.test.mjs`
+
+The page behind a share code shows the same table. In the unit overview the lines are read when the rows
+of a type open. After the window closes, the focus returns to the line that opened it, also when a new list
+has replaced that line.
 
 #### REQ-LOADOUT-036 — An admin reads a member's loadouts and can delete one
 
 The member hangar (REQ-HANGAR-011) shows per ship the number of loadouts and the active one, and opens
 the window of REQ-LOADOUT-035 with a switcher over all of them, the names, the acquisition and the
-Erkul link.
+Erkul link. A shared loadout says so there, and the admin can end the share (REQ-LOADOUT-041); its code is
+not shown.
 
 - **Notes stay hidden from admins,** and so does whether there are any.
 - An admin can delete a loadout but not create or edit one. The confirmation says that notes would go
@@ -882,8 +990,10 @@ Erkul link.
 
 **Acceptance**
 
-- [ ] An admin's read has no field for notes, and an admin's create or edit is refused.
-- [ ] After an admin deleted a loadout, its owner has a notice.
+- [x] An admin's read has no field for notes, and an admin's create or edit is refused.
+- [x] After an admin deleted a loadout, its owner has a notice.
+
+**Tests:** `MemberLoadoutControllerTest`, `MemberLoadoutsMvcTest`, `loadout-window.test.mjs`
 
 ### Sharing by code
 
@@ -905,9 +1015,15 @@ REQ-TRADE-090.
 
 **Acceptance**
 
-- [ ] Sharing a shared loadout again gives the same code; after ending it, a new one.
+- [x] Sharing a shared loadout again gives the same code; after ending it, a new one.
 - [ ] Every member with the code reads the loadout; a visitor without a login signs in first.
 - [ ] A change by the owner shows on an open share page without a reload.
+
+**Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`,
+`SharedLoadoutMvcTest`, `ShipLoadoutPageMvcTest`, `loadout-sharing.test.mjs`
+
+The owner's side is `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The answer of
+`GET /api/v1/loadouts/ships/{shipId}` carries the running shares and whether the owner is banned.
 
 #### REQ-LOADOUT-038 — A share shows the build, not how the owner got it
 
@@ -921,14 +1037,25 @@ REQ-TRADE-090.
 - A fixed hint says that the values are calculated without crafting quality. It stands on every share,
   so it does not tell whether the owner stored any.
 - The page compares with the default loadout or with an own loadout of the same ship type. Both sides
-  are calculated without crafting quality.
+  are calculated without crafting quality and with the weapon assignment of the share.
 - Entries without a slot show as a count.
 
 **Acceptance**
 
-- [ ] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
+- [x] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
   owner.
-- [ ] The hint stands on a share whose loadout has no quality.
+- [x] The hint stands on a share whose loadout has no quality.
+- [x] An own loadout of the ship type is a basis without its quality. One of another member or type
+  gives none, like an unknown one, and the share stays readable.
+
+**Tests:** `SharedLoadoutServiceTest`, `SharedLoadoutMvcTest`, `LoadoutComparisonServiceTest`,
+`shared-loadout.test.mjs`
+
+> Built: `POST /api/v1/loadouts/shared` with the code in the body, at one lookup of the budget per read.
+> The provenance is dropped before anything is resolved or calculated. A dormant loadout answers with
+> `dormant` and without slots, paint and values. The body may name an own loadout as `basisLoadoutId`,
+> whose values come back as `basis`; `GET /api/v1/loadouts/shared/comparable` lists the own loadouts of
+> a ship type, at most 200.
 
 #### REQ-LOADOUT-039 — A recipient takes a shared loadout over as an own one
 
@@ -937,15 +1064,23 @@ included. Without such a ship the member can only view the share.
 
 - It copies parts, empty slots, paint and weapon assignment as they are at that moment. Every part
   starts with the acquisition `unknown`; an unverified part comes along with its mark. It is
-  independent of the share and stays when that ends.
-- The name is prefilled and editable; on a clash it gets „(2)".
+  independent of the share and stays when that ends. Neither the Erkul link nor the notes come along.
+- The name is prefilled and editable; on a clash it gets „(2)", or the next free number, and is cut so
+  that the number fits.
 - **All or nothing.** It is blocked while an entry or the paint is stale, and when the ship holds ten
   loadouts; the page says why.
 
 **Acceptance**
 
-- [ ] A share changed between opening and taking over is copied in its current state.
-- [ ] A share with a stale entry, a ship of another type and a ship with ten loadouts are refused.
+- [x] A share changed between opening and taking over is copied in its current state.
+- [x] A share with a stale entry, a ship of another type and a ship with ten loadouts are refused.
+- [x] A save of the owner at the same moment never leaves a mixture of two states.
+
+**Tests:** `LoadoutTakeOverServiceTest`, `LoadoutNamesTest`, `SharedLoadoutMvcTest`
+
+`POST /api/v1/loadouts/shared/take-over` answers `409` with `LOADOUT_SHARE_OF_OTHER_SHIP_TYPE`,
+`LOADOUT_SHARE_STALE` or `LOADOUT_LIMIT_REACHED`; `GET /api/v1/loadouts/shared/ships` lists the own ships
+of a type.
 
 #### REQ-LOADOUT-040 — A share lasts until something ends it
 
@@ -962,18 +1097,27 @@ is never used again.
 
 **Acceptance**
 
-- [ ] Each row of the table holds.
+- [x] Each row of the table holds.
 - [ ] An open share page turns into „Signal verloren" when the share ends.
+
+**Tests:** `LoadoutShareServiceTest`, `ShipLoadoutEffectsTest`, `SharedLoadoutMvcTest`,
+`HangarLoadoutWaysMvcTest`, `hangar-page.test.mjs`
+
+> Built: every row.
 
 #### REQ-LOADOUT-041 — A member can report a shared loadout
 
 „Melden" stands on the share page, with an optional sentence of at most 500 characters.
 
+- The sentence has no control character but line breaks and tabs, and none that turns the reading
+  direction.
 - A report stores the name as it was at that moment, the ship type, the owner and the reporter. A
   member has at most one open report per share. The number per hour is limited, together with the
   reports of REQ-LCALC-009.
-- Admins are told of the first report on a share. They see the reporter; the owner never learns who
-  reported or that a report exists. The reporter is not told the outcome.
+- Admins are told of the first report on a share. They see the reporter; the owner is not notified
+  and never learns who reported. The data export lists the reports about a member's loadouts without
+  the reporter. The reporter is not told the outcome.
+- A report sent while the reporter's account is being deleted is refused and leaves no text.
 - Admins close a report as „bestätigt" or „verworfen"; one click closes every open report of a share.
   Ending the share and banning are actions of their own.
 - An admin who opens a code sees the owner and the number of open reports, and can end the share there
@@ -981,9 +1125,22 @@ is never used again.
 
 **Acceptance**
 
-- [ ] A second report by the same member on the same share is refused while the first is open.
-- [ ] A renamed loadout's report still shows the reported name, beside today's.
-- [ ] No answer to the owner tells of a report.
+- [x] A second report by the same member on the same share is refused while the first is open.
+- [x] A renamed loadout's report still shows the reported name, beside today's.
+- [x] No answer to the owner but the data export tells of a report.
+- [x] A report and its closing beside an account's deletion or merge do not deadlock, and keep no name
+  and no text of an account that is gone. One case remains: a merge moved the loadout while the report
+  waited, and a second merge joins the new owner and the reporter at that moment. PostgreSQL then ends
+  one of the two, and its caller gets `409`.
+
+**Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
+`LoadoutShareReportRaceTest`, `LoadoutReportAccountRaceTest`, `SharedLoadoutMvcTest`,
+`shared-loadout.test.mjs`
+
+> Built: everything. A member reports with `POST /api/v1/loadouts/shared/reports`;
+> an admin lists `GET /api/v1/loadouts/reported-shares`, closes with `POST …/{loadoutId}/close` and ends a
+> share with `DELETE …/{loadoutId}/share`. Closing names the number of open reports the admin saw and
+> answers `409` when another one came.
 
 #### REQ-LOADOUT-042 — An admin can ban a member from sharing
 
@@ -995,8 +1152,15 @@ refuses new ones until an admin lifts it. Lifting revives no code.
 
 **Acceptance**
 
-- [ ] A ban ends loadout shares and route shares in one step, and both kinds are refused afterwards.
-- [ ] After lifting, old codes stay ended and a new share works.
+- [x] A ban ends loadout shares and route shares in one step, and both kinds are refused afterwards.
+- [x] After lifting, old codes stay ended and a new share works.
+- [x] A share started at the same moment as the ban does not survive it.
+
+**Tests:** `SharingBanServiceTest`, `SharingBanRaceTest`, `SharingAccountLocksTest`, `ShareLookupServiceTest`,
+`SharingBanControllerTest`, `ShipLoadoutPageMvcTest`
+
+The endpoints for admins are `GET /api/v1/loadouts/sharing-bans` and `PUT` and `DELETE …/{memberId}`; a
+refused share answers `409` with `SHARING_BANNED`.
 
 #### REQ-LOADOUT-043 — One admin page holds reports and bans
 
@@ -1007,8 +1171,11 @@ bans or lifts.
 
 **Acceptance**
 
-- [ ] Only an admin opens the page and calls its endpoints.
-- [ ] A ban set on the page, on a share or in the member hangar shows in the third tab.
+- [x] Only an admin opens the page and calls its endpoints.
+- [x] A ban set on the page, on a share or in the member hangar shows in the third tab.
+
+**Tests:** `AdminLoadoutReportsMvcTest`, `SharingBanControllerTest`, `loadout-sharing.test.mjs`,
+`loadout-window.test.mjs`
 
 ### Audit, notices and live update
 
@@ -1020,7 +1187,7 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 | Event type | When | Details beyond the subject |
 | --- | --- | --- |
 | `LOADOUT_CREATED` | a loadout is created, copied, taken over from a share or restored by an undo | which of the four; number of entries |
-| `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries |
+| `LOADOUT_DELETED` | the owner or an admin deletes it | number of entries; whether it was shared; number of choices for missions it ended |
 | `LOADOUT_LABEL_CHANGED` | name or Erkul link changed | which of the two, never the value |
 | `LOADOUT_EQUIPMENT_CHANGED` | a save changed slots, paint or weapon assignment, or an entry was moved, one row each | slots set, emptied and reset; whether paint or assignment changed; the version written |
 | `LOADOUT_ACTIVE_CHANGED` | the member sets or clears the active mark | set or cleared |
@@ -1041,14 +1208,19 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 - **In other areas:** the owner's choice for a mission is `MISSION_UNIT_LOADOUT_CHOSEN` in `MISSION`. A
   route share ended by a ban is `SHARED_ROUTE_REVOKED` in `TRADE_ROUTE` with the ban as cause. Where a
   ship or loaner changes, is deleted or ends, the hangar's event gains the numbers of loadouts, active
-  marks and shares concerned (`loadouts`, `activeMarks`), when it concerns a loadout.
+  marks and shares concerned (`loadouts`, `activeMarks`, `shares`), when it concerns a loadout.
 - The area is exempt from `AuditDomainSilenceAnomaly`.
 
 **Acceptance**
 
-- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
-- [ ] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
+- [x] Each write of the table records exactly one event of its type, in the transaction of the write. The
+  end of a share by an undo has the box below.
+- [ ] A share an undo ends is recorded as `LOADOUT_SHARE_ENDED` with the undo as its cause; the exchange
+  (#2821) brings the undo.
+- [x] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
 - [x] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
+
+**Tests:** `LoadoutAuditRollbackTest`, `LoadoutAuditContentTest`, `AuditServiceTest`
 
 #### REQ-LOADOUT-046 — Notes, reports and reads leave no audit row
 
@@ -1067,7 +1239,9 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 
 **Acceptance**
 
-- [ ] Writing and deleting a note and making a report record no row.
+- [x] Writing and deleting a note and making a report record no row.
+
+**Tests:** `LoadoutNoteServiceTest`, `LoadoutShareReportServiceTest`, `LoadoutValueReportServiceTest`
 
 #### REQ-LOADOUT-047 — Seven events tell someone, and an admin's acts cannot be muted
 
@@ -1087,12 +1261,17 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 > number of ships, and the notice of an import, `LOADOUT_STALE_AFTER_IMPORT`, with the numbers of ships
 > and loadouts (`LoadoutPatchResetServiceTest`, `LoadoutConditionsTest`,
 > `SeededNotificationRulesIntegrationTest`), and `HANGAR_LOADOUTS_LOST` of REQ-LOADOUT-055, which the
-> hangar sends. The other four come with what they report.
+> hangar sends, and the notices of a sharing ban, `SHARING_BAN_SET` and `SHARING_BAN_LIFTED`
+> (`SharingBanControllerTest`), and those of a reported share and of a share an admin ended,
+> `LOADOUT_SHARE_REPORTED` and `LOADOUT_SHARE_ENDED_BY_ADMIN`, and that of a disputed value,
+> `LOADOUT_VALUE_DISPUTED`, and that of a loadout an admin deleted, `LOADOUT_DELETED_BY_ADMIN`
+> (`MemberLoadoutControllerTest`).
 
 **Acceptance**
 
-- [ ] Muting one of the first two is refused (REQ-NOTIF-027).
-- [ ] A second report on the same share sends no notice while the first is open.
+- [x] Muting one of the first two is refused (REQ-NOTIF-027; `NotificationMuteServiceTest`).
+- [x] A second report on the same share sends no notice while the first is open
+  (`LoadoutShareReportServiceTest`).
 
 #### REQ-LOADOUT-048 — Live-update rooms reach only those who may see the loadout
 
@@ -1100,28 +1279,46 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 | --- | --- | --- |
 | `loadouts:{userId}` | that member only, no admin | a loadout, a note or a share changed |
 | `hangar:{userId}`, new section `loadouts` | the member, and admins in the member hangar | a loadout changed; **never that a note did** |
-| `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout shown there changed |
-| `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed |
+| `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout of a member with a ship there changed, or a choice for the mission |
+| `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed, also by a loadout of a ship's owner; **never by a note** |
 | `loadout-share:{id}` | signed-in members with the page open | the share changed or ended |
-| `loadout-admin` | admins | reports or bans changed |
+| `loadout-admin` | admins | reports or bans changed, or a reported loadout's name or share |
 
 - No signal carries data; each page fetches what its reader may see.
 - A mission has a room of its own because readers outside the circle listen to `mission:{id}` and would
   notice each change.
+- Every loadout of a ship's owner counts for that room, since the owner finds all loadouts of the ship
+  in the choice for the mission. The circle can notice that the owner changed something, never what.
 - `mission-loadouts:{missionId}` is authorized by a check of its own for managers and participants. The
   re-check of REQ-FE-015 repeats it at most every two minutes, so a participant who leaves the roster
   stops hearing the room. The read itself refuses at once.
-- The id in `loadout-share:{id}` is random and never the code.
+- The id in `loadout-share:{id}` is the share's own: random, never the code, and told only by a read with
+  the code. The room is authorized by a check that answers while the share runs. An ended share, the id
+  of a loadout and an unknown id are refused alike.
+- The end of a share is the last signal in its room. A new share of the loadout has another id, so a page
+  that stayed open hears nothing of it; the re-check of REQ-FE-015 then evicts the page.
 - A client's write, an import and a patch change announce like a web write. An import announces to every
   member with a loadout that it made stale, healed, put to rest or woke up, or whose stored quality it
   flagged or cleared. A type change announces to the ship's owner, and a concept mark to every owner of a
   ship of that type, when it is set and when it is lifted.
+- A value that becomes disputed or is settled (REQ-LCALC-011) announces like a concept mark, and to the
+  rooms of the running shares of that ship type.
 
 **Acceptance**
 
-- [ ] An admin's subscribe to `loadouts:{userId}` of another member is refused.
-- [ ] A note write sends nothing to `hangar:{userId}`.
-- [ ] A participant who left the roster is evicted from the mission's room by the next re-check.
+- [x] An admin's subscribe to `loadouts:{userId}` of another member is refused
+  (`LiveSyncSubscriptionAuthorizerTest`).
+- [x] A note write sends nothing to `hangar:{userId}` (`LoadoutRoomsTest`).
+- [x] Only the id a read with the code gave admits to `loadout-share:{id}`; an ended share, the loadout's
+  id and an unknown id get the same answer.
+- [x] After the end by the owner, a deletion or a ban, the room of the ended share carries no signal of a
+  later share.
+- [x] A participant who left the roster is evicted from the mission's room by the next re-check
+  (`MissionLoadoutReadsTest`, `LiveSyncSubscriptionAuthorizerTest`, `LiveSyncWebSocketHandlerTest`).
+- [x] The admin page hears a renamed or ended reported loadout, a deleted or merged account and a report
+  that is closed; a loadout without an open report is not announced there (`LoadoutAdminRoomTest`).
+- [x] Setting and settling a disputed value reaches the owners and the open shares of that ship type
+  (`LoadoutRoomsTest`).
 
 ### Data protection
 
@@ -1134,8 +1331,10 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 **Acceptance**
 
-- [ ] The eleventh report within an hour is refused, whatever the mix of kinds.
-- [ ] The job deletes a report closed 91 days ago and no open one.
+- [x] The eleventh report within an hour is refused, whatever the mix of kinds.
+- [x] The job deletes a report closed 91 days ago and no open one.
+
+**Tests:** `LoadoutReportRetentionTest`, `LoadoutShareReportServiceTest`, `LoadoutValueReportServiceTest`
 
 #### REQ-LOADOUT-050 — Export, account deletion and merge cover loadouts, shares, reports and the ban
 
@@ -1152,9 +1351,12 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 
 **Acceptance**
 
-- [ ] The export of a reported member names neither the reporter nor the text.
-- [ ] After a deletion, no row names the member, and an open report on another's share is still there.
-- [ ] Merging a banned account into a free one bans the survivor and ends its shares.
+- [x] The export of a reported member names neither the reporter nor the text
+  (`LoadoutReportPersonalDataTest`).
+- [x] After a deletion, no row names the member, and an open report on another's share is still there
+  (`LoadoutReportPersonalDataTest`).
+- [x] Merging a banned account into a free one bans the survivor and ends its shares
+  (`SharingBanServiceTest`).
 
 #### REQ-LOADOUT-051 — The person search names the owner of a note, never its text
 
@@ -1181,14 +1383,18 @@ Basetool does. They change in the pull request that first stores the data, and t
   scopes.
 - **Legal basis:** Art. 6(1)(b) GDPR for a member's own loadouts, notes and shares; Art. 6(1)(f) for the
   view of others, the reports and the ban, with a short balancing of interests.
-- **How long:** with the ship or the account; closed reports 90 days.
+- **How long:** with the ship or the account; closed reports 90 days. An issued share code stays for good
+  without a member or a target, so that none is issued twice.
 
 The threshold assessment is due before the processing starts and is recorded in
 [`dpia-threshold-assessment.md`](../privacy/dpia-threshold-assessment.md).
 
 **Acceptance**
 
-- [ ] No release stores loadouts without these entries.
+- [x] No release stores loadouts without these entries.
+
+> Built: the entries for loadouts, shares, reports, the ban and both circles. The drive values kept in
+> flights and in shared and unit routes come with the change that stores them.
 
 ### Monitoring
 
@@ -1206,7 +1412,10 @@ metric names and the monitoring's view are in REQ-OBS-030.
 
 **Acceptance**
 
-- [ ] Every metric exists at zero before its first event.
+- [x] Every metric exists at zero before its first event; the last-success time of the daily cleanup
+  exists from its first run on.
+
+**Tests:** `LoadoutMetricsTest`
 
 #### REQ-LOADOUT-054 — Five warnings watch the calculator, the reports and the catalogue
 
@@ -1223,4 +1432,4 @@ metric names and the monitoring's view are in REQ-OBS-030.
 
 **Acceptance**
 
-- [ ] Every alert has a promtool rule test that fires and stays silent.
+- [x] Every alert has a promtool rule test that fires and stays silent.

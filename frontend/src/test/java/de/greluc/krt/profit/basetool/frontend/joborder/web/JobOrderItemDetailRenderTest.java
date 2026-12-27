@@ -50,6 +50,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
 import de.greluc.krt.profit.basetool.frontend.support.QualityTierTestData;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
@@ -1441,5 +1442,33 @@ class JobOrderItemDetailRenderTest extends JobOrderPageMvcTestBase {
     assertThat(html)
         .contains("Retired Rifle", "Live Rifle", "Nicht mehr im Spiel")
         .contains("data-testid=\"no-longer-in-game\"");
+  }
+
+  /** An item order's stock links the place it lies at on the starmap. */
+  @Test
+  void itemOrder_stockLinksItsPlaceOnTheStarmap() throws Exception {
+    UUID orderId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
+    UUID gameItemId = UUID.randomUUID();
+    JobOrderItemStockGroupDto stock = itemStockGroup(UUID.randomUUID(), gameItemId);
+    stubDetail(orderId, userId, oneLineItemOrder(orderId, gameItemId), List.of(stock));
+    UUID place = stock.entries().getFirst().locationId();
+
+    assertThat(detailPage(orderId, userId))
+        .contains("Lorville")
+        .doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, place);
+
+    assertThat(detailPage(orderId, userId)).contains(StarmapPlaces.link(place, "stock"));
+  }
+
+  private String detailPage(UUID orderId, UUID userId) throws Exception {
+    return mockMvc
+        .perform(get("/orders/" + orderId).with(authentication(logisticianToken(userId))))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 }

@@ -29,12 +29,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarSystemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
+import de.greluc.krt.profit.basetool.backend.platform.internal.RequestLoggingFilter;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.Arrays;
 import java.util.Map;
@@ -48,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -65,6 +71,7 @@ import tools.jackson.databind.json.JsonMapper;
 class MeasurementControllerTest {
 
   private static final String SYSTEM = "measuringtest";
+  private static final String DRIVES = "/api/v1/starmap/measurements/drives";
 
   /** Measurements a member may send at once. */
   private static final int BUDGET = 60;
@@ -83,6 +90,9 @@ class MeasurementControllerTest {
   @Autowired private ApplicationEventPublisher events;
   @Autowired private SystemSettings settings;
   @Autowired private JdbcTemplate jdbc;
+
+  /** Writes one line per request. */
+  @Autowired private RequestLoggingFilter requestLog;
 
   private MockMvc mockMvc;
 
@@ -213,7 +223,7 @@ class MeasurementControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"ships", "ship-types/00000000-0000-4000-8000-000000000000/drives"})
+  @ValueSource(strings = {"ships", "drives?shipTypeId=00000000-0000-4000-8000-000000000000"})
   @DisplayName("a member reads what they can measure with, nobody else does")
   void theChoicesNeedAMember(String path) throws Exception {
     String url = "/api/v1/starmap/measurements/" + path;
@@ -223,6 +233,37 @@ class MeasurementControllerTest {
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
     mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  @DisplayName("the log of reading the drives does not name the ship type")
+  void theLogOfTheDrivesNamesNoShipType() throws Exception {
+    MockMvc logged =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilter(requestLog)
+            .apply(springSecurity())
+            .build();
+    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    Logger requests = (Logger) LoggerFactory.getLogger(RequestLoggingFilter.class);
+    Level level = requests.getLevel();
+    requests.setLevel(Level.INFO);
+    ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    lines.start();
+    root.addAppender(lines);
+    String shipType = UUID.randomUUID().toString();
+    try {
+      logged
+          .perform(get(DRIVES).queryParam("shipTypeId", shipType).with(jwt()))
+          .andExpect(status().isOk());
+    } finally {
+      root.detachAppender(lines);
+      requests.setLevel(level);
+    }
+
+    assertThat(lines.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(line -> line.contains("GET " + DRIVES + " "))
+        .noneMatch(line -> line.contains(shipType));
   }
 
   private MockHttpServletResponse send(String member, String body) throws Exception {

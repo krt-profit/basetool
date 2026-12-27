@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -39,5 +40,15 @@ class LiveSyncLocalBusTest {
     bus.publish("orders", List.of("queue"));
 
     verify(handler).publishFromServer("orders", List.of("queue"));
+  }
+
+  @Test
+  void publishStockChanged_namesTheStockSectionOfTheLagersRoom() {
+    LiveSyncWebSocketHandler handler = mock(LiveSyncWebSocketHandler.class);
+
+    new LiveSyncLocalBus(handler).publishStockChanged();
+
+    verify(handler).publishFromServer("inventory", List.of("stock"));
+    assertThat(LiveSyncTopicClass.INVENTORY_ALL.allowedSections()).contains("stock");
   }
 }

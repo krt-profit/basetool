@@ -19,15 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipe;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipeReader;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -43,8 +42,7 @@ public class LoadoutViewService {
   private final LoadoutRepository loadouts;
   private final LoadoutShips ships;
   private final LoadoutEquipmentStore store;
-  private final LoadoutEquipmentRules rules;
-  private final LoadoutCatalogueReader catalogueReader;
+  private final ShipLoadoutReader reader;
   private final CraftingRecipeReader recipeReader;
 
   /**
@@ -94,28 +92,23 @@ public class LoadoutViewService {
 
   private @NotNull LoadoutPreviewDto resolved(
       @NotNull UUID userId, @NotNull Ship ship, @NotNull LoadoutEquipment equipment) {
-    UUID shipTypeId = ship.getShipType().getId();
-    boolean dormant = !ships.carriesLoadouts(ship);
-    LoadoutCatalogue catalogue =
-        dormant
-            ? catalogueReader.read(Set.of(), equipment.itemIds())
-            : rules.catalogueOf(shipTypeId, equipment);
+    ShipLoadout loadout = reader.read(ship.getShipType(), equipment);
+    Map<UUID, List<CraftingRecipe>> recipes =
+        recipeReader.recipesOf(equipment.parts(SlotEntry::crafted));
     LoadoutViewMapper mapper =
         new LoadoutViewMapper(
-            catalogue,
-            recipeReader.recipesOf(equipment.parts(SlotEntry::crafted)),
+            loadout.catalogue(),
+            recipes,
             recipeReader.ownedBlueprints(userId, equipment.parts(_ -> true)),
             equipment.assignments());
-    ResolvedLoadout resolved =
-        dormant
-            ? new ResolvedLoadout(List.of(), List.copyOf(equipment.entries().values()), null)
-            : LoadoutResolver.resolve(shipTypeId, equipment, catalogue);
+    ResolvedLoadout resolved = loadout.resolved();
     return new LoadoutPreviewDto(
         ship.getId(),
-        shipTypeId,
-        dormant,
+        ship.getShipType().getId(),
+        loadout.dormant(),
         LoadoutViewMapper.paint(resolved.paint()),
         mapper.slots(resolved),
-        mapper.unplaced(resolved.withoutSlot()));
+        mapper.unplaced(resolved.withoutSlot()),
+        PartRecipeDto.listOf(recipes));
   }
 }

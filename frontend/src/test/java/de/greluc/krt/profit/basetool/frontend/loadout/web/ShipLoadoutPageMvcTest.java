@@ -24,6 +24,8 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.MISSILE;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.SHIP;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.entry;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.noValues;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.ship;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
@@ -47,22 +49,32 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBasis;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutComparisonRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutMissionDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNoteDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutNotesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPreviewRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutShareDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSharingDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,6 +96,7 @@ class ShipLoadoutPageMvcTest {
 
   private static final UUID MEMBER = UUID.fromString("5e5e5e5e-0000-4000-8000-000000000011");
   private static final String PAGE = "/hangar/ships/" + SHIP + "/loadouts";
+  private static final String CODE = "R1KQ2M9X0D";
   private static final String OF_SHIP = "/api/v1/loadouts/ships/{shipId}";
   private static final String OF_LOADOUT = "/api/v1/loadouts/{loadoutId}";
   private static final LoadoutDto STORED =
@@ -108,23 +121,36 @@ class ShipLoadoutPageMvcTest {
                 false,
                 null,
                 List.of(
-                    slot("hardpoint_nose", null, LoadoutSlotKind.WEAPON_GUN, GUN),
+                    slot(
+                        "hardpoint_nose",
+                        null,
+                        named(LoadoutSlotKind.WEAPON_GUN, null, SlotPosition.NOSE),
+                        GUN),
                     slot(
                         "hardpoint_wing_left",
                         null,
-                        LoadoutSlotKind.WEAPON_GUN,
+                        named(LoadoutSlotKind.WEAPON_GUN, null),
                         GUN,
                         PartOrigin.STAND_IN,
                         entry(MISSILE, true)),
-                    slot("missile_1", null, LoadoutSlotKind.MISSILE, MISSILE),
-                    slot("missile_2", null, LoadoutSlotKind.MISSILE, MISSILE),
-                    slot("missile_3", null, LoadoutSlotKind.MISSILE, MISSILE)),
-                List.of(new SlotPartDto("hardpoint_gone", GUN))));
+                    slot("missile_1", null, named(LoadoutSlotKind.MISSILE, 1), MISSILE),
+                    slot("missile_2", null, named(LoadoutSlotKind.MISSILE, 2), MISSILE),
+                    slot("missile_3", null, named(LoadoutSlotKind.MISSILE, 3), MISSILE)),
+                List.of(new SlotPartDto("hardpoint_gone", GUN)),
+                List.of()));
     when(backendApiClient.post(
             eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutCalculationDto(
-                SHIP, SHIP, null, 1, false, List.of(), List.of(), values("hardpoint_nose")));
+                SHIP,
+                SHIP,
+                null,
+                1,
+                false,
+                List.of(),
+                List.of(),
+                Set.of(),
+                values("hardpoint_nose")));
     when(backendApiClient.get(OF_LOADOUT + "/equipment", LoadoutEquipmentDto.class, LOADOUT))
         .thenReturn(
             new LoadoutEquipmentDto(
@@ -172,9 +198,27 @@ class ShipLoadoutPageMvcTest {
   void anAssumptionAndAGap_areReadableInThePageItself() throws Exception {
     assertThat(render(get(PAGE)))
         .contains("data-testid=\"loadout-estimated\"")
-        .contains("Die Pause zwischen den Schritten steht nicht in den Spieldaten.")
+        .contains(
+            "warten nach jedem Schuss die Pause aus den Spieldaten ab, auch nach dem letzten.")
         .contains("etwa Displays oder Scheiben, verbrauchen nichts.")
         .contains("Ohne Wert: MSD-322 Rack");
+  }
+
+  @Test
+  void aChosenLoadout_isComparedWithTheDefaultOneFromTheStart() throws Exception {
+    LoadoutComparisonRequest preset =
+        new LoadoutComparisonRequest(
+            LoadoutBasis.DEFAULT,
+            null,
+            List.of(new SlotEntryRequest("hardpoint_nose", GUN.itemId(), null, null, List.of())),
+            List.of());
+    when(backendApiClient.post(OF_SHIP + "/comparison", preset, LoadoutValuesDto.class, SHIP))
+        .thenReturn(noValues());
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .containsPattern("<option value=\"DEFAULT\"\\s+selected=\"selected\">Standard-Loadout")
+        .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
+    verify(backendApiClient).post(OF_SHIP + "/comparison", preset, LoadoutValuesDto.class, SHIP);
   }
 
   @Test
@@ -208,15 +252,52 @@ class ShipLoadoutPageMvcTest {
   }
 
   @Test
+  void theDeleteButton_carriesTheMissionsWithThatChoice() throws Exception {
+    ShipLoadoutsDto plain = ship(null, true);
+    shipIs(
+        new ShipLoadoutsDto(
+            plain.shipId(),
+            plain.shipName(),
+            plain.shipTypeName(),
+            true,
+            plain.active(),
+            plain.loadouts(),
+            plain.needAttention(),
+            plain.sharing(),
+            List.of(
+                new LoadoutMissionDto(LOADOUT, "Aurora"),
+                new LoadoutMissionDto(LOADOUT, "Borealis"),
+                new LoadoutMissionDto(SHIP, "Foreign"))));
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-missions=\"Aurora, Borealis\"")
+        .contains("data-testid=\"loadout-delete-missions\"");
+  }
+
+  @Test
   void aDormantLoadout_canOnlyBeReadAndDeleted() throws Exception {
     shipIs(ship(null, false));
     when(backendApiClient.post(
             eq(OF_SHIP + "/preview"), any(), eq(LoadoutPreviewDto.class), eq(SHIP)))
         .thenReturn(
             new LoadoutPreviewDto(
-                SHIP, SHIP, true, null, List.of(), List.of(new SlotPartDto("nose", GUN))));
+                SHIP,
+                SHIP,
+                true,
+                null,
+                List.of(),
+                List.of(new SlotPartDto("nose", GUN)),
+                List.of()));
+    when(backendApiClient.get("/api/v1/loadouts/{loadoutId}/notes", LoadoutNotesDto.class, LOADOUT))
+        .thenReturn(
+            new LoadoutNotesDto(
+                LOADOUT,
+                List.of(new LoadoutNoteDto(UUID.randomUUID(), "nose", "Vorher", 1, true))));
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("Die Einträge bleiben gespeichert und zählen nicht mit.")
+        .contains("Deine Notizen bleiben gespeichert.")
+        .doesNotContain("Das Spiel kennt diese Slots nicht mehr.")
         .contains("data-testid=\"loadout-dormant\"")
         .contains("data-testid=\"loadout-delete-open\"")
         .contains("Attrition-3 Repeater")
@@ -323,6 +404,57 @@ class ShipLoadoutPageMvcTest {
     send(put(PAGE + "/" + LOADOUT + "/label"), "{\"name\":\"Eskorte\",\"labelVersion\":1}")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("OPTIMISTIC_LOCK"));
+  }
+
+  @Test
+  void aSharedLoadout_showsItsCodeAndLink_insteadOfTheMenuEntry() throws Exception {
+    shipIs(sharing(new LoadoutSharingDto(false, List.of(new LoadoutShareDto(LOADOUT, CODE)))));
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-testid=\"loadout-share-code\"")
+        .contains(">R1KQ-2M9X-0D<")
+        .contains("href=\"/loadouts/code/" + CODE + "\"")
+        .contains("data-testid=\"loadout-share-end\"")
+        .doesNotContain("data-testid=\"loadout-share-open\"");
+  }
+
+  @Test
+  void anUnsharedLoadout_canBeShared_unlessTheMemberIsBanned() throws Exception {
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-testid=\"loadout-share-open\"")
+        .doesNotContain("data-testid=\"loadout-share-banned\"");
+
+    shipIs(sharing(new LoadoutSharingDto(true, List.of())));
+
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("data-testid=\"loadout-share-banned\"")
+        .containsPattern("(?s)<button[^>]*data-testid=\"loadout-share-open\"[^>]*disabled");
+  }
+
+  @Test
+  void sharingAndEndingIt_areRelayed() throws Exception {
+    when(backendApiClient.put(OF_LOADOUT + "/share", null, LoadoutShareDto.class, LOADOUT))
+        .thenReturn(new LoadoutShareDto(LOADOUT, CODE));
+
+    send(put(PAGE + "/" + LOADOUT + "/share"), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value(CODE));
+    send(delete(PAGE + "/" + LOADOUT + "/share"), "").andExpect(status().isNoContent());
+    verify(backendApiClient).delete(OF_LOADOUT + "/share", Void.class, LOADOUT);
+  }
+
+  private static ShipLoadoutsDto sharing(LoadoutSharingDto sharing) {
+    ShipLoadoutsDto plain = ship(null, true);
+    return new ShipLoadoutsDto(
+        plain.shipId(),
+        plain.shipName(),
+        plain.shipTypeName(),
+        true,
+        plain.active(),
+        plain.loadouts(),
+        plain.needAttention(),
+        sharing,
+        plain.missions());
   }
 
   private void shipIs(ShipLoadoutsDto ship) {

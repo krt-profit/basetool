@@ -101,4 +101,45 @@ public interface OperationPayoutStatusRepository
           """,
       nativeQuery = true)
   int rekeyDeletedMember(@Param("memberKey") String memberKey);
+
+  /**
+   * Removes the unpaid marks of the emptied account in the operations where the kept account has a
+   * mark of its own, for the account merge. A paid mark is never removed.
+   *
+   * @param sourceKey the emptied account's id as a payout key
+   * @param targetKey the kept account's id as a payout key
+   * @return the marks removed
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          DELETE FROM operation_payout_status emptied
+          WHERE emptied.participant_key = :sourceKey
+            AND NOT emptied.paid_out
+            AND EXISTS (
+              SELECT 1 FROM operation_payout_status kept
+              WHERE kept.operation_id = emptied.operation_id AND kept.participant_key = :targetKey)
+          """,
+      nativeQuery = true)
+  int dropDuplicateUnpaidMarks(
+      @Param("sourceKey") String sourceKey, @Param("targetKey") String targetKey);
+
+  /**
+   * Moves every payout mark of the emptied account to the kept one, for the account merge.
+   *
+   * @param sourceKey the emptied account's id as a payout key
+   * @param targetKey the kept account's id as a payout key
+   * @return the marks moved
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          UPDATE operation_payout_status
+          SET participant_key = :targetKey, version = version + 1, updated_at = now()
+          WHERE participant_key = :sourceKey
+          """,
+      nativeQuery = true)
+  int moveMarks(@Param("sourceKey") String sourceKey, @Param("targetKey") String targetKey);
 }

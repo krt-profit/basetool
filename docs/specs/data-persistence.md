@@ -440,8 +440,8 @@ controllers that cache the identical catalogue, so it is fetched at most once pe
 
 **Type-safe allowlist (FE-CACHE-1).** `getCached` takes a `CachedCatalog` enum constant, **not** a raw
 URI string — the `getCached(String, …)` overloads were removed. Each constant pins its exact request URI
-and its invalidation domain; the cache key is the constant's `name()`. This makes the unsafe state
-**unrepresentable**: a per-principal URI (`/api/v1/users/me`, `/api/v1/me/capabilities`,
+and its invalidation domain; the cache key is the constant and the number of evictions of its domain.
+This makes the unsafe state **unrepresentable**: a per-principal URI (`/api/v1/users/me`, `/api/v1/me/capabilities`,
 `/api/v1/org-units/me/active`, `/api/v1/org-units/me/switchable`) cannot be cached because no constant names it, and adding one is a
 reviewable, spec-gated act. Every `CachedCatalog` is verified global (no `sub` / role /
 `X-Active-Org-Unit-Id` / redaction variance). Each constant also declares its **fetch mode**: a
@@ -479,6 +479,9 @@ Invariants that must hold:
   more stale than the last mutation. Squadron lifecycle changes (`AdminMissionDataPageController` coarse;
   `SquadronAdminProxyController` precise `evict(SQUADRON, ORG_UNIT)`) evict, so the squadron catalogue is
   cacheable.
+- **An eviction also covers a read that is under way.** Every eviction of a domain changes the cache
+  keys of its catalogues, so an answer the backend gave before the change is never served to a later
+  read (`CatalogueEvictionDuringReadTest`).
 - **The same rule enrols the job-order age thresholds.** `GET /api/v1/orders/settings` (`ageYellowDays`,
   `ageRedDays`, one cached entry `SETTINGS_JOB_ORDER`) holds two global, slow-changing settings read
   through `getCached` on the orders list and detail renders (`JobOrderPageController`). The typed read
@@ -522,7 +525,7 @@ Invariants that must hold:
   a concurrent read could re-cache pre-apply data is bounded by the domain TTL and the action is rare and
   admin-only. The ship-type and manufacturer visibility toggles of `/ship-data` (classic **and** AJAX)
   evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
-  `catalogue` room after the commit (`CatalogueLiveSync`), and the Redis consumer of every frontend
+  `catalogue` room after the commit (`CatalogueChange`), and the Redis consumer of every frontend
   instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
 - **The starmap's objects are a catalogue of their own** (`STARMAP`, `starmapCatalogue`, REQ-MAP-013).
   One entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
@@ -595,7 +598,8 @@ return and removes the account row. Each module that holds
 member data owns its participant: `MaterialExchangeOfferErasure`, `InventoryUserErasure`,
 `HangarUserErasure`, `PersonalInventoryErasureService`, `PersonalBlueprintUserErasure`
 and `NotificationUserErasure` purge; `LoadoutUserErasure` records how many loadouts go with the
-member's ships (`ship_loadout` cascades with `ship`, REQ-LOADOUT-045);
+member's ships (`ship_loadout` cascades with `ship`, REQ-LOADOUT-045), deletes the reports about them and takes name
+  and text from the member's open reports (REQ-LOADOUT-050);
 `MissionOwnerReassignment` and `RefineryOwnerReassignment` hand shared aggregates to the
 fallback admin; `OperationPayoutMemberUnlink`, `MissionMemberUnlink`, `JobOrderMemberUnlink`,
 `MaterialAliasAuthorUnlink` and `SupplyUserErasure` clear back-references.
@@ -790,14 +794,22 @@ migrations use raw JDBC and are unaffected**, and a long migration is never kill
 generous so legitimate load-all reads and batch syncs never trip it; environments with deliberately
 long batch queries raise it via the env override.
 
+A request that can write and meets the timeout rolls back whole and is answered
+`409 PESSIMISTIC_LOCK`, which asks to try again; a read that meets it is answered `500`. The write
+may have waited for a lock or been slow itself, so each one is counted and reported
+(`BackendWriteQueryTimeouts`, REQ-OBS-011).
+
 **Acceptance**
 
 - [x] A query that runs longer than the configured timeout is cancelled and surfaces as a
   `jakarta.persistence.QueryTimeoutException` rather than pinning the connection until it completes.
 - [x] Flyway migrations are not subject to the timeout.
+- [x] A write the timeout ended is answered `409 PESSIMISTIC_LOCK`, counted, logged at WARN and
+  reported by an alert; a read is answered `500`.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
-timeout) · **Code:** `spring.jpa.properties.jakarta.persistence.query.timeout` in
+timeout), `GlobalExceptionHandlerTest`, `PatchChangeQueryTimeoutTest` · **Code:**
+`ConcurrencyProblemHandlers#handleQueryTimeout`, `spring.jpa.properties.jakarta.persistence.query.timeout` in
 `backend/src/main/resources/application.yml`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
 
 ### REQ-DATA-010 — Shared repository abstractions for verbatim-duplicated query shapes (S5, #911)
@@ -871,6 +883,27 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   global `CATALOGUE` live-sync event, on which the frontend evicts its catalogue caches and open
   views refresh; a keep and a rolled-back write announce nothing. An administrator's concept-ship
   override (REQ-P4K-081) evicts the ship-type cache and publishes the same event after its commit.
+- **An eviction also covers the reads that are under way.** This holds for what `@Cacheable` methods
+  store, whoever evicts. A value read before an eviction is not stored after it. A transaction that has
+  evicted stores nothing in that cache, and its eviction clears again when it ends, before the change is
+  announced. Every other read fills the cache, also inside a caller's transaction
+  (`CatalogueCachedReadsTest`). `@Cacheable(sync = true)` and `@CachePut` are refused, because they store past this guard.
+  Three cases stay open: a read in a transaction or persistence context that still sees the rows from
+  before the change, a write that reads its own change through the cache and fails before it evicts, and
+  a value stored on the cache itself, such as by `Cache.get` with a loader
+  (`CacheEvictionDuringReadTest`, `CacheGuardRulesTest`).
+- **A write evicts before it announces.** The ship-type and manufacturer toggles, the concept-ship
+  override, and an admin's change of a storage place, a place link or an object's visibility do both
+  through `CatalogueChange`, inside their transaction. `@CacheEvict` evicts only after the transaction,
+  when the announcement is out, so a method that carries it must not announce the catalogue, neither
+  itself nor through what it calls. It may tell the `catalogue-admin` room, which evicts nothing, but
+  not by a method that names the `catalogue` room too, as those for map objects, place links and shop
+  links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel geometry (REQ-TRADE-043)
+  and a member's cached authorities (REQ-SEC-088) follow the same order through
+  `kernel.FirstAtCommit`: they are stale from the commit on, ahead of the announcement. A
+  `@TransactionalEventListener` runs only after every announcement and after the listeners before it,
+  so it may build the next value but not retire the old one (`TravelGeometryRefreshIntegrationTest`,
+  `RightsAtTheCommitTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a
@@ -1328,10 +1361,10 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `hangar` | 2 | `hangar_loaner_hidden`, `ship` |
 | `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
 | `reputation` | 2 | `member_reputation`, `member_reputation_sharing` |
-| `loadout` | 6 | `loadout_status_recheck`, `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
-| `sharing` | 2 | `issued_share_code`, `share_code` |
+| `loadout` | 9 | `loadout_disputed_value`, `loadout_share_report`, `loadout_status_recheck`, `loadout_value_report`, `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
+| `sharing` | 3 | `issued_share_code`, `share_code`, `sharing_ban` |
 | `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
-| `mission` | 18 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
+| `mission` | 19 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit`, `mission_unit_loadout_choice` |
 | `refinery` | 2 | `refinery_good`, `refinery_order` |
 | `joborder` | 27 | `job_order`, `job_order_assignees`, `job_order_handover`, `job_order_handover_credit`, `job_order_handover_item`, `job_order_item`, `job_order_item_handover`, `job_order_item_handover_entry`, `job_order_item_material`, `job_order_linked_money_attempt`, `job_order_material`, `job_order_money_account_holding`, `job_order_money_commitment`, `job_order_money_commitment_change`, `job_order_money_correction_entry`, `job_order_money_holder`, `job_order_money_holder_change`, `job_order_money_operation`, `job_order_money_recipient`, `job_order_money_refused_attempt`, `job_order_money_target`, `job_order_money_target_change`, `job_order_participation`, `job_order_unit_read_history`, `material_claim`, `material_provision_credit`, `material_provision_fragment` |
 | `materialexchange` | 4 | `material_exchange_interest`, `material_exchange_offer`, `material_exchange_request`, `material_exchange_request_interest` |
@@ -1360,6 +1393,7 @@ The listed crossings:
 | The V296/V297 org-stock trigger functions as V429 replaced them | `exchange_change` (write), `org_unit`, `inventory_item`, `inventory_item_mission_allocation` (read) | A shared row's own write, or the write of its earmarks, names the row in `exchange_change.org_entry_id` (partial index `idx_exchange_change_org_entry`, only the row id, purged with the feed); a lot-level re-announce leaves it `NULL` (REQ-PATCH-057) |
 | `InventoryItemRepository#findExchangeLots`, `#findExchangeLotsByKeys`, `#findExchangeOrgLots`, `#findExchangeOrgLotsByKeys` | `city`, `game_item`, `location`, `material`, `space_station`, `starmap_object` (read) | Catalogue names and the place's starmap GUID joined into the exchange's stock lots |
 | The data export sections `loadouts`, `loadoutSlots`, `loadoutNotes` and `loadoutWeaponAssignments` of `loadout` | `ship`, `ship_type`, `game_item` (read) | A loadout has no member column; its rows and those of its slots, notes and weapon assignments reach the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
+| The data export section `missionLoadoutChoices` of `mission` | `ship`, `ship_type`, `ship_loadout` (read) | A choice has no member column; it reaches the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
 | `PersonalBlueprintRepository#grantDefaultBlueprintsToAllUsers` | `app_user` (read) | Grants the default set to every active account in one statement |
 | `OperationPayoutStatusRepository#rekeyDeletedMember` | `mission`, `mission_participant` (read) | Re-keys a deleted member's payout marks to the key of the member's participation (REQ-DATA-008) |
 
@@ -2125,7 +2159,10 @@ units, mission template units and the items the catalogue links to a vehicle. It
 managed rows, so every changed row keeps its optimistic lock, and audits it in its own area:
 `HANGAR_SHIP_CATALOGUE_REASSIGNED`, `MISSION_CATALOGUE_REASSIGNED`. The catalogue records the merge
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
-references. The open hangar and template views hear of the change through live sync.
+references. The open hangar and template views hear of the change through live sync. The participants
+run in the order of their `@Order`, so the ships are locked before the mission units that carry them.
+A P4K APPLY that merges several ship types locks the ships of all of them first, those of
+the surviving types included, in ascending id order (`ShipTypeShipLocks`).
 
 The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and
@@ -2161,9 +2198,9 @@ the append-only journal keeps the merged id. A row holding a P4K GUID is merged 
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
 **Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest`,
-`ShipTypeMergeLoanersIntegrationTest` · **Code:**
+`ShipTypeMergeLoanersIntegrationTest`, `P4kShipTwinsLockOrderTest` · **Code:**
 `ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
-implementations · **ADR:**
+implementations, `ShipTypeShipLocks` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-DATA-043 — a ship UEX lists twice keeps one listing
@@ -2538,8 +2575,9 @@ Art. 17 GDPR, to make the erasure stick (ADR-0416).
 - **No re-creation from a token or the roster.** `UserReconciliationService.syncUser(Jwt)` refuses a
   token whose subject has no row and is registered (`ErasedAccountException`, a `DisabledException`,
   so the request is unauthenticated), and `syncUser(KeycloakUserDto)` skips such a Keycloak user.
-  `AccountErasedEvent` drops the account's cached authorities after the commit, so a still-valid
-  access token (300 s) cannot ride on them.
+  `AccountErasedEvent` drops the account's cached authorities after the commit, and an assembly that
+  overlapped the deletion does not cache its result, so a still-valid access token (300 s) cannot
+  ride on them.
 - **The deletion stays in force.** `ErasureRegisterTask` (privacy module, `erasure_register`, at
   startup and then every `interval`, default `PT24H`) deletes the account row of every registered id
   again (`ErasureReapplication`, through `UserDeletionService` as the original deletion did) and then

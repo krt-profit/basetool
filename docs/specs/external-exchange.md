@@ -177,9 +177,11 @@ umlaut, sharp s or German low quotation mark appears in the site's sources, the 
 the schemas outside those fixtures (`check_exchange_docs_links.py`), lints the Markdown, renders the OpenAPI document into a
 static reference from the committed schemas (`prepare_exchange_reference.py` and the Redoc bundle of
 a pinned `redoc` release, checked against its npm integrity), copies the document and the schemas
-beside it and builds the site with Jekyll, whose edit links point at `docs/exchange/` on `main`; a pull request builds, only
+beside it, builds the site with Jekyll, whose edit links point at `docs/exchange/` on `main`, and
+opens the built reference in headless Chrome, failing unless the document's title and a menu entry
+for each of its tags are drawn (`check_exchange_reference_render.py`); a pull request builds, only
 `main` deploys, and only the deploy job holds `pages: write` and `id-token: write`. The same
-checks, the Jekyll build aside, run locally in `./gradlew check` as `:frontend:checkExchangeDocs`
+checks, the Jekyll build and the browser check aside, run locally in `./gradlew check` as `:frontend:checkExchangeDocs`
 (the link and German-text check and its self-test, markdownlint from the same lockfile through the
 frontend's Node, the DPoP reference's tests and the reference preparation with its self-test; Python
 on `PATH` as `python3`, `python` on Windows, or `-PpythonExecutable`), so a page that would fail the
@@ -193,14 +195,19 @@ the reference and the repository, a section navigation from `docs/exchange/_data
 tables, and a footer with „Improve this page" (hidden on generated pages), the licence, the security
 policy and the issue tracker. It is dark-only and loads nothing from another origin: the Lato WOFF2
 files and the `basetool-*` marks are copied from the frontend at build time, so the repository holds
-one copy of each. The reference is a Jekyll page (`layout: reference`) whose Redoc theme is built at
-runtime from the stylesheet's design tokens (`docs/exchange/assets/js/reference.js`).
+one copy of each. The reference is a Jekyll page (`layout: reference`) that loads Redoc 3 as an ES
+module (`docs/exchange/assets/js/reference.js`), with its telemetry off and only the copy action of
+its page actions, and sets Redoc's CSS variables from the stylesheet's design tokens
+(`docs/exchange/assets/css/reference.css`). Its Content Security Policy admits the site's own origin
+only, so the bundle cannot fetch from Redocly's hosts either; when the bundle does not load, the
+page says so and links the OpenAPI document and the schemas.
 **One owner-approved deviation from REQ-UI-004** (@greluc, 2026-09-27): code blocks (`pre`) and
 Redoc's JSON and code samples use the generic system `monospace` (the `--font-code` token), because
 column-aligned code does not read in a proportional face; inline code and everything else stay
 Lato. `check_exchange_docs_links.py` also fails a navigation entry whose page does not exist, and the
 preparation script's self-test fails when the reference layout stops loading the bundle or the theme
-reads a token the stylesheet does not define.
+reads a token no stylesheet defines; the browser check fails when the theme sets a variable the
+bundle does not use.
 
 **Status:** the list, the onboarding page, the application template and the documentation site with
 its overview, formats, errors, versioning, changelog and authentication pages, and the MIT-licensed
@@ -1386,6 +1393,8 @@ applies.
   *`ExchangeShipWriteControllerTest`.*
 - [x] A batch naming another member's ship never locks its row: the owner's concurrent edit does not
   hold it up. *`ExchangeShipWriteControllerTest`.*
+- [x] A batch naming ships in descending id order and the member's own bulk change over the same
+  ships both finish. *`ExchangeShipBatchLockOrderTest`.*
 - [x] The feed carries the member's own ships only, without purchase data beyond the coarse origin
   (REQ-XCH-057), and answers a ship given to another member as a tombstone keyed by its `shipId`.
   *`ExchangeShipControllerTest`.*
@@ -1513,7 +1522,12 @@ change set refuses exactly the types `catalog/resolve` answers `holdable: false`
 - *Loaners.* A loaner (REQ-HANGAR-035) is no ship of the member: the ship feed, its change log and
   its snapshot never carry one, and a `link`, an `upsert` with `shipId` or a `remove` naming a
   loaner's id is `rejected / IS_LOANER`; no ship op locks (`lockOwnedById`), changes or counts a
-  `LOANER` row. A change set's creates, retypes and removals change the member's loaners once,
+  `LOANER` row. All ships of the member are locked in ascending id order before the first op is
+  planned (`OwnedShipLocks#lockIdsOwnedBy`), and the mission units that carry one of them in
+  ascending id order before the first op of a change set with a removal or a retype is applied
+  (`ShipCommands#lockMissionUnits`), so a batch and a bulk change in the web queue instead of
+  deadlocking, whatever order the client names the ships in and whichever loaners end with them; the
+  undo of a ship or loaner change set takes the same locks before its first group. A change set's creates, retypes and removals change the member's loaners once,
   after the batch (REQ-HANGAR-036); so does its undo, and a loaner that returns starts afresh with a
   new `loanerId`; no undo restores a loaner itself. A client reads the loaners from their own feed,
   `GET /exchange/v1/me/loaners` (REQ-XCH-058), and changes them through their own change sets
@@ -1697,8 +1711,8 @@ Every write carries an `Idempotency-Key` (`400 IDEMPOTENCY_KEY_MISSING`), kept 1
 (`app.exchange.store.idempotency-ttl`, owner decision 2026-11-07, ADR-0221 amendment 3) and keyed per
 (client, member, key); a retry under the key after that runs as a new write. Authentication, gates and rate limits run before the lookup; only results
 produced after them are cached — never `401`, `403`, `429`, `503`,
-`MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK`, `RELOCATION_PENDING` or a `5xx`. A
-duplicate in flight gets `409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request —
+`MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK`, `HANGAR_LOANERS_BUSY`,
+`RELOCATION_PENDING` or a `5xx`. A duplicate in flight gets `409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request —
 another method, path or body — `422 IDEMPOTENCY_KEY_REUSED`.
 These two and `400 IDEMPOTENCY_KEY_MISSING` are the filter's own answers about the key, written
 before anything is claimed, and are never cached; the cached statuses below are those of the route
@@ -1716,9 +1730,9 @@ The key is 8 to 128 characters of `[A-Za-z0-9._~-]` and is stored only as a hash
 `ingest:xch:idem:<client>:<member>:<sha256>`; a request's fingerprint is the SHA-256 of method, path
 and body. The same request under a known key is answered from the cache with `Idempotency-Replayed:
 true`. Cached are the answers `2xx`, `400`, `404`, `409`, `410` and `422`, and never a staged mass
-change, a `409 PESSIMISTIC_LOCK` or a `409 RELOCATION_PENDING`
-(`ExchangeIdempotencyFilter.NOT_CACHED_CODES`): a lock conflict and a pending relocation applied
-nothing and tell the client to retry the same change set — after a short wait, or once the member
+change, a `409 PESSIMISTIC_LOCK`, a `409 HANGAR_LOANERS_BUSY` or a `409 RELOCATION_PENDING`
+(`ExchangeIdempotencyFilter.NOT_CACHED_CODES`): a lock conflict, a busy hangar and a pending
+relocation applied nothing and tell the client to retry the same request — after a short wait, or once the member
 has chosen the home location — so the retry under its key must reach the backend again. Nor is
 the `400 SCHEMA_INVALID` for a body that is not a JSON document cached: `GlobalExceptionHandler` marks that request `ExchangeIdempotencyFilter.NOT_REPLAYABLE`,
 since a truncated body retried whole under its key must run, not meet `422`. A body of another
@@ -2257,8 +2271,10 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 > nothing it could act on.
 
 > [!note] Amended 2026-11-30 (REQ-HANGAR-036) — `HANGAR_LOANERS_BUSY` passes through, never cached
-> A ship or loaner change set whose shared loaner-grants lock a catalogue update holds for longer
-> than the backend's 1.5 s bound is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written;
+> A ship or loaner change set, or a member's undo, that waits longer than the backend's 1.5 s bound
+> for the shared loaner-grants lock and the member's loaner lock, which a catalogue update, a patch
+> change or another write holds, is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written,
+> as is a home-location choice that waits that long for a ship (REQ-PATCH-052);
 > the relay passes the code with its fixed detail (`ExchangeRelay.DETAILS`), the idempotency filter
 > never caches it, so the same request under the same key runs again
 > (`ExchangeIdempotencyFilter.NOT_CACHED_CODES`), and the registry names it.
@@ -2628,8 +2644,8 @@ tombstones and journal reports task metrics.
   tag goes missing; the „Exchange" dashboard shows the events per client. A device flow that is only
   started or polled emits no Keycloak event (verified against 26.8: `DeviceEndpoint` raises
   `OAUTH2_DEVICE_AUTH` for errors only), so the signal is the confirmed code, not the start
-  (ADR-0303). *`exchange_signin_surge_*_test.yml`, one file per case so the week-long series
-  evaluate in parallel.*
+  (ADR-0303). *`exchange_signin_surge_*_test.yml`; the cases of a surge alert share one week-long
+  timeline, one client per case.*
 - [x] Catalogue reads are counted per client, domain and outcome, with their charged transfers and
   body bytes (`basetool_ingest_exchange_catalog_requests_total`, `…_transfers_total`,
   `…_bytes_total`), and logged in one `catalog read` line under a member pseudonym, never the `sub`;
@@ -4614,10 +4630,10 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
   time as it holds a ship (REQ-PATCH-023): an `update` of such a loaner refuses the whole change set
   with `409 RELOCATION_PENDING`.
 - **Locks.** The plan takes the member's loaner locks first (REQ-HANGAR-036,
-  `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then locks each
-  named loaner of the member (`ShipRepository#lockLoanerOf`). A catalogue update that holds the
-  loaner-grants lock past the 1.5 s bound refuses the whole set with `409 HANGAR_LOANERS_BUSY`, as
-  it does a ship change set.
+  `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then the
+  member's loaners the ops name, in ascending id order (`ExchangeNamedLoanerLocks`), and before the
+  first op is applied the mission units of the loaners it hides. Loaner locks that stay busy past
+  the 1.5 s bound refuse the whole set with `409 HANGAR_LOANERS_BUSY`, as they do a ship change set.
 - **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal
   class, `ExchangeLoanerJournal`, kept 90 days and undone from „Verbundene Anwendungen" and by the
   administrator's bulk undo (REQ-XCH-034). A `hide` is journaled as a removal. The undo judges a
@@ -4657,6 +4673,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 - [x] The undo puts a loaner back, skips one changed afterwards and one no longer held; a rewrite
   of its granting types does not block it. *`ExchangeLoanerWriteControllerTest`,
   `ExchangeBulkUndoControllerTest`.*
+- [x] A batch naming loaners in descending id order and the member's own bulk change over the same
+  loaners both finish. *`ExchangeShipBatchLockOrderTest`.*
 - [x] The relocation lock refuses the exchange's edit and unit change of a loaner from before the
   live time; the member on the web may write. *`HomeLocationRelocationIntegrationTest`.*
 - [x] The gateway relays the change set to its backend route under `exchange.hangar.write`, refuses
@@ -4669,7 +4687,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
 
 **Enforced by:** `ExchangeLoanerWriteControllerTest`, `ExchangeMassChangeControllerTest`,
 `ExchangeBulkUndoControllerTest`, `HomeLocationRelocationIntegrationTest`, `ExchangeChangeRouteTest`,
-`ExchangeLimitFilterTest`, `ExchangeFieldRatchetTest`, `ExchangeResourceTest` · **Code:**
+`ExchangeLimitFilterTest`, `ExchangeFieldRatchetTest`, `ExchangeResourceTest`,
+`ExchangeShipBatchLockOrderTest` · **Code:**
 `ExchangeLoanerWriteService`, `ExchangeLoanerJournal`, `ExchangeLoanerController`,
 `ExchangeChangeSetController` (gateway),
 `LoanerCommands`, `HangarLoanerCommands`, `change-set.schema.json#/$defs/loanerChangeSet`, `V470__exchange_loaner_write.sql` · **Docs:**

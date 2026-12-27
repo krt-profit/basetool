@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintRecipePositionDto;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintSlotStepDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.Channels;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDamageDto;
@@ -28,17 +30,22 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFlowsDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutResourcesDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSharingDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotGroup;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSumDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutTravelDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponGroupDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.PartOrigin;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.PartQualityDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedEntryDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutsDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotName;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SumState;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ValueAssumption;
 import java.nio.charset.StandardCharsets;
@@ -81,28 +88,65 @@ final class LoadoutPageFixtures {
 
   static ResolvedSlotDto slot(
       String path, @Nullable String parent, LoadoutSlotKind kind, @Nullable LoadoutPartDto part) {
-    return slot(path, parent, kind, part, PartOrigin.DEFAULT, null);
+    return slot(path, parent, named(kind, null), part);
+  }
+
+  static ResolvedSlotDto slot(
+      String path, @Nullable String parent, SlotName name, @Nullable LoadoutPartDto part) {
+    return slot(path, parent, name, part, PartOrigin.DEFAULT, null);
+  }
+
+  /** The building blocks of a slot's name. */
+  static SlotName named(LoadoutSlotKind kind, @Nullable Integer number, SlotPosition... positions) {
+    return new SlotName(kind, List.of(positions), number);
   }
 
   static ResolvedSlotDto slot(
       String path,
       @Nullable String parent,
-      LoadoutSlotKind kind,
+      SlotName name,
       @Nullable LoadoutPartDto part,
       PartOrigin origin,
       @Nullable ResolvedEntryDto entry) {
+    LoadoutSlotKind kind = name.kind();
     LoadoutSlotGroup group =
         kind == LoadoutSlotKind.MISSILE || kind == LoadoutSlotKind.MISSILE_LAUNCHER
             ? LoadoutSlotGroup.MISSILES
             : LoadoutSlotGroup.WEAPONS;
     return new ResolvedSlotDto(
-        path, parent, kind, group, null, null, 1, 3, false, false, origin, part, false, entry,
-        false, null);
+        path,
+        parent,
+        name,
+        group,
+        null,
+        null,
+        1,
+        3,
+        false,
+        false,
+        origin,
+        part,
+        false,
+        entry,
+        false,
+        null,
+        origin == PartOrigin.ENTRY);
   }
 
   static ResolvedEntryDto entry(LoadoutPartDto part, boolean stale) {
     return new ResolvedEntryDto(
         part, stale, false, LoadoutFitVerdict.FITS, List.of(), null, null, false, List.of(), null);
+  }
+
+  /** A quality on an option of the mandatory cost. */
+  static PartQualityDto quality(int option, int quality) {
+    return new PartQualityDto(
+        new BlueprintRecipePositionDto(
+            0,
+            List.of(
+                new BlueprintSlotStepDto("mandatory", null),
+                new BlueprintSlotStepDto("option", option))),
+        quality);
   }
 
   static ShipLoadoutsDto ship(@Nullable UUID active, boolean carriesLoadouts) {
@@ -119,7 +163,19 @@ final class LoadoutPageFixtures {
                 "https://www.erkul.games/loadout/abc",
                 2L,
                 Instant.parse("2026-12-14T17:30:00Z"))),
+        List.of(),
+        new LoadoutSharingDto(false, List.of()),
         List.of());
+  }
+
+  /** The values of a part that states none. */
+  static LoadoutValuesDto noValues() {
+    return new LoadoutValuesDto(
+        new LoadoutDamageDto(null, null, null, null, List.of(), List.of()),
+        new LoadoutDefenceDto(null, List.of(), List.of(), null),
+        new LoadoutResourcesDto(
+            new LoadoutFlowsDto(null, null), new LoadoutFlowsDto(null, null), null, null),
+        new LoadoutTravelDto(List.of(), List.of(), List.of()));
   }
 
   /** The values of one gun whose rate is assumed and of a drain with a part that states none. */
@@ -127,6 +183,11 @@ final class LoadoutPageFixtures {
     Channels alpha = new Channels(Map.of("Physical", 540.4), 540.4);
     Channels dps = new Channels(Map.of("Physical", 1234.5), 1234.5);
     SlotPartDto gun = new SlotPartDto(gunSlot, GUN);
+    LoadoutSumDto<Channels> alphaSum =
+        new LoadoutSumDto<>(SumState.COMPLETE, alpha, List.of(), List.of());
+    LoadoutSumDto<Channels> dpsSum =
+        new LoadoutSumDto<>(
+            SumState.COMPLETE, dps, List.of(ValueAssumption.SEQUENCE_TIMING), List.of());
     LoadoutSumDto<Map<String, Double>> drawn =
         new LoadoutSumDto<>(
             SumState.PARTIAL,
@@ -135,9 +196,8 @@ final class LoadoutPageFixtures {
             List.of(new SlotPartDto("rack", RACK)));
     return new LoadoutValuesDto(
         new LoadoutDamageDto(
-            new LoadoutSumDto<>(SumState.COMPLETE, alpha, List.of(), List.of()),
-            new LoadoutSumDto<>(
-                SumState.COMPLETE, dps, List.of(ValueAssumption.SEQUENCE_STEP_RATE), List.of()),
+            alphaSum,
+            dpsSum,
             null,
             null,
             List.of(
@@ -147,16 +207,19 @@ final class LoadoutPageFixtures {
                     1,
                     alpha,
                     dps,
+                    List.of(ValueAssumption.SEQUENCE_TIMING),
                     null,
                     null,
-                    List.of(ValueAssumption.SEQUENCE_STEP_RATE),
+                    List.of(),
+                    2_400.0,
                     null,
                     null,
                     null,
                     null,
                     null,
-                    null,
-                    null))),
+                    null)),
+            List.of(
+                new LoadoutWeaponGroupDto(null, false, alphaSum, dpsSum, null, List.of(gunSlot)))),
         new LoadoutDefenceDto(null, List.of(), List.of(), null),
         new LoadoutResourcesDto(
             new LoadoutFlowsDto(null, drawn), new LoadoutFlowsDto(null, null), null, null),

@@ -33,7 +33,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -49,7 +49,6 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -71,6 +70,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StarmapAdminService {
 
+  /**
+   * How long a link write waits for the lock: at most half the frontend's shortest limit, so the
+   * write or its refusal answers before the frontend gives up on the request.
+   */
+  static final Duration LOCK_WAIT = Duration.ofMillis(1500);
+
   /** The label the shared sync lock logs while a link changes. */
   private static final String LINK_LOCK_LABEL = "starmap link change";
 
@@ -87,6 +92,7 @@ public class StarmapAdminService {
   private final SyncCoordinator syncCoordinator;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final CatalogueChange catalogueChange;
   private final ApplicationEventPublisher events;
 
   /**
@@ -94,7 +100,8 @@ public class StarmapAdminService {
    *
    * @param starSystem the star system folder to show, or {@code null} for all
    * @param type the type to show, or {@code null} for all
-   * @param query a fragment of the class name or either name, or {@code null}
+   * @param query a fragment of the class name or either name, compared without blanks, or {@code
+   *     null}
    * @param pageable the page and its sort
    * @return the page of objects
    */
@@ -108,7 +115,7 @@ public class StarmapAdminService {
         objectRepository.search(
             lower(starSystem),
             lower(type),
-            query == null ? null : LikePatterns.contains(query.toLowerCase(Locale.ROOT)),
+            query == null ? null : LikePatterns.contains(nameKey(query)),
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
     Map<UUID, String> places = storagePlaces(page.getContent());
@@ -129,7 +136,6 @@ public class StarmapAdminService {
    * @throws ObjectOptimisticLockingFailureException when the version is stale
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   @NotNull
   public StarmapObjectAdminDto overrideVisibility(
       @NotNull UUID id, @Nullable StarmapVisibilityOverride override, long version) {
@@ -144,7 +150,7 @@ public class StarmapAdminService {
           object.getClassName(),
           null,
           AuditDetails.of("visibility", override == null ? "RULE" : override.name()));
-      adminLiveSync.starmapChanged();
+      catalogueChange.starmapChanged();
       events.publishEvent(new TravelDataChangedEvent());
     }
     return toDto(object);
@@ -203,7 +209,7 @@ public class StarmapAdminService {
    * Pages the rows of one UEX location table with their links, ordered by name.
    *
    * @param kind the table
-   * @param query a fragment of the row's name, or {@code null}
+   * @param query a fragment of the row's name, compared without blanks, or {@code null}
    * @param unlinkedOnly whether only unlinked rows are listed
    * @param pageable the page
    * @return the page of rows
@@ -214,13 +220,12 @@ public class StarmapAdminService {
       @Nullable String query,
       boolean unlinkedOnly,
       @NotNull Pageable pageable) {
-    String fragment = lower(query);
+    String fragment = query == null ? "" : nameKey(query);
     List<StarmapPlaceRow> rows =
         placeRows.rows(kind).stream()
             .filter(r -> !unlinkedOnly || r.starmapObjectId() == null)
             .filter(r ->
-                fragment == null
-                    || (r.name() != null && r.name().toLowerCase(Locale.ROOT).contains(fragment)))
+                fragment.isEmpty() || (r.name() != null && nameKey(r.name()).contains(fragment)))
             .sorted(
                 Comparator.comparing(
                     StarmapPlaceRow::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
@@ -261,20 +266,23 @@ public class StarmapAdminService {
 
   /**
    * Runs a link write, its transaction included, under the lock the imports and syncs share, so it
-   * never waits for a starmap object an import holds while the import waits for one of its own.
+   * never waits for a starmap object an import holds while the import waits for one of its own. It
+   * waits {@link #LOCK_WAIT} for the lock.
    *
    * @param label the name the lock logs
    * @param write the write
    * @return the row after the write
-   * @throws BusinessConflictException when an import or sync is running
+   * @throws BusinessConflictException when the lock stays held, by an import, a sync or another
+   *     admin's change
    */
   @NotNull
   private StarmapPlaceLinkDto whileNoSyncRuns(
       @NotNull String label, @NotNull Supplier<StarmapPlaceLinkDto> write) {
     AtomicReference<StarmapPlaceLinkDto> written = new AtomicReference<>();
-    if (!syncCoordinator.tryRunExclusively(label, () -> written.set(write.get()))) {
+    if (!syncCoordinator.tryRunExclusively(label, LOCK_WAIT, () -> written.set(write.get()))) {
       throw new BusinessConflictException(
-          "A P4K import or a Wiki or UEX sync is running; change the link once it has finished.");
+          "A P4K import, a Wiki or UEX sync or another admin's change is running; change the link"
+              + " once it has finished.");
     }
     return Objects.requireNonNull(written.get());
   }
@@ -446,6 +454,17 @@ public class StarmapAdminService {
         row.starmapObjectId() == null ? null : objects.get(row.starmapObjectId()),
         storagePlace,
         storagePlace == null ? null : objects.get(storagePlace.getLocationId()));
+  }
+
+  /**
+   * Folds a name or a search text to what the searches compare.
+   *
+   * @param text the name or the search text
+   * @return the text in lower case and without blanks
+   */
+  @NotNull
+  private static String nameKey(@NotNull String text) {
+    return text.toLowerCase(Locale.ROOT).replace(" ", "");
   }
 
   /**

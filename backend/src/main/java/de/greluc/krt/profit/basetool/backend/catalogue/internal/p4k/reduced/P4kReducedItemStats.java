@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedStatEvidence.Evidence;
@@ -122,6 +125,13 @@ final class P4kReducedItemStats {
   /** The item type of a mining laser, which fires its mining beam and no ammunition. */
   private static final String MINING_LASER = "WeaponMining";
 
+  /** What is not told of an item whose type the catalogue cannot give. */
+  private static final String ITEM_TYPE = "itemType";
+
+  /** The sources whose values count for some item types only. */
+  private static final Set<P4kStatSource> TYPED =
+      Set.of(P4kStatSource.RESOURCE_FLOWS, P4kStatSource.DURABILITY);
+
   /** The item type of a power plant. */
   private static final String POWER_PLANT = "PowerPlant";
 
@@ -165,6 +175,7 @@ final class P4kReducedItemStats {
   private final Map<String, Modifier> modifiers = new HashMap<>();
   private final Map<String, Double> health = new HashMap<>();
   private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
+  private final P4kReducedWeaponPlaces weaponPlaces = new P4kReducedWeaponPlaces();
   private final P4kReducedItemFacts itemFacts = new P4kReducedItemFacts();
 
   private final P4kReducedStatEvidence evidence = new P4kReducedStatEvidence();
@@ -315,11 +326,16 @@ final class P4kReducedItemStats {
       case AMMO_SELECTIONS -> {
         acceptAmmoSelection(owner, row);
         weaponModes.acceptSelection(owner, row);
+        weaponPlaces.acceptSelection(owner, row);
       }
-      case COMBAT_BASES -> weaponModes.acceptBase(owner, row);
+      case COMBAT_BASES -> {
+        weaponModes.acceptBase(owner, row);
+        weaponPlaces.acceptBase(owner, row);
+      }
       case WEAPON_ACTIONS -> {
         weapons.computeIfAbsent(owner, _ -> P4kReducedWeaponActions.read(row));
         weaponModes.acceptActions(owner, row);
+        weaponPlaces.acceptActions(owner, row);
       }
       case SHIELD -> {
         shields.computeIfAbsent(
@@ -361,7 +377,7 @@ final class P4kReducedItemStats {
    */
   @Nullable
   static String macroGuid(@NotNull JsonNode row) {
-    return P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
+    return P4kReducedCells.guid(P4kReducedCells.value(row.get("source")).get("guid"));
   }
 
   /**
@@ -394,16 +410,23 @@ final class P4kReducedItemStats {
   /**
    * Builds the stat blocks of one item; health counts only for an item with another stat block. The
    * stats keep the origin of each stat source the item owns rows in, and of the ammunition record
-   * and the resistance macro they link.
+   * and the resistance macro they link. A weapon whose fire modes have no certain place states
+   * none.
    *
    * @param guid the item's GUID
-   * @param itemType the item's type, or {@code null}
+   * @param type the item's type; without one the catalogue cannot give, the values that count for
+   *     some types only are unusable
    * @return the stats, or {@code null} when the item has none
    */
   @Nullable
-  P4kItemStats build(@NotNull String guid, @Nullable String itemType) {
+  P4kItemStats build(@NotNull String guid, @NotNull P4kSourced<String> type) {
+    String itemType = type.value();
     Set<P4kStatGap> gaps = EnumSet.noneOf(P4kStatGap.class);
     Map<P4kStatSource, Evidence> sources = evidence.owned(guid);
+    if (type.gap() == P4kGap.UNREADABLE) {
+      Evidence untold = Evidence.untold(ITEM_TYPE);
+      TYPED.forEach(source -> sources.computeIfPresent(source, (_, rows) -> rows.and(untold)));
+    }
     int blocks = 0;
     P4kItemStats.Weapon weapon = null;
     P4kItemStats.TractorBeam tractorBeam = null;
@@ -411,18 +434,22 @@ final class P4kReducedItemStats {
     if (actions != null) {
       AmmoSelection selection = ammoSelections.get(guid);
       Long ammoIndex = selection == null ? null : selection.ammoRecordIndex();
-      P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);
-      if (ammoIndex != null && ammo != null) {
+      if (ammoIndex != null) {
         sources.put(P4kStatSource.AMMUNITION, evidence.ammunition(ammoIndex));
       }
       for (Long index : weaponModes.ammunition(guid)) {
         sources.merge(P4kStatSource.AMMUNITION, evidence.ammunition(index), Evidence::and);
       }
+      addUnread(sources, P4kStatSource.COMBAT_BASES, weaponPlaces.lackingKeys(guid));
+      addUnread(sources, P4kStatSource.WEAPON_ACTIONS, weaponModes.unreadSequences(guid));
+      P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);
       weapon =
           new P4kItemStats.Weapon(
               actions.fireActions(),
               ammo,
-              weaponModes.build(guid, actions.modeKinds(), actions.modeTools()));
+              weaponPlaces.isPlaced(guid)
+                  ? weaponModes.build(guid, actions.modeKinds(), actions.modeTools())
+                  : null);
       if (ammo == null
           && !MINING_LASER.equalsIgnoreCase(itemType)
           && mayFireAmmunition(selection)) {
@@ -456,7 +483,7 @@ final class P4kReducedItemStats {
     Double itemHealth = blocks > 0 ? health.get(guid) : null;
     Armor armorRow = armors.get(guid);
     String macroGuid = armorRow == null ? null : armorRow.macroGuid();
-    if (macroGuid != null && resistances.containsKey(macroGuid)) {
+    if (macroGuid != null) {
       sources.put(P4kStatSource.DAMAGE_RESISTANCE, evidence.macro(macroGuid));
     }
     P4kItemStats stats =
@@ -478,6 +505,22 @@ final class P4kReducedItemStats {
             P4kReducedStatEvidence.origins(sources),
             P4kReducedStatEvidence.unreadable(sources));
     return isEmpty(stats) ? null : stats;
+  }
+
+  /**
+   * Adds values the catalogue does not give, which no cell marks as unreadable.
+   *
+   * @param sources the evidence by stat source
+   * @param source the source of the values
+   * @param paths the values' paths
+   */
+  private static void addUnread(
+      @NotNull Map<P4kStatSource, Evidence> sources,
+      @NotNull P4kStatSource source,
+      @NotNull Set<String> paths) {
+    if (!paths.isEmpty()) {
+      sources.merge(source, new Evidence(P4kValueOrigin.UNENCRYPTED, paths, true), Evidence::and);
+    }
   }
 
   /**

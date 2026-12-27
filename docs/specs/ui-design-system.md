@@ -434,6 +434,13 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > confirm and a programmatic download link are appended to `krtModal.layerRoot()` — the open dialog —
 > and a toast is handed back to the body when its dialog closes.
 >
+> **The focus returns also from a question, and also to a control rendered anew.** The KRT confirm gives
+> the focus back like a dialog, before its promise settles, and Enter and Escape in it do not reach the
+> control that gets it. When that control left the page meanwhile, the one with the same `id` takes the
+> focus. Without one, or when it is disabled or hidden, `krt:focus-lost` names the control on the
+> document, so a page that renders its controls anew can choose another (REQ-LOADOUT-032). A control
+> whose dialog can outlive a refresh therefore has an `id`. Code: `kernel/focus-return.js`.
+>
 > The paragraph below about inline `display` versus classes describes the defect the contract ended;
 > the contract clears any inline `display` on both open and close.
 >
@@ -694,7 +701,8 @@ uses `(width <= 768px)`, `(width <= 1024px)` or `(width >= 1440px)` — or a ran
 and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing else (owner decision 24). Stylelint's `media-feature-name-value-allowed-list` enforces it in both
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
-document the values (a custom property cannot be used inside `@media`). The fifteen earlier values
+document the values (a custom property cannot be used inside `@media`). The one height a media query
+asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
 
@@ -725,16 +733,18 @@ over letting the header scroll away like the footer. Scaling the mark's box is n
 deviation — the asset keeps its own proportions and its specified breathing room; nothing is cropped
 or forked.
 
-**On the Smartphone class the page footer scrolls with the content** (owner decision 2026-09-13);
-on every wider class it stays pinned to the viewport bottom. Pinned, it cost the phone twice: the
+**On the Smartphone class, and at any width in a window up to 500px high, the page footer scrolls
+with the content** (owner decisions 2026-09-13 and 2026-12-25); in every other window it stays pinned
+to the viewport bottom. On a phone held sideways (844×390) the header and the pinned footer took 41%
+of the height. Held portrait, a pinned footer cost the phone twice: the
 column-stacked footer is two rows tall and `main` reserved that height *again* as `padding-bottom`
 so the last line could clear it — roughly a fifth of an 812px screen spent on three legal links, on
 the class with the least room and the one the app now ships to as its mobile client (REQ-UI-020).
 
-The mechanism is `position: static` inside the `width <= 768px` block, and one consequence is not
-optional: **`--krt-footer-height` means "how much of the viewport bottom is covered", not "how tall
-the footer is".** `sidebar.js` publishes `0` whenever the footer is not `fixed`, because every
-reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
+The mechanism is `position: static` inside the block for `(width <= 768px), (height <= 500px)`, and
+one consequence is not optional: **`--krt-footer-height` means "how much of the viewport bottom is
+covered", not "how tall the footer is".** `sidebar.js` reads the footer's position with every
+measurement and publishes `0` whenever it is not `fixed`, because every reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
 Materialbörse / Preis-Übersicht panels, the `bottom` of the sticky form actions (`.form-actions--sticky`) and of the
 operation payout table's pinned sum row, and the mission-detail padding — would otherwise reserve
 space for a footer that is not there.
@@ -943,12 +953,14 @@ design-system walk of every page on all six device classes):
   centred, transparent, positioned `::before` of `--touch-target`.
 - **A scrolling tab strip shows that it scrolls.** A `.tab-nav` whose tabs do not fit fades the edge
   behind which tabs are hidden (`mask-image`, `--space-8` wide) and drops the fade at the scroll end.
-  `kernel/krt-tab-strips.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position
-  and a `ResizeObserver`; a scroll-driven animation would need no script but is not in Safari 18.4
-  or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
-  with its scroll position. A strip that a fragment swap brings in gets the same cues, and its current
-  tab is scrolled into view; a tab wider than its strip shows its beginning
-  (`krt-tab-strips.test.mjs`).
+  The filter chips on the starmap fade the same way (REQ-MAP-012), and its measurement does at its upper
+  and lower edge (REQ-MAP-032).
+  `kernel/krt-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position,
+  a `ResizeObserver` and the parts that come and go; a scroll-driven animation would need no script
+  but is not in Safari 18.4 or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
+  with its scroll position. A strip that a fragment swap brings in gets the same cues
+  (`krt-scroll-cue.test.mjs`), and `kernel/krt-tab-strips.js` scrolls its current tab into view; a
+  tab wider than its strip shows its beginning (`krt-tab-strips.test.mjs`).
 
 **Acceptance**
 
@@ -995,8 +1007,14 @@ design-system walk of every page on all six device classes):
 - [ ] A link in a legal document (`.legal-doc a`) may break anywhere (`overflow-wrap: anywhere`),
   so a bare URL or e-mail address in the privacy policy or the imprint wraps inside its card
   instead of widening it.
-- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it the footer is
-  `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it, in a window
+  higher than 500px, the footer is `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [x] In a window up to 500px high and wider than 768px the footer lies below the first screen and
+  follows the content directly; the navigation rail, a sticky save bar and the starmap reach the
+  window's lower edge, and a short page still ends with its footer at that edge. From 501px on the
+  footer is pinned and nothing ends under it (`PageFooterE2eTest`).
+- [x] A focused field keeps its place on screen while the window's height crosses 500px in either
+  direction (`PageFooterE2eTest`).
 - [ ] **The page-pattern rules of REQ-UI-027 hold on every swept page** (2026-10-04): on the phone
   class no visible `.card` is wider inside than its own box (`scrollWidth` ≤ `clientWidth`; a
   `.table-responsive` scroller inside the card clips its own overflow and is allowed to scroll, the
@@ -1024,7 +1042,7 @@ design-system walk of every page on all six device classes):
   scrolled it 104 px sideways at 810 px. The hidden bubble is scaled to nothing
   (`transform: … scale(0)`, restored at once on hover or focus and only after the fade-out).
 
-**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
+**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `PageFooterE2eTest` (the footer in low and higher windows, without a stack) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
 list and every modal on the page — 96 `.krt-modal-overlay` roots, the one shape `MODAL_SHAPES` holds
 since ADR-0177: page-level overflow, cut-off elements, unscrollable tables, control floors, footer
 behaviour, chrome share, and the five page-pattern checks of REQ-UI-027 — cards scrolling sideways
@@ -1270,14 +1288,13 @@ employee selection), Bank-Kontodetail chart range (both detail pages) and the Ko
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
 queue's status segment (one stored segment since 2026-10-03; a stored checkbox list migrates onto
 it, REQ-BANK-023),
-Sternenkarte (view, layers, star field, and for measuring the ship with its drive and *Gemiedenes
-beachten*, key `starmap_choices`, REQ-MAP-004/005/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
+Sternenkarte (view, kinds, equipment, layers, star field, and for measuring the ship with its drive and
+*Gemiedenes beachten*, key `starmap_choices`, REQ-MAP-004/005/023/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
 member selection of the personal-inventory/blueprints admin pages.
 
-**Specified, not built:** the starmap ([`starmap.md`](starmap.md)) remembers the kinds, the
-equipment filter and *Nur Orte mit Bestand*. Its **commodity or item filter is a named exception** and
-starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
-body is not remembered either.
+On the starmap ([`starmap.md`](starmap.md)) the **commodity or item filter is a named exception** and
+starts empty, because a forgotten one looks like an empty map; *Nur Orte mit Bestand* and a stock source
+chosen from a celestial body are not remembered either.
 
 **Acceptance**
 
@@ -2038,10 +2055,9 @@ quick access is extended by REQ-UI-033.
 **Counting rule.** A default is measured in clickable links with every group open; group headings
 do not count. Groups are cut by task, at most four for members.
 
-**Member default: 10 links in 4 task groups** (+1 group for bank staff). The tenth, „Sternenkarte", is
-specified, not built, and comes with the last slice of the base map (REQ-MAP-035); the admin page of
-the same name then reads „Sternenkarte verwalten". Each link opens one page;
-its former sibling pages become tabs of it.
+**Member default: 10 links in 4 task groups** (+1 group for bank staff). „Sternenkarte" opens the
+starmap (REQ-MAP-035); the admin page of its data is „Sternenkarte verwalten". Each link opens one
+page; its former sibling pages become tabs of it.
 
 | Group | Icon | Links (tabs) |
 |---|---|---|
@@ -2251,10 +2267,11 @@ krt-profit/design-system#6), and every work page follows one of three patterns.
    control whose popup is open stacks above the following rows. The chevron is Grau 1 at rest; on
    row hover outside a control and on keyboard focus of the row link it turns house orange and the
    `.cell-title` is underlined in house orange. On a phone the row's actions follow the meta line at
-   its end, never beside the title, which wraps only between words. A table whose rows carry
-   different numbers of icon actions takes `.data-table--wrap-actions`: on the tablet class
-   (769–1024 px) the actions wrap at two 44 px targets per line, so one row with three does not
-   widen every row's action column past the box. **A list of named groups, each with a small set of
+   its end, never beside the title, which wraps only between words. On a phone an empty cell takes no room.
+   A table whose rows carry several or different numbers of actions takes
+   `.data-table--wrap-actions`: on the tablet class (769–1024 px) the actions wrap at two 44 px
+   targets per line, so one row with three does not widen every row's action column past the box,
+   and on a phone they wrap as well. A technical key (`.cell-sub.data-value--mono`) wraps anywhere. **A list of named groups, each with a small set of
    its own fields or values, is not a table** but `.card.card--flush > .group-bands`: one
    `.group-band` tile per group with the name and an optional progress chip in its head and its
    fields (`.band-block`) or value lines (`.band-line`) side by side in its body; a value on a
@@ -2319,7 +2336,12 @@ pattern carries the same ids as its fragment — the bank's account filter is th
 `toolbar-search`.
 
 Rule 6 pins the row link's hit area and its hover and focus cue (krt-profit/design-system List
-table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px.
+table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px. `WrapActionsLayoutE2eTest` checks at
+375, 810 and 1280 px that every action of a `.data-table--wrap-actions` lies inside the box, that
+wrapped ones keep their gap and that an empty cell takes no room on a phone, and that a field with
+`.input-error` keeps its danger border. A link dialog lists its candidates in a `.link-candidates` list,
+name and technical name on lines of their own; `CandidateListLayoutE2eTest` checks that, and that the
+candidate cards of a review case and their buttons line up.
 
 **Rollout.** Phase 0 (this requirement's foundation) ships the design-system update, the fragments,
 the scripts and the breakpoint gate; the list pages, the home page and the forms, the areas of the
@@ -2469,6 +2491,14 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    segments stand in one column at the full width of their line, so none is left alone on a
    wrapped line.
    On/off options are `label.krt-switch` with `role="switch"`.
+   Several choices that hold at once are `button.krt-toggle[aria-pressed]` in a `.krt-toggles`,
+   which is a `role="group"` with a name or sits in a `fieldset` with its `legend`. A button that
+   stays on („Messen" on the starmap, „Bearbeiten" on a mission, „Als Startseite") is a `.btn-ghost`
+   or `.btn-secondary` with `aria-pressed`. Pressed, both look like a selected segment, and hover
+   only lifts the fill; the favourite star shows its state by its filled icon instead.
+   A button with `aria-pressed` has the same name in both states: the star is called
+   „<page> als Favorit", the shield „Admin-Modus". A button whose name changes with the state
+   („Anpassen" / „Fertig") carries no `aria-pressed`, so no screen reader hears the state twice.
 4. **Lists.** The page head uses `.count-badge` for its count. A toolbar, filter chips, table
    and pagination share one `section.list-panel` with the Design 3.0 box radius. The toolbar
    is inset by the shared spacing tokens and carries the local view selector when there is one.
@@ -2484,7 +2514,8 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    up/down buttons sit `--space-2` away from the value.
 
 **Enforced by:** `PagePatternFragmentsRenderTest`, the per-page pattern render tests,
-`SegmentedControlLayoutTest`, `AccessibleTextTintTest`, `ColourTokenCopyTest`, `CustomPropertyExistenceTest`, Stylelint ·
+`SegmentedControlLayoutTest`, `PressedControlsTest`, `nav-toggle-names.test.mjs`,
+`nav-rail.test.mjs`, `AccessibleTextTintTest`, `ColourTokenCopyTest`, `CustomPropertyExistenceTest`, Stylelint ·
 **Code:** `static/css/kernel/styles.css`, `kernel/fragments/components.html`,
 `kernel/fragments/page-head.html`, `static/js/kernel/krt-filter-panel.js` ·
 **Related:** REQ-UI-001, REQ-UI-006, REQ-UI-027
@@ -2665,7 +2696,7 @@ never an entity or an action; one bar per mode.
 
 **Editing.** „Anpassen" at the top of the drawer, the pinned sidebar (the rail opens its overlay,
 REQ-UI-026) and the phone menu shows per link star, hide and up/down, and per group up/down.
-Outside edit mode every page and tab header carries a star and „Als Startseite festlegen"
+Outside edit mode every page and tab header carries a star and „Als Startseite"
 (REQ-UI-034). Admin mode works the same way. The edit controls are at least 44 × 44 px up to
 1024 px and 32 px above (REQ-UI-009).
 
@@ -2786,9 +2817,11 @@ materials from the visible catalogue, blueprints from the availability overview,
 the unit hangar overview, job orders from the scoped number lookup of REQ-ORDERS-048), so a hit is
 exactly an entity that page would show the caller. A type that fails or takes longer than 2 s yields no hits; a lost session still sends the
 caller to the login. An optional repeatable `kind` parameter (the type keys `mission`,
-`operation`, `material`, `blueprint`, `ship`, `job_order`) narrows the
-search; an unknown key asks no type. Each hit is `{kind, href, label, crumb, icon, status, date}`,
-with `crumb` the type's name and `status` localized.
+`operation`, `material`, `blueprint`, `ship`, `job_order`, `place`) narrows the
+search; an unknown key asks no type. Each hit is
+`{kind, href, label, crumb, foundBy, icon, status, date}`, with `crumb` the type's name, `foundBy`
+the terminal or shop whose name matched („Terminal: …") and `status` localized. Places are matched
+in the frontend over the cached map objects, by the names and in the order of the starmap's search.
 
 **Only the kinds the caller may read are asked.** The palette's prefix list names the kinds the page
 offers, and the entity search asks the backend for exactly those (`kind` repeated) — the
@@ -2805,7 +2838,7 @@ contributor's backend read (REQ-OBS-001). **Enforced by:** `NavigationRenderMvcT
 | Blueprint | name | blueprint detail |
 | Ship | ship type | hangar filtered to that type |
 | Job order | number (`displayId`, exact or prefix), through a scoped number lookup | job order detail |
-| Place (`place`; specified, not built) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
+| Place (`place`) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
 
 - A hit carries a slim projection (id, name, status, date); no search reveals more than the page it
   opens. A job order hit shows the number only (`#12`) with its status and creation date.
@@ -2831,7 +2864,7 @@ page does not offer asks nothing.
 | Materials | — | `material:` / `material:` |
 | Blueprints | — | `blueprint:` / `blueprint:` |
 | Ships | — | `schiff:` / `ship:` |
-| Places (specified, not built) | — | `ort:` / `place:` |
+| Places | — | `ort:` / `place:` |
 
 **Ranking.** One mixed list („Treffer"), scored by match quality plus the „Häufig" weight (pages
 and tabs only): a label that starts with the term, then one that contains it, then a breadcrumb
@@ -2877,7 +2910,8 @@ a star and says the result in a polite status line.
 **Monitoring:** `basetool_quick_access_search_total{kind,outcome}` (REQ-OBS-011); the p95 of
 `/quick-access/search` alerts above 1 s for 10 minutes (`QuickAccessSearchSlow`).
 
-**Enforced by:** `QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
+**Enforced by:** `PlaceQuickAccessSearchContributorTest`, `krt-palette-entity-search.test.mjs`,
+`QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
 limits, term not in the path, the MDC or a label) · `QuickAccessSearchMetricsTest` ·
 `MissionQuickAccessSearchContributorTest`, `OperationQuickAccessSearchContributorTest`,
 `MaterialQuickAccessSearchContributorTest`, `BlueprintQuickAccessSearchContributorTest`,
@@ -3045,7 +3079,7 @@ default. Dialogs follow REQ-UI-013; edit controls follow the size rule of REQ-UI
 **Start page.**
 
 - One per mode: any page or tab that can be a favourite, personal pages included. Chosen under
-  „Darstellung" in the profile and with „Als Startseite festlegen" next to the header star; stored
+  „Darstellung" in the profile and with „Als Startseite" next to the header star; stored
   in „Darstellung" (REQ-UI-032).
 - It opens after a plain login, on launching the installed app (REQ-UI-020) and, for the admin
   start page, on switching into admin mode. A deep link that triggered the login wins.
@@ -3059,8 +3093,8 @@ default. Dialogs follow REQ-UI-013; edit controls follow the size rule of REQ-UI
   list as before. The path comes from the entry registry, never from the request, and a key of the
   other mode is no start page of this one.
 - **The dashboard never redirects:** the logo, `/` and Alt+0 always open the dashboard.
-- **Header button.** „Als Startseite festlegen" sits next to the star on every page and tab that
-  can be a favourite; it turns into „Startseite entfernen" on the chosen page. A write is
+- **Header button.** „Als Startseite" sits next to the star on every page and tab that can be a
+  favourite; it is pressed on the chosen page, and a second press clears it. A write is
   `PUT /api/v1/navigation/preferences/appearance/start-page/{mode}` with the appearance version,
   which it bumps, so it conflicts with „Darstellung" writes and with nothing else.
 - **Profile select.** The select per mode lists the pages in `optgroup`s headed by their navigation
@@ -3301,10 +3335,12 @@ of an in-page link and a click that has to scroll first.
   (`styles.css`; non-zero only on the phone class with a tab bar, where the footer is hidden). At
   most one of the two is non-zero.
 - **Sticky save bar.** A form's sticky action bar (`.form-actions--sticky`, REQ-UI-027) sits on
-  the footer or the tab bar, so its height adds to theirs. `krt-sticky-actions.js` publishes the
+  the footer or the tab bar, so its height adds to theirs. A container that sticks one together with
+  another bar carries `data-sticky-actions` and counts as a whole. `krt-sticky-actions.js` publishes the
   height of the tallest one the page renders as `--krt-form-actions-height`, 0 without one, and
-  follows bars that appear, hide, resize or are swapped in. The live-sync pill rises by the same
-  height (REQ-FE-010).
+  follows bars that appear, hide, resize or are swapped in. At the end of the page such a bar rests
+  above `--krt-page-end-gap`, the space the page keeps below its content. The live-sync pill rises by
+  the height and, on a page with such a bar, by that gap (REQ-FE-010).
 - **Mechanism.** The root's `scroll-padding-block`, in the `components` layer of `styles.css`
   (REQ-UI-024), beside the rail's `scroll-padding-inline-start` (REQ-UI-026). A height no script has
   published yet counts as 0.

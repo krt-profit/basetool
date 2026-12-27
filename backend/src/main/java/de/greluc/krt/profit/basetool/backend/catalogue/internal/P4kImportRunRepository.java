@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -53,11 +54,33 @@ public interface P4kImportRunRepository extends JpaRepository<P4kImportRun, UUID
   Optional<P4kImportRun> findFirstByOrderByChangeNumberDescAppliedAtDesc();
 
   /**
+   * Returns which of some jobs committed an APPLY.
+   *
+   * @param jobs the job ids
+   * @return the ids of the jobs a run names
+   */
+  @Query("SELECT r.jobId FROM P4kImportRun r WHERE r.jobId IN :jobs")
+  Set<UUID> findJobIdsAmong(@Param("jobs") Collection<UUID> jobs);
+
+  /**
    * Returns the run applied last.
    *
    * @return the latest run, empty before the first run
    */
   Optional<P4kImportRun> findFirstByOrderByAppliedAtDesc();
+
+  /**
+   * Returns the newest run with one of some sweep outcomes for a kind, and every run after it.
+   *
+   * @param kind the kind
+   * @param outcomes the outcomes
+   * @return the ids of the runs, empty when no run has such an outcome
+   */
+  @Query(
+      "SELECT r.id FROM P4kImportRun r WHERE r.appliedAt >= (SELECT MAX(n.appliedAt)"
+          + " FROM P4kImportRun n JOIN n.kinds k WHERE k.kind = :kind AND k.sweep IN :outcomes)")
+  Set<UUID> findIdsSinceNewest(
+      @Param("kind") P4kKind kind, @Param("outcomes") Collection<P4kSweepOutcome> outcomes);
 
   /**
    * Returns the run applied last among those whose patch version is known, the comparison basis of

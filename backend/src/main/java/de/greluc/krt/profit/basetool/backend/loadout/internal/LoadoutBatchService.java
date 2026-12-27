@@ -58,6 +58,7 @@ class LoadoutBatchService implements LoadoutBatch {
    * @param equipment saves slots and paint
    * @param moves moves entries
    * @param activeLoadouts marks the active loadout
+   * @param liveSync tells the hangar room of a change
    * @param noteService writes the private notes
    * @param marks locks the active marks
    * @param itemHold holds the items
@@ -68,10 +69,12 @@ class LoadoutBatchService implements LoadoutBatch {
       @NotNull LoadoutEquipmentService equipment,
       @NotNull LoadoutMoveService moves,
       @NotNull ActiveLoadoutService activeLoadouts,
+      @NotNull LoadoutLiveSync liveSync,
       @NotNull LoadoutNoteService noteService,
       @NotNull ActiveLoadoutRepository marks,
       @NotNull LoadoutItemHold itemHold) {
-    commands = new LoadoutCommandService(loadouts, drafts, equipment, moves, activeLoadouts);
+    commands =
+        new LoadoutCommandService(loadouts, drafts, equipment, moves, activeLoadouts, liveSync);
     notes = new LoadoutNoteCommandService(noteService);
     this.marks = marks;
     this.itemHold = itemHold;

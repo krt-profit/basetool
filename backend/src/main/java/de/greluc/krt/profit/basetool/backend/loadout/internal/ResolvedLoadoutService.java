@@ -55,7 +55,7 @@ public class ResolvedLoadoutService implements ResolvedLoadoutReader {
   private final LoadoutEquipmentStore store;
   private final LoadoutShipTypes shipTypes;
   private final LoadoutCatalogueReader catalogueReader;
-  private final WeaponGroups weaponGroups;
+  private final CountedParts countedParts;
   private final ShipTypeRepository crews;
 
   @Override
@@ -100,7 +100,8 @@ public class ResolvedLoadoutService implements ResolvedLoadoutReader {
       @NotNull Map<String, SlotAssignment> assignments) {
     Integer crew = crews.findById(shipTypeId).map(ShipType::getCrewMax).orElse(null);
     IdentityHashMap<ResolvedSlot, WeaponMountView> mounts = new IdentityHashMap<>();
-    for (WeaponGroups.FiredMount fired : weaponGroups.of(resolved, crew, assignments)) {
+    for (WeaponGroups.FiredMount fired :
+        WeaponGroups.of(resolved, crew, assignments, countedParts.of(resolved))) {
       mounts.putIfAbsent(fired.mount().slot(), mount(fired, assignments));
     }
     return mounts;

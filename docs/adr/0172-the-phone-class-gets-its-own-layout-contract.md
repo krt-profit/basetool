@@ -1,6 +1,7 @@
 # ADR-0172 — The phone class gets its own layout contract, and a guard that measures it
 
-- **Status:** Accepted — implemented (owner-requested 2026-09-13)
+- **Status:** Accepted — implemented (owner-requested 2026-09-13), amended 2026-12-25 (the footer
+  scrolls in low windows as well)
 - **Date:** 2026-09-13
 - **Deciders:** @greluc (four decisions, recorded below), Claude (measurement and implementation)
 - **Related:** [ADR-0164](0164-an-installable-web-app-without-a-service-worker.md) (the PWA that made
@@ -92,3 +93,20 @@ measures it.** Four owner decisions, taken 2026-09-13:
   ever bit in Safari's tab mode.
 - **Nothing changes above 768px** except the three touch-target floors (which apply to ≤1024px) and
   the modal close button's styling, which was missing on every class.
+
+## Amendment — 2026-12-25: the footer scrolls in low windows as well
+
+Decided by the owner. Decision 1 holds for the Smartphone class and, at any width, for every window
+up to 500px high: there the footer scrolls with the content on every page. In a higher window above
+768px it stays pinned.
+
+- **Why.** A phone held sideways is wider than 768px. At 844×390 the header and the pinned footer took
+  41% of the height, and the footer lay over the lower part of the starmap on the first screen.
+- **How.** One block for `(width <= 768px), (height <= 500px)` holds the static position and the column
+  that keeps the footer of a short page at the window's edge. `sidebar.js` reads the footer's position
+  with every measurement, so `--krt-footer-height` is `0` there and nothing keeps room for it.
+- **No jump.** The footer is the last element, and `main` gives up the room it reserved for the pinned
+  one. What lies above keeps its place when a window crosses 500px, for example with a keyboard.
+- **Not chosen.** An exception for the starmap alone would leave the other pages with 231px of 390px.
+  A lower map under a pinned footer would leave its drawing about 187px.
+- **Enforced by.** `PageFooterE2eTest`, without a stack.

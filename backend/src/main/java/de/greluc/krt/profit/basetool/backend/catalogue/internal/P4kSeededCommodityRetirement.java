@@ -170,7 +170,7 @@ class P4kSeededCommodityRetirement {
     return record != null
             && guid.equals(record.parsedGuid())
             && join.leads(record)
-            && !join.isCreatable(record)
+            && !join.mayBeCreatable(record)
         ? record
         : null;
   }

@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKey;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -45,12 +46,14 @@ class P4kReducedRowKeysTest {
   private static final P4kKindCompleteness COMPLETE =
       new P4kKindCompleteness(P4kKindCompleteness.COMPLETE, null);
 
+  private static final String GUID = "00335844-8889-4c40-b4c5-e4d8496838cf";
+
   private final P4kReducedRowKeys keys = new P4kReducedRowKeys();
 
   @Test
   void readableKeys_leaveTheHeadAsItIs() {
     P4kCatalogueHead head = head(P4kKind.ITEM.getCatalogueField());
-    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", "a"));
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", GUID));
 
     assertThat(keys.narrow(head)).isSameAs(head);
   }
@@ -66,6 +69,7 @@ class P4kReducedRowKeysTest {
     "configurations.resourceContainers,ownerGuid,fuelTanks",
     "configurations.miningLasers,ownerGuid,miningLasers",
     "configurations.explosives,ownerGuid,missiles",
+    "configurations.bombs,ownerGuid,missiles",
     "configurations.resourceComponents,ownerGuid,signatures",
     "configurations.itemPorts,ownerGuid,itemPorts",
     "configurations.facilities,ownerGuid,cargoGrids",
@@ -76,7 +80,33 @@ class P4kReducedRowKeysTest {
     "projections.commodityPresentation,commodityGuid,commodities",
     "projections.resourceGroupParents,guid,resourceGroups",
     "definitions.starmapTypes,guid,starmapObjects",
-    "placements.starmapPlacements,objectGuid,starmapObjects"
+    "placements.starmapPlacements,objectGuid,starmapObjects",
+    "definitions.blueprints,guid,blueprints",
+    "definitions.blueprints,recordIndex,blueprints",
+    "configurations.blueprintTiers,blueprint.recordIndex,blueprints",
+    "projections.blueprintPresentation,blueprint.recordIndex,blueprints",
+    "definitions.gameplayProperties,guid,blueprints",
+    "definitions.gameplayProperties,className,blueprints",
+    "definitions.dismantleProcesses,guid,blueprints",
+    "definitions.blueprintCategories,guid,blueprintCategories",
+    "configurations.cargoLoadingGlobals,guid,cargoLoadingRules",
+    "configurations.shopCommodityGlobals,guid,cargoLoadingRules",
+    "definitions.resourceTypes,guid,resourceTypes",
+    "shops,key,shops",
+    "paints,itemGuid,paints",
+    "definitions.blueprintPools,guid,blueprintPools",
+    "projections.blueprintPoolWeights,pool.guid,blueprintPools",
+    "declarations.blueprintRewardSources,pool.guid,blueprintPools",
+    "projections.contracts,guid,contracts",
+    "projections.contracts,guid,earnedScopes",
+    "projections.missionTitles,contract,contracts",
+    "contractScenarios,guid,contractScenarios",
+    "definitions.factions,guid,factions",
+    "definitions.factionReputations,guid,factionReputations",
+    "definitions.reputationStandings,guid,reputationStandings",
+    "definitions.reputationScopes,guid,reputationScopes",
+    "definitions.reputationContexts,guid,reputationContexts",
+    "definitions.reputationPerks,guid,reputationPerks"
   })
   void aRowWithoutAReadableKey_makesWhatIsBuiltFromItsDatasetPartial_andIsCounted(
       @NotNull String path, @NotNull String field, @NotNull String catalogueField) {
@@ -102,6 +132,142 @@ class P4kReducedRowKeysTest {
     assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
         .containsExactly(
             new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 2));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "1-2-3-4-5", "Aurora"})
+  void aTextThatIsNoGuid_namesNoRecord(@NotNull String text) {
+    ObjectNode macro = row();
+    macro.putObject("source").put("guid", text);
+    keys.accept(P4kReducedItems.DEFINITIONS, row().put("guid", text));
+    keys.accept(P4kReducedItemStats.Paths.DURABILITY, row().put("ownerGuid", text));
+    keys.accept(P4kReducedItemStats.Paths.RESISTANCE_MACROS, macro);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactlyInAnyOrder(
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItems.DEFINITIONS, "guid", 1),
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedItemStats.Paths.DURABILITY, "ownerGuid", 1),
+            new P4kUnreadKey(
+                P4kKind.ITEM, P4kReducedItemStats.Paths.RESISTANCE_MACROS, "source.guid", 1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "1-2-3-4-5", "Aurora"})
+  void aTextThatIsNoGuid_namesNoPaintContractFactionOrPool(@NotNull String text) {
+    ObjectNode pool = row();
+    pool.putObject("pool").put("guid", text);
+    keys.accept(P4kReducedListings.PAINTS, row().put("itemGuid", text));
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", text).put("debugName", "Haul"));
+    keys.accept(
+        P4kReducedGameFactions.FACTIONS, row().put("guid", text).put("className", "Hurston"));
+    keys.accept(P4kReducedBlueprintPools.WEIGHTS, pool);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactlyInAnyOrder(
+            new P4kUnreadKey(P4kKind.ITEM, P4kReducedListings.PAINTS, "itemGuid", 1),
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 1),
+            new P4kUnreadKey(P4kKind.GAME_FACTION, P4kReducedGameFactions.FACTIONS, "guid", 1),
+            new P4kUnreadKey(
+                P4kKind.BLUEPRINT_POOL, P4kReducedBlueprintPools.WEIGHTS, "pool.guid", 1));
+  }
+
+  @Test
+  void aSubContractWithoutAReadableGuid_isNotTakenForItsContract() {
+    keys.accept(P4kReducedContracts.CONTRACTS, row().put("guid", GUID).put("debugName", "Haul"));
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
+    ObjectNode sub = row().put("guid", GUID).put("debugName", "Haul");
+    sub.set("subContractGuid", P4kCells.withState("unreadable"));
+
+    keys.accept(P4kReducedContracts.CONTRACTS, sub);
+    keys.accept(P4kReducedContracts.CONTRACTS, sub.deepCopy().put("subContractGuid", "no-guid"));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactly(
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 2));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "locations, 5, true",
+    "locationRedirects, 5, true",
+    "locations, '[null]', true",
+    "locations, '[{\"location\":5}]', true",
+    "locations, '[{\"location\":null}]', false",
+    "locations, '[]', false"
+  })
+  void anInventoryRowWithAnEntryThatNamesNoObject_makesTheRegistrationsPartial(
+      @NotNull String list, @NotNull String entries, boolean unread) {
+    ObjectNode row = row();
+    row.set(list, MAPPER.readTree(entries));
+
+    keys.accept(P4kReducedStorage.INVENTORIES, row);
+
+    P4kCatalogueHead narrowed = keys.narrow(head(P4kCatalogue.STORAGE_REGISTRATIONS));
+    assertThat(narrowed.unreadKeys())
+        .extracting(P4kUnreadKey::field)
+        .isEqualTo(unread ? List.of(list) : List.of());
+    assertThat(narrowed.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isEqualTo(!unread);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"5", "{\"/debugName\":5}"})
+  void aContractWhoseKeyHasAnUnreadableMarker_isCounted(@NotNull String origins) {
+    ObjectNode row = row().put("guid", GUID).put("debugName", "Haul");
+    row.set("fieldOrigins", MAPPER.readTree(origins));
+
+    keys.accept(P4kReducedContracts.CONTRACTS, row);
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .containsExactly(
+            new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "fieldOrigins", 1));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "definitions.manufacturers,className",
+    "items,className",
+    "ships,className",
+    "definitions.commodities,className",
+    "definitions.resourceGroups,className",
+    "definitions.starmapObjects,className",
+    "definitions.starmapObjects,recordPath",
+    "definitions.blueprints,className",
+    "definitions.blueprintCategories,className",
+    "configurations.cargoLoadingGlobals,className"
+  })
+  void aStoredNameOfAnotherForm_isCounted_butNotOneTheRowLacks(
+      @NotNull String path, @NotNull String field) {
+    keys.accept(path, row().put("guid", GUID).put("recordIndex", 1));
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys()).isEmpty();
+
+    keys.accept(path, row().put("guid", GUID).put("recordIndex", 1).put(field, 5));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .extracting(P4kUnreadKey::dataset, P4kUnreadKey::field, P4kUnreadKey::rows)
+        .containsExactly(tuple(path, field, 1));
+  }
+
+  @Test
+  void aRowThatIsNoObject_lacksEvenTheKeysARowMayLeaveOut() {
+    keys.accept(P4kReducedListings.STORE_SLUGS, MAPPER.readTree("5"));
+
+    assertThat(keys.narrow(head(P4kCatalogue.PAINTS)).unreadKeys())
+        .extracting(P4kUnreadKey::field)
+        .contains(P4kReducedListings.SHIP_GUID);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"definitions.starmapAmenities", "definitions.jurisdictions"})
+  void aNamedRowWithoutAGuid_isCounted_andLeavesTheObjectsThatLinkToItComplete(
+      @NotNull String path) {
+    String objects = P4kKind.STARMAP_OBJECT.getCatalogueField();
+    keys.accept(path, row());
+
+    P4kCatalogueHead narrowed = keys.narrow(head(objects));
+
+    assertThat(narrowed.isComplete(objects)).isTrue();
+    assertThat(narrowed.unreadKeys())
+        .containsExactly(new P4kUnreadKey(P4kKind.STARMAP_OBJECT, path, "guid", 1));
   }
 
   @Test

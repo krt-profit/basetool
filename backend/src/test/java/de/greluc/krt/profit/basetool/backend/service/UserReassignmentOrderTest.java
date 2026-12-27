@@ -54,6 +54,7 @@ class UserReassignmentOrderTest {
    */
   private static final List<String> EXPECTED =
       List.of(
+          "1:SharingAccountLocks||",
           "10:InventoryUserReassignment|inventory_item.user_id|member_sale_value_setting.user_id",
           "20:HangarUserReassignment|ship.owner_id,hangar_loaner_hidden.owner_id[ship_type_id]|",
           "30:RefineryUserReassignment|refinery_order.owner_id|",
@@ -62,10 +63,12 @@ class UserReassignmentOrderTest {
               + "|member_reputation_sharing.user_id",
           "50:PersonalBlueprintUserReassignment|personal_blueprint.owner_user_id[product_key]"
               + ",blueprint_external_alias.created_by[source_system+external_name]"
-              + "|member_blueprint_sharing.user_id,blueprint_external_alias.submitted_by",
+              + "|member_blueprint_sharing.user_id,blueprint_external_alias.submitted_by"
+              + ",default_blueprint.created_by",
           "60:OrgUnitMembershipUserReassignment|org_unit_membership.user_id[org_unit_id]|",
           "70:ActiveOrgUnitChoiceUserReassignment||member_active_org_unit.user_id",
           "80:OrgUnitGrandAdmiralReassignment|org_unit.grand_admiral_user_id|",
+          "85:SharedMissionReassignment||",
           "90:MissionUserReassignment|mission.owner_id,mission_ownership.owner_id,"
               + "mission.party_lead_user_id,mission_unit.responsible_user_id,"
               + "mission_managers.user_id[mission_id],mission_participant.user_id[mission_id]"
@@ -109,7 +112,8 @@ class UserReassignmentOrderTest {
               + "exchange_journal.user_id,exchange_bulk_undo_run.requested_by,"
               + "exchange_bulk_undo_skip.user_id,exchange_name_withholding.user_id",
           "160:AuditUserReassignment||audit_event.actor_user_id,audit_event.target_user_id",
-          "170:OperationUserReassignment||operation_payout_status.paid_out_by_user_id",
+          "170:OperationUserReassignment|operation_payout_status.participant_key[operation_id]"
+              + "|operation_payout_status.paid_out_by_user_id",
           "180:IdentityUserReassignment|user_roles.user_id[role_id]"
               + "|app_user.approved_by_id,user_approval_event.user_id,"
               + "user_approval_event.decided_by_id,deletion_request.user_id,"
@@ -124,8 +128,17 @@ class UserReassignmentOrderTest {
               + "purchasing_deal_settlement.recorded_by,purchasing_setting.paused_by,"
               + "purchasing_unit_pause.paused_by|",
           "210:NavigationUserReassignment|navigation_preferences.user_id|",
-          "220:PatchChangeUserReassignment||patch_change_relocation.user_id",
-          "230:SharingUserReassignment|share_code.owner_id|");
+          "220:PatchChangeUserReassignment||patch_change_relocation.user_id,"
+              + "patch_change.triggered_by,patch_change.phase_ended_by",
+          "230:SharingUserReassignment|share_code.owner_id|",
+          "240:LoadoutUserReassignment|loadout_share_report.owner_id,"
+              + "loadout_share_report.reporter_id[loadout_id+closed_at],"
+              + "loadout_value_report.reporter_id|",
+          "250:SharingBanUserReassignment|sharing_ban.user_id|",
+          "270:CatalogueUserReassignment||p4k_import_job.created_by,p4k_import_run.created_by,"
+              + "p4k_correction.created_by,p4k_correction.lifted_by,"
+              + "p4k_correction_reason_history.replaced_by,p4k_review_case.resolved_by,"
+              + "p4k_review_case.ship_repair_by,material_external_alias.created_by");
 
   @Autowired private UserAccountMergeService mergeService;
 
@@ -151,7 +164,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(100);
+    assertThat(all).doesNotHaveDuplicates().hasSize(116);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

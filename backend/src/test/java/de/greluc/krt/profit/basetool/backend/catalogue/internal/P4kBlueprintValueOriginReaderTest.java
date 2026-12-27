@@ -72,14 +72,14 @@ class P4kBlueprintValueOriginReaderTest {
     assertThat(arms.producedItemGuid().origin()).isEqualTo(UNENCRYPTED);
     assertThat(arms.craftTimeSeconds()).isEqualTo(new P4kSourced<>(120, UNENCRYPTED));
     assertThat(arms.defaultAvailable()).isEqualTo(new P4kSourced<>(false, UNENCRYPTED));
-    assertThat(arms.dismantle()).isNotNull();
+    assertThat(arms.dismantle().value()).isNotNull();
     assertThat(arms.dismantle().origin()).isEqualTo(UNENCRYPTED);
     assertThat(arms.tiers()).isNotEmpty();
     assertThat(arms.tiers().getFirst().origin()).isEqualTo(UNENCRYPTED);
     P4kDismantleProcessDto process = catalogue.crafting().dismantleProcesses().get(DISMANTLE);
     assertThat(process.efficiency()).isEqualTo(new P4kSourced<>(0.5, UNENCRYPTED));
     assertThat(process.timeSeconds()).isEqualTo(new P4kSourced<>(15, UNENCRYPTED));
-    assertThat(catalogue.crafting().dismantleExclusionOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(catalogue.crafting().dismantleExcludedResources().origin()).isEqualTo(UNENCRYPTED);
   }
 
   @Test
@@ -106,7 +106,7 @@ class P4kBlueprintValueOriginReaderTest {
     P4kBlueprintDto arms = arms(read(root));
 
     assertThat(arms.defaultAvailable()).isEqualTo(new P4kSourced<>(false, ENCRYPTED));
-    assertThat(arms.dismantle()).isNotNull();
+    assertThat(arms.dismantle().value()).isNotNull();
     assertThat(arms.dismantle().origin()).isEqualTo(ENCRYPTED);
     assertThat(arms.categoryGuid().origin()).isEqualTo(UNENCRYPTED);
     assertThat(arms.producedItemGuid().origin()).isEqualTo(UNENCRYPTED);
@@ -134,7 +134,7 @@ class P4kBlueprintValueOriginReaderTest {
     ObjectNode global = (ObjectNode) P4kReducedRecords.rows(root, GLOBAL).get(0);
     ((ObjectNode) global.get("dismantleBlacklistResources")).put(MARKER, true);
 
-    assertThat(read(root).crafting().dismantleExclusionOrigin()).isEqualTo(ENCRYPTED);
+    assertThat(read(root).crafting().dismantleExcludedResources().origin()).isEqualTo(ENCRYPTED);
   }
 
   @NotNull

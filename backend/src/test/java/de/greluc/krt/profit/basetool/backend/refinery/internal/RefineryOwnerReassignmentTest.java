@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +43,7 @@ class RefineryOwnerReassignmentTest {
 
   @Mock private UserRepository userRepository;
   @Mock private RefineryOrderRepository refineryOrderRepository;
+  @Mock private RefineryQueueLiveSync liveSync;
 
   @InjectMocks private RefineryOwnerReassignment participant;
 
@@ -66,5 +68,13 @@ class RefineryOwnerReassignmentTest {
         .isEqualTo(Map.of(Erased.REFINERY_ORDERS_REASSIGNED, 2));
     verify(refineryOrderRepository).updateOwner(departing, admin);
     verifyNoMoreInteractions(refineryOrderRepository);
+    verify(liveSync).ordersChanged();
+  }
+
+  @Test
+  void aMemberWithoutOrdersAnnouncesNothing() {
+    participant.erase(userId, adminId);
+
+    verifyNoInteractions(liveSync);
   }
 }

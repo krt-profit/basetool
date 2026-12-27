@@ -29,13 +29,17 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
-/** Tells other modules which loadouts stand differently, in bounded events (REQ-LXCH-003). */
+/**
+ * Tells other modules which loadouts stand differently, in bounded events, and the open pages of
+ * the shared ones (REQ-LXCH-003, REQ-LOADOUT-048).
+ */
 @Component
 @RequiredArgsConstructor
 class LoadoutStatusAnnouncer {
 
   private final ApplicationEventPublisher eventPublisher;
   private final LoadoutLiveSync liveSync;
+  private final LoadoutShares shares;
 
   /**
    * Announces loadouts in the caller's transaction.
@@ -45,8 +49,10 @@ class LoadoutStatusAnnouncer {
   void announce(@NotNull List<UUID> loadoutIds) {
     loadoutIds.stream()
         .gather(Gatherers.windowFixed(LoadoutStatusesChanged.MAX_LOADOUTS))
-        .map(LoadoutStatusesChanged::new)
-        .forEach(eventPublisher::publishEvent);
+        .forEach(window -> {
+          eventPublisher.publishEvent(new LoadoutStatusesChanged(window));
+          shares.changed(window);
+        });
   }
 
   /**

@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.ConstraintViolations;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
@@ -46,8 +47,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -67,6 +68,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class LocationService {
 
+  /** The database constraint that keeps two places from one name. */
+  static final String UNIQUE_NAME = "location_name_key";
+
+  private static final String NAME_TAKEN = "error.location.name.duplicate";
+
   private final LocationRepository locationRepository;
   private final LocationMapper locationMapper;
   private final List<LocationUsage> locationUsages;
@@ -76,7 +82,7 @@ public class LocationService {
   private final StarmapVisibility starmapVisibility;
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final StarmapStorageProposals storageProposals;
-  private final CatalogueAdminLiveSync adminLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Returns cached page of locations.
@@ -186,33 +192,32 @@ public class LocationService {
 
   /**
    * Creates a storage place on a starmap object an admin picked (REQ-P4K-036); it takes over the
-   * city and the space station that link to the object. Case-insensitive duplicate name throws
-   * {@link DuplicateEntityException} → 409 before the DB unique-constraint would.
+   * city and the space station that link to the object.
    *
    * @param request the place and the object as the admin saw it
    * @return the persisted location
-   * @throws BusinessConflictException when the object's id stands for another object of the game
+   * @throws DuplicateEntityException when another place has the name, ignoring case
+   * @throws BusinessConflictException when the object's id stands for another object of the game,
+   *     or it already carries a storage place
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location createLocation(@NotNull StoragePlaceCreateRequest request) {
     if (locationRepository.existsByNameIgnoreCase(request.name())) {
-      throw new DuplicateEntityException(
-          "A Location with the name '" + request.name() + "' already exists.");
+      throw new DuplicateEntityException(NAME_TAKEN);
     }
     UUID objectId =
         requirePlaceableNode(
             new SeenStarmapObject(request.starmapObjectId(), request.starmapObjectGuid()));
     Location location = locationMapper.toNewEntity(request);
     uexStoragePlaceRows.reference(location, objectId);
-    Location saved = locationRepository.save(location);
+    Location saved = saveUnlessNameTaken(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_CREATED,
         saved.getId(),
         saved.getName(),
         null,
         AuditDetails.of("starmapObjectId", objectId).with("hidden", saved.getHidden()));
-    adminLiveSync.starmapChanged();
+    catalogueChange.starmapChanged();
     return saved;
   }
 
@@ -225,8 +230,8 @@ public class LocationService {
    * @return the object's id
    * @throws BadRequestException when the object is neither visible nor proposed
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when it does not exist
-   * @throws BusinessConflictException when its id stands for another object of the game
-   * @throws DuplicateEntityException when it already carries a storage place
+   * @throws BusinessConflictException when its id stands for another object of the game, or it
+   *     already carries a storage place
    */
   @NotNull
   private UUID requirePlaceableNode(@NotNull SeenStarmapObject seen) {
@@ -238,7 +243,7 @@ public class LocationService {
               + " place.");
     }
     if (locationRepository.existsById(seen.id())) {
-      throw new DuplicateEntityException("The starmap object already carries a storage place.");
+      throw new BusinessConflictException("The starmap object already carries a storage place.");
     }
     return seen.id();
   }
@@ -253,11 +258,9 @@ public class LocationService {
    * @throws ObjectOptimisticLockingFailureException when the supplied version is stale
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public Location updateLocation(@NotNull UUID id, @NotNull LocationDto locationDto) {
     if (locationRepository.existsByNameIgnoreCaseAndIdNot(locationDto.name(), id)) {
-      throw new DuplicateEntityException(
-          "A Location with the name '" + locationDto.name() + "' already exists.");
+      throw new DuplicateEntityException(NAME_TAKEN);
     }
     Location location = requireLocation(id);
 
@@ -276,13 +279,33 @@ public class LocationService {
           locationDto.name(),
           null,
           changed.toDetails());
-      adminLiveSync.starmapChanged();
+      catalogueChange.starmapChanged();
     }
     location.setName(locationDto.name());
     location.setDescription(locationDto.description());
     location.setHidden(locationDto.hidden());
     location.setHomeLocation(locationDto.homeLocation());
-    return locationRepository.save(location);
+    return saveUnlessNameTaken(location);
+  }
+
+  /**
+   * Writes a location at once, so a name another admin took since the check is refused as the check
+   * refuses it.
+   *
+   * @param location the location to write
+   * @return the persisted location
+   * @throws DuplicateEntityException when another place has the name by now
+   */
+  @NotNull
+  private Location saveUnlessNameTaken(@NotNull Location location) {
+    try {
+      return locationRepository.saveAndFlush(location);
+    } catch (DataIntegrityViolationException failure) {
+      if (ConstraintViolations.isOf(failure, UNIQUE_NAME)) {
+        throw new DuplicateEntityException(NAME_TAKEN, "name", failure);
+      }
+      throw failure;
+    }
   }
 
   /**
@@ -295,7 +318,6 @@ public class LocationService {
    * @return whether it hid a place; {@code false} when none is offered there
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public boolean hideStoragePlace(@NotNull UUID id) {
     Location place = locationRepository.findById(id).orElse(null);
     if (place == null || Boolean.TRUE.equals(place.getHidden())) {
@@ -308,7 +330,7 @@ public class LocationService {
         null,
         AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
     place.setHidden(true);
-    adminLiveSync.starmapChanged();
+    catalogueChange.starmapChanged();
     return true;
   }
 
@@ -321,7 +343,6 @@ public class LocationService {
    *     one by position names it
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   public void deleteLocation(@NotNull UUID id) {
     List<LocationUsage> inAskingOrder =
         locationUsages.stream().sorted(Comparator.comparingInt(LocationUsage::position)).toList();
@@ -336,7 +357,7 @@ public class LocationService {
     locationRepository.delete(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
-    adminLiveSync.starmapChanged();
+    catalogueChange.starmapChanged();
   }
 
   /**

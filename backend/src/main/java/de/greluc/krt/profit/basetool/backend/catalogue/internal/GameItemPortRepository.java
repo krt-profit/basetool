@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -29,6 +30,15 @@ import org.springframework.data.repository.query.Param;
 
 /** Reads and stores the ports the items' definitions declare (REQ-P4K-112). */
 public interface GameItemPortRepository extends JpaRepository<GameItemPort, GameItemPort.Key> {
+
+  /**
+   * Reads the ports of one item.
+   *
+   * @param gameItemId the item
+   * @return its ports in no particular order
+   */
+  @NotNull
+  List<GameItemPort> findByGameItemId(@NotNull UUID gameItemId);
 
   /**
    * Deletes every port of some items in one statement.

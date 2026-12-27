@@ -30,6 +30,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Gatherers;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -73,6 +74,32 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<ShipLoadoutMark> findMarksHeldBy(
       @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
 
+  /** One row per loadout aliased {@code l} with its ship. */
+  String WITH_SHIP =
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutOfShip(
+        l.id, s.id, s.shipType.name)
+      FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      """;
+
+  /**
+   * Lists the loadouts of some ships.
+   *
+   * @param shipIds the ships
+   * @return their loadouts
+   */
+  @Query(WITH_SHIP + " WHERE s.id IN :shipIds")
+  List<LoadoutOfShip> findLoadoutsOfShips(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Reads some loadouts with their ships.
+   *
+   * @param loadoutIds the loadouts
+   * @return those that exist
+   */
+  @Query(WITH_SHIP + " WHERE l.id IN :loadoutIds")
+  List<LoadoutOfShip> findLoadoutsWithShip(@Param("loadoutIds") Collection<UUID> loadoutIds);
+
   /**
    * Lists who holds some ships.
    *
@@ -83,6 +110,17 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<UUID> findOwnersOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Reads who holds the ship of a loadout, by the state of the database at the call.
+   *
+   * @param loadoutId the loadout
+   * @return the owner, or nothing when the loadout is gone
+   */
+  @Query(
+      "SELECT s.owner.id FROM Ship s"
+          + " WHERE s.id = (SELECT l.shipId FROM Loadout l WHERE l.id = :loadoutId)")
+  Optional<UUID> findOwnerOf(@Param("loadoutId") UUID loadoutId);
+
+  /**
    * Lists who holds a ship of some types.
    *
    * @param shipTypeIds the ship types
@@ -90,6 +128,43 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
    */
   @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE s.shipType.id IN :shipTypeIds")
   List<UUID> findOwnersOfTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
+
+  /**
+   * Reads the counter of a loadout's equipment as it is committed at present.
+   *
+   * @param loadoutId the loadout
+   * @return the counter, or nothing when the loadout is gone
+   */
+  @Query("SELECT l.equipmentVersion FROM Loadout l WHERE l.id = :loadoutId")
+  Optional<Long> findEquipmentVersion(@Param("loadoutId") UUID loadoutId);
+
+  /**
+   * Lists a member's ships of one type, loaners included, with their number of loadouts.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @return the ships by name
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.TakeOverShipDto(
+        s.id, s.name, (SELECT count(l) FROM Loadout l WHERE l.shipId = s.id))
+      FROM Ship s WHERE s.owner.id = :ownerId AND s.shipType.id = :shipTypeId
+      ORDER BY s.name NULLS LAST, s.id
+      """)
+  List<TakeOverShipDto> findTakeOverShips(
+      @Param("ownerId") UUID ownerId, @Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists the loadouts on ships of some types.
+   *
+   * @param shipTypeIds the ship types
+   * @return the ids of the loadouts
+   */
+  @Query(
+      "SELECT l.id FROM Loadout l JOIN Ship s ON s.id = l.shipId"
+          + " WHERE s.shipType.id IN :shipTypeIds")
+  List<UUID> findIdsOfTypes(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /** One header per loadout aliased {@code l} on a ship aliased {@code s}. */
   String HEADERS =
@@ -167,6 +242,21 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   List<FlownShip> findFlownShips(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Lists the loadouts of some ships as their owner chooses among them.
+   *
+   * @param shipIds the ships
+   * @return the loadouts, those of each ship oldest first
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.ChoosableLoadoutDto(
+        l.shipId, l.id, l.name, CASE WHEN a.loadoutId = l.id THEN true ELSE false END)
+      FROM Loadout l LEFT JOIN ActiveLoadout a ON a.id = l.shipId
+      WHERE l.shipId IN :shipIds ORDER BY l.createdAt, l.id
+      """)
+  List<ChoosableLoadoutDto> findChoosableOf(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
    * Lists a ship's loadouts.
    *
    * @param shipId the ship
@@ -196,6 +286,16 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       "SELECT s FROM Ship s WHERE s.owner.id = :ownerId"
           + " AND s.id = (SELECT l.shipId FROM Loadout l WHERE l.id = :id)")
   Optional<Ship> lockShipOf(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
+
+  /**
+   * Locks the ship a loadout belongs to, whoever holds it.
+   *
+   * @param id the loadout
+   * @return the ship, locked for this transaction, if there is such a loadout
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT s FROM Ship s WHERE s.id = (SELECT l.shipId FROM Loadout l WHERE l.id = :id)")
+  Optional<Ship> lockShipOf(@Param("id") UUID id);
 
   /**
    * Finds a loadout of a ship whose name differs from the given one at most in case, by the
@@ -269,6 +369,45 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       "SELECT l FROM Loadout l JOIN Ship s ON s.id = l.shipId"
           + " WHERE l.id = :id AND s.owner.id = :ownerId")
   Optional<Loadout> findHeldBy(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
+
+  /**
+   * Finds a loadout of a member's ship of one type.
+   *
+   * @param id the loadout
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @return the loadout, if a ship of the member of that type has it
+   */
+  @Query(
+      "SELECT l FROM Loadout l JOIN Ship s ON s.id = l.shipId"
+          + " WHERE l.id = :id AND s.owner.id = :ownerId AND s.shipType.id = :shipTypeId")
+  Optional<Loadout> findHeldOfType(
+      @Param("id") @Nullable UUID id,
+      @Param("ownerId") UUID ownerId,
+      @Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Lists the loadouts of a member's ships of one type.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipTypeId the ship type
+   * @param firstShipId the ship whose loadouts come first, or {@code null} for none
+   * @param limit the most rows to read
+   * @return the loadouts with their ships
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.ComparableLoadoutDto(
+        l.id, l.name, s.id, s.name)
+      FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      WHERE s.owner.id = :ownerId AND s.shipType.id = :shipTypeId
+      ORDER BY CASE WHEN s.id = :firstShipId THEN 0 ELSE 1 END, LOWER(l.name), l.id
+      """)
+  List<ComparableLoadoutDto> findComparable(
+      @Param("ownerId") UUID ownerId,
+      @Param("shipTypeId") UUID shipTypeId,
+      @Param("firstShipId") @Nullable UUID firstShipId,
+      Limit limit);
 
   /**
    * Changes a loadout's paint, stamps the Build and raises the equipment counter, when the counter

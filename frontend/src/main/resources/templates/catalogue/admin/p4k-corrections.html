@@ -15,22 +15,22 @@
     <p class="form-hint" th:text="#{admin.p4kCorrections.intro}">Eine Korrektur ersetzt einen Wert des P4K-Exports bei jedem Import, bis sie aufgehoben wird.</p>
 
     <section id="krt-p4k-corrections" class="list-panel p4k-corrections-panel" aria-labelledby="krt-p4k-corrections-title" data-testid="p4k-corrections">
-        <div class="stack gap-3">
+        <div class="toolbar p4k-corrections-head">
             <div class="split">
                 <h2 id="krt-p4k-corrections-title" class="card-title" th:text="#{admin.p4kCorrections.list.title}">Korrekturen</h2>
                 <button type="button" id="krt-p4k-corrections-new" class="btn btn-primary" data-testid="p4k-correction-new"
                         th:text="#{admin.p4kCorrections.action.new}">Neue Korrektur</button>
             </div>
-            <form id="krt-p4k-corrections-filter" class="toolbar p4k-corrections-filters no-track" role="search">
+            <form id="krt-p4k-corrections-filter" class="p4k-corrections-filters no-track" role="search">
                 <div class="form-group">
-                    <label for="krt-p4k-corrections-lifted" th:text="#{admin.p4kCorrections.filter.state}">Zustand</label>
+                    <label for="krt-p4k-corrections-lifted" class="form-label" th:text="#{admin.p4kCorrections.filter.state}">Zustand</label>
                     <select id="krt-p4k-corrections-lifted" name="lifted" class="form-input">
                         <option value="false" th:text="#{admin.p4kCorrections.filter.live}">Aktiv</option>
                         <option value="true" th:text="#{admin.p4kCorrections.filter.lifted}">Aufgehoben</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="krt-p4k-corrections-source" th:text="#{admin.p4kCorrections.filter.source}">Quelle</label>
+                    <label for="krt-p4k-corrections-source" class="form-label" th:text="#{admin.p4kCorrections.filter.source}">Quelle</label>
                     <select id="krt-p4k-corrections-source" name="source" class="form-input">
                         <option value="" th:text="#{admin.p4kCorrections.filter.allSources}">Alle Quellen</option>
                         <option value="CURATOR" th:text="#{admin.p4kCorrections.source.CURATOR}">Kurator</option>
@@ -38,17 +38,17 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="krt-p4k-corrections-kind" th:text="#{admin.p4kImport.col.type}">Typ</label>
+                    <label for="krt-p4k-corrections-kind" class="form-label" th:text="#{admin.p4kImport.col.type}">Typ</label>
                     <select id="krt-p4k-corrections-kind" name="kind" class="form-input">
                         <option value="" th:text="#{admin.p4kImport.report.filter.all}">Alle</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="krt-p4k-corrections-guid" th:text="#{admin.p4kCorrections.filter.guid}">Datensatz-GUID</label>
+                    <label for="krt-p4k-corrections-guid" class="form-label" th:text="#{admin.p4kCorrections.filter.guid}">Datensatz-GUID</label>
                     <input type="text" id="krt-p4k-corrections-guid" name="recordGuid" class="form-input data-value--mono" autocomplete="off" spellcheck="false">
                 </div>
                 <div class="form-group">
-                    <label for="krt-p4k-corrections-path" th:text="#{admin.p4kCorrections.filter.path}">Feldpfad</label>
+                    <label for="krt-p4k-corrections-path" class="form-label" th:text="#{admin.p4kCorrections.filter.path}">Feldpfad</label>
                     <input type="text" id="krt-p4k-corrections-path" name="fieldPath" class="form-input data-value--mono" autocomplete="off" spellcheck="false">
                 </div>
                 <button type="reset" id="krt-p4k-corrections-reset" class="btn btn-ghost" th:text="#{admin.p4kCorrections.filter.reset}">Filter zurücksetzen</button>

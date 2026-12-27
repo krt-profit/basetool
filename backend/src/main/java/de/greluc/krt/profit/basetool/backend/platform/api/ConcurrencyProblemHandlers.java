@@ -27,13 +27,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hibernate.StaleObjectStateException;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.MessageSource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -53,6 +57,12 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
   private static final Pattern CONSTRAINT_NAME_PATTERN =
       Pattern.compile("constraint\\s+\"?([A-Za-z0-9_]+)\"?");
 
+  /** The code a write the query timeout ended is counted with; its answer carries another. */
+  static final String COUNTED_QUERY_TIMEOUT = "QUERY_TIMEOUT";
+
+  /** The methods of requests that only read. */
+  private static final Set<String> READS = Set.of(HttpMethod.GET.name(), HttpMethod.HEAD.name());
+
   /**
    * Creates the handler family over the collaborators every problem response needs.
    *
@@ -67,6 +77,8 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
       MessageSource messageSource,
       MeterRegistry meterRegistry) {
     super(problemProperties, problemResponseFactory, messageSource, meterRegistry);
+    // An alert on an increase misses the first one unless the series exists before it.
+    meterRegistry.counter(MetricNames.HTTP_ERROR, MetricNames.TAG_CODE, COUNTED_QUERY_TIMEOUT);
   }
 
   /**
@@ -129,7 +141,31 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
   @ExceptionHandler(PessimisticLockingFailureException.class)
   public ResponseEntity<ProblemDetail> handlePessimisticLocking(
       PessimisticLockingFailureException ex, HttpServletRequest request) {
-    countHttpError(CODE_PESSIMISTIC_LOCK);
+    return lockConflict(ex, request, CODE_PESSIMISTIC_LOCK, "Pessimistic locking conflict");
+  }
+
+  /**
+   * Maps a statement the general query timeout ended (REQ-DATA-009). A request that can write is
+   * answered as by {@link #handlePessimisticLocking}: nothing was stored, try again. Whether it
+   * waited for a lock or was slow itself cannot be told from the exception, so it is counted under
+   * a code of its own, which an alert reads (REQ-OBS-011). For a read the timeout stays an
+   * unexpected error.
+   *
+   * @param ex thrown {@link QueryTimeoutException}
+   * @param request servlet request for instance URI + access-log enrichment
+   * @return RFC 7807 problem-detail response
+   */
+  @ExceptionHandler(QueryTimeoutException.class)
+  public ResponseEntity<ProblemDetail> handleQueryTimeout(
+      QueryTimeoutException ex, HttpServletRequest request) {
+    return READS.contains(request.getMethod())
+        ? handleAllExceptions(ex, request)
+        : lockConflict(ex, request, COUNTED_QUERY_TIMEOUT, "A write ran into the query timeout");
+  }
+
+  private ResponseEntity<ProblemDetail> lockConflict(
+      DataAccessException ex, HttpServletRequest request, String countedCode, String logPrefix) {
+    countHttpError(countedCode);
     ProblemDetail pd =
         problem(
             HttpStatus.CONFLICT,
@@ -138,11 +174,7 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
             request,
             "pessimistic-lock",
             CODE_PESSIMISTIC_LOCK);
-    logProblem(
-        request,
-        pd,
-        "Pessimistic locking conflict",
-        Map.of("exception", ex.getClass().getSimpleName()));
+    logProblem(request, pd, logPrefix, Map.of("exception", ex.getClass().getSimpleName()));
     return toEntity(pd);
   }
 

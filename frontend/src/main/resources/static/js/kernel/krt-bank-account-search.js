@@ -42,19 +42,17 @@ function toOption(row) {
 }
 
 /**
- * Searches the active bank accounts; an empty list on any failure.
+ * Searches the active bank accounts.
  *
  * @param {string | null | undefined} query the name or account-number filter
- * @returns {Promise<Array<{ value: string | undefined, label: string | undefined }>>} the options
+ * @returns {Promise<Array<{ value: string | undefined, label: string | undefined }>>} the options;
+ *     rejects when the request fails
  */
 function fetchAccounts(query) {
     return krtFetch
         .getJson(`/api/proxy/bank/accounts/search?query=${encodeURIComponent(query || '')}`)
         .then((list) => {
             return (list || []).map(toOption);
-        })
-        .catch(() => {
-            return [];
         });
 }
 

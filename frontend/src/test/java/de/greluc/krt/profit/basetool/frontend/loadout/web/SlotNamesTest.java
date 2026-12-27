@@ -21,14 +21,18 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.PDC;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.messages;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.named;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotName;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -40,63 +44,91 @@ class SlotNamesTest {
   private final SlotNames names = new SlotNames(messages());
 
   @Test
-  void aName_isTheKindsWordWithThePositionWordsOfThePort() {
+  void aName_isTheKindsWordWithThePositionWords_andTheNumberTheBackendGives() {
     ResolvedSlotDto gun =
-        slot("hardpoint_weapon_wing_left", null, LoadoutSlotKind.WEAPON_GUN, null);
+        slot(
+            "gun",
+            null,
+            named(LoadoutSlotKind.WEAPON_GUN, 2, SlotPosition.WING, SlotPosition.LEFT),
+            null);
 
-    assertThat(names(Locale.GERMAN, gun)).containsExactly("Waffenplatz Flügel links");
-    assertThat(names(Locale.ENGLISH, gun)).containsExactly("Weapon mount wing left");
-  }
-
-  @Test
-  void onlyTheOwnPortNamesTheSlot_andCamelCaseSplitsWords() {
-    assertThat(
-            names(
-                Locale.ENGLISH,
-                slot("turret_left/hardpointUpperGun", null, LoadoutSlotKind.WEAPON_GUN, null)))
-        .containsExactly("Weapon mount upper");
+    assertThat(name(gun, Locale.GERMAN)).isEqualTo("Waffenplatz Flügel links 2");
+    assertThat(name(gun, Locale.ENGLISH)).isEqualTo("Weapon mount wing left 2");
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"de", "en"})
-  void equalNamesUnderOneParent_areNumbered_andNoTwoAreTheSame(String language) {
-    List<String> shown =
-        names(
-            Locale.of(language),
-            slot("rack_left", null, LoadoutSlotKind.MISSILE_LAUNCHER, null),
-            slot("rack_left/missile_01", "rack_left", LoadoutSlotKind.MISSILE, null),
-            slot("rack_left/missile_02", "rack_left", LoadoutSlotKind.MISSILE, null),
-            slot("rack_top", null, LoadoutSlotKind.MISSILE_LAUNCHER, null),
-            slot("rack_upper", null, LoadoutSlotKind.MISSILE_LAUNCHER, null),
-            slot("rack_top/missile_01", "rack_top", LoadoutSlotKind.MISSILE, null));
+  void everyKindAndEveryPosition_hasAWordOfItsOwn(String language) {
+    Locale locale = Locale.of(language);
 
-    assertThat(List.of(shown.get(0), shown.get(3), shown.get(4))).doesNotHaveDuplicates();
-    assertThat(shown.get(1)).endsWith(" 1");
-    assertThat(shown.get(2)).endsWith(" 2");
-    assertThat(shown.get(5)).doesNotEndWith(" 1");
+    assertThat(Arrays.stream(SlotPosition.values()).map(position -> positionWord(position, locale)))
+        .doesNotContain("")
+        .doesNotHaveDuplicates();
+    assertThat(Arrays.stream(LoadoutSlotKind.values()).map(kind -> names.kind(kind, locale)))
+        .doesNotContain("")
+        .doesNotHaveDuplicates();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"de", "en"})
+  void aTopAndAnUpperTurretUnderOneParent_haveDifferentNames(String language) {
+    Locale locale = Locale.of(language);
+
+    assertThat(name(turret("turret_top", LoadoutSlotKind.TURRET, SlotPosition.TOP, null), locale))
+        .isNotEqualTo(
+            name(turret("turret_upper", LoadoutSlotKind.TURRET, SlotPosition.UPPER, null), locale));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"de", "en"})
+  void aMountAndACrewedTurretAtOnePlace_haveDifferentNames(String language) {
+    Locale locale = Locale.of(language);
+    for (LoadoutPartDto part : Arrays.asList(null, PDC)) {
+      assertThat(name(turret("remote_1", LoadoutSlotKind.TURRET, SlotPosition.TOP, part), locale))
+          .isNotEqualTo(
+              name(
+                  turret("remote_2", LoadoutSlotKind.TURRET_BASE, SlotPosition.TOP, part), locale));
+    }
   }
 
   @Test
   void aTorpedoBay_aRemoteTurretAndPointDefence_haveWordsOfTheirOwn() {
-    assertThat(
-            names(
-                Locale.GERMAN,
-                slot("hardpoint_torpedo_bay", null, LoadoutSlotKind.MISSILE_LAUNCHER, null),
-                slot("hardpoint_remote_turret_top", null, LoadoutSlotKind.TURRET_BASE, null),
-                slot("hardpoint_defence_rear", null, LoadoutSlotKind.TURRET, PDC)))
-        .containsExactly("Torpedoschacht", "Ferngesteuerter Turm oben", "Punktverteidigung hinten");
+    assertThat(name(slot("bay/hardpointTorpedo", null, LoadoutSlotKind.MISSILE_LAUNCHER, null)))
+        .isEqualTo("Torpedoschacht");
+    assertThat(name(turret("remote_turret", LoadoutSlotKind.TURRET, SlotPosition.TOP, null)))
+        .isEqualTo("Ferngesteuerter Turm Oberseite");
+    assertThat(name(turret("defence", LoadoutSlotKind.TURRET, SlotPosition.REAR, PDC)))
+        .isEqualTo("Punktverteidigung hinten");
+    assertThat(name(slot("remote/gun_mount", null, LoadoutSlotKind.TURRET, null)))
+        .isEqualTo("Geschützhalterung");
   }
 
   @ParameterizedTest
   @EnumSource(LoadoutSlotKind.class)
-  void aPortWithoutAKnownWord_isNamedByItsKindInBothLanguages(LoadoutSlotKind kind) {
+  void aSlotWithoutAPosition_isNamedByItsKindInBothLanguages(LoadoutSlotKind kind) {
     ResolvedSlotDto slot = slot("hardpoint_x1", null, kind, null);
 
-    assertThat(names(Locale.GERMAN, slot)).containsExactly(names.kind(kind, Locale.GERMAN));
-    assertThat(names(Locale.ENGLISH, slot)).containsExactly(names.kind(kind, Locale.ENGLISH));
+    assertThat(name(slot, Locale.GERMAN)).isEqualTo(names.kind(kind, Locale.GERMAN));
+    assertThat(name(slot, Locale.ENGLISH)).isEqualTo(names.kind(kind, Locale.ENGLISH));
   }
 
-  private List<String> names(Locale locale, ResolvedSlotDto... slots) {
-    return names.of(Arrays.asList(slots), locale).stream().map(SlotNames.SlotName::text).toList();
+  private String positionWord(SlotPosition position, Locale locale) {
+    SlotName gun = named(LoadoutSlotKind.WEAPON_GUN, null, position);
+    return name(slot("gun", null, gun, null), locale)
+        .substring(names.kind(LoadoutSlotKind.WEAPON_GUN, locale).length())
+        .strip();
+  }
+
+  private static ResolvedSlotDto turret(
+      String path, LoadoutSlotKind kind, SlotPosition position, @Nullable LoadoutPartDto part) {
+    return slot(path, null, named(kind, null, position), part);
+  }
+
+  private String name(ResolvedSlotDto slot) {
+    return name(slot, Locale.GERMAN);
+  }
+
+  private String name(ResolvedSlotDto slot, Locale locale) {
+    return names.of(slot, locale).text();
   }
 }

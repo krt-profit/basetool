@@ -20,6 +20,18 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertNoSidewaysScroll;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertUncovered;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.chooseByLetter;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.create;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openMore;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openSlot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.pickPart;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.press;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.saveName;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.slot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.tab;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.unfold;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,6 +43,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -57,8 +70,12 @@ class ShipLoadoutsE2eTest {
 
   private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
+  private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 812;
+  private static final int MISSILES = 3;
+  private static final String QUALITY = "640";
   private static final int TWO_LINES = 72;
+  private static final int ONE_LINE_BAR = 60;
   private static final int LONGEST_NAME = 60;
   private static final int LOADOUTS_BEYOND_THE_SCREEN = 5;
   private static final Duration SETTLED = Duration.ofSeconds(5);
@@ -245,20 +262,257 @@ class ShipLoadoutsE2eTest {
         create(page, "W".repeat(LONGEST_NAME));
         assertCurrentTabInView(page);
         Locator run = page.getByTestId("loadout-run");
-        run.locator("summary").focus();
+        run.locator("summary").first().focus();
         page.keyboard().press("Enter");
         assertThat(run.getByTestId("loadout-row").last()).isVisible();
-        assertEquals(
-            Boolean.TRUE,
-            page.evaluate(
-                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
-            "the page does not scroll sideways");
+        assertNoSidewaysScroll(page);
         E2eSupport.capture(page, "ship-loadouts-phone-" + width);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "ship-loadouts-phone");
         throw failure;
       }
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {360, DESKTOP_WIDTH})
+  void aPartIsChosenByKeyboard_andSavedWithTheOtherChanges(int width) {
+    String name = "E2E Loadout Part " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(width, PHONE_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+
+        press(page, openSlot(page, 0).getByTestId("loadout-slot-empty"));
+        assertThat(page.getByTestId("loadout-draft")).isVisible();
+        assertThat(slot(page, 0)).containsText("Leer");
+
+        press(page, openSlot(page, 0).getByTestId("loadout-part-open"));
+        assertThat(page.getByTestId("loadout-part-search")).isFocused();
+        page.getByTestId("loadout-part-search").fill("no such part");
+        assertThat(page.getByTestId("loadout-part-no-match")).isVisible();
+        page.getByTestId("loadout-part-search").fill(name.toUpperCase(Locale.ROOT));
+        assertThat(page.getByTestId("loadout-part-no-match")).isHidden();
+        assertNoSidewaysScroll(page);
+        E2eSupport.capture(page, "ship-loadouts-parts-" + width);
+        pickPart(page, name, name + " Repeater");
+        assertThat(slot(page, 0)).containsText(name + " Repeater");
+
+        press(page, page.getByTestId("loadout-draft-save"));
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+        page.reload();
+        assertThat(slot(page, 0)).containsText(name + " Repeater");
+        assertThat(openSlot(page, 0).getByTestId("loadout-slot-reset")).isEnabled();
+        assertNoSidewaysScroll(page);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-part");
+        throw failure;
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {375, 412})
+  void onAPhone_aValuesBarOfSeveralLinesLeavesTheSaveBarFree(int width) {
+    String name = "E2E Loadout Bars " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(width, PHONE_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        press(page, openSlot(page, 1).getByTestId("loadout-slot-empty"));
+        Locator save = page.getByTestId("loadout-draft-save");
+        assertThat(save).isVisible();
+        Locator bar = page.getByTestId("loadout-values-toggle");
+        bar.evaluate(
+            "it => it.querySelectorAll('.lo-phonebar__value')"
+                + ".forEach(value => value.append(' 1.234.567 (geschätzt)'))");
+        assertTrue(bar.boundingBox().height > ONE_LINE_BAR, "the values take several lines");
+        assertUncovered(save);
+        assertUncovered(page.getByTestId("loadout-draft-drop"));
+        assertUncovered(bar);
+        E2eSupport.capture(page, "ship-loadouts-bars-" + width);
+
+        press(page, bar);
+        assertThat(bar).hasAttribute("aria-expanded", "true");
+        assertUncovered(save);
+        assertUncovered(bar);
+        E2eSupport.capture(page, "ship-loadouts-bars-open-" + width);
+        assertNoSidewaysScroll(page);
+        save.click();
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-bars");
+        throw failure;
+      }
+    }
+  }
+
+  @Test
+  void onAPhone_theOriginOfAPartAndWhoFiresIt_areSetByKeyboard() {
+    String name = "E2E Loadout Origin " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    seeder.seedPartBlueprint(name + " Repeater", "Alpha recipe");
+    seeder.seedPartBlueprint(name + " Repeater", "Beta recipe");
+    try (BrowserContext context = context(PHONE_WIDTH, PHONE_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        Locator gun = unfold(page, slot(page, 0));
+        press(page, gun.getByTestId("loadout-part-open"));
+        pickPart(page, name, name + " Repeater");
+
+        chooseByLetter(page, gun.getByTestId("loadout-acquisition"), "H");
+        assertThat(gun.getByTestId("loadout-blueprint-missing")).isVisible();
+        assertThat(gun.getByTestId("loadout-acquisition")).hasValue("CRAFTED");
+        assertThat(gun.getByTestId("loadout-blueprint-hint")).isVisible();
+        chooseByLetter(page, gun.getByTestId("loadout-blueprint"), "A");
+        assertThat(gun.getByTestId("loadout-blueprint-missing")).hasCount(0);
+        gun.getByTestId("loadout-quality").focus();
+        page.keyboard().type(QUALITY);
+        page.keyboard().press("Tab");
+        assertThat(page.getByTestId("loadout-draft")).isVisible();
+        assertThat(gun.getByTestId("loadout-quality")).hasValue(QUALITY);
+        press(page, gun.getByTestId("loadout-assign").and(gun.getByText("Eigene Gruppe")));
+        assertThat(firedByOwnGroup(gun)).isVisible();
+        assertNoSidewaysScroll(page);
+        E2eSupport.capture(page, "ship-loadouts-origin-phone");
+
+        press(page, page.getByTestId("loadout-draft-save"));
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+        page.reload();
+        unfold(page, gun);
+        assertThat(gun.getByTestId("loadout-acquisition")).hasValue("CRAFTED");
+        assertThat(gun.getByTestId("loadout-blueprint").locator("option:checked"))
+            .containsText("Alpha recipe");
+        assertThat(gun.getByTestId("loadout-quality")).hasValue(QUALITY);
+        assertThat(firedByOwnGroup(gun)).isVisible();
+
+        press(page, gun.getByTestId("loadout-slot-reset"));
+        assertThat(gun.getByTestId("loadout-slot-reset")).isDisabled();
+        press(page, page.getByTestId("loadout-draft-save"));
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-origin");
+        throw failure;
+      }
+    }
+  }
+
+  @Test
+  void onAPhone_aRunIsChangedAsOne_andAnEntryMovesWithItsNote_byKeyboard() {
+    String name = "E2E Loadout Run " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(PHONE_WIDTH, PHONE_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        Locator run = unfold(page, page.getByTestId("loadout-run"));
+        Locator all = run.getByTestId("loadout-run-edit");
+        press(page, all.getByTestId("loadout-slot-empty"));
+        for (int missile = 1; missile <= MISSILES; missile++) {
+          assertThat(slot(page, missile)).containsText("Leer");
+        }
+        press(page, all.getByTestId("loadout-slot-reset"));
+        for (int missile = 1; missile <= MISSILES; missile++) {
+          assertThat(slot(page, missile)).not().containsText("Leer");
+        }
+
+        press(page, unfold(page, slot(page, 1)).getByTestId("loadout-slot-empty"));
+        assertThat(slot(page, 1)).containsText("Leer");
+        press(page, page.getByTestId("loadout-draft-save"));
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+        Locator emptied = unfold(page, slot(page, 1));
+        emptied.getByTestId("loadout-note").focus();
+        page.keyboard().type("Erst Schilde");
+        press(page, emptied.getByTestId("loadout-note-save"));
+        assertThat(slot(page, 1).getByTestId("loadout-noted")).isVisible();
+
+        press(page, emptied.getByTestId("loadout-entry-move"));
+        assertThat(page.getByTestId("loadout-move-target")).isFocused();
+        chooseByLetter(page, page.getByTestId("loadout-move-target"), "R");
+        assertNoSidewaysScroll(page);
+        E2eSupport.capture(page, "ship-loadouts-move-phone");
+        press(page, page.getByTestId("loadout-move-submit"));
+        assertThat(page.getByTestId("loadout-move-form")).isHidden();
+        assertThat(slot(page, 1)).not().containsText("Leer");
+        assertThat(slot(page, 2)).containsText("Leer");
+        assertThat(slot(page, 2).getByTestId("loadout-noted")).hasCount(1);
+        assertNoSidewaysScroll(page);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-run");
+        throw failure;
+      }
+    }
+  }
+
+  @Test
+  void afterAConflict_theOwnChangesJoinThoseOfTheOtherPage_orAreDropped() {
+    String name = "E2E Loadout Conflict " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(DESKTOP_WIDTH, DESKTOP_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        Page other = context.newPage();
+        E2eSupport.navigate(other, page.url());
+
+        openSlot(page, 0).getByTestId("loadout-slot-empty").click();
+        assertThat(slot(page, 0)).containsText("Leer");
+        emptyFirstMissileAndSave(other);
+
+        page.getByTestId("loadout-draft-save").click();
+        assertThat(page.getByTestId("loadout-conflict")).containsText("Rakete");
+        assertThat(slot(page, 0)).containsText("Leer");
+
+        page.getByTestId("loadout-draft-rebase").click();
+        assertThat(page.getByTestId("loadout-conflict")).hasCount(0);
+        assertThat(slot(page, 0)).containsText("Leer");
+        assertThat(slot(page, 1)).containsText("Leer");
+        page.getByTestId("loadout-draft-save").click();
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+
+        E2eSupport.navigate(other, page.url());
+        assertThat(slot(other, 0)).containsText("Leer");
+        assertThat(slot(other, 1)).containsText("Leer");
+
+        openSlot(page, 0).getByTestId("loadout-slot-reset").click();
+        assertThat(slot(page, 0)).containsText("Repeater");
+        openSlot(other, 1).getByTestId("loadout-slot-reset").click();
+        assertThat(slot(other, 1)).not().containsText("Leer");
+        other.getByTestId("loadout-draft-save").click();
+        assertThat(other.getByTestId("loadout-draft")).isHidden();
+        page.getByTestId("loadout-draft-save").click();
+        page.getByTestId("loadout-conflict-drop").click();
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+        assertThat(slot(page, 0)).containsText("Leer");
+        assertThat(slot(page, 1)).not().containsText("Leer");
+        page.reload();
+        assertThat(slot(page, 0)).containsText("Leer");
+        assertThat(slot(page, 1)).not().containsText("Leer");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-conflict");
+        throw failure;
+      }
+    }
+  }
+
+  private static void emptyFirstMissileAndSave(Page page) {
+    openSlot(page, 1).getByTestId("loadout-slot-empty").click();
+    assertThat(slot(page, 1)).containsText("Leer");
+    page.getByTestId("loadout-draft-save").click();
+    assertThat(page.getByTestId("loadout-draft")).isHidden();
+  }
+
+  private static Locator firedByOwnGroup(Locator slot) {
+    return slot.locator("[data-assignment='OWN_GROUP'][aria-pressed='true']");
   }
 
   private static BrowserContext context(int width, int height) {
@@ -276,32 +530,10 @@ class ShipLoadoutsE2eTest {
     assertThat(page.getByTestId("loadout-tabs")).isVisible();
   }
 
-  private static Locator tab(Page page, String name) {
-    return page.getByTestId("loadout-tab").filter(new Locator.FilterOptions().setHasText(name));
-  }
-
-  private static void create(Page page, String name) {
-    page.getByTestId("loadout-tab-default").click();
-    page.getByTestId("loadout-create").click();
-    saveName(page, name);
-    assertThat(tab(page, name)).hasAttribute("aria-current", "page");
-  }
-
   private static void assertCurrentTabInView(Page page) {
     await()
         .atMost(SETTLED)
         .untilAsserted(
             () -> assertEquals("", page.getByTestId("loadout-tabs").evaluate(TAB_STRIP_FAULT)));
-  }
-
-  private static void openMore(Page page, String item) {
-    page.getByTestId("loadout-editor").getByTestId("overflow-menu-toggle").click();
-    page.getByTestId(item).click();
-  }
-
-  private static void saveName(Page page, String name) {
-    page.getByTestId("loadout-name").fill(name);
-    page.getByTestId("loadout-label-submit").click();
-    assertThat(page.getByTestId("loadout-label-form")).isHidden();
   }
 }

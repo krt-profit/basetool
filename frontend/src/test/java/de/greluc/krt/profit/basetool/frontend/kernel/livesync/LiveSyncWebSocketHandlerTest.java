@@ -1585,6 +1585,23 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void anEndedShare_evictsItsOpenPage_whichThenHearsNothing() throws Exception {
+    String topic = "loadout-share:" + UUID.randomUUID();
+    FakeSession reader = openSubscribedWithToken(topic, oidcUser("user-1", "Alice"), "token-alice");
+    FakeSession other = openSubscribed(topic, oidcUser("user-2", "Bob"));
+    handler.tickReauthorize();
+    when(authorizer.authorize(any(), eq("token-alice"), any(), any(), any(), any()))
+        .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.DENY);
+
+    sweepAfterOneInterval();
+
+    assertThat(lastBroadcast(reader).get("type").asString()).isEqualTo("denied");
+    reader.sent.clear();
+    handler.handleTextMessage(other, changedFrame(topic, "share"));
+    assertThat(reader.sent).isEmpty();
+  }
+
+  @Test
   void reauthorization_evictedRoom_ignoresPresenceAndProbesAResubscribe() throws Exception {
     String topic = missionTopic();
     FakeSession alice = openSubscribedWithToken(topic, oidcUser("user-1", "Alice"), "token-alice");

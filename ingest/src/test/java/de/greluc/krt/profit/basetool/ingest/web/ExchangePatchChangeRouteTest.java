@@ -221,6 +221,7 @@ class ExchangePatchChangeRouteTest {
           "HOME_LOCATION_NOT_ASKED",
           "HOME_LOCATION_ALREADY_CHOSEN",
           "HOME_LOCATION_PHASE_CHANGED",
+          "HANGAR_LOANERS_BUSY",
           "HOME_LOCATION_NOT_OFFERED"
         }) {
       int status = "HOME_LOCATION_NOT_OFFERED".equals(code) ? 400 : 409;

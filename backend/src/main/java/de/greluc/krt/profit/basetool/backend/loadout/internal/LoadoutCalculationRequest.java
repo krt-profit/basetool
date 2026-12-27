@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLimits;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -31,7 +32,9 @@ import java.util.List;
  *
  * @param entries the slots the member sets at present, each at most once; a slot that is not named
  *     follows the default loadout
+ * @param assignments who fires the assigned top mounts
  */
 public record LoadoutCalculationRequest(
+    @NotNull @Size(max = LoadoutLimits.MAX_ENTRIES) List<@NotNull @Valid SlotEntryRequest> entries,
     @NotNull @Size(max = LoadoutLimits.MAX_ENTRIES)
-        List<@NotNull @Valid SlotEntryRequest> entries) {}
+        List<@NotNull @Valid SlotAssignmentDto> assignments) {}
