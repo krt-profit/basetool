@@ -389,6 +389,33 @@ test('the cards of the crew stay busy until the plans they name are read', async
     assert.equal(busy('crew'), 'false');
 });
 
+test('a crew card that reads its plan again stays busy while the routes are read', async () => {
+    const reads = laterEach();
+    let lost = true;
+    const { page, answers, mission, told } = await tab({
+        state: {
+            units: [unit('alpha', { aboard: true })],
+            chains: [{ unitId: 'alpha', links: [{ routeId: 'm1' }] }],
+        },
+        answers: {
+            [`GET ${ONE}`]: () =>
+                lost ? { status: 500 } : { body: { summary: summary(3), plan: PLAN } },
+        },
+    });
+    const crew = page.document.getElementById('mission-routes-crew');
+    answers[`GET ${ROUTES}`] = reads.next;
+    await told({});
+    lost = false;
+    await page.press('[data-mission-crew-retry]');
+    assert.equal(crew.getAttribute('aria-busy'), 'true');
+
+    await reads.arrive(0, { body: mission });
+    assert.equal(crew.getAttribute('aria-busy'), 'true');
+    await reads.arrive(1, { body: mission });
+    assert.equal(crew.getAttribute('aria-busy'), 'false');
+    assert.match(crew.textContent, /Terminal a/);
+});
+
 test('a change of the crew board on this page refreshes the routes', async () => {
     const { page } = await tab();
     const swapped = (id) =>
