@@ -62,8 +62,8 @@ class PickerSessionLossE2eTest {
   private static final String SEARCH_PATH = "/users/search";
 
   /**
-   * The resource types a page's own reads carry, each of which answers a lost session by navigating
-   * to the login itself.
+   * The resource types of a page's own reads. Such a read leads to the login itself when it meets a
+   * lost session.
    */
   private static final Set<String> BACKGROUND_TYPES = Set.of("fetch", "xhr", "eventsource");
 

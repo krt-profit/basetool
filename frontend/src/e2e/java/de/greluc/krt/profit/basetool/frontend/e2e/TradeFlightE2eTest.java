@@ -222,6 +222,7 @@ class TradeFlightE2eTest {
         E2eSupport.navigate(flying, tab);
         chooseForMission(flying, name);
         flying.locator("[data-testid='mission-route-add-submit']").click();
+        assertThat(flying.locator("[data-mission-route]").filter(named(name))).hasCount(1);
         E2eSupport.navigate(watching, tab);
         E2eSupport.awaitRooms(watching, RoutePlannerSteps.missionRoom(watching));
         openPlan(flying, name);
