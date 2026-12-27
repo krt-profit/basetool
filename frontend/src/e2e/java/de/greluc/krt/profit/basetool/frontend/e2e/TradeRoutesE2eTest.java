@@ -90,6 +90,21 @@ class TradeRoutesE2eTest {
           && [top + 2, bottom - 2].every(y => step.contains(document.elementFromPoint(middle, y)));
       }
       """;
+  private static final String REFUSAL =
+      """
+      {"status":400,"code":"BAD_REQUEST",
+       "detail":"Nicht gespeichert: Der Flug wurde inzwischen geändert. Du siehst jetzt den Stand."}
+      """;
+  private static final String REASON_IS_IN_SIGHT =
+      """
+      () => {
+        const reason = document.querySelector('.map-section__notice > span');
+        const { left, top, right, bottom } = reason.getBoundingClientRect();
+        const middle = (left + right) / 2;
+        return [top + 2, bottom - 2].every(y =>
+          reason.parentElement.contains(document.elementFromPoint(middle, y)));
+      }
+      """;
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
   private static final int SIDEWAYS_WIDTH = 844;
@@ -566,6 +581,7 @@ class TradeRoutesE2eTest {
         assertFlightFitsALowWindow(other);
         other.setViewportSize(SMALL_SIDEWAYS_WIDTH, SMALL_SIDEWAYS_HEIGHT);
         assertFlightFitsALowWindow(other);
+        assertARefusalIsInSight(other);
         other.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
         assertLostStepKeepsTheRouteName(other);
         other.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
@@ -606,6 +622,23 @@ class TradeRoutesE2eTest {
     double bar = page.locator("[data-testid='flight-bar']").boundingBox().height;
     assertTrue(bar <= LOW_BAR_HEIGHT, () -> "the bar is " + bar + "px high");
     PageLayout.assertTidy(page);
+  }
+
+  /** Checks that the reason why a step does not count shows without scrolling, and the step too. */
+  private static void assertARefusalIsInSight(Page page) {
+    page.route(
+        POSITION,
+        step ->
+            step.fulfill(
+                new Route.FulfillOptions()
+                    .setStatus(HttpURLConnection.HTTP_BAD_REQUEST)
+                    .setContentType("application/problem+json")
+                    .setBody(REFUSAL)));
+    page.locator("[data-map-flight='on']").click();
+    assertThat(page.locator(".map-section__notice")).isVisible();
+    page.waitForFunction(REASON_IS_IN_SIGHT);
+    page.waitForFunction(STEP_IS_IN_SIGHT);
+    page.unroute(POSITION);
   }
 
   /** Checks the line about a step without an answer, which stands below the name of the route. */

@@ -729,8 +729,8 @@ accepted this.
 - [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
   measurement, on a planet too; a point with the focus stands above the buttons, at 320 x 568 px as well
   (`StarmapMeasuringE2eTest`).
-- [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed
-  (`StarmapMeasuringE2eTest`).
+- [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed, for the first
+  point and for a later one (`StarmapMeasuringE2eTest`).
 - [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).
 - [x] The measurement fades where it is cut (`krt-scroll-cue.test.mjs`).
 - [x] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).

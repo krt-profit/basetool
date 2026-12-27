@@ -223,17 +223,24 @@ class StarmapMeasuringE2eTest {
     });
   }
 
-  /** On a small phone held sideways the button that measures a planet itself can be pressed. */
-  @Test
-  void onAPhoneHeldSidewaysAPlanetItselfBecomesAPoint() {
+  /**
+   * On a small phone held sideways the button that measures a planet itself can be pressed, as the
+   * first point and as a later one.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void onAPhoneHeldSidewaysAPlanetItselfBecomesAPoint(boolean first) {
     onTheMap(page -> {
       page.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
       row(page, SYSTEM).click();
       page.locator("#starmap-measure-toggle").click();
-      row(page, WEST).click();
+      if (!first) {
+        row(page, WEST).click();
+      }
       row(page, PLANET).click();
       page.locator("[data-measure-do='body']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(2);
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]"))
+          .hasCount(first ? 1 : 2);
     });
   }
 

@@ -5000,7 +5000,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
-  answered, also when the member may not step the flight any more and the buttons are gone.
+  answered, also when the member may not step the flight any more and the buttons are gone. On a phone
+  held sideways it shares their row, so both show in the half-open sheet.
 - What became of a write without an answer (REQ-TRADE-156) stands in the bar of the running flight
   (REQ-TRADE-161). A mission flight has no bar, so there it stands beside the buttons with "Ausblenden",
   before the reason why a later step does not count.
