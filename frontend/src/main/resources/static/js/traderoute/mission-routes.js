@@ -437,9 +437,7 @@ class MissionRoutesTab {
         });
         tabPart('crew').addEventListener('click', (event) => {
             const button = /** @type {HTMLElement} */ (event.target).closest('button');
-            if (button?.hasAttribute('data-mission-crew-retry')) {
-                void busyWhile(tabPart('crew'), () => this.readPlans());
-            }
+            if (button?.hasAttribute('data-mission-crew-retry')) void this.refresh();
             const { missionFlight, missionFlown } = button?.dataset ?? {};
             const card = /** @type {HTMLElement | null | undefined} */ (
                 button?.closest('[data-mission-crew]')
