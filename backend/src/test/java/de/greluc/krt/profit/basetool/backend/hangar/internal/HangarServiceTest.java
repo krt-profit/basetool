@@ -44,6 +44,8 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipReadinessDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -55,8 +57,10 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +84,7 @@ class HangarServiceTest {
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private LocationRepository locationRepository;
   @Mock private ShipLeavesMissionsObserver shipLeavesMissionsObserver;
+  @Mock private ShipLoadoutObserver shipLoadoutObserver;
   @Mock private EntityManager entityManager;
   @Mock private de.greluc.krt.profit.basetool.backend.identity.api.UserRepository userRepository;
   @Mock private OrgUnitStampingService orgUnitStampingService;
@@ -94,15 +99,24 @@ class HangarServiceTest {
 
   @BeforeEach
   void setUp() {
+    lenient().when(shipLoadoutObserver.shipsLeave(any())).thenReturn(Map.of());
+    lenient().when(shipLoadoutObserver.typeChanged(any())).thenReturn(ShipLoadoutCount.NONE);
     hangarService =
         new HangarService(
             shipRepository,
+            new GrantedShipLocks(),
             userRepository,
             shipTypeRepository,
             locationRepository,
             new HangarShipRemoval(
-                shipLeavesMissionsObserver, entityManager, shipRepository, unitLiveSync),
+                shipLeavesMissionsObserver,
+                shipLoadoutObserver,
+                entityManager,
+                shipRepository,
+                unitLiveSync,
+                new LostLoadoutNotices(userService, eventPublisher)),
             shipLeavesMissionsObserver,
+            shipLoadoutObserver,
             orgUnitStampingService,
             auditService,
             unitLiveSync,
@@ -215,14 +229,13 @@ class HangarServiceTest {
     Ship ship2 = new Ship();
     ship2.setId(shipId2);
 
-    when(shipRepository.findByOwnerId(userId)).thenReturn(List.of(ship1, ship2));
-    when(shipLeavesMissionsObserver.shipLeaves(shipId1, ShipLeaveCause.DELETED)).thenReturn(1);
-    when(shipLeavesMissionsObserver.shipLeaves(shipId2, ShipLeaveCause.DELETED)).thenReturn(0);
+    when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of(ship1, ship2));
+    List<UUID> shipIds = List.of(shipId1, shipId2);
+    when(shipLeavesMissionsObserver.shipsLeave(shipIds, ShipLeaveCause.DELETED)).thenReturn(1);
 
     hangarService.deleteAllShipsForUser(userId);
 
-    verify(shipLeavesMissionsObserver).shipLeaves(shipId1, ShipLeaveCause.DELETED);
-    verify(shipLeavesMissionsObserver).shipLeaves(shipId2, ShipLeaveCause.DELETED);
+    verify(shipLeavesMissionsObserver).shipsLeave(shipIds, ShipLeaveCause.DELETED);
     verify(entityManager, times(1)).flush();
     verify(shipRepository, times(1)).deleteAll(List.of(ship1, ship2));
     verify(auditService)
@@ -237,11 +250,11 @@ class HangarServiceTest {
   @Test
   void deleteAllShipsForUser_NoShips_DoesNothing() {
     UUID userId = UUID.randomUUID();
-    when(shipRepository.findByOwnerId(userId)).thenReturn(List.of());
+    when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of());
 
     hangarService.deleteAllShipsForUser(userId);
 
-    verify(shipLeavesMissionsObserver, never()).shipLeaves(any(), any());
+    verify(shipLeavesMissionsObserver, never()).shipsLeave(any(), any());
     verify(shipRepository, never()).deleteAll(anyList());
     verify(entityManager, never()).flush();
     verifyNoInteractions(auditService);
@@ -256,12 +269,12 @@ class HangarServiceTest {
     Ship ship = new Ship();
     ship.setId(shipId);
 
-    when(shipRepository.findByOwnerId(userId)).thenReturn(List.of(ship));
+    when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of(ship));
 
     hangarService.deleteAllShipsForUser(userId);
 
-    verify(shipRepository, times(1)).findByOwnerId(userId);
-    verify(shipRepository, never()).findByOwnerId(otherUserId);
+    verify(shipRepository, times(1)).lockAllOwnedByOrderById(userId);
+    verify(shipRepository, never()).lockAllOwnedByOrderById(otherUserId);
     verify(shipRepository, times(1)).deleteAll(List.of(ship));
   }
 
@@ -282,6 +295,7 @@ class HangarServiceTest {
     ShipType type = new ShipType();
     type.setP4kUuid(UUID.randomUUID());
     type.setId(typeId);
+    ship.setShipType(type);
 
     when(shipRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(shipTypeRepository.findById(typeId)).thenReturn(Optional.of(type));
@@ -339,14 +353,15 @@ class HangarServiceTest {
     ship.setName("Private free-text name");
     de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron unit = squadron(UUID.randomUUID());
     ship.setOwningOrgUnit(unit);
-    when(shipRepository.findById(shipId)).thenReturn(Optional.of(ship));
-    when(shipLeavesMissionsObserver.shipLeaves(shipId, ShipLeaveCause.DELETED)).thenReturn(1);
+    when(shipRepository.lockAllByIdOrderById(List.of(shipId))).thenReturn(List.of(ship));
+    when(shipLeavesMissionsObserver.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED))
+        .thenReturn(1);
 
     hangarService.deleteShip(userId, shipId);
 
     verify(unitLiveSync).shipsChanged(List.of(unit));
 
-    verify(shipLeavesMissionsObserver).shipLeaves(shipId, ShipLeaveCause.DELETED);
+    verify(shipLeavesMissionsObserver).shipsLeave(List.of(shipId), ShipLeaveCause.DELETED);
     verify(auditService)
         .record(
             eq(HangarAuditEventType.HANGAR_SHIP_DELETED),

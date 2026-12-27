@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -66,8 +67,24 @@ final class P4kReducedFlowFacts {
           STATES + ".deltas.generation",
           STATES + ".deltas.generation.resource");
 
+  /** The paths that tell which resource a state consumes. */
+  private static final Set<String> CONSUMPTION_KEYS =
+      Set.of(
+          STATES,
+          STATES + ".name",
+          STATES + ".deltas",
+          STATES + ".deltas.kind",
+          STATES + ".deltas.consumption",
+          STATES + ".deltas.consumption.resource");
+
+  /** What the paths of what a delta consumes begin with. */
+  private static final String CONSUMPTION = STATES + ".deltas.consumption.";
+
   /** The power resource. */
-  private static final String POWER = "Power";
+  static final String POWER = "Power";
+
+  /** The coolant resource. */
+  static final String COOLANT = "Coolant";
 
   /** The quantum fuel resource. */
   private static final String QUANTUM_FUEL = "QuantumFuel";
@@ -84,8 +101,7 @@ final class P4kReducedFlowFacts {
           new Draw(
               ONLINE, POWER, P4kReducedFlowUnit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_SEGMENTS),
           new Draw(ONLINE, POWER, P4kReducedFlowUnit.STANDARD, GameItemFact.POWER_CONSUMPTION_SRU),
-          new Draw(
-              ONLINE, "Coolant", P4kReducedFlowUnit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
+          new Draw(ONLINE, COOLANT, P4kReducedFlowUnit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
           new Draw(ONLINE, FUEL, P4kReducedFlowUnit.STANDARD, GameItemFact.FUEL_CONSUMPTION),
           new Draw(ONLINE, FUEL, P4kReducedFlowUnit.CENTI, GameItemFact.FUEL_CONSUMPTION_CENTI_SRU),
           new Draw(
@@ -157,21 +173,82 @@ final class P4kReducedFlowFacts {
   @NotNull
   static Map<GameItemFact, Double> read(@NotNull JsonNode row) {
     Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
-    Set<GameItemFact> taken = EnumSet.noneOf(GameItemFact.class);
     Set<String> seen = new HashSet<>();
     for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
       String name = P4kReducedCells.text(state.get("name"));
       if (name == null || !(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
         continue;
       }
-      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
-        readConsumption(name, delta, values, taken);
-      }
+      values.putAll(consumptions(name, state));
       if (ONLINE.equals(name)) {
         readRanges(P4kReducedCells.field(state, "powerRanges"), values);
       }
     }
     return values;
+  }
+
+  /**
+   * Reads what a component consumes in one state.
+   *
+   * @param name the state's name
+   * @param state the state
+   * @return the finite amounts by fact; two deltas of one fact count by the first alone
+   */
+  private static @NotNull Map<GameItemFact, Double> consumptions(
+      @NotNull String name, @NotNull JsonNode state) {
+    Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
+    Set<GameItemFact> taken = EnumSet.noneOf(GameItemFact.class);
+    for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
+      readConsumption(name, delta, values, taken);
+    }
+    return values;
+  }
+
+  /**
+   * Tells whether a component draws a resource without a readable amount while online: its online
+   * state consumes it in a form the import does not read, or it has no online state and another
+   * state consumes it. A component whose states or consumed resources cannot be read counts as
+   * drawing it.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @param resource the resource, e.g. {@code Power}
+   * @return {@code false} for a component that states its draw or draws nothing
+   */
+  static boolean drawsUnstated(@NotNull JsonNode row, @NotNull String resource) {
+    if (!unread(row, CONSUMPTION_KEYS::contains).isEmpty()) {
+      return true;
+    }
+    boolean online = false;
+    boolean drawnElsewhere = false;
+    for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
+      boolean consumed =
+          P4kReducedCells.list(state.get("deltas")).stream()
+              .anyMatch(delta -> consumes(delta, resource));
+      if (ONLINE.equals(P4kReducedCells.text(state.get("name")))) {
+        if (!online && consumed && !statesDraw(consumptions(ONLINE, state).keySet(), resource)) {
+          return true;
+        }
+        online = true;
+      } else {
+        drawnElsewhere |= consumed;
+      }
+    }
+    return !online && drawnElsewhere;
+  }
+
+  private static boolean consumes(@NotNull JsonNode delta, @NotNull String resource) {
+    String kind = P4kReducedCells.text(delta.get("kind"));
+    return kind != null
+        && CONSUMING.contains(kind)
+        && resource.equals(
+            P4kReducedCells.text(P4kReducedCells.field(delta, "consumption").get("resource")));
+  }
+
+  private static boolean statesDraw(@NotNull Set<GameItemFact> read, @NotNull String resource) {
+    return DRAWS.stream()
+        .filter(draw -> draw.state().equals(ONLINE) && draw.resource().equals(resource))
+        .map(Draw::fact)
+        .anyMatch(read::contains);
   }
 
   /**
@@ -182,7 +259,7 @@ final class P4kReducedFlowFacts {
    */
   @NotNull
   static Set<String> unreadStates(@NotNull JsonNode row) {
-    return unread(row, STATE_KEYS);
+    return unread(row, STATE_KEYS::contains);
   }
 
   /**
@@ -193,17 +270,28 @@ final class P4kReducedFlowFacts {
    */
   @NotNull
   static Set<String> unreadGeneration(@NotNull JsonNode row) {
-    return unread(row, GENERATION_KEYS);
+    return unread(row, GENERATION_KEYS::contains);
+  }
+
+  /**
+   * Lists what keeps the import from telling what a component draws: the resources or an amount.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the paths that cannot be read
+   */
+  @NotNull
+  static Set<String> unreadDraws(@NotNull JsonNode row) {
+    return unread(row, path -> CONSUMPTION_KEYS.contains(path) || path.startsWith(CONSUMPTION));
   }
 
   @NotNull
-  private static Set<String> unread(@NotNull JsonNode row, @NotNull Set<String> keys) {
+  private static Set<String> unread(@NotNull JsonNode row, @NotNull Predicate<String> asked) {
     JsonNode states = row.get(STATES);
     Set<String> paths =
         P4kReducedStatForms.unusable(P4kReducedItemStats.Paths.RESOURCE_COMPONENTS, row).stream()
             .filter(path -> path.startsWith(COMPONENT))
             .map(path -> path.substring(COMPONENT.length()))
-            .filter(keys::contains)
+            .filter(asked)
             .collect(Collectors.toCollection(TreeSet::new));
     if (P4kReducedCells.gap(states) == P4kGap.UNKNOWN) {
       paths.add(STATES);

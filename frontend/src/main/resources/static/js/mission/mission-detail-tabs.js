@@ -48,11 +48,11 @@ function initMissionDetailTabs() {
         return null;
     }
     const EDIT_KEY = 'verw';
-    const viewKeys = tabs.map((t) => t.getAttribute('data-tab'));
+    const LOADOUTS_KEY = 'loadouts';
+    const loadoutsTab = document.getElementById('tab-loadouts');
     const verwPane = document.getElementById('pane-verw');
     const editBtn = document.getElementById('mission-edit-btn');
     const editDone = document.getElementById('mission-edit-done');
-    const validKeys = verwPane && editBtn ? viewKeys.concat(EDIT_KEY) : viewKeys.slice();
     const storeKey = `krt.einsatz.${window.missionId || 'new'}.tab`;
     let dirty = false;
     /** @type {string | null} */
@@ -70,6 +70,34 @@ function initMissionDetailTabs() {
 
     function currentKey() {
         return current;
+    }
+
+    /** @returns {HTMLElement[]} the tabs the member may open */
+    function shownTabs() {
+        return tabs.filter((t) => !t.hidden);
+    }
+
+    /**
+     * @param {string} key the tab key
+     * @returns {boolean} whether the page has that tab for the member
+     */
+    function isValid(key) {
+        return key === EDIT_KEY
+            ? Boolean(verwPane && editBtn)
+            : shownTabs().some((t) => t.getAttribute('data-tab') === key);
+    }
+
+    /**
+     * Shows or hides the tab of the loadouts; the overview takes the place of an open one.
+     *
+     * @param {boolean} readable whether the member reads them
+     */
+    function showLoadoutsTab(readable) {
+        if (!loadoutsTab) return;
+        loadoutsTab.hidden = !readable;
+        if (readable) return;
+        if (lastView === LOADOUTS_KEY) lastView = 'ueb';
+        if (current === LOADOUTS_KEY) apply(lastView);
     }
 
     /** @param {string} key the tab key to show */
@@ -103,7 +131,7 @@ function initMissionDetailTabs() {
      * @returns {Promise<boolean>} whether the tab changed
      */
     async function show(key, push) {
-        if (!validKeys.includes(key) || key === currentKey()) {
+        if (!isValid(key) || key === currentKey()) {
             return false;
         }
         if (dirty) {
@@ -148,18 +176,18 @@ function initMissionDetailTabs() {
      */
     function resolveInitial(useStore) {
         const q = new URLSearchParams(window.location.search).get('tab');
-        if (q && validKeys.includes(q)) return q;
+        if (q && isValid(q)) return q;
         const h = (window.location.hash.match(/tab=([\w-]+)/) || [])[1];
-        if (h && validKeys.includes(h)) return h;
+        if (h && isValid(h)) return h;
         if (
             document.querySelector('#pane-verw #mission-form .field-error:not(:empty)') &&
-            validKeys.includes(EDIT_KEY)
+            isValid(EDIT_KEY)
         )
             return EDIT_KEY;
         if (useStore) {
             try {
                 const s = localStorage.getItem(storeKey);
-                if (s && validKeys.includes(s)) return s;
+                if (s && isValid(s)) return s;
             } catch {}
         }
         return 'ueb';
@@ -190,10 +218,12 @@ function initMissionDetailTabs() {
         'keydown',
         (e) => {
             if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-            const i = tabs.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+            const shown = shownTabs();
+            const i = shown.indexOf(/** @type {HTMLElement} */ (document.activeElement));
             if (i < 0) return;
             e.preventDefault();
-            const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+            const next =
+                shown[(i + (e.key === 'ArrowRight' ? 1 : shown.length - 1)) % shown.length];
             next.focus();
             show(/** @type {string} */ (next.getAttribute('data-tab')), true);
         },
@@ -208,6 +238,9 @@ function initMissionDetailTabs() {
             show(/** @type {string} */ (card.getAttribute('data-tab-jump')), true);
         });
     });
+
+    document.addEventListener('krt:mission-loadouts', (e) => showLoadoutsTab(e.detail.readable));
+    document.addEventListener('krt:loadouts-withheld', () => showLoadoutsTab(false));
 
     apply(resolveInitial(true));
     return {

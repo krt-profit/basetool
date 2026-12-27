@@ -48,6 +48,7 @@ class P4kLoadoutReconciler {
   private final ShipTypeLoadoutDigestRepository digestRepository;
   private final GameItemLoadoutPortRepository itemPortRepository;
   private final GameItemLoadoutDigestRepository itemDigestRepository;
+  private final P4kFactoryPartReconciler factoryPartReconciler;
   private final EntityManager entityManager;
 
   /**
@@ -67,8 +68,9 @@ class P4kLoadoutReconciler {
   }
 
   /**
-   * Stores the ship and item loadouts of a run; items and ships must be reconciled first. A preview
-   * reports the loadouts and writes nothing; an APPLY writes only the trees whose digest changed.
+   * Stores the ship and item loadouts of a run and what is stated about the factory parts that are
+   * no item (REQ-P4K-123); items and ships must be reconciled first. A preview reports the loadouts
+   * and writes nothing; an APPLY writes only the trees whose digest changed.
    *
    * @param loadouts the catalogue's loadouts
    * @param catalogue the catalogue, for the owners' identifiers, the texts and the completeness
@@ -98,6 +100,7 @@ class P4kLoadoutReconciler {
             entityManager,
             itemPortRepository,
             itemDigestRepository);
+    P4kMountedParts mounted = new P4kMountedParts(catalogue.ships(), catalogue.items(), items);
     P4kUnreadKeys unread = new P4kUnreadKeys();
     loadouts.forEach(loadout -> {
       watchKeys(loadout, unread);
@@ -106,9 +109,12 @@ class P4kLoadoutReconciler {
       } else if (loadout.isItem()) {
         itemTrees.accept(loadout);
       }
+      mounted.accept(loadout);
     });
     ships.finish();
     itemTrees.finish();
+    factoryPartReconciler.reconcile(
+        mounted.guids(), unread.isEmpty() && mounted.isAllTold(), items, catalogue, context);
     unread.counted().forEach(context.getReport()::unreadableKey);
     P4kCatalogueHead head = catalogue.head();
     ships.sweep(head, P4kCatalogue.LOADOUTS, unread.isEmpty());

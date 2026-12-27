@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.blueprint.web;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintCraftabilityDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintCraftabilityService;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintImportApplyRequest;
@@ -34,8 +36,6 @@ import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprin
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintRecipeResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintService;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintUpdateRequest;
-import de.greluc.krt.profit.basetool.backend.blueprint.internal.RecipeQualityRequest;
-import de.greluc.krt.profit.basetool.backend.blueprint.internal.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;

@@ -597,7 +597,9 @@ erasure register (REQ-DATA-048), writes the deletion's audit rows from the count
 return and removes the account row. Each module that holds
 member data owns its participant: `MaterialExchangeOfferErasure`, `InventoryUserErasure`,
 `HangarUserErasure`, `PersonalInventoryErasureService`, `PersonalBlueprintUserErasure`
-and `NotificationUserErasure` purge;
+and `NotificationUserErasure` purge; `LoadoutUserErasure` records how many loadouts go with the
+member's ships (`ship_loadout` cascades with `ship`, REQ-LOADOUT-045), deletes the reports about them and takes name
+  and text from the member's open reports (REQ-LOADOUT-050);
 `MissionOwnerReassignment` and `RefineryOwnerReassignment` hand shared aggregates to the
 fallback admin; `OperationPayoutMemberUnlink`, `MissionMemberUnlink`, `JobOrderMemberUnlink`,
 `MaterialAliasAuthorUnlink` and `SupplyUserErasure` clear back-references.
@@ -804,11 +806,16 @@ repeats with its next run; a P4K import ends as failed and is started again by a
 bound counts per wait, so a statement that waits for several locks one after the other can take
 longer.
 
+**A request that can write and meets the query timeout** rolls back whole and is answered
+`409 PESSIMISTIC_LOCK` as well, which asks to try again; a read that meets it is answered `500`. The
+write may have waited for several locks or been slow itself, so each one is counted and reported
+apart from the lock waits (`BackendWriteQueryTimeouts`, REQ-OBS-011).
+
 - **A transaction may set its own bound** with a transaction-local `lock_timeout` (the patch-change
-  trigger 20 s, REQ-PATCH-005; a member write's wait for the loaner-grants lock 1.5 s,
+  trigger 20 s, REQ-PATCH-005; a member write's wait for the loaner locks or for a ship 1.5 s,
   REQ-HANGAR-036); the general one is back when it ends.
-- **It is shorter than the query timeout**, so a lock wait inside a query ends as one and is
-  answered `409`; the query timeout still ends a query whose waits and own work together reach it.
+- **It is shorter than the query timeout**, so a single lock wait inside a query ends as one; the
+  query timeout still ends a query whose waits and own work together reach it.
   A lock timeout that is not below the query timeout, which Hibernate rounds to whole seconds,
   fails the startup, so an environment that lowers `APP_DB_QUERY_TIMEOUT_MS` to less than 25.5 s
   lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
@@ -827,13 +834,16 @@ longer.
   lock and an advisory lock each end after the lock timeout while another session holds the lock;
   the API answers what Hibernate throws then `409 PESSIMISTIC_LOCK`, also when a service flushed
   the `EntityManager` itself.
+- [x] A write the query timeout ended is answered `409 PESSIMISTIC_LOCK`, counted, logged at WARN
+  and reported by an alert; a read is answered `500`.
 - [x] A transaction's own `lock_timeout` holds until it ends; the general one applies again after it.
 - [x] Flyway's connections carry no lock timeout, and a timeout of zero is refused.
 - [x] The startup fails unless the lock timeout is below the query timeout in whole seconds.
 - [x] The backend's generated environment passes both timeouts with the application's defaults.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
-timeout), `DatabaseLockTimeoutConfigTest` · **Code:**
+timeout), `DatabaseLockTimeoutConfigTest`, `GlobalExceptionHandlerTest`,
+`PatchChangeQueryTimeoutTest` · **Code:** `ConcurrencyProblemHandlers#handleQueryTimeout`,
 `spring.jpa.properties.jakarta.persistence.query.timeout` and `app.database.lock.timeout` in
 `backend/src/main/resources/application.yml`, `DatabaseLockTimeoutConfig`, `DatabaseLockProperties`,
 `DatabaseMigrationConfig`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
@@ -1377,7 +1387,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 123 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_pool`, `blueprint_pool_reward_source`, `blueprint_pool_slot`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `cargo_loading_rule`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_contract`, `game_contract_blueprint_reward`, `game_contract_fixed_reward`, `game_contract_offer_place`, `game_contract_pickup_place`, `game_contract_reputation_gain`, `game_contract_scenario`, `game_contract_scenario_tier`, `game_contract_standing_requirement`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_cargo_grid`, `game_item_default_mount`, `game_item_fact`, `game_item_flight_controller`, `game_item_fuel_capacity`, `game_item_loadout_digest`, `game_item_loadout_port`, `game_item_mining_laser`, `game_item_missile`, `game_item_pilot_control`, `game_item_port`, `game_item_price`, `game_item_redirect`, `game_item_resource_output`, `game_item_signature`, `game_item_stat`, `game_item_tags`, `game_item_weapon_mode`, `job_type`, `jump_point_edge`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_redirect`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `orbit_distance`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `resource_type`, `resource_type_cargo_container`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_object_redirect`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
+| `catalogue` | 125 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_pool`, `blueprint_pool_reward_source`, `blueprint_pool_slot`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `cargo_loading_rule`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_contract`, `game_contract_blueprint_reward`, `game_contract_fixed_reward`, `game_contract_offer_place`, `game_contract_pickup_place`, `game_contract_reputation_gain`, `game_contract_scenario`, `game_contract_scenario_tier`, `game_contract_standing_requirement`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_cargo_grid`, `game_item_default_mount`, `game_item_fact`, `game_item_flight_controller`, `game_item_fuel_capacity`, `game_item_loadout_digest`, `game_item_loadout_port`, `game_item_mining_laser`, `game_item_missile`, `game_item_pilot_control`, `game_item_port`, `game_item_price`, `game_item_redirect`, `game_item_resource_output`, `game_item_signature`, `game_item_stat`, `game_item_tags`, `game_item_unstated_draw`, `game_item_weapon_mode`, `job_type`, `jump_point_edge`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loadout_factory_part`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_redirect`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `orbit_distance`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `resource_type`, `resource_type_cargo_container`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_object_redirect`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |
@@ -1387,8 +1397,10 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `hangar` | 2 | `hangar_loaner_hidden`, `ship` |
 | `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
 | `reputation` | 2 | `member_reputation`, `member_reputation_sharing` |
+| `loadout` | 8 | `loadout_disputed_value`, `loadout_share_report`, `loadout_value_report`, `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
+| `sharing` | 3 | `issued_share_code`, `share_code`, `sharing_ban` |
 | `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
-| `mission` | 18 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit` |
+| `mission` | 19 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit`, `mission_unit_loadout_choice` |
 | `refinery` | 2 | `refinery_good`, `refinery_order` |
 | `joborder` | 27 | `job_order`, `job_order_assignees`, `job_order_handover`, `job_order_handover_credit`, `job_order_handover_item`, `job_order_item`, `job_order_item_handover`, `job_order_item_handover_entry`, `job_order_item_material`, `job_order_linked_money_attempt`, `job_order_material`, `job_order_money_account_holding`, `job_order_money_commitment`, `job_order_money_commitment_change`, `job_order_money_correction_entry`, `job_order_money_holder`, `job_order_money_holder_change`, `job_order_money_operation`, `job_order_money_recipient`, `job_order_money_refused_attempt`, `job_order_money_target`, `job_order_money_target_change`, `job_order_participation`, `job_order_unit_read_history`, `material_claim`, `material_provision_credit`, `material_provision_fragment` |
 | `materialexchange` | 4 | `material_exchange_interest`, `material_exchange_offer`, `material_exchange_request`, `material_exchange_request_interest` |
@@ -1415,6 +1427,8 @@ The listed crossings:
 | The V469 change-feed trigger `trg_hangar_loaner_hidden_exchange_change` on `hangar_loaner_hidden` | `exchange_change` (write), `app_user`, `ship` (read) | A hide mark that is set, cleared or moved announces the member's loaner of its type under `LOANER` when one is held (REQ-XCH-058) |
 | The V296/V297 org-stock trigger functions as V429 replaced them | `exchange_change` (write), `org_unit`, `inventory_item`, `inventory_item_mission_allocation` (read) | A shared row's own write, or the write of its earmarks, names the row in `exchange_change.org_entry_id` (partial index `idx_exchange_change_org_entry`, only the row id, purged with the feed); a lot-level re-announce leaves it `NULL` (REQ-PATCH-057) |
 | `InventoryItemRepository#findExchangeLots`, `#findExchangeLotsByKeys`, `#findExchangeOrgLots`, `#findExchangeOrgLotsByKeys` | `city`, `game_item`, `location`, `material`, `space_station`, `starmap_object` (read) | Catalogue names and the place's starmap GUID joined into the exchange's stock lots |
+| The data export sections `loadouts`, `loadoutSlots`, `loadoutNotes` and `loadoutWeaponAssignments` of `loadout` | `ship`, `ship_type`, `game_item` (read) | A loadout has no member column; its rows and those of its slots, notes and weapon assignments reach the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
+| The data export section `missionLoadoutChoices` of `mission` | `ship`, `ship_type`, `ship_loadout` (read) | A choice has no member column; it reaches the member through the ship's owner (REQ-LOADOUT-050, listed in `PersonalDataExportOwnershipTest`) |
 | `PersonalBlueprintRepository#grantDefaultBlueprintsToAllUsers` | `app_user` (read) | Grants the default set to every active account in one statement |
 | `OperationPayoutStatusRepository#rekeyDeletedMember` | `mission`, `mission_participant` (read) | Re-keys a deleted member's payout marks to the key of the member's participation (REQ-DATA-008) |
 
@@ -2181,7 +2195,10 @@ units, mission template units and the items the catalogue links to a vehicle. It
 managed rows, so every changed row keeps its optimistic lock, and audits it in its own area:
 `HANGAR_SHIP_CATALOGUE_REASSIGNED`, `MISSION_CATALOGUE_REASSIGNED`. The catalogue records the merge
 as `CATALOGUE_SHIP_TYPE_MERGED` with the merged id, the evidence and the number of moved
-references. The open hangar and template views hear of the change through live sync.
+references. The open hangar and template views hear of the change through live sync. The participants
+run in the order of their `@Order`, so the ships are locked before the mission units that carry them.
+A P4K APPLY that merges several ship types locks the ships of all of them first, those of
+the surviving types included, in ascending id order (`ShipTypeShipLocks`).
 
 The loaner matrix moves its mappings the same way (`LoanerTextShipTypeReferences`, REQ-HANGAR-027):
 a text that maps to the merged type maps to the survivor instead, once even when it named both, and
@@ -2217,9 +2234,9 @@ the append-only journal keeps the merged id. A row holding a P4K GUID is merged 
 record left the catalogue (REQ-P4K-053); otherwise it never is (REQ-P4K-007).
 
 **Enforced by:** `ShipTypeMergeServiceTest`, `LoanerTextMappingsIntegrationTest`,
-`ShipTypeMergeLoanersIntegrationTest` · **Code:**
+`ShipTypeMergeLoanersIntegrationTest`, `P4kShipTwinsLockOrderTest` · **Code:**
 `ShipTypeMergeService`, `ShipTypeIdentityReferences`, `ShipTypeReassignmentParticipant` and its
-implementations · **ADR:**
+implementations, `ShipTypeShipLocks` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-DATA-043 — a ship UEX lists twice keeps one listing

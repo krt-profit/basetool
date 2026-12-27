@@ -422,6 +422,55 @@ public enum NotificationType {
   HANGAR_POSSIBLE_FORMER_LOANERS,
 
   /**
+   * Ships left the recipient's hangar and took loadouts along (REQ-LOADOUT-055), rendered with the
+   * ship type names {@code ships} and the number of {@code loadouts}; its {@code markCode} picks
+   * the singular.
+   */
+  HANGAR_LOADOUTS_LOST,
+
+  /**
+   * A patch change cleared the active loadout of the recipient's ships (REQ-LOADOUT-047), rendered
+   * with the patch label {@code patch} and the number of ships {@code count}.
+   */
+  LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+
+  /**
+   * A P4K import made loadouts of the recipient stale (REQ-LOADOUT-022), rendered with the number
+   * of {@code ships} and of {@code loadouts}.
+   */
+  LOADOUT_STALE_AFTER_IMPORT,
+
+  /** An administrator banned the member from sharing by code (REQ-LOADOUT-042). */
+  SHARING_BAN_SET,
+
+  /** An administrator lifted the member's sharing ban (REQ-LOADOUT-042). */
+  SHARING_BAN_LIFTED,
+
+  /**
+   * A shared loadout got its first open report (REQ-LOADOUT-041), rendered with the name of the
+   * ship's type {@code shipType}.
+   */
+  LOADOUT_SHARE_REPORTED,
+
+  /**
+   * Three members reported the same value of the loadout calculator (REQ-LCALC-011), rendered with
+   * the name of the ship's type {@code shipType}.
+   */
+  LOADOUT_VALUE_DISPUTED,
+
+  /**
+   * An administrator ended the share of the recipient's loadout (REQ-LOADOUT-041), rendered with
+   * the name of the ship's type {@code shipType}.
+   */
+  LOADOUT_SHARE_ENDED_BY_ADMIN,
+
+  /**
+   * An administrator deleted a loadout of the recipient (REQ-LOADOUT-036), rendered with the name
+   * of the ship's type {@code shipType}.
+   */
+  LOADOUT_DELETED_BY_ADMIN,
+
+  /**
    * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
    * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
    */
@@ -584,6 +633,10 @@ public enum NotificationType {
           PURCHASING_RESUMED,
           PURCHASING_DELEGATE_APPOINTED,
           PURCHASING_DELEGATE_REVOKED,
+          SHARING_BAN_SET,
+          SHARING_BAN_LIFTED,
+          LOADOUT_SHARE_ENDED_BY_ADMIN,
+          LOADOUT_DELETED_BY_ADMIN,
           USER_ROLE_CHANGED ->
           false;
       case JOB_ORDER_CREATED,
@@ -595,6 +648,8 @@ public enum NotificationType {
           BANK_BOOKING_REQUEST_RESPONSIBLE_CONFIRMED,
           BANK_BOOKING_REQUEST_RESPONSIBLE_REJECTED,
           DISCORD_REGISTRATION_PENDING,
+          LOADOUT_SHARE_REPORTED,
+          LOADOUT_VALUE_DISPUTED,
           MATERIAL_EXCHANGE_INTEREST_REGISTERED,
           MATERIAL_REQUEST_FULFILLMENT_SIGNALLED,
           EXCHANGE_BULK_UNDO_APPLIED,
@@ -652,6 +707,9 @@ public enum NotificationType {
           HANGAR_LOANERS_VISIBILITY_CHANGED_BY_ADMIN,
           HANGAR_CHANGED_BY_CATALOGUE,
           HANGAR_POSSIBLE_FORMER_LOANERS,
+          HANGAR_LOADOUTS_LOST,
+          LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+          LOADOUT_STALE_AFTER_IMPORT,
           LOANER_MATRIX_REVISION_WAITING,
           BLUEPRINT_CHANGED_BY_ADMIN,
           BLUEPRINT_PURGED_BY_ADMIN,

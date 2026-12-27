@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityRejection;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityState;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

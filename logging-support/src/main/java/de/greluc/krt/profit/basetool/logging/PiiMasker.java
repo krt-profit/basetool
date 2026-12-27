@@ -35,6 +35,8 @@ import org.jetbrains.annotations.Nullable;
  *       followed by a separator become {@code ***}.
  *   <li>Values after {@code password}, {@code passwd} or {@code secret} followed by {@code :} or
  *       {@code =} become {@code ***}.
+ *   <li>The code of a share link, {@code /trade-routes/code/…} or {@code /loadouts/code/…}, becomes
+ *       {@code ***} (REQ-TRADE-089).
  * </ul>
  *
  * <p>Structured JSON values are masked by the encoder before serialization.
@@ -52,6 +54,10 @@ public final class PiiMasker {
   private static final String CREDENTIAL_PATTERN =
       "(?i)((?:password|passwd|secret)[\"']?\\s*[:=]\\s*[\"']?)([^\\s,;\"'&)\\]}]+)";
 
+  /** The slashes may be percent-encoded, as in a link that another address carries. */
+  private static final String SHARE_LINK_PATTERN =
+      "(?i)((?:/|%2F)(?:trade-routes|loadouts)(?:/|%2F)code(?:/|%2F))([^/?#&\\s\"'<>]+)";
+
   private static final Pattern PII_PATTERN =
       Pattern.compile(
           JWT_PATTERN
@@ -60,7 +66,9 @@ public final class PiiMasker {
               + "|"
               + KEYWORD_TOKEN_PATTERN
               + "|"
-              + CREDENTIAL_PATTERN);
+              + CREDENTIAL_PATTERN
+              + "|"
+              + SHARE_LINK_PATTERN);
 
   private PiiMasker() {}
 
@@ -93,6 +101,8 @@ public final class PiiMasker {
         matcher.appendReplacement(sb, Matcher.quoteReplacement(matcher.group(3)) + "***");
       } else if (matcher.group(5) != null && matcher.group(6) != null) {
         matcher.appendReplacement(sb, Matcher.quoteReplacement(matcher.group(5)) + "***");
+      } else if (matcher.group(7) != null && matcher.group(8) != null) {
+        matcher.appendReplacement(sb, Matcher.quoteReplacement(matcher.group(7)) + "***");
       }
     }
     matcher.appendTail(sb);

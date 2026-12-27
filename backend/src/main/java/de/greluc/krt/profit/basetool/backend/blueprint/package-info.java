@@ -32,6 +32,7 @@
       "orgunit::api",
       "platform::api",
       "scope::api",
+      "sharing::api",
       "starmap::api",
       "travel::api"
     })

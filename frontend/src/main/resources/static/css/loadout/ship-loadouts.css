@@ -1,0 +1,532 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .lo-subtitle {
+        margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+        color: var(--color-gray-2-text);
+    }
+    .lo-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--space-3);
+        margin-bottom: var(--space-3);
+    }
+    .lo-actions,
+    .lo-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+    }
+    .lo-tabs {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin-block-end: 0;
+    }
+    .lo-tab-name {
+        letter-spacing: normal;
+        text-transform: none;
+    }
+    .lo-tabs .chip {
+        margin-left: var(--space-2);
+    }
+    .lo-share {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+    }
+    .lo-text {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+    .lo-shared-name {
+        margin: 0 0 var(--space-1);
+        overflow-wrap: anywhere;
+    }
+    .lo-facts {
+        max-width: 95ch;
+        margin: 0 0 var(--space-4);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .lo-build,
+    .lo-path,
+    .lo-size {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+    }
+    .lo-path {
+        overflow-wrap: anywhere;
+    }
+    .lo-orphans {
+        margin-bottom: var(--space-4);
+    }
+    /* Floats let the values stick at the top and the save bar at the bottom of one tall block. */
+    .lo-editor {
+        --lo-values-width: 370px;
+
+        display: flow-root;
+    }
+    .lo-editor .form-group > label {
+        display: block;
+        margin-bottom: var(--space-2);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+        font-weight: var(--fw-bold);
+    }
+    .lo-editor .form-group > :is(input, select, textarea) {
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .lo-editor__slots {
+        float: left;
+        width: calc(100% - var(--lo-values-width) - var(--space-4));
+    }
+    .lo-dock {
+        display: contents;
+    }
+    .lo-dock > .form-actions--sticky {
+        clear: both;
+    }
+    .lo-editor__values {
+        float: right;
+        width: var(--lo-values-width);
+        position: sticky;
+        top: calc(var(--krt-header-height, 64px) + var(--space-3));
+        max-height: calc(100vh - 170px);
+        margin-top: 0;
+        overflow-y: auto;
+    }
+    .lo-band {
+        margin: 0 0 var(--space-4);
+    }
+    .lo-band__title {
+        margin: 0;
+        padding: var(--space-2) var(--space-4);
+        background: var(--surface-bar);
+        border-bottom: 2px solid var(--color-primary);
+        border-radius: calc(var(--radius-box) - 1px) calc(var(--radius-box) - 1px) 0 0;
+        color: var(--color-title);
+        font-size: var(--fs-xs);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .lo-rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .lo-rows > li + li,
+    .lo-run .lo-rows > li {
+        border-top: 1px solid var(--color-gray-3);
+    }
+    .lo-row {
+        --lo-indent: 0;
+        display: grid;
+        grid-template:
+            'slot part values' auto
+            'slot chips values' auto / 11rem minmax(0, 1fr) minmax(0, auto);
+        gap: 0 var(--space-3);
+        align-items: center;
+        min-height: 46px;
+        padding: var(--space-2) var(--space-3);
+        padding-left: calc(var(--space-4) + var(--lo-indent) * 22px);
+    }
+    .lo-row.lo-indent-1 {
+        --lo-indent: 1;
+    }
+    .lo-row.lo-indent-2 {
+        --lo-indent: 2;
+    }
+    .lo-row.lo-indent-3 {
+        --lo-indent: 3;
+    }
+    .lo-row.lo-indent-4 {
+        --lo-indent: 4;
+    }
+    .lo-row.is-set {
+        box-shadow: inset 3px 0 0 var(--color-primary);
+    }
+    .lo-row.is-stale {
+        box-shadow: inset 3px 0 0 var(--color-warning-text);
+    }
+    .lo-run > summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding-right: var(--space-3);
+        cursor: pointer;
+        list-style: none;
+    }
+    .lo-run > summary::-webkit-details-marker {
+        display: none;
+    }
+    .lo-run[open] > summary > .krt-icon {
+        transform: rotate(180deg);
+    }
+    .lo-run > summary:hover {
+        background: var(--surface-card);
+    }
+    .lo-panel {
+        display: grid;
+        gap: var(--space-3);
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        background: var(--color-surface-input);
+    }
+    /* Only the last row on view, closed or open, reaches the rounded corners of its box. */
+    .lo-rows > li:not(:last-child) {
+        --flush-corner-bottom: 0;
+    }
+    .lo-only-deviations .lo-rows > li:not(:has(~ li:not(.lo-factory))) {
+        --flush-corner-bottom: inherit;
+    }
+    .lo-band > :last-child,
+    .lo-rows > li > .lo-row,
+    .lo-run > :last-child,
+    .lo-run:not([open]) > summary,
+    .lo-run:not([open]) > summary > .lo-row {
+        border-radius: 0 0 var(--flush-corner-bottom) var(--flush-corner-bottom);
+    }
+    .lo-panel > .form-hint {
+        margin: 0;
+    }
+    .lo-assign {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+        font-size: var(--fs-sm);
+    }
+    .lo-field {
+        max-width: 24rem;
+        margin: 0;
+    }
+    .lo-quality {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+        gap: var(--space-3);
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .lo-quality > legend {
+        margin-bottom: var(--space-2);
+        padding: 0;
+    }
+    .lo-quality > .form-hint {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+    .lo-note {
+        display: grid;
+        gap: var(--space-2);
+        max-width: 40rem;
+    }
+    .lo-note .form-group {
+        margin: 0;
+    }
+    .lo-pick {
+        letter-spacing: normal;
+        text-align: left;
+        text-transform: none;
+        white-space: normal;
+    }
+    .lo-pick + .lo-chips {
+        margin-top: var(--space-1);
+    }
+    .lo-row > .lo-chips {
+        grid-area: chips;
+        margin-top: var(--space-1);
+    }
+    .lo-row > .lo-chips:not(:has(*)) {
+        display: none;
+    }
+    .lo-row__slot {
+        grid-area: slot;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .lo-row__part {
+        grid-area: part;
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+        overflow-wrap: anywhere;
+    }
+    .lo-row > .lo-row__part:first-child {
+        grid-area: 1 / 1 / -1 / -1;
+    }
+    .lo-empty {
+        color: var(--color-gray-2-text);
+        font-weight: 400;
+    }
+    .lo-row__values {
+        display: flex;
+        grid-area: values;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0 var(--space-3);
+        color: var(--color-gray-1);
+        font-size: var(--fs-xs);
+        font-variant-numeric: tabular-nums;
+    }
+    .lo-row__label {
+        color: var(--color-gray-2-text);
+    }
+    .lo-values-all > .card-title {
+        margin-bottom: var(--space-3);
+    }
+    .lo-values + .lo-values {
+        margin-top: var(--space-4);
+    }
+    .lo-values h3 {
+        margin: 0 0 var(--space-1);
+        color: var(--color-title);
+        font-size: var(--fs-xs);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .lo-values dl {
+        margin: 0;
+    }
+    .lo-value {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 var(--space-3);
+        align-items: baseline;
+        padding: var(--space-1) 0;
+        border-bottom: 1px solid var(--color-gray-3);
+        font-size: var(--fs-sm);
+    }
+    .lo-value dt {
+        color: var(--color-gray-1);
+        font-weight: 400;
+    }
+    .lo-value dd {
+        margin: 0;
+        color: var(--color-text-strong);
+        font-variant-numeric: tabular-nums;
+        font-weight: var(--fw-bold);
+        text-align: right;
+    }
+    .lo-value .lo-value__note {
+        grid-column: 1 / -1;
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+        font-weight: 400;
+        text-align: left;
+    }
+    .lo-value .lo-value__difference {
+        grid-column: 1 / -1;
+        color: var(--color-gray-1);
+        font-size: var(--fs-xs);
+        font-weight: 400;
+    }
+    .lo-line {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-3);
+        min-height: var(--touch-target-dense);
+        padding: var(--space-1) 0;
+        background: none;
+        border: 0;
+        color: var(--color-gray-1);
+        font: inherit;
+        font-size: var(--fs-sm);
+        text-align: left;
+        cursor: pointer;
+    }
+    .lo-line:hover .lo-line__name {
+        color: var(--color-primary);
+    }
+    .lo-line:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+    .lo-line__name {
+        color: var(--color-text-strong);
+        text-decoration: underline;
+    }
+    .lo-choice {
+        display: grid;
+        gap: var(--space-1);
+        margin-top: var(--space-2);
+    }
+    .lo-choice > select {
+        width: 100%;
+        max-width: 24rem;
+    }
+    .lo-cell-value {
+        display: block;
+    }
+    .lo-values__group {
+        margin: var(--space-2) 0 0;
+        color: var(--color-text-strong);
+        font-size: var(--fs-sm);
+        overflow-wrap: anywhere;
+    }
+    .lo-part-values > summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        min-height: 44px;
+        color: var(--color-text-strong);
+        cursor: pointer;
+        list-style: none;
+        overflow-wrap: anywhere;
+    }
+    .lo-part-values > summary::-webkit-details-marker {
+        display: none;
+    }
+    .lo-part-values[open] > summary > .krt-icon {
+        transform: rotate(180deg);
+    }
+    .lo-reading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        margin-bottom: var(--space-3);
+    }
+    .lo-reading > .form-hint {
+        flex-basis: 100%;
+        margin: 0;
+    }
+    .lo-no-deviation,
+    .lo-only-deviations .lo-factory,
+    .lo-editor--compare-switch .lo-value__difference {
+        display: none;
+    }
+    .lo-only-deviations .lo-no-deviation,
+    .lo-compare .lo-editor--compare-switch .lo-value__difference {
+        display: block;
+    }
+    .krt-modal.lo-window {
+        max-width: 1240px;
+    }
+    .lo-window .lo-editor__values {
+        top: 0;
+    }
+    .lo-phonebar {
+        display: none;
+    }
+    .lo-assumptions {
+        margin: var(--space-2) 0 0;
+        padding: 0;
+        color: var(--color-gray-1);
+        font-size: var(--fs-xs);
+        list-style: none;
+    }
+
+    @media (width <= 1024px) {
+        .lo-editor__slots,
+        .lo-editor__values {
+            float: none;
+            width: auto;
+        }
+        /* The bars keep their height; the open list of values takes what the free height leaves. */
+        .lo-dock {
+            --lo-dock-bottom: var(--krt-footer-height, 0px);
+
+            position: sticky;
+            bottom: var(--lo-dock-bottom);
+            z-index: 21;
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100dvh - var(--krt-header-height, 0px) - var(--lo-dock-bottom));
+        }
+        /* The scrolling body of the window has a padding below the content. */
+        .lo-window .lo-dock {
+            bottom: calc(-1 * var(--space-4));
+            max-height: 70dvh;
+        }
+        .lo-dock > .form-actions--sticky {
+            position: static;
+            flex: none;
+            margin-top: 0;
+        }
+        .lo-editor__values {
+            position: static;
+            display: flex;
+            flex-flow: column nowrap;
+            order: 1;
+            min-height: 0;
+            max-height: none;
+            padding: 0;
+            overflow: visible;
+            background: var(--surface-bar);
+        }
+        .lo-phonebar {
+            position: relative;
+            display: flex;
+            flex: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--space-1) var(--space-3);
+            width: 100%;
+            min-height: 52px;
+            padding: var(--space-2) calc(var(--space-4) + var(--space-8)) var(--space-2)
+                var(--space-4);
+            background: none;
+            border: 0;
+            border-top: 2px solid var(--color-primary);
+            color: var(--color-gray-1);
+            font: inherit;
+            font-size: var(--fs-sm);
+            text-align: left;
+            cursor: pointer;
+        }
+        .lo-phonebar > .krt-icon {
+            position: absolute;
+            top: 50%;
+            right: var(--space-4);
+            transform: translateY(-50%) rotate(180deg);
+        }
+        .is-open > .lo-phonebar > .krt-icon {
+            transform: translateY(-50%);
+        }
+        .lo-values-all > .card-title {
+            display: none;
+        }
+        .lo-values-all {
+            display: none;
+            min-height: 0;
+            max-height: 50dvh;
+            padding: var(--space-3) var(--space-4);
+            overflow-y: auto;
+        }
+        .is-open > .lo-values-all {
+            display: block;
+        }
+    }
+
+    @media (width <= 768px) {
+        .lo-dock {
+            --lo-dock-bottom: var(--krt-tabbar-height, 0px);
+        }
+        .lo-bar {
+            flex-flow: column nowrap;
+            align-items: stretch;
+        }
+        .lo-actions > .btn {
+            flex: 1 1 auto;
+        }
+        .lo-row {
+            grid-template: 'slot' auto 'part' auto 'chips' auto 'values' auto / minmax(0, 1fr);
+            padding-left: calc(var(--space-3) + var(--lo-indent) * 12px);
+        }
+        .lo-row__values {
+            justify-content: flex-start;
+        }
+        .data-table--stack .lo-cell {
+            white-space: normal;
+        }
+    }
+}

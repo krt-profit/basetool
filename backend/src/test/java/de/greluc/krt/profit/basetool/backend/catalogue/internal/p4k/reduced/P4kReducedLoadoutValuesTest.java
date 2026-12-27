@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SignatureValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import java.util.Set;
@@ -64,6 +65,25 @@ class P4kReducedLoadoutValuesTest {
         .isEqualTo(
             stated(new MissileValues(new DamageByType(735.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.0)));
     assertThat(read().resourceOutput()).isNull();
+  }
+
+  @Test
+  void aBomb_statesItsDamagePerTypeAndItsRadii_likeAMissile() {
+    values.accept(
+        P4kReducedLoadoutValues.BOMBS,
+        explosive("bomb", damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile())
+        .isEqualTo(
+            stated(new MissileValues(new DamageByType(735.0, 0.0, 0.0, 0.0, 0.0, 0.0), 2.0, 3.0)));
+  }
+
+  @Test
+  void anExplosiveInTheDatasetOfTheOtherKind_statesNone() {
+    values.accept(
+        P4kReducedLoadoutValues.BOMBS, missile(damage("info", number(735)), number(2), number(3)));
+
+    assertThat(read().missile()).isEqualTo(stated(null));
   }
 
   @Test
@@ -225,6 +245,67 @@ class P4kReducedLoadoutValuesTest {
     assertThat(silent.of(ITEM, null).pilotControl()).isEqualTo(stated(null));
   }
 
+  /** The path of the amount {@link #consumption} states. */
+  private static final String DRAWN_AMOUNT =
+      "states.deltas.consumption.resourceAmountPerSecond.standardResourceUnits";
+
+  @Test
+  void aComponentThatDrawsInAnotherStateThanOnline_drawsAnUnstatedAmount() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing("Idle", consumption("Power", number(3))),
+            drawing("Charging", consumption("Coolant", number(3)))));
+
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, true)));
+  }
+
+  @Test
+  void aComponentWhoseOnlineDrawIsUnreadable_drawsAnUnstatedAmountOfThatResourceAlone() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing(
+                "Online", consumption("Power", UNREADABLE), consumption("Coolant", number(3)))));
+
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly(DRAWN_AMOUNT);
+  }
+
+  @Test
+  void aComponentWhoseStatesAreUnreadable_mayDrawBothResources() {
+    values.accept(RESOURCES, component(ITEM, 2, "states", UNREADABLE));
+
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, true));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly("states");
+  }
+
+  @Test
+  void aComponentThatStatesItsOnlineDraw_orDrawsNothing_drawsNeitherResourceUnstated() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing("Idle", consumption("Power", number(1)), consumption("Coolant", number(1))),
+            drawing("Online", consumption("Power", number(3)))));
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(false, false)));
+
+    P4kReducedLoadoutValues silent = new P4kReducedLoadoutValues();
+    silent.accept(RESOURCES, states(drawing("Idle")));
+    assertThat(silent.of(ITEM, null).unstatedDraw())
+        .isEqualTo(stated(new UnstatedDrawValues(false, false)));
+  }
+
+  @Test
+  void aSecondReadableDraw_doesNotStandInForAnUnreadableFirst() {
+    values.accept(
+        RESOURCES,
+        states(
+            drawing("Online", consumption("Power", UNREADABLE), consumption("Power", number(3)))));
+
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly(DRAWN_AMOUNT);
+  }
+
   @Test
   void theComponentWithTheLowestOrdinal_standsForItsItem() {
     for (int ordinal : new int[] {4, 2, 7}) {
@@ -234,7 +315,7 @@ class P4kReducedLoadoutValuesTest {
               ITEM,
               ordinal,
               "configuration",
-              configuration(damage("info", number(ordinal)), number(1), number(1))));
+              configuration("missile", damage("info", number(ordinal)), number(1), number(1))));
     }
 
     assertThat(read().missile().value().damage().physical()).isEqualTo(2.0);
@@ -263,16 +344,28 @@ class P4kReducedLoadoutValuesTest {
   @NotNull
   private static JsonNode missile(
       @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
-    return component(ITEM, 1, "configuration", configuration(damage, minRadius, maxRadius));
+    return explosive("missile", damage, minRadius, maxRadius);
+  }
+
+  @NotNull
+  private static JsonNode explosive(
+      @NotNull String kind,
+      @NotNull String damage,
+      @NotNull String minRadius,
+      @NotNull String maxRadius) {
+    return component(ITEM, 1, "configuration", configuration(kind, damage, minRadius, maxRadius));
   }
 
   @NotNull
   private static String configuration(
-      @NotNull String damage, @NotNull String minRadius, @NotNull String maxRadius) {
+      @NotNull String kind,
+      @NotNull String damage,
+      @NotNull String minRadius,
+      @NotNull String maxRadius) {
     return cell(
         object(
             "type",
-            "\"missile\"",
+            '"' + kind + '"',
             "value",
             object(
                 "explosionParams",
@@ -323,6 +416,26 @@ class P4kReducedLoadoutValuesTest {
                     cell(object("nominalSignature", electromagnetic)),
                     "IRSignature",
                     cell(object("nominalSignature", infrared))))));
+  }
+
+  @NotNull
+  private static String drawing(@NotNull String name, @NotNull String... deltas) {
+    return cell(object("name", text(name), "deltas", cell("[" + String.join(",", deltas) + "]")));
+  }
+
+  @NotNull
+  private static String consumption(@NotNull String resource, @NotNull String amount) {
+    return object(
+        "kind",
+        "\"consumption\"",
+        "consumption",
+        cell(
+            object(
+                "resource",
+                text(resource),
+                "resourceAmountPerSecond",
+                cell(
+                    object("kind", "\"standardResourceUnit\"", "standardResourceUnits", amount)))));
   }
 
   @NotNull

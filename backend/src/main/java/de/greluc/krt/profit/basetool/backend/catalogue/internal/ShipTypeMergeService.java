@@ -27,8 +27,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeShipLocks;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixApplications;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -55,8 +57,23 @@ class ShipTypeMergeService {
   private final LoanerGrantsLock grantsLock;
   private final ShipTypeRedirectRepository redirects;
   private final List<ShipTypeReassignmentParticipant> participants;
+  private final ShipTypeShipLocks shipLocks;
   private final LoanerMatrixApplications loanerMatrix;
   private final AuditRecorder auditRecorder;
+
+  /**
+   * Locks the ships of every ship type the caller's transaction is about to merge, those that stay
+   * included, in ascending id order across the types, so its merges take no ship after the first of
+   * them wrote mission units. The caller then holds the loaner-grants lock, which no new ship of
+   * these types passes, for the rest of its transaction.
+   *
+   * @param shipTypeIds the ship types, at least one
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  void lockShipsOf(@NotNull Collection<UUID> shipTypeIds) {
+    grantsLock.lock();
+    shipLocks.lockShipsOf(shipTypeIds);
+  }
 
   /**
    * Merges one ship type into another inside the caller's transaction. A row that holds a P4K GUID

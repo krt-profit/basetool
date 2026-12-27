@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.LostLoadouts;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -70,6 +71,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -83,6 +86,7 @@ import org.springframework.web.context.WebApplicationContext;
  * days here, so the undo's reach follows it. Writes commit.
  */
 @SpringBootTest
+@RecordApplicationEvents
 @TestPropertySource(properties = "app.exchange.change-retention.max-age=P30D")
 class ExchangeUndoControllerTest {
 
@@ -99,6 +103,7 @@ class ExchangeUndoControllerTest {
   @Autowired private BlueprintNameNormalizer normalizer;
   @Autowired private KnownExchangeClients knownClients;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private ApplicationEvents events;
   @Autowired private StockReads stock;
   @Autowired private StockCommands commands;
   @Autowired private StockQuantityProvenance provenance;
@@ -482,6 +487,101 @@ class ExchangeUndoControllerTest {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM exchange_ship_link WHERE user_id = ?", Integer.class, member))
         .isZero();
+  }
+
+  @Test
+  void aDeletedShipComesBackWithItsLoadoutsAndTheActiveMark_butWithoutNotes() throws Exception {
+    UUID removed = ship("Retired", shipType("Cutlass"));
+    UUID escort = loadout(removed, 1, "Escort");
+    loadout(removed, 2, "Racing");
+    jdbc.update(
+        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at)"
+            + " VALUES (?, ?, TIMESTAMPTZ '2026-01-02 03:04:05Z')",
+        removed,
+        escort);
+    jdbc.update(
+        "INSERT INTO ship_loadout_entry (id, loadout_id, slot_path)"
+            + " VALUES (gen_random_uuid(), ?, 'nose')",
+        escort);
+    jdbc.update(
+        "INSERT INTO ship_loadout_weapon_assignment (id, loadout_id, slot_path, assignment)"
+            + " VALUES (gen_random_uuid(), ?, 'wing', 'PILOT')",
+        escort);
+    jdbc.update(
+        "INSERT INTO ship_loadout_note (id, loadout_id, slot_path, note)"
+            + " VALUES (gen_random_uuid(), ?, 'nose', 'only mine')",
+        escort);
+
+    write(
+            "ships",
+            "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
+        .andExpect(jsonPath("$.applied").value(1));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT before_state FROM exchange_journal WHERE user_id = ?",
+                String.class,
+                member))
+        .contains("Escort")
+        .doesNotContain("only mine");
+
+    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT l.name || ':' || (a.loadout_id IS NOT NULL) || ':' || (SELECT COUNT(*) FROM"
+                    + " ship_loadout_entry e WHERE e.loadout_id = l.id) || ':' || (SELECT COUNT(*)"
+                    + " FROM ship_loadout_weapon_assignment w WHERE w.loadout_id = l.id) || ':' ||"
+                    + " (SELECT COUNT(*) FROM ship_loadout_note n WHERE n.loadout_id = l.id)"
+                    + " FROM ship_loadout l JOIN ship s ON s.id = l.ship_id"
+                    + " LEFT JOIN ship_active_loadout a ON a.loadout_id = l.id"
+                    + " WHERE s.owner_id = ? ORDER BY l.place",
+                String.class,
+                member))
+        .containsExactly("Escort:true:1:1:0", "Racing:false:0:0:0");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT a.marked_at = TIMESTAMPTZ '2026-01-02 03:04:05Z' FROM ship_active_loadout a"
+                    + " JOIN ship s ON s.id = a.ship_id WHERE s.owner_id = ?",
+                Boolean.class,
+                member))
+        .isTrue();
+    assertThat(
+            jdbc.queryForList(
+                "SELECT details FROM audit_event WHERE event_type = 'LOADOUT_CREATED'"
+                    + " AND target_user_id = ? ORDER BY details",
+                String.class,
+                member))
+        .containsExactly("origin=RESTORED entries=0", "origin=RESTORED entries=1");
+  }
+
+  @Test
+  void undoingAnAddedShip_takesItsLoadoutsAlong_withoutANotice() throws Exception {
+    write(
+            "ships",
+            ("{\"ops\":[{\"op\":\"upsert\",\"externalId\":\"vk-1\",\"shipType\":{\"bt\":\"%s\"},"
+                    + "\"insurance\":{\"kind\":\"LTI\"}}]}")
+                .formatted(shipType("Cutlass")))
+        .andExpect(jsonPath("$.applied").value(1));
+    UUID added = jdbc.queryForObject("SELECT id FROM ship WHERE owner_id = ?", UUID.class, member);
+    LostLoadouts.give(jdbc, added, 2);
+
+    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+
+    assertThat(names()).isEmpty();
+    assertThat(LostLoadouts.told(events)).isEmpty();
+  }
+
+  private UUID loadout(UUID ship, int place, String name) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name, created_at)"
+            + " VALUES (?, ?, ?, ?, now() - make_interval(mins => ?))",
+        id,
+        ship,
+        place,
+        name,
+        10 - place);
+    return id;
   }
 
   @Test

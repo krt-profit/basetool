@@ -88,8 +88,8 @@ final class P4kReducedWords {
               Arrays.stream(P4kReducedFlowUnit.values()).map(P4kReducedFlowUnit::getKind))
           .collect(Collectors.toUnmodifiableSet());
 
-  /** The kinds of an explosive other than a missile, of which the import stores nothing. */
-  @Unmodifiable static final Set<String> OTHER_EXPLOSIVES = Set.of("bomb");
+  /** The kinds of an explosive. */
+  @Unmodifiable static final Set<String> EXPLOSIVES = Set.of("missile", "bomb");
 
   /** The kinds of a mount's configuration that hold no cargo grid. */
   @Unmodifiable static final Set<String> GRIDLESS_MOUNTS = Set.of("inventory");

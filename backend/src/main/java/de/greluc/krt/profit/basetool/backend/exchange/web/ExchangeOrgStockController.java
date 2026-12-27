@@ -128,7 +128,9 @@ public class ExchangeOrgStockController {
   @ApiResponse(responseCode = "200", description = "The result")
   @ApiResponse(
       responseCode = "409",
-      description = "The writer must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED)")
+      description =
+          "The writer must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a patch"
+              + " change is being recorded (PESSIMISTIC_LOCK); nothing was written")
   @ApiResponse(
       responseCode = "422",
       description = "The key was used for another change set (IDEMPOTENCY_KEY_REUSED)",

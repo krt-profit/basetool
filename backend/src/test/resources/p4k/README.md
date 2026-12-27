@@ -51,6 +51,20 @@ Reader: `QualityFormulaParityTest` runs every case's parts against `QualityFormu
 It holds the installed missile, burst, cargo and resource sums and the control-group preset the
 loadout calculator computes by (REQ-LCALC-002, REQ-LCALC-006).
 
+## `catalog-combat-quality-v3.json`: the conformance vectors of formula version 3
+
+| | |
+| --- | --- |
+| Repository | [p4kx-org/p4kx](https://github.com/p4kx-org/p4kx) |
+| Source | `docs/examples/catalog-combat-quality-v3.json`, the vectors of `docs/catalog-combat-quality.md` (`formulaVersion` 3); it inherits every case of `catalog-combat-quality-v2.json` |
+| Tag | `v0.5.7` (tag object `275e1c40cbe8d43a69a585cdb040d6cbc59d0c98`), which leaves the two files above unchanged |
+| Size | 3,721 bytes |
+| SHA-256 | `2a107560347f39469ee62ccc40208dfaf81cd0acc45917131459b17304ebb35b` |
+| Licence | `MIT OR Apache-2.0`, as above |
+
+It holds the damage per second of whole fire sequences the loadout calculator computes by
+(REQ-LCALC-002, REQ-LCALC-004). Reader: `LoadoutFormulaParityTest`.
+
 ## Fixtures
 
 A dataset counts as listed only when it holds a row (REQ-P4K-011). Each dataset a kind is built from
@@ -72,7 +86,8 @@ those p4kx 0.5.7 writes, a dataset the fixture leaves out counting 0 rows. The f
 0.5.6 adds are read from its reduced LIVE export of Build change 13468618 for the same records, with
 each record index replaced by the one the fixture gives that record. The cargo roles and grid
 purposes p4kx 0.5.7 adds are read the same way from its export of Build change 13486822, only the
-fields the import reads: `scu`, `complete` and the marker of a role, and the purpose of a grid.
+fields the import reads: `scu`, `complete` and the marker of a role, and the purpose of a grid. The
+one row of `configurations.bombs` is made up: no trimmed record is a bomb.
 
 `catalogue-reduced-live-stats.json` changes only with a deliberate change of the stat rules: its
 diff shows the values that change.

@@ -31,6 +31,7 @@
       "notification::api",
       "orgunit::api",
       "platform::api",
+      "sharing::api",
       "starmap::api",
       "travel::api"
     })

@@ -177,6 +177,19 @@ public interface BlueprintRepository extends JpaRepository<Blueprint, UUID> {
   List<Blueprint> findByOutputItemId(@Param("gameItemId") UUID gameItemId);
 
   /**
+   * Lists the active blueprints that produce some items; the batched counterpart of {@link
+   * #findByOutputItemId(UUID)} for current item ids.
+   *
+   * @param gameItemIds the produced items; never empty
+   * @return the active blueprints with their produced item
+   */
+  @Query(
+      "SELECT b FROM Blueprint b JOIN FETCH b.outputItem o WHERE b.scwikiDeletedAt IS NULL AND"
+          + LISTED_BLUEPRINT
+          + "AND o.id IN :gameItemIds")
+  List<Blueprint> findListedByOutputItemIdIn(@Param("gameItemIds") Collection<UUID> gameItemIds);
+
+  /**
    * Returns the subset of {@code gameItemIds} that an active blueprint produces, i.e. the craftable
    * ones; the batched counterpart of {@link #findByOutputItemId(UUID)}.
    *

@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -304,6 +306,7 @@ public class PersonalBlueprintService {
             new PersonalBlueprintRecipeResponse(
                 entity.getProductName(),
                 0,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

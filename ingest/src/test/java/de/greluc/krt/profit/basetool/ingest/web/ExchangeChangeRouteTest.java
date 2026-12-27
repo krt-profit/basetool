@@ -58,6 +58,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -248,40 +250,34 @@ class ExchangeChangeRouteTest {
         .isEqualTo("loaners");
   }
 
-  @Test
-  void aRelocationPendingIsNotReplayedSoTheRetryUnderTheSameKeyReachesTheBackend()
-      throws Exception {
+  @ParameterizedTest
+  @CsvSource({
+    "stock, stockChangeSet/valid/set.json, RELOCATION_PENDING",
+    "stock, stockChangeSet/valid/set.json, PESSIMISTIC_LOCK",
+    "ships, shipChangeSet/valid/link-then-upsert.json, PESSIMISTIC_LOCK"
+  })
+  void aRefusalWorthARetryIsNotReplayedSoTheSameKeyReachesTheBackendAgain(
+      @NotNull String resource, @NotNull String body, @NotNull String code) throws Exception {
+    String backendPath = "/api/v1/exchange/me/" + resource + "/changes";
+    String path = "/exchange/v1/me/" + resource + "/changes";
     ExchangeTestSupport.storeAnswersInMemory(idempotency);
-    when(relay.forward(
-            eq(HttpMethod.POST),
-            eq("/api/v1/exchange/me/stock/changes"),
-            any(),
-            any(),
-            any(),
-            any()))
+    when(relay.forward(eq(HttpMethod.POST), eq(backendPath), any(), any(), any(), any()))
         .thenReturn(
-            new ExchangeRelay.Result(
-                HttpStatus.CONFLICT.value(), null, "RELOCATION_PENDING", "Choose a home first."))
+            new ExchangeRelay.Result(HttpStatus.CONFLICT.value(), null, code, "Nothing written."))
         .thenReturn(ok(RESULT));
-    String changeSet = example("change-set--stockChangeSet/valid/set.json");
+    String changeSet = example("change-set--" + body);
     String idempotencyKey = "retry-" + UUID.randomUUID();
 
-    post("/exchange/v1/me/stock/changes", changeSet, idempotencyKey)
+    post(path, changeSet, idempotencyKey)
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("RELOCATION_PENDING"));
-    post("/exchange/v1/me/stock/changes", changeSet, idempotencyKey)
+        .andExpect(jsonPath("$.code").value(code));
+    post(path, changeSet, idempotencyKey)
         .andExpect(status().isOk())
         .andExpect(header().doesNotExist(ExchangeIdempotencyFilter.REPLAYED))
         .andExpect(jsonPath("$.applied").value(1));
 
     verify(relay, times(2))
-        .forward(
-            eq(HttpMethod.POST),
-            eq("/api/v1/exchange/me/stock/changes"),
-            any(),
-            any(),
-            any(),
-            any());
+        .forward(eq(HttpMethod.POST), eq(backendPath), any(), any(), any(), any());
     verify(idempotency, times(1)).store(anyString(), any());
   }
 

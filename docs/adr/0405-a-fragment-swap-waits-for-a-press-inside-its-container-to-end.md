@@ -69,3 +69,16 @@ inside the container is in progress, and writes as soon as the press has ended.*
   genuine peer change that lands in it — the staleness REQ-FE-010 forbids.
 - **Leave it and let the tests repeat a swallowed press.** Rejected: users keep losing presses, and
   each E2E flow would need the retry.
+
+## Amendment 1 (2026-12-26) — text an input method composes holds a swap as well
+
+An input method shows text in the field that the member has not confirmed yet. Replacing the field breaks
+that composition off, and the text composed so far may be lost, however well a page carries text and
+caret over. `pressSettled(element)` therefore also waits while a composition inside the element is in
+progress, from `compositionstart` until the macrotask after `compositionend`, so the `input` a browser
+reports after the confirmation is handled first. It also ends when its field loses the focus or leaves the
+page, so a browser that reports no `compositionend` cannot hold an update for good.
+
+- On-screen keyboards that compose every word hold an update until the word ends or the field loses the
+  focus. Pressing any button does the latter, so a press never works on a state that waits.
+- A search box composes outside the list it filters, so its results are not held.

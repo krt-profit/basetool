@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -32,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemLoadoutPort;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemLoadoutPortRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemTags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemTagsRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeLoadoutPort;
@@ -72,6 +75,7 @@ class ShipLoadoutControllerMvcTest {
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private GameItemTagsRepository tagsRepository;
   @Autowired private ShipTypeLoadoutPortRepository portRepository;
+  @Autowired private GameItemLoadoutPortRepository itemPortRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
 
   private MockMvc mockMvc;
@@ -288,6 +292,110 @@ class ShipLoadoutControllerMvcTest {
                 get(BASE + "/fitting-items", shipTypeId).param("path", "hardpoint_nose/mount")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content", empty()));
+  }
+
+  @Test
+  void aHiddenPortOfTheSixTypes_isRead_andTakesAFittingItem_whileAnotherHiddenOneTakesNone()
+      throws Exception {
+    portRepository.saveAllAndFlush(
+        List.of(port(null, 3, "radar", List.of("Radar"), List.of("invisible"))));
+    GameItem radar = item("Krt Radar", "MidRangeRadar", 1, List.of());
+    radar.setP4kType("Radar");
+    gameItemRepository.flush();
+
+    mockMvc
+        .perform(asMember(get(BASE, shipTypeId)))
+        .andExpect(jsonPath("$.ports[*].path", contains("hardpoint_nose", "radar")));
+    mockMvc
+        .perform(
+            asMember(
+                get(BASE + "/fitting-items", shipTypeId)
+                    .param("path", "radar")
+                    .param("size", "50")))
+        .andExpect(jsonPath("$.content[*].name", hasItem("Krt Radar")));
+    mockMvc
+        .perform(
+            asMember(get(BASE + "/fitting-items", shipTypeId).param("path", "hardpoint_hidden")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content", empty()));
+  }
+
+  @Test
+  void belowASwappedPart_itsOwnPortsDecide_andTheVehiclesTagsOnlyLeaveTheFitUnverified()
+      throws Exception {
+    GameItem swapped = item("Krt Swapped Mount", "Mount", 2, List.of());
+    gameItemRepository.flush();
+    GameItemLoadoutPort mount = new GameItemLoadoutPort();
+    mount.setId(UUID.randomUUID());
+    mount.setOwnerItemId(swapped.getId());
+    mount.setName("mount");
+    mount.setTypes(List.of(GUN + ".Rocket"));
+    mount.setFlags(List.of());
+    mount.setPortTags(List.of());
+    mount.setRequiredTags(List.of());
+    itemPortRepository.saveAndFlush(mount);
+    item("Krt Vehicle Rocket", "Rocket", 2, List.of("krt_scythe"));
+    gameItemRepository.flush();
+
+    mockMvc
+        .perform(fittingItemsBelow(swapped.getId(), "hardpoint_nose/MOUNT"))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$.content[*].name", contains("Krt Rocket", "Krt Beta Gun", "Krt Vehicle Rocket")))
+        .andExpect(jsonPath("$.content[0].verdict", is("FITS")))
+        .andExpect(jsonPath("$.content[2].verdict", is("UNVERIFIED")))
+        .andExpect(jsonPath("$.content[2].reasons", contains("PORT_TAGS_INCOMPLETE")));
+    mockMvc
+        .perform(fittingItemsBelow(occupant.getId(), "hardpoint_nose/mount"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content", empty()));
+    mockMvc
+        .perform(fittingItemsBelow(swapped.getId(), "hardpoint_nose/no_such_port"))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(fittingItemsBelow(swapped.getId(), "hardpoint_nose"))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(fittingItemsBelow(swapped.getId(), "no_such_port/mount"))
+        .andExpect(status().isNotFound());
+  }
+
+  /**
+   * Asks for the fitting items of a port below a mounted item.
+   *
+   * @param mountedItemId the item mounted above
+   * @param path the port's path
+   * @return the request of a member
+   */
+  @NotNull
+  private MockHttpServletRequestBuilder fittingItemsBelow(
+      @NotNull UUID mountedItemId, @NotNull String path) {
+    return asMember(
+        get(BASE + "/fitting-items", shipTypeId)
+            .param("path", path)
+            .param("mountedItemId", mountedItemId.toString()));
+  }
+
+  @Test
+  void aPathTwoPortsShare_isReportedAndTakesOnlyTheirFactoryOccupants() throws Exception {
+    ShipTypeLoadoutPort twin = port(null, 3, "Hardpoint_Nose", List.of(GUN), List.of());
+    GameItem other = item("Krt Other Factory Gun", "Gun", 9, List.of());
+    gameItemRepository.flush();
+    twin.setItemGuid(UUID.randomUUID());
+    twin.setGameItemId(other.getId());
+    portRepository.saveAndFlush(twin);
+
+    mockMvc
+        .perform(asMember(get(BASE, shipTypeId)))
+        .andExpect(jsonPath("$.ports[*].pathShared", contains(true, true)))
+        .andExpect(jsonPath("$.ports[0].ports[0].pathShared", is(false)));
+    mockMvc
+        .perform(asMember(get(BASE + "/fitting-items", shipTypeId).param("path", "hardpoint_nose")))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[*].name", contains("Krt Factory Gun", "Krt Other Factory Gun")))
+        .andExpect(jsonPath("$.content[*].factoryOccupant", contains(true, true)));
   }
 
   @Test

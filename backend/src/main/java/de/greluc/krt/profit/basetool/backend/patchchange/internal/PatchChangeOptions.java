@@ -41,6 +41,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param homeLocationPrompt whether members are asked for a new home location
  * @param resetReputation whether the faction standings stored before the live time are cleared
  *     (REQ-PATCH-019)
+ * @param resetActiveLoadouts whether the active loadout marks set before the live time are cleared
+ *     (REQ-LOADOUT-023)
  */
 public record PatchChangeOptions(
     @NotNull @Unmodifiable Set<WipeGroup> wipeGroups,
@@ -49,7 +51,8 @@ public record PatchChangeOptions(
     boolean cancelRefineryOrders,
     boolean currencyWipe,
     boolean homeLocationPrompt,
-    boolean resetReputation) {
+    boolean resetReputation,
+    boolean resetActiveLoadouts) {
 
   /** The most wipe exceptions one patch change carries. */
   public static final int MAX_WIPE_EXCEPTIONS = 100;
@@ -68,20 +71,23 @@ public record PatchChangeOptions(
    * @param currencyWipe whether the currency wipe runs
    * @param homeLocationPrompt whether members are asked for a new home location
    * @param resetReputation whether the standings stored before the live time are cleared
+   * @param resetActiveLoadouts whether the active marks set before the live time are cleared
    */
   public PatchChangeOptions(
       @NotNull Set<WipeGroup> wipeGroups,
       boolean cancelRefineryOrders,
       boolean currencyWipe,
       boolean homeLocationPrompt,
-      boolean resetReputation) {
+      boolean resetReputation,
+      boolean resetActiveLoadouts) {
     this(
         wipeGroups,
         Set.of(),
         cancelRefineryOrders,
         currencyWipe,
         homeLocationPrompt,
-        resetReputation);
+        resetReputation,
+        resetActiveLoadouts);
   }
 
   /**
@@ -89,21 +95,17 @@ public record PatchChangeOptions(
    *
    * @param kind the patch kind
    * @return the preset: a rebuild wipes consumables, a full wipe every group and clears the faction
-   *     standings; both end refinery orders and ask for a home location, neither wipes the
-   *     currency; no exceptions
+   *     standings and the active loadouts; both end refinery orders and ask for a home location,
+   *     neither wipes the currency; no exceptions
    */
   public static @NotNull PatchChangeOptions presetFor(@NotNull PatchKind kind) {
-    Set<WipeGroup> groups =
-        switch (kind) {
-          case REBUILD -> EnumSet.of(WipeGroup.CONSUMABLES);
-          case FULL_WIPE -> EnumSet.allOf(WipeGroup.class);
-        };
-    boolean resetReputation =
-        switch (kind) {
-          case REBUILD -> false;
-          case FULL_WIPE -> true;
-        };
-    return new PatchChangeOptions(groups, true, false, true, resetReputation);
+    return switch (kind) {
+      case REBUILD ->
+          new PatchChangeOptions(
+              EnumSet.of(WipeGroup.CONSUMABLES), true, false, true, false, false);
+      case FULL_WIPE ->
+          new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true, true, true);
+    };
   }
 
   /**

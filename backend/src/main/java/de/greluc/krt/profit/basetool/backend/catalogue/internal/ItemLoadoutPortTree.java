@@ -43,17 +43,18 @@ final class ItemLoadoutPortTree {
   @NotNull
   static List<ItemLoadoutPortDto> of(
       @NotNull List<GameItemLoadoutPort> ports, @NotNull Map<UUID, String> occupantNames) {
-    return LoadoutPortForest.shown(
-        ports,
+    return LoadoutPortForest.view(
+        LoadoutPortForest.ofItem(ports),
+        port -> !port.hidden() && !port.types().isEmpty(),
         (port, _, nested) ->
             new ItemLoadoutPortDto(
-                port.getName(),
-                port.getDisplayNameEn(),
-                port.getDisplayNameDe(),
-                port.getMinSize(),
-                port.getMaxSize(),
-                port.getTypes(),
-                LoadoutPortForest.fixed(port),
+                port.name(),
+                port.displayName(),
+                port.displayNameDe(),
+                port.minSize(),
+                port.maxSize(),
+                port.types(),
+                port.fixed(),
                 LoadoutPortForest.occupant(port, occupantNames),
                 nested));
   }

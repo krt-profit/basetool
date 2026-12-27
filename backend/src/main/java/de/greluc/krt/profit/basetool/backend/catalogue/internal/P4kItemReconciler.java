@@ -40,7 +40,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -137,9 +136,13 @@ public class P4kItemReconciler {
    * manufacturers must be reconciled first.
    *
    * @param catalogue the catalogue
+   * @param loadouts streams the catalogue's loadouts, whose slots decide which modules are created
    * @param context the run
    */
-  public void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
+  void reconcile(
+      @NotNull P4kCatalogue catalogue,
+      @NotNull P4kLoadoutReconciler.LoadoutStream loadouts,
+      @NotNull P4kImportContext context) {
     List<P4kItemDto> items = catalogue.items();
     List<GameItem> stored = gameItemRepository.findAll();
     Function<GameItem, UUID> p4kUuid = context.p4kUuids(P4kKind.ITEM);
@@ -165,15 +168,15 @@ public class P4kItemReconciler {
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
             coverage);
-    Set<UUID> obtainable = obtainableItems.of(catalogue);
+    P4kItemSeeding seeding = P4kItemSeeding.of(obtainableItems.of(catalogue), catalogue, loadouts);
     List<P4kItemDto> covered = new ArrayList<>();
-    seededRetirement.retire(stored, items, obtainable, context);
+    seededRetirement.retire(stored, items, seeding, context);
     matcher.forEachMovesFirst(
         items,
         stored,
         context,
         gameItemRepository::flush,
-        item -> reconcileItem(item, obtainable, matcher, rows, covered, context));
+        item -> reconcileItem(item, seeding, matcher, rows, covered, context));
     covered.forEach(item ->
         context.coverItem(
             Objects.requireNonNull(item.parsedGuid()), coverage.coveringItems(item, rows)));
@@ -184,12 +187,11 @@ public class P4kItemReconciler {
   }
 
   /**
-   * Matches one item under the seeding rule its playability and obtainability give it; an unknown
-   * playability is reported. A seeded item whose playability nobody can tell is matched like one
-   * the rule would create.
+   * Matches one item under its seeding rule; an unknown playability is reported. A seeded item of
+   * which the catalogue does not tell all the rule asks for is matched like one it would create.
    *
    * @param item the record
-   * @param obtainable the items a shop sells or a blueprint produces
+   * @param seeding the seeding rules of the catalogue's items
    * @param matcher the run's item matcher
    * @param rows the item rows
    * @param covered receives the record when another item's row covers it
@@ -197,29 +199,25 @@ public class P4kItemReconciler {
    */
   private void reconcileItem(
       @NotNull P4kItemDto item,
-      @NotNull Set<UUID> obtainable,
+      @NotNull P4kItemSeeding seeding,
       @NotNull P4kRowMatcher<GameItem> matcher,
       @NotNull P4kRowIndex<GameItem> rows,
       @NotNull List<P4kItemDto> covered,
       @NotNull P4kImportContext context) {
     String rawPlayability = item.playability().value();
-    P4kItemPlayability playability = P4kClosedSet.parse(P4kItemPlayability.class, rawPlayability);
-    if (rawPlayability != null && playability == null) {
+    if (rawPlayability != null
+        && P4kClosedSet.isUnknown(P4kItemPlayability.class, rawPlayability)) {
       context.getReport().unknownValue(P4kKind.ITEM, item, PLAYABILITY, rawPlayability);
     }
-    UUID itemGuid = item.parsedGuid();
-    P4kSeeding seeding =
-        P4kSeeding.forItem(playability, itemGuid != null && obtainable.contains(itemGuid));
     matcher.reconcile(
         item,
         item.className(),
         item.nameEn(),
-        seeding == P4kSeeding.CREATE
-            || !P4kSeeding.isTold(P4kItemPlayability.class, item.playability()),
+        seeding.keeps(item),
         context,
         rows,
         (row, _) -> enrich(row, item, values(item, context), context),
-        guid -> unmatched(item, guid, seeding, context),
+        guid -> unmatched(item, guid, seeding.rule(item), context),
         (_, _) -> covered.add(item));
   }
 

@@ -19,7 +19,8 @@
 
 /**
  * The blueprint module's published API: the craftability's stock and yield sources and the upload
- * preview's envelope reader, each an SPI another module implements (plan §5.2, §5.3).
+ * preview's envelope reader, each an SPI another module implements (plan §5.2, §5.3), and the
+ * values of a crafted item at given qualities (REQ-INV-074).
  */
 @NamedInterface("api")
 package de.greluc.krt.profit.basetool.backend.blueprint.api;

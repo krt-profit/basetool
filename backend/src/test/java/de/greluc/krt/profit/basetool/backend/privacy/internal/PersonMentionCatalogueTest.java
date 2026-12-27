@@ -39,10 +39,11 @@ import org.junit.jupiter.api.Test;
  * tables deliberately left out.
  *
  * <p>The catalogue is {@code privacy/person-mention-sources.txt}, one line per entry: {@code
- * target|area|table|column|idColumn|linkKind}, {@code exempt-column|table.column}, {@code
- * exempt-name-holder|table.column} or {@code exempt-table|table}, each kind sorted. The test holds
- * whoever declares the places to this catalogue, so moving a declaration between modules cannot
- * change what the search reaches. A deliberate change updates the catalogue in the same commit.
+ * target|area|table|column|idColumn|linkKind}, with a trailing {@code |withheld} when a hit leaves
+ * the text out, {@code exempt-column|table.column}, {@code exempt-name-holder|table.column} or
+ * {@code exempt-table|table}, each kind sorted. The test holds whoever declares the places to this
+ * catalogue, so moving a declaration between modules cannot change what the search reaches. A
+ * deliberate change updates the catalogue in the same commit.
  */
 class PersonMentionCatalogueTest {
 
@@ -119,7 +120,8 @@ class PersonMentionCatalogueTest {
                         + "|"
                         + t.idColumn()
                         + "|"
-                        + t.linkKind())
+                        + t.linkKind()
+                        + (t.textWithheld() ? "|withheld" : ""))
                 .toList())
         .forEach(lines::add);
     add(lines, "exempt-column|", MentionSourceDeclarations.exemptColumns());

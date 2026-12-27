@@ -35,14 +35,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The hangar's part of the account merge: the ships and loaners follow the member (REQ-SEC-046,
- * REQ-HANGAR-041). It takes both accounts' loaner locks before the merge locks the account rows,
- * drops the source's loaners of the types the target holds before the ships move, and brings the
- * target's loaners in line afterwards. The hide marks follow by the same rule (REQ-HANGAR-044):
- * aligned first, then moved with the marks the target already carries kept. The merge's audit row
- * counts the own ships under {@code ship.owner_id}, the loaners moved and dropped under {@code
- * ship.owner_id.loaners} and the hide marks under {@code hangar_loaner_hidden.owner_id}. Once ships
- * moved, both accounts' own hangars and the overviews of the units holding a moved ship hear it
- * after the commit (REQ-HANGAR-013).
+ * REQ-HANGAR-041). It takes both accounts' loaner locks and then their ships before the merge locks
+ * the account rows, drops the source's loaners of the types the target holds before the ships move,
+ * and brings the target's loaners in line afterwards. The hide marks follow by the same rule
+ * (REQ-HANGAR-044): aligned first, then moved with the marks the target already carries kept. The
+ * merge's audit row counts the own ships under {@code ship.owner_id}, the loaners moved and dropped
+ * under {@code ship.owner_id.loaners} and the hide marks under {@code
+ * hangar_loaner_hidden.owner_id}. Once ships moved, both accounts' own hangars and the overviews of
+ * the units holding a moved ship hear it after the commit (REQ-HANGAR-013).
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -91,6 +91,7 @@ public class HangarUserReassignment extends OwnedRowsReassignment
   @Override
   public void prepareMerge(@NotNull UUID source, @NotNull UUID target) {
     loanerMerges.lockAccounts(source, target);
+    shipRepository.lockIdsOwnedBy(List.of(source, target));
   }
 
   /**

@@ -75,13 +75,52 @@ public interface PersonMentionSource {
    * @param idColumn the column holding the row's identity, so the hit can be linked
    * @param linkKind the route key the frontend maps to a URL, or {@code null} when the row has no
    *     page of its own and the hit is informational only
+   * @param textWithheld whether a hit names the row's member instead of the text; a {@link
+   *     WithheldMentionOwners} of the table then finds the member
    */
   record Target(
       @NotNull String area,
       @NotNull String table,
       @NotNull String column,
       @NotNull String idColumn,
-      @Nullable LinkKind linkKind) {}
+      @Nullable LinkKind linkKind,
+      boolean textWithheld) {
+
+    /**
+     * Declares a column whose hits show the text.
+     *
+     * @param area the area label
+     * @param table the physical table
+     * @param column the text column
+     * @param idColumn the column holding the row's identity
+     * @param linkKind the route key, or {@code null}
+     */
+    public Target(
+        @NotNull String area,
+        @NotNull String table,
+        @NotNull String column,
+        @NotNull String idColumn,
+        @Nullable LinkKind linkKind) {
+      this(area, table, column, idColumn, linkKind, false);
+    }
+
+    /**
+     * Declares a column whose hits name the member and leave the text out.
+     *
+     * @param area the area label
+     * @param table the physical table
+     * @param column the text column
+     * @param idColumn the column holding the row's identity, a UUID
+     * @return the target
+     */
+    public static @NotNull Target withheld(
+        @NotNull String area,
+        @NotNull String table,
+        @NotNull String column,
+        @NotNull String idColumn) {
+      return new Target(area, table, column, idColumn, null, true);
+    }
+  }
 
   /**
    * Returns the columns of this module's tables that the search matches.

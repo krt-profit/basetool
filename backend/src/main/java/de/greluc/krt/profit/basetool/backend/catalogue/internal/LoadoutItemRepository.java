@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -38,10 +37,14 @@ import org.springframework.data.repository.query.Param;
 @org.springframework.stereotype.Repository
 public interface LoadoutItemRepository extends Repository<GameItem, UUID> {
 
-  /** The constructor expression of {@link LoadoutCandidate} over the item aliased {@code gi}. */
-  String CANDIDATE =
-      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.LoadoutCandidate("
-          + "gi.id, gi.name, gi.nameDe, gi.p4kType, gi.p4kSubType, gi.p4kSize) FROM GameItem gi ";
+  /** The constructor expression of {@link LoadoutItemRow} over the item aliased {@code gi}. */
+  String ITEM =
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.LoadoutItemRow("
+          + "gi.id, gi.name, gi.nameDe, gi.p4kType, gi.p4kSubType, gi.p4kSize,"
+          + " CASE WHEN "
+          + SelectableGameItemJpql.SELECTABLE_ITEM
+          + " THEN true ELSE false END, t.tags, t.requiredTags)"
+          + " FROM GameItem gi LEFT JOIN GameItemTags t ON t.gameItemId = gi.id ";
 
   /**
    * Reads the names of the catalogue items some ports hold.
@@ -82,18 +85,17 @@ public interface LoadoutItemRepository extends Repository<GameItem, UUID> {
    * @param types the types in lower case; never empty
    * @return the items' facts in no particular order
    */
-  @Query(
-      CANDIDATE + "WHERE LOWER(gi.p4kType) IN :types AND" + SelectableGameItemJpql.SELECTABLE_ITEM)
-  List<LoadoutCandidate> findSelectableOfTypes(@Param("types") Collection<String> types);
+  @Query(ITEM + "WHERE LOWER(gi.p4kType) IN :types AND" + SelectableGameItemJpql.SELECTABLE_ITEM)
+  List<LoadoutItemRow> findSelectableOfTypes(@Param("types") Collection<String> types);
 
   /**
-   * Reads one item's facts, whether or not a new reference may take it.
+   * Reads some items' facts, whether or not a new reference may take them.
    *
-   * @param itemId the item
-   * @return its facts, if the item exists
+   * @param itemIds the items; never empty
+   * @return the facts of the items that exist, in no particular order
    */
-  @Query(CANDIDATE + "WHERE gi.id = :itemId")
-  Optional<LoadoutCandidate> findCandidate(@Param("itemId") UUID itemId);
+  @Query(ITEM + "WHERE gi.id IN :itemIds")
+  List<LoadoutItemRow> findItems(@Param("itemIds") Collection<UUID> itemIds);
 
   /** The name of a catalogue item as {@link #findItemNames} reads it. */
   interface ItemName {

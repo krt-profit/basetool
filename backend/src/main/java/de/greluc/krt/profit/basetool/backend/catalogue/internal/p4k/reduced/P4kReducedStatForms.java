@@ -365,7 +365,10 @@ final class P4kReducedStatForms {
             Form.INTEGER_OR_OBJECT,
             ACTION + "sequenceEntries[]",
             ACTION + "conditionalWeaponActions[]")
-        .with(Form.ORDINAL, "actionNodes[].sourceValueOrdinal")
+        .with(
+            Form.ORDINAL,
+            "actionNodes[].sourceValueOrdinal",
+            ACTION + "sequenceEntries[].actionSourceValueOrdinal")
         .withWords(P4kReducedWords.ACTIONS, "actionNodes[].kind.type")
         .with(Form.TEXT, ACTION + "hitType")
         .withWords(Set.of("damagePointsPerSecond"), ACTION + "damagePerSecondUnit")

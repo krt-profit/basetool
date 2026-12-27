@@ -89,6 +89,7 @@ game_item_resource_output catalogue
 game_item_signature catalogue
 game_item_stat catalogue
 game_item_tags catalogue
+game_item_unstated_draw catalogue
 game_item_weapon_mode catalogue
 hangar_loaner_hidden hangar
 inventory_item inventory
@@ -131,6 +132,10 @@ loaner_matrix_row_loaner catalogue
 loaner_matrix_text catalogue
 loaner_matrix_text_ship_type catalogue
 loaner_pair_override catalogue
+loadout_disputed_value loadout
+loadout_factory_part catalogue
+loadout_share_report loadout
+loadout_value_report loadout
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue
@@ -174,6 +179,7 @@ mission_template_objective mission
 mission_template_step mission
 mission_template_unit mission
 mission_unit mission
+mission_unit_loadout_choice mission
 moon catalogue
 navigation_appearance navigation
 navigation_dashboard_layout navigation
@@ -242,7 +248,15 @@ resource_type catalogue
 resource_type_cargo_container catalogue
 role identity
 role_permissions identity
+issued_share_code sharing
+share_code sharing
+sharing_ban sharing
 ship hangar
+ship_active_loadout loadout
+ship_loadout loadout
+ship_loadout_entry loadout
+ship_loadout_note loadout
+ship_loadout_weapon_assignment loadout
 ship_type catalogue
 ship_type_loadout_digest catalogue
 ship_type_loadout_port catalogue

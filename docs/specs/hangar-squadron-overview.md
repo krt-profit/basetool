@@ -133,8 +133,9 @@ single Staffel:
 - An **OL** member sees **every** ship in the system, including the ownerless personal ships
   (`owningOrgUnit == null`) of members who belong to no unit at all — the owner-approved,
   read-only widening of REQ-ORG-015 recorded in
-  [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md). The widening is confined to this
-  one read and grants no admin rights elsewhere.
+  [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md). The widening holds for
+  two reads only, this overview and the reputation tab „Org-Einheit“ (REQ-REP-007), is read-only and
+  grants no admin rights elsewhere.
 - An **admin** keeps the unchanged admin-all / admin-pin behaviour.
 
 An **active unit pin** still narrows the overview to the pinned unit for every caller (owner
@@ -155,31 +156,34 @@ A loaner enters these scopes through its **own** org unit, never its granting sh
 presets it (REQ-HANGAR-036), and the member and an administrator change it like a ship's. A loaner
 whose granting ship sits in another unit therefore counts only in the loaner's unit.
 
-> [!note] Specified, not implemented
-> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), an owner row also carries a line with DPS and shield of
-> the ship's active loadout, which opens it in a window (REQ-LOADOUT-033 to REQ-LOADOUT-035). It
-> follows the same officer-reach check per ship and needs no further permission.
+An owner row also leads to the ship's active loadout: a line with DPS and shield opens it in a window
+(REQ-LOADOUT-033 to REQ-LOADOUT-035). Both have reads of their own under the same scope and the same
+officer-reach check per ship, and need no further permission.
 
 **Acceptance**
 
-- [ ] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
+- [x] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
   to; a Bereichsleitung's also from their Bereich's subordinate units.
-- [ ] Without a pin, an OL member's overview includes ships whose `owningOrgUnit` is `null` (members in
+- [x] Without a pin, an OL member's overview includes ships whose `owningOrgUnit` is `null` (members in
   no unit); a plain/BL member's never does.
-- [ ] The OL widening grants no `isAdmin()` and no `hasRole('ADMIN')` carve-out — every other scoped
-  list / `can*` gate still routes OL through `currentScopePredicate()`.
-- [ ] With a single unit pinned, every caller (incl. OL) sees only the pinned unit's ships.
+- [x] The OL widening grants no `isAdmin()` and no `hasRole('ADMIN')` carve-out — every other scoped
+  list / `can*` gate still routes OL through `currentScopePredicate()`. Only this overview, its
+  live-update rooms and the reputation tab of REQ-REP-007 take the widened scope.
+- [x] With a single unit pinned, every caller (incl. OL) sees only the pinned unit's ships.
 - [x] Another member's owner, location and fitted leave the hangar API only through this
   drill-down and the admin member hangar; there is no list of every ship in scope.
 - [x] The box „Nicht flugbereit" follows the same scope (pin, cascade, OL widening) and the same
   officer-reach drill-down as the type rows; who holds which concept ship leaves the hangar API only
   through its owner rows.
 - [x] A loaner counts in the scope of its own unit; its owner row never names its granting type.
-- [ ] An active loadout leaves this overview only with the owner row it belongs to.
+- [x] An active loadout leaves this overview only with the owner row it belongs to
+  (`UnitLoadoutReadsTest`).
 
-**Enforced by:** `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`), `HangarUnitOverviewServiceTest`,
-`ShipRepositoryUnitOverviewTest`, `AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` ·
-**Code:** `RequestScopeResolver#currentUnitOverviewScope`,
+**Enforced by:** `HangarUnitOverviewReachIntegrationTest`, `ArchitectureTest`
+(`onlyTheUnitOverviewsReadTheWidenedScope`), `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`),
+`HangarUnitOverviewServiceTest`, `ShipRepositoryUnitOverviewTest`,
+`AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` · **Code:**
+`RequestScopeResolver#currentUnitOverviewScope`,
 `HangarUnitOverviewService#getSquadronOverview`, `HangarUnitOverviewService#getConceptShips`,
 `ShipRepository#countShipsByType`, `ShipRepository#countConceptShipsByType` · **ADR:**
 [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md) · amends
@@ -232,7 +236,9 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   member whose loaners it repairs announces to the room of each unit holding a concept ship of
   theirs, and once to `hangar-units`.
 - **Receiver.** The tab re-pulls `#squadron-results`, the type rows and the box, with its current
-  page, size and search, coalesced over 1.5 s like the own hangar.
+  page, size and search, coalesced over 1.5 s like the own hangar. The owner rows that were open stay
+  open. While a loadout's window is open (REQ-LOADOUT-035), the window and the list behind it are both
+  read anew.
 
 **Acceptance**
 
@@ -250,6 +256,7 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   unit it leaves alone hears nothing.
 - [x] A catalogue trigger that changes no held concept ship's grants, a P4K import's settlement
   included, refreshes no unit overview for those grants.
+- [x] The owner rows of a type that were open are open again after the list was read anew.
 - [x] The repair run after a failed settlement of a P4K import that moved no mark refreshes the
   open overview of every unit holding a concept ship of a member whose loaners it repairs.
 
@@ -261,7 +268,8 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
 `HangarFittedResetServiceTest`, `HangarUserErasureTest`,
 `LiveSyncSubscriptionAuthorizerTest` (frontend),
 `LiveSyncSectionMapParityTest`, `LiveSyncTopicRegistryParityTest`, `ExchangeShipWriteControllerTest`,
-`HangarPageControllerMvcTest`, `AuthorizationMatrixTest` · **Code:** `HangarUnitLiveSync`,
+`HangarPageControllerMvcTest`, `AuthorizationMatrixTest`, `hangar-squadron.test.mjs` · **Code:**
+`HangarUnitLiveSync`,
 `HangarTypeStatusLiveSync`, `HangarLoanerGrantsLiveSync`, `LoanerHoldings`,
 `LoanerGrantsLock`, `ConceptShipGrants`, `CatalogueTriggerEffects`,
 `P4kLoanerSettlement#beforeApply`, `LoanerRepairRun`,

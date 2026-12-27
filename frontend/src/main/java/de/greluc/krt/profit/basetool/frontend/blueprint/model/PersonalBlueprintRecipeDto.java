@@ -37,6 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * @param baseStats the crafted item's stat base values per property key; empty when none is stored
  * @param weaponModes the crafted weapon's base values per fire mode and ammunition in list order;
  *     empty when none is stored
+ * @param fireRateAssumptions the assumptions the effect of quality on the weapon's fire rate rests
+ *     on, e.g. {@code "SHIP_WEAPON_FIRE_RATE"}; empty when it is evidenced
  * @param miningLaser the crafted mining laser's values, or {@code null} when none is stored
  * @param wikiMetadata source unlock conditions, aspect choices and complete tier evidence
  * @param requiredGroupCount how many of the mandatory option groups one craft fills, {@code null}
@@ -51,6 +53,7 @@ public record PersonalBlueprintRecipeDto(
     List<BlueprintRequirementIngredientDto> ingredients,
     List<BlueprintStatBaseDto> baseStats,
     List<BlueprintWeaponModeDto> weaponModes,
+    List<String> fireRateAssumptions,
     @Nullable BlueprintMiningLaserDto miningLaser,
     @Nullable BlueprintCatalogueMetadata wikiMetadata,
     @Nullable Integer requiredGroupCount) {}

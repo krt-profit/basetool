@@ -11,6 +11,21 @@ the one narrowing on a transition named in [versioning](versioning.md).
   result and answers the repeat with it, also after the member confirmed the set in the browser.
   Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED`. No schema changes
   ([org stock](resources/org-stock.md#a-repeated-change-set)).
+- **Changed: `HANGAR_LOANERS_BUSY` covers every change that locks the member's ships and loaners.**
+  A ship or loaner change set that meets a patch change or another write of the same member waits at
+  most 1.5 seconds and is then refused, as behind a catalogue update; it waited longer before.
+  Retry it the same way ([errors](errors.md#request-errors)). No schema changes.
+- **Fixed: a change set beside a patch change answers `409 PESSIMISTIC_LOCK`.** A stock, org-stock,
+  ship or loaner change set that arrived while a patch change was being recorded got `502
+  BACKEND_RELAY_FAILED`, which left open whether anything was written. Nothing is: retry the same
+  request under the same key ([errors](errors.md#request-errors)). A stock set that only raises
+  materials counted in SCU still goes through. No schema changes.
+- **Changed: a home-location choice can answer `409 PESSIMISTIC_LOCK` and `409 HANGAR_LOANERS_BUSY`.**
+  `POST /exchange/v1/me/patch-change/home-location` waits at most 1.5 seconds while a patch change
+  is being recorded (`PESSIMISTIC_LOCK`) and at most 1.5 seconds for a ship another change holds
+  (`HANGAR_LOANERS_BUSY`) and is then refused; nothing moved. It waited longer before and could end
+  in a `5xx`. Retry the same request under the same key
+  ([patch change](resources/patch-change.md#errors)). No schema changes.
 
 ## 2026-12-24
 

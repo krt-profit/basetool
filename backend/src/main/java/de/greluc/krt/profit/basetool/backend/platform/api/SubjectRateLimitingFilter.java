@@ -19,13 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.platform.api;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
-import io.github.bucket4j.Bandwidth;
-import io.github.bucket4j.Bucket;
-import io.github.bucket4j.ConsumptionProbe;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -39,7 +34,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -89,9 +83,6 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
 
   /** Header echoing the problem body's correlation id, matching the other filter-level problems. */
   private static final String CORRELATION_ID_HEADER = "X-Correlation-Id";
-
-  /** Rounds a refill wait up to whole seconds, so a client never retries before the token. */
-  private static final long NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
 
   private final RateLimitProperties properties;
   private final MessageSource messageSource;
@@ -280,18 +271,14 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
       @NotNull SubjectBuckets budget,
       @NotNull String subject)
       throws IOException {
-    ConsumptionProbe probe = budget.spend(subject);
+    long retryAfterSeconds = budget.spent.spend(subject);
     meterRegistry
         .counter(MetricNames.RATELIMIT_REQUESTS, MetricNames.TAG_BUCKET, budget.label)
         .increment();
-    if (probe.isConsumed()) {
+    if (retryAfterSeconds == 0) {
       return true;
     }
-    reject(
-        request,
-        response,
-        TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill() + NANOS_PER_SECOND - 1),
-        budget);
+    reject(request, response, retryAfterSeconds, budget);
     return false;
   }
 
@@ -313,17 +300,16 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
    *
    * @param request the refused request.
    * @param response the response to write.
-   * @param retryAfterSeconds seconds until the subject's bucket refills enough for one more call.
+   * @param retryAfter whole seconds until the subject's next token.
    * @param budget the budget that refused; its capacity is reported as {@code X-Rate-Limit-Limit}.
    * @throws IOException if the body cannot be written.
    */
   private void reject(
       HttpServletRequest request,
       HttpServletResponse response,
-      long retryAfterSeconds,
+      long retryAfter,
       SubjectBuckets budget)
       throws IOException {
-    long retryAfter = Math.max(1, retryAfterSeconds);
     String correlationId = ProblemResponseFactory.correlationId();
     meterRegistry
         .counter(MetricNames.RATELIMIT_REJECTIONS, MetricNames.TAG_BUCKET, budget.label)
@@ -362,14 +348,8 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
     response.getOutputStream().write(objectMapper.writeValueAsBytes(problem));
   }
 
-  /** The token buckets of one budget, one per account (REQ-SEC-033). */
+  /** One budget with a token bucket per account (REQ-SEC-033). */
   private static final class SubjectBuckets {
-
-    /** Hard cap on simultaneously tracked subjects, bounding the bucket map's footprint. */
-    static final long MAX_TRACKED_SUBJECTS = 50_000L;
-
-    /** Idle expiry of an account's bucket; a returning caller simply gets a fresh full budget. */
-    private static final Duration EXPIRE_AFTER_ACCESS = Duration.ofHours(1);
 
     /** The bounded {@code bucket} metric label. */
     private final String label;
@@ -380,13 +360,8 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
     /** The refill window. */
     private final Duration refillPeriod;
 
-    private final Bandwidth limit;
-
-    private final Cache<String, Bucket> buckets =
-        Caffeine.newBuilder()
-            .expireAfterAccess(EXPIRE_AFTER_ACCESS)
-            .maximumSize(MAX_TRACKED_SUBJECTS)
-            .build();
+    /** What each account, known by its JWT {@code sub}, has spent. */
+    private final KeyedTokenBudget<String> spent;
 
     /**
      * Creates the buckets, none yet.
@@ -401,21 +376,7 @@ public class SubjectRateLimitingFilter extends OncePerRequestFilter {
       this.label = label;
       this.capacity = capacity;
       this.refillPeriod = refillPeriod;
-      this.limit =
-          Bandwidth.builder().capacity(capacity).refillGreedy(refillTokens, refillPeriod).build();
-    }
-
-    /**
-     * Takes one token from an account's bucket.
-     *
-     * @param subject the account's JWT {@code sub}
-     * @return whether a token was left, and how long until the next one
-     */
-    @NotNull
-    ConsumptionProbe spend(@NotNull String subject) {
-      return buckets
-          .get(subject, _ -> Bucket.builder().addLimit(limit).build())
-          .tryConsumeAndReturnRemaining(1);
+      this.spent = KeyedTokenBudget.refilledGradually(capacity, refillTokens, refillPeriod);
     }
   }
 }

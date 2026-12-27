@@ -37,6 +37,7 @@ import org.hibernate.StaleObjectStateException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
@@ -108,6 +109,7 @@ class GlobalExceptionHandlerMappingTest {
     out.put(OptimisticLockException.class, optimistic);
     out.put(StaleObjectStateException.class, optimistic);
     out.put(PessimisticLockingFailureException.class, "handlePessimisticLocking");
+    out.put(QueryTimeoutException.class, "handleQueryTimeout");
     out.put(AuthenticationException.class, "handleAuthentication");
     out.put(AccessDeniedException.class, "handleAccessDenied");
     out.put(AuthorizationDeniedException.class, "handleAccessDenied");

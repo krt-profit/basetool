@@ -58,7 +58,9 @@ function idle() {
  * @param {number} [status] the status every request answers with
  */
 function harness(status = 200) {
-    class FakeNode {}
+    class FakeNode {
+        isConnected = true;
+    }
     class FakeSelect extends FakeNode {}
     const inside = new FakeNode();
     const select = new FakeSelect();
@@ -170,6 +172,7 @@ function harness(status = 200) {
             await idle();
         },
         swap: () => context.krtFetch.swap({ url: '/page', container: '#section', indicator }),
+        place: (html) => context.krtFetch.place(container, html),
         indicator,
         press: (target = inside, extra = {}) =>
             fire('pointerdown', { isPrimary: true, button: 0, target, ...extra }),
@@ -178,6 +181,10 @@ function harness(status = 200) {
         click: () => fire('click'),
         blur: () => fire('blur'),
         change: (target) => fire('change', { target }),
+        compose: (target = inside) => fire('compositionstart', { target }),
+        confirm: () => fire('compositionend'),
+        /** Takes the focus from a field; the browser may tell no end of its composition. */
+        leave: (target = inside) => fire('focusout', { target }),
         inside,
         select,
         outside,
@@ -198,8 +205,22 @@ await test('a swap during a press inside its container writes only after the cli
 
     await h.runTimers();
     assert.deepEqual(h.writes, ['fragment 1']);
-    assert.deepEqual(h.swapped, ['krt:swapped']);
+    assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
     assert.equal(await swap, true);
+});
+
+await test('a fragment the page holds waits for the press as well', async () => {
+    const h = harness();
+    h.press();
+    const placed = h.place('answer');
+    await idle();
+    assert.deepEqual(h.writes, []);
+    h.release();
+    h.click();
+    await h.runTimers();
+    await placed;
+    assert.deepEqual(h.writes, ['answer']);
+    assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
 });
 
 await test('an ended press settles in the macrotask after its click', async () => {
@@ -298,7 +319,7 @@ await test('a newer swap during the hold wins and the held one writes nothing', 
     assert.equal(await older, false);
     assert.equal(await newer, true);
     assert.deepEqual(h.writes, ['fragment 2']);
-    assert.deepEqual(h.swapped, ['krt:swapped']);
+    assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
 });
 
 await test('a new press inside the container keeps holding a swap the last press ended', async () => {
@@ -316,6 +337,71 @@ await test('a new press inside the container keeps holding a swap the last press
     await h.runTimers();
     assert.deepEqual(h.writes, ['fragment 1']);
     assert.equal(await swap, true);
+});
+
+await test('text an input method composes holds a swap until it is confirmed', async () => {
+    const h = harness();
+    h.compose();
+    const swap = h.swap();
+    await idle();
+    h.press(h.outside);
+    h.release();
+    await h.runTimers();
+    assert.deepEqual(h.writes, []);
+    h.confirm();
+    await idle();
+    assert.deepEqual(h.writes, [], 'the input the confirmation reports comes first');
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('a composition that starts right after another one keeps holding', async () => {
+    const h = harness();
+    h.compose();
+    h.swap();
+    await idle();
+    h.confirm();
+    h.compose();
+    await h.runTimers();
+    assert.deepEqual(h.writes, []);
+    h.confirm();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+});
+
+await test('a composition also ends when its field loses the focus', async () => {
+    const h = harness();
+    h.compose();
+    h.swap();
+    await idle();
+    h.leave(h.outside);
+    await h.runTimers();
+    assert.deepEqual(h.writes, [], 'another field says nothing about this one');
+    h.leave();
+    await idle();
+    assert.deepEqual(h.writes, [], 'the change the field reports comes first');
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+});
+
+await test('a composition whose field a script removed holds nothing any longer', async () => {
+    const h = harness();
+    h.compose();
+    const swap = h.swap();
+    await idle();
+    h.inside.isConnected = false;
+    h.press(h.outside);
+    h.release();
+    await h.runTimers();
+    assert.equal(await swap, true);
+    assert.equal(await h.swap(), true);
+});
+
+await test('a composition outside the container holds nothing', async () => {
+    const h = harness();
+    h.compose(h.outside);
+    assert.equal(await h.swap(), true);
 });
 
 await test('a scroll made while the fragment loads is kept by the write', async () => {

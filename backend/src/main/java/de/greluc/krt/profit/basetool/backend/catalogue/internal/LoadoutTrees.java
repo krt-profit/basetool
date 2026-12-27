@@ -590,6 +590,25 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   }
 
   /**
+   * Copies the name, the sizes, the types, the flags, the tags and the default item of a catalogue
+   * port, everything a port states without a closed set of values.
+   *
+   * @param dto the catalogue port
+   * @param port the port to fill
+   */
+  static void copyConstraints(@NotNull P4kLoadoutPortDto dto, @NotNull LoadoutPortColumns port) {
+    port.setName(dto.name() == null ? "" : dto.name());
+    port.setMinSize(P4kFields.nonNegative(dto.minSize()));
+    port.setMaxSize(P4kFields.nonNegative(dto.maxSize()));
+    port.setTypes(types(listOf(dto.types())));
+    port.setFlags(List.copyOf(listOf(dto.flags())));
+    port.setPortTags(List.copyOf(listOf(dto.portTags())));
+    port.setRequiredTags(List.copyOf(listOf(dto.requiredTags())));
+    port.setItemGuid(P4kGuids.parse(dto.itemGuid().value()));
+    port.setItemUnresolved(dto.unresolved() != null && dto.itemGuid().value() == null);
+  }
+
+  /**
    * Reads flattened item types back into the catalogue's, the reverse of {@link #types(List)}.
    *
    * @param flat the stored types, in stored order
@@ -664,22 +683,14 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       port.setId(UUID.randomUUID());
       port.setParentId(parentId);
       port.setPosition(position);
-      port.setName(dto.name() == null ? "" : dto.name());
-      port.setMinSize(P4kFields.nonNegative(dto.minSize()));
-      port.setMaxSize(P4kFields.nonNegative(dto.maxSize()));
-      port.setTypes(types(listOf(dto.types())));
-      port.setFlags(List.copyOf(listOf(dto.flags())));
+      copyConstraints(dto, port);
       port.setVisibility(P4kClosedSet.parse(P4kPortVisibility.class, dto.visibility().value()));
       port.setVisibilityValueOrigin(
           port.getVisibility() == null ? null : dto.visibility().origin());
       mountFlags(port, dto.mountFlags());
-      port.setPortTags(List.copyOf(listOf(dto.portTags())));
-      port.setRequiredTags(List.copyOf(listOf(dto.requiredTags())));
       port.setDisplayNameKey(StringNormalization.blankToNull(dto.displayNameKey()));
       port.setSource(source(dto.source()));
-      UUID itemGuid = P4kGuids.parse(dto.itemGuid().value());
-      port.setItemGuid(itemGuid);
-      port.setGameItemId(itemGuid == null ? null : items.id(dto.itemGuid().value()));
+      port.setGameItemId(port.getItemGuid() == null ? null : items.id(dto.itemGuid().value()));
       port.setP4kValueOrigin(dto.origin());
       describe(port, dto);
       return port;

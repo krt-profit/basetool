@@ -29,6 +29,7 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.LoggingEvent;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.event.KeyValuePair;
@@ -72,6 +73,24 @@ class PiiMaskingLogstashEncoderTest {
     String json = encode("Authorization: Bearer 1234567890abcdef");
     assertFalse(json.contains("1234567890abcdef"), "bearer secret must not leak: " + json);
     assertTrue(json.contains("Bearer ***"), "masked placeholder must be present: " + json);
+  }
+
+  @Test
+  void shouldMaskTheCodeOfAShareLinkInAnMdcValue() {
+    ILoggingEvent event =
+        new LoggingEvent(
+            PiiMaskingLogstashEncoderTest.class.getName(),
+            logger,
+            Level.INFO,
+            "opened",
+            null,
+            null);
+    ((LoggingEvent) event).setMDCPropertyMap(Map.of("path", "/loadouts/code/R1KQ2M9X0D"));
+
+    String json = new String(encoder.encode(event), StandardCharsets.UTF_8);
+
+    assertFalse(json.contains("R1KQ2M9X0D"), "the share code must not leak: " + json);
+    assertTrue(json.contains("/loadouts/code/***"), "the masked path must stay: " + json);
   }
 
   @Test

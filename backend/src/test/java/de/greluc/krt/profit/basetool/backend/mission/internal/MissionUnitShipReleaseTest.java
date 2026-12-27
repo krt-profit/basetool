@@ -73,6 +73,8 @@ class MissionUnitShipReleaseTest {
   @Mock private UserService userService;
   @Mock private LiveSyncPublisher liveSync;
 
+  @Mock private MissionChosenLoadouts chosenLoadouts;
+
   @InjectMocks private MissionUnitShipRelease release;
 
   @Test
@@ -87,10 +89,10 @@ class MissionUnitShipReleaseTest {
     unit.setId(UUID.randomUUID());
     unit.setShip(ship);
     unit.setMission(mission);
-    when(missionUnitRepository.findByShipId(shipId)).thenReturn(List.of(unit));
+    when(missionUnitRepository.findByShipIdInOrderById(List.of(shipId))).thenReturn(List.of(unit));
     when(userService.currentActor()).thenReturn(ACTOR);
 
-    assertThat(release.shipLeaves(shipId, ShipLeaveCause.DELETED)).isEqualTo(1);
+    assertThat(release.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED)).isEqualTo(1);
 
     assertThat(unit.getShip()).isNull();
     verify(missionUnitRepository).save(unit);
@@ -104,11 +106,51 @@ class MissionUnitShipReleaseTest {
   }
 
   @Test
+  void locksTheUnitsOfAllShipsBeforeItWritesTheFirst_andReportsEachWithItsOwnShip() {
+    Ship first = new Ship();
+    first.setId(UUID.randomUUID());
+    Ship last = new Ship();
+    last.setId(UUID.randomUUID());
+    MissionUnit alpha = unitOf(last, "Alpha", "PLANNED");
+    MissionUnit bravo = unitOf(first, "Bravo", "PLANNED");
+    List<UUID> ships = List.of(first.getId(), last.getId());
+    when(missionUnitRepository.findByShipIdInOrderById(ships)).thenReturn(List.of(alpha, bravo));
+    when(userService.currentActor()).thenReturn(ACTOR);
+
+    assertThat(release.shipsLeave(ships, ShipLeaveCause.DELETED)).isEqualTo(2);
+
+    InOrder order = inOrder(missionUnitRepository, auditRecorder);
+    order.verify(missionUnitRepository).lockIdsCarrying(ships);
+    order.verify(missionUnitRepository).findByShipIdInOrderById(ships);
+    order.verify(missionUnitRepository).save(alpha);
+    order
+        .verify(auditRecorder)
+        .record(any(), any(), any(), any(), detail("shipDetached=" + last.getId()));
+    order.verify(missionUnitRepository).save(bravo);
+    order
+        .verify(auditRecorder)
+        .record(any(), any(), any(), any(), detail("shipDetached=" + first.getId()));
+  }
+
+  @Test
+  void noShips_lockAndReleaseNothing() {
+    release.lockUnitsOf(List.of());
+
+    assertThat(release.shipsLeave(List.of(), ShipLeaveCause.DELETED)).isZero();
+
+    verifyNoInteractions(missionUnitRepository);
+  }
+
+  private static CharSequence detail(String part) {
+    return argThat(details -> details != null && details.toString().contains(part));
+  }
+
+  @Test
   void aShipWithoutUnitsReleasesNothing() {
     UUID shipId = UUID.randomUUID();
-    when(missionUnitRepository.findByShipId(shipId)).thenReturn(List.of());
+    when(missionUnitRepository.findByShipIdInOrderById(List.of(shipId))).thenReturn(List.of());
 
-    assertThat(release.shipLeaves(shipId, ShipLeaveCause.DELETED)).isZero();
+    assertThat(release.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED)).isZero();
 
     verifyNoInteractions(auditRecorder);
   }
@@ -131,7 +173,7 @@ class MissionUnitShipReleaseTest {
     unit.setName("Alpha");
     unit.setShip(ship);
     unit.setMission(mission);
-    when(missionUnitRepository.findByShipId(shipId)).thenReturn(List.of(unit));
+    when(missionUnitRepository.findByShipIdInOrderById(List.of(shipId))).thenReturn(List.of(unit));
     return unit;
   }
 
@@ -144,7 +186,7 @@ class MissionUnitShipReleaseTest {
     unit.setResponsibleUser(responsible);
     when(userService.currentActor()).thenReturn(ACTOR);
 
-    release.shipLeaves(shipId, ShipLeaveCause.DELETED);
+    release.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED);
 
     ArgumentCaptor<Object> captured = ArgumentCaptor.forClass(Object.class);
     verify(eventPublisher).publishEvent(captured.capture());
@@ -168,7 +210,8 @@ class MissionUnitShipReleaseTest {
     ship.setId(shipId);
     MissionUnit sourcesUnit = unitOf(ship, "Alpha", "PLANNED");
     MissionUnit othersUnit = unitOf(ship, "Bravo", "ACTIVE");
-    when(missionUnitRepository.findByShipId(shipId)).thenReturn(List.of(sourcesUnit, othersUnit));
+    when(missionUnitRepository.findByShipIdInOrderById(List.of(shipId)))
+        .thenReturn(List.of(sourcesUnit, othersUnit));
     User source = userWithId();
     User other = userWithId();
     sourcesUnit.setResponsibleUser(source);
@@ -177,8 +220,10 @@ class MissionUnitShipReleaseTest {
     when(userService.currentActor()).thenReturn(ACTOR);
 
     assertThat(
-            release.shipLeaves(
-                shipId, ShipLeaveCause.LOANER_ENDED, new AccountMerge(source.getId(), target)))
+            release.shipsLeave(
+                List.of(shipId),
+                ShipLeaveCause.LOANER_ENDED,
+                new AccountMerge(source.getId(), target)))
         .isEqualTo(2);
 
     ArgumentCaptor<Object> captured = ArgumentCaptor.forClass(Object.class);
@@ -200,7 +245,7 @@ class MissionUnitShipReleaseTest {
     assignedUnit(shipId, "COMPLETED");
     when(userService.currentActor()).thenReturn(ACTOR);
 
-    release.shipLeaves(shipId, ShipLeaveCause.DELETED);
+    release.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED);
 
     verify(eventPublisher, never()).publishEvent(any(Object.class));
   }
@@ -208,9 +253,9 @@ class MissionUnitShipReleaseTest {
   @Test
   void deletingAShipThatIsInNoUnitAnnouncesNothing() {
     UUID shipId = UUID.randomUUID();
-    when(missionUnitRepository.findByShipId(shipId)).thenReturn(List.of());
+    when(missionUnitRepository.findByShipIdInOrderById(List.of(shipId))).thenReturn(List.of());
 
-    release.shipLeaves(shipId, ShipLeaveCause.DELETED);
+    release.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED);
 
     verify(eventPublisher, never()).publishEvent(any(Object.class));
     verifyNoInteractions(userService);
@@ -240,11 +285,11 @@ class MissionUnitShipReleaseTest {
     MissionUnit planned = unitOf(ship, "Alpha", "PLANNED");
     MissionUnit completed = unitOf(ship, "Bravo", "COMPLETED");
     MissionUnit cancelled = unitOf(ship, "Charlie", "CANCELLED");
-    when(missionUnitRepository.findByShipId(shipId))
+    when(missionUnitRepository.findByShipIdInOrderById(List.of(shipId)))
         .thenReturn(List.of(planned, completed, cancelled));
     when(userService.currentActor()).thenReturn(ACTOR);
 
-    assertThat(release.shipLeaves(shipId, ShipLeaveCause.NOT_FLIGHT_READY)).isEqualTo(1);
+    assertThat(release.shipsLeave(List.of(shipId), ShipLeaveCause.NOT_FLIGHT_READY)).isEqualTo(1);
 
     assertThat(planned.getShip()).isNull();
     assertThat(completed.getShip()).as("a completed mission keeps the ship").isSameAs(ship);
@@ -264,7 +309,7 @@ class MissionUnitShipReleaseTest {
     UUID shipId = UUID.randomUUID();
     assignedUnit(shipId, "COMPLETED");
 
-    assertThat(release.shipLeaves(shipId, ShipLeaveCause.NOT_FLIGHT_READY)).isZero();
+    assertThat(release.shipsLeave(List.of(shipId), ShipLeaveCause.NOT_FLIGHT_READY)).isZero();
 
     verifyNoInteractions(auditRecorder, eventPublisher, userService, liveSync);
   }
@@ -275,7 +320,7 @@ class MissionUnitShipReleaseTest {
     MissionUnit unit = assignedUnit(shipId, "COMPLETED");
     when(userService.currentActor()).thenReturn(ACTOR);
 
-    release.shipLeaves(shipId, ShipLeaveCause.DELETED);
+    release.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED);
 
     verify(liveSync)
         .publishAfterCommit(
@@ -309,7 +354,7 @@ class MissionUnitShipReleaseTest {
     InOrder order = inOrder(missionUnitRepository);
     order.verify(missionUnitRepository).findShipReleasesByShipOwnerId(ownerId);
     order.verify(missionUnitRepository).releaseShipsOfOwner(eq(ownerId), any());
-    verify(missionUnitRepository, never()).findByShipId(any());
+    verify(missionUnitRepository, never()).findByShipIdInOrderById(any());
     verify(missionUnitRepository, never()).save(any());
     for (UnitShipRelease each : List.of(open, finished)) {
       String details = "unit=" + each.unitId() + " shipDetached=" + each.shipId();

@@ -70,9 +70,9 @@ public record BlueprintRecipePositionDto(
   /**
    * Reads the slot path back as a stored position.
    *
-   * @return the position; {@code null} when the path does not start with one {@code mandatory} step
-   *     without an index or one {@code optional} step with one, or a later step is no {@code
-   *     option} step with an index
+   * @return the position; {@code null} when a step has no type, the path does not start with one
+   *     {@code mandatory} step without an index or one {@code optional} step with one, or a later
+   *     step is no {@code option} step with an index
    */
   @Nullable
   public BlueprintRecipePosition toPosition() {
@@ -82,6 +82,7 @@ public record BlueprintRecipePositionDto(
     BlueprintSlotStepDto first = slotPath.getFirst();
     BlueprintCostRoot root =
         switch (first.type()) {
+          case null -> null;
           case MANDATORY -> first.index() == null ? BlueprintCostRoot.MANDATORY : null;
           case OPTIONAL -> first.index() != null ? BlueprintCostRoot.OPTIONAL : null;
           case OPTION -> null;

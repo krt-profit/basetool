@@ -131,7 +131,7 @@ class WipeSelectionTest {
   }
 
   private static PatchChangeOptions options(Set<WipeGroup> groups, Set<WipeException> exceptions) {
-    return new PatchChangeOptions(groups, exceptions, false, false, false, false);
+    return new PatchChangeOptions(groups, exceptions, false, false, false, false, false);
   }
 
   private static StockWipeRow item(UUID holder, UUID gameItem, String type) {

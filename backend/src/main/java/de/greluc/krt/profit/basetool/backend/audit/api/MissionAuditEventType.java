@@ -54,6 +54,8 @@ public enum MissionAuditEventType implements AuditEventType {
   MISSION_UNIT_ADDED,
   /** A mission unit was edited. */
   MISSION_UNIT_UPDATED,
+  /** The owner of a unit's ship chose its loadout for the mission or took the choice back. */
+  MISSION_UNIT_LOADOUT_CHOSEN,
   /** A mission unit was removed. */
   MISSION_UNIT_REMOVED,
   /** A participant was assigned as crew to a mission unit. */

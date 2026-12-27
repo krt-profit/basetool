@@ -41,6 +41,14 @@ public interface GameItemLoadoutPortRepository extends JpaRepository<GameItemLoa
   List<GameItemLoadoutPort> findByOwnerItemId(UUID ownerItemId);
 
   /**
+   * Reads the port trees of some items.
+   *
+   * @param ownerItemIds the items
+   * @return their ports in no particular order
+   */
+  List<GameItemLoadoutPort> findByOwnerItemIdIn(Collection<UUID> ownerItemIds);
+
+  /**
    * Reads the items that have a stored tree.
    *
    * @return each owner once

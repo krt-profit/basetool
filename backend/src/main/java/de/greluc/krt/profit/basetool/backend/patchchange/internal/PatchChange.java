@@ -120,6 +120,10 @@ public class PatchChange extends AbstractEntity<UUID> {
   @Column(name = "reset_reputation", nullable = false, updatable = false)
   private boolean resetReputation;
 
+  /** Whether the active loadout marks set before the live time are cleared (REQ-LOADOUT-023). */
+  @Column(name = "reset_active_loadouts", nullable = false, updatable = false)
+  private boolean resetActiveLoadouts;
+
   /**
    * When an admin ended the home-location phase early, or {@code null}; written only by {@link
    * PatchChangeRepository#endPhase}, so a label correction never touches it (REQ-PATCH-024).
@@ -177,6 +181,7 @@ public class PatchChange extends AbstractEntity<UUID> {
     this.currencyWipe = options.currencyWipe();
     this.homeLocationPrompt = options.homeLocationPrompt();
     this.resetReputation = options.resetReputation();
+    this.resetActiveLoadouts = options.resetActiveLoadouts();
   }
 
   /**
@@ -202,7 +207,8 @@ public class PatchChange extends AbstractEntity<UUID> {
         cancelRefineryOrders,
         currencyWipe,
         homeLocationPrompt,
-        resetReputation);
+        resetReputation,
+        resetActiveLoadouts);
   }
 
   /**

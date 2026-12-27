@@ -135,8 +135,9 @@ public class ExchangeRelay {
   static final String JOB_ORDER_DAILY_CREATE_CAP = "JOB_ORDER_DAILY_CREATE_CAP";
 
   /**
-   * The backend's refusal of a ship or loaner change set while a catalogue update holds the
-   * member's loaners past the backend's bounded wait; nothing was written (REQ-HANGAR-036).
+   * The backend's refusal of a write while another change, such as a catalogue update or a patch
+   * change, holds the member's ships or loaners past the backend's bounded wait; nothing was
+   * written (REQ-HANGAR-036).
    */
   static final String HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
 
@@ -237,7 +238,7 @@ public class ExchangeRelay {
                   "The entry changed since it was read; pull, merge and retry."),
               Map.entry(
                   "PESSIMISTIC_LOCK",
-                  "Another write held an entry the change set needs; nothing was applied, retry"
+                  "Another write held an entry the request needs; nothing was applied, retry"
                       + " it."),
               Map.entry(
                   ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
@@ -246,8 +247,8 @@ public class ExchangeRelay {
                       + " only what is missing under a new key."),
               Map.entry(
                   HANGAR_LOANERS_BUSY,
-                  "A catalogue update holds the member's ships and loaners; nothing was applied,"
-                      + " retry the same change set in a few seconds."),
+                  "Another change holds the member's ships and loaners; nothing was applied, retry"
+                      + " the same request in a few seconds."),
               Map.entry(
                   "CURSOR_EXPIRED",
                   "The cursor is older than the retained changes; reconcile against a full"

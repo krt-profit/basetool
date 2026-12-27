@@ -8,16 +8,16 @@ Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-
 ## Context
 
 The Kartell bank already keeps an immutable, admin-only audit trail (REQ-BANK-012). The same
-guarantee is extended to the sixteen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
+guarantee is extended to the seventeen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
 **Auftragsverwaltung** (`JobOrder`), **Raffinerieverwaltung** (`RefineryOrder`), **Mein
 Inventar** (`PersonalInventoryItem`), **Missionen** (`Mission`, `MissionTemplate`), **Operationen** (`Operation`),
 **Rollen & Mitglieder** (`org_unit_membership`, epic #800), **Materialbörse** (`MaterialExchangeOffer` /
 `MaterialExchangeInterest`), **Hangar** (`Ship`), **Blueprints** (`PersonalBlueprint`,
 `DefaultBlueprint`), **Verbundene Anwendungen** (`ExchangeClient`, `ExchangeSettings`), **Bedarf & Spenden** (`SupplyNeed`, `SupplyDonation`), **Ankauf**
-(`PURCHASING`), **Katalog** (`CATALOGUE`), **Patchwechsel** (`PATCH_CHANGE`) and **Ruf**
-(`REPUTATION`). Every
+(`PURCHASING`), **Katalog** (`CATALOGUE`), **Patchwechsel** (`PATCH_CHANGE`), **Ruf**
+(`REPUTATION`) and **Loadouts** (`LOADOUT`). Every
 activity in each area is captured into a separate, admin-only
-log; all seventeen logs (the sixteen here plus the bank's) are read on one page with a tab switcher, and
+log; all eighteen logs (the seventeen here plus the bank's) are read on one page with a tab switcher, and
 each can be exported as a PDF or JSON for a chosen period.
 
 The generic areas share **one** physical table (`audit_event`) with a `domain` discriminator; the
@@ -985,9 +985,11 @@ exhaustive domain switches carry the new case.
 
 #### The loadout area (REQ-LOADOUT-045)
 
-> **Status: specified, not implemented** ([`hangar-loadouts.md`](hangar-loadouts.md),
-> REQ-LOADOUT-045, REQ-LOADOUT-046). The counts of areas and tabs rise by one with the slice that adds
-> the domain.
+> **Status: in progress** ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-045,
+> REQ-LOADOUT-046). Recorded today: `LOADOUT_CREATED`, `LOADOUT_DELETED`, `LOADOUT_LABEL_CHANGED`,
+> `LOADOUT_EQUIPMENT_CHANGED`, `LOADOUT_ACTIVE_CHANGED`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (`ships`, `members`, `patchChange`),
+> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER`, `ADMIN` or `BAN`), `LOADOUT_REPORTS_CLOSED` (`kind`, `outcome`, `reports`, and `value` for a value of the calculator), `LOADOUT_REPORT_CLEANUP_FINISHED` (`reports`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
+> write it records.
 
 The coverage list gains the **Loadouts** area and entries in three existing areas:
 
@@ -998,18 +1000,21 @@ The coverage list gains the **Loadouts** area and entries in three existing area
 - **Missionen**: the owner's choice of a loadout for a mission (`MISSION_UNIT_LOADOUT_CHOSEN`).
 - **Handelsrouten**: `SHARED_ROUTE_REVOKED` names a sharing ban as its cause.
 - **Hangar**: events that change, delete or end a ship or loaner carry the numbers of loadouts, active
-  marks and shares concerned.
+  marks and shares concerned: `loadouts`, `activeMarks` and `shares` on `HANGAR_SHIP_UPDATED` (a type change or a
+  concept mark), `HANGAR_SHIP_DELETED`, `HANGAR_EMPTIED`, `HANGAR_SHIPS_WIPED_BY_PATCH` and
+  `HANGAR_LOANERS_RECONCILED`, only when a loadout is concerned.
 
-**Deliberately not audited** (REQ-LOADOUT-046): writes of private notes, since a row would tell admins
-that they exist; making a report, since a row would outlive it with the reporter's name; calculating,
-reading and opening a code.
+**Deliberately not audited** (REQ-LOADOUT-046): writes of private notes (`LoadoutNoteService`), since a row would tell admins
+that they exist; making a report, since a row would outlive it with the reporter's name; an
+item merge in the catalogue, which moves entries and paints onto the surviving item and has a record of its own
+(the sync report for a sync, the P4K review's event for the review); calculating, reading and opening a code.
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 
-All seventeen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
+All eighteen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
 (Bank · Lager · Aufträge · Raffinerie · Mein Inventar · Missionen · Operationen · Rollen ·
 Materialbörse · Hangar · Blueprints · Verbundene Anwendungen · Bedarf & Spenden · Ankauf · Katalog ·
-Patchwechsel · Ruf) built from the design-system `.tab-nav` component. The bank tab reads
+Patchwechsel · Ruf · Loadouts) built from the design-system `.tab-nav` component. The bank tab reads
 the existing `/api/v1/bank/admin/audit` endpoint; the generic area tabs read `/api/v1/audit/{domain}`;
 both DTO
 shapes are adapted into one uniform row view so a single
@@ -1027,7 +1032,7 @@ of `AuditDomainSilenceAnomaly` (REQ-OBS-011); sync outages are reported by the s
 
 **Acceptance**
 
-- [ ] An admin sees one tab per audited area (seventeen); switching a tab loads that area's log; filtering/paging stays in place.
+- [ ] An admin sees one tab per audited area (eighteen); switching a tab loads that area's log; filtering/paging stays in place.
 - [ ] `/admin/bank-audit` redirects to `/admin/audit-log?domain=BANK`.
 - [x] The client filter is offered on **every** tab, the bank included; selecting it reaches the
   backend as a query parameter and survives paging.

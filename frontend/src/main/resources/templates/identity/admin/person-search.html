@@ -63,6 +63,7 @@
                                              'ORG': '/admin/org-structure', 'MARKET': '/materialboerse', 'INVENTORY': '/inventory'} }">
                                 <tr th:each="hit : ${hits}" data-testid="person-search-row"
                                     th:with="areaLabel=${#messages.msgOrNull('admin.personSearch.area.' + hit.area()) ?: hit.area()},
+                                             hitText=${hit.snippet() ?: (hit.memberName() == null ? #messages.msg('admin.personSearch.withheld') : #messages.msg('admin.personSearch.withheld.member', hit.memberName()))},
                                              rowPath=${hit.linkKind() == null ? null : linkPaths[hit.linkKind()]},
                                              recordLink=${rowPath != null and #strings.contains(rowPath, '{id}')},
                                              rowHref=${rowPath == null ? null : #strings.replace(rowPath, '{id}', #uris.escapePathSegment(hit.rowId() ?: ''))}">
@@ -70,11 +71,11 @@
                                         <a th:if="${rowPath != null}" class="row-link" data-testid="row-link"
                                            th:href="@{${rowHref}}"
                                            th:title="${recordLink} ? #{admin.personSearch.open} : #{admin.personSearch.openArea}">
-                                            <span class="cell-title ps-snippet" th:text="${hit.snippet()}">Eintrag</span>
+                                            <span class="cell-title ps-snippet" th:text="${hitText}">Eintrag</span>
                                             <span class="cell-sub" th:text="${areaLabel}">Bereich</span>
                                         </a>
                                         <th:block th:if="${rowPath == null}">
-                                            <span class="cell-title ps-snippet" th:text="${hit.snippet()}">Eintrag</span>
+                                            <span class="cell-title ps-snippet" th:text="${hitText}">Eintrag</span>
                                             <span class="cell-sub" th:text="${areaLabel}">Bereich</span>
                                         </th:block>
                                     </td>

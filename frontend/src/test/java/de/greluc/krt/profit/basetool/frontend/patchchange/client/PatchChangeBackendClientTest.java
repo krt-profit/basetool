@@ -62,11 +62,12 @@ class PatchChangeBackendClientTest {
 
   /** A rebuild's options as the backend presets them, with one wipe group for a stable body. */
   private static final PatchChangeOptions REBUILD =
-      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false);
+      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false, false);
 
   private static final String OPTIONS_JSON =
       "{\"wipeGroups\":[\"CONSUMABLES\"],\"wipeExceptions\":[],\"cancelRefineryOrders\":true,"
-          + "\"currencyWipe\":false,\"homeLocationPrompt\":true,\"resetReputation\":false}";
+          + "\"currencyWipe\":false,\"homeLocationPrompt\":true,\"resetReputation\":false,"
+          + "\"resetActiveLoadouts\":false}";
 
   private static final UUID MEMBER = UUID.fromString("3e3be3be-0000-4000-8000-000000000007");
   private static final UUID ORG_UNIT = UUID.fromString("00000000-0000-0000-0000-000000000001");

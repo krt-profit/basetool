@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -61,6 +62,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarLoanerVisibility {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final LoanerHideMarkRepository marks;
   private final LoanerLocks locks;
   private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
@@ -187,7 +189,7 @@ public class HangarLoanerVisibility {
    * @return the loaner and whether its mark changed
    */
   private @NotNull Change change(@NotNull UUID userId, @NotNull UUID loanerId, boolean hidden) {
-    locks.forMembers(List.of(userId));
+    locks.forOwnWrite(userId);
     Ship loaner =
         Entities.require(
             shipRepository.lockAllByIdOrderById(List.of(loanerId)).stream()
@@ -223,12 +225,13 @@ public class HangarLoanerVisibility {
    */
   private @NotNull BulkChange changeAll(
       @NotNull UUID userId, @NotNull List<UUID> shipIds, boolean hidden) {
-    locks.forMembers(List.of(userId));
+    locks.forOwnWrite(userId);
     Set<UUID> hiddenLoaners =
         shipIds.isEmpty() ? Set.of() : Set.copyOf(shipRepository.findHiddenLoanerIds(shipIds));
     BulkShipSelection selection =
         BulkShipSelection.lock(
             shipRepository,
+            shipLockWait,
             userId,
             shipIds,
             ship -> ship.isLoaner() && hiddenLoaners.contains(ship.getId()) != hidden);
@@ -264,9 +267,10 @@ public class HangarLoanerVisibility {
       Instant now = clock.instant();
       for (Ship loaner : loaners) {
         marks.hide(userId, loaner.getShipType().getId(), now);
-        detached +=
-            shipLeavesMissionsObserver.shipLeaves(loaner.getId(), ShipLeaveCause.LOANER_HIDDEN);
       }
+      detached =
+          shipLeavesMissionsObserver.shipsLeave(
+              loaners.stream().map(Ship::getId).toList(), ShipLeaveCause.LOANER_HIDDEN);
     } else {
       marks.show(userId, loaners.stream().map(loaner -> loaner.getShipType().getId()).toList());
     }

@@ -21,12 +21,13 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * What a catalogue item says about the value a {@link P4kItemRowReconciler} keeps one row of: a
  * value its row holds, no value, which removes its row, or a value the import cannot read, which
- * keeps its row.
+ * keeps its row and may give an item without one its first.
  *
  * @param <V> the value type
  */
@@ -52,18 +53,29 @@ sealed interface P4kItemReading<V> {
    *
    * @param unreadableFields the catalogue fields every run reports as unknown values of the item;
    *     empty when the item's value is unknown without being reported
+   * @param first what an item without a row stores, unattested, or {@code null} for nothing
    * @param <V> the value type
    */
-  record Unknown<V>(@NotNull @Unmodifiable Set<String> unreadableFields)
+  record Unknown<V>(@NotNull @Unmodifiable Set<String> unreadableFields, @Nullable V first)
       implements P4kItemReading<V> {
 
     /**
      * Copies the fields.
      *
      * @param unreadableFields the catalogue fields reported as unknown values of the item
+     * @param first what an item without a row stores
      */
     public Unknown {
       unreadableFields = Set.copyOf(unreadableFields);
+    }
+
+    /**
+     * States an unreadable value that leaves an item without a row as it is.
+     *
+     * @param unreadableFields the catalogue fields reported as unknown values of the item
+     */
+    Unknown(@NotNull Set<String> unreadableFields) {
+      this(unreadableFields, null);
     }
   }
 }

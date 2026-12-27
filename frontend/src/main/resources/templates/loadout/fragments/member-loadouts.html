@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="window">
+    <p th:if="${inspected == null}" class="alert alert-info" role="status" data-loadout-gone data-testid="loadout-window-gone"
+       th:text="#{loadout.window.gone}">Dieses Loadout gibt es nicht mehr.</p>
+    <th:block th:if="${inspected != null}">
+        <div class="lo-bar">
+            <div class="form-group lo-field">
+                <label for="loadout-window-choice" th:text="#{loadout.window.choice}">Loadout</label>
+                <select id="loadout-window-choice" data-testid="loadout-window-choice">
+                    <option th:each="loadout : ${ship.loadouts()}" th:value="${loadout.id()}" th:selected="${loadout.id() == inspected.loadoutId()}"
+                            th:text="${loadout.id() == ship.activeLoadoutId()} ? #{loadout.window.choice.active(${loadout.name()})} : ${loadout.name()}">Eskorte (aktiv)</option>
+                </select>
+            </div>
+            <div class="lo-actions">
+                <button type="button" class="btn btn-quiet-danger" data-trigger="member-loadout-delete" data-testid="member-loadout-delete"
+                        th:data-url="@{/admin/members/{member}/hangar/loadouts/{loadout}(member=${memberId},loadout=${inspected.loadoutId()})}"
+                        th:data-name="${inspected.name()}" th:text="#{loadout.action.delete}">L&ouml;schen</button>
+            </div>
+        </div>
+        <div th:if="${inspected.shared()}" class="alert alert-info lo-share" data-testid="loadout-window-shared">
+            <span th:text="#{memberHangar.loadouts.shared}">Das Mitglied teilt dieses Loadout per Code.</span>
+            <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-member-share-end" data-testid="member-share-end"
+                    th:data-loadout-id="${inspected.loadoutId()}" th:text="#{loadout.share.end}">Freigabe beenden</button>
+        </div>
+        <p class="lo-facts" data-testid="loadout-window-facts"><span th:text="${ship.shipTypeName()}">Constellation Andromeda</span>
+            <span th:if="${inspected.buildVersion() != null}" class="lo-build" th:text="#{loadout.facts.build(${inspected.buildVersion()})}">Gespeichert mit Build 4.8.0.</span>
+            <a th:if="${inspected.erkulUrl() != null}" th:href="${inspected.erkulUrl()}" target="_blank" rel="noopener noreferrer"
+               data-testid="loadout-window-erkul"><span th:text="#{loadout.facts.erkul}">Build bei Erkul</span> <svg
+                class="krt-icon" aria-hidden="true"><use href="#krt-icon-external-link"/></svg></a></p>
+        <p th:if="${inspected.dormant()}" class="alert alert-info" role="status" data-testid="loadout-window-dormant"
+           th:text="#{loadout.window.dormant}">Derzeit nicht verf&uuml;gbar.</p>
+        <th:block th:unless="${inspected.dormant()}">
+            <th:block th:replace="~{loadout/fragments/reading :: content(${inspected.entriesWithoutSlot()})}"></th:block>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

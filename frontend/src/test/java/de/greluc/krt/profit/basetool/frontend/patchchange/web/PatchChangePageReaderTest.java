@@ -49,10 +49,10 @@ import org.junit.jupiter.api.Test;
 class PatchChangePageReaderTest {
 
   private static final PatchChangeOptions REBUILD =
-      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false);
+      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false, false);
 
   private static final PatchChangeOptions FULL_WIPE =
-      new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true, true);
+      new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true, true, true);
 
   private final PatchChangeBackendClient client = mock(PatchChangeBackendClient.class);
 

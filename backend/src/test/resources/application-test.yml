@@ -76,6 +76,9 @@ app:
       enabled: false
     erasure-register:
       enabled: false
+  loadouts:
+    report-retention:
+      enabled: false
   notifications:
     retention:
       enabled: false

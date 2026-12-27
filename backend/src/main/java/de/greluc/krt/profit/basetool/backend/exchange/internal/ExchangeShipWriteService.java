@@ -185,7 +185,8 @@ public class ExchangeShipWriteService
    * Writes the planned links, creates, updates and removals, then brings the member's loaners in
    * line once, counting the loaners it added and removed and the mission units the removals, the
    * retypes to a concept type and the removed loaners detach, and refreshes the member's hangar
-   * afterwards; a dry run counts none.
+   * afterwards; a dry run counts none. The mission units of the ships the batch removes or retypes
+   * are locked together before the first op writes.
    *
    * @param caller the caller
    * @param batch the change set's id
@@ -199,6 +200,11 @@ public class ExchangeShipWriteService
       @NotNull UUID batch,
       @NotNull List<Planned<Change>> plan,
       boolean dryRun) {
+    if (!dryRun
+        && plan.stream()
+            .anyMatch(p -> p instanceof Write<Change>(Change change) && takesShipAway(change))) {
+      shipCommands.lockMissionUnits(shipRepository.lockIdsOwnedBy(List.of(caller.member())));
+    }
     return new Execution<>() {
       private int detached;
       private LoanerSettlement loaners = LoanerSettlement.NONE;
@@ -230,9 +236,9 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Decides every op in order, locking each ship it touches, as if the earlier ops had run. The
-   * member's loaner locks come first, before any ship type is resolved or ship locked
-   * (REQ-HANGAR-036).
+   * Decides every op in order, as if the earlier ops had run. The member's loaner locks come first,
+   * before any ship type is resolved or ship locked (REQ-HANGAR-036); every ship of the member
+   * follows in ascending id order, since the batch can end or change any of their loaners.
    *
    * @param caller the caller
    * @param changeSet the changes
@@ -243,6 +249,7 @@ public class ExchangeShipWriteService
   public @NotNull List<Planned<Change>> plan(
       @NotNull ExchangeCaller caller, @NotNull ExchangeShipChangeSet changeSet) {
     shipCommands.lockLoaners(caller.member());
+    shipRepository.lockIdsOwnedBy(List.of(caller.member()));
     List<ExchangeShipChangeSet.Op> ops = changeSet.ops();
     Map<Integer, ExchangeShipTypeResolution.Match> types = resolveTypes(ops);
     ExchangeShipLinkPlan links = shipLinks.plan(caller);
@@ -618,6 +625,9 @@ public class ExchangeShipWriteService
         yield detached;
       }
       case Remove remove -> {
+        Map<String, Object> before =
+            ExchangeShipJournal.deletedState(
+                remove.before(), shipCommands.captureLoadouts(caller.member(), remove.shipId()));
         int detached = shipCommands.deleteShip(caller.member(), remove.shipId());
         journalService.record(
             caller,
@@ -625,7 +635,7 @@ public class ExchangeShipWriteService
             ExchangeJournalAction.SHIP_REMOVE,
             remove.shipId().toString(),
             true,
-            remove.before().toJournal(),
+            before,
             null);
         yield detached;
       }
@@ -706,6 +716,21 @@ public class ExchangeShipWriteService
     return CLIENT_CHANNEL.equals(change.getSourceChannel())
         && caller.clientId().equals(change.getSourceClient())
         && caller.installationKey().equals(change.getSourceKey());
+  }
+
+  /**
+   * Whether a planned change removes or retypes a ship, which can take it and any loaner of the
+   * member out of their mission units.
+   *
+   * @param planned the change
+   * @return {@code true} for a removal or a retype
+   */
+  private static boolean takesShipAway(@NotNull Change planned) {
+    return switch (planned) {
+      case Remove _ -> true;
+      case Update update -> !Objects.equals(update.before().shipType(), update.dto().shipTypeId());
+      case Link _, Create _ -> false;
+    };
   }
 
   /**

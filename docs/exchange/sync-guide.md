@@ -207,8 +207,8 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
 `0–9`, `.`, `_`, `~` and `-`; a random UUID is a good key.
 
 - **One key per logical write.** Reuse a key only to retry the identical request after a timeout, a
-  dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK` or
-  `409 RELOCATION_PENDING`.
+  dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK`,
+  `409 HANGAR_LOANERS_BUSY` or `409 RELOCATION_PENDING`.
 - For 1 hour the server answers the same request under the same key with its first answer and
   `Idempotency-Replayed: true`. That includes `2xx`, `400`, `404`, `409`, `410` and `422` answers, so
   a request you changed — after a conflict, after a merge — needs a new key. A retry sent later than
@@ -231,13 +231,14 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
   ([writes on an existing order](resources/job-orders.md#writes-on-an-existing-order)).
 
 `401`, `403`, `413`, `415`, `429`, `5xx`, `409 MASS_CHANGE_CONFIRMATION_REQUIRED`,
-`409 PESSIMISTIC_LOCK`, `409 RELOCATION_PENDING` and the `400 SCHEMA_INVALID` for a body that is not
-a JSON document are never cached, and neither are the answers about the key itself —
-`400 IDEMPOTENCY_KEY_MISSING`, `409 IDEMPOTENCY_IN_PROGRESS` and `422 IDEMPOTENCY_KEY_REUSED`. A
-retry after `IDEMPOTENCY_IN_PROGRESS` gets the first request's answer once it is stored, and a retry
-after `PESSIMISTIC_LOCK` or `RELOCATION_PENDING` runs the change set again. An answer the server
-could not store — its store failed, or the answer exceeded 32 KiB — is not replayed either: a retry
-under the key runs the request again, except on the routes that keep their key longer.
+`409 PESSIMISTIC_LOCK`, `409 HANGAR_LOANERS_BUSY`, `409 RELOCATION_PENDING` and the
+`400 SCHEMA_INVALID` for a body that is not a JSON document are never cached, and neither are the
+answers about the key itself — `400 IDEMPOTENCY_KEY_MISSING`, `409 IDEMPOTENCY_IN_PROGRESS` and
+`422 IDEMPOTENCY_KEY_REUSED`. A retry after `IDEMPOTENCY_IN_PROGRESS` gets the first
+request's answer once it is stored, and a retry after `PESSIMISTIC_LOCK`, `HANGAR_LOANERS_BUSY` or
+`RELOCATION_PENDING` runs the request again. An answer the server could not store — its store
+failed, or the answer exceeded 32 KiB — is not replayed either: a retry under the key runs the
+request again, except on the routes that keep their key longer.
 
 ## Batches
 

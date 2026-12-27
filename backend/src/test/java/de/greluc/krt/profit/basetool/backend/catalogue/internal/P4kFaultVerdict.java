@@ -122,6 +122,8 @@ final class P4kFaultVerdict {
           "game_item_loadout_port.types",
           "game_item_port.types",
           "game_item_stat.base_value",
+          "game_item_unstated_draw.coolant",
+          "game_item_unstated_draw.power",
           "game_item_weapon_mode.damage_per_pellet",
           "game_item_weapon_mode.damage_per_second",
           "game_item_weapon_mode.details.damagePerPellet",
@@ -155,6 +157,12 @@ final class P4kFaultVerdict {
 
   /** The column that hides an item nobody can get, which only a value the export states may do. */
   private static final String HIDDEN = "game_item.p4k_hidden_at";
+
+  /** The kind of a weapon's mode. */
+  private static final String MODE_KIND = "game_item_weapon_mode.mode_kind";
+
+  /** The fire rate of a mode, which a charged one states none of and any other one of its shot. */
+  private static final String FIRE_RATE = "game_item_weapon_mode.fire_rate";
 
   /**
    * A value the import stores for one of the export that it cannot store as it stands.
@@ -415,6 +423,9 @@ final class P4kFaultVerdict {
           || RETURNED_AMOUNT.equals(place) && FACTORS.matcher(one.place()).matches();
     }
     String column = table + "." + place;
+    if (FIRE_RATE.equals(column) && decidesModeKind(one)) {
+      return true;
+    }
     return DERIVED.stream()
         .anyMatch(derived -> column.equals(derived) || column.startsWith(derived + "."));
   }
@@ -497,10 +508,16 @@ final class P4kFaultVerdict {
         });
   }
 
+  /** Whether a fault stands where the kind of a weapon's mode is read. */
+  private static boolean decidesModeKind(@NotNull Case one) {
+    return SUBSTITUTES.stream()
+        .anyMatch(it -> MODE_KIND.equals(it.column()) && it.place().equals(one.place()));
+  }
+
   @NotNull
   private static Substitute kindOfMode(@NotNull String place) {
     return new Substitute(
-        "game_item_weapon_mode.mode_kind",
+        MODE_KIND,
         "configurations.weaponActions.rows[]." + place,
         true,
         WeaponFireModeKind.OTHER.name());

@@ -1,6 +1,6 @@
 # ADR-0490 — The loadout module owns the loadouts of hangar ships
 
-- **Status:** Accepted (specified, not implemented)
+- **Status:** Accepted (in progress)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`hangar-loadouts.md`](../specs/hangar-loadouts.md) (REQ-LOADOUT-025,

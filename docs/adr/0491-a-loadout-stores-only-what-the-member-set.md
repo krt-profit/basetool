@@ -1,6 +1,6 @@
 # ADR-0491 — A loadout stores only what the member set
 
-- **Status:** Accepted (specified, not implemented)
+- **Status:** Accepted (in progress)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`hangar-loadouts.md`](../specs/hangar-loadouts.md) (REQ-LOADOUT-001…024) ·

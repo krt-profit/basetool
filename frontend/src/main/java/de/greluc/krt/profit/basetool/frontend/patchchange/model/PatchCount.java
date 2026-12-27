@@ -70,5 +70,9 @@ public enum PatchCount {
   /** The faction standings stored before the live time the reputation reset clears. */
   REPUTATION_STANDINGS_CLEARED,
   /** The members who hold a standing the reputation reset clears (REQ-PATCH-019). */
-  REPUTATION_MEMBERS_AFFECTED
+  REPUTATION_MEMBERS_AFFECTED,
+  /** The ships whose active loadout mark is cleared (REQ-LOADOUT-023). */
+  ACTIVE_LOADOUTS_CLEARED,
+  /** The members who own a ship whose active loadout mark is cleared (REQ-LOADOUT-023). */
+  ACTIVE_LOADOUT_MEMBERS_AFFECTED
 }

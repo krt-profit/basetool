@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -56,6 +57,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HangarShipOriginService {
 
   private final ShipRepository shipRepository;
+  private final ShipLockWait shipLockWait;
   private final AuditRecorder auditRecorder;
   private final HangarAdminNotifier adminNotifier;
 
@@ -116,6 +118,7 @@ public class HangarShipOriginService {
     BulkShipSelection selection =
         BulkShipSelection.lock(
             shipRepository,
+            shipLockWait,
             userId,
             shipIds,
             ship ->

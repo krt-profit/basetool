@@ -256,6 +256,10 @@ The RSI loaner article (`source="RSI"`, `aggregate="LOANER_MATRIX"`) has had no 
 
 The newest kept revision of the RSI loaner article has waited more than 7 days since its first read (`basetool_loaner_matrix_revision_waiting_age_seconds`, REQ-HANGAR-031…033); the applied revision stays in force and members keep its loaners. `reason="open_texts"`: texts of it are neither confirmed nor ignored (`basetool_loaner_matrix_open_texts` counts them); confirm or ignore them on the tab „Revisionen" of `/admin/loaner-matrix`, and the revision applies on its own with the last one. `reason="row_threshold"`: every text is resolved, but it drops more than half of the applied revision's rows; compare „Neu" and „Entfällt" in its frame with the article, then apply it with „Diese Revision anwenden" or wait for the next revision. The administrators already got the notice „Loaner-Matrix wartet".
 
+### LoadoutReportWaiting
+
+The oldest open report about a loadout is older than 7 days (`basetool_loadout_report_oldest_open_seconds`, REQ-LOADOUT-041, REQ-LOADOUT-054). The reported share still runs, and nothing deletes an open report. An administrator lists the open reports (`GET /api/v1/loadouts/reported-shares`), then confirms or rejects them; ending the share and banning the member are steps of their own. The administrators already got the notice of the first report on each share.
+
 ### LoanerMassRemoval
 
 Catalogue triggers removed more than 20 loaners within an hour (`basetool_loaner_changes_total{change="removed"}` with `trigger` `concept_mark`, `override`, `pair_override`, `revision`, `mapping` or `ship_type_merge`, REQ-HANGAR-036, REQ-HANGAR-041); the members' own writes, Exchange writes, account merges and erasures do not count. Members whose removed loaner sat in a mission unit got a gap notice. Find the trigger in the audit log: the `CATALOGUE_*` event carries `members`, `loanersAdded` and `loanersRemoved`, and each member's `HANGAR_LOANERS_RECONCILED` names the removed types. A revision that dropped many rows or was rolled back to, a remapped or ignored loaner text, a pair set to „Nicht gewähren“, a ship-type merge or a concept-ship override is the usual cause; correct the mapping, the pair override or the concept-ship override on `/admin/loaner-matrix` or `/ship-data` when it was not intended, or apply the revision before again, and the next reconcile gives the loaners back.
@@ -270,7 +274,7 @@ Within 24 hours the settlement a P4K APPLY runs right after its commit failed (`
 
 ### LoanerWritesRefused
 
-More than 5 member writes that can change loaners were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`, REQ-HANGAR-036): a catalogue trigger held the loaner-grants lock longer than the 1.5 s a member's write waits. Nothing was written; the members saw „Der Katalog wird gerade aktualisiert …“ and retry. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). The panel „Members' loaner lock wait“ shows how long the waits ran. It clears once the holder commits.
+More than 5 writes were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes, because another change held what they lock longer than the 1.5 s they wait (REQ-HANGAR-036): the loaner locks (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`) or a ship itself (`basetool_ship_lock_refusals_total`: a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members saw „Betroffene Schiffe oder Loaner sind gerade durch eine andere Änderung gesperrt …“ and retry. Find the long holder: a patch change holds the loaner locks of the members whose ships it wipes or whose active loadouts it clears until it commits (the latest `PATCH_CHANGE_*` events); a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). A holder of ships alone is one of these as well or a write of the member that hangs; look for it in the backend log and in `pg_stat_activity`. The panel „Ship or loaner writes refused“ tells the two apart, and „Members' loaner lock wait“ shows how long the waits for the loaner locks ran. `BackendWriteQueryTimeouts` counts other answers: such a refusal is never a `PESSIMISTIC_LOCK`. It clears once the holder commits.
 
 ### CatalogueAttemptIncomplete
 
@@ -307,6 +311,19 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 ### P4kWeaponFireModesMissing
 
 `max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
+
+### WeaponWithSeveralFireModes
+
+`basetool_catalogue_weapons_several_fire_modes` is above 0: guns of the type `WeaponGun` have entries of more than one fire mode in `game_item_weapon_mode`, which the loadout calculator does not expect (REQ-LOADOUT-054). It counts the first mode and names the gun, so the sums are right for that mode only (REQ-LCALC-004). Several entries of one mode, such as one per ammunition, do not count, and neither do mining lasers and salvage heads. This read-only query names the guns:
+
+```sql
+SELECT i.name, count(DISTINCT m.mode_index)
+FROM game_item_weapon_mode m JOIN game_item i ON i.id = m.game_item_id
+WHERE i.p4k_type = 'WeaponGun'
+GROUP BY i.id, i.name HAVING count(DISTINCT m.mode_index) > 1;
+```
+
+Compare them with the export of the last APPLY. If the modes are real, the calculator needs a choice of the fire mode: open an issue; the alert stays until then, so silence it in Alertmanager with the issue's number.
 
 ### P4kItemFactsMissing
 
@@ -572,9 +589,13 @@ A token whose `azp` names no known client drove `/api/**` for 10 minutes. Either
 
 Check recent deploys; look for a coarse lock or a missed `data-version` propagation on the affected surface.
 
+### BackendWriteQueryTimeouts
+
+The general query timeout (30 s) ended a statement of a request that can write; the user got `409 PESSIMISTIC_LOCK` and nothing was saved, so the 5xx rate does not show it. A single wait for a lock ends sooner and fires `BackendLockWaitsEnded`, so the statement waited for several locks one after the other or was slow itself. In Loki, the backend's WARN line `A write ran into the query timeout` names the route and the correlation id. A patch change, a catalogue import or another long transaction at that time points to locks: `basetool_loaner_grants_wait_seconds` and the audit log show it. If there was none, or the same route returns, the statement itself is slow: look at its plan and at the backend latency on dashboard `03`.
+
 ### BackendLockWaitsEnded
 
-A request waited for a database lock until its bound ended it — the general lock timeout of 25 s (REQ-DATA-009), the patch-change trigger's 20 s — or PostgreSQL ended a deadlock. The backend saved nothing and answered `409 PESSIMISTIC_LOCK`: an Exchange client gets that answer, a web user has usually seen the page's timeout message before. An account merge that finds the accounts still joining operations gives the same answer without a lock wait. On the route `/api/v1/exchange/org-stock/changes` it can also be an Exchange client that repeated a change set while its own first request still ran; that repeat booked nothing. In Loki, the backend's WARN line `Pessimistic locking conflict` names the route and the correlation id; the audit log shows a patch change or a catalogue import at that time. A single one behind such a run needs nothing more. If it returns, find the session that holds the lock while it lasts: `pg_stat_activity` with `pg_blocking_pids(pid)` names it, and `HikariPoolPending` shows whether the pool runs short.
+A request waited for a database lock until its bound ended it — the general lock timeout of 25 s (REQ-DATA-009), the patch-change trigger's 20 s — or PostgreSQL ended a deadlock. The backend saved nothing and answered `409 PESSIMISTIC_LOCK`: an Exchange client gets that answer, a web user has usually seen the page's timeout message before. An account merge that finds the accounts still joining operations gives the same answer without a lock wait. A write refused because a patch change is being recorded gives it too, but is not counted here; its log line is `Patch-change history busy`. On the route `/api/v1/exchange/org-stock/changes` it can also be an Exchange client that repeated a change set while its own first request still ran; that repeat booked nothing. In Loki, the backend's WARN line `Pessimistic locking conflict` names the route and the correlation id; the audit log shows a patch change or a catalogue import at that time. A single one behind such a run needs nothing more. If it returns, find the session that holds the lock while it lasts: `pg_stat_activity` with `pg_blocking_pids(pid)` names it, and `HikariPoolPending` shows whether the pool runs short.
 
 ### IdentityProviderUnavailable
 
@@ -664,7 +685,7 @@ An audited area has gone unexpectedly quiet. Verify the audit pipeline is record
 
 ### AuditDomainSilenceAnomaly
 
-One audit domain recorded nothing for 30d while others stay active — it may have lost its audit wiring (REQ-AUDIT-001). Check the domain's `auditRecorder.record` calls. `ROLE`/`PERSONAL_INVENTORY`/`MARKET`/`HANGAR`/`BLUEPRINT`/`CONNECTED_APPS`/`SUPPLY`/`PURCHASING`/`CATALOGUE`/`PATCH_CHANGE`/`REPUTATION` are excluded; review their volume on the `07` per-domain tables. Same `keep_firing_for: 15m` hold.
+One audit domain recorded nothing for 30d while others stay active — it may have lost its audit wiring (REQ-AUDIT-001). Check the domain's `auditRecorder.record` calls. `ROLE`/`PERSONAL_INVENTORY`/`MARKET`/`HANGAR`/`BLUEPRINT`/`CONNECTED_APPS`/`SUPPLY`/`PURCHASING`/`CATALOGUE`/`PATCH_CHANGE`/`REPUTATION`/`LOADOUT` are excluded; review their volume on the `07` per-domain tables. Same `keep_firing_for: 15m` hold.
 
 ### BankAuditSilenceAnomaly
 
@@ -695,6 +716,18 @@ The backend could not map or remove the Keycloak realm role `Admin` (the admin-O
 ### P4kImportDue / P4kImportChannelRejected / P4kImportIncompleteExportRejected
 
 Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export. For an incomplete-export rejection export the catalogue again with the archive key; the refused file's `source.archiveKey` or `source.encryptedEntriesUnread` shows why.
+
+### PortTypeUnknown
+
+`basetool_catalogue_port_types_unknown` is above 0: ship loadouts of the last APPLY name port types on neither list of REQ-LOADOUT-029, so members cannot fill these ports on the loadout page. The run's change report lists them as `UNKNOWN_VALUE` rows with the field `types`. Add each type to `LoadoutSlotKind` (a slot) or to the types left out in `LoadoutPortTypes`; the gauge falls to 0 with the next APPLY after that release.
+
+### LoadoutCalculatorSlow
+
+95 % of the calculations of a loadout should take at most 300 ms on the server (REQ-LCALC-007); for 15 minutes they took longer, with at least 20 of them in 15 minutes. The dashboard „Loadouts" shows the percentiles and the number of calculations. The time starts once the request holds a connection, so the cause is the database itself or the CPU of the backend; waits for the pool are `HikariPoolPending`. If only the number rose, look at the CPU and at the dashboard of PostgreSQL. If the duration rose at a steady number, compare with the last P4K import: more ports or parts per ship make every calculation larger.
+
+### LoadoutCalculatorFailures
+
+More than 5 % of the calculations of the last 30 minutes ended as `failed`, an unexpected error; a request that names a ship, item or slot it may not ends as `refused` and does not count (REQ-OBS-030). With few calculations a single failure is enough, so read their number on the dashboard „Loadouts" first. The backend log has the exception. If it began with a P4K import, a part or ship of that Build breaks the calculation: note its id for the issue. Nothing is lost, since a calculation stores nothing.
 
 ### P4kImportUnknownValues / P4kImportItemClassNullShareRose
 
