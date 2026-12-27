@@ -65,8 +65,6 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {() => void} onState hears of every change
  * @property {() => void} onReady hears that it is there for the first time
  * @property {(text: string | null) => void} onLost hears why there is none, null when the member was told
- * @property {<T>(read: () => Promise<T>) => Promise<T>} whileRead runs the read the member waits for,
- *     during which the list of the route is busy
  */
 
 /**
@@ -171,6 +169,11 @@ export class StoredOnMap {
         return this.wanted ?? this.reading;
     }
 
+    /** @returns {boolean} whether the member waits for a route, not only for its name */
+    get isBusy() {
+        return this.awaited.isRunning;
+    }
+
     /** @returns {ReadNote[]} what the map says while the route is read */
     get notes() {
         const state = this.awaited.news;
@@ -205,10 +208,9 @@ export class StoredOnMap {
      * @returns {MapRead<RouteAnswer>} its reading
      */
     readingOf(place) {
-        const read = () => readRoute(place);
         /** @type {MapRead<RouteAnswer>} */
         const reading = this.map.reading(
-            () => (reading === this.awaited ? this.events.whileRead(read) : read()),
+            () => readRoute(place),
             () => {
                 if (reading.resting) return;
                 if (reading.state === 'ready' && reading.answer) {

@@ -983,6 +983,28 @@ test('choosing the open route again gives the other one up', async () => {
     showsFirst(page);
 });
 
+test('choosing the open route again ends the wait for the other one', async () => {
+    const { read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: TWO });
+    assert.equal(isBusy(page), 'true');
+    await page.click(BODY, { mapRouteChoice: ONE });
+    assert.equal(isBusy(page), 'false');
+});
+
+test('a route pressed while the list of the mission changes is the one that opens', async () => {
+    let list = runs();
+    const page = await openMission({ list: () => list, second: () => stored(SECOND) });
+    const [, key] = listOf(page).match(/data-map-route-choice="([^"]*)">Second run/);
+    const release = page.hold(BODY, { mapRouteChoice: key });
+    list = runs([RUNS[1], RUNS[0]]);
+    await page.changed(`mission:${TWO}`, ['routes']);
+    assert.match(listOf(page), /First run[^]*Second run/, 'the pressed list stays');
+    await release();
+    assert.match(listOf(page), /Second run[^]*First run/);
+    assert.match(listOf(page), /Terminal Second/);
+});
+
 test('a change while another route is chosen reaches that route too', async () => {
     const { waiting, read } = answering();
     const page = await openMission({ list: runs, second: read });
@@ -1107,7 +1129,6 @@ test('late names of a mission that was left do not reach the page', async () => 
             onReady() {},
             onLost() {},
             onChanged() {},
-            whileRead: (readIt) => readIt(),
         },
     );
     opened.load();

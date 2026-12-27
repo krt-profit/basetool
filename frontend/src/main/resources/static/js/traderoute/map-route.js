@@ -22,7 +22,6 @@
  * the computed ones of the tab, supplies the shown one to the map as a layer and lists it in the panel.
  */
 
-import { busyWhile } from '/js/kernel/krt-busy.js';
 import { FlightOnMap } from '/js/traderoute/map-flight.js';
 import { isFlight, readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { hasBegun, markBegun } from '/js/traderoute/map-route-entry.js';
@@ -55,6 +54,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string} note which state it is
  * @property {string | null} page the page it leads back to, null for a flight that is over
  * @property {Record<string, string>} address what stands for it in the address
+ * @property {boolean} isBusy whether the member waits for an answer about it
  * @property {ReadNote[]} notes what the map says while it is read
  * @property {RouteChoice[]} choices the routes that can take its place, itself among them
  * @property {string} chosen its key among them
@@ -175,7 +175,6 @@ export class MapRoute {
             },
             onChanged: () => this.map.say(routeText('map.changed')),
             onEnded: () => this.map.say(routeText('map.flight.ended')),
-            whileRead: (read) => busyWhile(this.parts.body, read),
         };
         const { liveSyncTopic } = this.parts.section.dataset;
         const opened = isFlight(address)
@@ -304,6 +303,7 @@ export class MapRoute {
                 spots: spotsOf(plan, this.map.model),
                 complete: this.map.complete(),
                 choices,
+        body.setAttribute('aria-busy', String(opened?.isBusy ?? false));
                 chosen,
                 note,
                 page,

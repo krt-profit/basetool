@@ -146,6 +146,11 @@ export class TabOnMap {
         this.onState();
     }
 
+    /** @returns {boolean} false, as it has nothing to read */
+    get isBusy() {
+        return false;
+    }
+
     /** Has nothing to read. */
     load() {}
 

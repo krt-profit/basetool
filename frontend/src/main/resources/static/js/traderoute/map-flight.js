@@ -87,7 +87,7 @@ export class FlightOnMap {
         this.reading = map.reading(
             async () => {
                 if (!isRouteAddress(place)) return 'map.notFound';
-                if (await events.whileRead(() => ports.store.read())) return null;
+                if (await ports.store.read()) return null;
                 const { failure } = ports.store;
                 const lost = failure && lostText(failure);
                 if (lost === null) throw failure ?? new Error('The flight was not read in time');
@@ -167,6 +167,11 @@ export class FlightOnMap {
     get notes() {
         const state = this.flight ? null : this.reading.news;
         return state === null ? [] : [{ name: routeText('map.flight'), retry: RETRY_ROUTE, state }];
+    }
+
+    /** @returns {boolean} whether the member waits for the flight */
+    get isBusy() {
+        return this.reading.isRunning;
     }
 
     /** @returns {boolean} whether the member may step the flight */
