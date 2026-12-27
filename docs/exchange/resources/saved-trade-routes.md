@@ -39,9 +39,9 @@ profit, duration and profit per hour, because they would tell what the loadout d
 every change to it, is `403 SCOPE_MISSING`. The same holds for a route that flies a ship's active
 loadout, as soon as the ship has one, so a route may close and open again without a change to it.
 
-With the scope, `request` names each hangar ship's choice, and `ships[].loadout` what it meant when the
-route was computed ([the result](trade-routes.md#the-result)). Without it, every hangar ship in the
-request carries `"loadout": {"kind": "DEFAULT"}`.
+With the scope, `request` names each hangar ship's choice, and `ships[].loadout` what it meant when
+the route was computed ([the result](trade-routes.md#the-result)). Without it, every hangar ship in
+the request carries `"loadout": {"kind": "DEFAULT"}`.
 
 ### Routes with a hangar ship
 
