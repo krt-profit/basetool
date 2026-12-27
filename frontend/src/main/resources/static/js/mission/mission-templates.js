@@ -297,29 +297,21 @@ function setup(workspace, panel, scope, createButton, list, listError) {
     });
 
     editor.form.querySelector('[data-template-cancel]')?.addEventListener('click', async () => {
-        if (pending) return;
-        setPending(true);
-        try {
-            if (await canReplaceEditor()) closeEditor();
-        } finally {
-            setPending(false);
-        }
+        if (!pending && (await canReplaceEditor())) closeEditor();
     });
 
     editor.form.querySelector('[data-template-delete]')?.addEventListener('click', async () => {
         if (!current || pending) return;
         const template = current;
+        const isConfirmed = await showKrtConfirm(
+            messages.deleteConfirm || '',
+            '',
+            messages.deleteLabel,
+            messages.cancelLabel,
+        );
+        if (!isConfirmed) return;
         setPending(true);
         try {
-            if (
-                !(await showKrtConfirm(
-                    messages.deleteConfirm || '',
-                    '',
-                    messages.deleteLabel,
-                    messages.cancelLabel,
-                ))
-            )
-                return;
             await sections.write({
                 url: `${api}/${encodeURIComponent(template.id)}?version=${template.version}`,
                 method: 'DELETE',

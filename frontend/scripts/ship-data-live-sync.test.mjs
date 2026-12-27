@@ -80,6 +80,9 @@ const STUBS = {
 /** One simple selector: a tag, an id, classes and attributes, each optional. */
 const COMPOUND = /^([a-z]+)?((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/i;
 
+/** A simple selector that leaves out what matches another one. */
+const EXCEPT = /^(.+):not\((.+)\)$/;
+
 /** One part of a simple selector. */
 const PART = /#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/g;
 
@@ -167,6 +170,8 @@ class FakeElement {
     }
 
     matches(selector) {
+        const except = EXCEPT.exec(selector);
+        if (except) return this.matches(except[1]) && !this.matches(except[2]);
         const compound = COMPOUND.exec(selector);
         if (!compound) {
             throw new Error(`the fake DOM does not answer the selector ${selector}`);

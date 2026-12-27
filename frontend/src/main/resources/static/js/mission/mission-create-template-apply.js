@@ -181,7 +181,7 @@ export function createTemplateApplyDialog(overlay, form, frequencyTypeLabel) {
         syncSubmit();
         return new Promise((resolve) => {
             settle = resolve;
-            krtModal.open(overlay, { focus: offered()[0] ?? submit });
+            krtModal.open(overlay, { focus: offered()[0] });
         });
     }
 

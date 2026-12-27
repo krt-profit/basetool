@@ -54,7 +54,7 @@ interface KrtModalApi {
     isOpen(ref: Element | string | null | undefined): boolean;
     /** The topmost open overlay, or null. */
     topmost(): HTMLElement | null;
-    /** Where toasts, confirms and download links are appended: the open modal, else the body. */
+    /** Where toasts and download links are appended: the topmost open modal, else the body. */
     layerRoot(): HTMLElement;
 }
 
@@ -850,11 +850,22 @@ interface KrtComboboxI18n extends Partial<Record<string, unknown>> {
     kinds?: Record<string, Partial<Omit<KrtComboboxI18n, 'kinds'>>>;
 }
 
+/** The application's custom events of a single element. */
+interface HTMLElementEventMap {
+    /** Fired on a dialog that is about to close through `krtModal`; what depends on it closes first. */
+    'krt:modal-closing': CustomEvent<null>;
+}
+
 /**
  * The application's custom DOM events, so `addEventListener` infers the `CustomEvent` and its
  * `detail` shape.
  */
 interface DocumentEventMap {
+    /**
+     * Fired when the control that should get the focus back is gone or cannot take it, so a page that
+     * renders its controls anew can choose another one.
+     */
+    'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
     /** Fired for every notification the notification stream delivers. */
     'krt:notification': CustomEvent<null>;
     /**

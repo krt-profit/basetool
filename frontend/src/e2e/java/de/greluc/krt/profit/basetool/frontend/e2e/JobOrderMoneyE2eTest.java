@@ -855,7 +855,7 @@ class JobOrderMoneyE2eTest {
       actor.getByTestId("order-money-commitment-add").click();
       actor.getByTestId("order-money-commitment-unit").selectOption(IRIDIUM);
       actor.getByTestId("order-money-commitment-amount").fill("6000000");
-      actor.getByTestId("order-money-commitment-save").click();
+      actor.getByTestId("order-money-commitment-amount").press("Enter");
       assertThat(actor.getByTestId("order-money-commitment-outstanding")).containsText("6.000.000");
 
       E2eSupport.login(peer, baseUrl, USERNAME, PASSWORD);

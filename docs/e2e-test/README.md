@@ -30,7 +30,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-22 — Einsatz: Finanzeintrag anlegen & Detailseite erneut öffnen](UC-22-mission-finanzeintrag.md) | `e2e` | `MissionFinanceEntryE2eTest` |
 | [UC-23 — Job-Order-Bearbeiter & Notizen](UC-23-job-order-bearbeiter-notizen.md) | `e2e` | `JobOrderAssigneeNotesE2eTest` |
 | [UC-24 — Refinery Order aus Screenshot-Extract importieren](UC-24-refinery-import-extract.md) | `e2e` | `RefineryImportE2eTest` |
-| [UC-26 — Mein Inventar: Eintrag anlegen & löschen](UC-26-mein-inventar-crud.md) | `e2e` | `PersonalInventoryCrudE2eTest` |
+| [UC-26 — Mein Inventar: Eintrag anlegen, löschen & veraltet speichern](UC-26-mein-inventar-crud.md) | `browser-sensitive`, `e2e` | `PersonalInventoryCrudE2eTest` |
 | [UC-27 — Benachrichtigung: erhalten & als gelesen markieren](UC-27-benachrichtigung-gelesen.md) | `e2e` | `NotificationCenterE2eTest` |
 | [UC-28 — Mitglied bearbeiten (In-Place-Save)](UC-28-mitglied-bearbeiten.md) | `e2e` | `MemberEditInPlaceE2eTest`, `MemberHangarE2eTest` |
 | [UC-29 — Admin Missions-Stammdaten: Staffel anlegen & löschen](UC-29-admin-missions-stammdaten-staffel-crud.md) | `browser-sensitive`, `e2e` | `AdminMissionDataCrudE2eTest`, `AdminFrequencyTypeReorderWithoutDragE2eTest` |
