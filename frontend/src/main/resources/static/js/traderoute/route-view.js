@@ -650,19 +650,22 @@ export class RouteView {
         else button.removeAttribute('title');
     }
 
-    /**
-     * Brings the shown tab into view once it is another one.
-     *
-     * @param {string | null | undefined} jobId the job whose routes show
-     */
-    revealShown(jobId) {
-        const at = `${jobId}/${this.work.shown}`;
+    /** Brings the shown tab into view once it is another one or its strip is new. */
+    revealShown() {
+        const { shown } = this.work;
+        const tab = /** @type {HTMLElement | null} */ (
+            this.parts.result.querySelector(`[data-route-tab="${shown}"]`)
+        );
+        const at = tab && `${stateOf(this.work)?.job?.id}:${shown}`;
         if (at === this.revealed) return;
         this.revealed = at;
-        const tab = /** @type {HTMLElement | null} */ (
-            this.parts.result.querySelector(`[data-route-tab="${this.work.shown}"]`)
-        );
         if (tab) revealTab(tab);
+    }
+
+    /** Brings the shown tab into view after the result was put into the page, which resets its strip. */
+    attached() {
+        this.revealed = null;
+        this.revealShown();
     }
 
     /** Draws the shown route with its tabs, or why there is none. */
@@ -679,6 +682,7 @@ export class RouteView {
                 result,
                 krtHtml`<div class="card route-empty"><p>${routeText(text)}</p></div>`,
             );
+            this.revealShown();
             this.ports.onDrawn?.();
             return;
         }
@@ -706,7 +710,7 @@ export class RouteView {
                 ),
             '#route-card',
         );
-        this.revealShown(job.id);
+        this.revealShown();
         this.ports.follow();
         this.ports.onDrawn?.();
     }
