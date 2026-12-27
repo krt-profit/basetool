@@ -1875,13 +1875,17 @@ Markers are labels with a tinted frame: "≈ geschätzt" and "Nachfrage unbekann
 "erzwungen" in the light accent; "ausverkauft (nur deine Route)" and an
 illegal commodity and an expired price in the danger tint; "neu", "geändert", "gekürzt",
 "eingefügt", "angehängt", "Start" and "Ziel" as edit markers. The markers of a candidate, a stop and a
-mission route, and the ships of a mission route, wrap inside their box, however long a name is.
+mission route, and the ships of a mission route, wrap inside their box, however long a name is. The
+button that takes a terminal stands below its text where there is no room beside it, so an ordinary
+word stays on one line.
 
 **Acceptance**
 
 - [x] Every marker of this file uses the shared label shape and its stated tint.
 - [x] On a phone neither the markers of a candidate nor the ships of a mission route leave their box or
   make the page scroll sideways, also with a name of one very long word.
+- [x] A candidate and a hit of the terminal search break no ordinary word, on a phone and on a desktop,
+  at the usual text size and at 125 %.
 
 **Enforced by:** `:frontend:testRouteResultJs`, `RouteMarksLayoutE2eTest`
 
