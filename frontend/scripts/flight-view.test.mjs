@@ -118,6 +118,8 @@ test('a reason for an estimate the page has no words for stands as another reaso
     const { view, window, held, signal } = await openFlight(state);
     const reason = () => view().querySelector('.flight-step__figures .chip').getAttribute('title');
     assert.match(reason(), /^estimate\.SUBSTITUTE_VALUES</);
+    const time = view().querySelector('.flight-step__figures strong').textContent;
+    assert.match(time, /^≈\u00a0\d/);
     const texts = window.krtRouteI18n;
     window.krtRouteI18n = new Proxy(
         {},

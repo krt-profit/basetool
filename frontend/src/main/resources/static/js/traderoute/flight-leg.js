@@ -22,7 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { loadsAt, placeOf, scuAboard } from '/js/traderoute/flight-state.js';
-import { decimal, distance, duration } from '/js/traderoute/route-format.js';
+import { decimal, distance, duration, estimatedDuration } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import { crossings, detourText, placeOfStop } from '/js/traderoute/route-way.js';
@@ -69,7 +69,7 @@ export function legStep({ flight, ship }) {
         <h3 class="flight-step__name" id="flight-step" tabindex="-1">${routeText('flight.leg.to', next.terminalName ?? '')}</h3>
         <p class="text-muted">${placeOfStop(next)}</p>
         <p class="flight-step__figures"><strong>${
-            gap ? routeText(`gap.${gap}`) : `${reasons ? '≈ ' : ''}${duration(seconds)}`
+            gap ? routeText(`gap.${gap}`) : (reasons ? estimatedDuration : duration)(seconds)
         }</strong><span>${distance(metres)}</span><span>${routeText(
             'flight.aboard',
             decimal(scuAboard(flight, ship)),
