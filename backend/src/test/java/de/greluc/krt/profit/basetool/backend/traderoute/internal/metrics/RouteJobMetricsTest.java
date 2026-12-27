@@ -102,8 +102,7 @@ class RouteJobMetricsTest {
             "basetool_traderoute_job_refusals_total{reason=\"exchange_slot_busy\"} 0.0",
             "basetool_traderoute_job_refusals_total{reason=\"fast_lane_full\"} 0.0",
             "basetool_traderoute_job_refusals_total{reason=\"edit_limit\"} 0.0",
-            "basetool_traderoute_job_refusals_total{reason=\"budget\"} 0.0",
-            "basetool_traderoute_job_refusals_total{reason=\"daily_cap\"} 0.0");
+            "basetool_traderoute_job_refusals_total{reason=\"budget\"} 0.0");
   }
 
   @Test

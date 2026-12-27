@@ -105,9 +105,7 @@ public class RouteJobs {
   /** Takes a forgotten job off its computation and forgets one nobody holds any more. */
   private void drop(@NotNull JobTicket ticket) {
     UUID runId = store.currentRunOf(ticket);
-    if (store.find(runId).filter(run -> !run.status().isEnded()).isPresent()) {
-      tally.ended(ticket, RouteJobOutcome.DISCARDED);
-    }
+    store.find(runId).ifPresent(run -> tally.forgotten(ticket, run));
     store.release(runId, JobHolder.of(ticket));
     runner.review(runId);
     if (isUnheldAndEnded(runId)) {

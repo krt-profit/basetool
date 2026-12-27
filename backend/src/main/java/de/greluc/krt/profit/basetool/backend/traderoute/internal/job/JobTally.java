@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJo
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -83,6 +84,31 @@ class JobTally {
     } catch (RouteJobsUnavailableException e) {
       log.warn("Could not count a route job as {}.", outcome, e);
     }
+  }
+
+  /**
+   * Counts a job its member keeps no longer by what its computation shows, unless it is counted
+   * already.
+   *
+   * @param ticket the job
+   * @param run its computation
+   */
+  void forgotten(@NotNull JobTicket ticket, @NotNull RouteRun run) {
+    ended(ticket, outcomeOf(run));
+  }
+
+  @NotNull
+  private static RouteJobOutcome outcomeOf(@NotNull RouteRun run) {
+    return switch (run.status()) {
+      case QUEUED, RUNNING, DISCARDED -> RouteJobOutcome.DISCARDED;
+      case STOPPED -> RouteJobOutcome.STOPPED;
+      case DEADLINE -> RouteJobOutcome.DEADLINE;
+      case ABORTED -> RouteJobOutcome.LEASE_EXPIRED;
+      case COMPLETED ->
+          Objects.requireNonNull(run.result()).refusal() == null
+              ? RouteJobOutcome.COMPLETED
+              : RouteJobOutcome.NOT_FITTING;
+    };
   }
 
   private boolean claim(@NotNull JobTicket ticket, @NotNull RouteJobOutcome outcome) {

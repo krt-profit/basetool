@@ -245,13 +245,13 @@ class RouteRunner implements SmartLifecycle {
         .contains(local.id());
   }
 
-  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@NotNull Outcome outcome) {
-    return !outcome.complete() && local.isCancelled();
+  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
+    return local.isCancelled() && (outcome == null || !outcome.complete());
   }
 
   /** Stores the end; what cut a cancelled computation short takes care of its end itself. */
   private void finish(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
-    if (outcome != null && isCutShort(local, outcome)) {
+    if (isCutShort(local, outcome)) {
       return;
     }
     UnaryOperator<RouteRun> end =
@@ -369,8 +369,8 @@ class RouteRunner implements SmartLifecycle {
     try {
       for (LocalRun local : runs.values()) {
         if (end(local, run -> run.aborted(clock.instant()))) {
-          tellEnd(local);
           tally.ended(() -> store.ticketsOf(local.id()), RouteJobOutcome.LEASE_EXPIRED);
+          tellEnd(local);
         }
       }
     } catch (RouteJobsUnavailableException e) {
