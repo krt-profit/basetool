@@ -62,13 +62,13 @@ class UexTravelDataSchedulerTest {
 
   @BeforeEach
   void setUp() {
+    TaskMetrics metrics = new TaskMetrics(registry);
     scheduler =
         new UexTravelDataScheduler(
             jumpPoints,
             orbitDistances,
-            new SyncCoordinator(LOCK_WAIT_MILLIS),
-            syncRuns,
-            new TaskMetrics(registry));
+            new UexJobRunner(new SyncCoordinator(LOCK_WAIT_MILLIS), syncRuns, metrics),
+            metrics);
     lenient()
         .when(syncRuns.run(any(), any(), any(), any()))
         .thenAnswer(invocation ->

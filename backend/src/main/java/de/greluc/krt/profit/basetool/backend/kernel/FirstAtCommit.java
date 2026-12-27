@@ -35,13 +35,16 @@ public final class FirstAtCommit {
 
   /**
    * Runs an action at the commit of the running transaction, ahead of whatever else acts on it, and
-   * not at all when the transaction rolls back. Outside a transaction the action runs at once;
-   * asked for by a step of the commit itself, it runs when the transaction completes.
+   * not at all when the transaction rolls back. Outside a transaction, a method that suspends it
+   * included, the action runs at once; asked for by a step of the commit itself, it runs when the
+   * transaction completes.
    *
    * @param action retires the state; it must not throw, which would skip the steps after it
    */
   public static void run(@NotNull Runnable action) {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+    // A scope without a transaction offers synchronization too, but has no commit to wait for.
+    if (TransactionSynchronizationManager.isSynchronizationActive()
+        && TransactionSynchronizationManager.isActualTransactionActive()) {
       TransactionSynchronizationManager.registerSynchronization(new Step(action));
     } else {
       action.run();

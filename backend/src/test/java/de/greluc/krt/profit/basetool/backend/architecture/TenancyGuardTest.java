@@ -92,6 +92,8 @@ import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyDonation;
 import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyNeed;
 import de.greluc.krt.profit.basetool.backend.supply.internal.SupplyUnitSetting;
 import de.greluc.krt.profit.basetool.backend.supply.web.SupplyDonationController;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteAccess;
+import de.greluc.krt.profit.basetool.backend.traderoute.web.UnitRoutesController;
 import de.greluc.krt.profit.basetool.guardfixture.tenancy.FixtureAggregate;
 import de.greluc.krt.profit.basetool.guardfixture.tenancy.FixtureAggregateController;
 import de.greluc.krt.profit.basetool.guardfixture.tenancy.FixtureAggregateWriter;
@@ -135,7 +137,8 @@ class TenancyGuardTest {
           SpecialCommandSecurityService.class,
           OrgRoleManagementSecurityService.class,
           SupplyAccessPolicy.class,
-          PurchasingAccessPolicy.class);
+          PurchasingAccessPolicy.class,
+          UnitRouteAccess.class);
 
   /** The exact versioned editor mutation signature. */
   private static final List<Class<?>> VERSIONED_EDIT_PARAMETERS =
@@ -267,6 +270,10 @@ class TenancyGuardTest {
           Map.entry(
               key(OrgUnitMembership.class, "id.orgUnitId"),
               "the membership that defines scope, not data within it"));
+
+  private static final String UNIT_ROUTE_CHANGE =
+      "UnitRouteService checks the caller's right on the loaded route, which an outsider does not"
+          + " find";
 
   /** Write handlers whose scope check lives in the service layer, each with the reason. */
   private static final Map<HandlerKey, String> SERVICE_GATED =
@@ -423,6 +430,17 @@ class TenancyGuardTest {
                   de.greluc.krt.profit.basetool.backend.mission.web.MissionRosterController.class,
                   "removeParticipantSlim"),
               "MissionEditor checks the mission gate on the loaded mission"),
+          Map.entry(
+              new HandlerKey(UnitRoutesController.class, "changeUnitRouteLabel"),
+              UNIT_ROUTE_CHANGE),
+          Map.entry(
+              new HandlerKey(UnitRoutesController.class, "replaceUnitRouteContent"),
+              UNIT_ROUTE_CHANGE),
+          Map.entry(
+              new HandlerKey(UnitRoutesController.class, "deleteUnitRoute"), UNIT_ROUTE_CHANGE),
+          Map.entry(
+              new HandlerKey(UnitRoutesController.class, "openUnitRoute"),
+              "UnitRouteService checks that the caller reads the loaded route; nothing is stored"),
           Map.entry(
               new HandlerKey(MissionTemplateController.class, "update"),
               "MissionTemplateService checks the loaded template's owning unit"),

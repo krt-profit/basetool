@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}" lang="de">
+<body>
+<select>
+    <th:block th:fragment="categoryOptions(categories)">
+        <option value="" th:text="#{filter.category.all}">Alle Kategorien</option>
+        <option th:each="category : ${categories}" th:value="${category.id}"
+                th:text="${#strings.repeat('&#160;&#160;&#160;', category.depth)} + ${category.name}">Kategorie</option>
+    </th:block>
+</select>
+</body>
+</html>

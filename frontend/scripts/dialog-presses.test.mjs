@@ -109,6 +109,21 @@ test('the same press does not wait twice', async () => {
     assert.equal(await askLast({ what: 'tab' }, async () => 'again'), 'again');
 });
 
+test('a repeated press takes over where it was asked from', async () => {
+    const { askLast, dropWish } = load();
+    const read = later();
+    const wish = { what: 'tab', of: 'one', from: 'panel', unitId: 'alpha' };
+    const waiting = askLast(wish, () => read.answer);
+    await askLast({ what: 'tab', of: 'one', from: 'card', unitId: 'beta' }, () =>
+        assert.fail('read twice'),
+    );
+    dropWish(({ from }) => from === 'panel');
+    read.resolve('found');
+
+    assert.equal(await waiting, 'found');
+    assert.deepEqual([wish.from, wish.unitId], ['card', 'beta']);
+});
+
 test('a dialog that opens takes the waiting press back', async () => {
     const { askLast, openOwnDialog } = load();
     const read = later();
@@ -122,9 +137,33 @@ test('a waiting press can be taken back by what it belongs to', async () => {
     const { askLast, dropWish } = load();
     const read = later();
     const waiting = askLast({ what: 'tab', of: 'one' }, () => read.answer);
-    dropWish((of) => of === 'two');
+    dropWish(({ of }) => of === 'two');
     read.resolve('found');
     assert.equal(await waiting, 'found');
+});
+
+test('a waiting press can be taken back by the part of the page it came from', async () => {
+    const { askLast, dropWish } = load();
+    const read = later();
+    const waiting = askLast({ what: 'tab', of: 'one', from: 'list' }, () => read.answer);
+    dropWish(({ from }) => from === 'list');
+    read.resolve('found');
+    assert.equal(await waiting, null);
+});
+
+test('a read can ask whether the page still waits for it', async () => {
+    const { askLast, dropWish } = load();
+    const read = later();
+    const asked = [];
+    const waiting = askLast({ what: 'tab' }, async (isDue) => {
+        asked.push(isDue());
+        await read.answer;
+        asked.push(isDue());
+    });
+    dropWish();
+    read.resolve();
+    await waiting;
+    assert.deepEqual(asked, [true, false]);
 });
 
 test('a failed read is told, unless another press took over', async () => {

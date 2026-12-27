@@ -23,9 +23,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.AsyncConfig;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import jakarta.annotation.PostConstruct;
-import java.util.function.IntSupplier;
 import lombok.RequiredArgsConstructor;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -51,8 +49,7 @@ public class UexTravelDataScheduler {
 
   private final UexJumpPointSyncService jumpPoints;
   private final UexOrbitDistanceSyncService orbitDistances;
-  private final SyncCoordinator syncCoordinator;
-  private final SyncRunService syncRuns;
+  private final UexJobRunner runner;
   private final TaskMetrics taskMetrics;
 
   /** Replaces the system graph with the jump points UEX lists (REQ-TRADE-028). */
@@ -61,7 +58,7 @@ public class UexTravelDataScheduler {
       fixedDelayString = "${krt.uex.scheduler-delay:86400000}",
       initialDelayString = "${krt.uex.travel-data-initial-delay:600000}")
   public void syncJumpPoints() {
-    run(
+    runner.run(
         "UEX jump points",
         ScheduledJob.UEX_JUMP_POINT_SYNC,
         SyncAggregate.JUMP_POINT,
@@ -74,7 +71,7 @@ public class UexTravelDataScheduler {
       fixedDelayString = "${krt.uex.scheduler-delay:86400000}",
       initialDelayString = "${krt.uex.travel-data-initial-delay:600000}")
   public void syncOrbitDistances() {
-    run(
+    runner.run(
         "UEX orbit distances",
         ScheduledJob.UEX_DISTANCE_SYNC,
         SyncAggregate.ORBIT_DISTANCE,
@@ -86,23 +83,5 @@ public class UexTravelDataScheduler {
   void publishEnabledGauges() {
     taskMetrics.markEnabled(ScheduledJob.UEX_JUMP_POINT_SYNC);
     taskMetrics.markEnabled(ScheduledJob.UEX_DISTANCE_SYNC);
-  }
-
-  private void run(
-      @NotNull String lockLabel,
-      @NotNull ScheduledJob job,
-      @NotNull SyncAggregate aggregate,
-      @NotNull IntSupplier sync) {
-    syncCoordinator.runExclusively(
-        lockLabel,
-        () ->
-            taskMetrics.recordCounting(
-                job,
-                () -> {
-                  SyncRunService.Result result =
-                      syncRuns.run(SyncSourceSystem.UEX, aggregate, null, sync);
-                  result.requireComplete(aggregate);
-                  return result.count();
-                }));
   }
 }

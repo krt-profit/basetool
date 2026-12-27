@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -103,7 +104,8 @@ class ShipTypeConceptOverrideServiceTest {
             new CatalogueChange(
                 new ConcurrentMapCacheManager(),
                 new CatalogueLiveSync(liveSyncPublisher),
-                adminLiveSync));
+                adminLiveSync,
+                mock()));
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any(), any()))
         .thenReturn(LoanerGrantOutcome.NONE);

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -65,6 +66,18 @@ public interface ExternalSyncRunRepository extends JpaRepository<ExternalSyncRun
       SyncAggregate aggregate,
       List<SyncRunStatus> statuses,
       Pageable pageable);
+
+  /**
+   * Reads the latest run of one slice that ended in one of some ways. Runs of a slice follow each
+   * other, so the latest start is the latest finish.
+   *
+   * @param sourceSystem the external source
+   * @param aggregate independently applied slice or complete source sweep
+   * @param statuses the outcomes that count
+   * @return the run, or empty when there is none
+   */
+  Optional<ExternalSyncRun> findFirstBySourceSystemAndAggregateAndStatusInOrderByStartedAtDesc(
+      SyncSourceSystem sourceSystem, SyncAggregate aggregate, List<SyncRunStatus> statuses);
 
   /**
    * Reads one latest attempt per bounded source and slice for startup metric restoration.

@@ -67,6 +67,7 @@ public class MaterialService {
   private final MaterialRepository materialRepository;
   private final MaterialPriceRepository materialPriceRepository;
   private final MaterialCategoryRepository materialCategoryRepository;
+  private final TradingCategoryService tradingCategoryService;
   private final MaterialMapper materialMapper;
   private final MaterialDeletionObserver materialDeletionObserver;
   private final AuditRecorder auditRecorder;
@@ -203,13 +204,14 @@ public class MaterialService {
   }
 
   /**
-   * Returns the material × terminal matrix with up to four optional filters (REQ-UI-014); a {@code
+   * Returns the material × terminal matrix with up to five optional filters (REQ-UI-014); a {@code
    * null} or empty filter argument leaves that dimension unconstrained.
    *
    * @param materialNames material names to keep, or {@code null}/empty for all
    * @param starSystems star-system names to keep, or {@code null}/empty for all
    * @param hasLoadingDock {@code TRUE} to keep only loading-dock terminals, {@code null} for all
    * @param isAutoLoad {@code TRUE} to keep only auto-load terminals, {@code null} for all
+   * @param categoryId commodity category to keep with its subgroups, {@code null} for all
    * @param pageable page request
    * @return paged (filtered) matrix items
    */
@@ -218,9 +220,15 @@ public class MaterialService {
       Collection<String> starSystems,
       Boolean hasLoadingDock,
       Boolean isAutoLoad,
+      @Nullable UUID categoryId,
       @NotNull Pageable pageable) {
     return materialPriceRepository.findMatrixItems(
-        emptyToNull(materialNames), emptyToNull(starSystems), hasLoadingDock, isAutoLoad, pageable);
+        emptyToNull(materialNames),
+        emptyToNull(starSystems),
+        hasLoadingDock,
+        isAutoLoad,
+        categoryId == null ? null : tradingCategoryService.withSubgroups(categoryId),
+        pageable);
   }
 
   /**

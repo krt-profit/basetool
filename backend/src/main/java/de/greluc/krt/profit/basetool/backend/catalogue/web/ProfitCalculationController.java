@@ -45,17 +45,20 @@ public class ProfitCalculationController {
   private final ProfitCalculationService profitCalculationService;
 
   /**
-   * Computes profit rows for the chosen ship across an optional star-system filter.
+   * Computes profit rows for the chosen ship with an optional star-system and category filter.
    *
    * @param shipId ship type id (capacity comes from this)
    * @param starSystemNames optional star system filter; null/empty = all systems
+   * @param categoryId optional commodity category, its subgroups included; absent = all
    * @return per-material profit rows sorted alphabetically
    */
   @GetMapping
   @PreAuthorize("hasAnyRole('" + Roles.KRT_MEMBER + "', '" + Roles.ADMIN + "')")
   public List<ProfitCalculationDto> getProfitCalculation(
-      @RequestParam UUID shipId, @RequestParam(required = false) List<String> starSystemNames) {
+      @RequestParam UUID shipId,
+      @RequestParam(required = false) List<String> starSystemNames,
+      @RequestParam(required = false) UUID categoryId) {
     log.debug("GET profit calculation for shipId: {} and starSystems: {}", shipId, starSystemNames);
-    return profitCalculationService.calculateProfit(shipId, starSystemNames);
+    return profitCalculationService.calculateProfit(shipId, starSystemNames, categoryId);
   }
 }

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.ingest.observability;
 
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
+import de.greluc.krt.profit.basetool.ingest.contract.TradeRouteRefusal;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistry;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
@@ -28,6 +29,7 @@ import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -110,6 +112,14 @@ public class ExchangeRefusals {
   /** The gateway already relays as many large change sets as it admits at once. */
   public static final String RELAY_BUSY = "RELAY_BUSY";
 
+  /** The codes whose reason has a name of its own (REQ-TXCH-020). */
+  private static final @Unmodifiable Map<String, String> OWN_REASONS =
+      Map.of(
+          TradeRouteRefusal.TRADE_ROUTE_DAILY_CAP.name(),
+          "daily_cap",
+          TradeRouteRefusal.TRADE_ROUTE_SEARCH_BUSY.name(),
+          "exchange_slot_busy");
+
   /** Every code this counter knows, registered at zero; each {@link AreaSwitch} adds its own. */
   public static final @Unmodifiable List<String> CODES =
       Stream.of(
@@ -137,7 +147,8 @@ public class ExchangeRefusals {
                   IDEMPOTENCY_KEY_REUSED,
                   IDEMPOTENCY_IN_PROGRESS,
                   EXCHANGE_BUDGET_EXHAUSTED,
-                  RELAY_BUSY))
+                  RELAY_BUSY),
+              OWN_REASONS.keySet().stream())
           .flatMap(Function.identity())
           .toList();
 
@@ -217,6 +228,6 @@ public class ExchangeRefusals {
    * @return the code in lower case
    */
   static @NotNull String reason(@NotNull String code) {
-    return code.toLowerCase(Locale.ROOT);
+    return OWN_REASONS.getOrDefault(code, code.toLowerCase(Locale.ROOT));
   }
 }

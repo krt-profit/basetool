@@ -150,7 +150,11 @@ yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` f
 active loadout without naming a loadout type (REQ-LOADOUT-044).
 
 The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
-missions, and is read by `exchange`, so its rank lies above the former and below the latter.
+missions, and is read by `exchange`, so its rank lies above the former and below the latter. It asks for
+the live time of the latest patch through its own `traderoute.api.LatestPatchChange`, which
+`patchchange` (rank 12) implements. Its `StopRatingPlaceReassignment` implements
+`catalogue.api.StarmapObjectReassignmentParticipant` (`@ObserverSpi`), through which the catalogue
+moves the references of other modules when a storage place moves (REQ-P4K-116).
 
 The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its budget and the
 sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id

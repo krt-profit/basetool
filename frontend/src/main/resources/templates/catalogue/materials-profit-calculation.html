@@ -19,6 +19,7 @@
          th:data-label-no-data="#{profit.info.no_data}"
          th:data-label-fetch-error="#{profit.error.fetch}"
          th:data-label-all="#{filter.all}"
+         th:data-label-unsorted="#{material.category.unsorted}"
          th:data-label-buy="#{profit.route.buy}"
          th:data-label-sell="#{profit.route.sell}"></div>
 
@@ -58,6 +59,18 @@
                 </div>
             </div>
         </div>
+
+        <div class="form-group profit-inputs__category">
+            <label for="categoryFilter" th:text="#{filter.category}">Kategorie</label>
+            <select id="categoryFilter" data-trigger="profit-update" data-testid="profit-filter-category">
+                <th:block th:replace="~{catalogue/fragments/category-options :: categoryOptions(${tradingCategories})}"></th:block>
+            </select>
+        </div>
+
+        <label class="krt-switch profit-inputs__switch" data-testid="profit-group-switch">
+            <input type="checkbox" role="switch" id="profitGroupByCategory" checked data-trigger="profit-group">
+            <span th:text="#{filter.groupByCategory}">Nach Kategorie gruppieren</span>
+        </label>
 
         <span id="profitHullC" class="chip chip--info profit-inputs__chip" data-testid="profit-hull-c" hidden
               th:text="#{profit.info.hullcChip}">Hull C · nur Loading Dock</span>

@@ -61,3 +61,17 @@ export function readRouteAvoidances(storage) {
         return { connections: [], starSystemIds: [] };
     }
 }
+
+/**
+ * Stores the lists. A browser that refuses storage forgets them.
+ *
+ * @param {() => Pick<Storage, 'setItem'>} storage opens the browser's storage, which may refuse
+ * @param {RouteAvoidanceLists} lists the lists
+ */
+export function storeRouteAvoidances(storage, lists) {
+    try {
+        storage().setItem(ROUTE_AVOIDANCES_KEY, JSON.stringify(lists));
+    } catch (_ignored) {
+        return;
+    }
+}

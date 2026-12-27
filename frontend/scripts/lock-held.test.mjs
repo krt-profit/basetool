@@ -484,6 +484,12 @@ const OWN_READERS = {
     'loadout/ship-loadout-draft.js': { reads: 1, reason: 'answers OPTIMISTIC_LOCK alone' },
     'mission/mission-create.js': { reads: 1, reason: 'answers MISSION_TEMPLATE_STALE alone' },
     'mission/mission-detail-tabs.js': { reads: 3, reason: 'saves in several steps' },
+    'traderoute/flight-aims.js': {
+        reads: 1,
+        reason: 'counts no refused take-over of ship values, whatever refused it',
+    },
+    'traderoute/route-storing.js': { reads: 1, reason: 'answers OPTIMISTIC_LOCK alone' },
+    'traderoute/route-write.js': { reads: 1, reason: 'answers OPTIMISTIC_LOCK alone' },
 };
 
 /** The scripts whose request saves in several steps, so a held entry may leave earlier ones saved. */

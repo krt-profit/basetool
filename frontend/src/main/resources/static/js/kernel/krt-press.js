@@ -49,7 +49,7 @@ const waiters = new Set();
  * @param {Element} element the element
  * @returns {boolean} true while one of them holds the element
  */
-function isHeld(element) {
+export function isHeld(element) {
     return [pointerPress, composition].some(
         (held) => held?.target.isConnected && element.contains(held.target),
     );

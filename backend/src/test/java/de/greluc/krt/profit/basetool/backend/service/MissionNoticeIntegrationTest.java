@@ -156,6 +156,47 @@ class MissionNoticeIntegrationTest {
   }
 
   @Test
+  void aNewRoutePlanReplacesTheUnreadNoticeOfTheSameRouteOnly() {
+    UUID route = UUID.randomUUID();
+    UUID otherRoute = UUID.randomUUID();
+    creationService.createFromEvent(routePlanChanged(route, 1));
+    creationService.createFromEvent(routePlanChanged(otherRoute, 2));
+    creationService.createFromEvent(routePlanChanged(route, 3));
+
+    assertThat(routeNotices(ALICE)).containsExactlyInAnyOrder(route, otherRoute);
+    assertThat(routeNotices(BOB)).isEmpty();
+    assertThat(routeNotices(OWNER)).isEmpty();
+  }
+
+  @Test
+  void aReadRoutePlanNoticeStaysBesideTheNextOne() {
+    UUID route = UUID.randomUUID();
+    creationService.createFromEvent(routePlanChanged(route, 1));
+    notificationRepository
+        .findAllByRecipientUserId(ALICE, PageRequest.of(0, 50))
+        .forEach(notice -> {
+          notice.setRead(true);
+          notificationRepository.saveAndFlush(notice);
+        });
+    creationService.createFromEvent(routePlanChanged(route, 1));
+
+    assertThat(routeNotices(ALICE)).containsExactly(route, route);
+  }
+
+  private NoticeEvent routePlanChanged(UUID routeId, int position) {
+    return MissionNotices.routePlanChanged(
+        mission.getId(), mission.getName(), routeId, position, Set.of(ALICE, OWNER), ACTOR);
+  }
+
+  private List<UUID> routeNotices(UUID member) {
+    return notificationRepository
+        .findAllByRecipientUserId(member, PageRequest.of(0, 50))
+        .filter(notice -> notice.getType() == NotificationType.MISSION_ROUTE_PLAN_CHANGED)
+        .map(Notification::getEntityId)
+        .toList();
+  }
+
+  @Test
   void visibilityChangesAndMembershipWithdrawalRestrictSubsequentNotices() {
     creationService.createFromEvent(
         MissionNotices.rescheduled(

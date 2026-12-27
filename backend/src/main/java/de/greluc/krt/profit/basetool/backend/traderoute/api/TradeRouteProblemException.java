@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -45,6 +47,12 @@ public final class TradeRouteProblemException extends DomainProblem {
   /** The names of the systems out of reach; empty for every other code. */
   private final @NotNull @Unmodifiable List<String> unreachableSystems;
 
+  /** The position of the refused ship in the request's list; {@code null} for every other code. */
+  private final @Nullable Integer shipEntry;
+
+  /** When asking again may help; {@code null} for a refusal that stays. */
+  private final @Nullable Duration retryAfter;
+
   /**
    * Creates the exception.
    *
@@ -53,18 +61,22 @@ public final class TradeRouteProblemException extends DomainProblem {
    */
   public TradeRouteProblemException(
       @NotNull TradeRouteProblemCode problemCode, @NotNull String messageKey) {
-    this(problemCode, messageKey, null, List.of());
+    this(problemCode, messageKey, null, List.of(), null, null);
   }
 
   private TradeRouteProblemException(
       @NotNull TradeRouteProblemCode problemCode,
       @NotNull String messageKey,
       @Nullable UnknownRouteReference unknownReference,
-      @NotNull List<String> unreachableSystems) {
+      @NotNull List<String> unreachableSystems,
+      @Nullable Integer shipEntry,
+      @Nullable Duration retryAfter) {
     super(messageKey);
     this.problemCode = problemCode;
     this.unknownReference = unknownReference;
     this.unreachableSystems = List.copyOf(unreachableSystems);
+    this.shipEntry = shipEntry;
+    this.retryAfter = retryAfter;
   }
 
   /**
@@ -83,7 +95,23 @@ public final class TradeRouteProblemException extends DomainProblem {
         TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE,
         messageKey,
         new UnknownRouteReference(pointer, id),
-        List.of());
+        List.of(),
+        null,
+        null);
+  }
+
+  /**
+   * Creates the refusal of a ship that cannot fly the route.
+   *
+   * @param problemCode the code, which fixes the status
+   * @param messageKey the bundle key of the detail
+   * @param entry the position of its entry in the request's list
+   * @return the exception
+   */
+  @NotNull
+  public static TradeRouteProblemException ship(
+      @NotNull TradeRouteProblemCode problemCode, @NotNull String messageKey, int entry) {
+    return new TradeRouteProblemException(problemCode, messageKey, null, List.of(), entry, null);
   }
 
   /**
@@ -98,7 +126,26 @@ public final class TradeRouteProblemException extends DomainProblem {
         TradeRouteProblemCode.TRADE_ROUTE_SYSTEM_UNREACHABLE,
         "error.traderoute.terminals.systemUnreachable",
         null,
-        systemNames);
+        systemNames,
+        null,
+        null);
+  }
+
+  /**
+   * Creates the refusal of a request that may work a little later.
+   *
+   * @param problemCode the code, which fixes the status
+   * @param messageKey the bundle key of the detail
+   * @param retryAfter when asking again may help
+   * @return the exception
+   */
+  @NotNull
+  public static TradeRouteProblemException retryLater(
+      @NotNull TradeRouteProblemCode problemCode,
+      @NotNull String messageKey,
+      @NotNull Duration retryAfter) {
+    return new TradeRouteProblemException(
+        problemCode, messageKey, null, List.of(), null, retryAfter);
   }
 
   @Override
@@ -127,6 +174,20 @@ public final class TradeRouteProblemException extends DomainProblem {
   @Override
   public Map<String, Object> extraProperties() {
     return unreachableSystems.isEmpty() ? Map.of() : Map.of("starSystems", unreachableSystems);
+  }
+
+  /**
+   * Names the time to wait.
+   *
+   * @return {@code Retry-After} in whole seconds, at least one, or nothing for a lasting refusal
+   */
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<String, String> responseHeaders() {
+    return retryAfter == null
+        ? Map.of()
+        : Map.of(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, retryAfter.toSeconds())));
   }
 
   @NotNull

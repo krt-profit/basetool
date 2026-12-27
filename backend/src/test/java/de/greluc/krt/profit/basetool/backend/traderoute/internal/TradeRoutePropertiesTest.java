@@ -21,13 +21,19 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-/** The stop limits of the trade-route module and what startup refuses (REQ-TRADE-033). */
+/**
+ * The settings of the trade-route module and what startup refuses (REQ-TRADE-004, REQ-TRADE-005,
+ * REQ-TRADE-033).
+ */
 class TradeRoutePropertiesTest {
 
   private final ApplicationContextRunner startup =
@@ -38,7 +44,7 @@ class TradeRoutePropertiesTest {
   void bothLimitsDefaultToTenStops() {
     TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
 
-    assertThat(defaults.limits()).isEqualTo(new TradeRouteProperties.Limits(10, 10));
+    assertThat(defaults.limits()).isEqualTo(new TradeRouteProperties.StopLimits(10, 10));
   }
 
   @Test
@@ -63,13 +69,60 @@ class TradeRoutePropertiesTest {
   }
 
   @Test
+  @DisplayName("startup refuses more stops than a request can ask for")
+  void startupRefusesMoreStopsThanARequestCanAskFor() {
+    startup
+        .withPropertyValues("traderoute.limits.route=101")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
   @DisplayName("a search limit up to the route limit starts")
   void aSearchLimitUpToTheRouteLimitStarts() {
     startup
         .withPropertyValues("traderoute.limits.search=5", "traderoute.limits.route=5")
         .run(context ->
             assertThat(context.getBean(TradeRouteProperties.class).limits())
-                .isEqualTo(new TradeRouteProperties.Limits(5, 5)));
+                .isEqualTo(new TradeRouteProperties.StopLimits(5, 5)));
+  }
+
+  @Test
+  @DisplayName("a grade from 3 on has stock and one up to 5 has demand by default")
+  void theGradesHaveTheirDefaults() {
+    TradeRouteProperties defaults = BoundProperties.defaults(TradeRouteProperties.class);
+    TradePriceLimits limits = new TradePriceLimits(7, 15);
+
+    assertThat(defaults.priceRules(limits)).isEqualTo(new PriceRules(limits, 3, 5));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "traderoute.availability.min-buy-grade=0",
+        "traderoute.availability.max-sell-grade=8",
+      })
+  @DisplayName("startup refuses a grade UEX does not report")
+  void startupRefusesAGradeOffTheScale(String property) {
+    startup.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "traderoute.ratings.min-members.value=2",
+        "traderoute.ratings.min-members.distribution=4",
+      })
+  @DisplayName("startup refuses fewer members than the privacy policy names")
+  void startupRefusesFewerMembersThanThePolicyNames(String property) {
+    startup.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  @DisplayName("a rating takes three members and its distribution five by default")
+  void theMemberLimitsStartWithTheirDefaults() {
+    startup.run(context ->
+        assertThat(context.getBean(TradeRouteProperties.class).ratings().minMembers())
+            .isEqualTo(new TradeRouteProperties.MinMembers(3, 5)));
   }
 
   /** Binds the properties the way the application does. */

@@ -86,6 +86,8 @@ spring:
       port: ${REDIS_PORT:6379}
       username: ${REDIS_USERNAME:}
       password: ${REDIS_PASSWORD:}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:2s}
+      connect-timeout: ${SPRING_DATA_REDIS_CONNECT_TIMEOUT:2s}
 
 logging:
   level:
@@ -310,3 +312,6 @@ management:
       export:
         otlp:
           endpoint: ${MONITORING_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+traderoute:
+  jobs:
+    redis-enabled: ${APP_TRADEROUTE_JOBS_REDIS_ENABLED:false}

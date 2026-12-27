@@ -25,7 +25,6 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
@@ -51,7 +50,6 @@ class HangarUserErasureTest {
   @Mock private ShipRepository shipRepository;
   @Mock private ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   @Mock private HangarUnitLiveSync unitLiveSync;
-  @Mock private LoanerLocks loanerLocks;
   @Mock private LoanerRowRepository loanerRows;
 
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
@@ -67,7 +65,6 @@ class HangarUserErasureTest {
             shipRepository,
             shipLeavesMissionsObserver,
             unitLiveSync,
-            loanerLocks,
             loanerRows,
             new LoanerMetrics(meterRegistry));
   }
@@ -76,16 +73,6 @@ class HangarUserErasureTest {
   void runsInTheDeletePhaseAtItsPosition() {
     assertThat(participant.phase()).isEqualTo(Phase.DELETE);
     assertThat(participant.position()).isEqualTo(30);
-  }
-
-  @Test
-  void preparingTakesTheMembersLoanerLocks_andThenTheirShips() {
-    participant.prepareErasure(userId);
-
-    InOrder order = inOrder(loanerLocks, shipRepository);
-    order.verify(loanerLocks).forMembers(List.of(userId));
-    order.verify(shipRepository).lockIdsOwnedBy(List.of(userId));
-    verifyNoMoreInteractions(shipRepository);
   }
 
   @Test

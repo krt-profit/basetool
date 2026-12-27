@@ -212,7 +212,8 @@ class AdminNavigationRenderMvcTest {
             "class=\"tab"
                 + " active\"[^>]*data-entry-key=\"admin.dangerzone\"|data-entry-key=\"admin.dangerzone\"[^>]*class=\"tab"
                 + " active\"")
-        .contains("data-entry-key=\"admin.supply\"");
+        .contains("data-entry-key=\"admin.supply\"")
+        .contains("data-entry-key=\"admin.traderoutes\"");
   }
 
   /**

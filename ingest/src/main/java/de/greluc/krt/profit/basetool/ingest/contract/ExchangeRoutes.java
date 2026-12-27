@@ -221,6 +221,9 @@ public final class ExchangeRoutes {
    */
   public static final String JOB_ORDERS_PATH = "/exchange/v1/job-orders";
 
+  /** The root of the trade-route family, which closes with the route tool's switch. */
+  public static final String TRADE_ROUTES_PATH = "/exchange/v1/trade-routes";
+
   /** Every authenticated exchange route. */
   public static final @Unmodifiable List<Route> ROUTES =
       List.of(
@@ -391,7 +394,76 @@ public final class ExchangeRoutes {
           write(HttpMethod.POST, JOB_ORDERS_PATH, "exchange.joborders.write"),
           write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/cancel", "exchange.joborders.write"),
           write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/target", "exchange.joborders.write"),
-          write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/comment", "exchange.joborders.write"));
+          write(HttpMethod.POST, JOB_ORDERS_PATH + "/{id}/comment", "exchange.joborders.write"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/catalog", "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/settings", "exchange.traderoutes.plan"),
+          route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/search", "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/jobs/{id}", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/{id}/stop", "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/saved-routes", "exchange.traderoutes.read"),
+          route(
+              HttpMethod.GET,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}",
+              "exchange.traderoutes.read"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/saved-routes", "exchange.traderoutes.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}/label",
+              "exchange.traderoutes.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}/content",
+              "exchange.traderoutes.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/saved-routes/{id}/delete",
+              "exchange.traderoutes.write"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/flight", "exchange.traderoutes.fly"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/flight/history", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight", "exchange.traderoutes.fly"),
+          write(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/position", "exchange.traderoutes.fly"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/flight/loading-jobs/{id}",
+              "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/marks", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/undo", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/redo", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/finish", "exchange.traderoutes.fly"),
+          write(HttpMethod.POST, TRADE_ROUTES_PATH + "/flight/abandon", "exchange.traderoutes.fly"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/flight/history/{id}/delete",
+              "exchange.traderoutes.fly"),
+          route(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/open-saved", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/jobs/open-shared",
+              "exchange.traderoutes.plan"),
+          route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/replan", "exchange.traderoutes.plan"),
+          route(HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/optimise", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST, TRADE_ROUTES_PATH + "/jobs/candidates", "exchange.traderoutes.plan"),
+          route(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/jobs/alternatives",
+              "exchange.traderoutes.plan"),
+          route(HttpMethod.GET, TRADE_ROUTES_PATH + "/stop-ratings", "exchange.stopratings.read"),
+          route(
+              HttpMethod.GET,
+              TRADE_ROUTES_PATH + "/stop-ratings/mine",
+              "exchange.stopratings.read"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/stop-ratings/reports",
+              "exchange.stopratings.write"),
+          write(
+              HttpMethod.POST,
+              TRADE_ROUTES_PATH + "/stop-ratings/reports/{id}/delete",
+              "exchange.stopratings.write"));
 
   /** The bank route family as a pattern, matched against the decoded path segments. */
   private static final PathPattern BANK_FAMILY =
@@ -400,6 +472,10 @@ public final class ExchangeRoutes {
   /** The job-order route family as a pattern, matched against the decoded path segments. */
   private static final PathPattern JOB_ORDER_FAMILY =
       PathPatternParser.defaultInstance.parse(JOB_ORDERS_PATH + "/**");
+
+  /** The trade-route family as a pattern, matched against the decoded path segments. */
+  private static final PathPattern TRADE_ROUTE_FAMILY =
+      PathPatternParser.defaultInstance.parse(TRADE_ROUTES_PATH + "/**");
 
   /** Not instantiable. */
   private ExchangeRoutes() {}
@@ -449,6 +525,17 @@ public final class ExchangeRoutes {
    */
   public static boolean isJobOrder(@NotNull String path) {
     return JOB_ORDER_FAMILY.matches(PathContainer.parsePath(path));
+  }
+
+  /**
+   * Tells whether a request path belongs to the trade-route family, judged on the decoded segments
+   * as {@link #find} matches them, so a percent-encoded spelling is in the family too.
+   *
+   * @param path the raw request path
+   * @return {@code true} for {@link #TRADE_ROUTES_PATH} and every path below it
+   */
+  public static boolean isTradeRoute(@NotNull String path) {
+    return TRADE_ROUTE_FAMILY.matches(PathContainer.parsePath(path));
   }
 
   /**
@@ -564,6 +651,9 @@ public final class ExchangeRoutes {
       boolean catalogPage,
       boolean scopeTransition) {
 
+    /** The path below which a direct {@code POST} starts a trade-route job. */
+    static final String TRADE_ROUTE_JOBS = TRADE_ROUTES_PATH + "/jobs/";
+
     /** The account check's path, which has its own hourly limit. */
     static final String ACCOUNT_CHECK = "/exchange/v1/me/account-check";
 
@@ -574,6 +664,19 @@ public final class ExchangeRoutes {
      */
     public boolean accountCheck() {
       return ACCOUNT_CHECK.equals(pattern.getPatternString());
+    }
+
+    /**
+     * Whether this route starts a trade-route job, which counts against the daily job cap
+     * (REQ-TXCH-009): every {@code POST} below the jobs that names no job.
+     *
+     * @return {@code true} for a job start
+     */
+    public boolean startsTradeRouteJob() {
+      String path = pattern.getPatternString();
+      return HttpMethod.POST.equals(method)
+          && path.startsWith(TRADE_ROUTE_JOBS)
+          && path.indexOf('{') < 0;
     }
 
     /**

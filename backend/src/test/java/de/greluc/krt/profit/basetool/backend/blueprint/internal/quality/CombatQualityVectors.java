@@ -196,14 +196,14 @@ public record CombatQualityVectors(@NotNull JsonNode document) {
       assertThat(actual).isNull();
       return;
     }
-    assertThat(actual).isNotNull();
     double want = expected.doubleValue();
+    double got = Objects.requireNonNull(actual, () -> "no value, expected " + want);
     JsonNode tolerance = document.path("tolerance");
     double limit =
         Math.max(
             tolerance.path("absolute").doubleValue(),
             tolerance.path("relative").doubleValue() * Math.abs(want));
-    assertThat(Math.abs(actual - want)).as("%s vs %s", actual, want).isLessThanOrEqualTo(limit);
+    assertThat(Math.abs(got - want)).as("%s vs %s", got, want).isLessThanOrEqualTo(limit);
   }
 
   /**

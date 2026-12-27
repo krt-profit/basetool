@@ -23,9 +23,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.ModuleOwnedSettings;
+import de.greluc.krt.profit.basetool.backend.admin.api.VersionedSetting;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,6 +49,8 @@ class SystemSettingServiceTest {
   @Mock private SystemSettingRepository systemSettingRepository;
 
   @Mock private SystemSettingMapper systemSettingMapper;
+
+  @Mock private ObjectProvider<ModuleOwnedSettings> moduleOwned;
 
   @InjectMocks private SystemSettingService systemSettingService;
 
@@ -76,6 +83,32 @@ class SystemSettingServiceTest {
     when(systemSettingRepository.findById("unknown_key")).thenReturn(Optional.empty());
 
     assertThrows(NotFoundException.class, () -> systemSettingService.getSetting("unknown_key"));
+  }
+
+  @Test
+  void updateSetting_refusesASettingItsModuleChangesItself() {
+    when(moduleOwned.stream()).thenReturn(Stream.of(() -> Set.of("test_key")));
+
+    assertThrows(
+        BadRequestException.class,
+        () ->
+            systemSettingService.updateSetting(
+                "test_key", new SystemSettingUpdateDto("new_value", 1L)));
+
+    verify(systemSettingRepository, never()).saveAndFlush(any());
+  }
+
+  @Test
+  void replaceSetting_storesUnderTheEchoedVersionOnly() {
+    when(systemSettingRepository.findById("test_key")).thenReturn(Optional.of(setting));
+    when(systemSettingRepository.saveAndFlush(setting)).thenReturn(setting);
+
+    assertEquals(
+        new VersionedSetting("new_value", 1L),
+        systemSettingService.replaceSetting("test_key", "new_value", 1L));
+    assertThrows(
+        ObjectOptimisticLockingFailureException.class,
+        () -> systemSettingService.replaceSetting("test_key", "other", 0L));
   }
 
   @Test

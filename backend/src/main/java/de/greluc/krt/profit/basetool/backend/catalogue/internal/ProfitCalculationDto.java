@@ -43,6 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * @param sellTerminalName the terminal buying at {@code maxSellPrice}; the first by name on a tie
  * @param sellTerminalLocation that terminal's location, built like {@code buyTerminalLocation}
  * @param materialNameDe the material's German name, or {@code null} (REQ-P4K-023)
+ * @param categoryId the id of the material's commodity category, or {@code null} without one
+ * @param categoryName the name of the material's commodity category, or {@code null} without one
  */
 public record ProfitCalculationDto(
     UUID materialId,
@@ -57,9 +59,11 @@ public record ProfitCalculationDto(
     @Nullable String buyTerminalLocation,
     String sellTerminalName,
     @Nullable String sellTerminalLocation,
-    @Nullable String materialNameDe) {
+    @Nullable String materialNameDe,
+    @Nullable UUID categoryId,
+    @Nullable String categoryName) {
   /**
-   * Creates a trade route without a German material name.
+   * Creates a trade route without a German material name and without a category.
    *
    * @param materialId the material's id
    * @param materialName the material's name
@@ -102,6 +106,8 @@ public record ProfitCalculationDto(
         buyTerminalLocation,
         sellTerminalName,
         sellTerminalLocation,
+        null,
+        null,
         null);
   }
 }

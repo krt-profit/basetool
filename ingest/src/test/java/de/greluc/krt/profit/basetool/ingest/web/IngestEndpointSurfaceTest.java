@@ -132,7 +132,57 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.POST, "/exchange/v1/me/refinery-orders/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/patch-change/home-location"),
           new Call(HttpMethod.POST, "/exchange/v1/me/drafts/blueprints"),
-          new Call(HttpMethod.POST, "/exchange/v1/me/drafts/refinery-orders"));
+          new Call(HttpMethod.POST, "/exchange/v1/me/drafts/refinery-orders"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/catalog"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/settings"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/search"),
+          new Call(
+              HttpMethod.GET,
+              "/exchange/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000/stop"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/flight"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/flight/history"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/position"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/flight/loading-jobs/00000000-0000-4000-8000-000000000000"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/marks"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/undo"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/redo"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/finish"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/flight/abandon"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/flight/history/00000000-0000-4000-8000-000000000000/delete"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/saved-routes"),
+          new Call(
+              HttpMethod.GET,
+              "/exchange/v1/trade-routes/saved-routes/00000000-0000-4000-8000-000000000000"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/saved-routes"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/saved-routes/00000000-0000-4000-8000-000000000000/label"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/saved-routes/00000000-0000-4000-8000-000000000000/content"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/saved-routes/00000000-0000-4000-8000-000000000000/delete"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/open-saved"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/open-shared"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/replan"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/optimise"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/candidates"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/alternatives"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/stop-ratings"),
+          new Call(HttpMethod.GET, "/exchange/v1/trade-routes/stop-ratings/mine"),
+          new Call(HttpMethod.POST, "/exchange/v1/trade-routes/stop-ratings/reports"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/trade-routes/stop-ratings/reports/00000000-0000-4000-8000-000000000000/delete"));
 
   /** The anonymous public catalogue, behind its own filter chain and switch (REQ-CATX-016). */
   private static final Set<Call> PUBLIC_SURFACE =

@@ -34,8 +34,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The JSON document the gateway reads from the mirror key (REQ-XCH-003): {@code schemaVersion},
  * {@code revision}, {@code writtenAt}, one boolean per {@link ExchangeSwitch} under its mirror
- * field in declaration order, and {@code clients} by client id. A document without a switch's
- * member reads that switch as off.
+ * field in declaration order, {@code tradeRoutesEnabled} for the route tool, and {@code clients} by
+ * client id. A document without a switch's member reads that switch as off.
  */
 final class ExchangeRegistryMirrorDocument {
 
@@ -44,6 +44,9 @@ final class ExchangeRegistryMirrorDocument {
 
   /** The member holding the document format. */
   private static final String SCHEMA_VERSION_FIELD = "schemaVersion";
+
+  /** The member telling whether the route tool is on. */
+  private static final String TRADE_ROUTES_FIELD = "tradeRoutesEnabled";
 
   /** The member holding the clients by client id. */
   private static final String CLIENTS_FIELD = "clients";
@@ -76,6 +79,7 @@ final class ExchangeRegistryMirrorDocument {
     for (ExchangeSwitch target : ExchangeSwitch.values()) {
       document.put(target.getMirrorField(), snapshot.isOn(target));
     }
+    document.put(TRADE_ROUTES_FIELD, snapshot.tradeRoutesEnabled());
     document.set(CLIENTS_FIELD, mapper.valueToTree(snapshot.clients()));
     return mapper.writeValueAsString(document);
   }
@@ -98,14 +102,27 @@ final class ExchangeRegistryMirrorDocument {
     }
     Set<ExchangeSwitch> on = EnumSet.noneOf(ExchangeSwitch.class);
     for (ExchangeSwitch target : ExchangeSwitch.values()) {
-      JsonNode flag = document.path(target.getMirrorField());
-      if (flag.isBoolean() && flag.booleanValue()) {
+      if (isOn(document, target.getMirrorField())) {
         on.add(target);
       }
     }
     JsonNode clients = document.path(CLIENTS_FIELD);
     return Optional.of(
         new ExchangeRegistrySnapshot(
-            on, clients.isObject() ? mapper.convertValue(clients, CLIENTS_TYPE) : new TreeMap<>()));
+            on,
+            isOn(document, TRADE_ROUTES_FIELD),
+            clients.isObject() ? mapper.convertValue(clients, CLIENTS_TYPE) : new TreeMap<>()));
+  }
+
+  /**
+   * Reads one switch of the document.
+   *
+   * @param document the document
+   * @param field the switch's member
+   * @return {@code true} only for a JSON {@code true}
+   */
+  private static boolean isOn(@NotNull JsonNode document, @NotNull String field) {
+    JsonNode flag = document.path(field);
+    return flag.isBoolean() && flag.booleanValue();
   }
 }

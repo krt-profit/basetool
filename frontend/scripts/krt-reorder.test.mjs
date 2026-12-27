@@ -358,7 +358,7 @@ await test('a click on down moves the row, persists the new order and announces 
     assert.equal(list.order(), 'b,a,c');
     assert.deepEqual(seen, [{ id: 'a', from: 0, to: 1, order: 'b,a,c' }]);
     assert.equal(list.live.textContent, 'Item a moved from 1 to 2 of 3.');
-    assert.equal(doc.activeElement, list.button('a', 'down'));
+    assert.ok(doc.activeElement === list.button('a', 'down'));
 });
 
 await test('Alt+ArrowUp on a focused link moves the row and keeps the focus on that link', async () => {
@@ -380,7 +380,7 @@ await test('Alt+ArrowUp on a focused link moves the row and keeps the focus on t
     await settle();
     assert.equal(event.defaultPrevented, true);
     assert.equal(list.order(), 'a,c,b');
-    assert.equal(doc.activeElement, link);
+    assert.ok(doc.activeElement === link);
     assert.equal(list.live.textContent, 'Item c moved from 3 to 2 of 3.');
 });
 
@@ -397,7 +397,7 @@ await test('the focus follows the item onto the re-rendered row', async () => {
     list.button('a', 'down').focus();
     list.button('a', 'down').fire('click');
     await settle();
-    assert.equal(doc.activeElement, list.button('a', 'down'));
+    assert.ok(doc.activeElement === list.button('a', 'down'));
     assert.notEqual(doc.activeElement, null);
 });
 

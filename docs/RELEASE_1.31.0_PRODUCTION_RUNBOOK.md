@@ -36,9 +36,12 @@ In this order:
 | The storage-place check finds nothing, days ahead | REQ-P4K-115 | section 1 |
 | The backup changeover is **finished**, with one green backup and one green restore drill of the new scripts | #4518 | [#4265](https://github.com/krt-profit/basetool/issues/4265) section 2, [`backup.md`](backup.md) |
 | The host scripts and their companions match the 1.31.0 tag; the way back needs their `deploy.sh --install-only` | ADR-0247, REQ-OPS-075 | [`deployment.md` → host scripts](deployment.md#before-a-promotion-the-host-scripts) |
+| The access list of `redis-shared` is rendered again and loaded, after the host scripts and before the update; without it every trade-route job answers `503`. It can be done days ahead, because 1.30.4 does not use the new keys | REQ-TRADE-039 | [`deployment.md` → the Redis ACL](deployment.md#the-redis-acl) |
 | Nothing writes storage places, starmap links or starmap objects from before the backup until 1.31.0 serves | REQ-P4K-115 | section 2, step 2 |
 | A fresh backup directly before the update, its restore checked | this runbook | section 2, step 3 |
 | The storage-place check finds nothing, again | REQ-P4K-115 | section 2, step 4 |
+| **After** the update: Prometheus has loaded the changed alert rules, with the new `TradeRoutePriceSyncStale` among them. The deploy brings them | REQ-OBS-006 | [`alerts.md`](../monitoring/alerts.md) |
+| **After** the update, because the texts of the consent page come with its login theme: `provision-keycloak-realm.py`, first the dry run, then `--apply`. It creates the six scopes of the trade-route exchange, and no client can get one before | REQ-OPS-033 | [`deployment.md` → Keycloak realm shape](deployment.md#keycloak-realm-shape) |
 
 ## 1. The storage-place check
 

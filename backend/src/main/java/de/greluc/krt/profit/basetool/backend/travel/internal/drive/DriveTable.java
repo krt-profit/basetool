@@ -30,6 +30,9 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,12 +44,19 @@ final class DriveTable {
   /** The median of the complete drives by size. */
   private final Map<Integer, QuantumDrive> medians;
 
+  /** The game version of the values, or {@code null} when nothing states it. */
+  @Getter(AccessLevel.PACKAGE)
+  @Accessors(fluent = true)
+  private final @Nullable String gameVersion;
+
   /**
    * Indexes the drives. Only a selectable drive counts for a median.
    *
    * @param drives the drives of the catalogue
+   * @param gameVersion the game version of their values, or {@code null} when nothing states it
    */
-  DriveTable(@NotNull List<QuantumDriveFacts> drives) {
+  DriveTable(@NotNull List<QuantumDriveFacts> drives, @Nullable String gameVersion) {
+    this.gameVersion = gameVersion;
     this.drives =
         drives.stream()
             .collect(Collectors.toMap(QuantumDriveFacts::gameItemId, Function.identity()));

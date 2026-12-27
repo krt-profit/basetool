@@ -19,6 +19,7 @@
 
 import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 
 /** The form key of the member edit form (REQ-FE-041). */
 const MEMBER_EDIT_DRAFT_KEY = 'member-edit';
@@ -56,6 +57,7 @@ function bindTabs() {
             tab.classList.toggle('active', on);
             tab.setAttribute('aria-selected', String(on));
             tab.tabIndex = on ? 0 : -1;
+            if (on) revealTab(tab);
             const panel = document.getElementById(tab.getAttribute('aria-controls') || '');
             if (panel) {
                 panel.hidden = !on;

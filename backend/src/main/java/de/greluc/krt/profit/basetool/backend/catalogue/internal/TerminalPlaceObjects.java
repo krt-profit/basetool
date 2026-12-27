@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Finds the starmap object of each UEX terminal's place (REQ-P4K-043): the terminal's own link,
- * else that of its nearest linked UEX parent.
+ * Finds the starmap object each UEX terminal belongs to: its own link, else that of its nearest
+ * linked UEX parent.
  */
 @Component
 @RequiredArgsConstructor
@@ -43,9 +44,10 @@ class TerminalPlaceObjects {
   private final StarmapPlaceRows placeRows;
 
   /**
-   * Finds the object of every terminal's place.
+   * Reads the links as stored and finds the nearest object of every terminal, down to the star
+   * system it lies in (REQ-P4K-043).
    *
-   * @return the starmap object's id by terminal; a terminal without a linked place is left out
+   * @return the starmap object's id by terminal; a terminal without a linked parent is left out
    */
   @NotNull
   Map<UUID, UUID> byTerminal() {
@@ -111,10 +113,14 @@ class TerminalPlaceObjects {
   private Map<StarmapPlaceRow, UUID> objectsOf(@NotNull List<StarmapPlaceRow> terminals) {
     StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
     for (StarmapPlaceKind kind : kindsNamedBy(terminals)) {
-      placeRows
-          .linkedRows(kind)
-          .forEach(row -> links.put(row, Objects.requireNonNull(row.starmapObjectId())));
+      placeRows.linkedRows(kind).forEach(row -> links.put(row, linkOf(row)));
     }
+    return objectsOf(terminals, links);
+  }
+
+  @NotNull
+  private static Map<StarmapPlaceRow, UUID> objectsOf(
+      @NotNull List<StarmapPlaceRow> terminals, @NotNull StarmapParentLinks<UUID> links) {
     Map<StarmapPlaceRow, UUID> objects = new LinkedHashMap<>();
     for (StarmapPlaceRow terminal : terminals) {
       UUID object =
@@ -126,6 +132,33 @@ class TerminalPlaceObjects {
       }
     }
     return objects;
+  }
+
+  /**
+   * Finds the starmap object that is each terminal's place (REQ-TRADE-116): a star, planet, moon or
+   * orbit is none.
+   *
+   * @return the object's id by terminal id; a terminal without a place is left out
+   */
+  @NotNull
+  Map<UUID, UUID> placeByTerminal() {
+    Set<UUID> bodies = new HashSet<>();
+    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
+    for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
+      if (!kind.isPlace()) {
+        placeRows.linkedRows(kind).forEach(row -> bodies.add(linkOf(row)));
+      } else if (kind != StarmapPlaceKind.TERMINAL) {
+        placeRows.linkedRows(kind).forEach(row -> links.put(row, linkOf(row)));
+      }
+    }
+    Map<UUID, UUID> places = byId(objectsOf(placeRows.rows(StarmapPlaceKind.TERMINAL), links));
+    places.values().removeIf(bodies::contains);
+    return places;
+  }
+
+  @NotNull
+  private static UUID linkOf(@NotNull StarmapPlaceRow row) {
+    return Objects.requireNonNull(row.starmapObjectId());
   }
 
   @NotNull

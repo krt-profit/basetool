@@ -29,12 +29,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolverTest.Draft;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
@@ -43,6 +47,9 @@ import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,13 +65,15 @@ import org.junit.jupiter.api.Test;
 class AvoidingRouteRequestTest {
 
   private static final UUID MEMBER = UUID.randomUUID();
+  private static final RouteStopTimes NO_MINUTES =
+      new RouteStopTimes(new KindMinutes(0, 0, 0, 0), new KindMinutes(0, 0, 0, 0));
   private static final RouteAvoidances TO_NYX =
       new RouteAvoidances(
           Set.of(new AvoidedConnection(id(gate("nyx", "stanton")), id(gate("stanton", "nyx")))),
           Set.of());
 
-  private static final RouteSnapshot SNAPSHOT =
-      new RouteSnapshot(
+  private static final RouteCatalogue CATALOGUE =
+      new RouteCatalogue(
           Set.of(id("stanton"), id("nyx")),
           Stream.of(
                   terminal("home", "stanton"),
@@ -72,7 +81,9 @@ class AvoidingRouteRequestTest {
                   terminal("far", "nyx"))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
-          Map.of());
+          Map.of(),
+          RouteQueries.LOADING,
+          List.of());
 
   private static final StarmapGeometry GEOMETRY =
       StarmapGeometry.of(
@@ -85,22 +96,42 @@ class AvoidingRouteRequestTest {
               .build(),
           new TravelTimes(10, 300));
 
+  private static final RouteData DATA =
+      new RouteData(
+          CATALOGUE,
+          GEOMETRY,
+          new PriceRules(new TradePriceLimits(7, 15), 3, 5),
+          RouteRatings.NONE,
+          "version",
+          Instant.EPOCH);
+
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
+  private final MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
   private final RouteRequestResolver resolver =
       new RouteRequestResolver(
-          () -> SNAPSHOT,
+          () -> DATA,
           ships,
           new RouteReferenceResolver(catalogue),
           new RouteReachability(catalogue),
-          () -> GEOMETRY,
-          new TradeRouteProperties(new TradeRouteProperties.Limits(10, 10)));
+          overheads,
+          TradeRouteSettings.withSearchLimit(10),
+          Clock.fixed(Instant.parse("2954-06-15T12:00:00Z"), ZoneOffset.UTC));
 
   @BeforeEach
   void setUp() {
-    RouteShip ship = new RouteShip(id("type"), null, 100, 0, null, null, true);
-    when(ships.resolve(any(), any()))
-        .thenReturn(List.of(new FlyingShip(ship, TestDrives.TS_2, null)));
+    RouteShip ship = new RouteShip(id("type"), 100, null, true, List.of());
+    when(overheads.effective(MEMBER)).thenReturn(NO_MINUTES);
+    when(ships.resolve(any(), any(), any()))
+        .thenReturn(
+            List.of(
+                new FlyingShip(
+                    ship,
+                    null,
+                    RouteWorld.hold(100),
+                    TestDrives.known(TestDrives.TS_2),
+                    null,
+                    null)));
   }
 
   @Test
@@ -138,6 +169,6 @@ class AvoidingRouteRequestTest {
 
   private static RouteTerminal terminal(String name, String system) {
     return new RouteTerminal(
-        id(name), id(system), LocationKind.SPACE_STATION, Set.of(), false, null, null);
+        id(name), id(system), null, LocationKind.SPACE_STATION, Set.of(), null, false, null, null);
   }
 }

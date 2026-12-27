@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -35,6 +36,41 @@ import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for Mission Unit. */
 public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> {
+  /**
+   * Reads the units of a mission with their ships, the ships' owners and the crews in one query.
+   *
+   * @param missionId the mission
+   * @return its units
+   */
+  @Query(
+      """
+      SELECT DISTINCT u FROM MissionUnit u LEFT JOIN FETCH u.shipType
+      LEFT JOIN FETCH u.ship s LEFT JOIN FETCH s.shipType LEFT JOIN FETCH s.owner
+      LEFT JOIN FETCH u.crew c LEFT JOIN FETCH c.participant p LEFT JOIN FETCH p.user
+      WHERE u.mission.id = :missionId
+      """)
+  List<MissionUnit> findBoardByMissionId(@Param("missionId") UUID missionId);
+
+  /**
+   * Finds the units a member flies: the ones they are responsible for, the ones that name nobody
+   * and fly the member's ship, and the ones of their crews. The answer comes from the database, not
+   * from units read before.
+   *
+   * @param missionId the mission
+   * @param memberId the member
+   * @return the units' ids
+   */
+  @Query(
+      """
+      SELECT u.id FROM MissionUnit u LEFT JOIN u.responsibleUser r
+      LEFT JOIN u.ship s LEFT JOIN s.owner o
+      WHERE u.mission.id = :missionId
+      AND (r.id = :memberId OR (r.id IS NULL AND o.id = :memberId)
+        OR EXISTS (SELECT 1 FROM MissionCrew c JOIN c.participant p
+          WHERE c.missionUnit = u AND p.user.id = :memberId))
+      """)
+  Set<UUID> findFlownBy(@Param("missionId") UUID missionId, @Param("memberId") UUID memberId);
+
   /**
    * Finds the mission units that carry one of the given ships.
    *
@@ -86,6 +122,23 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT u FROM MissionUnit u WHERE u.shipType.id = :shipTypeId ORDER BY u.id")
   List<MissionUnit> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+
+  /**
+   * Locks the mission units that name some members as responsible or carry their ships, by their
+   * ids, until the transaction ends. Rows that only refer to a unit can still be written.
+   *
+   * @param memberIds the members
+   * @return the locked units' ids
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT u.id FROM MissionUnit u
+      WHERE u.responsibleUser.id IN :memberIds
+      OR u.ship.id IN (SELECT s.id FROM Ship s WHERE s.owner.id IN :memberIds)
+      ORDER BY u.id
+      """)
+  List<UUID> lockAllOfMembers(@Param("memberIds") Collection<UUID> memberIds);
 
   /**
    * Reads every mission unit that carries a ship of the given owner, as a projection that loads no

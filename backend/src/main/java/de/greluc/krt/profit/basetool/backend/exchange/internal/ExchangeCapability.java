@@ -147,7 +147,34 @@ public enum ExchangeCapability {
   CATALOG_STARMAP_READ("exchange.catalog.starmap.read"),
 
   /** Reading the catalogue domain {@code shops}, member variant only (REQ-CATX-027). */
-  CATALOG_SHOPS_READ("exchange.catalog.shops.read");
+  CATALOG_SHOPS_READ("exchange.catalog.shops.read"),
+
+  /**
+   * Computing and editing trade routes, with the member's stored stop overheads and convoy
+   * surcharges (REQ-TXCH-002).
+   */
+  TRADE_ROUTES_PLAN("exchange.traderoutes.plan"),
+
+  /** Reading the member's saved trade routes (REQ-TXCH-002). */
+  TRADE_ROUTES_READ("exchange.traderoutes.read"),
+
+  /**
+   * Saving, changing and deleting the member's trade routes, granted only with {@link
+   * #TRADE_ROUTES_READ} (REQ-TXCH-002).
+   */
+  TRADE_ROUTES_WRITE("exchange.traderoutes.write"),
+
+  /** Reading and writing the member's personal flight and flight history (REQ-TXCH-002). */
+  TRADE_ROUTES_FLY("exchange.traderoutes.fly"),
+
+  /** Reading the stop-rating aggregates and the member's own reports (REQ-TXCH-002). */
+  STOP_RATINGS_READ("exchange.stopratings.read"),
+
+  /**
+   * Reporting a stop rating and deleting the member's own report, granted only with {@link
+   * #STOP_RATINGS_READ} (REQ-TXCH-002).
+   */
+  STOP_RATINGS_WRITE("exchange.stopratings.write");
 
   /** The OAuth scope that carries this capability. */
   @Getter(onMethod_ = @__(@JsonValue))

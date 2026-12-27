@@ -39,6 +39,6 @@ Nur im ephemeren Modus (`assumeTrue(STACK.managesStack())`), weil der Test das G
 
 ## Sonderfälle & Lehren
 
-- **Keycloak unter zwei Namen.** Der Test-Client spricht Keycloak als `http://localhost:18080` an; das DPoP-`htu` am Token-Endpunkt ist diese URL, nicht der konfigurierte Hostname. Der Browser öffnet die Verifizierungsseite unter `host.docker.internal:18080` wie jeder andere Login der Suite (Resolver-Regel bzw. Hosts-Eintrag).
+- **Keycloak unter zwei Namen.** Der Test-Client spricht Keycloak als `http://localhost:18080` an; das DPoP-`htu` am Token-Endpunkt ist diese URL, nicht der konfigurierte Hostname. Der Browser öffnet die Verifizierungsseite unter `host.docker.internal:18080` wie jeder andere Login der Suite (Resolver-Regel, bei WebKit der Proxy).
 - **Der Spiegel braucht einen Moment.** Registrierung und Trennen erreichen das Gateway über den Redis-Spiegel des Backends; der Test fragt bis zu 60 s nach.
 - **Wiederholbar auf demselben Stack.** Ist der Client schon registriert, bleibt er es; ein gesperrter wird wieder aktiviert.

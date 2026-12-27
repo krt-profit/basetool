@@ -22,7 +22,7 @@ Der Nutzer öffnet `/materials/overview`, `/materials/profit-calculation` oder d
 ## Hauptablauf
 
 1. **Preisübersicht rendert:** `/materials/overview` laden und die Konsole mitschneiden.
-2. **Filter überleben den Reload** (REQ-UI-016): die beiden Boolean-Filter „hat Ladedock" und „Auto-Load" setzen, wo der Katalog mehrere Materialien bietet auch den Material-Multiselect einengen, dann neu laden.
+2. **Filter überleben den Reload** (REQ-UI-016): die beiden Boolean-Filter „hat Ladedock" und „Auto-Load" setzen, wo der Katalog mehrere Materialien bietet auch den Material-Multiselect einengen, und eine Kategorie wählen, wenn der Katalog eine anbietet (REQ-TRADE-047), dann neu laden.
 3. **Preiskalkulation rendert:** `/materials/profit-calculation` laden, ein Schiff wählen (entfällt, wenn der Stack keine Schiffe kennt), die Konsole mitschneiden.
 4. **Preistabelle der Detailseite sortiert** (`MaterialDetailPriceSortE2eTest`, REQ-UI-015): auf `/materials/{id}` die Spaltenköpfe der Preistabelle anklicken, dann dasselbe in 375×812.
 

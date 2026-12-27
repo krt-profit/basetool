@@ -34,8 +34,10 @@ import org.jetbrains.annotations.Nullable;
  * @param priceSell the price the terminal pays per SCU
  * @param scuBuy the SCU the terminal has for sale
  * @param scuSell the SCU the terminal buys
- * @param statusBuy whether the terminal currently sells the material
- * @param statusSell whether the terminal currently buys the material
+ * @param inventoryGradeBuy UEX's inventory grade 0-7 of the terminal's sale to the member, 0 not
+ *     traded and 1 out of stock, or {@code null} when unknown (REQ-TRADE-003)
+ * @param inventoryGradeSell UEX's inventory grade 0-7 of the terminal's purchase from the member, 0
+ *     not traded and 7 without demand, or {@code null} when unknown (REQ-TRADE-003)
  * @param priceBuyAvg UEX's average purchase price per SCU, or {@code null}
  * @param priceSellAvg UEX's average sale price per SCU, or {@code null}
  * @param scuBuyAvg UEX's average SCU on sale, or {@code null}
@@ -53,8 +55,8 @@ public record MaterialPriceDto(
     BigDecimal priceSell,
     Long scuBuy,
     Long scuSell,
-    Boolean statusBuy,
-    Boolean statusSell,
+    @Nullable Integer inventoryGradeBuy,
+    @Nullable Integer inventoryGradeSell,
     @Nullable BigDecimal priceBuyAvg,
     @Nullable BigDecimal priceSellAvg,
     @Nullable Long scuBuyAvg,

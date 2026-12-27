@@ -232,6 +232,19 @@ public enum NotificationEventType {
   MISSION_RESPONSIBILITY_ASSIGNED,
 
   /**
+   * The stored plan of a mission route changed (REQ-TRADE-176). The default rule notifies the
+   * registered participants of the route fleet's units; a new notice replaces the unread one of the
+   * same route.
+   */
+  MISSION_ROUTE_PLAN_CHANGED,
+
+  /**
+   * A mission route left its mission, or its mission will not take place (REQ-TRADE-176). Creates
+   * no notification; clears the route's open plan notices.
+   */
+  MISSION_ROUTE_PLAN_CLEARED,
+
+  /**
    * A participant's payout of an operation was marked paid out (REQ-MISSION-028). The default rule
    * notifies that participant; when it was the last open payout the event clears the managers'
    * completion notice.
@@ -802,6 +815,7 @@ public enum NotificationEventType {
           MISSION_NEVER_ENDED,
           MISSION_END_RECORDED,
           MISSION_RESPONSIBILITY_ASSIGNED,
+          MISSION_ROUTE_PLAN_CHANGED,
           OPERATION_PAYOUT_MARKED,
           OPERATION_PAYOUT_UNMARKED,
           OPERATION_COMPLETED,
