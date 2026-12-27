@@ -48,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -124,7 +125,7 @@ class UserAccountMergeEndStateTest {
     long targetRolesVersion = rolesVersion(target);
     long bystanderRolesVersion = rolesVersion(bystander);
     Map<Followed, Integer> sourceBefore = counts(source);
-    assertThat(sourceBefore).as("the source owns rows in every followed column").hasSize(30);
+    assertThat(sourceBefore).as("the source owns rows in every followed column").hasSize(33);
     assertThat(sourceBefore.values()).doesNotContain(0);
 
     mergeService.merge(source, target, admin);
@@ -309,7 +310,7 @@ class UserAccountMergeEndStateTest {
   }
 
   private String expectedDetails(UUID source, Map<Followed, Integer> sourceBefore) {
-    StringBuilder details = new StringBuilder("fromUser=" + source + " rows=34");
+    StringBuilder details = new StringBuilder("fromUser=" + source + " rows=39");
     for (Followed column : Followed.values()) {
       details.append(' ').append(column.label).append('=').append(column.moved);
       int dropped = sourceBefore.get(column) - column.moved;
@@ -773,6 +774,27 @@ class UserAccountMergeEndStateTest {
         user,
         external,
         loadout);
+    UUID share = UUID.randomUUID();
+    String code = share.toString().replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
+    jdbc.update("INSERT INTO issued_share_code (code) VALUES (?)", code);
+    jdbc.update(
+        "INSERT INTO share_code (id, code, kind, target_id, owner_id)"
+            + " VALUES (?, ?, 'LOADOUT', ?, ?)",
+        share,
+        code,
+        loadout,
+        user);
+    jdbc.update(
+        "INSERT INTO exchange_share_origin (share_id, user_id, client_id, installation_key,"
+            + " created_at) VALUES (?, ?, 'merge-client', 'inst', now())",
+        share,
+        user);
+    jdbc.update(
+        "INSERT INTO exchange_loadout_take_over (loadout_id, user_id, client_id, idempotency_key,"
+            + " created_at) VALUES (?, ?, 'merge-client', ?, now())",
+        loadout,
+        user,
+        external);
     jdbc.update(
         "INSERT INTO exchange_refinery_order_link (id, user_id, client_id, client_key,"
             + " refinery_order_id) VALUES (?, ?, 'merge-client', ?, ?)",
@@ -903,11 +925,20 @@ class UserAccountMergeEndStateTest {
         "exchange_loadout_link.user_id",
         "SELECT count(*) FROM exchange_loadout_link WHERE user_id = ?",
         1),
+    EXCHANGE_SHARE_ORIGIN(
+        "exchange_share_origin.user_id",
+        "SELECT count(*) FROM exchange_share_origin WHERE user_id = ?",
+        2),
+    EXCHANGE_LOADOUT_TAKE_OVER(
+        "exchange_loadout_take_over.user_id",
+        "SELECT count(*) FROM exchange_loadout_take_over WHERE user_id = ?",
+        1),
     EXCHANGE_REFINERY_ORDER_LINK(
         "exchange_refinery_order_link.user_id",
         "SELECT count(*) FROM exchange_refinery_order_link WHERE user_id = ?",
         1),
-    USER_ROLE("user_roles.user_id", "SELECT count(*) FROM user_roles WHERE user_id = ?", 1);
+    USER_ROLE("user_roles.user_id", "SELECT count(*) FROM user_roles WHERE user_id = ?", 1),
+    SHARE_CODE("share_code.owner_id", "SELECT count(*) FROM share_code WHERE owner_id = ?", 2);
 
     /** The column as the merge's audit details name it, {@code table.column}. */
     private final String label;

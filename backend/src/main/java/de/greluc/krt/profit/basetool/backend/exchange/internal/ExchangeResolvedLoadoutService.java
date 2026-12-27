@@ -20,27 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPaintDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedSlotDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeWeaponGroupDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPaintView;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ResolvedLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ResolvedLoadoutView;
-import de.greluc.krt.profit.basetool.backend.loadout.api.ResolvedSlotView;
-import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
-import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponMountView;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,7 +67,6 @@ public class ExchangeResolvedLoadoutService {
   private static @NotNull ExchangeResolvedLoadoutDto answer(
       @NotNull ResolvedLoadoutView loadout, boolean onLoaner) {
     String ship = loadout.shipId().toString();
-    LoadoutPaintView paint = loadout.paint();
     return new ExchangeResolvedLoadoutDto(
         loadout.id().toString(),
         onLoaner ? null : ship,
@@ -86,58 +74,8 @@ public class ExchangeResolvedLoadoutService {
         loadout.counters().label(),
         loadout.counters().equipment(),
         loadout.counters().activeMark(),
-        paint == null
-            ? null
-            : new ExchangeLoadoutPaintDto(paint.part().itemId().toString(), paint.status()),
-        loadout.slots().stream().map(ExchangeResolvedLoadoutService::slot).toList(),
-        groups(loadout.slots()));
-  }
-
-  private static @NotNull ExchangeResolvedSlotDto slot(@NotNull ResolvedSlotView slot) {
-    LoadoutPartDto part = slot.part();
-    return new ExchangeResolvedSlotDto(
-        slot.path(),
-        slot.parentPath(),
-        slot.name().kind(),
-        slot.name().positions(),
-        slot.name().number(),
-        slot.minSize(),
-        slot.maxSize(),
-        slot.fixed(),
-        !slot.pathShared(),
-        part == null ? null : part.itemId().toString(),
-        slot.unknownPart(),
-        slot.memberSet(),
-        slot.standIn());
-  }
-
-  /**
-   * Groups the top mounts: the pilot's together, every other one alone.
-   *
-   * @param slots the slots in game order
-   * @return the groups, the pilot's first and only when the pilot fires something
-   */
-  private static @NotNull @Unmodifiable List<ExchangeWeaponGroupDto> groups(
-      @NotNull List<ResolvedSlotView> slots) {
-    List<String> pilot = firedBy(slots, WeaponAssignment.PILOT);
-    return Stream.concat(
-            pilot.isEmpty()
-                ? Stream.empty()
-                : Stream.of(new ExchangeWeaponGroupDto(WeaponAssignment.PILOT, pilot)),
-            firedBy(slots, WeaponAssignment.OWN_GROUP).stream()
-                .map(slot -> new ExchangeWeaponGroupDto(WeaponAssignment.OWN_GROUP, List.of(slot))))
-        .toList();
-  }
-
-  private static @NotNull @Unmodifiable List<String> firedBy(
-      @NotNull List<ResolvedSlotView> slots, @NotNull WeaponAssignment by) {
-    return slots.stream()
-        .filter(slot -> isFiredBy(slot.mount(), by))
-        .map(ResolvedSlotView::path)
-        .toList();
-  }
-
-  private static boolean isFiredBy(@Nullable WeaponMountView mount, @NotNull WeaponAssignment by) {
-    return mount != null && mount.firedBy() == by;
+        ExchangeResolvedSlots.paint(loadout.paint()),
+        ExchangeResolvedSlots.of(loadout.slots()),
+        ExchangeResolvedSlots.weaponGroups(loadout.slots()));
   }
 }

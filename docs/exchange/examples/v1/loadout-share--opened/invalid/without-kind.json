@@ -1,0 +1,76 @@
+{
+  "loadout": {
+    "name": "Escort",
+    "shipTypeBt": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+    "buildVersion": "4.3.0-LIVE.10452200",
+    "dormant": false,
+    "paint": {
+      "itemBt": "6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a",
+      "status": "FITS"
+    },
+    "slots": [
+      {
+        "slot": "hardpoint_turret_left",
+        "slotKind": "TURRET",
+        "positions": [
+          "LEFT"
+        ],
+        "minSize": 3,
+        "maxSize": 3,
+        "fixed": false,
+        "settable": true,
+        "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+        "unknownPart": false,
+        "memberSet": false
+      },
+      {
+        "slot": "hardpoint_turret_left/hardpoint_weapon",
+        "parentSlot": "hardpoint_turret_left",
+        "slotKind": "WEAPON_GUN",
+        "positions": [],
+        "minSize": 3,
+        "maxSize": 3,
+        "fixed": false,
+        "settable": true,
+        "itemBt": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+        "unknownPart": false,
+        "memberSet": true
+      },
+      {
+        "slot": "hardpoint_cooler_1",
+        "slotKind": "COOLER",
+        "positions": [],
+        "number": 1,
+        "minSize": 1,
+        "maxSize": 1,
+        "fixed": false,
+        "settable": true,
+        "itemBt": "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d",
+        "unknownPart": false,
+        "memberSet": false,
+        "standIn": "PART_RETIRED"
+      },
+      {
+        "slot": "hardpoint_cooler_2",
+        "slotKind": "COOLER",
+        "positions": [],
+        "number": 2,
+        "minSize": 1,
+        "maxSize": 1,
+        "fixed": false,
+        "settable": true,
+        "unknownPart": false,
+        "memberSet": true
+      }
+    ],
+    "weaponGroups": [
+      {
+        "firedBy": "PILOT",
+        "slots": [
+          "hardpoint_turret_left"
+        ]
+      }
+    ],
+    "entriesWithoutSlot": 1
+  }
+}

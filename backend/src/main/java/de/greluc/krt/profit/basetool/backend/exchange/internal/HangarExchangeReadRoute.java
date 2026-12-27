@@ -42,6 +42,9 @@ public enum HangarExchangeReadRoute {
   /** The private notes of one of the member's loadouts (REQ-LXCH-007). */
   LOADOUT_NOTES("loadout_notes"),
 
+  /** The content of a loadout a share code opened (REQ-LXCH-009). */
+  LOADOUT_SHARED("loadout_shared"),
+
   /** The loaner matrix, the same for every member (REQ-XCH-059). */
   LOANER_MATRIX("loaner_matrix");
 

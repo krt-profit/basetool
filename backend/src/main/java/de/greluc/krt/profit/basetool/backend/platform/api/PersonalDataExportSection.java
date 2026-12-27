@@ -146,6 +146,9 @@ public interface PersonalDataExportSection {
     /** Until the loadout is deleted, at the latest with the account. */
     LOADOUT_LINK,
 
+    /** Until the share ends, at the latest with the account. */
+    LOADOUT_SHARE,
+
     /** While the refinery order exists, then until no change entry refers to it (REQ-XCH-056). */
     CLIENT_ORDER_KEY,
 

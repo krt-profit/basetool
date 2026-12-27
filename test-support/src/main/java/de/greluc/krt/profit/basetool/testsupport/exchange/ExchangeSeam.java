@@ -437,6 +437,38 @@ public final class ExchangeSeam {
               "change-set.schema.json#/$defs/loadoutNoteChangeSet",
               "change-result.schema.json"),
           new RelayOperation(
+              "POST",
+              "/me/loadouts/{id}/share",
+              "/me/loadouts/{id}/share",
+              "exchange.loadouts.share",
+              false,
+              null,
+              "loadout-share.schema.json#/$defs/share"),
+          new RelayOperation(
+              "POST",
+              "/me/loadouts/{id}/share/end",
+              "/me/loadouts/{id}/share/end",
+              "exchange.loadouts.share",
+              false,
+              null,
+              "loadout-share.schema.json#/$defs/share"),
+          new RelayOperation(
+              "POST",
+              "/me/loadouts/take-over",
+              "/me/loadouts/take-over",
+              "exchange.loadouts.write",
+              false,
+              "loadout-share.schema.json#/$defs/takeOver",
+              "loadout-share.schema.json#/$defs/takenOver"),
+          new RelayOperation(
+              "POST",
+              "/share-codes/open",
+              "/share-codes/open",
+              "exchange.loadouts.read",
+              false,
+              "loadout-share.schema.json#/$defs/code",
+              "loadout-share.schema.json#/$defs/opened"),
+          new RelayOperation(
               "GET",
               "/me/org-demand",
               "/me/org-demand",
@@ -744,10 +776,6 @@ public final class ExchangeSeam {
   public static final @Unmodifiable Set<String> ADDITIVE_SCOPES =
       Set.of("exchange.orgstock.details", "exchange.demand.details");
 
-  /** The capability scopes the registry can grant although no route serves them (REQ-LXCH-002). */
-  public static final @Unmodifiable Set<String> SCOPES_WITHOUT_ROUTE =
-      Set.of("exchange.loadouts.share");
-
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).
    */
@@ -779,6 +807,13 @@ public final class ExchangeSeam {
           "PESSIMISTIC_LOCK",
           "HANGAR_LOANERS_BUSY",
           "LOADOUT_DORMANT",
+          "LOADOUT_LIMIT",
+          "NAME_NOT_ALLOWED",
+          "SHARING_BANNED",
+          "SHARE_NOT_FOUND",
+          "SHIP_TYPE_MISMATCH",
+          "SHARE_NOT_COPYABLE",
+          "RATE_LIMITED",
           "CURSOR_EXPIRED",
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "RELOCATION_PENDING",

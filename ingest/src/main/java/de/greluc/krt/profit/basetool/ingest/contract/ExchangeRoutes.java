@@ -82,6 +82,18 @@ public final class ExchangeRoutes {
   /** The private notes of a loadout below its id (REQ-LXCH-007). */
   public static final String NOTES = "/notes";
 
+  /** The share of a loadout below its id (REQ-LXCH-009). */
+  public static final String SHARE = "/share";
+
+  /** Ends the share of a loadout, below {@link #SHARE} (REQ-LXCH-009). */
+  public static final String END = "/end";
+
+  /** Copies a shared loadout onto an own ship, below {@link #MEMBER_LOADOUTS} (REQ-LXCH-009). */
+  public static final String TAKE_OVER = "/take-over";
+
+  /** Opens a share code, below {@link #GATEWAY} (REQ-LXCH-009). */
+  public static final String OPEN_SHARE_CODE = "/share-codes/open";
+
   /** The resolved view of a loadout below its id (REQ-LXCH-004). */
   public static final String RESOLVED = "/resolved";
 
@@ -374,6 +386,16 @@ public final class ExchangeRoutes {
               HttpMethod.POST,
               GATEWAY + MEMBER_LOADOUTS + "/{id}" + NOTES + CHANGES,
               "exchange.loadouts.notes"),
+          write(
+              HttpMethod.POST,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + SHARE,
+              "exchange.loadouts.share"),
+          write(
+              HttpMethod.POST,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + SHARE + END,
+              "exchange.loadouts.share"),
+          write(HttpMethod.POST, GATEWAY + MEMBER_LOADOUTS + TAKE_OVER, "exchange.loadouts.write"),
+          route(HttpMethod.POST, GATEWAY + OPEN_SHARE_CODE, "exchange.loadouts.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,

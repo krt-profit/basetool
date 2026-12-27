@@ -452,6 +452,11 @@ class DataExportEndStateTest {
         subject.getId(),
         THUMBPRINT,
         loadout);
+    jdbc.update(
+        "INSERT INTO exchange_loadout_take_over (loadout_id, user_id, client_id, idempotency_key,"
+            + " created_at) VALUES (?, ?, 'zzz-export-client', 'take-over-key-1', now())",
+        loadout,
+        subject.getId());
     jdbc.update("UPDATE mission_unit SET ship_id = ? WHERE id = ?", ship.getId(), subjectUnit);
     jdbc.update(
         "INSERT INTO mission_unit_loadout_choice (mission_unit_id, ship_id, loadout_id)"
@@ -498,14 +503,21 @@ class DataExportEndStateTest {
   private void seedShare() {
     Map.of("R1KQ2M9X0D", subject.getId(), "7ZZZZZZZZZ", other.getId())
         .forEach((code, owner) -> {
+          UUID share = UUID.randomUUID();
           jdbc.update("INSERT INTO issued_share_code (code) VALUES (?)", code);
           jdbc.update(
               "INSERT INTO share_code (id, code, kind, target_id, owner_id)"
                   + " VALUES (?, ?, 'LOADOUT', ?, ?)",
-              UUID.randomUUID(),
+              share,
               code,
               UUID.randomUUID(),
               owner);
+          jdbc.update(
+              "INSERT INTO exchange_share_origin (share_id, user_id, client_id, installation_key,"
+                  + " created_at) VALUES (?, ?, 'zzz-export-client', ?, now())",
+              share,
+              owner,
+              THUMBPRINT);
           jdbc.update("INSERT INTO sharing_ban (user_id) VALUES (?)", owner);
         });
   }

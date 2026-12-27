@@ -59,6 +59,9 @@ public class ExchangeUserReassignment extends OwnedRowsReassignment {
                 "exchange_ship_link", "user_id", "client_id", "installation_key", "external_id"),
             OwnedRows.deduped(
                 "exchange_loadout_link", "user_id", "client_id", "installation_key", "external_id"),
+            OwnedRows.of("exchange_share_origin", "user_id"),
+            OwnedRows.deduped(
+                "exchange_loadout_take_over", "user_id", "client_id", "idempotency_key"),
             OwnedRows.deduped(
                 "exchange_refinery_order_link",
                 "user_id",

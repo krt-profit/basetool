@@ -557,6 +557,12 @@ refused `VERSION_CONFLICT`. Create a second loadout named *sandbox escort* on th
 applications*: it returns active under a new `loadoutId`. This scenario has not been run against a
 live sandbox yet.
 
+**Sharing a loadout.** `POST …/me/loadouts/{id}/share` for a loadout whose parts all fit answers a code,
+and the same one again under a new `Idempotency-Key`. Open it as `sandbox-member-2` with
+`POST …/share-codes/open`. End the share: the same call answers `404 SHARE_NOT_FOUND`, as an invented
+code does. Taking Sandbox Escort over is refused `409 SHARE_NOT_COPYABLE`, since one of its parts is
+retired. This scenario has not been run against a live sandbox yet.
+
 **Loaner matrix.** `GET /exchange/v1/loaner-matrix` answers `items` with one entry, Sandbox Concept
 Cruiser with Sandbox Loaner Fighter, and `possibleLoaners` with two, Sandbox Concept Cruiser and
 Sandbox Hauler, each with Sandbox Loaner Fighter: the row of the flight-ready Sandbox Hauler grants

@@ -61,9 +61,8 @@ import tools.jackson.databind.ObjectMapper;
  * the cache is read again, so a request that raced the first one's answer replays it instead of
  * writing twice. The gates, limits and quota run before this filter, so a refused request is never
  * cached; neither is any {@code 401}, {@code 403}, {@code 429}, {@code 5xx}, a refusal of {@link
- * #NOT_CACHED_CODES} or the answer to a body that is not a JSON document ({@link #NOT_REPLAYABLE}).
- * A write the byte budget refuses gives its daily quota count back and is told to retry when enough
- * of the budget expires.
+ * #NOT_CACHED_CODES} or an answer marked {@link #NOT_REPLAYABLE}. A write the byte budget refuses
+ * gives its daily quota count back and is told to retry when enough of the budget expires.
  */
 public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
@@ -75,7 +74,7 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
   /**
    * The request attribute that keeps an answer out of the cache whatever its status, set for a body
-   * that is not a JSON document.
+   * that is not a JSON document and for an answer that carries a share code (REQ-LXCH-009).
    */
   public static final String NOT_REPLAYABLE =
       ExchangeIdempotencyFilter.class.getName() + ".notReplayable";

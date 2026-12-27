@@ -61,6 +61,7 @@
       "SHIP_LINK" : "Bis das Schiff gelöscht wird, spätestens mit deinem Konto.",
       "LOADOUT_LINK" : "Bis das Loadout gelöscht wird, spätestens mit deinem Konto.",
       "CLIENT_ORDER_KEY" : "Solange der Raffinerieauftrag besteht, danach bis kein Änderungsprotokoll mehr darauf verweist, höchstens 90 Tage länger.",
+      "LOADOUT_SHARE" : "Bis die Freigabe endet, spätestens mit deinem Konto.",
       "UNLINKED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach ohne Bezug zu dir erhalten.",
       "NOTIFICATION_WINDOWS" : "Gelesen 90 Tage nach dem Lesen, ungelesen 180 Tage nach der Erstellung.",
       "REASSIGNED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach einem Administrator zugeordnet, damit die Organisationshistorie lesbar bleibt.",
@@ -672,6 +673,31 @@
       "refinery_order_id" : "<uuid>",
       "created_at" : "<instant>",
       "retired_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "exchangeLoadoutShares",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "LOADOUT_SHARE",
+    "sources" : [ "CONNECTED_APPLICATION" ],
+    "rows" : [ {
+      "client_id" : "zzz-export-client",
+      "installation_key" : "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "exchangeLoadoutTakeOvers",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "LOADOUT_LINK",
+    "sources" : [ "CONNECTED_APPLICATION" ],
+    "rows" : [ {
+      "client_id" : "zzz-export-client",
+      "idempotency_key" : "take-over-key-1",
+      "loadout_id" : "<uuid>",
+      "created_at" : "<instant>"
     } ],
     "truncated" : false
   }, {

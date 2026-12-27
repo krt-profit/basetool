@@ -185,8 +185,12 @@ exempt-column|exchange_journal.resource
 exempt-column|exchange_loadout_link.client_id
 exempt-column|exchange_loadout_link.external_id
 exempt-column|exchange_loadout_link.installation_key
+exempt-column|exchange_loadout_take_over.client_id
+exempt-column|exchange_loadout_take_over.idempotency_key
 exempt-column|exchange_refinery_order_link.client_id
 exempt-column|exchange_refinery_order_link.client_key
+exempt-column|exchange_share_origin.client_id
+exempt-column|exchange_share_origin.installation_key
 exempt-column|exchange_ship_link.client_id
 exempt-column|exchange_ship_link.external_id
 exempt-column|exchange_ship_link.installation_key

@@ -4411,6 +4411,227 @@
         ]
       }
     },
+    "/exchange/v1/me/loadouts/take-over": {
+      "post": {
+        "operationId": "loadout_take_over",
+        "summary": "Copy a shared loadout onto one of the member's ships or loaners.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json#/$defs/takenOver"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json#/$defs/takeOver"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/me/loadouts/{id}/share": {
+      "post": {
+        "operationId": "loadout_share",
+        "summary": "Share one of the member's loadouts by a code.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.share"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json#/$defs/share"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The loadoutId.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/me/loadouts/{id}/share/end": {
+      "post": {
+        "operationId": "loadout_share_end",
+        "summary": "End the share of one of the member's loadouts.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.share"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json#/$defs/share"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The loadoutId.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/share-codes/open": {
+      "post": {
+        "operationId": "share_code_open",
+        "summary": "Open a share code.",
+        "tags": [
+          "loadouts"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.loadouts.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json#/$defs/opened"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json#/$defs/code"
+              }
+            }
+          }
+        }
+      }
+    },
     "/exchange/v1/me/refinery-orders": {
       "get": {
         "operationId": "refinery_orders_read",

@@ -5249,7 +5249,7 @@ independent quality/quantity evidence, foreign-record exclusion and removal of t
 **What the sections cover beyond the core tables.** The account section lists the optional RSI
 handle, and as a name spelling it is scrubbed from other members' free text (REQ-SEC-072); the
 Lager section lists each row's „gestohlen" marker (REQ-INV-053). The external client exchange
-contributes six sections: the installations with their labels (`connectedApps`, the label scrubbed
+contributes ten sections: the installations with their labels (`connectedApps`, the label scrubbed
 like other free text; a revoked installation is the deny-list entry for its key), the client
 revocations (`connectedAppRevocations`), the change sequence (`exchangeChanges`: resource, key,
 channel and client of every change to the member's synced data, kept 90 days, ADR-0224), the write
@@ -5258,7 +5258,9 @@ client write, kept 90 days; the states scrubbed like other free text, since a no
 can name somebody), what an admin's bulk undo left alone for the member (`exchangeBulkUndoSkips`:
 run, client, resource, reason and when the run started, kept 90 days), the ship links
 (`exchangeShipLinks`: client, the installation's id for the ship, the ship and when it was linked),
-the loadout links (`exchangeLoadoutLinks`: the same for a loadout, REQ-LXCH-003)
+the loadout links (`exchangeLoadoutLinks`: the same for a loadout, REQ-LXCH-003), the shares a client
+started (`exchangeLoadoutShares`: client and when, without the code, REQ-LXCH-009), the loadouts a
+client copied from a share (`exchangeLoadoutTakeOvers`: client, the client's key, the copy and when)
 and the refinery-order keys (`exchangeRefineryOrderKeys`: client, the client's key, the order and
 when the client created it)
 — REQ-XCH-007, -008, -013, -017, -022, -034.

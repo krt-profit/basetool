@@ -179,6 +179,34 @@ public class ExchangeExportSections implements PersonalDataExportSection {
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS,
                 Retention.CLIENT_ORDER_KEY,
+                Source.CONNECTED_APPLICATION),
+        new Section(
+                173,
+                "exchangeLoadoutShares",
+                ART_15,
+                "Recorded when an external client starts the share of one of the member's"
+                    + " loadouts.",
+                """
+                SELECT client_id, installation_key, created_at
+                FROM exchange_share_origin WHERE user_id = :userId ORDER BY created_at, share_id
+                """)
+            .processedAs(
+                Activity.CONNECTED_APPLICATIONS,
+                Retention.LOADOUT_SHARE,
+                Source.CONNECTED_APPLICATION),
+        new Section(
+                174,
+                "exchangeLoadoutTakeOvers",
+                ART_15,
+                "Recorded when an external client copies a shared loadout onto one of the member's"
+                    + " ships.",
+                """
+                SELECT client_id, idempotency_key, loadout_id, created_at
+                FROM exchange_loadout_take_over WHERE user_id = :userId ORDER BY created_at
+                """)
+            .processedAs(
+                Activity.CONNECTED_APPLICATIONS,
+                Retention.LOADOUT_LINK,
                 Source.CONNECTED_APPLICATION));
   }
 

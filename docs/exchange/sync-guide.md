@@ -219,9 +219,10 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
   `422 IDEMPOTENCY_KEY_REUSED`.
 - Keys are kept per client and member, not per installation: two installations of your client for
   one member share them. Random keys never collide.
-- A [bank raise](resources/bank.md) and a [job-order create](resources/job-orders.md#the-create)
-  keep their key with what they created, so a retry under the key answers the first request or order
-  even after the hour and after a `5xx`. A write on an existing job order keeps none: after the
+- A [bank raise](resources/bank.md), a [job-order create](resources/job-orders.md#the-create) and the
+  [take-over of a shared loadout](resources/loadouts.md#sharing-by-code) keep their key with what they
+  created, so a retry under the key answers the first request, order or copy even after the hour and
+  after a `5xx`, for as long as it exists. A write on an existing job order keeps none: after the
   hour its moved version answers `409 VERSION_CONFLICT`
   ([writes on an existing order](resources/job-orders.md#writes-on-an-existing-order)).
 

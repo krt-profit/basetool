@@ -83,9 +83,11 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWrittenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutShareDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOpenedShareDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgDemandDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockMembersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockPageDto;
@@ -95,10 +97,12 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatch
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSharedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTakenOverLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -239,6 +243,13 @@ class ExchangeWireContractTest {
    */
   private static final String HOME_LOCATION_CHOICE = "/me/patch-change/home-location";
 
+  /**
+   * The routes whose body names a share code, which answer only for a running share; {@code
+   * ExchangeLoadoutShareControllerTest} sends them one.
+   */
+  private static final Set<String> SHARE_CODE_ROUTES =
+      Set.of("/share-codes/open", "/me/loadouts/take-over");
+
   /** The path variables of a catalogue page route, filled with the built version's first page. */
   private static final String CATALOG_VERSION = "{version}";
 
@@ -261,6 +272,10 @@ class ExchangeWireContractTest {
           Map.entry("page--loanerPage", ExchangeLoanerPageDto.class),
           Map.entry("page--loadoutPage", ExchangeLoadoutPageDto.class),
           Map.entry("resolved-loadout", ExchangeResolvedLoadoutDto.class),
+          Map.entry("loadout-share--share", ExchangeLoadoutShareDto.class),
+          Map.entry("loadout-share--opened", ExchangeOpenedShareDto.class),
+          Map.entry("loadout-share--sharedLoadout", ExchangeSharedLoadoutDto.class),
+          Map.entry("loadout-share--takenOver", ExchangeTakenOverLoadoutDto.class),
           Map.entry("loadout-notes", ExchangeLoadoutNoteListDto.class),
           Map.entry("page--orgStockPage", ExchangeOrgStockPageDto.class),
           Map.entry("page--refineryOrderPage", ExchangeRefineryOrderPageDto.class),
@@ -408,6 +423,7 @@ class ExchangeWireContractTest {
       if (operation.requestSchema() == null
           || BANK_WRITES.contains(operation.relayPath())
           || JOB_ORDER_WRITES.contains(operation.relayPath())
+          || SHARE_CODE_ROUTES.contains(operation.relayPath())
           || HOME_LOCATION_CHOICE.equals(operation.relayPath())) {
         continue;
       }

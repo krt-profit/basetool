@@ -261,6 +261,13 @@ public final class ExchangeMetricNames {
   public static final String EXCHANGE_HANGAR_READS = "basetool.exchange.hangar.reads";
 
   /**
+   * Counter {@code basetool_exchange_shares_created_total{client_id}} — committed shares of
+   * loadouts a registered client started; one that ran already does not count (REQ-LXCH-013,
+   * REQ-OBS-011).
+   */
+  public static final String EXCHANGE_SHARES_CREATED = "basetool.exchange.shares.created";
+
+  /**
    * Tag key: the bank route on {@link #EXCHANGE_BANK_READS}, the job-order route on {@link
    * #EXCHANGE_JOB_ORDER_READS}, the hangar route on {@link #EXCHANGE_HANGAR_READS}.
    */

@@ -74,6 +74,9 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/me/loadouts` · `GET …/{id}/resolved` | `exchange.loadouts.read` | REQ-LXCH-003, REQ-LXCH-004 |
 | `POST /exchange/v1/me/loadouts/changes` | `exchange.loadouts.write` | REQ-LXCH-006 |
 | `GET /exchange/v1/me/loadouts/{id}/notes` · `POST …/notes/changes` | `exchange.loadouts.notes` | REQ-LXCH-007 |
+| `POST /exchange/v1/me/loadouts/{id}/share` · `POST …/share/end` | `exchange.loadouts.share` | REQ-LXCH-009 |
+| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` | REQ-LXCH-009 |
+| `POST /exchange/v1/me/loadouts/take-over` | `exchange.loadouts.write` | REQ-LXCH-009 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |
 | `GET /exchange/v1/me/org-demand` | `exchange.demand.read` (+ `exchange.demand.details`) | REQ-XCH-018, REQ-XCH-047 |
@@ -1920,7 +1923,7 @@ wrong job-order write is repaired in the web, found through the audit viewer's c
 Both undo pages say so: the member's names bank requests and job orders as not undone, and the
 admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes
 are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
-ends the shares the client made (specified, not implemented). **Undos of one member run one after the
+ends the shares the client made. **Undos of one member run one after the
 other**, the member's own and an administrator's: the second one finds what the first set back closed, so
 a removed entry comes back once. Each undo takes the member's undo lock before it reads the journal and
 before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
@@ -2063,8 +2066,8 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 The write routes are the seven `…/changes` and `…/drafts/…` routes, the three bank request
 writes of REQ-BXCH-004 and the job-order create of REQ-OXCH-004, one unit each (`ExchangeRoutes`); the org
 stock's change set counts once more for every op after its first (REQ-XCH-045). The write routes of the loadouts and of
-their notes count one unit each (REQ-LXCH-006, REQ-LXCH-007), as those of the shares will
-(REQ-LXCH-001) (specified, not implemented). The refinery-order
+their notes count one unit each (REQ-LXCH-006, REQ-LXCH-007), as do sharing, ending a share and taking
+one over; opening a code counts none, since it writes nothing (REQ-LXCH-009). The refinery-order
 change set (REQ-XCH-052) counts **once per request**, however many
 ops it holds, as the blueprint, stock and ship sets do (ADR-0351). A request over
 a per-period limit is `429 RATE_LIMITED`, over the quota `429 QUOTA_EXCEEDED`, each with
@@ -3152,7 +3155,7 @@ succeeding, never succeeded).
 ### REQ-XCH-036 — The frozen exchange is pinned at build time
 
 The exchange contract and the backend surface the gateway relays to keep their behaviour
-byte-identical (D-05 of the domain modularisation plan): the 41 relay operations on 38 backend
+byte-identical (D-05 of the domain modularisation plan): the 75 relay operations on 72 backend
 paths (with the refinery-order feed, change set and store choices of REQ-XCH-051…056, the three
 bank reads of REQ-BXCH-002, the own requests of REQ-BXCH-003, their writes of REQ-BXCH-004,
 the staff queue of REQ-BXCH-005, the job-order snapshot of REQ-OXCH-003, the job-order create
@@ -3231,15 +3234,14 @@ Every identifier the modules exchange on the relay seam is declared once, in
 `test-support`'s `ExchangeSeam`, and each module's parity test asserts its own declarations against
 it, so a rename on one side alone fails that side's build:
 
-- the 41 relay operations with their gateway route, backend path, capability, paging and published
-  schemas — against the backend's twenty exchange controllers and their `@exchangeGate`
-  expressions, `ActingMemberFilter`'s 38 paths (each exact but for a whole `{id}` segment, as in
+- the 75 relay operations with their gateway route, backend path, capability, paging and published
+  schemas — against the backend's twenty-three exchange controllers and their `@exchangeGate`
+  expressions, `ActingMemberFilter`'s 72 paths (each exact but for a whole `{id}` segment, as in
   the bank reads), the gateway's `ExchangeRoutes` and its relay
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
 - the five relay headers, the thirty-nine capability scopes (`exchange.orgstock.details` and
-  `exchange.demand.details` the two that gate no route of their own;
-  `exchange.loadouts.share` without a route), the gate codes with their statuses, the
+  `exchange.demand.details` the two that gate no route of their own), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;
 - the registry mirror document: the backend's writer must produce the seam's sample document, and
@@ -3305,7 +3307,7 @@ never served to a client. The external contract stays the gateway's `exchange-v1
   reach. A component both reach is in both, identical. The runtime `/v3/api-docs` is unchanged: it
   still describes the full model, ADMIN-only, and is switched off in production.
 - **Its own assertions.** Before writing, the generator requires of the relay document exactly the
-  41 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
+  97 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
   requirement, and no dangling reference; of `openapi.json` no relay path and no dangling reference
   (REQ-API-018).
 - **Its own staleness check.** Each document is compared with its committed file, line ends

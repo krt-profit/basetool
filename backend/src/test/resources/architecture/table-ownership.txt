@@ -45,10 +45,12 @@ exchange_job_order_dirty exchange
 exchange_job_order_fingerprint exchange
 exchange_journal exchange
 exchange_loadout_link exchange
+exchange_loadout_take_over exchange
 exchange_name_withholding exchange
 exchange_settings exchange
 exchange_refinery_order_link exchange
 exchange_ship_link exchange
+exchange_share_origin exchange
 external_sync_report catalogue
 external_sync_run catalogue
 faction catalogue

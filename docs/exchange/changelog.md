@@ -5,6 +5,17 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-26
 
+- **New: sharing loadouts by code.** `POST /exchange/v1/me/loadouts/{id}/share` and `…/share/end` start
+  and end the share of a loadout under `exchange.loadouts.share`.
+  `POST /exchange/v1/share-codes/open` answers what a code opens under `exchange.loadouts.read`, and
+  `POST /exchange/v1/me/loadouts/take-over` copies a shared loadout onto a ship of the member under
+  `exchange.loadouts.write`. A code travels in a body only. Opening and taking over share a budget
+  of 30 lookups a minute with the member's web session. The member's undo ends the shares a client
+  started. A take-over keeps its `Idempotency-Key` with the copy, so a retry after a lost answer
+  copies nothing twice.
+  Additive: four routes, the schema `loadout-share` and the codes `SHARING_BANNED`, `SHARE_NOT_FOUND`,
+  `SHIP_TYPE_MISMATCH` and `SHARE_NOT_COPYABLE`; `LOADOUT_LIMIT` and `NAME_NOT_ALLOWED` now also
+  answer a whole request ([sharing by code](resources/loadouts.md#sharing-by-code)).
 - **Clarified: a change set whose answer was lost.** After a `502` the set may have been applied, and
   its retry under the same key runs again. A set with an org-stock `book-in` must not be resent
   blindly, since the goods would be booked in twice: pull first. The guide lists what every other op

@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRep
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.EnumSet;
@@ -104,6 +105,7 @@ final class ExchangeLoadoutStage {
     registered.setCapabilities(EnumSet.copyOf(ALL));
     committed.exchangeClient(
         context.getBean(ExchangeClientRepository.class).saveAndFlush(registered).getId());
+    context.getBean(KnownExchangeClients.class).invalidate();
     wasEnabled = enable(true);
     gun = item("WeaponGun", 2);
     otherGun = item("WeaponGun", 2);

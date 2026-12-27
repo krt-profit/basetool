@@ -2434,7 +2434,8 @@ reports.
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
   member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loadouts`: those of
   the member's loadouts, REQ-LXCH-003; `loadout_resolved`: one resolved loadout, REQ-LXCH-004;
-  `loadout_notes`: the private notes of one loadout, REQ-LXCH-007; `loaner_matrix`: the
+  `loadout_notes`: the private notes of one loadout, REQ-LXCH-007; `loadout_shared`: a loadout
+  opened by its share code, REQ-LXCH-009; `loaner_matrix`: the
   loaner matrix, one per answer, REQ-XCH-059), counted by
   `ExchangeHangarMetrics`; shown per hour in the row „Hangar" of the „Exchange" dashboard. No
   alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's
@@ -2446,6 +2447,10 @@ reports.
   counts nothing. Those of the loadouts and their notes are shown per hour in the row „Hangar" of the
   „Exchange" dashboard. No alert: a refusal is an answer the client handles, and a client stuck on one
   shows as a steady line.
+- `basetool_exchange_shares_created_total{client_id}` counter — loadout shares a client started, by
+  registered client, counted after the commit; a share that ran already does not count
+  (REQ-LXCH-009). Shown per hour in the row „Hangar" of the „Exchange" dashboard. No alert: a
+  sharing ban and the running shares are watched with the module `sharing`.
 - `basetool_exchange_undo_total{client_id,resource,outcome}` counter — entries a member's undo of a
   client's writes, or an admin's bulk undo of it, restored or skipped (`restored` / `skipped`), by
   client and resource, the org-stock entries a Logistician's client wrote (`org_stock`) and the

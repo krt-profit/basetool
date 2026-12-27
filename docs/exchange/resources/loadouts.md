@@ -217,7 +217,9 @@ per stored loadout it names, whatever counters it sends; emptying or resetting s
 **Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
 comes back under a new `loadoutId` with its slots, without its notes and its share. It is active again
 when it was active, unless somebody else moved the ship's active mark since.
-Loadouts you created go, and names you gave from one loadout to another go back. A ship you deleted
+Loadouts you created go, unless the member shared one or chose it for an open mission, and names you
+gave from one loadout to another go back. **The shares you started in that span end**, so their codes
+stop working; a share the member started stays. A ship you deleted
 returns with its loadouts as they were before your first write to them.
 
 ## Private notes — `GET` and `POST /exchange/v1/me/loadouts/{id}/notes`
@@ -270,17 +272,76 @@ undo leaves notes alone. A `delete` counts as a removal for the
 [mass-change guard](../sync-guide.md#the-mass-change-guard), against the member's notes on all
 loadouts, once per stored note it names, whatever `version` it sends.
 
+## Sharing by code
+
+A share code opens the loadout as it is now, read-only, for every member, until the share ends. A
+loadout has at most one. **A code travels in a body only**: keep it out of paths, logs and
+diagnostics. The feed carries the code of a running share with `exchange.loadouts.share`.
+
+| Route | Needs | Does |
+| --- | --- | --- |
+| `POST /exchange/v1/me/loadouts/{id}/share` | `exchange.loadouts.share` | Shares the loadout and answers `{loadoutId, shareCode}`. |
+| `POST /exchange/v1/me/loadouts/{id}/share/end` | `exchange.loadouts.share` | Ends the share, whoever started it, and answers `{loadoutId}`. |
+| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` | Says what a code opens. |
+| `POST /exchange/v1/me/loadouts/take-over` | `exchange.loadouts.write` | Copies a shared loadout onto a ship or loaner of the member. |
+
+Sharing and ending take no body. Sharing a loadout that is shared already answers with the running
+code. That share stays the member's when the member started it, and an undo of your writes leaves it
+alone. Ending a share that does not run succeeds and changes nothing.
+
+`open` takes `{"code": "k7m2p-q9xwb"}` and answers `{kind, loadout?}`. For `LOADOUT` the `loadout`
+carries `name`, `shipTypeBt`, `buildVersion`, `dormant`, `paint`, `slots` and `weaponGroups` as in the
+resolved view, and `entriesWithoutSlot`, the number of entries whose slot the ship type no longer has.
+It names no owner and no way the parts were got. For another kind only the kind comes.
+
+`take-over` takes the code and the ship:
+
+```json
+{
+  "code": "k7m2p-q9xwb",
+  "shipId": "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  "name": "Escort, borrowed"
+}
+```
+
+Name `shipId` or `loanerId`, a ship of the same type. Without `name`, or with an empty one, the copy
+takes the name of the shared loadout; a name the ship has already gets the next free number, such as
+`Escort (2)`. It answers `{loadoutId, name, version, slotsVersion}`; the copy is not active, carries
+no `externalId` until you `link` one, and says of no part how it was got. All of it is copied or
+nothing. The member's undo takes the copy back.
+
+**The key is kept with the copy.** A take-over under a key your client already took a loadout of this
+member over under answers that copy with its current name and counters, also after the gateway's
+one-hour cache, after a `5xx` that came once the copy was stored and after the share ended. It copies
+nothing and costs no lookup. The key goes with the copy: once that is deleted, the same key copies
+again.
+
+**Opening and taking over share one budget of 30 lookups a minute** with the member's web session.
+Beyond it the answer is `429 RATE_LIMITED` with `Retry-After`. A code that opens nothing costs one
+too, a take-over for an unknown ship none.
+
+Sharing, ending and taking over need an `Idempotency-Key` and cost one write of the daily quota each;
+opening needs none and costs none. An answer with a code is not kept for a replay: the same request
+under the same key runs again and gives the running code.
+
 ## Errors
 
 | Code | When |
 | --- | --- |
 | `400 SCHEMA_INVALID` | `limit` is not an integer from 1 to 100, or the id in the path is no loadout id. |
-| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for a change set `exchange.loadouts.write`, for the notes `exchange.loadouts.notes`. |
-| `404 NOT_FOUND` | The member has no loadout with this id. |
-| `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view. |
+| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for a change set `exchange.loadouts.write`, for the notes `exchange.loadouts.notes`, for sharing `exchange.loadouts.share`. |
+| `400 NAME_NOT_ALLOWED` | The name for a copy shows nothing, is over 60 characters or holds a control or direction character. |
+| `404 NOT_FOUND` | The member has no loadout with this id, or no ship or loaner to copy onto. |
+| `404 SHARE_NOT_FOUND` | The code opens nothing, or no loadout to take over: unknown and ended answer alike. |
+| `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view, share or copy. |
+| `409 SHARING_BANNED` | An administrator barred the member from sharing. |
+| `409 SHIP_TYPE_MISMATCH` | The ship to copy onto is of another type than the shared loadout. |
+| `409 SHARE_NOT_COPYABLE` | A part or the paint of the shared loadout no longer fits. |
+| `409 LOADOUT_LIMIT` | The ship to copy onto has ten loadouts. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
 | `409 HANGAR_LOANERS_BUSY` | Another change, such as a catalogue update or a write of the same ship, locks the member's ships or loaners; nothing is written. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | A change set has more than 100 ops, or one of loadouts more than 2,000 slot changes. |
+| `429 RATE_LIMITED` | The member's budget of share-code lookups is spent, or a [rate limit](../sync-guide.md#rate-limits-quota-and-back-off). |
 
 The full list is the [error registry](../errors.md).

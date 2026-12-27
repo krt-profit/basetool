@@ -110,9 +110,9 @@ public class ExchangeRelay {
   public static final String CONNECTED_AT_HEADER = "X-Exchange-Connected-At";
 
   /**
-   * The header carrying the client's {@code Idempotency-Key} of a bank raise or a job-order create,
-   * which the idempotency filter admitted, so the backend can answer a retry with what it created
-   * first (REQ-BXCH-004, REQ-OXCH-004).
+   * The header carrying the client's {@code Idempotency-Key} of a bank raise, a job-order create or
+   * a take-over, which the idempotency filter admitted, so the backend can answer a retry with what
+   * it created first (REQ-BXCH-004, REQ-OXCH-004).
    */
   public static final String IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 
@@ -154,6 +154,11 @@ public class ExchangeRelay {
   static final String CATALOG_NOT_READY_RETRY_AFTER_SECONDS = "900";
 
   /**
+   * The seconds after which a member's spent budget of share lookups has room again at the latest.
+   */
+  static final String SHARE_LOOKUP_RETRY_AFTER_SECONDS = "60";
+
+  /**
    * Contract codes outside the gate that arrive with one fixed status, each with that status; a
    * contract code not listed here passes only below {@code 500}.
    */
@@ -162,7 +167,9 @@ public class ExchangeRelay {
           CATALOG_VERSION_EXPIRED,
           HttpStatus.GONE.value(),
           CATALOG_NOT_READY,
-          HttpStatus.SERVICE_UNAVAILABLE.value());
+          HttpStatus.SERVICE_UNAVAILABLE.value(),
+          ExchangeRefusals.RATE_LIMITED,
+          HttpStatus.TOO_MANY_REQUESTS.value());
 
   /**
    * The ceiling on a backend answer the relay reads; the relay client's own cap, {@code
@@ -308,8 +315,29 @@ public class ExchangeRelay {
                       + " Basetool; nothing was written."),
               Map.entry(
                   "LOADOUT_DORMANT",
-                  "The ship's type carries no loadouts at present, so there is nothing to"
-                      + " resolve."),
+                  "The ship's type carries no loadouts at present; nothing was written."),
+              Map.entry(
+                  "LOADOUT_LIMIT",
+                  "The ship has as many loadouts as it can hold; nothing was created."),
+              Map.entry(
+                  "NAME_NOT_ALLOWED", "The loadout's name is not allowed; nothing was created."),
+              Map.entry(
+                  "SHARING_BANNED", "The member may not share; what they share already is closed."),
+              Map.entry(
+                  "SHARE_NOT_FOUND",
+                  "The code opens nothing; an unknown, a mistyped and an ended one answer"
+                      + " alike."),
+              Map.entry(
+                  "SHIP_TYPE_MISMATCH",
+                  "The shared loadout is for another ship type; nothing was created."),
+              Map.entry(
+                  "SHARE_NOT_COPYABLE",
+                  "A part of the shared loadout no longer holds, so it cannot be copied as a"
+                      + " whole; nothing was created."),
+              Map.entry(
+                  ExchangeRefusals.RATE_LIMITED,
+                  "The member opened as many share codes as a minute allows, in the Basetool and"
+                      + " all clients together; retry after Retry-After."),
               Map.entry(
                   CATALOG_VERSION_EXPIRED,
                   "The catalogue version expired; fetch the entry point again."),
@@ -717,8 +745,9 @@ public class ExchangeRelay {
   /**
    * Returns the fixed {@code Retry-After} of a code: for a relayed refusal the same the gateway's
    * gate sends with that code, for {@code RELAY_BUSY} {@value #BUSY_RETRY_AFTER_SECONDS}, for
-   * {@code CATALOG_NOT_READY} {@value #CATALOG_NOT_READY_RETRY_AFTER_SECONDS} and for the code of
-   * every {@link AreaSwitch} {@value ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS}.
+   * {@code CATALOG_NOT_READY} {@value #CATALOG_NOT_READY_RETRY_AFTER_SECONDS}, for the spent share
+   * lookups {@value #SHARE_LOOKUP_RETRY_AFTER_SECONDS} and for the code of every {@link AreaSwitch}
+   * {@value ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS}.
    *
    * @param code a problem code, or {@code null}
    * @return the seconds, or {@code null} when the code carries no fixed wait
@@ -729,6 +758,9 @@ public class ExchangeRelay {
     }
     if (CATALOG_NOT_READY.equals(code)) {
       return CATALOG_NOT_READY_RETRY_AFTER_SECONDS;
+    }
+    if (ExchangeRefusals.RATE_LIMITED.equals(code)) {
+      return SHARE_LOOKUP_RETRY_AFTER_SECONDS;
     }
     if (code != null && AREA_SWITCH_CODES.contains(code)) {
       return ExchangeGateFilter.AREA_RETRY_AFTER_SECONDS;

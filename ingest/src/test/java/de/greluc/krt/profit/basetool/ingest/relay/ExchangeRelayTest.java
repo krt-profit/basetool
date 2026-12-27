@@ -288,6 +288,17 @@ class ExchangeRelayTest {
   }
 
   @Test
+  void theSpentShareLookupsPassAs429_andSayWhenToAskAgain() {
+    ExchangeRelay.Result spent = interpret(429, "{\"code\":\"RATE_LIMITED\"}");
+
+    assertThat(spent.status()).isEqualTo(429);
+    assertThat(spent.code()).isEqualTo("RATE_LIMITED");
+    assertThat(ExchangeRelay.retryAfterSeconds("RATE_LIMITED")).isEqualTo("60");
+    assertThat(interpret(409, "{\"code\":\"RATE_LIMITED\"}").code())
+        .isEqualTo("BACKEND_RELAY_FAILED");
+  }
+
+  @Test
   void theUnavailableGateCodesCarryTheGatewayGatesRetryAfter() {
     assertThat(ExchangeRelay.retryAfterSeconds("EXCHANGE_DISABLED")).isEqualTo("30");
     assertThat(ExchangeRelay.retryAfterSeconds("REGISTRY_UNAVAILABLE")).isEqualTo("30");

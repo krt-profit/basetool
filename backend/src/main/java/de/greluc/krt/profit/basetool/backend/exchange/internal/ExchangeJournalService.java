@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.Locale;
@@ -32,8 +31,6 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -96,24 +93,13 @@ public class ExchangeJournalService {
    * @param resource the resource
    */
   private void countAfterCommit(@NotNull String clientId, @NotNull ExchangeResource resource) {
-    Counter counter =
+    CommittedCount.of(
         meterRegistry.counter(
             ExchangeMetricNames.EXCHANGE_REMOVALS,
             MetricNames.TAG_CLIENT_ID,
             clientId,
             ExchangeMetricNames.TAG_RESOURCE,
-            resource.name().toLowerCase(Locale.ROOT));
-    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-      counter.increment();
-      return;
-    }
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            counter.increment();
-          }
-        });
+            resource.name().toLowerCase(Locale.ROOT)));
   }
 
   /**

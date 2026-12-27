@@ -134,10 +134,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoado
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutShareDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutTakeOverRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOpenedShareDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgDemandDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockMembersDto;
@@ -152,12 +155,15 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResol
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRevocationRow;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShareCodeRequest;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSharedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTakenOverLoadoutDto;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -226,6 +232,15 @@ class ExchangeFieldRatchetTest {
           Map.entry(ExchangeLoanerPageDto.class, "page.schema.json#/$defs/loanerPage"),
           Map.entry(ExchangeLoadoutPageDto.class, "page.schema.json#/$defs/loadoutPage"),
           Map.entry(ExchangeResolvedLoadoutDto.class, "resolved-loadout.schema.json"),
+          Map.entry(ExchangeLoadoutShareDto.class, "loadout-share.schema.json#/$defs/share"),
+          Map.entry(ExchangeShareCodeRequest.class, "loadout-share.schema.json#/$defs/code"),
+          Map.entry(ExchangeOpenedShareDto.class, "loadout-share.schema.json#/$defs/opened"),
+          Map.entry(
+              ExchangeSharedLoadoutDto.class, "loadout-share.schema.json#/$defs/sharedLoadout"),
+          Map.entry(
+              ExchangeLoadoutTakeOverRequest.class, "loadout-share.schema.json#/$defs/takeOver"),
+          Map.entry(
+              ExchangeTakenOverLoadoutDto.class, "loadout-share.schema.json#/$defs/takenOver"),
           Map.entry(ExchangeLoadoutNoteListDto.class, "loadout-notes.schema.json"),
           Map.entry(
               ExchangeLoadoutNoteChangeSet.class,
