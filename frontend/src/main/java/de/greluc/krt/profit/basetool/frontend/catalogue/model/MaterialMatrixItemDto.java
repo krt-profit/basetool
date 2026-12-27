@@ -79,8 +79,8 @@ public record MaterialMatrixItemDto(
    * @param terminalName terminal display name
    * @param terminalNickname terminal short name
    * @param starSystemName parent star system
-   * @param priceBuy current buy price at the terminal
-   * @param priceSell current sell price at the terminal
+   * @param priceBuy the last reported purchase price per SCU
+   * @param priceSell the last reported sale price per SCU
    * @param cityName parent city, if any
    * @param spaceStationName parent space station, if any
    * @param outpostName parent outpost, if any

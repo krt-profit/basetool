@@ -31,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the price row
  * @param terminalName the terminal trading the material
- * @param priceBuy the price the terminal charges per SCU
- * @param priceSell the price the terminal pays per SCU
+ * @param priceBuy the last reported price the terminal charges per SCU
+ * @param priceSell the last reported price the terminal pays per SCU
  * @param scuBuy the SCU the terminal has for sale
  * @param scuSell the SCU the terminal buys
  * @param inventoryGradeBuy UEX's inventory grade 0-7 of the terminal's sale to the member, 0 not
@@ -77,8 +77,8 @@ public record MaterialPriceDto(
    *
    * @param id the price row
    * @param terminalName the terminal trading the material
-   * @param priceBuy the price the terminal charges per SCU
-   * @param priceSell the price the terminal pays per SCU
+   * @param priceBuy the last reported price the terminal charges per SCU
+   * @param priceSell the last reported price the terminal pays per SCU
    * @param scuBuy the SCU the terminal has for sale
    * @param scuSell the SCU the terminal buys
    * @param inventoryGradeBuy UEX's inventory grade of the terminal's sale, or {@code null}

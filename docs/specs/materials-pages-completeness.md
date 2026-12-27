@@ -24,8 +24,8 @@ positive buy or sell price for it. The backend price overview applies this rule 
 The rule applies to both the grouped and flat card lists.
 
 „Min. Einkaufspreis" and „Max. Verkaufspreis" are the lowest and highest expected prices across the
-visible terminals (REQ-DATA-030; decided by the owner on 2026-12-27), and a line below the cards
-says so. `GET /api/v1/materials/prices-overview` reads one row per material and trading terminal in
+visible terminals (REQ-DATA-030; decided by the owner on 2026-12-27) with up to two decimals like the
+material page's figures, and a line below the cards says so. `GET /api/v1/materials/prices-overview` reads one row per material and trading terminal in
 a single query, then condenses, orders and pages them in memory, so an order by either price follows
 the shown price; materials without that price come last.
 

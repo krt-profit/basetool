@@ -245,9 +245,11 @@ class MaterialsPageControllerMvcTest {
                     false,
                     false,
                     new BigDecimal("5.0"),
-                    new BigDecimal("7.0"))));
+                    new BigDecimal("1234.565"))));
 
     assertThat(html)
+        .containsPattern("class=\"price-value\"[^>]*>5 aUEC<")
+        .containsPattern("class=\"price-value\"[^>]*>1\\.234,57 aUEC<")
         .contains("class=\"page-head\"")
         .containsPattern("class=\"page-eyebrow\"[^>]*>Handel<")
         .containsPattern("<h1>Material-Übersicht</h1>")
