@@ -30,13 +30,23 @@ export class ActionsRoom {
     /**
      * @param {HTMLElement} section the element that scrolls
      * @param {HTMLElement} body the list with the buttons
+     * @param {(before: number) => void} onLess hears that a new size left less of the list in view, with
+     *     how much was in view before
      */
-    constructor(section, body) {
+    constructor(section, body, onLess) {
         this.section = section;
         this.body = body;
         /** The height of the row in pixels, 0 without one. */
         this.height = 0;
-        new ResizeObserver(() => this.fit()).observe(body);
+        /** How much of the list is in view above the row, in pixels. */
+        this.free = 0;
+        const sizes = new ResizeObserver(() => {
+            const before = this.free;
+            this.fit();
+            if (this.free < before) onLess(before);
+        });
+        sizes.observe(section);
+        sizes.observe(body);
     }
 
     /**
@@ -50,6 +60,7 @@ export class ActionsRoom {
         );
         const height = row?.offsetHeight ?? 0;
         const before = this.height;
+        this.free = this.section.clientHeight - height;
         if (height === before) return false;
         this.height = height;
         if (height > 0) this.section.style.setProperty(ROOM, `${height}px`);

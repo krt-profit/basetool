@@ -539,6 +539,10 @@ class TradeRoutesE2eTest {
         assertThat(page.locator("[data-map-flight='back']")).isVisible();
         assertCurrentEntryIsClear(other);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        other.reload();
+        assertThat(other.locator("[data-testid='flight-bar']")).isVisible();
+        assertCurrentEntryIsClear(other);
+        assertFocusLeavesTheList(other);
 
         other.locator("[data-map-flight='on']").click();
         assertThat(view).hasAttribute("data-map-flight-step", "2");
@@ -567,6 +571,14 @@ class TradeRoutesE2eTest {
   private static void assertCurrentEntryIsClear(Page page) {
     assertThat(page.locator(CURRENT_ENTRY)).hasCount(1);
     page.waitForFunction(ENTRY_IS_CLEAR);
+  }
+
+  /** Checks that the focus on a button of the flight does not scroll the list under it. */
+  private static void assertFocusLeavesTheList(Page page) {
+    Locator list = page.locator("#starmap-route");
+    list.evaluate("list => { list.scrollTop = 0; }");
+    page.locator("[data-map-flight='on']").focus();
+    assertEquals(0, ((Number) list.evaluate("list => list.scrollTop")).intValue());
   }
 
   /** Ticks what is loaded at the stop the open flight view shows. */

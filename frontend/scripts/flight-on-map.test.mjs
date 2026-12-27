@@ -217,7 +217,10 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     const row = { offsetHeight: 110 };
     page.element(BODY).parts = {
         '[data-map-flight-buttons]': row,
-        '.is-current': { scrollIntoView: () => seen.push(room[ROOM]) },
+        '.is-current': {
+            getBoundingClientRect: () => ({ bottom: 40 }),
+            scrollIntoView: () => seen.push(room[ROOM]),
+        },
     };
     await page.click('starmap-crumbs', { mapLevel: '' });
     assert.equal(room[ROOM], '110px');
@@ -226,7 +229,8 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     assert.deepEqual(seen, [], 'a row that stays as high moves nothing');
     row.offsetHeight = 130;
     await page.resize(300, 300);
-    assert.equal(room[ROOM], '130px', 'the row wraps on a narrower page');
+    assert.deepEqual(seen, ['130px'], 'the row wraps on a narrower page');
+    seen.length = 0;
     page.window.connected = false;
     row.offsetHeight = 160;
     await page.press('on');
@@ -236,6 +240,39 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     page.backend.state = null;
     await page.signal();
     assert.deepEqual(room, {});
+});
+
+test('the entry of the step stays in view when the list loses room under it', async () => {
+    const page = await openFlight(ticked(flying()));
+    const seen = [];
+    const section = page.element(ROUTE);
+    let bottom = 200;
+    section.clientHeight = 260;
+    section.getBoundingClientRect = () => ({ top: 100 });
+    page.element(BODY).parts = {
+        '[data-map-flight-buttons]': { offsetHeight: 50 },
+        '.is-current': {
+            getBoundingClientRect: () => ({ bottom: 100 + bottom }),
+            scrollIntoView: (where) => seen.push({ ...where }),
+        },
+    };
+    await page.resize(300, 300);
+    seen.length = 0;
+    section.clientHeight = 280;
+    await page.resize(300, 310);
+    assert.deepEqual(seen, [], 'more room hides nothing');
+    section.clientHeight = 240;
+    await page.resize(300, 300);
+    assert.deepEqual(seen, [{ block: 'nearest' }]);
+    seen.length = 0;
+    for (const away of [260, -5]) {
+        section.clientHeight = 240;
+        await page.resize(300, 300);
+        bottom = away;
+        section.clientHeight = 220;
+        await page.resize(300, 290);
+    }
+    assert.deepEqual(seen, [], 'the member may have scrolled elsewhere');
 });
 
 test('the row that stays in view holds the steps alone, the ways out follow it', async () => {

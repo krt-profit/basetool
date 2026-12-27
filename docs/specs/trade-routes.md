@@ -4986,7 +4986,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
 - The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
-  them and of the notice beside them. "Zur Route" and "Route schließen" follow at the end of the list.
+  them and of the notice beside them. The entry stays in view when the list loses room, unless the member
+  scrolled it away, and the focus on a button does not move the list. "Zur Route" and "Route schließen"
+  follow at the end of the list.
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
@@ -5008,6 +5010,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   (`mission-flight-on-map.test.mjs`).
 - [x] Two devices that take the same step move the flight once (`flight-on-map.test.mjs`).
 - [x] A second Enter after a step does nothing (`flight-on-map.test.mjs`).
+- [x] A list that loses room keeps the entry of the step in view (`flight-on-map.test.mjs`), and the focus
+  on a button leaves the list where it is (`TradeRoutesE2eTest`).
 - [x] A reader's map carries no step button (`mission-flight-on-map.test.mjs`).
 - [x] A step without an answer gets its word from the next states of the flight, and who left the crew
   reads why their step does not count (`mission-flight-on-map.test.mjs`).

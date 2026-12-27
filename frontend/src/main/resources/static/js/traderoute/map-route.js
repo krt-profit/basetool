@@ -95,7 +95,7 @@ export class MapRoute {
         this.map = map;
         this.flights = flights;
         this.ratings = ratings;
-        this.room = new ActionsRoom(parts.section, parts.body);
+        this.room = new ActionsRoom(parts.section, parts.body, (before) => this.keep(before));
         /** @type {OpenRoute | null} */
         this.opened = null;
         /** The step the list shows, null for a route nobody flies. */
@@ -313,6 +313,22 @@ export class MapRoute {
         this.step = step;
         this.drawn = opened.flight ?? null;
         this.enter();
+    }
+
+    /**
+     * Keeps the entry of the step in view when the list loses room under it. One the member scrolled out of
+     * view stays there.
+     *
+     * @param {number} before how much of the list was in view, in pixels
+     */
+    keep(before) {
+        const { section, body } = this.parts;
+        const entry = body.querySelector('.is-current');
+        if (!entry) return;
+        const bottom = Math.floor(
+            entry.getBoundingClientRect().bottom - section.getBoundingClientRect().top,
+        );
+        if (bottom > 0 && bottom <= before) entry.scrollIntoView({ block: 'nearest' });
     }
 
     /**
