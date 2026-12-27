@@ -81,6 +81,10 @@ class ExchangeRelaySeamParityTest {
   private static final Pattern ALLOWS =
       Pattern.compile("^@exchangeGate\\.allows\\('([a-z.]+)', authentication\\)$");
 
+  private static final String ALLOWS_SHARE_CODE =
+      "@exchangeGate.allowsEither('%s', '%s', authentication)"
+          .formatted(ExchangeSeam.SHARE_CODE_CAPABILITY, ExchangeSeam.SHARE_CODE_OTHER_CAPABILITY);
+
   private static final Pattern ALLOWS_IN_TRANSITION =
       Pattern.compile("^@exchangeGate\\.allowsInTransition\\('([a-z.]+)', authentication\\)$");
 
@@ -315,6 +319,9 @@ class ExchangeRelaySeamParityTest {
     String gate = gate(handler);
     if (ALLOWS_RESOLVE.equals(gate)) {
       return ExchangeSeam.PER_KIND_CAPABILITY;
+    }
+    if (ALLOWS_SHARE_CODE.equals(gate)) {
+      return ExchangeSeam.SHARE_CODE_CAPABILITY;
     }
     Matcher transition = ALLOWS_IN_TRANSITION.matcher(gate);
     if (transition.matches()) {

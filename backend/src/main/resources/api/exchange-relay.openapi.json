@@ -12807,7 +12807,7 @@
     },
     "/api/v1/exchange/share-codes/open" : {
       "post" : {
-        "description" : "Gateway-only. Costs one lookup of the member's budget. Only a loadout comes with its content.",
+        "description" : "Gateway-only. Costs one lookup of the member's budget. Only a loadout comes with its content, and only for a client that may read loadouts.",
         "operationId" : "openShareCode",
         "requestBody" : {
           "content" : {

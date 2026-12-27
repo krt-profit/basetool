@@ -284,7 +284,7 @@ diagnostics. The feed carries the code of a running share with `exchange.loadout
 | --- | --- | --- |
 | `POST /exchange/v1/me/loadouts/{id}/share` | `exchange.loadouts.share` | Shares the loadout and answers `{loadoutId, shareCode}`. |
 | `POST /exchange/v1/me/loadouts/{id}/share/end` | `exchange.loadouts.share` | Ends the share, whoever started it, and answers `{loadoutId}`. |
-| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` | Says what a code opens. |
+| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` or `exchange.traderoutes.plan` | Says what a code opens. |
 | `POST /exchange/v1/me/loadouts/take-over` | `exchange.loadouts.write` | Copies a shared loadout onto a ship or loaner of the member. |
 
 Sharing and ending take no body. Sharing a loadout that is shared already answers with the running
@@ -295,7 +295,10 @@ does not run succeeds and changes nothing.
 `open` takes `{"code": "k7m2p-q9xwb"}` and answers `{kind, loadout?}`. For `LOADOUT` the `loadout`
 carries `name`, `shipTypeBt`, `buildVersion`, `dormant`, `paint`, `slots` and `weaponGroups` as in the
 resolved view, and `entriesWithoutSlot`, the number of entries whose slot the ship type no longer has.
-It names no owner and no way the parts were got. For another kind only the kind comes.
+It names no owner and no way the parts were got. Without `exchange.loadouts.read` only the kind comes,
+and so for a trade route (`ROUTE`):
+[open it as a job](trade-routes.md#opening-a-saved-or-a-shared-route), which costs a lookup of its
+own. A client that knows it has a route's code goes there directly.
 
 `take-over` takes the code and the ship:
 
@@ -338,7 +341,7 @@ repeat starts a new share with a new code.
 | Code | When |
 | --- | --- |
 | `400 SCHEMA_INVALID` | `limit` is not an integer from 1 to 100, or the id in the path is no loadout id. |
-| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for a change set `exchange.loadouts.write`, for the notes `exchange.loadouts.notes`, for sharing `exchange.loadouts.share`. |
+| `403 SCOPE_MISSING` | The token or the client lacks `exchange.loadouts.read`, for opening a code both that and `exchange.traderoutes.plan`, for a change set `exchange.loadouts.write`, for the notes `exchange.loadouts.notes`, for sharing `exchange.loadouts.share`. |
 | `400 NAME_NOT_ALLOWED` | The name for a copy shows nothing, is over 60 characters or holds a control or direction character. |
 | `404 NOT_FOUND` | The member has no loadout with this id, or no ship or loaner to copy onto. |
 | `404 SHARE_NOT_FOUND` | The code opens nothing, or no loadout to take over: unknown and ended answer alike. |

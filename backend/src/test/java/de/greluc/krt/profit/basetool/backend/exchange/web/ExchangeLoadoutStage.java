@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -108,7 +109,9 @@ final class ExchangeLoadoutStage {
     registered.setClientId(client);
     registered.setDisplayName("VerseKit");
     registered.setStatus(ExchangeClientStatus.ACTIVE);
-    registered.setCapabilities(EnumSet.copyOf(ALL));
+    EnumSet<ExchangeCapability> granted = EnumSet.copyOf(ALL);
+    granted.add(ExchangeCapability.TRADE_ROUTES_PLAN);
+    registered.setCapabilities(granted);
     committed.exchangeClient(
         context.getBean(ExchangeClientRepository.class).saveAndFlush(registered).getId());
     context.getBean(KnownExchangeClients.class).invalidate();
@@ -377,14 +380,33 @@ final class ExchangeLoadoutStage {
       @NotNull MockHttpServletRequestBuilder request,
       @NotNull UUID member,
       @Nullable ExchangeCapability missing) {
+    EnumSet<ExchangeCapability> relayed = EnumSet.copyOf(ALL);
+    if (missing != null) {
+      relayed.remove(missing);
+    }
+    return relayedWith(request, member, relayed);
+  }
+
+  /**
+   * Relays a request with some capabilities only.
+   *
+   * @param request the request
+   * @param member the member the client acts for
+   * @param capabilities the capabilities the token holds
+   * @return the same request, relayed
+   */
+  @NotNull
+  MockHttpServletRequestBuilder relayedWith(
+      @NotNull MockHttpServletRequestBuilder request,
+      @NotNull UUID member,
+      @NotNull Set<ExchangeCapability> capabilities) {
     return request
         .with(jwt().jwt(token -> token.subject(GATEWAY).claim("azp", "test-ingest-gateway")))
         .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, member.toString())
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, client)
         .header(
             ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER,
-            ALL.stream()
-                .filter(capability -> capability != missing)
+            capabilities.stream()
                 .map(ExchangeCapability::getScope)
                 .collect(Collectors.joining(",")))
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);

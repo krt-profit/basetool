@@ -96,7 +96,7 @@ final class ExchangeLoadoutSeam {
               "POST",
               "/share-codes/open",
               "/share-codes/open",
-              "exchange.loadouts.read",
+              ExchangeSeam.SHARE_CODE_CAPABILITY,
               false,
               "loadout-share.schema.json#/$defs/code",
               "loadout-share.schema.json#/$defs/opened"));

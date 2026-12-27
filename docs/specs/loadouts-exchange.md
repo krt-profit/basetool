@@ -40,7 +40,7 @@ It is no field of the ship. Paths are below `/exchange/v1`:
 | `GET /me/loadouts/{id}/notes` | `.notes` | the notes of one loadout |
 | `POST /me/loadouts/{id}/notes/changes` | `.notes` | sets and deletes notes |
 | `POST /me/loadouts/{id}/share`, `POST /me/loadouts/{id}/share/end` | `.share` | creates or ends the share |
-| `POST /share-codes/open` | `.read`; `exchange.traderoutes.plan` as well (specified, not implemented) | opens a code of either kind |
+| `POST /share-codes/open` | `.read` or `exchange.traderoutes.plan` | opens a code of either kind |
 | `POST /me/loadouts/take-over` | `.write` | copies a shared loadout onto an own ship |
 
 - An administrator acts as a plain member (REQ-XCH-009).
@@ -435,6 +435,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - [x] Sharing twice gives the same code; a banned member's client gets `SHARING_BANNED`.
   *`ExchangeLoadoutShareControllerTest`*
+- [x] A code opens with either scope, a loadout's content only with `.read`.
+  *`ExchangeLoadoutShareControllerTest`, `ExchangeTradeRouteOpeningTest`, `ExchangeRoutesContractTest`*
 - [x] An unknown and an ended code answer alike, and lookups by web and client count together.
   *`ExchangeLoadoutShareControllerTest`*
 - [x] No stored idempotent answer holds a code. *`ExchangeLoadoutShareRouteTest`*

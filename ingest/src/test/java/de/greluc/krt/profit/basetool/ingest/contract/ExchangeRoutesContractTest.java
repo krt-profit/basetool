@@ -66,6 +66,11 @@ class ExchangeRoutesContractTest {
           assertThat(route.capability())
               .as(method + " " + path.getKey())
               .isEqualTo(scopes.getFirst());
+          assertThat(route.otherCapability()).as(method + " " + path.getKey()).isNull();
+        } else if (route.otherCapability() != null) {
+          assertThat(scopes)
+              .as(method + " " + path.getKey())
+              .containsExactly(route.capability(), route.otherCapability());
         } else {
           assertThat(route.capability())
               .as(method + " " + path.getKey())
@@ -214,6 +219,20 @@ class ExchangeRoutesContractTest {
     assertThat(ExchangeRoutes.resolveScope("ITEM")).isEqualTo("exchange.catalog.items.read");
     assertThat(ExchangeRoutes.resolveScope("SPACESHIP")).isNull();
     assertThat(ExchangeRoutes.resolveScope(null)).isNull();
+  }
+
+  @Test
+  void aShareCodeOpensWithEitherOfTwoScopes_andNoOtherRouteHasASecondOne() {
+    ExchangeRoutes.Route open =
+        ExchangeRoutes.find("POST", "/exchange/v1/share-codes/open").orElseThrow();
+
+    assertThat(open.capability()).isEqualTo("exchange.loadouts.read");
+    assertThat(open.otherCapability()).isEqualTo("exchange.traderoutes.plan");
+    assertThat(open.admits(Set.of("exchange.loadouts.read"))).isTrue();
+    assertThat(open.admits(Set.of("exchange.traderoutes.plan"))).isTrue();
+    assertThat(open.admits(Set.of("exchange.connect", "exchange.loadouts.write"))).isFalse();
+    assertThat(ExchangeRoutes.ROUTES.stream().filter(route -> route.otherCapability() != null))
+        .containsExactly(open);
   }
 
   @Test

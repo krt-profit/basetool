@@ -51,6 +51,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +63,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ExchangeLoadoutShareService {
 
+  private final ExchangeGate gate;
   private final LoadoutSharing sharing;
   private final LoadoutStateReader states;
   private final ShareLookup lookup;
@@ -132,18 +134,24 @@ public class ExchangeLoadoutShareService {
    *
    * @param caller the client, installation and member
    * @param code the code as typed
-   * @return the kind of the share, with the content of a loadout
+   * @param authentication the same caller with its capabilities
+   * @return the kind of the share, with the content of a loadout for a client that may read them
    * @throws ExchangeProblemException {@code 404 SHARE_NOT_FOUND} when the code opens nothing
    */
   @Transactional(readOnly = true)
   public @NotNull ExchangeOpenedShareDto open(
-      @NotNull ExchangeCaller caller, @NotNull String code) {
+      @NotNull ExchangeCaller caller,
+      @NotNull String code,
+      @NotNull Authentication authentication) {
     OpenedShare share = opened(caller, code);
     if (share.target().kind() != ShareKind.LOADOUT) {
       return new ExchangeOpenedShareDto(share.target().kind(), null);
     }
     SharedLoadoutView loadout =
         sharing.view(share).orElseThrow(ExchangeProblemException::shareNotFound);
+    if (!gate.holds(ExchangeCapability.LOADOUTS_READ, authentication)) {
+      return new ExchangeOpenedShareDto(ShareKind.LOADOUT, null);
+    }
     metrics.countRead(caller.clientId(), HangarExchangeReadRoute.LOADOUT_SHARED);
     return new ExchangeOpenedShareDto(ShareKind.LOADOUT, answer(loadout));
   }

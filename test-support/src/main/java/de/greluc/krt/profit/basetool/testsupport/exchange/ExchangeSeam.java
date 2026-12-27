@@ -65,6 +65,12 @@ public final class ExchangeSeam {
    */
   public static final int AREA_SWITCH_RETRY_AFTER_SECONDS = 300;
 
+  /** The capability that opens a share code with the content of a loadout (REQ-LXCH-009). */
+  public static final String SHARE_CODE_CAPABILITY = "exchange.loadouts.read";
+
+  /** The other capability that opens a share code, which then tells its kind only. */
+  public static final String SHARE_CODE_OTHER_CAPABILITY = "exchange.traderoutes.plan";
+
   /**
    * Stands for the capability of a route that needs the read scope of the catalogue domain its
    * request's {@code kind} resolves, as {@link #RESOLVE_KIND_SCOPES} lists it (REQ-CATX-028).

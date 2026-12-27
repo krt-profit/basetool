@@ -1372,7 +1372,9 @@ is assigned to, until the mission ends; „Officer reach" is REQ-SEC-015 in the 
 
 An admin's rights over their own loadouts are the owner's. A connected application acts for the owner with
 the scopes `exchange.loadouts.read`, `.write`, `.notes` and `.share`
-([`loadouts-exchange.md`](docs/specs/loadouts-exchange.md), REQ-LXCH-002). Writes are audited under
+([`loadouts-exchange.md`](docs/specs/loadouts-exchange.md), REQ-LXCH-002). One with
+`exchange.traderoutes.plan` alone opens a share code too and learns its kind only (REQ-LXCH-009). Writes are
+audited under
 `AuditDomain.LOADOUT`, the choice for a mission under `AuditDomain.MISSION`; notes, making a report and
 reads are documented exceptions (REQ-LOADOUT-045, REQ-LOADOUT-046).
 

@@ -4591,6 +4591,11 @@
             "memberToken": [
               "exchange.loadouts.read"
             ]
+          },
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
           }
         ],
         "responses": {

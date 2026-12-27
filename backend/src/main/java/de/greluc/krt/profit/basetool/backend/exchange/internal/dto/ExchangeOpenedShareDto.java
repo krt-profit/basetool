@@ -28,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
  * What a share code opens (REQ-LXCH-009).
  *
  * @param kind the kind of the shared thing
- * @param loadout the shared loadout, absent for another kind
+ * @param loadout the shared loadout, absent for another kind and for a client that may not read
+ *     loadouts
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExchangeOpenedShareDto(

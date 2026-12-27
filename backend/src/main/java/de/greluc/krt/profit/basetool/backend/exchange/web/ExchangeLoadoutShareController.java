@@ -113,12 +113,14 @@ public class ExchangeLoadoutShareController {
    */
   @NotNull
   @PostMapping("/share-codes/open")
-  @PreAuthorize("@exchangeGate.allows('exchange.loadouts.read', authentication)")
+  @PreAuthorize(
+      "@exchangeGate.allowsEither('exchange.loadouts.read', 'exchange.traderoutes.plan',"
+          + " authentication)")
   @Operation(
       summary = "Exchange: open a share code",
       description =
           "Gateway-only. Costs one lookup of the member's budget. Only a loadout comes with its"
-              + " content.")
+              + " content, and only for a client that may read loadouts.")
   @ApiResponse(responseCode = "200", description = "What the code opens")
   @ApiResponse(responseCode = "404", description = "The code opens nothing (SHARE_NOT_FOUND)")
   @ApiResponse(responseCode = "429", description = "The budget is spent (RATE_LIMIT_EXCEEDED)")
@@ -126,7 +128,10 @@ public class ExchangeLoadoutShareController {
       @NotNull @Valid @RequestBody ExchangeShareCodeRequest request,
       @NotNull Authentication authentication) {
     return ResponseEntity.ok(
-        service.open(caller(authentication), Objects.requireNonNullElse(request.code(), "")));
+        service.open(
+            caller(authentication),
+            Objects.requireNonNullElse(request.code(), ""),
+            authentication));
   }
 
   /**

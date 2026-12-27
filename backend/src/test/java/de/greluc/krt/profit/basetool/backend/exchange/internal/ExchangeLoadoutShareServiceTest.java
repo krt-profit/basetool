@@ -36,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.Authentication;
 
 /** What a client learns of a share that is no loadout (REQ-LXCH-009). */
 @ExtendWith(MockitoExtension.class)
@@ -45,6 +46,8 @@ class ExchangeLoadoutShareServiceTest {
 
   @Mock private ShareLookup lookup;
   @Mock private LoadoutSharing sharing;
+  @Mock private ExchangeGate gate;
+  @Mock private Authentication authentication;
   @InjectMocks private ExchangeLoadoutShareService service;
 
   @Test
@@ -56,7 +59,9 @@ class ExchangeLoadoutShareServiceTest {
                 ShareCode.parse(CODE).orElseThrow(),
                 new ShareTarget(ShareKind.ROUTE, UUID.randomUUID())));
 
-    assertThat(service.open(new ExchangeCaller(member, "client", "installation"), CODE))
+    assertThat(
+            service.open(
+                new ExchangeCaller(member, "client", "installation"), CODE, authentication))
         .isEqualTo(new ExchangeOpenedShareDto(ShareKind.ROUTE, null));
     verifyNoInteractions(sharing);
   }

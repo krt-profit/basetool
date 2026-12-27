@@ -11,6 +11,9 @@ the one narrowing on a transition named in [versioning](versioning.md).
   `ships[].loadout` tells what it means: the loadout, `chosenGone`, `craftedDrive` and `standIns`
   ([trade routes](resources/trade-routes.md#the-result)). Without the scope everything stays as it is.
   Additive: one optional field.
+- **Changed: `POST /exchange/v1/share-codes/open` also opens with `exchange.traderoutes.plan`.** Without
+  `exchange.loadouts.read` the answer names the kind only, also for a loadout
+  ([sharing by code](resources/loadouts.md#sharing-by-code)).
 - **Clarified: a loadout change set and a take-over can answer `409 PESSIMISTIC_LOCK`.** They wait at
   most 1.5 seconds for a part or paint that another change, such as a catalogue import, holds, a
   change set also for the active marks of its ships, and are then refused; nothing was written. Retry

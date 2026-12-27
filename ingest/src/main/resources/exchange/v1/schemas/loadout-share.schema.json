@@ -43,7 +43,7 @@
     },
     "opened": {
       "title": "Opened share",
-      "description": "What a code opens. A trade route comes as its kind only.",
+      "description": "What a code opens. A trade route comes as its kind only, and so does a loadout for a client without `exchange.loadouts.read`.",
       "type": "object",
       "properties": {
         "kind": {

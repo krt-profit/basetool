@@ -75,7 +75,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/me/loadouts/changes` | `exchange.loadouts.write` | REQ-LXCH-006 |
 | `GET /exchange/v1/me/loadouts/{id}/notes` · `POST …/notes/changes` | `exchange.loadouts.notes` | REQ-LXCH-007 |
 | `POST /exchange/v1/me/loadouts/{id}/share` · `POST …/share/end` | `exchange.loadouts.share` | REQ-LXCH-009 |
-| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` | REQ-LXCH-009 |
+| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` or `exchange.traderoutes.plan` | REQ-LXCH-009 |
 | `POST /exchange/v1/me/loadouts/take-over` | `exchange.loadouts.write` | REQ-LXCH-009 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |

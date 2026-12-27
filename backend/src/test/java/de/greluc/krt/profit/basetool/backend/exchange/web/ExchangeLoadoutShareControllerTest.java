@@ -53,6 +53,7 @@ import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -215,15 +216,32 @@ class ExchangeLoadoutShareControllerTest {
   }
 
   @Test
-  void withoutTheRightToRead_noCodeOpens() throws Exception {
-    String code = foreignShare();
+  void withTheRightToPlanRoutesOnly_aLoadoutsCodeTellsItsKindAlone() throws Exception {
+    String answer =
+        openWith(foreignShare(), Set.of(ExchangeCapability.TRADE_ROUTES_PLAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
 
-    mockMvc
-        .perform(
-            stage.relayedWithout(
-                body(OPEN, codeBody(code)), member, ExchangeCapability.LOADOUTS_READ))
+    ExchangePublishedSchemas.assertMatches(SCHEMA + "opened", answer, "the kind");
+    assertThat(answer).isEqualTo("{\"kind\":\"LOADOUT\"}");
+    openWith(UNKNOWN_CODE, Set.of(ExchangeCapability.TRADE_ROUTES_PLAN))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("SHARE_NOT_FOUND"));
+  }
+
+  @Test
+  void withNeitherRight_noCodeOpens() throws Exception {
+    openWith(foreignShare(), Set.of(ExchangeCapability.CONNECT, ExchangeCapability.LOADOUTS_WRITE))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+  }
+
+  @NotNull
+  private ResultActions openWith(
+      @NotNull String code, @NotNull Set<ExchangeCapability> capabilities) throws Exception {
+    return mockMvc.perform(stage.relayedWith(body(OPEN, codeBody(code)), member, capabilities));
   }
 
   @Test
