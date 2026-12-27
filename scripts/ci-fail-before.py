@@ -14,7 +14,11 @@ scripts, workflows, documentation) is reset to the merge base and a file the pul
 there is removed; the classes that passed at the head run again, and at least one must fail. A
 class with no result there, typically because another new test class of its module does not compile
 without the fix, runs once more alone, with the module's other selected classes set back to the
-merge base.
+merge base. These single runs end with the first class that fails before the fix, which settles the
+verdict; the classes left over count as not run.
+
+``--budget-minutes`` limits the time from the start of the script. When it is over, the running
+Gradle call is ended, no further one starts, and the classes left over count as not run.
 
 A pull request is a fix when its title is a Conventional Commit of type ``fix`` or when it adds a
 changelog fragment whose section is ``### Fixed``. A test class is a concrete ``*Test`` or
@@ -24,13 +28,14 @@ such run costs minutes.
 
 Outcomes: ``fails-before`` (a class passes at the head and fails before the fix),
 ``passes-before`` (every class that passes at the head also passes before it), ``inconclusive``
-(no class passes at the head, or none runs before the fix, for example because its module does not
-compile there), ``no-test`` (a fix without a test class) and ``not-a-fix``. Only ``--enforce``
-turns ``passes-before`` into a failing exit code.
+(no class passes at the head, none runs before the fix, for example because its module does not
+compile there, or the time ran out before a class failed there), ``no-test`` (a fix without a test
+class) and ``not-a-fix``. Only ``--enforce`` turns ``passes-before`` into a failing exit code.
 
 Usage::
 
     python3 scripts/ci-fail-before.py --base <sha> --head <sha> --title <title> [--enforce]
+        [--budget-minutes <minutes>]
     python3 scripts/ci-fail-before.py --base <sha> --head <sha> --title <title> --detect
     python3 scripts/ci-fail-before.py --selftest
 """
@@ -45,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -74,6 +80,8 @@ SUPERCLASS_DEPTH = 3
 LOOKUP_SOURCE = re.compile(r"^(?:[^/]+/src/test/java|test-support/src/main/java)/.+\.java$")
 
 CONTEXT = "context test, not run"
+
+SPARE_MINUTES = 10
 
 
 @dataclass(frozen=True)
@@ -113,6 +121,52 @@ class Result:
         if self.head != "passes" or self.before not in ("fails", "passes"):
             return "inconclusive"
         return self.before
+
+    @property
+    def left_out(self) -> bool:
+        """Whether the check left the class out although its result could have counted.
+
+        :return: ``True`` when it did not run at the head, or passed there and did not run before
+            the fix.
+        """
+        return self.head == "not-run" or (self.head == "passes" and self.before == "not-run")
+
+
+@dataclass(frozen=True)
+class Deadline:
+    """When the time for running tests is over.
+
+    ``ends`` is a reading of ``clock`` in seconds; ``None`` never ends.
+    """
+
+    ends: float | None
+    clock: Callable[[], float] = time.monotonic
+
+    @classmethod
+    def after(cls, minutes: float | None) -> Deadline:
+        """Count from this moment.
+
+        :param minutes: the minutes until the end, or ``None`` for no limit.
+        :return: the deadline.
+        """
+        return cls(None if minutes is None else time.monotonic() + minutes * 60)
+
+    def seconds_left(self) -> float | None:
+        """Say how long tests may still run.
+
+        :return: the seconds, never below zero, or ``None`` for no limit.
+        """
+        return None if self.ends is None else max(0.0, self.ends - self.clock())
+
+    def is_over(self) -> bool:
+        """Whether no further test may start.
+
+        :return: ``True`` once no second is left.
+        """
+        return self.seconds_left() == 0
+
+
+Runner = Callable[[Path, list[TestClass], Deadline], dict[TestClass, str]]
 
 
 def git(*args: str, cwd: Path = REPO) -> str:
@@ -224,6 +278,23 @@ def add_tree(commit: str, dest: Path, repo: Path) -> None:
     git("worktree", "add", "--detach", str(dest), commit, cwd=repo)
 
 
+def remove_tree(tree: Path, repo: Path) -> None:
+    """Remove a scratch worktree; a leftover is reported and never costs the verdict.
+
+    :param tree: the worktree.
+    :param repo: the repository.
+    """
+    removal = subprocess.run(
+        ["git", "worktree", "remove", "--force", str(tree)],
+        cwd=repo,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if removal.returncode:
+        print(f"{tree} is left over: {removal.stderr.strip()}", flush=True)
+
+
 def revert_to_base(tree: Path, merge_base: str, changes: list[Change]) -> None:
     """Reset the non-test changes of a scratch worktree to the merge base.
 
@@ -289,29 +360,52 @@ def verdict(is_a_fix: bool, results: list[Result]) -> str:
     outcomes = {r.outcome for r in results}
     if "fails" in outcomes:
         return "fails-before"
+    if any(r.left_out for r in results):
+        return "inconclusive"
     return "passes-before" if "passes" in outcomes else "inconclusive"
 
 
-def run_tests(tree: Path, tests: list[TestClass]) -> dict[TestClass, str]:
+def finishes(command: list[str], cwd: Path, seconds: float | None) -> bool:
+    """Run a command and kill it when its time is up.
+
+    :param command: the command.
+    :param cwd: the working directory.
+    :param seconds: the time it may take, or ``None`` for no limit.
+    :return: whether it ended by itself, with whatever exit code.
+    """
+    try:
+        subprocess.run(command, cwd=cwd, check=False, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
+
+def run_tests(tree: Path, tests: list[TestClass], deadline: Deadline) -> dict[TestClass, str]:
     """Run test classes in a worktree, one Gradle call per module.
 
     :param tree: the worktree.
     :param tests: the classes to run.
+    :param deadline: when the time is over; a class it leaves without a result is ``not-run``.
     :return: each class's outcome.
     """
     wrapper = str(tree / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     outcomes = {}
     for module in sorted({t.module for t in tests}):
         mine = [t for t in tests if t.module == module]
+        if deadline.is_over():
+            outcomes.update(dict.fromkeys(mine, "not-run"))
+            continue
         command = [wrapper, f":{module}:test", "--continue", "--console=plain"]
         reports = tree / module / "build" / "test-results" / "test"
         for test in mine:
             command += ["--tests", test.name]
             (reports / f"TEST-{test.name}.xml").unlink(missing_ok=True)
         print(f"$ {' '.join(command)}  (in {tree})", flush=True)
-        subprocess.run(command, cwd=tree, check=False)
+        finished = finishes(command, tree, deadline.seconds_left())
         for test in mine:
-            outcomes[test] = classify(reports / f"TEST-{test.name}.xml")
+            outcome = classify(reports / f"TEST-{test.name}.xml")
+            cut = outcome == "inconclusive" and not finished
+            outcomes[test] = "not-run" if cut else outcome
     return outcomes
 
 
@@ -334,6 +428,25 @@ MESSAGES = {
 }
 
 
+def explain(outcome: str, results: list[Result]) -> str:
+    """Say what an outcome means, and why classes were left out.
+
+    :param outcome: the overall outcome.
+    :param results: the result of every class.
+    :return: the explanation.
+    """
+    left_out = sum(r.left_out for r in results)
+    if not left_out:
+        return MESSAGES[outcome]
+    classes = "1 class was" if left_out == 1 else f"{left_out} classes were"
+    if outcome == "fails-before":
+        return f"{MESSAGES[outcome]} That settles the verdict, so {classes} not run."
+    return (
+        f"The time budget ran out: {classes} not run, and no class that ran fails on the code "
+        "before the fix. The verdict stays open."
+    )
+
+
 def report(outcome: str, results: list[Result]) -> str:
     """Render the outcome as Markdown for the job summary.
 
@@ -341,21 +454,22 @@ def report(outcome: str, results: list[Result]) -> str:
     :param results: the result of every class.
     :return: the Markdown.
     """
-    lines = [f"### Fail-before: {outcome}", "", MESSAGES[outcome], ""]
+    lines = [f"### Fail-before: {outcome}", "", explain(outcome, results), ""]
     if results:
         lines += ["| Test class | At the head | Before the fix |", "| --- | --- | --- |"]
         lines += [f"| `{r.test.name}` | {r.head} | {r.before} |" for r in results]
     return "\n".join(lines) + "\n"
 
 
-def annotate(outcome: str) -> None:
+def annotate(outcome: str, results: list[Result]) -> None:
     """Print a GitHub annotation for an outcome a reviewer should see.
 
     :param outcome: the overall outcome.
+    :param results: the result of every class.
     """
     level = {"passes-before": "warning", "no-test": "warning", "inconclusive": "notice"}
     if outcome in level:
-        print(f"::{level[outcome]} title=Fail-before {outcome}::{MESSAGES[outcome]}")
+        print(f"::{level[outcome]} title=Fail-before {outcome}::{explain(outcome, results)}")
 
 
 def write_github_file(variable: str, text: str) -> None:
@@ -377,6 +491,8 @@ def check(
     changes: list[Change],
     scratch: Path,
     repo: Path,
+    deadline: Deadline,
+    runner: Runner,
 ) -> list[Result]:
     """Run the classes at the head, then those that passed on the code before the fix.
 
@@ -386,30 +502,35 @@ def check(
     :param changes: the pull request's changes.
     :param scratch: an empty directory for the two worktrees.
     :param repo: the repository.
+    :param deadline: when the time for running tests is over.
+    :param runner: runs classes in a worktree, normally :func:`run_tests`.
     :return: each class's result.
     """
     at_head_tree, before_tree = scratch / "head", scratch / "before"
     add_tree(head, at_head_tree, repo)
     try:
-        at_head = run_tests(at_head_tree, tests)
+        at_head = runner(at_head_tree, tests, deadline)
     finally:
-        git("worktree", "remove", "--force", str(at_head_tree), cwd=repo)
+        remove_tree(at_head_tree, repo)
     passing = [t for t in tests if at_head[t] == "passes"]
     before: dict[TestClass, str] = {}
     if passing:
         add_tree(head, before_tree, repo)
         try:
             revert_to_base(before_tree, merge_base, changes)
-            before = run_tests(before_tree, passing)
+            before = runner(before_tree, passing, deadline)
             for test in passing:
                 others = [t.path for t in passing if t.module == test.module and t != test]
                 if before[test] != "inconclusive" or not others:
                     continue
+                if "fails" in before.values() or deadline.is_over():
+                    before[test] = "not-run"
+                    continue
                 set_aside(before_tree, others, merge_base, changes)
-                before[test] = run_tests(before_tree, [test])[test]
+                before[test] = runner(before_tree, [test], deadline)[test]
                 git("checkout", head, "--", *others, cwd=before_tree)
         finally:
-            git("worktree", "remove", "--force", str(before_tree), cwd=repo)
+            remove_tree(before_tree, repo)
     return [Result(t, at_head[t], before.get(t, "not-run")) for t in tests]
 
 
@@ -420,6 +541,7 @@ def run(args: argparse.Namespace, repo: Path) -> int:
     :param repo: the repository.
     :return: the exit code.
     """
+    deadline = Deadline.after(args.budget_minutes)
     merge_base = git("merge-base", args.base, args.head, cwd=repo).strip()
     changes = parse_changes(
         git("diff", "--name-status", "--no-renames", merge_base, args.head, cwd=repo)
@@ -451,21 +573,32 @@ def run(args: argparse.Namespace, repo: Path) -> int:
     results: list[Result] = []
     if runnable:
         scratch_dir = (
-            contextlib.nullcontext(args.scratch) if args.scratch else tempfile.TemporaryDirectory()
+            contextlib.nullcontext(args.scratch)
+            if args.scratch
+            else tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         )
         with scratch_dir as scratch:
-            results = check(runnable, args.head, merge_base, changes, Path(scratch), repo)
+            results = check(
+                runnable,
+                args.head,
+                merge_base,
+                changes,
+                Path(scratch),
+                repo,
+                deadline,
+                run_tests,
+            )
     results += [Result(t, CONTEXT, CONTEXT) for t in context]
     outcome = verdict(is_a_fix, results)
     summary = report(outcome, results)
     print(summary)
     write_github_file("GITHUB_STEP_SUMMARY", summary)
-    annotate(outcome)
+    annotate(outcome, results)
     return 1 if args.enforce and outcome == "passes-before" else 0
 
 
 def selftest() -> int:
-    """Prove the detection, the selection, the revert and the verdict on fixtures.
+    """Prove the detection, the selection, the revert, the runs and the verdict on fixtures.
 
     :return: 0 when every case holds, 1 otherwise.
     """
@@ -578,6 +711,65 @@ def selftest() -> int:
         "a class that fails at the head proves nothing",
         verdict(True, [Result(t, "fails", "not-run")]) == "inconclusive",
     )
+    passed, left_out = Result(t, "passes", "passes"), Result(t, "passes", "not-run")
+    expect(
+        "a class left out before the fix keeps passes-before away",
+        verdict(True, [passed, left_out]) == "inconclusive",
+    )
+    expect(
+        "a class left out at the head keeps passes-before away",
+        verdict(True, [passed, Result(t, "not-run", "not-run")]) == "inconclusive",
+    )
+    expect(
+        "a class left out does not hide one that fails before the fix",
+        verdict(True, [left_out, Result(t, "passes", "fails")]) == "fails-before",
+    )
+    expect(
+        "a class failing at the head still leaves passes-before to the others",
+        verdict(True, [passed, Result(t, "fails", "not-run")]) == "passes-before",
+    )
+    expect(
+        "the summary names the time as the reason",
+        "time budget ran out" in report("inconclusive", [passed, left_out]),
+    )
+    expect(
+        "the summary counts the classes left out",
+        "2 classes were not run" in report("inconclusive", [passed, left_out, left_out]),
+    )
+    expect(
+        "without a class left out it does not",
+        "time budget ran out" not in report("inconclusive", [Result(t, "fails", "not-run")]),
+    )
+    expect(
+        "a settled verdict names the classes left out",
+        "1 class was not run" in report("fails-before", [Result(t, "passes", "fails"), left_out]),
+    )
+
+    now = [100.0]
+    deadline = Deadline(160.0, lambda: now[0])
+    expect("a deadline counts down", deadline.seconds_left() == 60 and not deadline.is_over())
+    now[0] = 170.0
+    expect("a deadline ends at zero", deadline.seconds_left() == 0 and deadline.is_over())
+    expect(
+        "no limit never ends",
+        Deadline.after(None).seconds_left() is None and not Deadline.after(None).is_over(),
+    )
+    expect(
+        "no test starts after the deadline",
+        run_tests(Path("no-such-tree"), [t], deadline) == {t: "not-run"},
+    )
+    waits_forever = [sys.executable, "-c", "import threading; threading.Event().wait()"]
+    expect("a command is cut when its time is up", not finishes(waits_forever, REPO, 0.1))
+    expect("a command within its time finishes", finishes([sys.executable, "-c", ""], REPO, None))
+
+    workflow = (REPO / ".github" / "workflows" / "fail-before.yml").read_text("utf-8")
+    job_minutes = re.search(r"timeout-minutes: (\d+)", workflow)
+    budget = re.search(r"--budget-minutes (\d+)", workflow)
+    expect(
+        "the workflow's budget leaves the job time for the set-up and the summary",
+        bool(job_minutes and budget)
+        and int(budget.group(1)) + SPARE_MINUTES <= int(job_minutes.group(1)),
+    )
 
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "repo"
@@ -600,6 +792,8 @@ def selftest() -> int:
         old_test.write_text("changed test", "utf-8")
         test_file = repo / "m" / "src" / "test" / "java" / "ATest.java"
         test_file.write_text("test", "utf-8")
+        for name in ("BTest", "CTest"):
+            test_file.with_name(f"{name}.java").write_text("test", "utf-8")
         git("add", "-A", cwd=repo)
         git("commit", "-q", "-m", "fix", cwd=repo)
         head = git("rev-parse", "HEAD", cwd=repo).strip()
@@ -635,8 +829,73 @@ def selftest() -> int:
             (tree / "m/src/test/java/ATest.java").read_text("utf-8") == "test"
             and (tree / "m/src/test/java/OldTest.java").read_text("utf-8") == "changed test",
         )
-        git("worktree", "remove", "--force", str(tree), cwd=repo)
+        remove_tree(tree, repo)
         expect("the scratch tree is removed", not tree.exists())
+
+        classes = [
+            TestClass("m", f"m/src/test/java/{name}.java", name)
+            for name in ("ATest", "OldTest", "BTest", "CTest")
+        ]
+
+        def checked(alone: dict[str, str], reruns: int) -> tuple[list[str], str, list[str]]:
+            """Check the classes with a runner that has no result for a whole module.
+
+            :param alone: the outcome of each class that runs alone.
+            :param reruns: how many single runs fit into the time.
+            :return: the classes run alone, the verdict and each class's state before the fix.
+            """
+            ran: list[str] = []
+
+            def runner(
+                where: Path, chosen: list[TestClass], _deadline: Deadline
+            ) -> dict[TestClass, str]:
+                if where.name == "head":
+                    return dict.fromkeys(chosen, "passes")
+                if len(chosen) > 1:
+                    return dict.fromkeys(chosen, "inconclusive")
+                ran.append(chosen[0].name)
+                return {chosen[0]: alone[chosen[0].name]}
+
+            scratch = Path(tmp) / f"scratch-{'-'.join(alone.values())}-{reruns}"
+            scratch.mkdir()
+            limit = Deadline(float(reruns), lambda: float(len(ran)))
+            found = check(classes, head, base, diff, scratch, repo, limit, runner)
+            return ran, verdict(True, found), [r.before for r in found]
+
+        def outcomes(*values: str) -> dict[str, str]:
+            return dict(zip((c.name for c in classes), values, strict=True))
+
+        expect(
+            "the single runs stop at the first class that fails before the fix",
+            checked(outcomes("passes", "fails", "fails", "fails"), 9)
+            == (["ATest", "OldTest"], "fails-before", ["passes", "fails", "not-run", "not-run"]),
+        )
+        expect(
+            "every class runs alone while none fails",
+            checked(outcomes("passes", "passes", "passes", "passes"), 9)[:2]
+            == (["ATest", "OldTest", "BTest", "CTest"], "passes-before"),
+        )
+        expect(
+            "the single runs stop when the time is up, and the verdict stays open",
+            checked(outcomes("passes", "passes", "fails", "fails"), 2)
+            == (["ATest", "OldTest"], "inconclusive", ["passes", "passes", "not-run", "not-run"]),
+        )
+
+        def spoils_the_tree(
+            where: Path, chosen: list[TestClass], _deadline: Deadline
+        ) -> dict[TestClass, str]:
+            (where / ".git").unlink()
+            return dict.fromkeys(chosen, "fails")
+
+        scratch = Path(tmp) / "scratch-spoiled"
+        scratch.mkdir()
+        spoiled = check(
+            classes, head, base, diff, scratch, repo, Deadline.after(None), spoils_the_tree
+        )
+        expect(
+            "a scratch tree git cannot remove does not cost the result",
+            [r.head for r in spoiled] == ["fails"] * len(classes),
+        )
         shutil.rmtree(repo, ignore_errors=True)
 
     print("selftest: FAILED" if failures else "selftest: passed")
@@ -656,6 +915,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--head", required=True, help="the pull request's head commit")
     parser.add_argument("--title", required=True, help="the pull request's title")
     parser.add_argument("--scratch", help="an empty directory for the two scratch worktrees")
+    parser.add_argument(
+        "--budget-minutes",
+        type=float,
+        help="stop running tests this long after the start; without it there is no limit",
+    )
     parser.add_argument("--detect", action="store_true", help="only say whether it is a fix")
     parser.add_argument(
         "--include-context",
