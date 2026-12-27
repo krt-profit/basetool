@@ -31,6 +31,7 @@
 
     .flight-bar__unsure {
         flex: 1 1 100%;
+        grid-column: 1 / -1;
         order: 3;
     }
 
@@ -70,10 +71,6 @@
             align-self: center;
             min-height: var(--touch-target);
         }
-
-        .flight-bar__unsure {
-            grid-column: 1 / -1;
-        }
     }
 
     @media (height <= 500px) {
@@ -83,7 +80,7 @@
 
         .flight-bar {
             display: grid;
-            grid-template-columns: auto minmax(0, 1fr) fit-content(50%) auto;
+            grid-template-columns: auto minmax(4rem, 1fr) fit-content(50%) auto;
             gap: 0 var(--space-3);
             margin-top: 0;
             padding-block: 0;

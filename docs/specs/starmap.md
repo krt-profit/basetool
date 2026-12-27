@@ -719,14 +719,15 @@ accepted this.
 - The map fills the window between the header and the pinned footer, on a phone the tab bar, and the
   page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
   reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
-  height of 208 px the end of the map comes to lie above the footer or the tab bar. Where the column of
-  the controls does not fit, they lie side by side.
+  height the end of the map comes to lie above the footer or the tab bar. That least height is 288 px,
+  and 208 px from 568 px width on, where that is enough for the tools and the controls. Where the column of the
+  controls does not fit, they lie side by side.
 
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
 - [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
-  measurement, on a planet too; a point with the focus stands above the buttons
+  measurement, on a planet too; a point with the focus stands above the buttons, at 320 x 568 px as well
   (`StarmapMeasuringE2eTest`).
 - [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed
   (`StarmapMeasuringE2eTest`).

@@ -65,6 +65,7 @@ class StarmapMeasuringE2eTest {
   private static final int NARROW_PHONE_WIDTH = 320;
   private static final int PHONE_HEIGHT = 812;
   private static final int LOW_PHONE_HEIGHT = 667;
+  private static final int LOWEST_PHONE_HEIGHT = 568;
   private static final int SIDEWAYS_WIDTH = 667;
   private static final int SIDEWAYS_HEIGHT = 375;
   private static final int TABLET_WIDTH = 1024;
@@ -201,10 +202,11 @@ class StarmapMeasuringE2eTest {
   }
 
   /** A point that takes the focus stands above the buttons, also where they need two rows. */
-  @Test
-  void aFocusedPointIsNotBehindTheButtons() {
+  @ParameterizedTest
+  @ValueSource(ints = {LOW_PHONE_HEIGHT, LOWEST_PHONE_HEIGHT})
+  void aFocusedPointIsNotBehindTheButtons(int height) {
     onTheMap(page -> {
-      measureOnAPhone(page, NARROW_PHONE_WIDTH, LOW_PHONE_HEIGHT);
+      measureOnAPhone(page, NARROW_PHONE_WIDTH, height);
       BoundingBox back = page.locator("[data-measure-do='back']").boundingBox();
       BoundingBox end = page.locator("[data-measure-do='end']").boundingBox();
       Assertions.assertTrue(end.y >= back.y + back.height, "the buttons stand in two rows");

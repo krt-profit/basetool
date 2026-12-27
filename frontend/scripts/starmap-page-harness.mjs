@@ -549,8 +549,9 @@ export async function open({
                 this.run = run;
             }
 
-            observe() {
-                observers.push(this.run);
+            observe(part) {
+                const sizeOf = () => `${part.clientWidth} x ${part.clientHeight}`;
+                observers.push({ run: this.run, sizeOf, seen: sizeOf() });
                 this.run();
             }
         },
@@ -612,7 +613,9 @@ export async function open({
     /** Gives the map area another size, as the browser does when a panel opens beside it. */
     const resize = async (width, height) => {
         [canvas.clientWidth, canvas.clientHeight] = [width, height];
-        for (const run of observers) run();
+        const changed = observers.filter(({ sizeOf, seen }) => sizeOf() !== seen);
+        for (const one of changed) one.seen = one.sizeOf();
+        for (const run of new Set(changed.map((one) => one.run))) run();
         await rest();
     };
     return {

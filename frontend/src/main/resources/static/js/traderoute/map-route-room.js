@@ -38,11 +38,12 @@ export class ActionsRoom {
         this.body = body;
         /** The height of the row in pixels, 0 without one. */
         this.height = 0;
-        /** How much of the list is in view above the row, in pixels. */
+        /** How much of the list was in view above the row at its last size, in pixels. */
         this.free = 0;
         const sizes = new ResizeObserver(() => {
             const before = this.free;
             this.fit();
+            this.free = section.clientHeight - this.height;
             if (this.free < before) onLess(before);
         });
         sizes.observe(section);
@@ -60,7 +61,6 @@ export class ActionsRoom {
         );
         const height = row?.offsetHeight ?? 0;
         const before = this.height;
-        this.free = this.section.clientHeight - height;
         if (height === before) return false;
         this.height = height;
         if (height > 0) this.section.style.setProperty(ROOM, `${height}px`);

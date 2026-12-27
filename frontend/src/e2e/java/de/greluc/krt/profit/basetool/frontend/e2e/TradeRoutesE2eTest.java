@@ -97,6 +97,7 @@ class TradeRoutesE2eTest {
   private static final int SMALL_SIDEWAYS_WIDTH = 667;
   private static final int SMALL_SIDEWAYS_HEIGHT = 375;
   private static final int LOW_BAR_HEIGHT = 46;
+  private static final int LEAST_NAME_WIDTH = 64;
   private static final int TABLET_WIDTH = 810;
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
@@ -104,6 +105,9 @@ class TradeRoutesE2eTest {
   /** What answers with the job of a search: its start and every read by its UUID. */
   private static final Pattern JOB =
       Pattern.compile("/api/proxy/trade-routes/jobs/(search|[0-9a-f-]{36})$");
+
+  /** Takes a step of the running flight. */
+  private static final Pattern POSITION = Pattern.compile("/position$");
 
   /** The list of the member's saved routes, which also takes a new one. */
   private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
@@ -562,6 +566,8 @@ class TradeRoutesE2eTest {
         assertFlightFitsALowWindow(other);
         other.setViewportSize(SMALL_SIDEWAYS_WIDTH, SMALL_SIDEWAYS_HEIGHT);
         assertFlightFitsALowWindow(other);
+        other.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
+        assertLostStepKeepsTheRouteName(other);
         other.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
 
         other.locator("[data-map-flight='on']").click();
@@ -600,6 +606,22 @@ class TradeRoutesE2eTest {
     double bar = page.locator("[data-testid='flight-bar']").boundingBox().height;
     assertTrue(bar <= LOW_BAR_HEIGHT, () -> "the bar is " + bar + "px high");
     PageLayout.assertTidy(page);
+  }
+
+  /** Checks the line about a step without an answer, which stands below the name of the route. */
+  private static void assertLostStepKeepsTheRouteName(Page page) {
+    page.route(POSITION, Route::abort);
+    page.locator("[data-map-flight='on']").click();
+    Locator bar = page.locator("[data-testid='flight-bar']");
+    Locator lost = bar.locator("[data-flight-bar='unsure']");
+    assertThat(lost).isVisible();
+    BoundingBox name = bar.locator(".flight-bar__name").boundingBox();
+    BoundingBox line = lost.boundingBox();
+    assertTrue(name.width >= LEAST_NAME_WIDTH, () -> "the name is " + name.width + "px wide");
+    assertTrue(line.y >= name.y + name.height, "the line stands below the name");
+    assertEquals(bar.boundingBox().width, line.width, 1, "the line takes the whole width");
+    PageLayout.assertTidy(page);
+    page.unroute(POSITION);
   }
 
   /** Checks that the focus on a button of the flight does not scroll the list under it. */

@@ -218,7 +218,7 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     page.element(BODY).parts = {
         '[data-map-flight-buttons]': row,
         '.is-current': {
-            getBoundingClientRect: () => ({ bottom: 40 }),
+            getBoundingClientRect: () => ({ top: 0, bottom: 40 }),
             scrollIntoView: () => seen.push(room[ROOM]),
         },
     };
@@ -228,6 +228,7 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     await page.click('starmap-crumbs', { mapLevel: '' });
     assert.deepEqual(seen, [], 'a row that stays as high moves nothing');
     row.offsetHeight = 130;
+    page.element(BODY).clientHeight += 20;
     await page.resize(300, 300);
     assert.deepEqual(seen, ['130px'], 'the row wraps on a narrower page');
     seen.length = 0;
@@ -252,7 +253,7 @@ test('the entry of the step stays in view when the list loses room under it', as
     page.element(BODY).parts = {
         '[data-map-flight-buttons]': { offsetHeight: 50 },
         '.is-current': {
-            getBoundingClientRect: () => ({ bottom: 100 + bottom }),
+            getBoundingClientRect: () => ({ top: 50 + bottom, bottom: 100 + bottom }),
             scrollIntoView: (where) => seen.push({ ...where }),
         },
     };
@@ -265,7 +266,7 @@ test('the entry of the step stays in view when the list loses room under it', as
     await page.resize(300, 300);
     assert.deepEqual(seen, [{ block: 'nearest' }]);
     seen.length = 0;
-    for (const away of [260, -5]) {
+    for (const away of [260, 10, -5]) {
         section.clientHeight = 240;
         await page.resize(300, 300);
         bottom = away;
@@ -273,6 +274,13 @@ test('the entry of the step stays in view when the list loses room under it', as
         await page.resize(300, 290);
     }
     assert.deepEqual(seen, [], 'the member may have scrolled elsewhere');
+    bottom = 200;
+    section.clientHeight = 250;
+    await page.resize(300, 300);
+    section.clientHeight = 240;
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    await page.resize(300, 290);
+    assert.deepEqual(seen, [{ block: 'nearest' }], 'also when the list is drawn in between');
 });
 
 test('the row that stays in view holds the steps alone, the ways out follow it', async () => {
@@ -620,7 +628,7 @@ test('a late answer about a closed flight changes nothing', async () => {
 });
 
 /** Shows a flight without a page and counts how often its end was said. */
-function shown(state, fly) {
+function shown(state, fly, store = {}) {
     const { FlightOnMap } = load(['map-flight'], ['FlightOnMap']);
     const nothing = () => {};
     const said = [];
@@ -629,7 +637,7 @@ function shown(state, fly) {
         { kind: 'flight', id: ID },
         { reading: () => ({ news: null, rest: nothing, load: nothing }) },
         {
-            store: { listen: () => nothing },
+            store: Object.assign(store, { listen: () => nothing }),
             rights: () => ({ fly }),
             timers: {
                 later: () => {
@@ -660,6 +668,16 @@ test('the end is said once, whatever the member flies next', () => {
     watched.take({ ...flying(), id: 'another' });
     watched.take(null);
     assert.deepEqual(said, ['ended']);
+});
+
+test('the route of an ended flight keeps the age of its ratings when another one starts', () => {
+    const state = ticked(flying());
+    const store = { rated: { flight: state, asked: 5 } };
+    const { watched } = shown(state, true, store);
+    assert.equal(watched.rated.asked, 5);
+    store.rated = { flight: { ...state, id: 'another' }, asked: 9 };
+    watched.take(store.rated.flight);
+    assert.equal(watched.rated.asked, 5);
 });
 
 /** Opens the starmap on a flight whose section holds real elements, which take the keyboard focus. */

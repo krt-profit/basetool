@@ -430,8 +430,7 @@ class StarmapE2eTest {
   @CsvSource({
     "375, 812, true, false",
     "1280, 800, true, false",
-    "375, 360, true, false",
-    "375, 300, false, true",
+    "375, 360, false, true",
     "844, 390, true, true",
     "1280, 420, true, true"
   })

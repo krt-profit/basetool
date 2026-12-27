@@ -325,10 +325,10 @@ export class MapRoute {
         const { section, body } = this.parts;
         const entry = body.querySelector('.is-current');
         if (!entry) return;
-        const bottom = Math.floor(
-            entry.getBoundingClientRect().bottom - section.getBoundingClientRect().top,
-        );
-        if (bottom > 0 && bottom <= before) entry.scrollIntoView({ block: 'nearest' });
+        const { top, bottom } = entry.getBoundingClientRect();
+        const start = section.getBoundingClientRect().top;
+        const wasInView = Math.ceil(top - start) >= 0 && Math.floor(bottom - start) <= before;
+        if (wasInView) entry.scrollIntoView({ block: 'nearest' });
     }
 
     /**

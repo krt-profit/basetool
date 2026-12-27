@@ -4289,8 +4289,8 @@ the running-flight bar wraps, "Nächsten Stopp anhängen" and "Route abschließe
 and the mission-flight card goes to one column.
 
 In a window up to 500 px high the running-flight bar is one line as high as its button, 44 px, at every
-width. The route name shortens with an ellipsis, then the place. What became of a write without an answer
-keeps a line of its own below.
+width. The route name shortens with an ellipsis down to 4 rem, then the place. What became of a write
+without an answer keeps a line of its own below, over the whole width.
 
 **Acceptance**
 
@@ -4993,8 +4993,10 @@ backend's registry where the backend publishes, under the section-map parity of 
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
 - The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
   them and of the notice beside them. The entry stays in view when the list loses room, unless the member
-  scrolled it away, and the focus on a button does not move the list. "Zur Route" and "Route schließen"
-  follow at the end of the list.
+  scrolled it away, and the focus on a button does not move the list. On a phone held sideways the
+  half-open sheet may have room for the buttons alone; the bar of the running flight names the stop
+  there, and the sheet at full height shows the entry. "Zur Route" and "Route schließen" follow at the
+  end of the list.
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is

@@ -108,7 +108,7 @@ for (const buttons of ['starmap-controls', 'starmap-measure-toggle']) {
         right: AREA.width,
         bottom: AREA.height,
     });
-    await page.resize(AREA.width, AREA.height);
+    await page.resize(AREA.width, AREA.height - 1);
     const [fitted] = page.markers('station');
     assert.ok(fitted[0] < whole[0] - 50, 'the level leaves the buttons on the map their room');
 }
