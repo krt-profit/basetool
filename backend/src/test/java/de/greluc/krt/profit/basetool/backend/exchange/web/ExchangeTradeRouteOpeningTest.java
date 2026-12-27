@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.LOADOUTS;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
@@ -152,7 +153,8 @@ class ExchangeTradeRouteOpeningTest {
   }
 
   @Test
-  void aRouteCountingAStoredLoadoutStaysClosed_evenWithOtherShips() throws Exception {
+  void aRouteCountingAStoredLoadoutOpensOnlyWithTheLoadoutScope_evenWithOtherShips()
+      throws Exception {
     RouteJobShip outfitted =
         new RouteJobShip(
             UUID.randomUUID(),
@@ -163,11 +165,20 @@ class ExchangeTradeRouteOpeningTest {
     UUID id =
         saved(JobsForSaving.ended(jobs, owner(), found, JobsForSaving.REQUEST, List.of(outfitted)));
 
-    assertRefused(world.send(OPEN_SAVED, savedBody(id, ""), BOTH), 403, "SCOPE_MISSING");
-    assertRefused(
-        world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH),
-        403,
-        "SCOPE_MISSING");
+    for (String ships : List.of("", ships(world.shipType(96)))) {
+      for (String missing : List.of(HANGAR, LOADOUTS)) {
+        assertRefused(
+            world.send(OPEN_SAVED, savedBody(id, ships), BOTH + "," + missing),
+            403,
+            "SCOPE_MISSING");
+      }
+    }
+    assertThat(row(id).get("last_opened_at").toString()).startsWith("2954");
+
+    for (String ships : List.of("", ships(world.shipType(96)))) {
+      assertAnswers(
+          world.send(OPEN_SAVED, savedBody(id, ships), BOTH + "," + HANGAR + "," + LOADOUTS), 202);
+    }
   }
 
   @Test

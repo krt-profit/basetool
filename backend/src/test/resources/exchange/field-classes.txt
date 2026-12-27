@@ -1413,6 +1413,9 @@ trade-route-job.schema.json#/$defs/duration/properties/seconds FACT_VALUE
 trade-route-job.schema.json#/$defs/figures/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/figures/properties/profitPerHour FACT_VALUE
 trade-route-job.schema.json#/$defs/figures/properties/seconds FACT_VALUE
+trade-route-job.schema.json#/$defs/jobLoadout/properties/chosenGone FACT_VALUE
+trade-route-job.schema.json#/$defs/jobLoadout/properties/craftedDrive FACT_VALUE
+trade-route-job.schema.json#/$defs/jobLoadout/properties/loadoutId FACT_VALUE
 trade-route-job.schema.json#/$defs/jobShip/properties/hangarShip FACT_VALUE
 trade-route-job.schema.json#/$defs/jobShip/properties/plannedScu FACT_VALUE
 trade-route-job.schema.json#/$defs/jobShip/properties/quantumDriveBt IDENTIFIER
@@ -1458,6 +1461,9 @@ trade-route-job.schema.json#/$defs/shipShare/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/shipShare/properties/profitPerHour FACT_VALUE
 trade-route-job.schema.json#/$defs/shipShare/properties/revenue FACT_VALUE
 trade-route-job.schema.json#/$defs/shipShare/properties/shipTypeBt IDENTIFIER
+trade-route-job.schema.json#/$defs/standIn/properties/reason FACT_VALUE
+trade-route-job.schema.json#/$defs/standIn/properties/slot IDENTIFIER
+trade-route-job.schema.json#/$defs/standIn/properties/slotKind FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/autoLoadFee FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/loadingSeconds FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/locationKind FACT_VALUE

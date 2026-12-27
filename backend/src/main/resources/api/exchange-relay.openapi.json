@@ -21396,12 +21396,36 @@
         },
         "required" : [ "ticked", "version" ]
       },
+      "ExchangeTradeJobLoadoutDto" : {
+        "type" : "object",
+        "properties" : {
+          "chosenGone" : {
+            "type" : "boolean"
+          },
+          "craftedDrive" : {
+            "type" : "boolean"
+          },
+          "loadoutId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "standIns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExchangeTradeStandInDto"
+            }
+          }
+        }
+      },
       "ExchangeTradeJobShipDto" : {
         "type" : "object",
         "properties" : {
           "hangarShip" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "loadout" : {
+            "$ref" : "#/components/schemas/ExchangeTradeJobLoadoutDto"
           },
           "plannedScu" : {
             "type" : "integer",
@@ -22490,6 +22514,22 @@
           "uexId" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "ExchangeTradeStandInDto" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "PART_RETIRED", "PART_DOES_NOT_FIT", "EMPTY_DRIVE_SLOT" ]
+          },
+          "slot" : {
+            "type" : "string"
+          },
+          "slotKind" : {
+            "type" : "string",
+            "enum" : [ "WEAPON_GUN", "TURRET", "TURRET_BASE", "UTILITY_TURRET", "TRACTOR_BEAM", "WEAPON_MINING", "MINING_MODIFIER", "SALVAGE_HEAD", "SALVAGE_MODIFIER", "EMP", "QUANTUM_INTERDICTION_GENERATOR", "MISSILE_LAUNCHER", "GROUND_VEHICLE_MISSILE_LAUNCHER", "BOMB_LAUNCHER", "MISSILE", "BOMB", "SHIELD", "POWER_PLANT", "COOLER", "QUANTUM_DRIVE", "JUMP_DRIVE", "FLIGHT_CONTROLLER", "RADAR", "LIFE_SUPPORT_GENERATOR", "MODULE" ]
           }
         }
       },

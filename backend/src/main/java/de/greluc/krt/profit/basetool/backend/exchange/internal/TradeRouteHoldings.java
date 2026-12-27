@@ -91,7 +91,7 @@ class TradeRouteHoldings {
    * @param authentication the caller with its capabilities
    */
   void requireFigures(@NotNull MemberHoldings held, @NotNull Authentication authentication) {
-    loadouts.requireShowable(held);
+    loadouts.of(authentication).requireShowable(held);
     requireShips(held, authentication);
   }
 
@@ -161,6 +161,7 @@ class TradeRouteHoldings {
     boolean hangar = readsHangar(authentication);
     return listed(
         savedRoutes.list(caller.member()),
+        loadouts.of(authentication),
         route -> hangar || !MemberHoldings.of(route.request(), route.ships()).hangarShip());
   }
 
@@ -233,6 +234,7 @@ class TradeRouteHoldings {
     boolean hangar = readsHangar(authentication);
     return listed(
         flights.history(caller.member()),
+        loadouts.of(authentication),
         ended ->
             hangar
                 || !MemberHoldings.of(ended.flight().request(), ended.flight().ships())
@@ -251,7 +253,7 @@ class TradeRouteHoldings {
       @NotNull RouteRequest request,
       @NotNull List<RouteJobShip> ships,
       @NotNull Authentication authentication) {
-    loadouts.requireShowable(held);
+    loadouts.of(authentication).requireShowable(held);
     requireShips(MemberHoldings.of(request, ships), authentication);
     return held;
   }
@@ -269,9 +271,11 @@ class TradeRouteHoldings {
   @NotNull
   @Unmodifiable
   private <T extends LoadoutCounting> List<Listed<T>> listed(
-      @NotNull List<T> held, @NotNull Predicate<T> shipsReadable) {
+      @NotNull List<T> held,
+      @NotNull TradeRouteLoadoutAccess access,
+      @NotNull Predicate<T> shipsReadable) {
     return held.stream()
-        .map(one -> new Listed<>(one, loadouts.isShowable(one) && shipsReadable.test(one)))
+        .map(one -> new Listed<>(one, access.isShowable(one) && shipsReadable.test(one)))
         .toList();
   }
 

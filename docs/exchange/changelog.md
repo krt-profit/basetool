@@ -5,6 +5,12 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-27
 
+- **New: trade routes with the member's loadouts.** With `exchange.loadouts.read` a hangar ship of a
+  route counts with its active, its default or a stored loadout, the active one when `loadout` is left
+  out. Jobs, saved routes and flights in which a stored loadout counts open with that scope, and
+  `ships[].loadout` tells what it means: the loadout, `chosenGone`, `craftedDrive` and `standIns`
+  ([trade routes](resources/trade-routes.md#the-result)). Without the scope everything stays as it is.
+  Additive: one optional field.
 - **Clarified: a loadout change set and a take-over can answer `409 PESSIMISTIC_LOCK`.** They wait at
   most 1.5 seconds for a part or paint that another change, such as a catalogue import, holds, a
   change set also for the active marks of its ships, and are then refused; nothing was written. Retry

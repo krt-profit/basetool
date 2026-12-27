@@ -40,7 +40,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Commits quantum drives and hangar ships whose active loadout brings one. */
-final class FittedDrives {
+public final class FittedDrives {
 
   private static final String SLOT = "drive";
 
@@ -55,7 +55,7 @@ final class FittedDrives {
    * @param context the application under test
    * @param committed removes the drives after the test
    */
-  FittedDrives(@NotNull ApplicationContext context, @NotNull CommittedRows committed) {
+  public FittedDrives(@NotNull ApplicationContext context, @NotNull CommittedRows committed) {
     entities = context.getBean(EntityManager.class);
     jdbc = context.getBean(JdbcTemplate.class);
     transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
@@ -70,7 +70,7 @@ final class FittedDrives {
    * @return its id
    */
   @NotNull
-  UUID drive(@NotNull String name, @NotNull QuantumDrive values) {
+  public UUID drive(@NotNull String name, @NotNull QuantumDrive values) {
     UUID id =
         Objects.requireNonNull(
             transaction.execute(_ -> {
@@ -105,7 +105,7 @@ final class FittedDrives {
    *
    * @param shipType the ship type, without any slot yet
    */
-  void slotIn(@NotNull UUID shipType) {
+  public void slotIn(@NotNull UUID shipType) {
     jdbc.update(
         """
         INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, min_size, max_size,
@@ -126,12 +126,30 @@ final class FittedDrives {
    * @param ship the hangar ship
    * @param drive the drive, or {@code null} to leave the slot empty
    */
-  void fit(@NotNull UUID ship, @Nullable UUID drive) {
+  public void fit(@NotNull UUID ship, @Nullable UUID drive) {
+    jdbc.update(
+        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
+        ship,
+        stored(ship, drive));
+  }
+
+  /**
+   * Stores a loadout that puts a drive into the slot and marks none.
+   *
+   * @param ship the hangar ship
+   * @param drive the drive, or {@code null} to leave the slot empty
+   * @return the loadout
+   */
+  @NotNull
+  public UUID stored(@NotNull UUID ship, @Nullable UUID drive) {
     UUID loadout = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?, 1, 'Fitted')",
+        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?,"
+            + " (SELECT count(*) + 1 FROM ship_loadout WHERE ship_id = ?), ?)",
         loadout,
-        ship);
+        ship,
+        ship,
+        "Fitted " + loadout);
     jdbc.update(
         "INSERT INTO ship_loadout_entry (id, loadout_id, slot_path, item_id, acquisition)"
             + " VALUES (?, ?, ?, ?, ?)",
@@ -140,10 +158,7 @@ final class FittedDrives {
         SLOT,
         drive,
         drive == null ? null : "UNKNOWN");
-    jdbc.update(
-        "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
-        ship,
-        loadout);
+    return loadout;
   }
 
   @NotNull

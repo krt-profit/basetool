@@ -324,7 +324,8 @@ with its time limit or minimum profit, the place and commodity filters, forced a
 terminals, avoided jump connections and systems, illegal and warning commodities, probably
 available, the rating thresholds and planned runs. A field left out takes the value of a fresh form
 (REQ-TRADE-027), never the browser's last values. For the loadout that is the active one with
-`exchange.loadouts.read` and the default one without (REQ-LXCH-010).
+`exchange.loadouts.read` and the default one without (REQ-LXCH-010). A stored loadout of another ship
+of the member is an unknown reference; one that is gone counts as the active one, as on the web.
 
 **Acceptance**
 
@@ -343,8 +344,10 @@ hint, each route with its index
 (0 for the best). It also carries how the ships load at a stop with the fee of automatic loading,
 the place of a waiting job in its queue, the number of better results of a running one, and for an
 opened route that cannot be computed the id that names nothing any more. It carries no member data.
-For a client with `exchange.loadouts.read` it carries the marks that come from a loadout; for one
-without, that hangar ships count with their default loadout (REQ-LXCH-010).
+For a client with `exchange.loadouts.read` it carries per ship the marks that come from a stored loadout:
+the loadout that counts, a chosen one that is gone, a drive with crafted values and the slots where the
+factory part counts. For one without, it says that hangar ships count with their default loadout
+(REQ-LXCH-010).
 
 `frozenShipValues` says that a ship counts with the values it was shared with (REQ-TRADE-087), which
 the shown request cannot carry; a client never sends such values. The request names the drive such a

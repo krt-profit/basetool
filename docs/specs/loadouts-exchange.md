@@ -452,18 +452,26 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 #### REQ-LXCH-010 — A trade route shows a client no loadout it may not read
 
 - **With `exchange.loadouts.read`** a route request names per hangar ship the active loadout (preset), the
-  default one or a stored one (REQ-TXCH-012).
+  default one or a stored one (REQ-TXCH-012). A job, a saved route and a flight then tell per ship what
+  the stored loadout means: which one counts, that the chosen one is gone, that the drive counts with
+  its crafted values, and the slots where the factory part counts.
 - **Without it** every hangar ship counts with its default loadout, and the result always says so, whether
   or not the ship has a loadout. Naming a stored one is `403 SCOPE_MISSING`.
-- **A saved route or flight in which a stored loadout counts,** by its choice today or in its snapshot, is
+- **A saved route, flight or job in which a stored loadout counts,** by its choice today or in its
+  snapshot, is
   `403 SCOPE_MISSING` for such a client, for renaming and deleting too. Nothing is written back. The list
   of saved routes shows it without figures.
 - **Accepted risk:** the `403` tells the client that a loadout counts there.
 
 **Acceptance**
 
-- [ ] Without the scope, the results for a ship with and one without an active loadout are the same.
-- [ ] A flight with a stored loadout's drive is refused as a whole, never shown with fields removed.
+- [x] Without the scope, the results for a ship with and one without an active loadout are the same.
+  *`ExchangeTradeRouteLoadoutsTest`.*
+- [x] With it, a ship counts with the active, the default or a stored loadout, and the job names it;
+  a loadout that is gone and another member's answer alike.
+  *`ExchangeTradeRouteLoadoutsTest`.*
+- [x] A flight with a stored loadout's drive is refused as a whole, never shown with fields removed.
+  *`ExchangeTradeRouteHoldingsTest`.*
 
 ### Contract
 
