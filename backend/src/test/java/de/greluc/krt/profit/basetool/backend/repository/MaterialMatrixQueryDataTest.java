@@ -463,7 +463,7 @@ class MaterialMatrixQueryDataTest {
   }
 
   @Test
-  void saleRows_keepThePositiveSalePricesAtVisibleTerminals_byTerminalName() {
+  void saleRows_keepThePositiveSalePricesAtVisibleTerminals() {
     String prefix = "SaleRows-" + uid + "-";
     Material priced = persistMaterial(prefix + "priced");
     Material nonPositive = persistMaterial(prefix + "nonpositive");
@@ -494,7 +494,7 @@ class MaterialMatrixQueryDataTest {
             MaterialSaleRow::terminalName,
             MaterialSaleRow::priceSell,
             MaterialSaleRow::priceSellAvg)
-        .containsExactly(
+        .containsExactlyInAnyOrder(
             tuple(priced.getId(), prefix + "Alpha", BigDecimal.valueOf(250), null),
             tuple(
                 priced.getId(),

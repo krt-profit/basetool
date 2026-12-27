@@ -60,11 +60,9 @@ public class ProfitCalculationService {
   /** Separator between the parts of a location label. */
   private static final String LOCATION_SEPARATOR = " · ";
 
-  /** Breaks a price tie between terminals by terminal name, case-insensitively, nameless last. */
+  /** Breaks a price tie between terminals. */
   private static final Comparator<Offer> BY_TERMINAL_NAME =
-      Comparator.comparing(
-          (Offer offer) -> offer.terminal().getName(),
-          Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+      Comparator.comparing((Offer offer) -> offer.terminal().getName(), TerminalNames.ORDER);
 
   private final MaterialPriceRepository materialPriceRepository;
   private final ShipTypeRepository shipTypeRepository;

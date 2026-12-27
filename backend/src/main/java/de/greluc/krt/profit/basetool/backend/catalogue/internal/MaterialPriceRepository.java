@@ -136,8 +136,8 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
       @Param("materialId") UUID materialId);
 
   /**
-   * Returns every non-hidden terminal that buys one of the given materials at a positive price,
-   * ordered by terminal name: the terminal set of the material overview and the material page.
+   * Returns every non-hidden terminal that buys one of the given materials at a positive price, in
+   * no particular order: the terminal set of the material overview and the material page.
    *
    * @param materialIds the materials to price; never empty, since an empty {@code IN} list is not
    *     portable
@@ -153,7 +153,6 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
           WHERE p.material.id IN :materialIds
           AND p.priceSell > 0
           AND (t.hidden = false OR t.hidden IS NULL)
-          ORDER BY t.name ASC
       """)
   List<MaterialSaleRow> findSaleRows(@Param("materialIds") Collection<UUID> materialIds);
 

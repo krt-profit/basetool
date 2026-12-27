@@ -113,6 +113,24 @@ class MaterialSalePriceServiceTest {
                 price("540", "Alpha"), price("540", "Alpha"), new BigDecimal("540.00"), 2));
   }
 
+  /** The rows arrive in no order, and the case of a name does not matter. */
+  @Test
+  void aTie_goesToTheTerminalFirstByName_whateverTheOrderOfTheRows() {
+    UUID agricium = UUID.randomUUID();
+    when(repository.findSaleRows(List.of(agricium)))
+        .thenReturn(
+            List.of(
+                row(agricium, "Charlie", "540"),
+                row(agricium, "Bravo", "540"),
+                row(agricium, "alpha", "540")));
+
+    assertThat(service.quotes(List.of(agricium)))
+        .containsEntry(
+            agricium,
+            new MaterialSaleQuote(
+                price("540", "alpha"), price("540", "alpha"), new BigDecimal("540.00"), 3));
+  }
+
   private static MaterialSaleRow row(UUID material, String terminal, String price) {
     return new MaterialSaleRow(material, terminal, new BigDecimal(price), null);
   }
