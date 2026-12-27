@@ -117,9 +117,6 @@
         bottom: 0;
         background-color: var(--surface-panel);
     }
-    .map-section__actions--flight > * {
-        scroll-margin-bottom: calc(-1 * var(--map-actions-height, 0px));
-    }
     @container map-page (height < 520px) {
         .map-section:has(.map-section__actions--flight) {
             max-height: 100%;
@@ -193,21 +190,8 @@
             bottom: 0;
             background-color: var(--surface-panel);
         }
-        .map-page__panel[data-sheet='half']
-            :is(.map-section__actions, .route-list ~ .measure__actions--chain)
-            > * {
-            scroll-margin-bottom: calc(
-                -1 * var(--map-actions-height, var(--chain-actions-height, 0px))
-            );
-        }
         .map-page__panel[data-sheet='half'] .map-section__actions--flight + .map-section__actions {
             position: static;
-        }
-        .map-page__panel[data-sheet='half']
-            .map-section__actions--flight
-            + .map-section__actions
-            > * {
-            scroll-margin-bottom: 0;
         }
         .map-page__panel[data-sheet='half']:not([data-searching='true'])
             > :is(.measure, .map-section):has(.route-list)
@@ -241,6 +225,13 @@
         .map-page__panel[data-sheet='half'] .route-list ~ .measure__actions--chain {
             position: static;
         }
+    }
+    /* A browser scrolls a fixed button that has the focus out of the padding below the list. */
+    .map-page__panel
+        > :is(.measure, .map-section):has(
+            :is(.map-section__actions, .measure__actions--chain) :focus
+        ) {
+        scroll-padding-bottom: 0;
     }
     .place-note:not(:empty) {
         padding: var(--space-2) var(--space-3);

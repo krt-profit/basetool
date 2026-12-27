@@ -273,6 +273,11 @@ class StarmapMeasuringE2eTest {
           newest.y + newest.height <= places.y + places.height + 1,
           "the newest point is not cut below");
 
+      page.locator("[data-map-control='reset']").click();
+      page.waitForCondition(() -> {
+        page.locator("#starmap-canvas").press("ArrowUp");
+        return row(page, PLANET).count() > 0;
+      });
       row(page, PLANET).click();
       page.locator("[data-measure-do='body']").click();
       assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(4);
@@ -374,10 +379,12 @@ class StarmapMeasuringE2eTest {
     page.setViewportSize(width, height);
     row(page, SYSTEM).click();
     page.locator("#starmap-measure-toggle").click();
+    Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+    int chosen = 0;
     for (String place : List.of(WEST, EAST, NORTH)) {
       row(page, place).click();
+      assertThat(points).hasCount(++chosen);
     }
-    assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
     assertThat(page.locator(".measure__total")).containsText(Pattern.compile("\\d"));
     assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
   }

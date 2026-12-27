@@ -74,4 +74,18 @@ export class ActionsRoom {
         if (this.height > 0) this.section.style.setProperty(ROOM, `${this.height}px`);
         else this.section.style.removeProperty(ROOM);
     }
+
+    /**
+     * Brings an entry of the list into view above the row. While a button of the row has the focus, the
+     * browser scrolls the entry only to the end of the list, behind the row.
+     *
+     * @param {Element} entry the entry
+     */
+    show(entry) {
+        entry.scrollIntoView({ block: 'nearest' });
+        const start = this.section.getBoundingClientRect().top;
+        const { top, bottom } = entry.getBoundingClientRect();
+        const hidden = Math.min(bottom - start - this.room, top - start);
+        if (hidden > 0) this.section.scrollTop += hidden;
+    }
 }

@@ -327,9 +327,8 @@ export class MapRoute {
         const step = this.opened?.step ?? null;
         const moves = step !== null && step !== this.step;
         this.step = step;
-        if (moves) {
-            this.parts.body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
-        }
+        const entry = this.parts.body.querySelector('.is-current');
+        if (moves && entry) this.room.show(entry);
         return moves;
     }
 
@@ -347,7 +346,7 @@ export class MapRoute {
         const { top, bottom } = entry.getBoundingClientRect();
         const start = section.getBoundingClientRect().top;
         const wasInView = Math.ceil(top - start) >= 0 && Math.floor(bottom - start) <= before;
-        if (wasInView) entry.scrollIntoView({ block: 'nearest' });
+        if (wasInView) this.room.show(entry);
     }
 
     /**

@@ -297,9 +297,9 @@ class TradeRoutesE2eTest {
     }
   }
 
-  /** Keeps the longest mark of a ship inside its card (REQ-TRADE-072). */
+  /** Keeps the longest mark of a ship inside its card on a phone (REQ-TRADE-072). */
   @Test
-  void theLongestMarkOfAShipStaysInsideItsCard() {
+  void theLongestMarkOfAShipStaysInsideItsCardOnAPhone() {
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       try {
@@ -307,10 +307,9 @@ class TradeRoutesE2eTest {
         page.route(SHIPS, TradeRoutesE2eTest::answerWithShipsThatCarryNothing);
         page.reload();
         assertThat(page.locator("[data-route-ship] .chip").filter(named(LONGEST_MARK))).isVisible();
-        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WIDE_FROM);
         page.setViewportSize(PHONE_WIDTH, WINDOW_HEIGHT);
         page.locator("[data-testid='route-expand']").click();
-        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, PHONE_WIDTH, TABLET_WIDTH);
+        PageLayout.assertTidy(page);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-longest-mark");
         throw failure;

@@ -139,7 +139,8 @@ class StarmapPatternsTest {
             "(width < 768px)",
             "(width < 768px) or (height < 520px)",
             "((width < 768px) and (height < 520px)) or (height < 272px)",
-            "(568px <= width < 768px) and (height < 520px)");
+            "(568px <= width < 768px) and (height < 520px)",
+            "(568px <= width < 667px) and (height < 520px)");
   }
 
   @Test

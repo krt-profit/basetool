@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
 import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTool;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -40,12 +41,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * A price run whose feed names a terminal and a commodity the catalogue lacks is a successful one
- * and moves the time of the prices (REQ-TRADE-002, REQ-TRADE-008). The run commits on its own, so
- * its rows are removed again after the test.
+ * and moves the time of the prices (REQ-TRADE-002, REQ-TRADE-008), and the job stores prices while
+ * the route tool is off (REQ-TRADE-169). A run commits on its own, so its rows are removed again
+ * after the test.
  */
 @LeafServiceMockTest
 class UexCommodityPriceRunIntegrationTest {
@@ -62,6 +65,8 @@ class UexCommodityPriceRunIntegrationTest {
   @Autowired private TerminalRepository terminals;
   @Autowired private MaterialRepository materials;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private TradeRouteTool routeTool;
+  @Autowired private AutowireCapableBeanFactory beans;
 
   private Instant startedAt;
 
@@ -142,6 +147,35 @@ class UexCommodityPriceRunIntegrationTest {
                 Integer.class,
                 KNOWN_TERMINAL))
         .isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("the price job stores prices while the route tool is switched off")
+  void thePriceJobStoresPricesWhileTheRouteToolIsOff() {
+    assertThat(routeTool.isEnabled()).isFalse();
+    when(uexClient.getCommoditiesPricesAll())
+        .thenReturn(
+            UexClient.FetchResult.of(
+                List.of(price(KNOWN_COMMODITY, "Price-Run-Known", KNOWN_TERMINAL))));
+
+    scheduledJob().syncPrices();
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM material_price WHERE price_buy > 0 AND terminal_id IN"
+                    + " (SELECT id FROM terminal WHERE id_terminal = ?)",
+                Integer.class,
+                KNOWN_TERMINAL))
+        .isOne();
+  }
+
+  /** Builds the job, which no test context schedules, from the beans of the application. */
+  private UexCommodityPriceScheduler scheduledJob() {
+    return (UexCommodityPriceScheduler)
+        beans.autowire(
+            UexCommodityPriceScheduler.class,
+            AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR,
+            false);
   }
 
   private SyncRunService.Result run() {

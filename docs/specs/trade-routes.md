@@ -258,9 +258,9 @@ The model is recorded in [ADR-0471](../adr/0471-route-durations-come-from-an-own
 Route duration = Σ stops (unloading + loading + stop overhead, plus the convoy terms of
 REQ-TRADE-038) + Σ legs (jump overheads + quantum travel) + Σ jump-tunnel crossings. The duration
 is shown with its breakdown. "≈" stands before a route's duration and rate (REQ-TRADE-075) and before
-every leg's time (REQ-TRADE-076); an unknown time has none. A round trip's return belongs to the first stop:
-it adds its unloading, with the convoy surcharge, and no second overhead, since the overhead covers
-arrival and departure together.
+every leg's time (REQ-TRADE-076); an unknown time has none. A round trip's return belongs to the
+first stop: it adds its unloading, with the convoy surcharge, and no second overhead, since the
+overhead covers arrival and departure together.
 
 **Acceptance**
 
@@ -1947,13 +1947,20 @@ Markers are labels with a tinted frame: "≈ geschätzt" and "Nachfrage unbekann
 "veraltet", "⚠ <reason>" for a warning commodity and "verletzt Filter" in the warning tint;
 "erzwungen" in the light accent; "ausverkauft (nur deine Route)" and an
 illegal commodity and an expired price in the danger tint; "neu", "geändert", "gekürzt",
-"eingefügt", "angehängt", "Start" and "Ziel" as edit markers.
+"eingefügt", "angehängt", "Start" and "Ziel" as edit markers. The markers of a candidate, a stop and a
+mission route, and the ships of a mission route, wrap inside their box, however long a name is. The
+button that takes a terminal stands below its text where there is no room beside it, so an ordinary
+word stays on one line.
 
 **Acceptance**
 
 - [x] Every marker of this file uses the shared label shape and its stated tint.
+- [x] On a phone neither the markers and the unfolded reasons of a candidate nor the ships of a mission
+  route leave their box or make the page scroll sideways, also with a name of one very long word.
+- [x] A candidate and a hit of the terminal search break no ordinary word, on a phone and on a desktop,
+  at the usual text size and at 125 %.
 
-**Enforced by:** `:frontend:testRouteResultJs`
+**Enforced by:** `:frontend:testRouteResultJs`, `RouteMarksLayoutE2eTest`
 
 #### REQ-TRADE-078 — A stop index on phones jumps to any stop of a long route
 
@@ -2624,7 +2631,8 @@ Recorded in
 - **The mark of an estimate gives no concealed drive away.** For a reader who does not get the
   drive, the route is marked estimated (REQ-TRADE-016) only for another reason: a hold, a stop, a
   leg or the drive of another ship. The answer tells that reason. The "≈" stands before every duration
-  and every rate for every reader (REQ-TRADE-009), so it says nothing of a drive.
+  of a route or a leg and before every rate for every reader (REQ-TRADE-009), so it says nothing of a
+  drive.
 - **A stored plan speaks of the ships it is stored for.** What it says of a unit's hold and loadout is
   what the ship the unit has at that moment brings, also when the route was computed while the unit had
   another ship that holds and flies the same; for a ship that does not, the plan is refused. Where a
@@ -4692,6 +4700,10 @@ routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGa
 
 - [x] With the switch off the price job still runs and stores prices, and no snapshot is built.
 - [x] Switching on builds a snapshot before the first route job runs.
+
+**Enforced by:** `UexCommodityPriceRunIntegrationTest#thePriceJobStoresPricesWhileTheRouteToolIsOff`,
+`RouteDataKeeperTest#nothingIsBuiltByAChangeOrTheCheckWhileTheToolIsOff`,
+`RouteDataKeeperTest#theCheckBuildsTheFirstDataOnceTheToolIsOn`
 
 ### Audit
 
