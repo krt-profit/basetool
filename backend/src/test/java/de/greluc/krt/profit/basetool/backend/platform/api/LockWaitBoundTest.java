@@ -109,6 +109,15 @@ class LockWaitBoundTest {
     assertThat(steps).containsExactly("1000ms", "locked", "20s");
   }
 
+  @Test
+  void aBoundForTheRestOfTheTransaction_isNotPutBack() {
+    waitBound.within(BOUND, () -> steps.add("locked"));
+    waitBound.untilTransactionEnds(Duration.ofMillis(500));
+
+    assertThat(steps).element(1).isEqualTo("locked");
+    assertThat(steps.subList(2, steps.size())).containsExactly("20s", "500ms");
+  }
+
   private static void spend(Duration time) {
     long start = System.nanoTime();
     await()

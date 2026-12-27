@@ -2002,8 +2002,16 @@ UEX-first and Wiki-first arrivals produce the same verified source link. Repairi
 persisted equivalent rows runs atomically, locks both catalogue identities in deterministic
 order, and delegates reference changes to each owning module through its catalogue SPI.
 The catalogue row locks fence concurrent FK inserts. Reconciliation acquires stock advisory
-locks without waiting while holding that fence; a busy lot rolls back and retries at most three
-times in fresh transactions. Exhaustion records a deferred failure and suppresses cleanup.
+locks without waiting while holding that fence. A merge gives way to every other write: it waits
+at most 500 ms for one lock, from its first statement to the end of its transaction, so a write
+that holds a row the merge needs and names one of its items goes on instead of ending as a deadlock
+victim, but for the narrow case the concurrency guide names (`docs/agents/backend-concurrency.md`). A
+busy lot, a lock not granted in time or a deadlock rolls the whole merge back. The two item syncs
+then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion records a
+deferred failure and suppresses cleanup. A merge an administrator confirms in the P4K review is
+tried once; past the bound the answer is `409 PESSIMISTIC_LOCK`, nothing is stored, and the page
+asks to try again in a few seconds (`ItemMergeLockOrderTest`, `UexItemTwinMergerTest`,
+`ScWikiItemSyncServiceBackfillTest`).
 Stock, order, allocation, ownership and location records retain their ids and quantities.
 Both original item rows and their complete price/statistic sets are archived before active
 duplicates are removed. A colliding price keeps the newer source timestamp (the merge of a second

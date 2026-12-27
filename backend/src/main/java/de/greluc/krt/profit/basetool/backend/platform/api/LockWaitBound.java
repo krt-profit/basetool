@@ -29,8 +29,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Bounds how long a transaction waits for locks, for a write someone waits for in a browser: it is
- * refused while its sender still listens, and cannot commit unseen (ADR-0421).
+ * Bounds how long a transaction waits for locks: for a write someone waits for in a browser, which
+ * is refused while its sender still listens and cannot commit unseen (ADR-0421), and for a
+ * background write that gives way to the others (REQ-DATA-034).
  */
 @Component
 @RequiredArgsConstructor
@@ -84,6 +85,18 @@ public class LockWaitBound {
     T read = lock.get();
     waitAtMost(own);
     return read;
+  }
+
+  /**
+   * Bounds each lock wait from here to the end of the running transaction, the ones of its commit
+   * included.
+   *
+   * @param bound the longest wait for one lock; a statement that needs longer fails with a {@link
+   *     org.springframework.dao.PessimisticLockingFailureException}, and the transaction can only
+   *     roll back
+   */
+  public void untilTransactionEnds(@NotNull Duration bound) {
+    waitAtMost(bound.toMillis() + "ms");
   }
 
   private @NotNull String ownSetting() {

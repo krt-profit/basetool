@@ -652,7 +652,7 @@ class ScWikiItemSyncServiceBackfillTest {
 
     assertEquals(0, service.syncItems());
 
-    verify(writer, times(3))
+    verify(writer, times(5))
         .upsertBackfillItemWithinTransaction(any(), any(), any(), any(), any(), any());
     verify(syncReportService).recordFailed(1);
     verify(syncReportService, never()).recordApplied(anyLong());
