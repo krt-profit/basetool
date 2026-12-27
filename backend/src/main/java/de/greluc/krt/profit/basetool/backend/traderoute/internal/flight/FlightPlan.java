@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -103,6 +104,12 @@ class FlightPlan {
   @NotNull
   FlightPlan withRequest(@NotNull RouteRequest asked) {
     return new FlightPlan(asked, route, fullPlan, dataVersion, plannedFromStop);
+  }
+
+  /** Marks the route as an estimate only as far as the ships tell a reason. */
+  @NotNull
+  FlightPlan toldWith(@NotNull List<RouteJobShip> ships) {
+    return new FlightPlan(request, route.toldWith(ships), fullPlan, dataVersion, plannedFromStop);
   }
 
   /** Keeps everything but the marks. */
