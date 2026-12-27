@@ -117,8 +117,8 @@ test('a figure that is unknown now or was before tells no change', () => {
 test('every duration and rate beside its earlier value is marked as an estimate', () => {
     const text = shown({ before: { profit: 800, seconds: 600, profitPerHour: 2000 }, lines: [] });
 
-    assert.match(text, /kpi-value">≈ 15 min<.*?before&lt;≈ 10 min/s);
-    assert.match(text, /kpi-value">≈ 4\.000 aUEC&#x2F;h<.*?before&lt;≈ 2\.000 aUEC/s);
+    assert.match(text, /kpi-value">≈\u00a015 min<.*?before&lt;≈\u00a010 min/s);
+    assert.match(text, /kpi-value">≈\u00a04\.000 aUEC&#x2F;h<.*?before&lt;≈\u00a02\.000 aUEC/s);
     assert.match(text, /kpi-value">1\.000 aUEC<.*?before&lt;800 aUEC/s);
     assert.match(text, /kpi-delta--neg">\+5 min/);
 });

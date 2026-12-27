@@ -5509,8 +5509,10 @@ and the flights
 
 - [x] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
   silent while the switch is off.
-- [ ] The five jobs appear in the scheduled-job panels and their staleness alerts.
-- [ ] The dashboard renders each panel from a metric listed here.
+- [x] The five jobs appear in the scheduled-job panels and their staleness alerts.
+  *`TradeRouteMonitoringTest`.*
+- [x] The dashboard renders each panel from a metric listed here.
+  *`TradeRouteMonitoringTest`.*
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-XCH-028, REQ-TRADE-177…182 · **Issues:**
 [#3467](https://github.com/krt-profit/basetool/issues/3467)

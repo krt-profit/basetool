@@ -23,6 +23,7 @@ import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 import { askLast, dropWish, tellFailure } from '/js/kernel/last-wish.js';
 import {
     showFrontendErrorToast,
@@ -479,8 +480,14 @@ export class MissionRoutePanel {
         this.shown = shown;
         this.drawTabs();
         const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
-        if (this.isFrozen()) this.tabs.remove();
-        else if (!this.box.contains(this.tabs)) place.before(this.tabs);
+        if (this.isFrozen()) {
+            this.tabs.remove();
+        } else {
+            if (!this.box.contains(this.tabs)) place.before(this.tabs);
+            revealTab(
+                /** @type {HTMLElement} */ (this.tabs.querySelector(`[data-mission-tab="${shown}"]`)),
+            );
+        }
         const part = shown === 'plan' ? this.plan : this.today;
         if (!place.contains(part)) place.replaceChildren(part);
         if (shown === 'plan') this.follow();

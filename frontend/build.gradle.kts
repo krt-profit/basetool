@@ -1513,6 +1513,16 @@ val testTabStripsJs =
     )
   }
 
+val testTabStripPagesJs =
+  registerNodeScriptTest(
+    "testTabStripPagesJs",
+    "Tests that every page which chooses its tab in the browser brings it into view (REQ-UI-009).",
+    "scripts/tab-strip-pages.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+  }
+
 val testInventoryNoteModalJs =
   registerNodeScriptTest(
     "testInventoryNoteModalJs",
@@ -3295,6 +3305,7 @@ tasks.named("check").configure {
     testLocalisedNameJs,
     testRowFocusJs,
     testTabStripsJs,
+    testTabStripPagesJs,
     testShipLoadoutsJs,
     testShipLoadoutDraftJs,
     testShipLoadoutHandsJs,

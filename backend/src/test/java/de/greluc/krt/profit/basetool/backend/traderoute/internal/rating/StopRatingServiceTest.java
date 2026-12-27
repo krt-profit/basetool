@@ -213,6 +213,22 @@ class StopRatingServiceTest {
   }
 
   @Test
+  void theReportsOfTheWebAndOfAClientShareTheHour() {
+    StopRatingService service = at(NOW.toString());
+    for (int report = 0; report < 30; report++) {
+      service.report(member, new StopRatingRequest(bugs, 1));
+      service.report(member, new StopRatingRequest(bugs, 1), "some-client");
+    }
+
+    assertThatThrownBy(() -> service.report(member, new StopRatingRequest(bugs, 5)))
+        .isInstanceOf(RateLimitExceededException.class);
+    assertThatThrownBy(() -> service.report(member, new StopRatingRequest(bugs, 5), "some-client"))
+        .isInstanceOf(RateLimitExceededException.class);
+    assertThat(counted("bugs", "stored")).isEqualTo(60);
+    assertThat(counted("bugs", "budget")).isEqualTo(2);
+  }
+
+  @Test
   void aMemberListsAndDeletesOnlyTheirOwnCountingReports() {
     at("2954-01-01T00:00:00Z").report(member, new StopRatingRequest(bugs, 5));
     at("2954-05-16T12:30:00Z").report(member, new StopRatingRequest(bugs, 3));

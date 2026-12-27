@@ -28,7 +28,10 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** Limits how many reports a member makes within an hour on the web (REQ-TRADE-117). */
+/**
+ * Limits how many reports a member makes within an hour, on the web and through clients together
+ * (REQ-TRADE-117).
+ */
 @Component
 class StopRatingBudget {
 

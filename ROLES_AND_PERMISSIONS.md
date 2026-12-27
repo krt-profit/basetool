@@ -1259,13 +1259,13 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
-> **Partly implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). Built so
-> far: the switch with its state read, the data jobs, the pages `/trade-routes`,
-> `/trade-routes/routes`, `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the
-> own stop overheads, saved routes, shares, unit routes, the routes of missions with their tab and the
-> operation's list, the stop ratings, and personal flights with their full-screen view, the bar on every
-> page and the tab „Meine Flüge". The other rows below are the target the implementing slices pin in the
-> authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
+> **Implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168): the switch with
+> its state read, the data jobs, the pages `/trade-routes`, `/trade-routes/routes`,
+> `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the own stop overheads,
+> saved routes, shares, unit routes, the routes of missions with their tab and the operation's list, the
+> stop ratings, and personal and mission flights with their full-screen view, the bar on every page and
+> the tab „Meine Flüge". The authorization golden (`authorization-matrix.txt`, REQ-SEC-074) pins the
+> expression of every endpoint.
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 `/exchange/v1/trade-routes/**`) is off until an admin sets `traderoutes.enabled` on

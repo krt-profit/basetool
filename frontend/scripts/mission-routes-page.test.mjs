@@ -79,8 +79,8 @@ test('a reader who sees no drive sees an estimated duration without a reason', a
     });
     const shown = () => page.document.getElementById('route-card').textContent;
     const neutral = () => {
-        assert.match(shown(), /≈ 15 min/);
-        assert.match(shown(), /≈ 5 min/);
+        assert.match(shown(), /≈\u00a015 min/);
+        assert.match(shown(), /≈\u00a05 min/);
         assert.doesNotMatch(shown(), /mark\.|estimate\./);
     };
     await page.press('[data-mission-open]');

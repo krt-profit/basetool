@@ -264,9 +264,9 @@ test('every leg shows its time as an estimate and an estimated drive adds its re
             .split('trade-leg"')
             .slice(1);
 
-    assert.match(legs([])[0], /≈ 5 min/);
+    assert.match(legs([])[0], /≈\u00a05 min/);
     assert.doesNotMatch(legs([]).join(), /marker\.estimated/);
-    assert.match(legs(['SUBSTITUTE_VALUES'])[0], /≈ 5 min.*estimate\.SUBSTITUTE_VALUES/);
+    assert.match(legs(['SUBSTITUTE_VALUES'])[0], /≈\u00a05 min.*estimate\.SUBSTITUTE_VALUES/);
 });
 
 test('every gap of a leg or a stop marks it with its reason', () => {
@@ -278,7 +278,7 @@ test('every gap of a leg or a stop marks it with its reason', () => {
 
     for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
         const text = drawn(stops, [leg({ estimates: [reason] })]);
-        assert.match(text, new RegExp(`≈ 5 min.*estimate\\.${reason}`), reason);
+        assert.match(text, new RegExp(`≈\u00a05 min.*estimate\\.${reason}`), reason);
     }
     for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
         const text = drawn([{ ...stops[0], estimates: [reason] }, stops[1]], [leg()]);
@@ -291,7 +291,7 @@ test('a leg of unknown time is no estimate of a drive', () => {
     const ships = flying({}, { drive: { estimates: ['SUBSTITUTE_VALUES'] } });
     const drawn = { route: shown, job: job([shown], ships), choices, ratings: NO_RATINGS };
 
-    assert.doesNotMatch(String(timeline(drawn)), /marker\.estimated|≈ gap/);
+    assert.doesNotMatch(String(timeline(drawn)), /marker\.estimated|≈\u00a0gap/);
 });
 
 test('every reason for an estimate marks the route, whichever leg, stop or ship has it', () => {
@@ -307,6 +307,10 @@ test('every reason for an estimate marks the route, whichever leg, stop or ship 
     for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
         const shown = route([buy, sell], { legs: [leg({ estimates: [reason] })] });
         assert.deepEqual(reasonOf(shown), marked(reason));
+        assert.match(
+            String(timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS })),
+            /trade-leg__figures"><strong>≈\u00a0\d/,
+        );
     }
     for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
         const shown = route([{ ...buy, estimates: [reason] }, sell]);
@@ -350,8 +354,8 @@ test('the tile of the objective is accented and every duration is marked as an e
 
     assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
     assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
-    assert.match(figures('FASTEST'), /≈ 15 min/);
-    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈ 4\.000 aUEC/);
+    assert.match(figures('FASTEST'), /≈\u00a015 min/);
+    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈\u00a04\.000 aUEC/);
     assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 

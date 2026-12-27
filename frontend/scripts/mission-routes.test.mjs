@@ -349,7 +349,7 @@ test('a tile marks the duration and the rate as estimates', () => {
 
     assert.match(
         String(routeTile({ ...shown, ...FLOWN }, place)),
-        /<span>≈ 15 min<\/span><span>≈ 4\.000 aUEC/,
+        /<span>≈\u00a015 min<\/span><span>≈\u00a04\.000 aUEC/,
     );
     assert.match(String(routeTile(shown, place)), /<span>duration\.unknown&lt;.*<span>–/s);
 });
@@ -376,7 +376,7 @@ test('an operation links each route to its mission and offers no write', () => {
 
     assert.ok(markup.includes('href="/missions/m1?tab=routes"') && markup.includes('Gold run'));
     assert.ok(!markup.includes('<b>') && !markup.includes('<button'));
-    assert.match(markup, /≈ 15 min.*≈ 4\.000 aUEC/s);
+    assert.match(markup, /≈\u00a015 min.*≈\u00a04\.000 aUEC/s);
 });
 
 test('each stored route has its own address', () => {

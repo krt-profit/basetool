@@ -39,7 +39,10 @@ import io.micrometer.core.instrument.Meter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -211,19 +214,10 @@ class RouteJobsCountedTest {
   @Test
   void aRunningJobThatNewerOnesPushOutCountsAsDiscarded() {
     begun(new Held());
-    int most = here.properties.jobs().kept();
-    for (int job = 0; job < most; job++) {
-      clock.pass(Duration.ofMillis(1));
-      RouteJob edit = there.jobs.start(TestTasks.edit("edit " + job, ANSWER), MEMBER);
-      await().until(() -> there.jobs.read(edit.id(), MEMBER).status().isEnded());
-    }
 
-    await()
-        .untilAsserted(() ->
-            assertThat(counted())
-                .hasSize(most + 1)
-                .filteredOn(line -> !line.endsWith(" completed"))
-                .containsExactly("web search search short discarded"));
+    pushOut();
+
+    awaitCountedBesideCompleted("web search search short discarded");
   }
 
   @Test
@@ -249,6 +243,93 @@ class RouteJobsCountedTest {
     there.jobs.read(job.id(), MEMBER);
 
     assertThat(counted()).containsExactly("web search search short lease_expired");
+  }
+
+  @Test
+  void aJobWhoseReplicaDiedAndThatNewerOnesPushOutCountsAsLost() {
+    begun(new Held());
+    clock.pass(RouteJobStore.LEASE);
+
+    pushOut();
+
+    awaitCountedBesideCompleted("web search search short lease_expired");
+  }
+
+  @Test
+  void aJobWhoseReplicaShutsDownWhileItsResultIsWrittenCountsAsLost() {
+    Map<UUID, Thread> writers = new ConcurrentHashMap<>();
+    JobReplica writing =
+        new JobReplica(
+            redis.store(),
+            clock,
+            liveSync,
+            Duration.ofMinutes(1),
+            (ticket, found, wanted) -> {
+              writers.put(ticket.runId(), Thread.currentThread());
+              while (wanted.getAsBoolean()) {
+                Thread.onSpinWait();
+              }
+              return Optional.empty();
+            });
+    writing.jobs.start(TestTasks.edit("a", ANSWER), MEMBER);
+    writing.jobs.start(TestTasks.edit("b", ANSWER), OTHER);
+    await().until(() -> writers.size() == 2);
+    Thread stopping = Thread.currentThread();
+    AtomicBoolean waited = new AtomicBoolean();
+    redis.fail(
+        Trouble.LOST,
+        (command, key) -> {
+          if (Thread.currentThread() == stopping
+              && command.equals("prolong")
+              && key.startsWith("lease:")
+              && !waited.getAndSet(true)) {
+            Thread other =
+                writers.entrySet().stream()
+                    .filter(writer -> !key.endsWith(writer.getKey().toString()))
+                    .map(Map.Entry::getValue)
+                    .findFirst()
+                    .orElseThrow();
+            await().until(() -> other.getState() == Thread.State.WAITING);
+          }
+          return false;
+        });
+
+    writing.runner.stop();
+
+    assertThat(waited).isTrue();
+    assertThat(countedBy(writing))
+        .containsExactly(
+            "web fast replan_cargo short lease_expired",
+            "web fast replan_cargo short lease_expired");
+  }
+
+  @Test
+  void aJobWhoseEndCannotBeToldAtTheShutdownIsCountedAllTheSame() {
+    begun(new Held());
+    redis.fail(Trouble.LOST, (command, key) -> command.equals("prolong") && key.startsWith("job:"));
+
+    here.runner.stop();
+
+    assertThat(redis.refused).isNotEmpty();
+    assertThat(counted()).containsExactly("web search search short lease_expired");
+  }
+
+  @Test
+  void aFinishedJobWhoseEndOnlyTheShutdownCanStoreCountsAsCompleted() {
+    Thread stopping = Thread.currentThread();
+    redis.fail(
+        Trouble.LOST,
+        (command, key) ->
+            Thread.currentThread() != stopping
+                && command.equals("claim")
+                && key.startsWith("end:"));
+    RouteJob job = here.jobs.start(TestTasks.search("a", ANSWER), MEMBER);
+    await().until(() -> !redis.refused.isEmpty());
+
+    here.runner.stop();
+
+    assertThat(there.jobs.read(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.COMPLETED);
+    assertThat(counted()).containsExactly("web search search short completed");
   }
 
   @Test
@@ -335,6 +416,24 @@ class RouteJobsCountedTest {
     RouteJob job = here.jobs.start(TestTasks.search("a", held), MEMBER);
     await().until(() -> held.begun.getCount() == 0);
     return job;
+  }
+
+  /** Starts as many edit steps as the member keeps jobs, one after the other. */
+  private void pushOut() {
+    for (int job = 0; job < here.properties.jobs().kept(); job++) {
+      clock.pass(Duration.ofMillis(1));
+      RouteJob edit = there.jobs.start(TestTasks.edit("edit " + job, ANSWER), MEMBER);
+      await().until(() -> there.jobs.read(edit.id(), MEMBER).status().isEnded());
+    }
+  }
+
+  private void awaitCountedBesideCompleted(String line) {
+    await()
+        .untilAsserted(() ->
+            assertThat(counted())
+                .hasSize(here.properties.jobs().kept() + 1)
+                .filteredOn(counted -> !counted.endsWith(" completed"))
+                .containsExactly(line));
   }
 
   private void awaitEnd(RouteJob job) {

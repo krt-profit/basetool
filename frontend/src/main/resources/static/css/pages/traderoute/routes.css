@@ -295,7 +295,7 @@
     }
 
     .mission-routes .data-table select {
-        min-width: 10rem;
+        min-width: 11.5rem;
     }
 
     /* The dialog is narrower than the headings on one line. */
@@ -315,7 +315,12 @@
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--space-3);
+        align-items: end;
         margin-top: var(--space-3);
+    }
+
+    .route-fields > :is(:first-child, :has(> select)) {
+        grid-column: 1 / -1;
     }
 
     .route-card {
@@ -710,10 +715,6 @@
 
         .mission-route__fleet [data-fleet-field='reservedScu'] {
             width: 4.5rem;
-        }
-
-        .mission-route__fleet select[data-fleet-drive] {
-            min-width: 9.5rem;
         }
     }
 
