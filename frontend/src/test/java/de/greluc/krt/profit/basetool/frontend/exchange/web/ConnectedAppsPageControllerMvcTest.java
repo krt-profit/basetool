@@ -107,7 +107,8 @@ class ConnectedAppsPageControllerMvcTest {
                     "BLUEPRINT",
                     "BLUEPRINT_REMOVE",
                     "Arclight <i>Pistol</i>",
-                    true)));
+                    true)),
+            2);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
   }
 
@@ -153,6 +154,19 @@ class ConnectedAppsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
+  void theRunningSharesOfAnApplicationAreNamed_andAskedAboutBeforeItIsDisconnected()
+      throws Exception {
+    stubApps();
+
+    mockMvc
+        .perform(get("/connected-apps").locale(Locale.GERMAN))
+        .andExpect(content().string(containsString("data-shares=\"2\"")))
+        .andExpect(content().string(containsString("Freigaben dieser Anwendung: 2")))
+        .andExpect(content().string(containsString("gestartet hat, laufen weiter: {0}")));
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
   void theUndoDialogNamesWhatALoadoutLoses_inGerman() throws Exception {
     stubApps();
 
@@ -163,7 +177,9 @@ class ConnectedAppsPageControllerMvcTest {
         .andExpect(content().string(containsString("trägt ein Loadout oder eine Notiz von dir")))
         .andExpect(
             content()
-                .string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")));
+                .string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")))
+        .andExpect(content().string(containsString("die sie in dieser Zeit gestartet hat, enden")))
+        .andExpect(content().string(containsString("von dir geteilt oder für einen offenen")));
   }
 
   @Test
@@ -177,7 +193,9 @@ class ConnectedAppsPageControllerMvcTest {
         .andExpect(content().string(containsString("even when you get the loaner again")))
         .andExpect(content().string(containsString("holds a loadout or note of yours")))
         .andExpect(
-            content().string(containsString("could not be made active again, none is active now")));
+            content().string(containsString("could not be made active again, none is active now")))
+        .andExpect(content().string(containsString("Shares it started in that time end")))
+        .andExpect(content().string(containsString("shared by you or chosen for an open")));
   }
 
   @Test
@@ -189,7 +207,8 @@ class ConnectedAppsPageControllerMvcTest {
             "VerseKit",
             List.of("exchange.connect", "exchange.orgunits.read"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -217,7 +236,8 @@ class ConnectedAppsPageControllerMvcTest {
                 "exchange.refinery.write",
                 "exchange.refinery.store"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -275,7 +295,8 @@ class ConnectedAppsPageControllerMvcTest {
                         action,
                         "ARC-L1",
                         false))
-                .toList());
+                .toList(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     String german =
@@ -315,7 +336,8 @@ class ConnectedAppsPageControllerMvcTest {
                 "exchange.orgstock.details",
                 "exchange.orgstock.write"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -366,7 +388,8 @@ class ConnectedAppsPageControllerMvcTest {
             "VerseKit",
             List.of("exchange.connect"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -476,7 +499,7 @@ class ConnectedAppsPageControllerMvcTest {
         .contains("class=\"grid-auto ca-apps\"")
         .contains(
             "<section class=\"card ca-app\" data-client-id=\"versekit\""
-                + " data-focus-id=\"versekit\">")
+                + " data-focus-id=\"versekit\" data-shares=\"2\">")
         .contains("class=\"data-table data-table--stack ca-installations\"")
         .contains("class=\"data-table data-table--stack ca-activity\"")
         .contains("class=\"btn btn-quiet-danger btn-xs\" data-ca-disconnect-client")
@@ -532,7 +555,8 @@ class ConnectedAppsPageControllerMvcTest {
                 List.of(),
                 0,
                 List.of(),
-                0));
+                0,
+                1));
 
     mockMvc
         .perform(
@@ -543,6 +567,7 @@ class ConnectedAppsPageControllerMvcTest {
                 .with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restored").value(2))
+        .andExpect(jsonPath("$.endedShares").value(1))
         .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"))
         .andExpect(jsonPath("$.inactiveLoadouts[0]").value("Cargo"));
 

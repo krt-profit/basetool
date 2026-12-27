@@ -56,6 +56,7 @@ function initConnectedApps() {
             confirmCancel: text('confirmCancel'),
             confirmClientTitle: text('confirmClientTitle'),
             confirmClientBody: text('confirmClientBody'),
+            confirmClientShares: text('confirmClientShares'),
             confirmInstallationTitle: text('confirmInstallationTitle'),
             confirmInstallationBody: text('confirmInstallationBody'),
         };
@@ -66,6 +67,7 @@ function initConnectedApps() {
      *
      * @returns {{
      *     done: string,
+     *     endedShares: string,
      *     skippedTitle: string,
      *     leftOutTitle: string,
      *     lostLoadoutsTitle: string,
@@ -75,7 +77,8 @@ function initConnectedApps() {
      *     unknown: { title: string, body: string, reload: string, dismiss: string },
      *     reasons: Record<string, string>,
      *     resources: Record<string, string>,
-     * }} the texts, the reason and resource labels keyed by their backend codes
+     * }} the texts, the reason and resource labels keyed by their backend codes; a reason that
+     *     reads differently for one resource is keyed by `RESOURCE:REASON`
      */
     function readUndoMessages() {
         const holder = document.getElementById('ca-undo-i18n');
@@ -87,6 +90,7 @@ function initConnectedApps() {
         };
         return {
             done: text('done'),
+            endedShares: text('endedShares'),
             skippedTitle: text('skippedTitle'),
             leftOutTitle: text('leftOutTitle'),
             lostLoadoutsTitle: text('lostLoadoutsTitle'),
@@ -101,6 +105,7 @@ function initConnectedApps() {
             },
             reasons: {
                 CHANGED_AFTERWARDS: text('reasonChangedAfterwards'),
+                'LOADOUT:CHANGED_AFTERWARDS': text('reasonChangedAfterwardsLoadout'),
                 GONE: text('reasonGone'),
                 ACTIVE_LOADOUT_GONE: text('reasonActiveLoadoutGone'),
                 HOLDS_OWN_LOADOUTS: text('reasonHoldsOwnLoadouts'),
@@ -144,7 +149,7 @@ function initConnectedApps() {
     /**
      * Shows what an undo restored, which loadouts are back but not active, what it left alone, what
      * the restored loadouts lost and which loadouts went with a loaner, as text only.
-     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'inactiveLoadouts' | 'inactiveLoadoutsTotal' | 'leftOut' | 'leftOutTotal' | 'lostLoadouts' | 'lostLoadoutsTotal'>} result
+     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'inactiveLoadouts' | 'inactiveLoadoutsTotal' | 'leftOut' | 'leftOutTotal' | 'lostLoadouts' | 'lostLoadoutsTotal' | 'endedShares'>} result
      */
     function showUndoResult(result) {
         const box = document.getElementById('ca-undo-result');
@@ -155,6 +160,11 @@ function initConnectedApps() {
         const done = document.createElement('p');
         done.textContent = undoI18n.done.replace('{0}', String(result.restored));
         box.appendChild(done);
+        if (result.endedShares) {
+            const ended = document.createElement('p');
+            ended.textContent = undoI18n.endedShares.replace('{0}', String(result.endedShares));
+            box.appendChild(ended);
+        }
         appendList(
             box,
             undoI18n.inactiveLoadoutsTitle,
@@ -165,7 +175,10 @@ function initConnectedApps() {
             undoI18n.skippedTitle,
             (result.skipped || []).map((entry) => {
                 const resource = undoI18n.resources[entry.resource] || entry.resource;
-                const reason = undoI18n.reasons[entry.reason] || entry.reason;
+                const reason =
+                    undoI18n.reasons[`${entry.resource}:${entry.reason}`] ||
+                    undoI18n.reasons[entry.reason] ||
+                    entry.reason;
                 return `${resource}: ${entry.label || undoI18n.unnamed} \u2013 ${reason}`;
             }),
         );
@@ -296,10 +309,13 @@ function initConnectedApps() {
         if (clientBtn) {
             const app = clientBtn.closest('[data-client-id]');
             const clientId = app ? app.getAttribute('data-client-id') : null;
+            const shares = app ? Number(app.getAttribute('data-shares')) : 0;
             if (clientId) {
                 disconnect(
                     i18n.confirmClientTitle,
-                    i18n.confirmClientBody,
+                    shares > 0
+                        ? `${i18n.confirmClientBody} ${i18n.confirmClientShares.replace('{0}', String(shares))}`
+                        : i18n.confirmClientBody,
                     `${BASE}/${encodeURIComponent(clientId)}`,
                     clientBtn,
                 );

@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResul
 import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SharedOnShip;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Counter;
@@ -83,6 +84,7 @@ public class ExchangeUndoService {
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
   private final ExchangeLoanerJournal loanerJournal;
   private final ExchangeLoadoutUndo loadoutUndo;
+  private final ExchangeShareUndo shareUndo;
   private final ExchangeUndoShipLocks shipLocks;
   private final ExchangeUndoLoaners undoLoaners;
   private final ExchangeUndoMarks undoMarks;
@@ -148,7 +150,8 @@ public class ExchangeUndoService {
             .toList(),
         outcome.leftOut().size(),
         outcome.lostLoadouts().stream().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
-        outcome.lostLoadouts().size());
+        outcome.lostLoadouts().size(),
+        outcome.endedShares());
   }
 
   /**
@@ -224,9 +227,15 @@ public class ExchangeUndoService {
         loadoutUndo.read(of(groups, EnumSet.of(ExchangeResource.LOADOUT)), ships);
     loadoutUndo.holdItems(
         loadouts, shipJournal.capturedLoadouts(ships), stockRestoration.itemsOf(groups.values()));
+    boolean coversShares = resource == null || resource == ExchangeResource.LOADOUT;
+    if (coversShares) {
+      shareUndo.lock(member);
+    }
     refineryOrderJournal.lock(member, of(groups, EnumSet.of(ExchangeResource.REFINERY_ORDER)));
     ExchangeStockRestoration.Action stock =
         stockRestoration.prepare(member, groups.values(), pools);
+    List<SharedOnShip> shares =
+        coversShares ? shareUndo.find(member, clientId, from, installationKey) : List.of();
     ExchangeEntryRestorer.UndoScope scope =
         new ExchangeEntryRestorer.UndoScope(
             member,
@@ -235,9 +244,10 @@ public class ExchangeUndoService {
             shipLocks.lock(
                 member,
                 clientId,
-                shipsOf(groups, loadouts),
+                shipsOf(groups, loadouts, shares),
                 !of(groups, HANGAR).isEmpty(),
                 pools == null));
+    final int endedShares = shareUndo.end(member, scope.ships(), shares);
     Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {
@@ -245,11 +255,15 @@ public class ExchangeUndoService {
       }
     });
     ExchangeLoadoutUndo.Result loadoutResult = loadoutUndo.restore(scope, loadouts);
-    int restored = 0;
+    int restored = endedShares;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
     List<ExchangeJournalEntry> inactive = new ArrayList<>();
     Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
+    if (endedShares > 0) {
+      touched.add(ExchangeResource.LOADOUT);
+      counter(clientId, ExchangeResource.LOADOUT, RESTORED).increment(endedShares);
+    }
     List<List<ExchangeJournalEntry>> closed = new ArrayList<>();
     Set<UUID> refineryOrders = new LinkedHashSet<>();
     for (Map.Entry<String, List<ExchangeJournalEntry>> entry : groups.entrySet()) {
@@ -292,12 +306,13 @@ public class ExchangeUndoService {
     touched.forEach(entryResource -> refresh(member, entryResource, refineryOrders));
     return new Outcome(
         restored,
-        closed.size(),
+        closed.size() + endedShares,
         List.copyOf(skipped),
         List.copyOf(skippedEntries),
         List.copyOf(inactive),
         loadoutResult.leftOut(),
-        lostLoadouts);
+        lostLoadouts,
+        endedShares);
   }
 
   private static @NotNull List<List<ExchangeJournalEntry>> of(
@@ -313,12 +328,15 @@ public class ExchangeUndoService {
    *
    * @param groups the client's writes by entry
    * @param loadouts its writes to loadouts and marks
+   * @param shares the shares it started
    * @return the ids
    */
   private static @NotNull Set<UUID> shipsOf(
       @NotNull Map<String, List<ExchangeJournalEntry>> groups,
-      @NotNull ExchangeLoadoutWrites loadouts) {
+      @NotNull ExchangeLoadoutWrites loadouts,
+      @NotNull List<SharedOnShip> shares) {
     Set<UUID> ids = new HashSet<>(loadouts.byShip().keySet());
+    shares.forEach(shared -> ids.add(shared.shipId()));
     of(groups, HANGAR).stream()
         .map(group -> ExchangeIds.parse(group.getFirst().getEntityKey()))
         .filter(Objects::nonNull)
@@ -402,7 +420,7 @@ public class ExchangeUndoService {
   /**
    * What an undo did for one member.
    *
-   * @param restored how many entries were restored
+   * @param restored how many entries were restored, an ended share counted as one
    * @param changed how many entries the undo changed: the restored ones and the marks it cleared
    * @param skipped the entries left alone, in the order they were met
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
@@ -410,6 +428,7 @@ public class ExchangeUndoService {
    *     because someone else moved the mark ({@link ExchangeUndoSkipReason#ACTIVE_LOADOUT_CHANGED})
    * @param leftOut the items the restored loadouts lost, by loadout
    * @param lostLoadouts the loadouts that went with a loaner the undo ended, by loaner type
+   * @param endedShares how many shares the client had started ended
    */
   public record Outcome(
       int restored,
@@ -418,7 +437,8 @@ public class ExchangeUndoService {
       @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries,
       @NotNull @Unmodifiable List<ExchangeJournalEntry> inactive,
       @NotNull @Unmodifiable List<LeftOutPart> leftOut,
-      @NotNull @Unmodifiable List<LostLoadout> lostLoadouts) {}
+      @NotNull @Unmodifiable List<LostLoadout> lostLoadouts,
+      int endedShares) {}
 
   /**
    * One entry an undo left alone.

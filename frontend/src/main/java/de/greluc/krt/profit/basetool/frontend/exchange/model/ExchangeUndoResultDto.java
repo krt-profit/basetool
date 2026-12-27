@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param lostLoadouts the loadouts that went with a loaner the undo ended, cut to a bounded list
  *     (REQ-LXCH-008)
  * @param lostLoadoutsTotal how many loadouts went that way
+ * @param endedShares how many of the restored entries are shares that ended
  */
 @DtoMirror
 public record ExchangeUndoResultDto(
@@ -47,7 +48,8 @@ public record ExchangeUndoResultDto(
     @NotNull List<LeftOutItem> leftOut,
     int leftOutTotal,
     @NotNull List<LostLoadout> lostLoadouts,
-    int lostLoadoutsTotal) {
+    int lostLoadoutsTotal,
+    int endedShares) {
 
   /**
    * One entry the undo left alone.

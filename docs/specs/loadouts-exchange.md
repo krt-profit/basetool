@@ -4,7 +4,7 @@
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)
 > **Status:** Partly implemented: the slot kinds, the scopes, the feed, the resolved view, the change sets,
-> their undo and the private notes. The decisions come from the wayfinder map
+> their undo, the private notes and sharing by code. The decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820).
 
@@ -40,7 +40,7 @@ It is no field of the ship. Paths are below `/exchange/v1`:
 | `GET /me/loadouts/{id}/notes` | `.notes` | the notes of one loadout |
 | `POST /me/loadouts/{id}/notes/changes` | `.notes` | sets and deletes notes |
 | `POST /me/loadouts/{id}/share`, `POST /me/loadouts/{id}/share/end` | `.share` | creates or ends the share |
-| `POST /share-codes/open` | `.read` or `exchange.traderoutes.plan` | opens a code of either kind |
+| `POST /share-codes/open` | `.read`; `exchange.traderoutes.plan` as well (specified, not implemented) | opens a code of either kind |
 | `POST /me/loadouts/take-over` | `.write` | copies a shared loadout onto an own ship |
 
 - An administrator acts as a plain member (REQ-XCH-009).
@@ -50,7 +50,8 @@ It is no field of the ship. Paths are below `/exchange/v1`:
 
 **Acceptance**
 
-- [ ] Every route is listed in `ExchangeRoutes` and the frozen seam with its method and scope.
+- [x] Every route is listed in `ExchangeRoutes` and the frozen seam with its method and scope.
+  *`ExchangeRelaySeamParityTest`*
 - [x] An id of another member's loadout or ship answers like an unknown one, and its row is never locked.
   *`ExchangeLoadoutControllerTest`, `ExchangeLoadoutWriteControllerTest`*
 
@@ -256,8 +257,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   ship it created stays with it as `HOLDS_OWN_LOADOUTS`. A loadout that comes back from the journal
   returns without the part. Stock is left alone as `GONE` or `CHANGED_AFTERWARDS`, named by the
   item or material that stays.
-- **An undo locks the refinery orders it sets back before any stock row or ship,** after the items and the
-  Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
+- **An undo locks the refinery orders it sets back before any stock row or ship,** after the items, the
+  Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its
+  exclusive one, and the member's sharing lock (REQ-LOADOUT-042) when it ends shares.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
@@ -278,8 +280,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   to the member's undo names them with the loaner's type, 100 at most and always the total; an
   administrator's undo sends the member the notice of REQ-LOADOUT-055 instead.
 - **A loadout the client created stays when the member shared it or chose it for an unfinished mission.** It
-  is skipped as `CHANGED_AFTERWARDS`, the answer tells the member why, and the ship the client created for it
-  stays as well.
+  is skipped as `CHANGED_AFTERWARDS`, the page tells the member why, and the ship the client created for it
+  stays as well. A share is the member's own when this client did not start it.
 - A loadout or mark on a ship the client both created and deleted counts as set back.
 - **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
   ship's journal state keeps the id and the counters of each loadout. A row without them brings the
@@ -313,8 +315,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   sends, since an earlier op of the set can make them right. The locks of REQ-LXCH-006 let two sets at once
   count one after the other.
 - **Undoing a client's writes ends the shares it created** in that span, for the member's undo and the
-  admin's. A share stores the client that made it. Disconnecting a client ends none, but names their
-  number.
+  admin's, when it covers loadouts or everything. `exchange_share_origin` keeps which client and
+  installation started a running share, and goes with it. The undo takes the member's sharing lock before
+  the locks of the loaners and ships. Disconnecting a client ends none, but names their number.
 - **An admin's undo never shows note entries:** not in its counts, the installation picker or the list of
   skipped entries (REQ-XCH-034).
 
@@ -350,8 +353,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] Without a write of the member after the first run, a loadout the undo brings back and a second retype,
   the mark ends on the same loadout whether the runs are undone one by one or at once.
   *`ExchangeLoadoutUndoRandomTest`*
-- [ ] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
-  only the client shared goes.
+- [x] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
+  only the client shared goes. *`ExchangeLoadoutUndoSharesTest`*
+- [x] An undo ends the shares the client started in the span and no other, and a ban at the same moment
+  ends each share once. *`ExchangeLoadoutUndoSharesTest`*
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.
   *`ExchangeLoadoutUndoShipsTest`*
 - [x] An undo locks the marks of its ships in ascending order of the ids, and its refinery orders before its
@@ -374,20 +379,34 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 
 - **Creating** is idempotent, since a loadout has at most one code. Creating and ending are audited with the
   client. A sharing ban refuses creating.
+- **A share that runs already stays the share of whoever started it.** The client's call answers with its
+  code as a success, and an undo of the client leaves the share alone. A client can end it.
 - **Opening** answers the kind of the code. A shared loadout comes with the content of REQ-LOADOUT-038
   for a client with `.read`, and as its kind only for one without. For a route only the kind comes; the
   client opens it through REQ-TXCH-014.
 - **Taking over** names the code, an own ship or loaner, and optionally a name, under the rules of
   REQ-LOADOUT-039.
+- **A repeated take-over copies nothing twice.** The gateway relays the `Idempotency-Key`, and
+  `exchange_loadout_take_over` keeps it with the copy, unique per member and client, as a bank raise and a
+  job-order create keep theirs (REQ-BXCH-004, REQ-OXCH-004). A repeat answers the first copy as it is, renamed
+  or not, also when the share ended; it costs no lookup and is not journaled. The key goes with the copy, so
+  once that is deleted the same key copies again. The lookup runs under the member's loaner lock, so two
+  repeats never both copy. It is the only create here that needs this: a `create` names its `externalId`, and a
+  slot takes one note.
 - Opening and taking over each cost one lookup of the budget of REQ-TRADE-090.
 - **A code travels in the body only** and stays out of paths, logs and the journal. An answer that carries
   one is not cached for replay.
 
 **Acceptance**
 
-- [ ] Sharing twice gives the same code; a banned member's client gets `SHARING_BANNED`.
-- [ ] An unknown and an ended code answer alike, and lookups by web and client count together.
-- [ ] No stored idempotent answer holds a code.
+- [x] Sharing twice gives the same code; a banned member's client gets `SHARING_BANNED`.
+  *`ExchangeLoadoutShareControllerTest`*
+- [x] An unknown and an ended code answer alike, and lookups by web and client count together.
+  *`ExchangeLoadoutShareControllerTest`*
+- [x] No stored idempotent answer holds a code. *`ExchangeLoadoutShareRouteTest`*
+- [x] A take-over sent again under its key answers the first copy, renamed and with the share ended, also beside
+  the first; another member, client or key gets a copy of its own, and so does the same key once the copy is
+  deleted. *`ExchangeLoadoutTakeOverKeyTest`, `ExchangeLoadoutShareRouteTest`*
 
 ### Trade routes
 

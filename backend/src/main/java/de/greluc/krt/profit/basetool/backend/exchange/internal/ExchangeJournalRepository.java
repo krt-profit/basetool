@@ -267,20 +267,25 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       @Param("since") Instant since);
 
   /**
-   * The scope filter the bulk undo queries share; a {@code null} parameter matches everything but
-   * the loadout notes, which an admin does not learn of (REQ-LXCH-008).
+   * What the bulk undo queries count: the writes that are not undone and the running shares the
+   * client started. A {@code null} parameter matches everything but the loadout notes, which an
+   * admin does not learn of (REQ-LXCH-008).
    */
   String BULK_SCOPE =
       """
-      FROM exchange_journal
-      WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
-        AND resource <> 'LOADOUT_NOTE'
-        AND (CAST(:installationKey AS VARCHAR) IS NULL OR installation_key = :installationKey)
+      FROM (
+        SELECT user_id, installation_key, resource FROM exchange_journal
+        WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+          AND resource <> 'LOADOUT_NOTE'
+        UNION ALL
+        SELECT user_id, installation_key, 'LOADOUT' FROM exchange_share_origin
+        WHERE client_id = :clientId AND created_at >= :since) undoable
+      WHERE (CAST(:installationKey AS VARCHAR) IS NULL OR installation_key = :installationKey)
         AND (CAST(:resource AS VARCHAR) IS NULL OR resource = :resource)
       """;
 
   /**
-   * Lists the members with writes of a client in a bulk undo's scope that are not undone.
+   * Lists the members with something of a client in a bulk undo's scope.
    *
    * @param clientId the client
    * @param since the start of the span
@@ -296,7 +301,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       @Param("resource") @Nullable String resource);
 
   /**
-   * Counts a client's writes in a bulk undo's scope that are not undone.
+   * Counts what a bulk undo's scope holds of a client.
    *
    * @param clientId the client
    * @param since the start of the span
@@ -312,8 +317,8 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       @Param("resource") @Nullable String resource);
 
   /**
-   * Counts a client's writes that are not undone since a point in time per member and installation,
-   * for choosing one installation to undo.
+   * Counts what a client did since a point in time and an undo would take back, per member and
+   * installation, for choosing one installation to undo.
    *
    * @param clientId the client
    * @param since the start of the span
@@ -323,9 +328,13 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       value =
           """
           SELECT user_id AS userId, installation_key AS installationKey, COUNT(*) AS entries
-          FROM exchange_journal
-          WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
-            AND resource <> 'LOADOUT_NOTE'
+          FROM (
+            SELECT user_id, installation_key FROM exchange_journal
+            WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+              AND resource <> 'LOADOUT_NOTE'
+            UNION ALL
+            SELECT user_id, installation_key FROM exchange_share_origin
+            WHERE client_id = :clientId AND created_at >= :since) undoable
           GROUP BY user_id, installation_key
           ORDER BY COUNT(*) DESC, user_id, installation_key
           LIMIT 500

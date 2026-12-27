@@ -420,7 +420,7 @@ class ExchangeLoadoutUndo {
     }
 
     private @Nullable ExchangeUndoSkipReason takeAway(@NotNull UUID loadoutId) {
-      if (scope.ships().hasOthersNote(loadoutId)) {
+      if (scope.ships().isUsedByOthers(loadoutId)) {
         return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
       }
       ExchangeUndoSkipReason reason =

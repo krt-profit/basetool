@@ -108983,6 +108983,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ConnectedInstallationDto"
             }
+          },
+          "shares" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -111284,6 +111288,10 @@
       "ExchangeUndoResultDto" : {
         "type" : "object",
         "properties" : {
+          "endedShares" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "inactiveLoadouts" : {
             "type" : "array",
             "items" : {

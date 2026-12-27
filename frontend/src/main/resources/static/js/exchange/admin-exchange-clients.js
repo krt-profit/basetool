@@ -586,6 +586,7 @@ function initAdminExchangeClients() {
                 /** @type {Record<string, string>} */
                 reasons: {
                     CHANGED_AFTERWARDS: text(data, 'reasonChangedAfterwards'),
+                    'LOADOUT:CHANGED_AFTERWARDS': text(data, 'reasonChangedAfterwardsLoadout'),
                     GONE: text(data, 'reasonGone'),
                     ACTIVE_LOADOUT_GONE: text(data, 'reasonActiveLoadoutGone'),
                     HOLDS_OWN_LOADOUTS: text(data, 'reasonHoldsOwnLoadouts'),
@@ -860,7 +861,11 @@ function initAdminExchangeClients() {
                         body,
                         i18n.skippedTitle,
                         skipped.map((entry) => {
-                            const reason = i18n.reasons[entry.reason || ''] || entry.reason || '';
+                            const reason =
+                                i18n.reasons[`${entry.resource}:${entry.reason}`] ||
+                                i18n.reasons[entry.reason || ''] ||
+                                entry.reason ||
+                                '';
                             const who = entry.memberName || i18n.unnamed;
                             if (!entry.resource) {
                                 return `${who} \u2013 ${reason}`;

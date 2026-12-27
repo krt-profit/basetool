@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSharing;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,7 +38,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Tells a client's own loadouts and notes from everybody else's work, which no undo deletes
- * (REQ-LXCH-008). Its own is what the client created and nobody else wrote since.
+ * (REQ-LXCH-008). Its own is what the client created and nobody else wrote, shared or chose for a
+ * mission since.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,6 +47,9 @@ class ExchangeClientWork {
 
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeLoadoutJournal journal;
+  private final ExchangeShareOriginRepository shareOrigins;
+  private final ShareCodes shareCodes;
+  private final LoadoutSharing sharing;
 
   /**
    * Picks the loadouts that hold more than the client's own work.
@@ -49,7 +57,7 @@ class ExchangeClientWork {
    * @param member the member
    * @param clientId the client, whichever of its installations wrote
    * @param loadouts the member's loadouts as they are stored
-   * @return the ones others wrote
+   * @return the ones others wrote or use
    */
   @NotNull
   OthersWork othersOf(
@@ -60,20 +68,36 @@ class ExchangeClientWork {
     Map<String, List<ExchangeJournalEntry>> writes =
         journalRepository.findLoadoutWrites(member, clientId).stream()
             .collect(Collectors.groupingBy(ExchangeJournalEntry::getEntityKey));
-    Set<UUID> noted =
+    Set<UUID> used = usedByOthers(member, clientId, idsOf(loadouts, _ -> true));
+    Set<UUID> kept =
         idsOf(
             loadouts,
             loadout ->
-                loadout.notes().entrySet().stream()
-                    .anyMatch(note ->
-                        !journal.isOwnNote(writesTo(writes, note.getKey()), note.getValue())));
+                used.contains(loadout.id())
+                    || loadout.notes().entrySet().stream()
+                        .anyMatch(note ->
+                            !journal.isOwnNote(writesTo(writes, note.getKey()), note.getValue())));
     Set<UUID> others =
         idsOf(
             loadouts,
             loadout ->
-                noted.contains(loadout.id())
+                kept.contains(loadout.id())
                     || !journal.isOwnLoadout(writesTo(writes, loadout.id()), loadout));
-    return new OthersWork(others, noted);
+    return new OthersWork(others, kept);
+  }
+
+  private @NotNull Set<UUID> usedByOthers(
+      @NotNull UUID member, @NotNull String clientId, @NotNull Set<UUID> loadoutIds) {
+    Set<UUID> started = shareOrigins.findShareIds(member, clientId);
+    Set<UUID> used = new HashSet<>(sharing.chosenAmong(loadoutIds));
+    shareCodes
+        .shareIdsOf(ShareKind.LOADOUT, loadoutIds)
+        .forEach((loadoutId, shareId) -> {
+          if (!started.contains(shareId)) {
+            used.add(loadoutId);
+          }
+        });
+    return used;
   }
 
   private static @NotNull List<ExchangeJournalEntry> writesTo(
@@ -92,11 +116,12 @@ class ExchangeClientWork {
   /**
    * The loadouts others worked on.
    *
-   * @param loadouts those somebody else created or changed, a note of theirs included
-   * @param noted those among them with a note somebody else wrote
+   * @param loadouts those somebody else created, changed or uses
+   * @param kept those among them with a note somebody else wrote, with a share the client did not
+   *     start or chosen for an unfinished mission, which their counters do not tell
    */
   record OthersWork(
-      @NotNull @Unmodifiable Set<UUID> loadouts, @NotNull @Unmodifiable Set<UUID> noted) {
+      @NotNull @Unmodifiable Set<UUID> loadouts, @NotNull @Unmodifiable Set<UUID> kept) {
 
     /** Nobody else's work. */
     static final OthersWork NONE = new OthersWork(Set.of(), Set.of());

@@ -101,13 +101,14 @@ final class ExchangeUndoShips {
   }
 
   /**
-   * Tells whether a loadout has a note that is not the client's own.
+   * Tells whether a loadout has a note that is not the client's own, is shared by somebody else or
+   * chosen for an unfinished mission.
    *
    * @param loadoutId the loadout
    * @return whether it does
    */
-  boolean hasOthersNote(@NotNull UUID loadoutId) {
-    return othersWork.get().noted().contains(loadoutId);
+  boolean isUsedByOthers(@NotNull UUID loadoutId) {
+    return othersWork.get().kept().contains(loadoutId);
   }
 
   /**
