@@ -177,6 +177,26 @@ export const settle = async () => {
     }
 };
 
+/**
+ * Lays out a strip of two tabs that is wider than its page: the first tab ends left of what shows and
+ * the second begins right of it.
+ *
+ * @param {any} strip the strip
+ * @returns {any} the strip
+ */
+export function wideStrip(strip) {
+    Object.assign(strip, { clientWidth: 200, scrollWidth: 500 });
+    const places = [
+        [strip, 0, 200],
+        [strip.children[0], -100, 0],
+        [strip.children[1], 300, 400],
+    ];
+    for (const [element, left, right] of places) {
+        element.getBoundingClientRect = () => ({ left, right, width: right - left });
+    }
+    return strip;
+}
+
 /** The read of the ratings of the stops a and b. */
 export const READ_RATINGS = 'GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b';
 

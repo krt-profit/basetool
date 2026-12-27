@@ -126,10 +126,10 @@ export class FlightView {
         this.resting = /** @type {number | null} */ (null);
         krtHtml.set(
             host,
-            krtHtml`<div class="visually-hidden" role="status" data-flight-said></div><div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div><div class="flight-notice" role="alert" data-flight-notice></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
+            krtHtml`<div class="visually-hidden" role="status" data-flight-said></div><div class="flight-scroll" data-flight-scroll><div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div></div><div class="flight-notice" role="alert" data-flight-notice></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
         );
         /** Marks the stop at the top of the timeline after a redraw. */
-        this.follow = bindStopIndex(host, this.part('body'));
+        this.follow = bindStopIndex(host, [this.part('body'), this.part('scroll')]);
         /** Draws the flight, after a press on it ended. */
         this.draw = heldDraw(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
@@ -220,7 +220,7 @@ export class FlightView {
     /**
      * Finds a part of the view.
      *
-     * @param {'said' | 'head' | 'body' | 'notice' | 'foot'} name its name
+     * @param {'said' | 'scroll' | 'head' | 'body' | 'notice' | 'foot'} name its name
      * @returns {HTMLElement} the part
      */
     part(name) {
@@ -327,12 +327,19 @@ export class FlightView {
         this.draw();
     }
 
+    /** Shows the body from its top. In a low window it scrolls together with the head, which leaves the view. */
+    toTop() {
+        const body = this.part('body');
+        body.scrollTop = 0;
+        body.scrollIntoView({ block: 'start' });
+    }
+
     /** Scrolls to the top and moves the focus to the heading that waits for it. */
     showTop() {
         const { top } = this;
         if (top === null) return;
         this.top = null;
-        this.part('body').scrollTop = 0;
+        this.toTop();
         /** @type {HTMLElement | null} */ (this.host.querySelector(top))?.focus();
     }
 
@@ -344,7 +351,7 @@ export class FlightView {
     showBanner({ editing: { refused } }) {
         if (refused === this.warned) return;
         this.warned = refused;
-        if (refused) this.part('body').scrollTop = 0;
+        if (refused) this.toTop();
     }
 
     /**

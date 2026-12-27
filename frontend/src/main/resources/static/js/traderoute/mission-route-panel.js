@@ -128,6 +128,12 @@ export class MissionRoutePanel {
         this.url = storedRouteUrl('mission', { id: routeId, missionId: ports.missionId });
         /** @type {'plan' | 'today'} */
         this.shown = 'plan';
+        /**
+         * The tab that was brought into view last, so that a redraw leaves the strip where it is.
+         *
+         * @type {'plan' | 'today'}
+         */
+        this.revealed = this.shown;
         this.detail = /** @type {MissionRouteDetail | null} */ (null);
         /** The read the shown plan came from, and the content version of that plan. */
         this.shownRead = { number: 0, version: 0 };
@@ -437,12 +443,20 @@ export class MissionRoutePanel {
     show(shown) {
         this.shown = shown;
         this.drawTabs();
-        revealTab(
-            /** @type {HTMLElement} */ (this.box.querySelector(`[data-mission-tab="${shown}"]`)),
-        );
+        if (shown !== this.revealed) {
+            this.revealed = shown;
+            revealTab(
+                /** @type {HTMLElement} */ (
+                    this.box.querySelector(`[data-mission-tab="${shown}"]`)
+                ),
+            );
+        }
         const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
         const part = shown === 'plan' ? this.plan : this.today;
-        if (!place.contains(part)) place.replaceChildren(part);
+        if (!place.contains(part)) {
+            place.replaceChildren(part);
+            if (shown === 'today') this.view.attached();
+        }
         if (shown === 'plan') this.follow();
     }
 

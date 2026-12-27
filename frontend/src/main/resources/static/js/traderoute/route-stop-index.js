@@ -114,10 +114,10 @@ function belowJump(tile) {
  * Lets the bar of a result follow the scrolling and jump.
  *
  * @param {HTMLElement} result the element the result is drawn in
- * @param {EventTarget} [scroller] what scrolls the timeline, the page when left out
+ * @param {EventTarget[]} [scrollers] what may scroll the timeline, the page when left out
  * @returns {() => void} marks the chip of the current stop, for the time after a redraw
  */
-export function bindStopIndex(result, scroller = window) {
+export function bindStopIndex(result, scrollers = [window]) {
     const bar = () => /** @type {HTMLElement | null} */ (result.querySelector('.route-index'));
     const tiles = () => [...result.querySelectorAll(TILE)];
     /** The tile a chip brought up last, and where the page stood then. */
@@ -138,18 +138,17 @@ export function bindStopIndex(result, scroller = window) {
         });
     };
     let waiting = false;
-    scroller.addEventListener(
-        'scroll',
-        () => {
-            if (waiting) return;
-            waiting = true;
-            window.requestAnimationFrame(() => {
-                waiting = false;
-                follow();
-            });
-        },
-        { passive: true },
-    );
+    const followSoon = () => {
+        if (waiting) return;
+        waiting = true;
+        window.requestAnimationFrame(() => {
+            waiting = false;
+            follow();
+        });
+    };
+    for (const scroller of scrollers) {
+        scroller.addEventListener('scroll', followSoon, { passive: true });
+    }
     result.addEventListener('click', (event) => {
         const chip = /** @type {Element} */ (event.target).closest('[data-route-jump]');
         if (!chip) return;

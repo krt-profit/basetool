@@ -27,11 +27,13 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJ
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItemJpql.SELECTABLE_ITEM;
 
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.jpa.HibernateHints;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -40,6 +42,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -418,7 +421,8 @@ public interface GameItemRepository
   /**
    * Holds items against a merge until the caller's transaction ends, in ascending order, as the
    * foreign-key check of a row that names them does. A merge under way is waited for. Call it
-   * before locking rows a merge moves, because a merge locks its items first.
+   * before locking rows a merge moves, because a merge locks its items first. Of the caller's
+   * pending changes it flushes only those to items.
    *
    * @param ids the items about to be named; never empty
    * @return the ones that still exist
@@ -426,6 +430,7 @@ public interface GameItemRepository
   @Query(
       value = "SELECT id FROM game_item WHERE id IN (:ids) ORDER BY id FOR KEY SHARE",
       nativeQuery = true)
+  @QueryHints(@QueryHint(name = HibernateHints.HINT_NATIVE_SPACES, value = "game_item"))
   List<UUID> holdAgainstMerge(@Param("ids") Collection<UUID> ids);
 
   /**

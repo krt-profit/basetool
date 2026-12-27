@@ -473,11 +473,14 @@ ship-type merge follows REQ-LOADOUT-019.
   answers `409`.
 - [x] A copy of a loadout that names the retired item answers `409` in the same case, and an undo leaves
   the item out.
+- [x] A write whose item stays locked, as during a P4K APPLY, answers `409 PESSIMISTIC_LOCK` before the
+  page gives up, and nothing is stored later.
 
-A save, a copy and an undo hold the items they name before they write a loadout, in the order in which
-a merge locks both.
+A save, a copy, a take-over and an undo hold the items they name before they write a loadout, in the
+order in which a merge locks both. A member's write waits for its ship and its items together at most as
+long as REQ-DATA-034 allows.
 
-**Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`
+**Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`, `BusyItemRefusalTest`
 
 #### REQ-LOADOUT-021 — Account merge and erasure
 
@@ -663,15 +666,14 @@ second request is `GET /api/v1/loadouts/marks`.
 - [x] A cargo module the member mounts makes the cargo unknown, since the export states no use for
   its grid.
 - [x] A dormant loadout, chosen or active, answers like the default one.
-- [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
+- [x] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
 The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
 starmap and the trade routes ask as well, so an active loadout has one drive for all three. The
 measuring tool takes a ship of the member's own hangar with the drive of its active loadout
-(REQ-MAP-004). The box stays open because it also needs the trade route, which comes with the
-trade-route epic (#4175).
+(REQ-MAP-004).
 
-**Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
+**Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`, `JourneyTimesAgreeTest`
 
 ### The editor
 

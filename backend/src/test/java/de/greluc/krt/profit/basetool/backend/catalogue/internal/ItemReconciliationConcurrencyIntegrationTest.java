@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands.StockBookInScope;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockLot;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
@@ -72,6 +73,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
   @Autowired private StockCommands stock;
   @Autowired private AuditRecorder auditRecorder;
+  @Autowired private LockWaitBound waitBound;
 
   @Test
   void busyStockInsertCanCommitBeforeAFreshMergeRescansAllReferences() throws Exception {
@@ -102,7 +104,8 @@ class ItemReconciliationConcurrencyIntegrationTest {
             observed,
             reports,
             p4kConflicts,
-            auditRecorder);
+            auditRecorder,
+            waitBound);
 
     try (var pool = Executors.newFixedThreadPool(2)) {
       var booking =

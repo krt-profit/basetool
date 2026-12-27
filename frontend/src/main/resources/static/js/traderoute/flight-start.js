@@ -22,6 +22,7 @@
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { flightKey, hiddenText } from '/js/traderoute/flight-text.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
+import { FLIGHT_PAGE } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
@@ -117,32 +118,79 @@ function notStarted({ reason, message }, whose) {
 }
 
 /**
+ * What a flight of the member's own starts from.
+ *
+ * @typedef {object} Departure
+ * @property {ComputedRoute} route the route
+ * @property {RouteSource | null} source the stored route behind it
+ * @property {boolean} isRead whether the flight that runs now could be read
+ * @property {Tell} tell shows why it does not fly
+ */
+
+/** How long a change to another page may take, in milliseconds, before this one counts as staying. */
+const LEAVES_WITHIN = 10_000;
+
+/** Whether a flight of the member's own starts from this page. */
+let isStarting = false;
+
+/**
  * Flies the shown route, from the source it has at the press, unless the page took another press until it
  * can fly.
  *
  * @param {RouteView} view the result
- * @returns {Promise<boolean>} whether the flight runs
+ * @param {() => unknown} show shows the flight that runs
  */
-export async function fly(view) {
-    view.renderStatus();
-    const storable = await view.storable({ what: 'fly' }, () => memberFlight.read());
-    if (!storable) return false;
-    const { route, source, more: isRead } = storable;
-    const tell = (/** @type {string | null} */ text) =>
-        text === null ? view.renderStatus() : view.showProblem(text);
-    return flyRoute(route, source, isRead, tell);
+export async function fly(view, show) {
+    await takeOff(async () => {
+        view.renderStatus();
+        const storable = await view.storable({ what: 'fly' }, () => memberFlight.read());
+        if (!storable) return null;
+        const { route, source, more: isRead } = storable;
+        const tell = (/** @type {string | null} */ text) =>
+            text === null ? view.renderStatus() : view.showProblem(text);
+        return { route, source, isRead, tell };
+    }, show);
+}
+
+/**
+ * Starts a flight of the member's own and shows it. A press until it shows does nothing, so nobody is asked
+ * about the flight that starts.
+ *
+ * @param {() => Promise<Departure | null>} find finds what to fly, null when the page took another press
+ * @param {() => unknown} show shows the flight that runs, with a promise that ends once it does
+ */
+export async function takeOff(find, show) {
+    if (isStarting) return;
+    const departure = await find();
+    if (!departure) return;
+    isStarting = true;
+    try {
+        if (await flyRoute(departure)) await show();
+    } finally {
+        isStarting = false;
+    }
+}
+
+/**
+ * Goes to the page that shows the flight. This page stands until that one loads, and the kernel loads it
+ * anew when the browser brings it back.
+ *
+ * @returns {Promise<void>} ends once the change should have happened
+ */
+export function goToFlight() {
+    window.location.assign(FLIGHT_PAGE);
+    return new Promise((resolve) => {
+        window.setTimeout(resolve, LEAVES_WITHIN);
+    });
 }
 
 /**
  * Flies a computed route. The member decides first about a flight that still runs.
  *
- * @param {ComputedRoute} route the route
- * @param {RouteSource | null} source the stored route behind it
- * @param {boolean} isRead whether the flight that runs now could be read
- * @param {Tell} tell shows why it does not fly
+ * @param {Departure} departure what to fly
  * @returns {Promise<boolean>} whether the flight runs
  */
-export async function flyRoute(route, source, isRead, tell) {
+async function flyRoute({ route, source, isRead, tell }) {
     if (!isRead) {
         tell(routeText('flight.lost'));
         return false;

@@ -115,19 +115,11 @@ class JobLanes {
    */
   @NotNull
   synchronized JobLane.Place take(@NotNull LaneKind kind, @NotNull JobOwner owner) {
-    JobLane lane = Objects.requireNonNull(lanes.get(kind));
-    if (lane.isMemberAtLimit(owner.memberId())) {
-      metrics.refused(RouteJobRefusal.EDIT_LIMIT);
-      throw TradeRouteProblemException.retryLater(
-          TradeRouteProblemCode.TRADE_ROUTE_EDIT_LIMIT_REACHED,
-          "error.traderoute.jobs.editLimit",
-          EDIT_STEP);
-    }
-    return switch (lane.take(owner)) {
+    return switch (Objects.requireNonNull(lanes.get(kind)).take(owner)) {
       case JobLane.Place place -> place;
       case JobLane.Refusal refusal -> {
         reasonOf(refusal, kind).ifPresent(metrics::refused);
-        throw kind.refuse();
+        throw problemOf(refusal, kind);
       }
     };
   }
@@ -137,9 +129,24 @@ class JobLanes {
   private static Optional<RouteJobRefusal> reasonOf(
       @NotNull JobLane.Refusal refusal, @NotNull LaneKind kind) {
     return switch (refusal) {
+      case MEMBER_LIMIT -> Optional.of(RouteJobRefusal.EDIT_LIMIT);
       case FULL -> Optional.of(kind.getWhenFull());
       case EXCHANGE_SHARE_USED -> Optional.of(RouteJobRefusal.EXCHANGE_SLOT_BUSY);
       case CLOSED -> Optional.empty();
+    };
+  }
+
+  /** What the member is told about a refusal. */
+  @NotNull
+  private static TradeRouteProblemException problemOf(
+      @NotNull JobLane.Refusal refusal, @NotNull LaneKind kind) {
+    return switch (refusal) {
+      case MEMBER_LIMIT ->
+          TradeRouteProblemException.retryLater(
+              TradeRouteProblemCode.TRADE_ROUTE_EDIT_LIMIT_REACHED,
+              "error.traderoute.jobs.editLimit",
+              EDIT_STEP);
+      case FULL, EXCHANGE_SHARE_USED, CLOSED -> kind.refuse();
     };
   }
 
