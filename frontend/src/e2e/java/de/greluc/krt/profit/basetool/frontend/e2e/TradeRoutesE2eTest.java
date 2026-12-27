@@ -165,6 +165,11 @@ class TradeRoutesE2eTest {
             page.locator("#route-ship-0-capital").boundingBox().y,
             1,
             "the fields beside each other stand on one line");
+        assertEquals(
+            page.locator("#route-ship-0-drive").boundingBox().width,
+            page.locator("#route-ship-0-count").boundingBox().width,
+            1,
+            "the count leaves no gap beside it");
         page.locator("[data-testid='route-times']").click();
         assertThat(page.locator("#route-times-modal")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);

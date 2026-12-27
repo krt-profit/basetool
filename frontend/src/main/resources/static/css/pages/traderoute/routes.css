@@ -319,7 +319,7 @@
         margin-top: var(--space-3);
     }
 
-    .route-fields > :has(> select) {
+    .route-fields > :is(:first-child, :has(> select)) {
         grid-column: 1 / -1;
     }
 
