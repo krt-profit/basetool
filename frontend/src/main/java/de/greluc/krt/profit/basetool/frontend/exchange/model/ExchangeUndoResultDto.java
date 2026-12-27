@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.frontend.exchange.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotStep;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,7 +47,7 @@ public record ExchangeUndoResultDto(
     @NotNull List<Skipped> skipped,
     @NotNull List<String> inactiveLoadouts,
     int inactiveLoadoutsTotal,
-    @NotNull List<LeftOutItem> leftOut,
+    @With @NotNull List<LeftOutItem> leftOut,
     int leftOutTotal,
     @NotNull List<LostLoadout> lostLoadouts,
     int lostLoadoutsTotal,
@@ -68,12 +70,15 @@ public record ExchangeUndoResultDto(
    * @param slot the path of the slot the part was in, or {@code null} for the paint
    * @param part what the part or paint was called, or {@code null} when no name was kept
    * @param partDe its German name, or {@code null}
+   * @param trail the slots from the topmost one down to the slot; empty for the paint and for a
+   *     slot the ship no longer lists
    */
   public record LeftOutItem(
       @NotNull String loadout,
       @Nullable String slot,
       @Nullable String part,
-      @Nullable String partDe) {}
+      @Nullable String partDe,
+      @NotNull List<SlotStep> trail) {}
 
   /**
    * One loadout that went with a loaner the member no longer holds.

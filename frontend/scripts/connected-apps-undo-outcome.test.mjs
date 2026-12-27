@@ -18,9 +18,10 @@
  */
 
 /**
- * Regression tests for the failed answers of an undo (REQ-XCH-022). One that leaves open whether the
- * undo happened makes the page offer to reload; a refusal shows the backend's own text. The page
- * runs with the real transport, the DOM, the network and the toasts are fake.
+ * Regression tests for the answers of an undo (REQ-XCH-022). What it did stands on the page and has
+ * the focus, and so does the notice of an answer that leaves open whether the undo happened; a
+ * refusal shows the backend's own text. The page runs with the real transport, the DOM, the network
+ * and the toasts are fake.
  */
 
 import assert from 'node:assert/strict';
@@ -44,7 +45,7 @@ const PAGE = flattenModule('exchange/connected-apps.js', {
     '/js/kernel/toast.js': [
         'function showFrontendErrorToast(message) { __ui.errors.push(message); }',
         'function showFrontendSuccessToast() {}',
-        'function showKrtConfirm(title) { __ui.confirms.push(title); return Promise.resolve(false); }',
+        'function showKrtConfirm() { __ui.questions += 1; return Promise.resolve(false); }',
     ].join('\n'),
 });
 
@@ -53,6 +54,22 @@ class FakeElement {
     dataset = {};
     listeners = {};
     value = '24';
+    hidden = true;
+    textContent = '';
+    children = [];
+    focused = 0;
+
+    appendChild(child) {
+        this.children.push(child);
+    }
+
+    replaceChildren(...children) {
+        this.children = children;
+    }
+
+    focus() {
+        this.focused += 1;
+    }
 
     addEventListener(type, listener) {
         this.listeners[type] = listener;
@@ -75,14 +92,17 @@ class FakeElement {
  * Lets a member undo an application's changes on the page.
  *
  * @param {Response} answer what the server answers
- * @returns {Promise<{ urls: string[], errors: string[], confirms: string[] }>} what the page sent
- *     and showed
+ * @returns {Promise<{ urls: string[], errors: string[], questions: number, result: FakeElement }>}
+ *     what the page sent and showed
  */
 async function undoAnswered(answer) {
-    const ui = { urls: [], errors: [], confirms: [] };
     const elements = Object.fromEntries(
-        ['ca-host', 'ca-undo-form', 'ca-undo-span'].map((id) => [id, new FakeElement()]),
+        ['ca-host', 'ca-undo-form', 'ca-undo-span', 'ca-undo-result'].map((id) => [
+            id,
+            new FakeElement(),
+        ]),
     );
+    const ui = { urls: [], errors: [], questions: 0, result: elements['ca-undo-result'] };
     const page = vm.createContext({
         __ui: ui,
         console: { warn() {} },
@@ -97,10 +117,11 @@ async function undoAnswered(answer) {
         addEventListener() {},
         fetch(url) {
             ui.urls.push(url);
-            return Promise.resolve(answer);
+            return Promise.resolve(ui.urls.length === 1 ? answer : new Response(''));
         },
         document: {
             addEventListener() {},
+            createElement: () => new FakeElement(),
             getElementById: (id) => elements[id] || null,
             querySelector: () => null,
             querySelectorAll: () => [],
@@ -113,7 +134,12 @@ async function undoAnswered(answer) {
     for (let round = 0; round < 10; round += 1) {
         await new Promise((resolve) => setImmediate(resolve));
     }
-    assert.deepEqual(ui.urls, ['/connected-apps/versekit/undo'], 'the page sends one undo');
+    assert.equal(ui.urls[0], '/connected-apps/versekit/undo');
+    assert.equal(
+        ui.urls.filter((url) => url.endsWith('/undo')).length,
+        1,
+        'the page sends one undo',
+    );
     return ui;
 }
 
@@ -122,8 +148,21 @@ const refused = await undoAnswered(
     Response.json({ code: 'EXCHANGE_UNDO_RUNNING', detail: RUNNING }, { status: 409 }),
 );
 assert.deepEqual(refused.errors, [RUNNING], 'a refused undo shows its own text');
-assert.deepEqual(refused.confirms, [], 'a refused undo has a known outcome');
+assert.equal(refused.result.hidden, true, 'a refused undo has no result');
 
 const lost = await undoAnswered(new Response('', { status: 502 }));
 assert.deepEqual(lost.errors, [], 'a lost answer is no failure');
-assert.deepEqual(lost.confirms, ['data-unknown-title'], 'a lost answer offers to reload');
+assert.equal(lost.questions, 0, 'a lost answer asks nothing');
+assert.equal(lost.result.hidden, false, 'a lost answer leaves a notice on the page');
+assert.deepEqual(
+    lost.result.children.map((child) => child.textContent),
+    ['data-unknown-title', 'data-unknown-body'],
+    'the notice says what is open and what to do',
+);
+assert.equal(lost.result.className, 'alert alert-warning ca-undo-result');
+assert.equal(lost.result.focused, 1, 'the notice has the focus');
+
+const done = await undoAnswered(Response.json({ restored: 2, skipped: [], endedShares: 0 }));
+assert.equal(done.result.hidden, false, 'the page shows what the undo did');
+assert.equal(done.result.className, 'alert alert-success ca-undo-result');
+assert.equal(done.result.focused, 1, 'the result has the focus, not the page');

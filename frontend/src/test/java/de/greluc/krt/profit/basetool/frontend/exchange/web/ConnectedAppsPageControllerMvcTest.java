@@ -44,8 +44,13 @@ import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedInstallationDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoRequestDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoResultDto;
+import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoResultDto.LeftOutItem;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotName;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotStep;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -59,6 +64,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -623,6 +629,60 @@ class ConnectedAppsPageControllerMvcTest {
             eq(new ExchangeUndoRequestDto(Instant.parse("2026-09-27T10:00:00Z"))),
             eq(ExchangeUndoResultDto.class),
             eq("versekit"));
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void whatAnUndoLeftOut_isNamedByTheSlotsOfTheLoadoutPage() throws Exception {
+    SlotStep turret =
+        new SlotStep(
+            "hardpoint_remote_top",
+            new SlotName(LoadoutSlotKind.TURRET, List.of(SlotPosition.TOP), null),
+            null);
+    SlotStep gun =
+        new SlotStep(
+            "hardpoint_remote_top/gun_02",
+            new SlotName(LoadoutSlotKind.WEAPON_GUN, List.of(), 2),
+            null);
+    when(backendApiClient.post(
+            eq("/api/v1/connected-apps/{clientId}/undo"),
+            any(ExchangeUndoRequestDto.class),
+            eq(ExchangeUndoResultDto.class),
+            eq("versekit")))
+        .thenReturn(
+            new ExchangeUndoResultDto(
+                1,
+                List.of(),
+                List.of(),
+                0,
+                List.of(
+                    new LeftOutItem("Escort", gun.path(), "Badger", null, List.of(turret, gun)),
+                    new LeftOutItem("Escort", "hardpoint_gone", "Badger", null, List.of()),
+                    new LeftOutItem("Escort", null, "Twilight", null, List.of())),
+                3,
+                List.of(),
+                0,
+                0));
+
+    undo("de")
+        .andExpect(
+            jsonPath("$.leftOut[0].slot").value("Ferngesteuerter Turm Oberseite › Waffenplatz 2"))
+        .andExpect(jsonPath("$.leftOut[1].slot").value("hardpoint_gone"))
+        .andExpect(jsonPath("$.leftOut[2].part").value("Twilight"))
+        .andExpect(jsonPath("$.leftOutTotal").value(3));
+    undo("en").andExpect(jsonPath("$.leftOut[0].slot").value("Remote turret top › Weapon mount 2"));
+  }
+
+  private ResultActions undo(String language) throws Exception {
+    return mockMvc
+        .perform(
+            post("/connected-apps/versekit/undo")
+                .param("lang", language)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"since\":\"2026-09-27T10:00:00Z\"}")
+                .with(csrf()))
+        .andExpect(status().isOk());
   }
 
   @Test

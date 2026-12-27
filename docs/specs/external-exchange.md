@@ -1964,7 +1964,10 @@ nothing but its undo lock meanwhile. **For each later lock every undo waits at m
 member's own undo answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and
 nothing is undone. An undo that waits for the hierarchy, or for several locks in a row, can still outlast the
 page's request and commit. The member's page then does not say that nothing changed: it says that the outcome
-is open and offers to reload (`undoOutcomeUnknown`).
+is open and that the member should check their data once the Basetool answers again (`undoOutcomeUnknown`).
+It offers no reload, which would lose the page while the server does not answer. This notice and the result
+of an undo stand in the same place on the page and get the focus, since the button that opened the dialog is
+gone with the refreshed list.
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -1996,8 +1999,10 @@ action and preserves the existing public skip reasons.
 - [x] The undo question of the member and of the admin is two sentences and four points, in German and
   English. *`ConnectedAppsPageControllerMvcTest`, `AdminExchangeClientsPageControllerMvcTest`,
   `JobOrderConnectedAppsTextsTest`.*
-- [x] The page of an undo without an answer says that the outcome is open and offers to reload.
-  *`connected-apps-undo-outcome.test.mjs`, `ConnectedAppsPageControllerMvcTest`.*
+- [x] The page of an undo without an answer says that the outcome is open, and offers no reload. This
+  notice and the result of an undo have the focus. *`connected-apps-undo-outcome.test.mjs`,
+  `ConnectedAppsPageControllerMvcTest`,
+  `ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`.*
 - [x] Several writes of one change set to one entry are taken back to the state before the first.
   *`ExchangeLoadoutUndoTest`.*
 - [x] An entry without a change-log entry is skipped, the reach follows the configured retention, a

@@ -20,9 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemName;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEntryView;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
@@ -37,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -60,8 +56,7 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
   private final HeldLoadoutRepository held;
   private final LoadoutEquipmentStore store;
   private final LoadoutItemNames itemNames;
-  private final LoadoutShipTypes shipTypes;
-  private final LoadoutCatalogueReader catalogueReader;
+  private final HeldLoadoutContents contents;
   private final LoadoutNoteMarks noteMarks;
   private final LoadoutNoteRepository notes;
 
@@ -158,29 +153,14 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
     if (loadouts.isEmpty()) {
       return List.of();
     }
-    Map<UUID, LoadoutEquipment> equipment = equipmentOf(loadouts);
-    Set<UUID> carrying =
-        shipTypes.carrying(
-            loadouts.stream().map(HeldLoadout::shipTypeId).collect(Collectors.toSet()));
-    LoadoutCatalogue catalogue =
-        catalogueReader.read(
-            carrying,
-            equipment.values().stream()
-                .flatMap(parts -> parts.itemIds().stream())
-                .collect(Collectors.toUnmodifiableSet()));
+    HeldLoadoutContents.Contents read = contents.read(loadouts);
     Map<UUID, NotesMark> marks =
         switch (notes) {
           case GRANTED -> noteMarks.of(loadouts.stream().map(HeldLoadout::id).toList());
           case WITHHELD -> Map.of();
         };
     return loadouts.stream()
-        .map(loadout ->
-            judged(
-                loadout,
-                Objects.requireNonNull(equipment.get(loadout.id())),
-                carrying.contains(loadout.shipTypeId()),
-                catalogue,
-                marks.get(loadout.id())))
+        .map(loadout -> judged(loadout, read, marks.get(loadout.id())))
         .toList();
   }
 
@@ -188,22 +168,17 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
    * Judges one loadout.
    *
    * @param loadout the loadout
-   * @param sets what it sets
-   * @param awake whether the ship's type carries loadouts
-   * @param catalogue the snapshot
+   * @param read what the loadouts read with it set
    * @param notes the mark of its notes, or {@code null}
    * @return the judged loadout
    */
   private static @NotNull MemberLoadout judged(
       @NotNull HeldLoadout loadout,
-      @NotNull LoadoutEquipment sets,
-      boolean awake,
-      @NotNull LoadoutCatalogue catalogue,
+      @NotNull HeldLoadoutContents.Contents read,
       @Nullable NotesMark notes) {
-    LoadoutStatuses statuses =
-        awake
-            ? LoadoutStatuses.of(LoadoutResolver.resolve(loadout.shipTypeId(), sets, catalogue))
-            : LoadoutStatuses.NONE;
+    LoadoutEquipment sets = read.of(loadout);
+    Optional<ResolvedLoadout> resolved = read.resolve(loadout);
+    LoadoutStatuses statuses = resolved.map(LoadoutStatuses::of).orElse(LoadoutStatuses.NONE);
     return new MemberLoadout(
         loadout.id(),
         loadout.shipId(),
@@ -212,8 +187,8 @@ public class MemberLoadoutService implements MemberLoadoutReader, LoadoutStateRe
         loadout.buildVersion(),
         loadout.counters(),
         loadout.activeSince(),
-        !awake,
-        LoadoutDtos.paint(sets.paintItemId(), catalogue, statuses),
+        resolved.isEmpty(),
+        LoadoutDtos.paint(sets.paintItemId(), read.catalogue(), statuses),
         sets.entries().values().stream()
             .map(entry -> new LoadoutEntryView(LoadoutDtos.entry(entry), statuses.of(entry)))
             .toList(),

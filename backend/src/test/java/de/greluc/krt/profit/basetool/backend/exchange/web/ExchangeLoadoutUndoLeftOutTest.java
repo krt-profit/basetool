@@ -23,12 +23,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto.LeftOutItem;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotName;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotPosition;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotStep;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,6 +57,17 @@ import org.springframework.web.context.WebApplicationContext;
 class ExchangeLoadoutUndoLeftOutTest {
 
   private static final long SPAN_SECONDS = 3600;
+
+  private static final SlotStep NOSE_SLOT =
+      new SlotStep(
+          ExchangeLoadoutStage.NOSE,
+          new SlotName(LoadoutSlotKind.WEAPON_GUN, List.of(SlotPosition.NOSE), null),
+          null);
+  private static final SlotStep TAIL_SLOT =
+      new SlotStep(
+          ExchangeLoadoutStage.TAIL,
+          new SlotName(LoadoutSlotKind.WEAPON_GUN, List.of(), null),
+          null);
 
   @Autowired private WebApplicationContext context;
   @Autowired private ExchangeUndoService undoService;
@@ -109,9 +125,9 @@ class ExchangeLoadoutUndoLeftOutTest {
     assertThat(result.leftOutTotal()).isEqualTo(3);
     assertThat(result.leftOut())
         .containsExactly(
-            new LeftOutItem("Escort", null, paintName, null),
-            new LeftOutItem("Escort", ExchangeLoadoutStage.NOSE, gunName, gunNameDe),
-            new LeftOutItem("Racing", ExchangeLoadoutStage.TAIL, gunName, gunNameDe));
+            new LeftOutItem("Escort", null, paintName, null, List.of()),
+            lost("Escort", NOSE_SLOT, gunName, gunNameDe),
+            lost("Racing", TAIL_SLOT, gunName, gunNameDe));
     assertThat(entries()).isEqualTo(1);
   }
 
@@ -136,8 +152,7 @@ class ExchangeLoadoutUndoLeftOutTest {
 
     ExchangeUndoResultDto result = undo();
 
-    assertThat(result.leftOut())
-        .containsExactly(new LeftOutItem("Escort", ExchangeLoadoutStage.NOSE, gunName, gunNameDe));
+    assertThat(result.leftOut()).containsExactly(lost("Escort", NOSE_SLOT, gunName, gunNameDe));
     assertThat(entries()).isZero();
   }
 
@@ -150,8 +165,7 @@ class ExchangeLoadoutUndoLeftOutTest {
             .formatted(escort));
     vanish(stage.gun);
 
-    assertThat(undo().leftOut())
-        .containsExactly(new LeftOutItem("Escort", ExchangeLoadoutStage.NOSE, gunName, gunNameDe));
+    assertThat(undo().leftOut()).containsExactly(lost("Escort", NOSE_SLOT, gunName, gunNameDe));
   }
 
   @Test
@@ -162,8 +176,7 @@ class ExchangeLoadoutUndoLeftOutTest {
     stage.removeShip(mockMvc, member, ship);
     vanish(stage.gun);
 
-    assertThat(undo().leftOut())
-        .containsExactly(new LeftOutItem("Escort", ExchangeLoadoutStage.TAIL, gunName, gunNameDe));
+    assertThat(undo().leftOut()).containsExactly(lost("Escort", TAIL_SLOT, gunName, gunNameDe));
   }
 
   @Test
@@ -195,8 +208,7 @@ class ExchangeLoadoutUndoLeftOutTest {
         member);
     vanish(stage.gun);
 
-    assertThat(undo().leftOut())
-        .containsExactly(new LeftOutItem("Escort", ExchangeLoadoutStage.NOSE, null, null));
+    assertThat(undo().leftOut()).containsExactly(lost("Escort", NOSE_SLOT, null, null));
   }
 
   @Test
@@ -212,7 +224,16 @@ class ExchangeLoadoutUndoLeftOutTest {
     ExchangeUndoResultDto result = undo();
 
     assertThat(result.leftOut()).hasSize(ExchangeUndoResultDto.MAX_LISTED);
+    assertThat(result.leftOut()).allSatisfy(item -> assertThat(item.trail()).isEmpty());
     assertThat(result.leftOutTotal()).isEqualTo(ExchangeUndoResultDto.MAX_LISTED + more);
+  }
+
+  private static @NotNull LeftOutItem lost(
+      @NotNull String loadout,
+      @NotNull SlotStep slot,
+      @Nullable String part,
+      @Nullable String partDe) {
+    return new LeftOutItem(loadout, slot.path(), part, partDe, List.of(slot));
   }
 
   private @NotNull ExchangeUndoResultDto undo() {

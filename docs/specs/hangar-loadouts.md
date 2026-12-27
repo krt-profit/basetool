@@ -410,16 +410,18 @@ qualities, its note and everything below it to another slot of the same loadout.
   (REQ-LOADOUT-023). An item the catalogue no longer holds is left out,
   and the answer of the undo says which.
 - **The member's undo names each left-out item** with its loadout, its slot or the paint, and the name it
-  had when the journal kept the state; a row without names shows the slot alone. It lists 100 at most and
-  always the total. This holds for every loadout an undo sets back (REQ-LXCH-008). An admin's undo lists
+  had when the journal kept the state; a row without names shows the slot alone. The slot has the name of
+  the loadout page, below the slots it sits in (REQ-LOADOUT-030); a slot the game no longer knows shows its
+  path. It lists 100 at most and always the total. This holds for every loadout an undo sets back (REQ-LXCH-008). An admin's undo lists
   none, since a loadout's name is the member's own text.
 
 **Acceptance**
 
 - [x] Each row of the table holds, for loadouts, entries and notes.
 - [x] The confirmation shows the number, and none when there is none.
-- [x] The undo of a ship deletion names, per loadout, the parts that were left out.
-  *`ExchangeLoadoutUndoLeftOutTest`*
+- [x] The undo of a ship deletion names, per loadout, the parts that were left out, and their slots as the
+  loadout page does. *`ExchangeLoadoutUndoLeftOutTest`, `MemberSlotTrailsTest`,
+  `ConnectedAppsPageControllerMvcTest`*
 
 The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
 REQ-LOADOUT-026. When it cannot be read, the confirmation says that loadouts go too. A new type for a
@@ -712,6 +714,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   the overflow menu.
 - Beside the active mark the editor says who sees that loadout: officer reach in the ship's unit, and
   managers and participants of a mission the ship is assigned to.
+- On an inactive loadout it says that admins see it. When the loadout is shared or chosen for a mission, it
+  names those circles too; otherwise it says that sharing or choosing it widens the circle.
 - Deleting asks first. The confirmation says that notes go too, that the default loadout counts from
   then on when the active one is deleted, and which unfinished missions the member had chosen it for.
 - A loadout that is gone when the deletion arrives, as after one whose answer got lost, counts as deleted.

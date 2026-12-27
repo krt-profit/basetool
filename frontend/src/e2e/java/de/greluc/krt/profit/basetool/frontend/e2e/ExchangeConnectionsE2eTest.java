@@ -278,6 +278,7 @@ class ExchangeConnectionsE2eTest {
           page.getByTestId("ca-undo-submit").click();
           Locator result = page.getByTestId("ca-undo-result");
           assertThat(result).containsText(keptName);
+          assertThat(result).isFocused();
           assertNoSidewaysScroll(page);
         });
 

@@ -96,6 +96,7 @@ public class ExchangeUndoService {
   private final AuditRecorder auditRecorder;
   private final ExchangeLiveSync liveSync;
   private final ExchangeEntryLabels entryLabels;
+  private final ExchangeLeftOutItems leftOutItems;
   private final ExchangeChangeRetentionProperties retention;
   private final MeterRegistry meterRegistry;
   private final Clock clock = Clock.systemUTC();
@@ -149,10 +150,7 @@ public class ExchangeUndoService {
         List.copyOf(skipped),
         inactive.values().stream().sorted().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
         inactive.size(),
-        outcome.leftOut().stream()
-            .limit(ExchangeUndoResultDto.MAX_LISTED)
-            .map(ExchangeUndoResultDto.LeftOutItem::of)
-            .toList(),
+        leftOutItems.list(member, outcome.leftOut()),
         outcome.leftOut().size(),
         outcome.lostLoadouts().stream().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
         outcome.lostLoadouts().size(),

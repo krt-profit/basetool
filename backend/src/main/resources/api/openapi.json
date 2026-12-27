@@ -115067,6 +115067,12 @@
           },
           "slot" : {
             "type" : "string"
+          },
+          "trail" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotStep"
+            }
           }
         }
       },
@@ -129716,6 +129722,20 @@
             "format" : "int32"
           },
           "slot" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SlotStep" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "$ref" : "#/components/schemas/SlotName"
+          },
+          "partSubType" : {
+            "type" : "string"
+          },
+          "path" : {
             "type" : "string"
           }
         }

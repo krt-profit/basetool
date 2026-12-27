@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotStep;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -82,21 +83,25 @@ public record ExchangeUndoResultDto(
    * @param slot the path of the slot the part was in, or {@code null} for the paint
    * @param part what the part or paint was called, or {@code null} when no name was kept
    * @param partDe its German name, or {@code null}
+   * @param trail the slots from the topmost one down to the slot, which the page words; empty for
+   *     the paint and for a slot the ship no longer lists
    */
   public record LeftOutItem(
       @NotNull String loadout,
       @Nullable String slot,
       @Nullable String part,
-      @Nullable String partDe) {
+      @Nullable String partDe,
+      @NotNull @Unmodifiable List<SlotStep> trail) {
 
     /**
      * Maps a lost item.
      *
      * @param item the item
+     * @param trail the slots down to its slot
      * @return the entry
      */
-    static @NotNull LeftOutItem of(@NotNull LeftOutPart item) {
-      return new LeftOutItem(item.loadout(), item.slot(), item.name(), item.nameDe());
+    static @NotNull LeftOutItem of(@NotNull LeftOutPart item, @NotNull List<SlotStep> trail) {
+      return new LeftOutItem(item.loadout(), item.slot(), item.name(), item.nameDe(), trail);
     }
   }
 

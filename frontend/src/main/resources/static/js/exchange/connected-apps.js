@@ -74,7 +74,7 @@ function initConnectedApps() {
      *     inactiveLoadoutsTitle: string,
      *     leftOut: { paint: string, more: string },
      *     unnamed: string,
-     *     unknown: { title: string, body: string, reload: string, dismiss: string },
+     *     unknown: { title: string, body: string },
      *     reasons: Record<string, string>,
      *     resources: Record<string, string>,
      * }} the texts, the reason and resource labels keyed by their backend codes; a reason that
@@ -97,12 +97,7 @@ function initConnectedApps() {
             inactiveLoadoutsTitle: text('inactiveLoadoutsTitle'),
             leftOut: { paint: text('leftOutPaint'), more: text('leftOutMore') },
             unnamed: text('unnamed'),
-            unknown: {
-                title: text('unknownTitle'),
-                body: text('unknownBody'),
-                reload: text('unknownReload'),
-                dismiss: text('unknownDismiss'),
-            },
+            unknown: { title: text('unknownTitle'), body: text('unknownBody') },
             reasons: {
                 CHANGED_AFTERWARDS: text('reasonChangedAfterwards'),
                 'LOADOUT:CHANGED_AFTERWARDS': text('reasonChangedAfterwardsLoadout'),
@@ -124,6 +119,37 @@ function initConnectedApps() {
     }
 
     /**
+     * Closes the undo dialog and shows how the undo ended in its place on the page, which gets the
+     * focus because the list with the button that opened the dialog is rendered anew.
+     * @param {'success' | 'warning'} kind
+     * @param {(box: HTMLElement) => void} fill
+     */
+    function showUndoEnd(kind, fill) {
+        krtModal.close('ca-undo-modal');
+        const box = document.getElementById('ca-undo-result');
+        if (!box) {
+            return;
+        }
+        box.className = `alert alert-${kind} ca-undo-result`;
+        box.replaceChildren();
+        fill(box);
+        box.hidden = false;
+        box.focus();
+    }
+
+    /**
+     * Adds a line of text to the undo's result.
+     * @param {HTMLElement} box
+     * @param {'p' | 'h3'} tag
+     * @param {string} line
+     */
+    function appendText(box, tag, line) {
+        const element = document.createElement(tag);
+        element.textContent = line;
+        box.appendChild(element);
+    }
+
+    /**
      * Adds a titled list to the undo's result, unless it is empty.
      * @param {HTMLElement} box
      * @param {string} titleText
@@ -133,9 +159,7 @@ function initConnectedApps() {
         if (!lines.length) {
             return;
         }
-        const title = document.createElement('h3');
-        title.textContent = titleText;
-        box.appendChild(title);
+        appendText(box, 'h3', titleText);
         const list = document.createElement('ul');
         list.className = 'ca-undo-list';
         lines.forEach((line) => {
@@ -147,23 +171,15 @@ function initConnectedApps() {
     }
 
     /**
-     * Shows what an undo restored, which loadouts are back but not active, what it left alone, what
+     * Lists what an undo restored, which loadouts are back but not active, what it left alone, what
      * the restored loadouts lost and which loadouts went with a loaner, as text only.
+     * @param {HTMLElement} box
      * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'inactiveLoadouts' | 'inactiveLoadoutsTotal' | 'leftOut' | 'leftOutTotal' | 'lostLoadouts' | 'lostLoadoutsTotal' | 'endedShares'>} result
      */
-    function showUndoResult(result) {
-        const box = document.getElementById('ca-undo-result');
-        if (!box) {
-            return;
-        }
-        box.replaceChildren();
-        const done = document.createElement('p');
-        done.textContent = undoI18n.done.replace('{0}', String(result.restored));
-        box.appendChild(done);
+    function appendUndoResult(box, result) {
+        appendText(box, 'p', undoI18n.done.replace('{0}', String(result.restored)));
         if (result.endedShares) {
-            const ended = document.createElement('p');
-            ended.textContent = undoI18n.endedShares.replace('{0}', String(result.endedShares));
-            box.appendChild(ended);
+            appendText(box, 'p', undoI18n.endedShares.replace('{0}', String(result.endedShares)));
         }
         appendList(
             box,
@@ -184,23 +200,23 @@ function initConnectedApps() {
         );
         appendList(box, undoI18n.leftOutTitle, leftOutLines(result, undoI18n.leftOut));
         appendList(box, undoI18n.lostLoadoutsTitle, lostLoadoutLines(result, undoI18n.leftOut));
-        box.hidden = false;
     }
 
     /**
-     * Says that the outcome of an undo is open and offers to reload, when its answer leaves that open.
+     * Says that the outcome of an undo is open, when its answer leaves that open. It offers no reload:
+     * while the server does not answer, a reload loses the page.
      *
      * @param {number} status the answer's HTTP status, or 0 when none arrived
-     * @returns {Promise<boolean>} whether the failure is reported
+     * @returns {boolean} whether the failure is reported
      */
-    async function reportUnknownOutcome(status) {
+    function reportUnknownOutcome(status) {
         if (!undoOutcomeUnknown(status)) {
             return false;
         }
-        const { title, body, reload, dismiss } = undoI18n.unknown;
-        if (await showKrtConfirm(title, body, reload, dismiss)) {
-            window.location.reload();
-        }
+        showUndoEnd('warning', (box) => {
+            appendText(box, 'h3', undoI18n.unknown.title);
+            appendText(box, 'p', undoI18n.unknown.body);
+        });
         return true;
     }
 
@@ -225,8 +241,7 @@ function initConnectedApps() {
                 errorMessage: i18n.error,
                 submitter,
                 onSuccess(result) {
-                    krtModal.close('ca-undo-modal');
-                    showUndoResult(result);
+                    showUndoEnd('success', (box) => appendUndoResult(box, result));
                     return refreshApps();
                 },
                 onError: reportUnknownOutcome,
