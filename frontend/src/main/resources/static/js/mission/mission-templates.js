@@ -128,7 +128,7 @@ function setup(workspace, panel, scope, createButton, list, listError) {
         } else {
             scope.value = renderedScope;
             requestedPage = renderedPage;
-            sections.receiver?.retarget(topic());
+            if (requestedScope !== renderedScope) sections.receiver?.retarget(topic());
             showListError(messages.listError || '');
         }
     }

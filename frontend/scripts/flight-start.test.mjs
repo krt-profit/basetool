@@ -444,6 +444,15 @@ test('a page of a member who flies nothing hears no flight, but reads on returni
     assert.deepEqual(Object.keys(page.did.topics), []);
 });
 
+test('the planner shows a flight that began elsewhere while the page did not hear it', async () => {
+    const page = await openPlanner(null);
+    assert.equal(page.bar.hidden, true);
+    page.held.state = flight(['a', 'b']);
+    page.did.topics['traderoutes:member'].onResync();
+    await page.settle();
+    assert.equal(page.bar.hidden, false);
+});
+
 test('"Fortsetzen" on the planner opens the flight without a new page', async () => {
     const page = await openPlanner(flight(['a', 'b']));
     page.window.location.hash = '#flight';

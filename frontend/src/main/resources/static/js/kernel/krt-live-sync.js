@@ -89,8 +89,8 @@ const syncSocket = (function () {
     }
 
     /**
-     * Asks the relay for a room. Before the first join the frame names the oldest state the room's
-     * listeners show; later every join is followed by a new reading anyway.
+     * Asks the relay for a room. The frame of a first join says so and names the oldest state the
+     * room's listeners show; every later join is followed by a new reading anyway.
      *
      * @param {string} topic the topic room
      * @param {TopicEntry} entry the topic's state
@@ -98,13 +98,15 @@ const syncSocket = (function () {
     function sendSubscribe(topic, entry) {
         entry.state = 'pending';
         entry.quietSince = null;
-        entry.asked = entry.ackedOnce
-            ? null
-            : oldestMark([...entry.listeners].map((listener) => listener.since));
+        const first = !entry.ackedOnce;
+        entry.asked = first
+            ? oldestMark([...entry.listeners].map((listener) => listener.since))
+            : null;
         rawSend({
             type: 'subscribe',
             topic,
             ...(entry.fallbackFirst && { fallbackFirst: true }),
+            ...(first && { first: true }),
             ...(entry.asked && { since: entry.asked }),
         });
     }
@@ -229,7 +231,7 @@ const syncSocket = (function () {
             return;
         }
         if (msg.type === 'subscribed') {
-            const readAll = entry.ackedOnce || msg.missed;
+            const readAll = entry.ackedOnce || msg.missed !== false;
             noteQuiet(entry, readAll ? msg.mark : entry.asked);
             entry.deniedAttempts = 0;
             clearResubscribe(entry);
@@ -625,20 +627,22 @@ function createReceiver(cfg) {
 
     /** @type {{unsubscribe(): void} | null} */
     let subscription = null;
+    /** @type {string | null} */
+    let room = null;
 
     /**
-     * Subscribes to a topic room and drops the subscription of the previous one.
+     * Subscribes to a topic room and drops the subscription of the previous one. The room the receiver
+     * holds stays joined, so no refresh can lead to another join and so to another refresh.
      *
      * @param {string | null | undefined} topic the topic room, or nothing to stay unsubscribed
      */
     function retarget(topic) {
-        if (subscription) {
-            subscription.unsubscribe();
-            subscription = null;
-        }
-        if (!topic) {
-            return;
-        }
+        const wanted = topic || null;
+        if (wanted === room) return;
+        room = wanted;
+        subscription?.unsubscribe();
+        subscription = null;
+        if (!topic) return;
         subscription = syncSocket.subscribe(
             topic,
             {

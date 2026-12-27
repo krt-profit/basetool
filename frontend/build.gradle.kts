@@ -937,6 +937,22 @@ val testMissionTemplateDraftJs =
     )
   }
 
+val testMissionTemplatesJs =
+  registerNodeScriptTest(
+    "testMissionTemplatesJs",
+    "Regression tests for the live list of the mission templates (REQ-FE-015).",
+    "scripts/mission-templates.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-templates.js"),
+    )
+  }
+
 val testMissionPlanningRowsDraftJs =
   registerNodeScriptTest(
     "testMissionPlanningRowsDraftJs",
@@ -3515,6 +3531,7 @@ tasks.named("check").configure {
     testOrderItemDraftsJs,
     testMissionCreateDraftJs,
     testMissionTemplateDraftJs,
+    testMissionTemplatesJs,
     testMissionPlanningRowsDraftJs,
     testRefineryEditDraftJs,
   )

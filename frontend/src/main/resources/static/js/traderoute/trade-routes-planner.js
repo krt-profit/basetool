@@ -303,6 +303,7 @@ async function start() {
             planner.signalled();
             rate();
             showSavedCount();
+            void memberFlight.read();
         },
         onData: () => {
             planner.view.showNews();

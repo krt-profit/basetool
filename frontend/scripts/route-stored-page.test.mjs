@@ -49,12 +49,12 @@ function opening() {
 }
 
 /** Opens the page of a shared route. */
-const sharedPage = (answers) =>
+const sharedPage = (answers, data = {}) =>
     openPage({
         templates: ['stored-route', 'fragments/route-dialogs'],
         entry: 'trade-route-page',
         root: 'route-stored',
-        data: { code: 'ABCDEFGH' },
+        data: { code: 'ABCDEFGH', ...data },
         answers: { ...READS, [OPEN]: opening(), ...answers },
     });
 
@@ -71,6 +71,15 @@ test('a switched-off tool is not a revoked code', async () => {
     });
     assert.equal(isUnknown(page), false);
     assert.match(page.document.getElementById('route-status').textContent, /off/);
+});
+
+test('the page reads the flight again after a gap', async () => {
+    const read = `GET ${ROUTES}/flight`;
+    const page = await sharedPage({ [read]: () => ({ status: 204 }) }, { liveSyncTopic: 'own' });
+    const before = page.asked(read).length;
+    page.did.topics.own.onResync();
+    await settle();
+    assert.equal(page.asked(read).length, before + 1);
 });
 
 test('the page says when the route was shared', async () => {

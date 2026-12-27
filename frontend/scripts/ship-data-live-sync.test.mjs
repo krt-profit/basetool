@@ -431,7 +431,7 @@ function page(search = '') {
     vm.createContext(context);
     vm.runInContext(flattenModule('catalogue/ship-data.js', STUBS), context);
     FakeSocket.last.open();
-    FakeSocket.last.deliver({ type: 'subscribed', topic: 'catalogue' });
+    FakeSocket.last.deliver({ type: 'subscribed', topic: 'catalogue', missed: false });
 
     return {
         document,

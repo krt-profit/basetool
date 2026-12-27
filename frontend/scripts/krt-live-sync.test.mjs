@@ -133,7 +133,7 @@ test('an indeterminate deny schedules a jittered re-subscribe and re-sends it', 
     assert.ok(pending[0].ms >= 1000 && pending[0].ms <= 31000, `delay ${pending[0].ms}`);
     assert.equal(ws.sent.length, 0);
     h.fire(pending[0]);
-    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'operation:1' }]);
+    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'operation:1', first: true }]);
 });
 
 test('a fallback-first room carries the flag on every subscribe frame it sends', () => {
@@ -141,18 +141,24 @@ test('a fallback-first room carries the flag on every subscribe frame it sends',
     h.sync.subscribe('bank:1', {}, { fallbackFirst: true });
     const first = h.sockets[0];
     first.open();
-    assert.deepEqual(first.sent, [{ type: 'subscribe', topic: 'bank:1', fallbackFirst: true }]);
+    assert.deepEqual(first.sent, [
+        { type: 'subscribe', topic: 'bank:1', first: true, fallbackFirst: true },
+    ]);
 
     first.sent.length = 0;
     first.message(indeterminate('bank:1'));
     h.fire(h.live()[0]);
-    assert.deepEqual(first.sent, [{ type: 'subscribe', topic: 'bank:1', fallbackFirst: true }]);
+    assert.deepEqual(first.sent, [
+        { type: 'subscribe', topic: 'bank:1', first: true, fallbackFirst: true },
+    ]);
 
     first.close(1006);
     h.fire(h.live()[0]);
     const second = h.sockets[1];
     second.open();
-    assert.deepEqual(second.sent, [{ type: 'subscribe', topic: 'bank:1', fallbackFirst: true }]);
+    assert.deepEqual(second.sent, [
+        { type: 'subscribe', topic: 'bank:1', first: true, fallbackFirst: true },
+    ]);
 });
 
 test('a close for a restart (1012) raises the maintenance banner and still reconnects', () => {
@@ -183,7 +189,7 @@ test('a room without the option sends the plain subscribe frame', () => {
     h.sync.subscribe('bank:1', {});
     const ws = h.sockets[0];
     ws.open();
-    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'bank:1' }]);
+    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'bank:1', first: true }]);
 });
 
 test('re-subscribe attempts are bounded and then the topic stays denied', () => {
@@ -227,7 +233,7 @@ test('a successful subscribe resets the attempt budget and cancels a pending ret
         ws.message(indeterminate('operation:1'));
         h.fire(h.live()[0]);
     }
-    ws.message({ type: 'subscribed', topic: 'operation:1' });
+    ws.message({ type: 'subscribed', topic: 'operation:1', missed: false });
     assert.equal(h.live().length, 0);
     for (let i = 0; i < 5; i += 1) {
         ws.message(indeterminate('operation:1'));
@@ -254,7 +260,7 @@ test('a socket close cancels the pending retry and the reconnect starts a fresh 
     h.fire(reconnect[0]);
     const second = h.sockets[1];
     second.open();
-    assert.deepEqual(second.sent, [{ type: 'subscribe', topic: 'operation:1' }]);
+    assert.deepEqual(second.sent, [{ type: 'subscribe', topic: 'operation:1', first: true }]);
     second.message(indeterminate('operation:1'));
     assert.equal(h.live().length, 1);
 });
@@ -300,7 +306,7 @@ function sharedRoom() {
     const second = listener(h.sync, 'order:1');
     const ws = h.sockets[0];
     ws.open();
-    ws.message({ type: 'subscribed', topic: 'order:1' });
+    ws.message({ type: 'subscribed', topic: 'order:1', missed: false });
     return { h, ws, first, second };
 }
 
@@ -308,7 +314,7 @@ test('two listeners of one room share a subscribe frame and both hear it', () =>
     const { ws, first, second } = sharedRoom();
     ws.message({ type: 'changed', topic: 'order:1', sections: ['money'] });
 
-    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'order:1' }]);
+    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'order:1', first: true }]);
     assert.deepEqual(first.heard, ['subscribed', 'changed money']);
     assert.deepEqual(second.heard, first.heard);
 });
@@ -333,8 +339,8 @@ test('the last listener that leaves frees the room', () => {
     ws.sent.length = 0;
     const third = listener(h.sync, 'order:1');
     first.unsubscribe();
-    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'order:1' }]);
-    ws.message({ type: 'subscribed', topic: 'order:1' });
+    assert.deepEqual(ws.sent, [{ type: 'subscribe', topic: 'order:1', first: true }]);
+    ws.message({ type: 'subscribed', topic: 'order:1', missed: false });
     assert.deepEqual(third.heard, ['subscribed']);
 });
 
@@ -411,11 +417,27 @@ function markedRoom(answer) {
 
 test('the first join names the mark of the page and reads again only when a change was missed', () => {
     const current = markedRoom({ missed: false, mark: at(500) });
-    assert.deepEqual(current.ws.sent, [{ type: 'subscribe', topic: 'order:1', since: at(100) }]);
+    assert.deepEqual(current.ws.sent, [
+        { type: 'subscribe', topic: 'order:1', first: true, since: at(100) },
+    ]);
     assert.deepEqual(current.first.heard, ['subscribed']);
 
     const missed = markedRoom({ missed: true, mark: at(500) });
     assert.deepEqual(missed.first.heard, ['subscribed', 'resync']);
+});
+
+test('an answer that does not say whether a change was missed counts as missed', () => {
+    const { first } = markedRoom({});
+
+    assert.deepEqual(first.heard, ['subscribed', 'resync']);
+});
+
+test('a first join without a mark says that it is one', () => {
+    const h = harness(0.5, markedPage(null));
+    listener(h.sync, 'order:1');
+    h.sockets[0].open();
+
+    assert.deepEqual(h.sockets[0].sent, [{ type: 'subscribe', topic: 'order:1', first: true }]);
 });
 
 test('a join after a lost connection names no mark and reads again once', () => {
@@ -438,7 +460,9 @@ test('a first join whose connection broke before the answer still names its mark
     h.fire(h.live()[0]);
     h.sockets[1].open();
 
-    assert.deepEqual(h.sockets[1].sent, [{ type: 'subscribe', topic: 'order:1', since: at(100) }]);
+    assert.deepEqual(h.sockets[1].sent, [
+        { type: 'subscribe', topic: 'order:1', first: true, since: at(100) },
+    ]);
 });
 
 test('listeners that share a first join name the oldest state among them', () => {
@@ -447,7 +471,9 @@ test('listeners that share a first join name the oldest state among them', () =>
     h.sync.subscribe('order:1', {}, { since: at(200) });
     h.sockets[0].open();
 
-    assert.deepEqual(h.sockets[0].sent, [{ type: 'subscribe', topic: 'order:1', since: at(200) }]);
+    assert.deepEqual(h.sockets[0].sent, [
+        { type: 'subscribe', topic: 'order:1', first: true, since: at(200) },
+    ]);
 });
 
 test('a listener of another server instance leaves the shared join without a mark', () => {
@@ -456,7 +482,7 @@ test('a listener of another server instance leaves the shared join without a mar
     h.sync.subscribe('order:1', {}, { since: 'fedcba9876543210.50' });
     h.sockets[0].open();
 
-    assert.deepEqual(h.sockets[0].sent, [{ type: 'subscribe', topic: 'order:1' }]);
+    assert.deepEqual(h.sockets[0].sent, [{ type: 'subscribe', topic: 'order:1', first: true }]);
 });
 
 test('a late listener reads again when its state is older than the last change', async () => {
@@ -514,6 +540,41 @@ test('a receiver with a part that came with the page names the page’s mark', (
     h.sockets[0].open();
 
     assert.equal(h.sockets[0].sent[0].since, at(100));
+});
+
+test('a reader that always fails and joins its room anew reads once per announced change', () => {
+    const h = harness(0.5, {
+        ...markedPage(at(100)),
+        querySelector: (sel) => (sel === '#crew' ? fakeContainer() : null),
+        getElementById: () => null,
+    });
+    let reads = 0;
+    const receiver = h.sync.createReceiver({
+        topic: 'order:1',
+        sections: { crew: { container: '#crew', refreshWhileModalOpen: true } },
+        refresh() {
+            reads += 1;
+            receiver.retarget('order:1');
+        },
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    let answered = 0;
+    const settle = () => {
+        for (let round = 0; round < 10; round += 1) {
+            for (; answered < ws.sent.length; answered += 1) {
+                ws.message({ type: 'subscribed', topic: 'order:1', missed: true, mark: at(500) });
+            }
+            h.live().forEach((timer) => h.fire(timer));
+        }
+    };
+    settle();
+    assert.equal(reads, 1);
+
+    ws.message({ type: 'changed', topic: 'order:1', sections: ['crew'], mark: at(600) });
+    settle();
+    assert.equal(reads, 2);
+    assert.equal(ws.sent.length, 1);
 });
 
 /**
@@ -619,7 +680,7 @@ function signalReceiver() {
     });
     const ws = h.sockets[0];
     ws.open();
-    ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
+    ws.message({ type: 'subscribed', topic: 'refinery-order:1', missed: false });
     const flush = () => h.live().forEach((timer) => h.fire(timer));
     const change = (...sections) =>
         ws.message({ type: 'changed', topic: 'refinery-order:1', sections });
@@ -628,7 +689,7 @@ function signalReceiver() {
 
 test('a resync refreshes every section except a signal section', () => {
     const r = signalReceiver();
-    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
+    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1', missed: false });
     r.flush();
     assert.deepEqual(r.refreshed, [['order']]);
 });
@@ -662,7 +723,7 @@ test('a subscribe denial and its pill never refresh a signal section', () => {
 test('a resync defers a section holding an edited, unfocused form behind the pill', () => {
     const r = signalReceiver();
     r.h.marks.mark(r.fake.orderForm);
-    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
+    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1', missed: false });
     r.flush();
     assert.deepEqual(r.refreshed, []);
     assert.equal(r.fake.pills.length, 1);
@@ -671,7 +732,7 @@ test('a resync defers a section holding an edited, unfocused form behind the pil
 test('a pill click leaves a section with an edited form deferred', () => {
     const r = signalReceiver();
     r.h.marks.mark(r.fake.orderForm);
-    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
+    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1', missed: false });
     r.fake.pills[0].listeners.click();
     r.flush();
     assert.deepEqual(r.refreshed, []);
