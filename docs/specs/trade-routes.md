@@ -4121,9 +4121,10 @@ label is in both message bundles. Phone means up to 768 px.
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows
   as "Ein anderes Gerät"; the toast of REQ-TRADE-144 names it the same way. In a mission flight that is "Ein
   anderes Mitglied oder Gerät".
-- The banner stands above the step and the timeline and comes into view once when an edit is not
-  applied; the focus stays on the button of the edit. A later redraw leaves the place the member
-  scrolled to. Where no change can be named, the banner shows no list.
+- The banner stands above the step and the timeline and comes into view once for each edit it reports.
+  The focus returns to the button of the edit, or to the heading when that button is gone. A later
+  redraw leaves the place the member scrolled to. The next edit takes the banner away while it runs.
+  Where no change can be named, the banner shows no list.
 - **After a lost answer the banner claims nothing** about the edit or the marks: "Keine Bestätigung für:
   …. Ob es noch gilt, siehst du am aktuellen Stand." stands where "Nicht ausgeführt: …" stands for an
   edit the server refused.

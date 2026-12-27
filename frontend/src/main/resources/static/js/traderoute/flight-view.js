@@ -341,8 +341,8 @@ export class FlightView {
      *
      * @param {FlightScene} scene the flight as it is drawn
      */
-    showBanner({ editing: { pending, refused } }) {
-        if (pending || refused === this.warned) return;
+    showBanner({ editing: { refused } }) {
+        if (refused === this.warned) return;
         this.warned = refused;
         if (refused) this.part('body').scrollTop = 0;
     }

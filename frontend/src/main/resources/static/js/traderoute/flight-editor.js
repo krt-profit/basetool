@@ -168,8 +168,9 @@ export class FlightEditor {
      * @returns {Promise<Flight | null>} the marked flight, or null when the marks stay
      */
     async mark(intent, flight) {
-        const { marks } = this.possible(intent, flight) ?? {};
-        if (!marks) return null;
+        const { marks } = (this.busy ? null : this.possible(intent, flight)) ?? {};
+        if (!marks || !this.isOnline()) return null;
+        this.refused = null;
         const outcome = await this.write(() => this.store.mark(flight, marks));
         if (outcome?.reason === 'changed' || outcome?.reason === 'lost') {
             this.refused = {
