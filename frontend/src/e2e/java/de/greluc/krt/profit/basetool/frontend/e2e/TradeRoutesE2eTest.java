@@ -630,7 +630,10 @@ class TradeRoutesE2eTest {
     PageLayout.assertTidy(page);
   }
 
-  /** Checks that the reason why a step does not count shows without scrolling, and the step too. */
+  /**
+   * Checks that the reason why a step does not count shows beside the step without scrolling. In
+   * the lowest window, where the page has to be scrolled to the buttons, it still fits beside them.
+   */
   private static void assertARefusalIsInSight(Page page) {
     page.route(
         POSITION,
@@ -646,7 +649,7 @@ class TradeRoutesE2eTest {
     page.waitForFunction(STEP_IS_IN_SIGHT);
     page.setViewportSize(LEAST_SIDEWAYS_WIDTH, LEAST_SIDEWAYS_HEIGHT);
     Locator notice = page.locator(".map-section__notice");
-    notice.scrollIntoViewIfNeeded();
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)");
     page.waitForFunction(REASON_IS_IN_SIGHT);
     BoundingBox reason = notice.boundingBox();
     BoundingBox step = page.locator("[data-map-flight='on']").boundingBox();
