@@ -21,8 +21,10 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { job, leg, route, stop } from './route-harness.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { combined, flight, ratedFlight, ratingsRead } from './flight-harness.mjs';
+import { openFlight } from './flight-page.mjs';
+import { CHOICES, job, leg, route, stop } from './route-harness.mjs';
+import { openPage, READ_RATINGS, READS, settle } from './route-page.mjs';
 
 const SYSTEMS = [
     { id: 's1', name: 'Stanton' },
@@ -183,4 +185,38 @@ test('the plan of a mission route leads to the stored route in the chosen system
         page.document.querySelector('[data-route-map="s3"]').getAttribute('href'),
         '/starmap?mission=m&missionRoute=m1&object=s3',
     );
+});
+
+test('the small map of a flight warns of the danger its next stops show', async () => {
+    const planned = ratedFlight(flight(['a', 'b']), combined(4));
+    const [first, second] = planned.route.stops;
+    planned.route.stops = [{ ...first, placeId: 'a' }, second];
+    const [terminal, ...others] = CHOICES.terminals;
+    const terminals = [{ ...terminal, placeId: 'place-a' }, ...others];
+    let today = combined(4);
+    let data = null;
+    const page = await openFlight(
+        planned,
+        {
+            'GET /api/proxy/trade-routes/choices': () => ({ body: { ...CHOICES, terminals } }),
+            [READ_RATINGS]: () => ratingsRead(planned, today),
+        },
+        {
+            map: {
+                read: async () => loaded(),
+                draw: (_drawing, scene) => {
+                    ({ data } = scene);
+                    return true;
+                },
+            },
+        },
+    );
+    const warnings = () => data.signs.filter(({ sign }) => sign === 'warning').length;
+    await page.scrollTo();
+    assert.equal(warnings(), 1);
+    today = null;
+    page.did.topics['traderoutes:member'].onChanged(['reports']);
+    await settle();
+    await page.scrollTo();
+    assert.equal(warnings(), 0);
 });
