@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -116,6 +117,23 @@ class OwnFlightOfMissionRouteTest {
   @Test
   void aManagersFlightOfAnotherPlanSaysNothing() {
     saysNothing(world.manager, world.plan(chosen));
+  }
+
+  @Test
+  void aManagersFlightSaysOnlyThatAFactoryDriveIsAssumed() {
+    world.changePilotsShip(new FittedDrives(context, committed), null);
+    UUID plan = world.plan(null);
+    assertThat(told(world.manager, () -> jobs.read(plan, world.manager)))
+        .contains(DriveEstimate.EMPTY_LOADOUT_SLOT.name());
+
+    MemberFlight flight = start(world.manager, plan);
+
+    assertThat(json.writeValueAsString(flight.request().ships()))
+        .contains(DriveEstimate.FACTORY_DRIVE_ASSUMED.name())
+        .doesNotContain(DriveEstimate.EMPTY_LOADOUT_SLOT.name());
+    assertThat(json.writeValueAsString(flight.ships()))
+        .contains(DriveEstimate.FACTORY_DRIVE_ASSUMED.name())
+        .doesNotContain(DriveEstimate.EMPTY_LOADOUT_SLOT.name());
   }
 
   @Test

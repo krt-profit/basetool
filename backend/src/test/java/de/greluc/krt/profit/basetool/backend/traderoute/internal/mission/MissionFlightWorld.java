@@ -198,9 +198,9 @@ public final class MissionFlightWorld {
    * Lets the unit fly a ship of its type from the pilot's hangar, whose loadout brings a drive.
    *
    * @param drives commits the slot and the loadout
-   * @param drive the drive
+   * @param drive the drive, or {@code null} to leave the slot empty
    */
-  void flyPilotsShip(@NotNull FittedDrives drives, @NotNull UUID drive) {
+  void flyPilotsShip(@NotNull FittedDrives drives, @Nullable UUID drive) {
     drives.slotIn(hauler);
     changePilotsShip(drives, drive);
   }
@@ -209,9 +209,9 @@ public final class MissionFlightWorld {
    * Gives the unit another ship from the pilot's hangar, whose loadout brings a drive.
    *
    * @param drives commits the loadout
-   * @param drive the drive
+   * @param drive the drive, or {@code null} to leave the slot empty
    */
-  void changePilotsShip(@NotNull FittedDrives drives, @NotNull UUID drive) {
+  void changePilotsShip(@NotNull FittedDrives drives, @Nullable UUID drive) {
     UUID ship =
         HangarFixtures.of(context)
             .ship(
