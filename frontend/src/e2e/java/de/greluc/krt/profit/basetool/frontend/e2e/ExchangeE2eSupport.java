@@ -86,6 +86,12 @@ final class ExchangeE2eSupport {
   private static final int DESKTOP_HEIGHT = 720;
 
   /**
+   * The height of the low PC window the sign-in page is measured in: the realm's sign-in button
+   * leaves it when the page keeps its full spacing.
+   */
+  private static final int LOW_WINDOW_HEIGHT = 540;
+
+  /**
    * Tells whether a member can bring the first match of a selector into view: it starts below the
    * page's top edge, and nothing clips or covers its centre once the window is scrolled to it.
    */
@@ -100,6 +106,27 @@ final class ExchangeE2eSupport {
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         window.scrollTo(0, 0);
         return top >= 0 && element.contains(hit);
+      }
+      """;
+
+  /** Tells whether the first match of a selector ends inside the window without scrolling. */
+  private static final String ENDS_IN_WINDOW =
+      """
+      selector =>
+        document.querySelector(selector).getBoundingClientRect().bottom <= window.innerHeight
+      """;
+
+  /** Tells whether the page keeps the window's width when its heading is one very long word. */
+  private static final String LONG_HEADING_FITS =
+      """
+      () => {
+        const heading = document.querySelector("h1");
+        const text = heading.textContent;
+        heading.textContent = "W".repeat(60);
+        const root = document.documentElement;
+        const fits = root.scrollWidth <= root.clientWidth;
+        heading.textContent = text;
+        return fits;
       }
       """;
 
@@ -183,9 +210,10 @@ final class ExchangeE2eSupport {
    * verification page, types the user code, signs in and grants the consent, until neither a login
    * form, a code form nor a consent form is left (REQ-XCH-005, REQ-XCH-027).
    *
-   * <p>Asserts that the code page shows the phishing warning and that the consent page shows its
-   * warning and exactly this login's user code, that both pages were reached, and that the success
-   * page offers the way to the Basetool and the close-tab button.
+   * <p>Asserts that the sign-in page is in view, that the code page shows the phishing warning and
+   * that the consent page shows its warning and exactly this login's user code, that both pages
+   * were reached, and that the success page offers the way to the Basetool and the close-tab
+   * button.
    *
    * @param browser the browser
    * @param login the started device login, whose bare verification page and user code are used
@@ -219,6 +247,7 @@ final class ExchangeE2eSupport {
             accept.click();
             detached(accept);
           } else if (passwordField.count() > 0) {
+            assertSignInInView(page);
             E2eSupport.submitKeycloakLogin(page, member, password);
             detached(passwordField);
           } else if (userCode.count() > 0) {
@@ -246,9 +275,29 @@ final class ExchangeE2eSupport {
   }
 
   /**
+   * Fails when the title of the sign-in page cannot be brought into view on a phone or in a low PC
+   * window, or when the sign-in button of the low window needs scrolling (REQ-SEC-066). Leaves the
+   * page in the phone's size.
+   *
+   * @param page the sign-in page, without a message
+   */
+  private static void assertSignInInView(Page page) {
+    assertReachable(page, "#kc-page-title");
+    page.setViewportSize(DESKTOP_WIDTH, LOW_WINDOW_HEIGHT);
+    assertAll(
+        () -> assertReachable(page, "#kc-page-title"),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(ENDS_IN_WINDOW, "#kc-login"),
+                "the sign-in button is in view without scrolling"));
+    page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+  }
+
+  /**
    * Fails when a member cannot bring the heading that names the application, the warning or the
    * code into view, when the language switch covers the heading, when the page is wider than the
-   * window, or when the warning is dimmer than the rest of the page.
+   * window, also with a very long name, or when the warning is dimmer than the rest of the page.
    *
    * @param page the consent page
    */
@@ -273,7 +322,12 @@ final class ExchangeE2eSupport {
                 Boolean.TRUE,
                 page.evaluate(
                     "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
-                "the consent page does not scroll sideways"));
+                "the consent page does not scroll sideways"),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(LONG_HEADING_FITS),
+                "a very long application name wraps"));
   }
 
   private static void assertReachable(Page page, String selector) {

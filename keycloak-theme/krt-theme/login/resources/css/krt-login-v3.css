@@ -46,6 +46,7 @@
     --space-2: 8px;
     --space-3: 12px;
     --space-4: 16px;
+    --space-6: 24px;
 
     --color-danger: #a3000a;
     --color-danger-text: #ea8c8c;
@@ -1140,6 +1141,10 @@ input[type='checkbox']:focus-visible,
 
     .login-pf-page:has(#kc-form-login) #kc-page-title {
         margin-block: 0 var(--space-2);
+    }
+
+    .login-pf-page:has(#kc-form-login) .pf-c-alert {
+        margin-top: var(--space-6);
     }
 
     .login-pf-page:has(#kc-form-login) .login-container {
