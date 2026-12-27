@@ -3362,6 +3362,9 @@ and channel shows the same state. The decision is recorded in
 - "Losfliegen" while a personal flight runs asks "Laufenden Flug abbrechen?" first; confirming
   ends the running flight as abandoned and starts the new one in one request that names the running
   flight. A start without that name while one runs answers `409` and changes nothing.
+- A second press on "Losfliegen" does nothing until the flight of the first one shows, also while the
+  page that shows it still loads, so a double tap never asks about the flight it just started. Where no flight
+  shows, a press works again at once, and 10 s after a change of the page that did not happen.
 - **A start lands once.** The page or client makes an id for each start (`startId`) and sends the
   same one when it repeats the request, also with another route. While the flight with that id runs, the answer is
   that flight and nothing changes, whatever else the request says; `startedFrom` names the job and
@@ -3385,6 +3388,9 @@ and channel shows the same state. The decision is recorded in
 - [x] A repeated start answers its running flight unchanged, and `409` once that ended, also when two
   requests come at once or the flight ends beside the request.
   *`FlightStartIdTest`, `FlightsControllerTest`.*
+- [x] A second press on "Losfliegen" while the first one starts its flight or opens it asks nothing and
+  starts nothing; after a refusal, a lost answer, a "no" and a page change that did not happen it works again.
+  *`flight-take-off.test.mjs`, `flight-start.test.mjs`.*
 - [x] A member flying a mission flight still starts a personal flight.
   *`MissionFlightsTest`.*
 

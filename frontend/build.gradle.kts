@@ -2167,6 +2167,26 @@ val testFlightStoreJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testFlightTakeOffJs =
+  registerNodeScriptTest(
+    "testFlightTakeOffJs",
+    "Tests that a flight can be started again on every page once none shows (REQ-TRADE-135).",
+    "scripts/flight-take-off.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mission-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testFlightTicksJs =
   registerNodeScriptTest(
     "testFlightTicksJs",
@@ -3349,6 +3369,7 @@ tasks.named("check").configure {
     testFlightSeenJs,
     testFlightStartJs,
     testFlightStoreJs,
+    testFlightTakeOffJs,
     testFlightTicksJs,
     testFlightWriteBackJs,
     testFlightViewJs,
