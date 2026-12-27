@@ -352,6 +352,43 @@ test('a second press on a running write sends nothing', async () => {
     assert.equal(page.asked(`PUT ${ONE}/content`).length, 1);
 });
 
+test('the routes and the cards of the crew are busy until their newest read ends', async () => {
+    const reads = laterEach();
+    const { page, answers } = await tab();
+    const busy = () =>
+        ['list', 'crew'].map((name) =>
+            page.document.getElementById(`mission-routes-${name}`).getAttribute('aria-busy'),
+        );
+    assert.deepEqual(busy(), ['false', 'false']);
+
+    answers[`GET ${ROUTES}`] = reads.next;
+    const again = () => page.document.getElementById('mission-routes-retry').click();
+    again();
+    again();
+    assert.deepEqual(busy(), ['true', 'true']);
+    await reads.arrive(0, { status: 500 });
+    assert.deepEqual(busy(), ['true', 'true']);
+    await reads.arrive(1, { status: 500 });
+    assert.deepEqual(busy(), ['false', 'false']);
+});
+
+test('the cards of the crew stay busy until the plans they name are read', async () => {
+    const plan = later();
+    const { page } = await tab({
+        state: {
+            units: [unit('alpha', { aboard: true })],
+            chains: [{ unitId: 'alpha', links: [{ routeId: 'm1' }] }],
+        },
+        answers: { [`GET ${ONE}`]: () => plan.answer },
+    });
+    const busy = (name) =>
+        page.document.getElementById(`mission-routes-${name}`).getAttribute('aria-busy');
+    assert.deepEqual([busy('list'), busy('crew')], ['false', 'true']);
+
+    await plan.arrive({ body: { summary: summary(3), plan: PLAN } });
+    assert.equal(busy('crew'), 'false');
+});
+
 test('a change of the crew board on this page refreshes the routes', async () => {
     const { page } = await tab();
     const swapped = (id) =>
