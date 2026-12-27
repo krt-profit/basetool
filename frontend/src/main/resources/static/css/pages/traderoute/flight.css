@@ -421,6 +421,11 @@
             align-items: center;
         }
 
+        .flight-notice > .alert {
+            flex-wrap: nowrap;
+            padding-block: var(--space-2);
+        }
+
         .flight-foot {
             padding-top: var(--space-2);
             padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));

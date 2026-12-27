@@ -186,6 +186,8 @@ class TradeFlightE2eTest {
         assertThat(flying.locator(NOTICE)).isVisible();
         assertThat(flying.locator(TICK)).not().isChecked();
         PageLayout.assertTidy(flying);
+        assertUsableInLowWindows(flying, TICK);
+        flying.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
         flying.unroute(TICKS);
 
         tick(watching);

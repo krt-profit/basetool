@@ -3937,7 +3937,8 @@ label is in both message bundles. Phone means up to 768 px.
 - A new step, "Route anpassen" and "Zurück zum Flug" show from their top with the focus on their heading. The
   reason why a change did not count goes with the next change of the route.
 - In a window up to 500 px high the route name, "Route anpassen", the progress and the money line scroll
-  with the step. The step buttons stay at the lower edge, whole and pressable, down to 270 px.
+  with the step. The step buttons stay at the lower edge, whole and pressable, down to 270 px. A message has its
+  button beside the text there, so that the loading jobs stay in reach above it.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 
