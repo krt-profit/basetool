@@ -26,7 +26,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
-import { open, openIn, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
+import { AREA, open, openIn, OVERVIEW, SYSTEM } from './starmap-page-harness.mjs';
 
 const source = flattenModule([
     'starmap/starmap-measurement.js',
@@ -526,6 +526,13 @@ async function lowPage(clientHeight, shows, measure = flown) {
         }),
     });
     const newestTop = () => (points() - 1) * (POINT + WAY);
+    let scrolled = 0;
+    Object.defineProperty(section, 'scrollTop', {
+        get: () => scrolled,
+        set: (to) => {
+            scrolled = Math.max(0, to);
+        },
+    });
     section.clientHeight = clientHeight;
     section.tokens = { '--measure-shows': shows };
     section.querySelector = (selector) => {
@@ -565,7 +572,11 @@ async function lowPage(clientHeight, shows, measure = flown) {
     assert.equal(section.scrollTop, 0, 'under fixed buttons the first way stays in view');
 }
 
-{
+/** Where a list of two points and their total ends when 83 pixels of it show. */
+const SECOND_SHOWN = POINT + WAY + POINT + TOTAL - 83;
+
+/** Tells where the list stands once the values came, after it was put to its top meanwhile. */
+async function placeAfterAnswer(meanwhile) {
     let answer = () => {};
     const slow = ({ points }) =>
         new Promise((resolve) => {
@@ -574,12 +585,65 @@ async function lowPage(clientHeight, shows, measure = flown) {
     const { page, section } = await lowPage(83, 'newest', slow);
     await page.click('starmap-list', { mapId: 'twin-a' });
     await page.click('starmap-list', { mapId: 'twin-b' });
-    assert.notEqual(section.scrollTop, 0);
-    section.fire('wheel');
+    assert.equal(section.scrollTop, SECOND_SHOWN);
+    meanwhile(section);
     section.scrollTop = 0;
     answer();
     await page.rest();
-    assert.equal(section.scrollTop, 0, 'the total does not undo the scrolling of the member');
+    return section.scrollTop;
+}
+
+for (const [type, event] of [
+    ['wheel'],
+    ['pointerdown'],
+    ['keydown', { key: 'PageUp' }],
+    ['focusin', { relatedTarget: {} }],
+]) {
+    assert.equal(
+        await placeAfterAnswer((section) => section.fire(type, event)),
+        0,
+        `the values do not undo the scrolling of the member after ${type}`,
+    );
+}
+assert.equal(
+    await placeAfterAnswer(() => {}),
+    SECOND_SHOWN,
+    'the newest point comes into view again when its values change the height of the list',
+);
+assert.equal(
+    await placeAfterAnswer((section) => section.fire('focusin', { relatedTarget: null })),
+    SECOND_SHOWN,
+    'a redraw that gives the focus back is no step of the member',
+);
+
+{
+    const { page, section } = await lowPage(83, 'newest');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    section.clientHeight = 0;
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.equal(section.scrollTop, 0);
+    section.clientHeight = 83;
+    await page.resize(AREA.width, AREA.height);
+    assert.equal(section.scrollTop, SECOND_SHOWN, 'a raised sheet shows the point picked before');
+    section.scrollTop = 0;
+    section.clientHeight = 84;
+    await page.resize(AREA.width, AREA.height);
+    assert.equal(section.scrollTop, 0, 'once shown, a new size leaves the list where it is');
+}
+
+{
+    const { page, section } = await lowPage(83, 'newest');
+    const { dataset } = page.element('starmap-places');
+    Object.defineProperty(section, 'clientHeight', {
+        get: () => (dataset.searching === 'true' ? 0 : 83),
+    });
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.type('twin');
+    await page.resize(AREA.width, AREA.height);
+    assert.equal(section.clientHeight, 0, 'the search takes the place of the measurement');
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    await page.resize(AREA.width, AREA.height);
+    assert.equal(section.scrollTop, SECOND_SHOWN, 'a hit that became a point comes into view');
 }
 
 {

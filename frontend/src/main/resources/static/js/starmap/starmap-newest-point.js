@@ -31,9 +31,21 @@ export class NewestPoint {
     constructor(section) {
         this.section = section;
         this.wanted = false;
-        for (const type of ['wheel', 'pointerdown']) {
-            section.addEventListener(type, () => (this.wanted = false), { passive: true });
+        /** Whether a value is still to come, which changes the height of the list. */
+        this.isDue = false;
+        for (const type of ['wheel', 'pointerdown', 'keydown']) {
+            section.addEventListener(type, () => this.leave(), { passive: true });
         }
+        section.addEventListener('focusin', ({ relatedTarget }) => {
+            // A redraw that gives the focus back takes it from no other element.
+            if (relatedTarget !== null) this.leave();
+        });
+        new ResizeObserver(() => this.follow()).observe(section);
+    }
+
+    /** Leaves the list where the member puts it. */
+    leave() {
+        this.wanted = false;
     }
 
     /** Wants the newest point shown until its values are there, unless the member scrolls before. */
@@ -42,14 +54,23 @@ export class NewestPoint {
     }
 
     /**
-     * Shows the newest point and the total below it. Without room for both the point stands on top.
+     * Shows the newest point of a list that was just drawn.
      *
-     * @param {boolean} isDue whether a value is still to come, which changes the height of the list
+     * @param {boolean} isDue whether a value is still to come
      */
     show(isDue) {
-        if (!this.wanted) return;
-        this.wanted = isDue;
+        this.isDue = isDue;
+        this.follow();
+    }
+
+    /**
+     * Shows the newest point and the total below it. Without room for both the point stands on top. A
+     * section out of view, under a lowered sheet or a search, follows once it is back.
+     */
+    follow() {
         const { section } = this;
+        if (!this.wanted || section.clientHeight === 0) return;
+        this.wanted = this.isDue;
         const shows = window.getComputedStyle(section).getPropertyValue(SHOWS).trim();
         const newest = section.querySelector('.route-list > li:last-child');
         if (shows !== 'newest' || !newest) return;

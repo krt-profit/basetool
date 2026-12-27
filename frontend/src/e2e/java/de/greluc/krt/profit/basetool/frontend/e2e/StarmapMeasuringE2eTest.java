@@ -246,8 +246,8 @@ class StarmapMeasuringE2eTest {
   }
 
   /**
-   * In a window too low for fixed buttons they scroll with the points: the newest point shows, the
-   * grip names the total, and the map stays in view (REQ-MAP-032).
+   * In a window too low for fixed buttons they scroll with the points: the grip names the total,
+   * the map stays in view, and at the top of the sheet the newest point shows (REQ-MAP-032).
    *
    * @param width the width of the window in pixels
    * @param height its height in pixels
@@ -261,12 +261,16 @@ class StarmapMeasuringE2eTest {
       Assertions.assertTrue(
           page.locator("#starmap .map-page__stage").boundingBox().height > 0, "the map shows");
 
-      BoundingBox section = page.locator("#starmap-measure").boundingBox();
+      Locator sheet = page.locator("#starmap-places");
+      sheet.evaluate("places => { places.scrollTop = 0; }");
+      BoundingBox places = sheet.boundingBox();
+      BoundingBox grip = sheet.locator(".map-page__grip").boundingBox();
       BoundingBox newest =
           page.locator("#starmap-measure-body [data-measure-point]").last().boundingBox();
-      Assertions.assertTrue(newest.y >= section.y - 1, "the newest point is not cut above");
       Assertions.assertTrue(
-          newest.y + newest.height <= section.y + section.height + 1,
+          newest.y >= grip.y + grip.height - 1, "the newest point is not cut above");
+      Assertions.assertTrue(
+          newest.y + newest.height <= places.y + places.height + 1,
           "the newest point is not cut below");
 
       row(page, PLANET).click();
