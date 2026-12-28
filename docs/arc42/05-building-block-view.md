@@ -57,7 +57,7 @@ container reaches exactly the containers it shares a network with. The units are
 | **ingest** | Gate, limit and relay the exchange API for approved clients (§5.5); stage a returned draft in Redis for a one-time browser pickup | Own a database or save anything itself |
 | **keycloak** | Identity, OIDC tokens, the Discord provider and guild/role gate, the KRT theme, the device-grant consent for exchange clients and the `basetool-exchange` admin extension | Store domain data |
 | **db-backend / db-keycloak** | Two separate PostgreSQL instances | Share a cluster — a Keycloak upgrade must not be able to touch domain data |
-| **redis-session** | The Spring Session store, reached by the frontend alone on its own network (ADR-0388) | Hold anything but sessions |
+| **redis-session** | The Spring Session store, reached by the frontend alone on its own network (ADR-0388); beside the sessions it keeps, under the same prefix and with an expiry of their own, what a member has yet to confirm: order-money drafts and held change sets of an application | Hold anything another service reads |
 | **redis-shared** | The live-sync and notification pub/sub fanout, the ingest handoffs, the exchange registry mirror and the gateway's byte-bounded exchange partition (ADR-0221) — one instance on three separate networks | Be a cache of record for anything that matters |
 
 ## 5.2 Level 2 — inside `backend`

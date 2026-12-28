@@ -1849,8 +1849,9 @@ each against its own number (REQ-LXCH-008); a held-back batch is confirmed under
   `remove` has no test of its own; it shares `ExchangeShipWriteService.isRemoval` with the name-and-type
   case. Ticked 2026-09-28.*
 - [x] A batch is not confirmed after the client or installation was disconnected, or the client
-  suspended, since its staging, nor past its 30-minute staging lifetime, and a kept session entry
-  expires with it. *`ExchangeMassChangeControllerTest`, `ConnectedAppsConfirmControllerMvcTest`.*
+  suspended, since its staging, nor past its 30-minute staging lifetime. After that neither the
+  session nor Redis holds its text. *`ExchangeMassChangeControllerTest`,
+  `ConnectedAppsConfirmRelayControllerTest`, `HeldMassChangeIntegrationTest`.*
 - [x] A held batch replaces only the same client's older held batch for that member, never another
   client's or an extractor draft. *`HandoffStagingServiceTest`, `ExchangeChangeRouteTest`.* The
   confirmation page keeps consumed batches by handoff id and the backend confirms each on its own,
@@ -1863,7 +1864,7 @@ each against its own number (REQ-LXCH-008); a held-back batch is confirmed under
   `RedisAclIngestIntegrationTest.theMassChangeDigestRunsUnderTheIngestUser`.*
 - [x] A confirmation the backend refuses with `409` can be repeated and applies once; one whose
   outcome is open cannot.
-  *`ConnectedAppsConfirmControllerMvcTest.aConfirmationRefusedByAnotherWriteCanBeRepeated`,
+  *`ConnectedAppsConfirmRelayControllerTest.aConfirmationRefusedByAnotherWriteCanBeRepeated`,
   `….aConfirmationWhoseOutcomeIsOpenIsNotRepeated`, `connected-apps-confirm.test.mjs`.*
 - [x] The confirmation page says for each resource what of the change can be taken back, and says of
   loadout notes that nothing can; a resource without a text of its own fails the build.
@@ -1914,20 +1915,23 @@ and `SET` only; a failure makes the gateway relay as if nothing were staged.
 
 The confirmation link opens `/connected-apps/confirm?handoff=…`. As ADR-0110 requires, loading the
 page consumes nothing: its script strips the id from the address bar and consumes the staged batch
-with an explicit request, after which the batch waits in the member's server session and the
-browser names it only by its handoff id, so it cannot alter the batch or its client. The staged
+with an explicit request, after which the batch waits in a key of its own in `redis-session`
+(`basetool:session:mass-change:<sub>:<handoff id>`, `HeldMassChangeStore`) and the browser names it
+only by its handoff id, so it cannot alter the batch or its client. The key ends with what is left of
+the staging lifetime, never with a fresh one, and is deleted on „Bestätigen“ and „Verwerfen“. The
+member's session holds the handoff id alone, and only that session gets at the batch. The staged
 entry is keyed by the member's subject (`ingest:handoff:<sub>:<id>`), so only that member can open
 it; the developer site still tells a client to treat the link like a draft's `frontendUrl`, as a
 secret it never logs or shares (`docs/exchange/sync-guide.md`). The change set, its `stagedAt`
 and the request's `idempotencyKey` (used for the org stock, REQ-XCH-045)
-come only from the gateway's staged entry and travel from the member's server session through the
-frontend to the backend; no browser request field is read for any of them (the endpoints take a handoff id
-alone, `ConnectedAppsConfirmControllerMvcTest.aBrowserSuppliedChangeSetOrStagingTimeIsNeverBelieved`),
+come only from the gateway's staged entry and travel from there through the frontend to the backend;
+no browser request field is read for any of them (the endpoints take a handoff id alone,
+`ConnectedAppsConfirmRelayControllerTest.aBrowserSuppliedChangeSetOrStagingTimeIsNeverBelieved`),
 and the backend's `/api/v1/connected-apps/**` answers only the web client's own token
 (`ConnectedAppsGate`), which the member never holds. The batch
 carries its `stagedAt` through the frontend to the backend, and the staging lifetime of 30 minutes
-counts from it everywhere: the frontend neither loads nor applies a batch older than that (`404`)
-and drops expired session entries, and the backend refuses it (`403`; a `stagedAt` more than a
+counts from it everywhere: the frontend neither loads nor applies a batch older than that (`404`),
+and the backend refuses it (`403`; a `stagedAt` more than a
 minute ahead of its clock is `400`). The backend re-checks what the gateway checked — the global
 switch, the client active with the write capability, the client not suspended since `stagedAt`
 (an `EXCHANGE_CLIENT_SUSPENDED` audit event at or after it refuses even a client active again), the
@@ -1936,10 +1940,10 @@ then previews the batch as a dry run and, on „Bestätigen", applies it without
 again, in one transaction recorded in the change log as the installation's own write and audited as
 `EXCHANGE_MASS_CHANGE_CONFIRMED` (`POST /api/v1/connected-apps/mass-changes/preview|confirm`,
 member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone. A `409` of the
-confirmation wrote nothing — another write held a row of the batch or changed one — so the session
-keeps the batch within its staging lifetime and the member can confirm it again: the page keeps its
+confirmation wrote nothing — another write held a row of the batch or changed one — so the frontend
+keeps the batch for the rest of its staging lifetime and the member can confirm it again: the page keeps its
 preview, and on `OPTIMISTIC_LOCK` loads it anew. After an answer that never came (a timeout, a `5xx`)
-the outcome is open and the batch is gone from the session. The preview
+the outcome is open and the batch is gone. The preview
 of a loaner batch lists the loaner types it hides in a chip line „Blendet aus" below its summary,
 one data chip per type with the number of the member's loaners of it, in name order
 (`hiddenLoaners`, REQ-XCH-060).
@@ -1968,8 +1972,8 @@ up to 500 ops is previewed rather than timed out. The page never stays on „Wir
 preview the backend refuses with `404` or `403` shows the expired or refused state, and any other
 failure — a timeout, an unavailable backend, a lost connection — shows a retryable message with
 „Erneut versuchen". A repeated load of a handoff this session already consumed previews the batch
-the session keeps for it, within its staging lifetime; another session gets `404`
-(`ConnectedAppsConfirmControllerMvcTest.aRepeatedLoadPreviewsTheChangeSetThisSessionKeeps`).
+kept for it, within its staging lifetime; another session gets `404`
+(`ConnectedAppsConfirmRelayControllerTest.aRepeatedLoadPreviewsTheChangeSetThisSessionKeeps`).
 
 **Status:** built — WP 3.3 (#2083), WP 4.1 (#2084), WP 4.2 (#2085), WP 4.4 (#2086), WP 3.2 (#2082),
 WP 4.5 (#2087)
@@ -3040,7 +3044,7 @@ audited.
 - [x] Undo a client's changes since a chosen span, with the skipped entries listed.
   *`ConnectedAppsPageControllerMvcTest`, `ExchangeUndoControllerTest`.*
 - [x] Confirm or discard a staged mass change. *`ExchangeMassChangeControllerTest`,
-  `ConnectedAppsConfirmControllerMvcTest`; end to end
+  `ConnectedAppsConfirmRelayControllerTest`; end to end
   `ExchangeSyncE2eTest.aHeldMassRemovalAppliesOnlyOnceTheMemberConfirmsIt` — a batch emptying five
   lots is answered `409 MASS_CHANGE_CONFIRMATION_REQUIRED` and writes nothing until the member
   confirms it on the page its `confirmationUrl` opens.*
@@ -3794,7 +3798,8 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 - [x] A held set confirmed in the browser runs under its key: a second confirmation and a repeat by
   the client get its result, the audit holds one `EXCHANGE_MASS_CHANGE_CONFIRMED`, and it counts as
   confirmed once and as replayed twice.
-  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`, `ConnectedAppsConfirmControllerMvcTest`.*
+  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`,
+  `ConnectedAppsConfirmRelayControllerTest`.*
 - [x] The kept result holds no note, name, amount, op id or id of a pool, holder, material or place,
   and the repeat still gets its op ids. *`ExchangeOrgStockRepeatTest`,
   `ExchangeOrgStockKeptResultTest`.*
