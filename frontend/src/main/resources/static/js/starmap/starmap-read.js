@@ -93,6 +93,11 @@ export class MapRead {
         this.due = false;
     }
 
+    /** @returns {boolean} whether it is being read for somebody who waits for the answer */
+    get isRunning() {
+        return this.state === 'loading' && !this.resting;
+    }
+
     /** @returns {ReadState | null} the state when the member has to hear of it, else null */
     get news() {
         const silent = this.state === 'loading' ? this.answer !== null : false;

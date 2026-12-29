@@ -181,6 +181,7 @@ function ratingsOf({ route }) {
  * @property {Map<string, boolean>} seen whether enough members stood for each rating when a state last
  *     carried it, that of a stop off the route included
  * @property {number} asked the number of the request that brought its first state
+ * @property {number} latest the number of the request that brought its last state
  * @property {LostRatings} lost those it lost since
  * @property {number} doubted the number of the request that last told of a loss together with another
  *     plan, 0 for none. That plan may have been stored without the rating although enough members stand
@@ -208,7 +209,7 @@ function ratedNext(rated, flight, ratings, asked) {
         }
     }
     const seen = new Map([...rated.seen, ...ratings]);
-    return { flight, seen, asked: rated.asked, lost, doubted };
+    return { flight, seen, asked: rated.asked, latest: asked, lost, doubted };
 }
 
 /** A flight as the page knows it. */
@@ -217,6 +218,8 @@ export class FlightStore {
     constructor(ports) {
         this.ports = ports;
         this.flight = /** @type {Flight | null} */ (null);
+        /** Why the last read was refused, null for one that was not or got no answer in time. */
+        this.failure = /** @type {KrtReadError | null} */ (null);
         /** The number of the request each state of the flight answered. */
         this.asked = /** @type {WeakMap<Flight, number>} */ (new WeakMap());
         /** The ratings of the last flight. */
@@ -296,7 +299,7 @@ export class FlightStore {
         const isKnown = rated !== null && rated.flight.id === flight.id;
         this.rated = isKnown
             ? ratedNext(rated, flight, ratings, asked)
-            : { flight, seen: ratings, asked, lost: new Map(), doubted: 0 };
+            : { flight, seen: ratings, asked, latest: asked, lost: new Map(), doubted: 0 };
     }
 
     /**
@@ -561,9 +564,11 @@ export class FlightStore {
         const asked = beginAsk();
         try {
             const flight = await answerWithin(fetch.getJson(home), undefined, this.ports);
+            this.failure = null;
             if (flight) this.asked.set(flight, asked);
             return { flight, hidden: false };
         } catch (error) {
+            this.failure = /** @type {KrtReadError} */ (error);
             const loss = lossOf(error);
             const isNone = loss === 'gone' || loss === 'hidden';
             return { flight: isNone ? null : undefined, hidden: loss === 'hidden' };

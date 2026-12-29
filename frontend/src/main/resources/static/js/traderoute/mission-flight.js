@@ -23,13 +23,11 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { askLast } from '/js/kernel/last-wish.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
-import { showMissionEnd } from '/js/traderoute/flight-end.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
-import { openFlight } from '/js/traderoute/flight-layer.js';
 import { goToFlight, sayNotStarted, takeOff } from '/js/traderoute/flight-start.js';
 import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
-import { flightTools } from '/js/traderoute/flight-tools.js';
+import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import {
     crewedShips,
@@ -37,7 +35,8 @@ import {
     flightNotice,
     runningCard,
 } from '/js/traderoute/mission-flight-card.js';
-import { CREW, missionRights, ownShip } from '/js/traderoute/mission-flight-part.js';
+import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
+import { CREW } from '/js/traderoute/mission-flight-part.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { addressPart, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -239,7 +238,7 @@ export class MissionFlight {
     }
 
     /**
-     * Shows the flight in its layer.
+     * Shows the flight in its layer, first with the share of the unit whose card asked for it.
      *
      * @param {RouteChoices} choices the choices, which know the terminals and commodities
      * @param {string} [unitId] the unit whose share shows first
@@ -248,16 +247,16 @@ export class MissionFlight {
         const { flight } = this.store;
         if (!flight) return;
         const { units = [] } = this.ports.routes();
-        openFlight({
-            ...flightTools(choices),
+        openMissionFlight(flight, {
             store: this.store,
-            rights: missionRights,
-            ship: ownShip(flight, units, unitId),
-            fleet: crewedShips(flight, units, choices),
+            url: this.url,
+            choices,
+            units,
+            unitId,
             heading: () => routeText('mission.flight.heading', this.ports.missionName),
-            showEnd: (host, ended, close) => {
+            onMap: flightMapUrl,
+            onEnded: () => {
                 this.shown = false;
-                return showMissionEnd(host, ended, { entries: `${this.url}/flights`, close });
             },
             onClosed: () => {
                 this.shown = false;

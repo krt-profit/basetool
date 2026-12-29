@@ -30,6 +30,7 @@ import { Measurement } from '/js/starmap/starmap-measurement.js';
 import { measureLayer } from '/js/starmap/starmap-measure-layer.js';
 import { renderMeasurement, totalText } from '/js/starmap/starmap-measure-panel.js';
 import { askMeasurement, readChain, storeChain } from '/js/starmap/starmap-measure-ports.js';
+import { NewestPoint } from '/js/starmap/starmap-newest-point.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { mapText } from '/js/starmap/starmap-text.js';
@@ -66,6 +67,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {MeasuringChoice} choice what the member measures with
  * @property {() => void} save remembers it
  * @property {() => void} render renders the page
+ * @property {() => void} onStart hears that the member starts a measurement
  * @property {() => void} onPoint hears that an object became a point, before the page is rendered
  */
 
@@ -91,6 +93,7 @@ export class Measuring {
         this.hint = /** @type {string | null} */ (null);
         /** What a screen reader has not heard yet. */
         this.news = '';
+        this.newest = new NewestPoint(parts.section);
         const { model, loader, layers, url, choice, save, render } = page;
         const storage = () => window.sessionStorage;
         this.conditions = new MeasuringConditions(
@@ -167,6 +170,7 @@ export class Measuring {
      * @param {string | null} [from] the first point, or null for none
      */
     start(from = null) {
+        this.page.onStart();
         this.follow();
         this.page.map.deselect();
         this.measurement.start();
@@ -206,7 +210,10 @@ export class Measuring {
         const done = this.measurement.add(id);
         const about = done === 'full' ? model.maxMeasuringPoints : name;
         this.hint = done === 'added' ? null : mapText(`measure.${done}`, about);
-        if (done === 'added') this.page.onPoint();
+        if (done === 'added') {
+            this.newest.want();
+            this.page.onPoint();
+        }
         const letter = this.measurement.view().points.at(-1)?.letter ?? '';
         this.news = this.hint ?? `${letter}: ${name}`;
     }
@@ -230,9 +237,9 @@ export class Measuring {
      * Takes a point out and says so, with the total when no value is due.
      *
      * @param {number} index its place in the chain
+     * @param {string} name what it is called
      */
-    takeOut(index) {
-        const { name } = this.measurement.points[index];
+    takeOut(index, name) {
         this.hint = null;
         this.measurement.remove(index);
         this.page.map.say([mapText('measure.removed', name), ...this.totalNews()].join('. '));
@@ -268,13 +275,15 @@ export class Measuring {
         const { focus } = this.page.map.place;
         const level = focus === null ? undefined : this.page.model.objects.get(focus);
         const shown = level && isEnterable(level) ? level : null;
+        const view = this.measurement.view();
         updateRegion(
             body,
-            renderMeasurement(this.measurement.view(), {
+            renderMeasurement(view, {
                 hint: this.hint,
                 body: shown,
                 flight: this.conditions.timed ? this.conditions : null,
             }),
+            { onShown: () => this.newest.show(view.state === 'asked') },
         );
     }
 
@@ -318,10 +327,16 @@ export class Measuring {
             const button = /** @type {Element} */ (event.target).closest('button');
             if (!button) return;
             const { measureDo, measurePoint, measureRemove } = button.dataset;
-            if (measurePoint !== undefined) {
-                this.page.map.look(this.measurement.points[Number(measurePoint)].id);
-            } else if (measureRemove !== undefined) this.takeOut(Number(measureRemove));
-            else this.act(measureDo);
+            const index = measurePoint ?? measureRemove;
+            if (index === undefined) {
+                this.act(measureDo);
+                return;
+            }
+            // A lower limit can cut the chain while a button of its end is pressed.
+            const point = this.measurement.points[Number(index)];
+            if (!point) return;
+            if (measurePoint !== undefined) this.page.map.look(point.id);
+            else this.takeOut(Number(index), point.name);
         });
         window.addEventListener('storage', ({ key }) => {
             if (key === ROUTE_AVOIDANCES_KEY || key === null) this.conditions.avoidedElsewhere();

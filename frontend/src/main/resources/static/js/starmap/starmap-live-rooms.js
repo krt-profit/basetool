@@ -29,6 +29,7 @@ const GATHER = 1_500;
  *
  * @param {string} topic the room
  * @param {Record<string, () => void>} reads what to read again by section of the room
+ * @returns {() => void} leaves the room
  */
 export function joinRoom(topic, reads) {
     /** @type {Set<string>} */
@@ -45,8 +46,12 @@ export function joinRoom(topic, reads) {
         if (due.size === 0 || timer !== 0) return;
         timer = window.setTimeout(run, GATHER * (1 + Math.random()));
     };
-    krtLiveSync.subscribe(topic, {
+    const subscription = krtLiveSync.subscribe(topic, {
         onChanged: want,
         onResync: () => want(Object.keys(reads)),
     });
+    return () => {
+        window.clearTimeout(timer);
+        subscription.unsubscribe();
+    };
 }

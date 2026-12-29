@@ -40,6 +40,8 @@ import { routeFetch } from '/js/traderoute/route-write.js';
  * @property {(work: RouteWork) => RouteButton[]} buttons names the actions of the shown route
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => PlannedShip[]} fleet names the ships of the routes
+ * @property {() => string} [pageAddress] names the page the starmap leads back to, left out where the map
+ *     shows the stored route
  * @property {() => void} [onDrawn] hears that the routes were drawn
  * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
  *     the page says so itself

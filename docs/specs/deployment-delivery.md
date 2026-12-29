@@ -5002,6 +5002,30 @@ restarts and rolls back nothing. The only unit it stops is one the release retir
 [ADR-0500](../adr/0500-a-release-can-be-installed-without-starting-it.md) · **Runbook:**
 [`docs/backup.md`](../backup.md) → *Restoring*, `docs/deployment.md` → *Manual deploy, rollback and checks*
 
+### REQ-OPS-076 — The build runs every Node test
+
+**Status:** Accepted
+
+A Node test of the frontend is a file that Gradle runs only when the build script names it. A file nobody
+names is green on the machine of its author and never runs in CI, and nothing says so.
+
+- **Every `frontend/scripts/*.test.mjs` has a task**, registered through `registerNodeScriptTest` in
+  `frontend/build.gradle.kts`, and **`:frontend:check` depends on that task**.
+- **A test without either fails `repo-lint.yml`.** `scripts/check-node-tests.py` compares the tracked
+  test files with the build script and names each file that has no task and each task that `check` leaves
+  out. A file that is only the input of another test, or a name in a comment, does not count.
+- **The check fails instead of going quiet** when it finds fewer than 170 test files (REQ-OPS-038).
+
+**Acceptance**
+
+- [x] The self-test proves every failure mode: a file without a task, one that is only an input, a task
+  outside `check`, a task or a registration in a comment, a registration kept in no `val`, and the
+  selection floor.
+- [x] The check names each Node test that has no task, and passes once all of them have one.
+
+**Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
+`node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not

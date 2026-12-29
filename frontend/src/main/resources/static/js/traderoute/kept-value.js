@@ -24,11 +24,12 @@
  *
  * @param {() => Pick<Storage, 'getItem'>} storage opens the storage, which may refuse
  * @param {string} key the key
+ * @param {(name: string, value: unknown) => unknown} [taken] says what is taken of each field
  * @returns {any} the stored value, or null for nothing readable
  */
-export function readKept(storage, key) {
+export function readKept(storage, key, taken) {
     try {
-        return JSON.parse(storage().getItem(key) || 'null');
+        return JSON.parse(storage().getItem(key) || 'null', taken);
     } catch (_ignored) {
         return null;
     }

@@ -28,7 +28,7 @@ export const FLIGHT = '/api/proxy/trade-routes/flight';
 const TOPIC = 'traderoutes:member';
 
 /** How long the buttons that move the convoy rest after a step, in milliseconds. */
-const REST = 500;
+export const REST = 500;
 
 /** How long a write may stay open after it was sent, in milliseconds. */
 const OPEN_FOR = 60_000;

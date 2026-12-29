@@ -77,8 +77,8 @@ function onScreen({ own, x, y }, size) {
  * @param {MapFrame} frame what the view shows
  * @param {MapSize} size the map area
  * @param {Pick<SceneState, 'selected' | 'cursor'>} chosen what the member chose
- * @param {{ layers: LayerView, model: StarmapModel }} over the data of the layers and the loaded
- *     objects
+ * @param {{ layers: LayerView, model: StarmapModel, still?: boolean }} over the data of the layers,
+ *     the loaded objects, and whether nothing can be pressed, so that no way gets an exit mark
  * @param {NameState} [names] the names of the drawing before; without it every name looks for a spot
  * @returns {MapScene} the scene
  */
@@ -86,7 +86,7 @@ export function composeScene(
     frame,
     size,
     { selected, cursor },
-    { layers, model },
+    { layers, model, still = false },
     names = { kept: null, moving: false, now: 0 },
 ) {
     const { front, named } = layers;
@@ -96,9 +96,10 @@ export function composeScene(
         frame.nameWidth !== null ? seen : pushApart(groupPlaces(seen, size, single), size);
     const state = { selected, cursor, front, named };
     const level = { frame, nodes, model, size };
-    const { marks, boxes } = placeMarks(layers, level, { selected, cursor });
-    const led = leadOverlay(layers, level);
+    const all = leadOverlay(layers, level);
+    const led = still ? { ...all, crossings: [] } : all;
     const ways = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
+    const { marks, boxes } = placeMarks(layers, level, ways, { selected, cursor });
     const { labels, kept } =
         frame.nameWidth === null
             ? placeLabels(nodes, size, { ...state, single }, { marks: boxes, ways }, names)

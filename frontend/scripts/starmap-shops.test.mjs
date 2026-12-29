@@ -33,6 +33,7 @@ const context = vm.createContext({
     HTMLElement: class {},
     document: { activeElement: null, documentElement: { lang: 'de' } },
     window: {
+        addEventListener() {},
         krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         setTimeout: (run) => timers.push(run),

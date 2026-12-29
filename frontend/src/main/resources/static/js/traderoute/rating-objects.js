@@ -141,7 +141,9 @@ export class StopRatings {
         ratings = [],
         own = [],
         reportable = [],
+        places = [],
         rules = [],
+        terminals = [],
         minimumMembers = 0,
         distributionMembers = 0,
     }) {
@@ -153,6 +155,8 @@ export class StopRatings {
             if (!this.ownByKey.has(key)) this.ownByKey.set(key, report);
         }
         this.reportable = reportable;
+        this.places = new Set(places);
+        this.terminals = new Set(terminals);
         this.rules = rules;
         this.minimumMembers = minimumMembers;
         this.distributionMembers = distributionMembers;
@@ -177,6 +181,26 @@ export class StopRatings {
      */
     ownOf(object) {
         return this.ownByKey.get(objectKey(object)) ?? null;
+    }
+
+    /**
+     * Whether members can rate the danger of an object of the starmap (REQ-TRADE-116).
+     *
+     * @param {string} id the object
+     * @returns {boolean} true for the place of a terminal
+     */
+    isPlace(id) {
+        return this.places.has(id);
+    }
+
+    /**
+     * Whether members can rate a terminal these ratings were read for.
+     *
+     * @param {string} id the terminal
+     * @returns {boolean} true for one the route tool knows
+     */
+    isTerminal(id) {
+        return this.terminals.has(id);
     }
 
     /**
@@ -225,7 +249,7 @@ export function placesOf(terminals) {
 /**
  * Names the page of a terminal's place.
  *
- * @param {TerminalChoice} terminal the terminal
+ * @param {Pick<TerminalChoice, 'id' | 'placeId'>} terminal the terminal
  * @returns {string} the id of the place, or of the terminal without one
  */
 function placeKey({ id, placeId }) {
@@ -235,7 +259,7 @@ function placeKey({ id, placeId }) {
 /**
  * Finds the page of a terminal's place.
  *
- * @param {TerminalChoice} terminal the terminal
+ * @param {Pick<TerminalChoice, 'id' | 'placeId'>} terminal the terminal
  * @returns {string} its address
  */
 export function placeAddress(terminal) {

@@ -23,6 +23,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { progressMeter } from '/js/traderoute/flight-head.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { whereabouts } from '/js/traderoute/flight-whereabouts.js';
+import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { money, time } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -73,7 +74,8 @@ function shipRows({ loadingJobs = [] }, fleet) {
  * @param {Flight} flight the flight
  * @param {PlannedShip[]} fleet the names of its ships
  * @param {boolean} manageable whether the member can change the stored plan
- * @returns {KrtHtml} where the convoy is, each ship, the last change, the money and what a manager has to know
+ * @returns {KrtHtml} where the convoy is, each ship, the last change, the money, the way to the starmap and
+ *     what a manager has to know
  */
 export function runningCard(flight, fleet, manageable) {
     return krtHtml`<section class="card card--inset mission-flight" aria-labelledby="mission-flight">
@@ -81,6 +83,7 @@ export function runningCard(flight, fleet, manageable) {
         ${progressMeter(flight)}
         ${shipRows(flight, fleet)}
         <p>${routeText('mission.flight.since', time(flight.lastWriteAt), money(flight.earned))}</p>
+        <a class="btn btn-ghost" href="${flightMapUrl(flight, null)}">${routeText('map.open')}</a>
         ${manageable ? krtHtml`<p class="form-hint">${routeText('mission.flight.note')}</p>` : ''}
     </section>`;
 }

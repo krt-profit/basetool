@@ -21,20 +21,15 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import {
-    age,
-    decimal,
-    distance,
-    estimatedDuration,
-    money,
-    signed,
-} from '/js/traderoute/route-format.js';
+import { mapName } from '/js/kernel/krt-map-symbols.js';
+import { age, decimal, distance, money, signed } from '/js/traderoute/route-format.js';
 import { availabilityText } from '/js/traderoute/rating-markup.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import {
     crossings,
     detourText,
+    legTime,
     placeOfStop,
     stopTime,
     terminalSymbols,
@@ -59,9 +54,11 @@ import {
  * @property {Route} route the route
  * @property {RouteJob} job its job, with the request and the ships
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
- * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
+ * @property {Pick<RouteRatings, 'at'>} [ratings] the ratings of its stops, left out for a route that
+ *     shows none
  * @property {EditMarkup} [editing] the controls that change the route, left out where nobody edits it
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
+ * @property {boolean} [mapped] whether small maps accompany it
  */
 
 /**
@@ -327,7 +324,7 @@ function stopTile(stop, index, source) {
     const { route, job, choices } = source;
     const last = index === (route.stops ?? []).length - 1;
     const back = last && route.roundTrip === true;
-    const { terminalId, terminalName, violations = [], trades = [] } = stop;
+    const { terminalId, terminalName = '', violations = [], trades = [] } = stop;
     /** @type {Partial<ApiDto<'RouteRequest'>>} */
     const request = job.request ?? {};
     const deviation = (job.result?.deviations?.stops ?? []).find((entry) => entry.stop === index);
@@ -359,7 +356,7 @@ function stopTile(stop, index, source) {
         <div><h4 class="trade-stop__name"><span class="visually-hidden">${routeText(
             'stop.number',
             index + 1,
-        )} </span>${terminalName}</h4><p class="text-muted">${placeOfStop(stop)}${
+        )} </span>${mapName(terminalName, stop.placeId)}</h4><p class="text-muted">${placeOfStop(stop)}${
             back ? ` · ${routeText('stop.back')}` : ''
         }</p></div></div>
         <div class="route-marks">${forced ? marker('forced') : ''}${
@@ -371,7 +368,7 @@ function stopTile(stop, index, source) {
         )}</div>
         ${terminalSymbols(choices.terminal(terminalId))}
         ${deviation?.obstacle ? krtHtml`<p class="text-danger">${routeText(`obstacle.${deviation.obstacle}`)}</p>` : ''}
-        ${source.ratings.at(stop, index)}
+        ${source.ratings?.at(stop, index)}
         ${
             trades.length + vanished.length + marked.length > 0
                 ? krtHtml`<ul class="route-cargos">${trades.map((trade) => cargo(trade, { index, terminalId }, became(trade), source))}${vanished}${marked}</ul>`
@@ -418,15 +415,15 @@ function detourBox(leg) {
  * @returns {KrtHtml} the leg
  */
 function legLine(leg, loaded, hold, drives) {
-    const { seconds, metres, gap, estimates = [], points = [] } = leg;
+    const { metres, gap, estimates = [], points = [] } = leg;
     const reasons = [...estimates, ...(gap ? [] : drives)].map(estimateText).join(', ');
     const jumps = crossings(leg);
     const crossing = (leg.sections ?? []).some(({ kind }) => kind === 'CROSSING');
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');
     const way = points.map(({ name, nameDe }) => localisedName(name, nameDe)).join(' → ');
-    return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${
-        gap ? routeText(`gap.${gap}`) : estimatedDuration(seconds)
-    }</strong><span>${distance(metres)}</span>${
+    return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${legTime(
+        leg,
+    )}</strong><span>${distance(metres)}</span>${
         jumps.length > 0
             ? krtHtml`<span>${countText('leg.jumps', jumps.length)}${
                   crossing ? ` (${routeText('leg.crossing')})` : ''

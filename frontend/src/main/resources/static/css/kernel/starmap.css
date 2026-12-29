@@ -511,10 +511,12 @@
             display: none;
         }
     }
-    .map-page__canvas:focus-visible {
+    .map-page__canvas:focus-visible,
+    .map-page__stage:focus-visible > .map-page__canvas {
         outline: 2px solid var(--color-primary);
         outline-offset: -2px;
     }
+    .map-page__stage:focus,
     .map-page__canvas:focus:not(:focus-visible) {
         outline: none;
     }
@@ -884,6 +886,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2);
+        max-width: calc(100% - var(--touch-target) - var(--space-2));
     }
     .map-top__row--chips {
         max-width: calc(100% - var(--touch-target));
@@ -1024,9 +1027,13 @@
             max-width: calc(100% + 2 * var(--space-2) - 2 * var(--clip-fade));
         }
     }
-    @container map-page (width < 768px) and (height < 520px) {
+    @container map-page ((width < 768px) and (height < 520px)) or (height < 272px) {
         .map-top {
             top: var(--space-1);
+        }
+
+        .map-top__row {
+            max-width: none;
         }
 
         .map-top__row--chips {
@@ -1060,6 +1067,15 @@
         .map-bottom {
             bottom: var(--space-1);
             flex-flow: row wrap;
+        }
+    }
+    @container map-page (568px <= width < 667px) and (height < 520px) {
+        :is(.map-top__row, .map-top__row > .map-menu) > .btn {
+            padding-inline: var(--space-2);
+        }
+
+        :is(.map-top__row, .map-top__row > .map-menu) > .btn > .krt-icon:first-child {
+            display: none;
         }
     }
     @container map-page (width < 768px) {

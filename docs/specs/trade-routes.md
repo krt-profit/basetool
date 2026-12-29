@@ -2639,12 +2639,17 @@ route (REQ-TRADE-137) is such a stored copy.
 
 #### REQ-TRADE-197 — The routes of a mission that is over are frozen
 
-Decided by the owner on 2026-12-26.
+Decided by the owner on 2026-12-26, for the ratings on 2026-12-27.
 
 - While a mission is `COMPLETED` or `CANCELLED`, its routes show only what was planned then: stops,
   cargo, times and fleet as stored, units and ship types as the plan names them. Nothing is compared
   with today's ships, loadouts or prices, and there is neither "Flotte geändert" nor "Preis geändert",
   also for a ship whose loadout nobody reads any more (REQ-LOADOUT-033).
+- Their stops show no ratings either, neither those of today nor those of the time of planning: no
+  danger, bugs or availability, no violation of a rating limit, no warning or sign on the starmap or a
+  small map, and neither the member's own report nor "Bewerten". The answer with the plan holds none and
+  says that the mission is over. The page of the place and the place details of the starmap keep the
+  ratings and the report. A copy of the route and a flight that still runs show ratings as any other.
 - Reading, renaming, reordering and removing a route stay possible, as does copying it into one's own
   routes, into a unit or a share. The copy starts from the ships of the stored plan.
 - Opening on today's data, planning another fleet or other stop times, a fleet search, adopting a plan,
@@ -2657,7 +2662,8 @@ Decided by the owner on 2026-12-26.
 - Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open
   tab then drops a running computation, its result, a running fleet search and what the manager typed
   and did not store, closes the dialog that adds a route, and shows the stored plan alone with a line
-  that says why. Reopening brings computing, the marks and adding back, for an opened plan at once.
+  that says why. The ratings go with the same signal, on an open starmap too. Reopening brings computing,
+  the marks, the ratings and adding back, for an opened plan at once.
 - A transfer leg of a route chain (REQ-TRADE-103) is stored nowhere. It is computed from the stored
   stops and drives on the current map.
 
@@ -2673,12 +2679,15 @@ Decided by the owner on 2026-12-26.
   loadout.
 - [x] A tab that is open while the mission ends leaves its computation, closes the dialog that adds a
   route and shows the stored plan alone; once the mission is opened again it computes again.
+- [x] No stop of a route of a mission that is over shows a rating, on the open mission page and on the
+  open starmap, whatever the page itself read; once the mission is opened again they return
+  (`MissionRouteViewsTest`, `mission-routes-page.test.mjs`, `route-ratings-on-map.test.mjs`).
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRouteFreezeTest`,
 `MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`, `MissionNotificationPublisherTest`,
 `MissionEndFleetTest`, `MissionEndLiveSyncTest`, `MissionFlightsTest`,
 `:frontend:testMissionRoutesPageJs`, `:frontend:testMissionRoutesJs`, `:frontend:testRouteSourceJs`,
-`:frontend:testRoutePlannerJs`
+`:frontend:testRoutePlannerJs`, `:frontend:testRouteRatingsOnMapJs`
 
 ### Writing back an edited route
 
@@ -3376,7 +3385,8 @@ spec).
   flight) shows the place's danger, the terminal's bugs and the availability of each planned commodity
   on its side, with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan
   shows the same ratings and carries "Bewerten" only (REQ-TRADE-112). A stop shows the value, the
-  members and the age; the distribution stands on the place page only.
+  members and the age; the distribution stands on the place page only. The routes of a mission that is
+  over show none of this (REQ-TRADE-197).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
@@ -3388,13 +3398,18 @@ spec).
   answer. The page numbers its requests for that, and all its views share what was read. A computed
   route has the number of the request that started its job, which stays the same when the member goes
   back to it by an undo, another route of the result or another tab. A route from before the page was
-  opened is older than every read. The version of the data tells equal data only, not which is newer.
+  opened is older than every read. The version of the data tells equal data only, not which is newer. This
+  holds while the page holds what it read: once it dropped its ratings, as the starmap does with outdated
+  ones nobody looks at, a route or flight shows its own until the next read.
 - A flight carries the ratings it was planned with, so a later state of the flight that repeats them is
   no newer than its first one. Once a state misses one that the flight showed before, too few members
   stand for it: that one rating counts from the request of this state on, until the flight shows it
   again, and the others do not change. It stays so while its stop or trade is off the route. When another
   plan of the route brought the loss, as an undo does, enough members may stand for it all the same: the
-  open flight then reads the ratings once more.
+  open flight, also the one on the starmap, then reads the ratings once more.
+- A member the server refuses the ratings, for want of the right or while the tool is off, sees none on any
+  view of the page: neither what was read nor what a route or flight brought that was asked for before the
+  refusal came. What the server sends after it shows again.
 - In a mission's stored plan a violation of a rating limit may be missing until the next new version of
   the data, as the plan does not carry the limits it is judged by.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
@@ -4076,10 +4091,10 @@ label is in both message bundles. Phone means up to 768 px.
 - Of several presses the last one alone opens something, as in REQ-TRADE-112: "Losfliegen" starts nothing
   when the page took another press while it read whether a flight runs. A mission flight whose start was
   sent runs, but its view stays closed then.
-- Closing the plan of a mission route while its flight opens leaves the view closed. What a crew card opens
-  goes on. When the plan and a crew card ask for the same flight, or for the same own copy, the button
-  pressed last counts: its unit's share shows and it says why nothing opens.
-- An opening another press took back leaves the address without the flight, so "Fortsetzen" works again.
+- When the plan of a mission route and a crew card ask for the same flight, or for the same own copy, the
+  button pressed last counts: its unit's share shows and it says why nothing opens.
+- An opening another press took back leaves the address without the flight at once, so "Fortsetzen" works
+  again.
 - An ended flight, the units a route can go to and the actions of a mission route's plan wait ten seconds
   for each answer. Then the page says that nothing could be read, and the button works again. A
   computation may run longer, as long as the server tells its state.
@@ -4090,11 +4105,26 @@ label is in both message bundles. Phone means up to 768 px.
   button beside the text there, so that the loading jobs stay in reach above it.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
+- A page shows one flight view at a time. Asking again while it opens waits for the same view; one that
+  opens while another is open takes its place, and nothing late of the earlier one touches it. Another
+  flight also takes the place of an opening that is under way.
+- Whoever leaves what they opened the view from while it opens cancels it: by closing the route on the
+  starmap, by starting a measurement there, by leaving the flight's address in the planner, by closing the
+  plan of a mission route or by leaving the tab "Routen" of the mission. Closing a plan leaves what a crew
+  card opens, and leaving the tab leaves a plan that opens in it. A flight whose start already reached the
+  server stays started. An opening waits 10 seconds for an answer, then the page says that it could not
+  load the flight, unless the opening was cancelled.
 
 **Acceptance**
 
 - [x] A reader's flight view carries no enabled write control.
   *`flight-view.test.mjs`.*
+- [x] Two presses open one flight view, on the planner and on the starmap.
+  *`flight-layer.test.mjs`, `flight-on-map.test.mjs`.*
+- [x] Closing the route on the starmap while the view opens leaves it closed.
+  *`flight-on-map.test.mjs`.*
+- [x] Closing the plan of a mission route or leaving its tab while the view opens leaves it closed.
+  *`mission-flight.test.mjs`.*
 - [x] A flight, an ended flight or a dialog that waits for a read stays closed once the page took another
   press.
   *`flight-start.test.mjs`, `flight-entry.test.mjs`, `flight-write-back.test.mjs`, `mission-flight.test.mjs`.*
@@ -4376,7 +4406,8 @@ a reconnect; it hears the member's room while a flight runs.
 #### REQ-TRADE-162 — The mission tab shows a running and the last mission flight
 
 - The expanded plan of a mission route shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte"
-  (REQ-TRADE-188), for the running mission flight as well.
+  (REQ-TRADE-188). The card and the flight view of the running mission flight lead to that flight on the
+  starmap, and its flight view shows the small map too.
 - On the "Routen" tab (REQ-TRADE-112) a route tile with a running mission flight carries "Einsatzflug
   läuft"; its expanded plan shows the card "Einsatzflug läuft · Konvoi an Stopp n von m ·
   <terminal>" with the progress segments, per fleet ship "n von m Ladeaufträgen", the last activity
@@ -4408,6 +4439,8 @@ a reconnect; it hears the member's room while a flight runs.
   one once the mission is over. *`mission-flight.test.mjs`.*
 - [x] The opened plan shows where the convoy is and how far each ship is, and follows the flight without a
   reload. *`mission-flight.test.mjs`.*
+- [x] The running mission flight opens on the starmap from its card and its flight view.
+  *`mission-flight.test.mjs`, `mission-flight-on-map.test.mjs`.*
 - [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
 - [x] The end of a mission flight that shows says nothing about the next flight. *`mission-flight.test.mjs`.*
 - [x] A start and an end by others show at once on every open page, and a tick reads no list.
@@ -4439,10 +4472,16 @@ Up to 768 px the flight head stacks, the actual-value fields go two per row with
 the running-flight bar wraps, "Nächsten Stopp anhängen" and "Route abschließen" share the width,
 and the mission-flight card goes to one column.
 
+In a window up to 500 px high the running-flight bar is one line as high as its button, 44 px, at every
+width. The route name shortens with an ellipsis down to 4 rem, then the place. What became of a write
+without an answer keeps a line of its own below, over the whole width.
+
 **Acceptance**
 
 - [x] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
   scrolling, and the running-flight bar stays inside the page header. *`TradeFlightE2eTest`.*
+- [x] On a phone held sideways, 844 x 390 and 667 x 375 px, the bar is one line, and the button of the
+  next step shows on the starmap without scrolling the page. *`TradeRoutesE2eTest`.*
 
 ### Access and the tool switch
 
@@ -4563,7 +4602,8 @@ V750
 - [x] Switching off and on again keeps every stored route, report and flight.
   *`SavedRoutesControllerTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
   `MissionRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
-- [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
+- [x] With the switch off a starmap link with a route or flight opens the map and its note, and
+  measuring works. *`route-on-map.test.mjs`, `mission-flight-on-map.test.mjs`.*
 
 **Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module and
 finds a route-tool path another module serves ungated, and `TradeRouteSwitchDataTest` for saved
@@ -5033,7 +5073,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 - Between two surface places of one body the leg path names both places and marks the leg as an
   **arc** (REQ-TRADE-010), and a map draws it as one.
 - An end or gateway without a linked starmap object stands in the path as a gap that names its
-  terminal or jump connection. The map draws it as REQ-TRADE-190 says.
+  terminal, or the orbit at its end of the jump connection. The map draws it as REQ-TRADE-190 says.
 - **A path never names a hidden object for a terminal or a gateway.** A terminal whose place players
   do not see on the starmap stands in the path as such a gap too. Distance and time keep the position
   of the hidden place, and two terminals at it are still one place.
@@ -5049,7 +5089,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] Within one system, the distances between the objects of a leg path, less the radius of a body at an
   end, add up to the distance the leg's duration was computed on; for an arc the leg carries the arc's
   length instead (`DetourTest`, `LegWithinSystemTest`).
-- [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
+- [x] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg
+  (`RouteDescriberTest`).
 - [x] A leg to a terminal at a hidden place keeps its distance and leaves such a gap
   (`LegWithinSystemTest`, `CrossSystemLegTest`).
 
@@ -5060,15 +5101,24 @@ backend's registry where the backend publishes, under the section-map parity of 
   saved, shared, unit and mission routes, the member's running flight and a running mission flight.
   Entries of "Meine Flüge" have no such action.
 - From a route page the map shows exactly the state shown there, edits included.
+- An opened saved or unit route shows its page's state in the same tab, without a link, like a computed
+  result; the lists of saved and unit routes carry the link to the stored state (REQ-TRADE-193). A
+  mission route always opens with its link, so with its binding plan.
 - The map grants no right of its own: whoever may read the route or watch the flight sees it.
 - **One route at a time.** The short list of REQ-TRADE-189 switches between the alternatives of a
-  result or the routes of a mission. A route chain with its transfer legs is not drawn.
+  result or the routes of a mission. Another route of a mission takes the place of the open one once it
+  is read; when it is gone, the open one stays. A route chain with its transfer legs is not drawn.
 - Route and stop-rating pages show the map symbol of REQ-MAP-034 behind their place names.
 
 **Acceptance**
 
-- [ ] Each source opens on the map with the stops and state of its page, and leads back to it.
-- [ ] A member who may not read a unit route does not see it on the map either.
+- [x] Each source opens on the map with the stops and state of its page, and leads back to it
+  (`route-sources-on-map.test.mjs`, `TradeRoutePageRenderTest`).
+- [x] A member who may not read a unit route does not see it on the map either
+  (`UnitRoutesControllerTest`, `route-on-map.test.mjs`).
+- [x] The stops of a result and of a mission's stored plan, the list and the page of the rated places and
+  the member's report on a place carry the symbol behind the name, and a redraw keeps it
+  (`route-planner.test.mjs`, `mission-routes-page.test.mjs`, `route-lists-page.test.mjs`).
 
 #### REQ-TRADE-189 — The route view shows numbered stops, the flown path, warnings and a short list
 
@@ -5087,80 +5137,171 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] A route that visits a place twice shows one badge with both numbers and two lines.
-- [ ] The short list names every stop and leg the map draws, and every one it cannot draw.
+- [x] A route that visits a place twice shows one badge with both numbers and two lines
+  (`route-on-map.test.mjs`, `starmap-ways.test.mjs`).
+- [x] The short list names every stop and leg the map draws, and every one it cannot draw
+  (`route-on-map.test.mjs`).
 
 #### REQ-TRADE-190 — A stop without a position stands at its body, or the drawing breaks off there
 
 - If UEX names the planet or moon of a stop without a position, its number stands dashed at that body
   with a dashed line and "genaue Position unbekannt". Otherwise the line breaks off before it and starts
   again at the next stop that has a position.
+- The same holds for a stop whose place the map does not show to the caller. The route result names the
+  starmap object of the body, only a visible one. A state stored without it shows such a stop as one
+  without a body.
+- A leg without a known way (REQ-TRADE-012) is one dashed line between its stops.
 - The short list names the stop in both cases.
 
 **Acceptance**
 
-- [ ] A stop known to lie on a moon stands dashed there; a stop without any body leaves a break.
+- [x] A stop known to lie on a moon stands dashed there; a stop without any body leaves a break
+  (`StoredTradeLabelsIntegrationTest`, `route-on-map.test.mjs`).
 
 #### REQ-TRADE-191 — A route across systems shows its part in each system
 
 - The overview shows the chain of systems with the stop numbers in each. A system shows its own part;
   at the gateway the line ends in a mark such as "weiter nach Pyro · Stopp 3", which leads there.
-- A route within one system opens in that system, any other in the overview.
+- A route within one system opens in that system, any other in the overview. Where the address names an
+  object, or the member moved or began to measure while the route was read, the level stays theirs.
 - *Schema* draws direct arrows from stop to stop with duration and Gm, leaves waypoints out and names
   the number of jumps; gateways stay. In *3D* lines and stop numbers shine faintly through the globe,
   and choosing a stop turns the globe to it.
 
 **Acceptance**
 
-- [ ] A route through two systems can be followed from the first to the last stop by the marks alone.
+- [x] A route through two systems can be followed from the first to the last stop by the marks alone
+  (`route-on-map.test.mjs`, `starmap-ways.test.mjs`).
 
 #### REQ-TRADE-192 — Beside a route the rest of the map steps back but stays usable
 
-- Places off the route are drawn at 45 % opacity and without names, and can still be chosen. Orange
-  stays with the selection.
+- Places off the route are drawn at 45 % opacity and without names, and can still be chosen. Celestial
+  bodies keep their names. Orange stays with the selection.
 - Stops, waypoints and gateways of the route are never grouped and no filter hides them. Filters, search
   and stock work as usual and are not changed by the route.
 - Measuring (REQ-MAP-008) started while a route is open comes to the front as a dashed white line with
   letters, and the route steps back; stops can be measuring points. "Beenden" brings the route back.
-  Opening a route ends a running measurement.
+  Opening a route ends a measurement that ran before; one the member starts while the route is read
+  stays. A reload and a step back or forward in the browser open nothing anew, also on an entry the
+  member left before the route was there: level and measurement stay as they are.
 
 **Acceptance**
 
-- [ ] Opening and closing a route leaves filters, layers and selection as they were.
+- [x] Opening and closing a route leaves filters, layers and selection as they were
+  (`route-on-map.test.mjs`).
+- [x] Opening a route, a computed one too, ends the measurement from before and leaves one the member
+  starts meanwhile (`route-on-map.test.mjs`).
 
 #### REQ-TRADE-193 — A stored route or flight has a map link, a computed or shared one has none
 
-- The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id. The
-  link shows the **stored** state with its age, starts no route job and writes nothing. A mission route
-  shows its binding plan.
-- A computed or shared route lives in the browser tab: it survives a reload and has no link. A share
-  code never appears in the map's address (REQ-TRADE-089).
+- The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id, a
+  mission route with the id of its mission too. The flight of a mission route is named by the mission and
+  that route, so its link shows whichever flight runs there; without one it answers like a flight that does
+  not exist. The link shows the **stored** state with its age, starts
+  no route job and writes nothing; a saved route does not count as opened. A mission route shows its
+  binding plan. The age counts from the time request and stops were stored; for a saved route from
+  before that time was kept, from when it was last opened.
+- A stored route that others change or delete follows on the open map without a reload, and level and
+  selection stay (REQ-FE-010). When the open mission route is deleted while the member waits for another
+  one of the mission, that one still takes its place; only without it does the route view close.
+- A computed or shared route lives in the browser tab: it survives a reload and has no link, so a new
+  tab opens the starmap without it. A share code never appears in the map's address (REQ-TRADE-089).
+- The map warns of a dangerous stop by the rating that counts by the order of requests (REQ-TRADE-131), on
+  every route and flight but the routes of a mission that is over (REQ-TRADE-197). What the map read
+  counts for the details of the place too (REQ-TRADE-196). Until a rating is read, a stored route or a
+  flight shows the danger the server sent with it, and a computed or shared one none, as the tab keeps it
+  without combined ratings (REQ-TRADE-125). A refusal takes the danger away until the server sends one
+  again, with the ratings or with a route that is read later (REQ-TRADE-131).
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route
-  nicht gefunden".
+  nicht gefunden". This holds for mission routes on the map too, although their API tells `403` from
+  `404`: a link may come from anyone, and the map must not confirm that a mission exists.
+- While the tool is switched off, a link opens the map with the note of REQ-TRADE-168 instead.
 
 **Acceptance**
 
-- [ ] A foreign and a deleted route id give the same answer.
-- [ ] No address of the map contains a share code.
+- [x] A foreign and a deleted route id give the same answer (`route-on-map.test.mjs`).
+- [x] A link to a stored route starts no job and does not count as opening it
+  (`SavedRouteServiceTest`, `route-on-map.test.mjs`).
+- [x] No address of the map contains a share code (`route-on-map.test.mjs`).
+- [x] A computed or shared route survives a reload of the map and is gone once it is closed
+  (`route-on-map.test.mjs`).
+- [x] A route on the map warns of danger by the ratings of today, and says the same as the details of the
+  place after new data. The tab stores no combined rating (`route-ratings-on-map.test.mjs`).
 
 #### REQ-TRADE-194 — A running flight moves on the map and can be stepped there
 
 - Done legs are muted, the current stop or leg is highlighted, and a ship sign stands at the stop or in
-  the middle of the leg. It marks the step, not the ship's real position.
+  the middle of the leg, beside the warning sign of a detour. It marks the step, not the ship's real
+  position. The list says "Hier bist du" there, and "Hier ist der Konvoi" for the flight of a mission,
+  whose reader need not be aboard.
 - The view changes in place through the rooms of REQ-TRADE-144. An open unit or mission route shows the
   hint "Route geändert" instead.
 - Whoever may fly the flight (REQ-TRADE-137) gets "Angekommen", "Zurück" and "Stopp erledigt" on the map.
   With open loading jobs the last reads "Ladeaufträge abhaken (n)" and opens the flight view over the
   map, as at the last stop. Ticks, marks, abandoning and finishing stay in the flight view.
 - The buttons use the existing calls with the rule for repeated and outdated steps (REQ-TRADE-138) and
-  the flight's own audit rules; the map adds no event. A reader watches without buttons.
-- When the flight ends, the route stays with "Flug beendet" and no buttons.
+  the flight's own audit rules; the map adds no event. A reader watches without buttons, and the buttons
+  come and go with the member's part in the crew.
+- The running flight of a mission route leads to the map from its card in the opened plan and from its
+  flight view. The map follows it through the room of the mission and tells changes of others, both from
+  when the route shows until the flight ends or the route is closed, and as long as the flight view over
+  the map shows a flight, not its end page. When the room lets a member go who lost access, the map reads
+  the flight once more. After the route was closed the map still says when a step without an answer counts
+  after all, or when its flight is over or no longer visible to the member; the return to the page reads
+  that flight as well. That such a step did not arrive shows only while the route is open.
+- The flight view over the map closes with its route, as when the member goes back in the browser. After an
+  ended flight it stays with the end page or turns to the next flight.
+- The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
+  after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
+- The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
+  them and of the notice beside them. The entry stays in view when the list loses room, unless the member
+  scrolled it away, and the focus on a button does not move the list. Behind the details of a place, a
+  search, a measurement or a lowered sheet the list keeps its place; a step taken meanwhile is scrolled to
+  once the list shows again. On a phone held sideways the half-open sheet may have room for the buttons
+  alone; the bar of the running flight names the stop there, and the sheet at full height shows the entry.
+  "Zur Route" and "Route schließen" follow at the end of the list.
+- After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
+  Tab finds the first one.
+- Why a step does not count stands beside the buttons until the flight moves on or the next step is
+  answered, also when the member may not step the flight any more and the buttons are gone. On a phone
+  held sideways the reason why a step was refused shares their row, so both show in the half-open sheet.
+- What became of a write without an answer (REQ-TRADE-156) stands in the bar of the running flight
+  (REQ-TRADE-161). A mission flight has no bar, so there it stands above the buttons with "Ausblenden",
+  before the reason why a later step does not count; on a phone held sideways the member may have to scroll
+  to it.
+- When the flight ends, also with its deleted mission, the route stays with "Flug beendet", without buttons
+  and without the link to the flight. Another flight of the member does not take its place.
+- A flight the member may no longer see leaves the map, which says so once. One that was gone or hidden
+  before the map opened reads "Route nicht gefunden". While the route tool is off or the server does not
+  answer, the flight stays as it was read last, and a step says why it does not count. A step the server
+  answers as over or hidden alike, whose read then fails (REQ-TRADE-156), takes the flight off the map too.
+- A member who comes back to the page has the shown flight read again.
 
 **Acceptance**
 
-- [ ] A step on the map reaches the open flight view of another crew member in place, and the reverse.
-- [ ] Two devices that take the same step move the flight once.
-- [ ] A reader's map carries no step button.
+- [x] A step on the map reaches the open flight view of another crew member in place, and the reverse
+  (`mission-flight-on-map.test.mjs`).
+- [x] Two devices that take the same step move the flight once (`flight-on-map.test.mjs`).
+- [x] A second Enter after a step does nothing (`flight-on-map.test.mjs`).
+- [x] A list that loses room keeps the entry of the step in view (`flight-on-map.test.mjs`), and the focus
+  on a button leaves the list where it is (`TradeRoutesE2eTest`).
+- [x] A list the member scrolled is where they left it after the details of a stop
+  (`flight-list-in-view.test.mjs`, `TradeRoutesE2eTest`), and shows a step taken behind them or under a
+  lowered sheet (`flight-list-in-view.test.mjs`).
+- [x] A reader's map carries no step button (`mission-flight-on-map.test.mjs`).
+- [x] A step without an answer gets its word from the next states of the flight, and who left the crew
+  reads why their step does not count (`mission-flight-on-map.test.mjs`).
+- [x] A closed or ended route tells no change of its flight (`mission-flight-on-map.test.mjs`).
+- [x] The flight view over the map follows the next flight after the end on the map, and closes with its
+  route. Its end page tells nothing of the next flight (`mission-flight-on-map.test.mjs`).
+- [x] The return to the page tells what became of a step whose route was closed
+  (`mission-flight-on-map.test.mjs`).
+- [x] A flight that is opened again, as by going back and forward, tells the end of its step once
+  (`mission-flight-on-map.test.mjs`).
+- [x] A deleted mission ends its flight on the map and a hidden one takes it off, at a signal and at a step,
+  also with the flight view over the map (`mission-flight-on-map.test.mjs`).
+- [x] A step answered as over or hidden takes the flight off the map only while no read tells which, with one
+  sentence (`mission-flight-on-map.test.mjs`).
 
 #### REQ-TRADE-195 — A small map accompanies each route
 
@@ -5170,22 +5311,52 @@ backend's registry where the backend publishes, under the section-map parity of 
 - A route across systems has one field per system flown through, in flight order; choosing a field opens
   that system. On a phone the fields lie side by side, about 130 px high, and scroll sideways with the
   next one showing at the edge.
-- It loads only once it is visible, and its failure leaves the page usable.
+- It loads only once it is visible, and its failure leaves the page usable: the field then says so and
+  still leads to the starmap. It reads only the star systems the route touches.
+- In the flight view it stands below the next stops and marks the step like the starmap; the timeline
+  of "Route anpassen" and the flight view over the starmap go without it.
+- In the expanded plan of a mission route the map belongs to the stored plan, not to the route computed
+  on today's data beside it, because the starmap shows the stored one.
 
 **Acceptance**
 
-- [ ] A page whose small map stays off screen requests no map data.
+- [x] A page whose small map stays off screen requests no map data (`route-maps.test.mjs`).
+- [x] A route across systems shows one field per system flown through, in flight order
+  (`route-maps.test.mjs`).
 
 #### REQ-TRADE-196 — The place details of the starmap show the ratings
 
 - The head of a place shows its danger rating; *Handel* shows the bug rating of each terminal and the
-  availability per commodity and side, as REQ-TRADE-126 shows them: from three members on, their
-  distribution from five on (REQ-TRADE-125).
-- "Melden" opens the dialog of REQ-TRADE-130, and a link leads to the place's page (REQ-TRADE-129).
+  availability per commodity and side, each with the value, the members and the age of
+  REQ-TRADE-126; the distribution stands on the place page only. Too few reports and none read alike,
+  "Noch zu wenige Meldungen", without a value or a count (REQ-TRADE-125).
+- "Melden" at a terminal opens the dialog of REQ-TRADE-130 with the place's danger, the terminal's bugs
+  and the availability of a commodity and side picked there, each optional. A link in the head leads to
+  the place's page (REQ-TRADE-129).
+- The member's own newest report stands beside each aggregate (REQ-TRADE-127). A place without a
+  commodity terminal has no ratings. An object that stands in for the unlinked place of a terminal, such
+  as a planet or a jump point, is no rated place (REQ-TRADE-116): it shows no danger and offers no
+  danger report. A terminal the route tool does not know, such as one that only buys raw ore, shows no
+  ratings and offers no report. The answer with the ratings lists the rated places and terminals, by
+  the rule a report is checked with. Without an answer the details stand as they are.
+- The map holds the ratings once for all it shows. It reads them again when a place or a route opens, with
+  new data, after a report of the member, on the return to the page and, while nobody answers, after a pause
+  as in REQ-TRADE-156. What it holds shows until the answer comes. While neither a place nor a route shows
+  them it reads none and drops what it holds, unless a flight view is open over the map. That view reads
+  its ratings again on the same occasions (REQ-TRADE-131), and shows what the map reads at once. A member
+  who was refused them is asked for again only with new data and on the return to the page.
+- A route of a mission that is over shows no ratings (REQ-TRADE-197), so the map reads none for it until
+  the mission is opened again.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 
 **Acceptance**
 
-- [ ] A member without access to the route tool, and any member while the switch is off, sees no rating
-  on the map.
+- [x] A member without access to the route tool, and any member while the switch is off, sees no rating
+  on the map (`route-ratings-on-map.test.mjs`).
+- [x] A sent report shows at once as "deine Meldung" (`route-ratings-on-map.test.mjs`).
+- [x] The map reads the ratings for a mission route only while its mission is not over
+  (`route-ratings-on-map.test.mjs`).
+- [x] Ratings whose first read failed show after a later one (`route-ratings-on-map.test.mjs`).
+- [x] The map offers a report only for a place and a terminal the server takes one for
+  (`route-ratings-on-map.test.mjs`, `StopRatingRulesTest`).

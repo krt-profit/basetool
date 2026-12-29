@@ -28,9 +28,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.RouteToolSwitchRow;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
@@ -45,6 +49,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWr
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingReset;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -71,7 +79,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The aggregates of a rated stop on every page that shows one: the ratings, the choices, a job and
- * the stored copies in a mission route, a flight and its history (REQ-TRADE-125).
+ * the stored copies in a saved, a unit and a mission route, a flight and its history
+ * (REQ-TRADE-125).
  */
 @SpringBootTest
 class RatingDisclosureIntegrationTest {
@@ -83,6 +92,8 @@ class RatingDisclosureIntegrationTest {
   @Autowired private WebApplicationContext context;
   @Autowired private SystemSettings settings;
   @Autowired private MissionRouteService routes;
+  @Autowired private SavedRouteService savedRoutes;
+  @Autowired private UnitRouteService unitRoutes;
   @Autowired private MissionFlights missionFlights;
   @Autowired private FlightStarting starting;
   @Autowired private FlightEnding ending;
@@ -100,6 +111,7 @@ class RatingDisclosureIntegrationTest {
   private UUID leaving;
   private UUID staying;
   private List<String> copies;
+  private final List<UUID> audited = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
@@ -107,6 +119,7 @@ class RatingDisclosureIntegrationTest {
     tool = new RouteToolSwitchRow(jdbc);
     settings.putSettingValue(RouteToolSwitchRow.KEY, "true");
     world = new MissionFlightWorld(context, committed);
+    audited.addAll(List.of(world.market.station, world.market.a));
     accounts =
         HangarFixtures.of(context).withTag("Rated" + UUID.randomUUID()).withCommitted(committed);
     leaving = accounts.member("leaving").getId();
@@ -138,8 +151,8 @@ class RatingDisclosureIntegrationTest {
   void switchOff() {
     tool.restore();
     world.close();
-    jdbc.update(
-        "DELETE FROM audit_event WHERE subject_id IN (?, ?)", world.market.station, world.market.a);
+    audited.forEach(
+        subject -> jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", subject));
   }
 
   @Test
@@ -256,14 +269,51 @@ class RatingDisclosureIntegrationTest {
     missionFlight(route);
     final UUID entry = abandoned(ownFlight(computed));
     ownFlight(computed);
+    final UUID saved = savedRoute(computed);
+    final UUID listed = unitRoute(computed);
+    audited.addAll(List.of(saved, listed));
     String mission = "/api/v1/missions/" + world.missionId + "/trade-routes/" + route;
     return List.of(
         TOOL + "/jobs/" + computed.jobId(),
+        TOOL + "/saved/" + saved,
+        TOOL + "/unit/" + listed,
         TOOL + "/flight",
         TOOL + "/flight-history/" + entry,
         mission,
         mission + "/flight",
         mission + "/flights/" + missionEntry);
+  }
+
+  @NotNull
+  private UUID savedRoute(@NotNull RouteBase computed) {
+    return as(
+        world.manager,
+        () ->
+            savedRoutes
+                .save(world.manager, new SavedRouteCreateRequest(computed, "Rated", null, null))
+                .id());
+  }
+
+  @NotNull
+  private UUID unitRoute(@NotNull RouteBase computed) {
+    String tag = UUID.randomUUID().toString().substring(0, 8);
+    UUID unit =
+        committed.orgUnit(
+            OrgUnitFixtures.persistedSquadron(
+                    context.getBean(SquadronRepository.class), "Rated " + tag, "R" + tag, null)
+                .getId());
+    OrgUnitFixtures.persistedMembership(
+        context.getBean(OrgUnitMembershipRepository.class),
+        context.getBean(UserRepository.class).findById(world.manager.memberId()).orElseThrow(),
+        unit);
+    return as(
+        world.manager,
+        () ->
+            unitRoutes
+                .add(
+                    world.manager,
+                    new UnitRouteCreateRequest(unit, computed, null, "Rated", null, null))
+                .id());
   }
 
   @NotNull

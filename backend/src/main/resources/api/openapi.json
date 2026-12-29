@@ -108063,6 +108063,129 @@
         "summary" : "Delete a saved route for good.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
+      },
+      "get" : {
+        "description" : "Starts no job and changes nothing; the route does not count as opened.",
+        "operationId" : "showSavedRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRouteDetail"
+                }
+              }
+            },
+            "description" : "The saved route.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show a saved route with its snapshot.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
       }
     },
     "/api/v1/trade-routes/saved/{routeId}/content" : {
@@ -109882,6 +110005,129 @@
           "bearer-jwt" : [ ]
         } ],
         "summary" : "Delete a unit route for good.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "get" : {
+        "description" : "Starts no job and changes nothing; the route does not count as opened.",
+        "operationId" : "showUnitRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteDetail"
+                }
+              }
+            },
+            "description" : "The unit route.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show a unit route with its snapshot.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
       }
@@ -129498,6 +129744,9 @@
       "MissionRouteDetail" : {
         "type" : "object",
         "properties" : {
+          "frozen" : {
+            "type" : "boolean"
+          },
           "maxStops" : {
             "type" : "integer",
             "format" : "int32"
@@ -139154,6 +139403,17 @@
         },
         "required" : [ "name", "source" ]
       },
+      "SavedRouteDetail" : {
+        "type" : "object",
+        "properties" : {
+          "plan" : {
+            "$ref" : "#/components/schemas/TradeRoute"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/SavedRouteSummary"
+          }
+        }
+      },
       "SavedRouteLabel" : {
         "type" : "object",
         "properties" : {
@@ -139248,6 +139508,10 @@
           "ships" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "snapshotAt" : {
+            "type" : "string",
+            "format" : "date-time"
           },
           "stops" : {
             "type" : "integer",
@@ -142100,6 +142364,13 @@
               "$ref" : "#/components/schemas/OwnLatestRating"
             }
           },
+          "places" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
           "ratings" : {
             "type" : "array",
             "items" : {
@@ -142116,6 +142387,13 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/RatingRule"
+            }
+          },
+          "terminals" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
             }
           }
         }
@@ -143500,6 +143778,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "bodyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "bodyName" : {
             "type" : "string"
           },
@@ -143929,6 +144211,17 @@
           }
         },
         "required" : [ "name", "owningOrgUnitId" ]
+      },
+      "UnitRouteDetail" : {
+        "type" : "object",
+        "properties" : {
+          "plan" : {
+            "$ref" : "#/components/schemas/TradeRoute"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/UnitRouteSummary"
+          }
+        }
       },
       "UnitRouteOpened" : {
         "type" : "object",

@@ -70,6 +70,21 @@ public class StoredRouteProxyController {
   }
 
   /**
+   * Reads a saved route as it is stored; no job starts.
+   *
+   * @param routeId the route
+   * @return the route with its snapshot, or the backend's failure
+   */
+  @GetMapping("/saved/{routeId}")
+  @NotNull
+  public ResponseEntity<Object> read(@PathVariable @NotNull UUID routeId) {
+    return relay(
+        log,
+        "Reading a saved route",
+        () -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(routes.read(routeId)));
+  }
+
+  /**
    * Saves a computed route.
    *
    * @param request the name, the note and the job result

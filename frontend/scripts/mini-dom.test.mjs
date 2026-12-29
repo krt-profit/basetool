@@ -40,3 +40,12 @@ test('two elements are never the same to a comparison, as it does not see what t
     const [one, other] = miniDocument('<b>x</b><b>y</b>').querySelectorAll('b');
     assert.notDeepEqual(one, other);
 });
+
+test('the data attributes of an element can be listed and copied', () => {
+    const [row] = miniDocument('<b class="x" data-map-id="a" data-far="">x</b>').querySelectorAll(
+        'b',
+    );
+    assert.deepEqual({ ...row.dataset }, { mapId: 'a', far: '' });
+    assert.ok('mapId' in row.dataset);
+    assert.ok(!('class' in row.dataset));
+});

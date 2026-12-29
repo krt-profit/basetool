@@ -384,6 +384,11 @@ public final class RouteWorld implements TradeCatalogueLabels {
   }
 
   @Override
+  public Map<UUID, UUID> visibleBodies(Set<UUID> ids) {
+    return Map.of();
+  }
+
+  @Override
   public Map<UUID, String> commodityNames(Set<UUID> ids) {
     return ids.stream().collect(Collectors.toMap(Function.identity(), names::get));
   }

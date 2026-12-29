@@ -44,6 +44,7 @@ const {
     currentStop,
     deviationGroups,
     keyFigures,
+    legTime,
     marker,
     routeCard,
     routeTabs,
@@ -61,6 +62,7 @@ const {
         'currentStop',
         'deviationGroups',
         'keyFigures',
+        'legTime',
         'marker',
         'routeCard',
         'routeTabs',
@@ -325,6 +327,13 @@ test('every reason for an estimate marks the route, whichever leg, stop or ship 
         const ships = [{ values: { scuEstimated: false, drive: { estimates: [reason] } } }];
         assert.deepEqual(reasonOf(plain(), ships), marked(reason));
     }
+});
+
+test('the time of a leg is always an estimate, one of unknown time says only why', () => {
+    const unknown = { gap: 'NO_DISTANCE', estimates: ['ORBIT_DISTANCE'], seconds: null };
+
+    assert.equal(legTime(leg({ seconds: 600, estimates: [] })), '≈\u00a010 min');
+    assert.equal(legTime(unknown), 'gap.NO_DISTANCE<{0}|{1}>');
 });
 
 test('a route names each game version of its drive data once, and none that nothing states', () => {

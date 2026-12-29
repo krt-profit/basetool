@@ -19,6 +19,7 @@
 
 /** The opened tile of a mission route: plan, recomputation, fleet and actions (REQ-TRADE-112). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
@@ -33,6 +34,7 @@ import {
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
+import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { CREW, flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
 import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
@@ -42,7 +44,7 @@ import { missionView, showComputed } from '/js/traderoute/mission-route-view.js'
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { sayOnPage } from '/js/traderoute/page-notice.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
-import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { missionRoutesUrl, PLANNER_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { contentOf } from '/js/traderoute/route-content.js';
 import {
     openRenameDialog,
@@ -51,7 +53,9 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
+import { RouteMaps } from '/js/traderoute/route-maps.js';
 import { replacedRoute } from '/js/traderoute/route-outcomes.js';
+import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { readDrives, readMissionRoutes, readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
@@ -103,9 +107,6 @@ import { routeFetch } from '/js/traderoute/route-write.js';
  * @property {symbol | null} asking the last press that computes a route for the second tab
  * @property {FleetSearch | null} search the search whose route is stored, null for another route
  */
-
-/** The page of the planner. */
-const PLANNER_PAGE = '/trade-routes';
 
 /**
  * The actions of every reader, those that plan a route anew and the other ones of a manager, each
@@ -196,7 +197,8 @@ export class MissionRoutePanel {
         this.draw = heldDraw(this.box, () => this.render());
         this.plan = document.createElement('div');
         this.plan.className = 'route-result';
-        /** The ratings at the stops of the stored plan (REQ-TRADE-131). */
+        this.box.querySelector('[data-panel-shown]')?.append(this.plan);
+        /** The ratings at the stops of the stored plan while the mission is not over (REQ-TRADE-131). */
         this.ratings = new RouteRatings(
             this.plan,
             ports.choices,
@@ -206,6 +208,10 @@ export class MissionRoutePanel {
         this.today = document.createElement('div');
         this.today.className = 'route-result';
         this.follow = bindStopIndex(this.plan);
+        const { missionId } = ports;
+        this.maps = new RouteMaps(this.plan, {
+            href: (system) => mapUrl({ kind: 'mission', id: routeId, missionId }, system),
+        });
         this.view = missionView(
             /** @type {HTMLElement} */ (this.box.querySelector('.route-status')),
             this.today,
@@ -383,7 +389,7 @@ export class MissionRoutePanel {
         let detail;
         const number = beginAsk();
         try {
-            detail = await krtFetch.getJson(this.url);
+            detail = await busyWhile(this.plan, () => krtFetch.getJson(this.url));
         } catch (_ignored) {
             if (!this.left) showFrontendErrorToast(routeText('mission.failed'));
             return false;
@@ -450,12 +456,16 @@ export class MissionRoutePanel {
         this.form.draw();
     }
 
-    /** Draws the stored plan with the ships it was read with, unless the known ones are its own. */
+    /**
+     * Draws the stored plan with the ships it was read with, unless the known ones are its own. The plan
+     * of a mission that is over shows no ratings (REQ-TRADE-197).
+     */
     renderPlan() {
-        const { plan, summary } = this.detail ?? {};
+        const { plan, summary, frozen } = this.detail ?? {};
         if (!plan) return;
-        this.ratings.follow(plan.stops ?? [], this.shownRead.number);
-        const route = this.ratings.complete(plan);
+        const ratings = frozen ? undefined : this.ratings;
+        this.ratings.follow(ratings ? (plan.stops ?? []) : [], { asked: this.shownRead.number });
+        const route = ratings?.complete(plan) ?? plan;
         const known = this.route();
         const isKnown = known.contentVersion === this.shownRead.version;
         const planned = isKnown ? known : (summary ?? known);
@@ -467,12 +477,15 @@ export class MissionRoutePanel {
                     route,
                     job: { ships: ships.map(plannedShip) },
                     choices: this.ports.choices,
-                    ratings: this.ratings,
+                    ratings,
                     fleet: plannedShips(planned),
+                    mapped: true,
                 },
                 [],
             )}`,
         );
+        this.maps.show(route);
+        showPlaceSymbols(this.plan);
     }
 
     /**

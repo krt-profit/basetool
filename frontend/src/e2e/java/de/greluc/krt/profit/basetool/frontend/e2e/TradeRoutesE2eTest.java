@@ -20,10 +20,12 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.MINE;
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.chooseForMission;
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.named;
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.save;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -39,8 +41,12 @@ import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.BoundingBox;
+import java.net.HttpURLConnection;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -52,7 +58,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * Searches, saves, shares and opens a trade route between two seeded terminals and pulls it into a
  * mission (REQ-TRADE-072 to REQ-TRADE-078, REQ-TRADE-088, REQ-TRADE-104, REQ-TRADE-107,
- * REQ-TRADE-112, REQ-TRADE-183, REQ-TRADE-185).
+ * REQ-TRADE-112, REQ-TRADE-183, REQ-TRADE-185, REQ-TRADE-194).
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -64,8 +70,55 @@ class TradeRoutesE2eTest {
   private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
 
+  private static final String FLIGHT_API = "/api/v1/trade-routes/flight";
+  private static final String FLIGHT_STEP = "[data-testid='flight-layer'] #flight-step";
+  private static final String CURRENT_ENTRY = "#starmap-route-body .is-current";
+  private static final String ENTRY_IS_CLEAR =
+      """
+      () => {
+        const box = part => document.querySelector(part).getBoundingClientRect();
+        const entry = box('#starmap-route-body .is-current');
+        return entry.top >= box('#starmap-route').top - 1
+          && entry.bottom <= box('[data-map-flight-buttons]').top + 1;
+      }
+      """;
+  private static final String STEP_IS_IN_SIGHT =
+      """
+      () => {
+        const step = document.querySelector("[data-map-flight='on']");
+        const { left, top, right, bottom } = step.getBoundingClientRect();
+        const middle = (left + right) / 2;
+        return window.scrollY === 0
+          && [top + 2, bottom - 2].every(y => step.contains(document.elementFromPoint(middle, y)));
+      }
+      """;
+  private static final String REFUSAL =
+      """
+      {"status":400,"code":"BAD_REQUEST",
+       "detail":"Nicht gespeichert: Der Flug wurde inzwischen geändert. Du siehst jetzt den \
+      aktuellen Stand."}
+      """;
+  private static final String REASON_IS_IN_SIGHT =
+      """
+      () => {
+        const reason = document.querySelector('.map-section__notice > span');
+        const { left, top, right, bottom } = reason.getBoundingClientRect();
+        const middle = (left + right) / 2;
+        return [top + 2, bottom - 2].every(y =>
+          reason.parentElement.contains(document.elementFromPoint(middle, y)));
+      }
+      """;
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
+  private static final int SIDEWAYS_WIDTH = 844;
+  private static final int SIDEWAYS_HEIGHT = 390;
+  private static final int SMALL_SIDEWAYS_WIDTH = 667;
+  private static final int SMALL_SIDEWAYS_HEIGHT = 375;
+  private static final int LEAST_SIDEWAYS_WIDTH = 568;
+  private static final int LEAST_SIDEWAYS_HEIGHT = 320;
+  private static final int LOW_BAR_HEIGHT = 46;
+  private static final int TOUCH_ROW_HEIGHT = 46;
+  private static final int LEAST_NAME_WIDTH = 64;
   private static final int TABLET_WIDTH = 810;
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
@@ -73,6 +126,9 @@ class TradeRoutesE2eTest {
   /** What answers with the job of a search: its start and every read by its UUID. */
   private static final Pattern JOB =
       Pattern.compile("/api/proxy/trade-routes/jobs/(search|[0-9a-f-]{36})$");
+
+  /** Takes a step of the running flight. */
+  private static final Pattern POSITION = Pattern.compile("/position$");
 
   /** The list of the member's saved routes, which also takes a new one. */
   private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
@@ -462,6 +518,300 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /**
+   * Opens a saved route on the starmap, measures beside it over a reload, goes back to it and
+   * closes it (REQ-TRADE-188, REQ-TRADE-191 to REQ-TRADE-193).
+   */
+  @Test
+  void aSavedRouteOpensOnTheStarmapAndComesBackWithTheHistory() {
+    String name = "E2E Map " + UUID.randomUUID();
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        planner.findRoute(page);
+        save(page, name);
+        openOnStarmap(page, name);
+
+        Locator route = page.locator("[data-testid='starmap-route']");
+        Locator level = page.locator("#starmap-crumbs [aria-current]");
+        Locator measurement = page.locator("#starmap-measure");
+        Locator toggle = page.locator("#starmap-measure-toggle");
+        assertThat(route).containsText(name);
+        assertThat(route.locator("[data-map-route-stop]")).hasCount(2);
+        assertThat(level).containsText("E2E Trade System");
+
+        page.locator("#starmap-crumbs [data-map-level='']").click();
+        toggle.click();
+        assertThat(route).isHidden();
+        page.reload();
+        assertThat(measurement).isVisible();
+        assertThat(level).not().containsText("E2E Trade System");
+        toggle.click();
+        assertThat(route).isVisible();
+
+        route.locator("[data-map-route-stop]").first().click();
+        assertThat(page).hasURL(Pattern.compile("object="));
+        page.locator("[data-map-route-close]").click();
+        assertThat(route).isHidden();
+        assertThat(page).not().hasURL(Pattern.compile("savedRoute="));
+        page.goBack();
+        assertThat(route).isVisible();
+        assertThat(page).hasURL(Pattern.compile("savedRoute="));
+        assertThat(level).not().containsText("E2E Trade System");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-starmap");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Walks over the starmap before the route of the address is there, goes back to the first entry
+   * and loads it again, which neither moves the map nor ends the measurement (REQ-TRADE-192).
+   */
+  @Test
+  void anEntryLeftBeforeTheRouteWasThereOpensNothingAnew() {
+    String name = "E2E Late " + UUID.randomUUID();
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        planner.findRoute(page);
+        save(page, name);
+        List<Route> held = new ArrayList<>();
+        Predicate<String> savedRoute = url -> url.contains("/api/proxy/trade-routes/saved/");
+        page.route(savedRoute, held::add);
+        openOnStarmap(page, name);
+        page.waitForCondition(() -> !held.isEmpty());
+
+        Locator route = page.locator("[data-testid='starmap-route']");
+        Locator level = page.locator("#starmap-crumbs [aria-current]");
+        page.locator("#starmap-list [data-map-id]").filter(named("E2E Trade System")).click();
+        assertThat(level).containsText("E2E Trade System");
+        page.locator("#starmap-crumbs [data-map-level='']").click();
+        held.forEach(Route::resume);
+        assertThat(route).containsText(name);
+        assertThat(level).not().containsText("E2E Trade System");
+
+        page.goBack();
+        assertThat(level).containsText("E2E Trade System");
+        page.goBack();
+        assertThat(level).not().containsText("E2E Trade System");
+        page.locator("#starmap-measure-toggle").click();
+        page.unroute(savedRoute);
+        page.reload();
+        assertThat(page.locator("#starmap-measure")).isVisible();
+        assertThat(level).not().containsText("E2E Trade System");
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-starmap-late");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Flies a route on the starmap of two devices: a double tap takes one step, a step reaches the
+   * other device without a reload, and the end leaves the route without its buttons
+   * (REQ-TRADE-194).
+   */
+  @Test
+  void aFlightIsSteppedOnTheStarmapOfTwoDevices() {
+    try (BrowserContext first = planner.signedIn(new Browser.NewContextOptions());
+        BrowserContext second =
+            planner.signedIn(
+                new Browser.NewContextOptions().setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
+      Page page = first.newPage();
+      Page other = second.newPage();
+      try {
+        planner.findRoute(page);
+        page.locator("[data-route-action='fly']").click();
+        assertThat(page.locator(FLIGHT_STEP)).isVisible();
+        page.locator(".flight-map > a").click();
+        Locator view = page.locator("[data-map-flight='view']");
+        assertThat(view).hasAttribute("data-map-flight-step", "0");
+        E2eSupport.navigate(other, page.url());
+        assertThat(other.locator("[data-map-flight='view']")).isVisible();
+
+        view.click();
+        tickEveryJob(page);
+        page.keyboard().press("Escape");
+        page.locator("[data-map-flight='on']").dblclick();
+        assertThat(other.locator("[data-map-flight='back']"))
+            .hasAttribute("data-map-flight-step", "1");
+        assertThat(page.locator("[data-map-flight='back']")).isVisible();
+        assertCurrentEntryIsClear(other);
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        other.reload();
+        assertThat(other.locator("[data-testid='flight-bar']")).isVisible();
+        assertCurrentEntryIsClear(other);
+        assertFocusLeavesTheList(other);
+        other.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
+        assertFlightFitsALowWindow(other);
+        other.setViewportSize(SMALL_SIDEWAYS_WIDTH, SMALL_SIDEWAYS_HEIGHT);
+        assertFlightFitsALowWindow(other);
+        assertDetailsLeaveTheList(other);
+        assertARefusalIsInSight(other);
+        other.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
+        assertLostStepKeepsTheRouteName(other);
+        other.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+
+        other.locator("[data-map-flight='on']").click();
+        assertThat(view).hasAttribute("data-map-flight-step", "2");
+        assertCurrentEntryIsClear(page);
+        assertCurrentEntryIsClear(other);
+        view.click();
+        tickEveryJob(page);
+        page.locator("[data-flight-act='finish']").click();
+        assertThat(page.locator("#flight-end")).isVisible();
+        assertThat(other.locator("[data-map-flight]")).hasCount(0);
+        assertThat(other.locator("[data-testid='starmap-route'] [data-map-route-stop]"))
+            .hasCount(2);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-flight");
+        E2eSupport.dump(other, "starmap-flight-second");
+        throw failure;
+      } finally {
+        endFlight();
+      }
+    }
+  }
+
+  /**
+   * Waits until the current stop or leg stands in the list and clear of the buttons of the flight.
+   */
+  private static void assertCurrentEntryIsClear(Page page) {
+    assertThat(page.locator(CURRENT_ENTRY)).hasCount(1);
+    page.waitForFunction(ENTRY_IS_CLEAR);
+  }
+
+  /** Checks the one line of the flight's bar and the step that shows without scrolling the page. */
+  private static void assertFlightFitsALowWindow(Page page) {
+    page.evaluate("() => window.scrollTo(0, 0)");
+    page.waitForFunction(STEP_IS_IN_SIGHT);
+    double bar = page.locator("[data-testid='flight-bar']").boundingBox().height;
+    assertTrue(bar <= LOW_BAR_HEIGHT, () -> "the bar is " + bar + "px high");
+    PageLayout.assertTidy(page);
+  }
+
+  /**
+   * Checks that the reason why a step does not count shows beside the step without scrolling. In
+   * the lowest window, where the page has to be scrolled to the buttons, it still fits beside them.
+   */
+  private static void assertARefusalIsInSight(Page page) {
+    page.route(
+        POSITION,
+        step ->
+            step.fulfill(
+                new Route.FulfillOptions()
+                    .setStatus(HttpURLConnection.HTTP_BAD_REQUEST)
+                    .setContentType("application/problem+json")
+                    .setBody(REFUSAL)));
+    page.locator("[data-map-flight='on']").click();
+    assertThat(page.locator(".map-section__notice")).isVisible();
+    page.waitForFunction(REASON_IS_IN_SIGHT);
+    page.waitForFunction(STEP_IS_IN_SIGHT);
+    page.setViewportSize(LEAST_SIDEWAYS_WIDTH, LEAST_SIDEWAYS_HEIGHT);
+    Locator notice = page.locator(".map-section__notice");
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)");
+    page.waitForFunction(REASON_IS_IN_SIGHT);
+    BoundingBox reason = notice.boundingBox();
+    BoundingBox step = page.locator("[data-map-flight='on']").boundingBox();
+    assertEquals(step.y, reason.y, 1, "the reason stands beside the button");
+    assertTrue(
+        step.height <= TOUCH_ROW_HEIGHT,
+        () -> "the reason makes the row " + step.height + "px high");
+    page.unroute(POSITION);
+  }
+
+  /** Checks the line about a step without an answer, which stands below the name of the route. */
+  private static void assertLostStepKeepsTheRouteName(Page page) {
+    page.route(POSITION, Route::abort);
+    page.locator("[data-map-flight='on']").click();
+    Locator bar = page.locator("[data-testid='flight-bar']");
+    Locator lost = bar.locator("[data-flight-bar='unsure']");
+    assertThat(lost).isVisible();
+    BoundingBox name = bar.locator(".flight-bar__name").boundingBox();
+    BoundingBox line = lost.boundingBox();
+    assertTrue(name.width >= LEAST_NAME_WIDTH, () -> "the name is " + name.width + "px wide");
+    assertTrue(line.y >= name.y + name.height, "the line stands below the name");
+    assertEquals(bar.boundingBox().width, line.width, 1, "the line takes the whole width");
+    PageLayout.assertTidy(page);
+    page.unroute(POSITION);
+  }
+
+  /**
+   * Checks that the list stays where the member scrolled it while the details of a stop hide it.
+   */
+  private static void assertDetailsLeaveTheList(Page page) {
+    Locator list = page.locator("#starmap-route");
+    Object scrolled =
+        list.evaluate("list => { list.scrollTop = list.scrollHeight; return list.scrollTop; }");
+    assertNotEquals(0, ((Number) scrolled).intValue(), "the list scrolls");
+    assertEquals(false, page.evaluate(ENTRY_IS_CLEAR), "the entry is out of view");
+    list.locator("[data-map-route-stop]").first().dispatchEvent("click");
+    Locator close = page.locator("[data-details-close]");
+    assertThat(close).isVisible();
+    assertThat(list).isHidden();
+    close.click();
+    assertThat(list).isVisible();
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => setTimeout(done)))");
+    assertEquals(scrolled, list.evaluate("list => list.scrollTop"));
+    list.evaluate("list => { list.scrollTop = 0; }");
+  }
+
+  /** Checks that neither the way to a button of the flight nor its focus scrolls the list. */
+  private static void assertFocusLeavesTheList(Page page) {
+    Locator list = page.locator("#starmap-route");
+    list.evaluate("list => { list.scrollTop = 0; }");
+    Locator step = page.locator("[data-map-flight='on']");
+    step.scrollIntoViewIfNeeded();
+    step.focus();
+    assertEquals(0, ((Number) list.evaluate("list => list.scrollTop")).intValue());
+  }
+
+  /** Ticks what is loaded at the stop the open flight view shows. */
+  private static void tickEveryJob(Page page) {
+    assertThat(page.locator(FLIGHT_STEP)).isVisible();
+    Locator open = page.locator("[data-flight-tick]:not(:checked)");
+    for (int left = open.count(); left > 0; left--) {
+      open.first().click();
+      assertThat(open).hasCount(left - 1);
+      assertThat(page.locator(".flight-job[aria-busy]")).hasCount(0);
+    }
+  }
+
+  /** Gives up a flight a failed test left behind, which every page of the member would show. */
+  private static void endFlight() {
+    BackendSeeder seeder = new BackendSeeder();
+    if (seeder.attemptGetStatus(USERNAME, PASSWORD, FLIGHT_API) != HttpURLConnection.HTTP_OK) {
+      return;
+    }
+    JsonObject flight =
+        JsonParser.parseString(seeder.getBody(USERNAME, PASSWORD, FLIGHT_API)).getAsJsonObject();
+    seeder.postBody(
+        USERNAME,
+        PASSWORD,
+        FLIGHT_API + "/" + flight.get("id").getAsString() + "/abandon",
+        "{\"routeCounter\":" + flight.get("routeCounter").getAsLong() + "}");
+  }
+
+  /** Reports from the place details of the starmap in a dialog that fits a phone. */
+  @Test
+  void theReportDialogOfTheStarmapFitsAPhone() {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/starmap?tab=trade&object=" + MINE);
+        page.locator("[data-map-report]").first().click();
+        assertThat(page.locator("#rating-report-modal")).isVisible();
+        assertThat(page.locator("[data-rating-pick]")).isVisible();
+        PageLayout.assertTidyAt(page, PHONE_HEIGHT, PHONE_WIDTH);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-report");
+        throw failure;
+      }
+    }
+  }
+
   /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
   @Test
   void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
@@ -596,6 +946,13 @@ class TradeRoutesE2eTest {
       E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/code/0000000000");
       assertThat(page.locator("#route-unknown")).isVisible();
     }
+  }
+
+  private static void openOnStarmap(Page page, String name) {
+    E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
+    Locator row = page.locator("[data-testid='saved-route-row']").filter(named(name));
+    row.locator(".overflow-menu [aria-haspopup]").click();
+    row.locator("[data-testid='saved-route-map']").click();
   }
 
   /** Follows the link of a shared route signed out, signs in and expects the route. */

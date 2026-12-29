@@ -26,7 +26,7 @@ import { combined, flight, later, load, ratedFlight, ratingsRead } from './fligh
 import { elapse, stopClock } from './flight-page.mjs';
 import { ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
 import { job, load as loadModules } from './route-harness.mjs';
-import { READ_RATINGS, settle } from './route-page.mjs';
+import { READ_RATINGS, READS, settle } from './route-page.mjs';
 
 const { FLEET_TEXTS } = loadModules(['flight-text'], ['FLEET_TEXTS']);
 const RESOURCES = new URL('../src/main/resources/', import.meta.url);
@@ -419,6 +419,14 @@ test('the opened plan shows where the convoy is and how far each ship is', async
     assert.doesNotMatch(reader.card(), /mission\.flight\.note/);
 });
 
+test('the running flight leads to the starmap from its card and its view', async () => {
+    const page = await opened({ flown: shared() });
+    const address = '/starmap?mission=m&missionFlight=m1';
+    assert.ok(page.document.querySelector(`[data-panel-flight] a[href="${address}"]`));
+    await page.act('join');
+    assert.equal(page.view().querySelector('.flight-map .btn').getAttribute('href'), address);
+});
+
 test('an ended flight leaves its line with the details', async () => {
     const line = {
         id: 'e1',
@@ -628,6 +636,11 @@ async function waiting({ flown = shared(), state = {}, answers = {}, ...options 
         flow: () => {
             held.gate = null;
         },
+        /** Shows the tab, or leaves it. */
+        show: (on) => {
+            page.document.getElementById('pane-routes').classList.toggle('on', on);
+            page.did.observed.forEach((changed) => changed());
+        },
     };
 }
 
@@ -651,10 +664,8 @@ test('a cancelled opening says nothing about a flight that is over', async () =>
     const page = await waiting();
     page.held.flown = null;
     const answer = await page.ask('[data-panel-actions] [data-mission-flight="join"]');
-    page.flow();
-    await page.plan();
+    page.show(false);
     await answer();
-    await page.plan();
     assert.deepEqual([page.did.opened, page.did.errors, page.notice()], [[], [], '']);
 });
 
@@ -670,12 +681,69 @@ test('a press after a cancelled opening opens one view, whatever becomes of the 
     assert.deepEqual(page.did.opened, ['flight-layer']);
 });
 
-test('closing the plan does not cancel what the crew card opens', async () => {
+test('the plan does not cancel what the crew card opens, leaving the tab does', async () => {
+    const button = `${CARD} [data-mission-flight="join"]`;
     const page = await waiting();
-    const answer = await page.ask(`${CARD} [data-mission-flight="join"]`);
+    let answer = await page.ask(button);
     page.flow();
     await page.plan();
+    page.show(true);
     await answer();
+    assert.deepEqual(page.did.opened, ['flight-layer']);
+
+    const left = await waiting({ open: false });
+    answer = await left.ask(button);
+    left.show(false);
+    await answer();
+    assert.deepEqual(left.did.opened, []);
+});
+
+test('leaving the tab while a plan opens leaves the plan opening', async () => {
+    const choices = Promise.withResolvers();
+    const page = await waiting({
+        open: false,
+        answers: {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                ...READS['GET /api/proxy/trade-routes/choices'](),
+                after: choices.promise,
+            }),
+        },
+    });
+    await page.plan();
+    page.show(false);
+    choices.resolve();
+    await settle();
+    assert.ok(page.document.querySelector('[data-panel-actions]'));
+});
+
+test('choices nobody answers with are given up, and read again at the next press', async () => {
+    const never = new Promise(() => {});
+    let after = never;
+    const page = await waiting({
+        open: false,
+        answers: {
+            [`GET ${FLIGHT}`]: () => ({ body: shared() }),
+            'GET /api/proxy/trade-routes/choices': () => ({
+                ...READS['GET /api/proxy/trade-routes/choices'](),
+                after,
+            }),
+        },
+    });
+    const button = `${CARD} [data-mission-flight="join"]`;
+    const giveUp = async () => {
+        page.did.timers.filter((timer) => timer?.delay === 10_000).forEach(({ run }) => run());
+        await settle();
+    };
+    await page.page.press(button);
+    page.show(false);
+    await giveUp();
+    assert.deepEqual([page.did.opened, page.did.errors], [[], []]);
+    page.show(true);
+    await page.page.press(button);
+    await giveUp();
+    assert.deepEqual([page.did.opened, page.did.errors.length], [[], 1]);
+    after = undefined;
+    await page.page.press(button);
     assert.deepEqual(page.did.opened, ['flight-layer']);
 });
 

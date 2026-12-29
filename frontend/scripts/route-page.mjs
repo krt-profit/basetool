@@ -33,7 +33,7 @@ const SERVED = readFileSync(
     'utf8',
 )
     .split('\n')
-    .map((line) => /^(\/api\/\S+) ([A-Z]+) ->/.exec(line))
+    .map((line) => /^(\/\S+) ([A-Z]+) ->/.exec(line))
     .filter(Boolean)
     .map(([, address, method]) => ({
         method,
@@ -59,6 +59,7 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
+    '/js/kernel/krt-small-map.js': 'export const smallMap = () => window.smallMap;',
     '/js/kernel/krt-searchable-select.js':
         'export const krtSearchableSelect = (field, options) => { field.searchable = options; };',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
@@ -244,12 +245,14 @@ function storage() {
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.topic] the member's room, which the bar of a running flight hears
+ * @param {string} [page.path] the path of its address
  * @param {string} [page.hash] the fragment of its address
  * @param {object} [page.work] the working state the tab kept
  * @param {object} [page.form] the form values the browser kept
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {object} [page.map] what reads and draws the small maps
  * @param {Record<string, Record<string, string>>} [page.texts] the dictionaries of the page by their
  *     name, one with every text of the route tool when left out
  * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel
@@ -265,11 +268,13 @@ export async function openPage({
     data = {},
     root,
     topic,
+    path = '/trade-routes',
     hash = '',
     work,
     form,
     narrow = false,
     slow = {},
+    map = null,
     agrees = true,
     real = false,
     around = '',
@@ -295,6 +300,7 @@ export async function openPage({
         receivers: {},
         swapped: [],
         observed: [],
+        watched: new Map(),
         questions: [],
         widths: [],
     };
@@ -337,6 +343,7 @@ export async function openPage({
     if (work) tab.setItem('trade_route_work', JSON.stringify(work));
     if (form) browser.setItem('trade_route_request', JSON.stringify(form));
     const window = {
+        smallMap: map,
         ...texts,
         krtI18nText: (value, key) => value ?? key,
         addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
@@ -358,7 +365,7 @@ export async function openPage({
         location: {
             hash,
             origin: 'https://basetool.test',
-            pathname: '/trade-routes',
+            pathname: path,
             search: '',
             assign: (address) => did.addresses.push(address),
         },
@@ -394,7 +401,8 @@ export async function openPage({
             },
             getJson: async (url) => {
                 if (slow[url]) return slow[url];
-                const { ok, status, body } = await answer('GET', url);
+                const { ok, status, body, after } = await answer('GET', url);
+                await after;
                 if (ok) return body;
                 throw Object.assign(new Error('read'), { status, problem: body });
             },
@@ -451,6 +459,21 @@ export async function openPage({
             return [];
         }
     };
+    globalThis.IntersectionObserver = class {
+        constructor(seen) {
+            this.seen = seen;
+        }
+
+        observe(element) {
+            did.watched.set(element, this.seen);
+        }
+
+        disconnect() {
+            for (const [element, seen] of did.watched) {
+                if (seen === this.seen) did.watched.delete(element);
+            }
+        }
+    };
     if (real) {
         Object.assign(window, { krtToastI18n: {} });
         Object.assign(globalThis, {
@@ -471,6 +494,11 @@ export async function openPage({
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
+        tab,
+        scrollTo: async () => {
+            for (const seen of new Set(did.watched.values())) seen([{ isIntersecting: true }]);
+            await settle();
+        },
         say: (answered) => {
             sure = answered;
         },

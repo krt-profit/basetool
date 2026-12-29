@@ -100,6 +100,7 @@ class RouteDescriberTest {
   private static final UUID PLACE = new UUID(6, 1);
   private static final UUID CITY = new UUID(0, 2);
   private static final UUID ORE = new UUID(0, 9);
+  private static final UUID MOON = new UUID(1, 1);
   private static final UUID GATEWAY = new UUID(1, 2);
   private static final UUID HIDDEN = new UUID(1, 3);
   private static final int SURCHARGE = 30;
@@ -120,6 +121,7 @@ class RouteDescriberTest {
             Map.of(
                 MINE, new TradeTerminalLabel("Mine desk", "Mine", "Aberdeen", "Stanton"),
                 CITY, new TradeTerminalLabel("City desk", null, null, "Pyro")));
+    when(labels.visibleBodies(Set.of(MINE, CITY))).thenReturn(Map.of(MINE, MOON));
     when(labels.commodityNames(Set.of(ORE))).thenReturn(Map.of(ORE, "Ore"));
     when(labels.visibleMapObjects(Set.of(GATEWAY, HIDDEN)))
         .thenReturn(Map.of(GATEWAY, new TradeMapLabel("Gateway", "Tor")));
@@ -144,6 +146,8 @@ class RouteDescriberTest {
         .containsExactly(new BigDecimal("9990.00"));
     TradeRouteStop first = route.stops().getFirst();
     assertThat(first.bodyName()).isEqualTo("Aberdeen");
+    assertThat(first.bodyId()).isEqualTo(MOON);
+    assertThat(route.stops().getLast().bodyId()).isNull();
     assertThat(first.violations()).containsExactly(StopViolation.EXCLUDED);
     assertThat(route.stops().getLast().violations()).isEmpty();
     assertThat(first.trades())
@@ -242,7 +246,7 @@ class RouteDescriberTest {
         .containsExactly(
             TradeRouteLegPoint.GAP,
             new TradeRouteLegPoint(GATEWAY, "Gateway", "Tor"),
-            TradeRouteLegPoint.GAP);
+            TradeRouteLegPoint.gap("City desk"));
     assertThat(leg.sections())
         .containsExactly(
             new TradeRouteLegSection(
@@ -328,6 +332,19 @@ class RouteDescriberTest {
   @Test
   void aRouteOfKnownValuesIsNoEstimate() {
     assertThat(describe(60.0).estimated()).isFalse();
+  }
+
+  @Test
+  void aGatewayWithoutAnObjectIsNamedByItsEndOfTheConnection() {
+    JumpGateway stanton = gate(1, "Stanton");
+    JumpGateway pyro = gate(2, "Pyro");
+    JumpConnection connection = JumpConnection.of(new JumpEdge(stanton, pyro));
+    RouteNames names = new RouteNames(Map.of(), Map.of());
+
+    assertThat(names.point(new PathPoint.UnlinkedGateway(connection, stanton.orbitId())))
+        .isEqualTo(TradeRouteLegPoint.gap("Stanton Gateway"));
+    assertThat(names.point(new PathPoint.UnlinkedGateway(connection, pyro.orbitId())))
+        .isEqualTo(TradeRouteLegPoint.gap("Pyro Gateway"));
   }
 
   @Test
