@@ -29,6 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.sha }}
+          PROTECTED_MAIN: ${{ github.ref == 'refs/heads/main' && github.ref_protected }}
         run: |
           set -euo pipefail
           pulls='[]'
@@ -54,6 +55,10 @@ jobs:
             echo "::notice title=Release · Publish::${SHA:0:12} is not the merge commit of a release/vX.Y.Z PR; nothing to publish"
             echo "tag=" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [[ "$PROTECTED_MAIN" != true ]]; then
+            echo "::error::Release tagging requires protected main"
+            exit 1
           fi
           tag="${head_ref#release/}"
           if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -90,21 +95,37 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
 
-      - name: Create the release tag at the merge commit
+      - name: Create or verify the tag at the merge commit
+        id: tag
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ needs.detect.outputs.tag }}
           MERGE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq .object.sha)"; then
-            [[ "$existing" == "$MERGE_SHA" ]] || { echo "::error::Existing release tag differs from the merge commit"; exit 1; }
-            echo "::notice::tag ${TAG} already exists -- skipping creation"
-          else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/tags/${TAG}" -f "sha=${MERGE_SHA}" >/dev/null
-            echo "Created tag ${TAG} at ${MERGE_SHA}"
+          git_api="repos/$GITHUB_REPOSITORY/git"
+          ref="refs/tags/$TAG"
+          matches=$(gh api --paginate --slurp "$git_api/matching-refs/tags/$TAG")
+          target=$(jq -ce --arg ref "$ref" '
+            select(type == "array" and length > 0 and all(.[]; type == "array"))
+            | [.[][] | select(.ref == $ref)]
+            | if length == 0 then "absent" elif length == 1 then .[0] else error("Ambiguous tag") end
+          ' <<< "$matches")
+          if [[ "$target" == '"absent"' ]]; then
+            target=$(gh api --method POST "$git_api/refs" -f "ref=$ref" -f "sha=$MERGE_SHA")
           fi
+          jq -e --arg ref "$ref" '.ref == $ref' <<< "$target" >/dev/null
+          object=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' <<< "$target")
+          while [[ "$(jq -r '.object.type' <<< "$target")" == tag ]]; do
+            sha=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' <<< "$target")
+            target=$(gh api "$git_api/tags/$sha")
+            jq -e --arg sha "$sha" '.sha == $sha' <<< "$target" >/dev/null
+          done
+          if ! jq -e --arg sha "$MERGE_SHA" '.object.type == "commit" and .object.sha == $sha' <<< "$target" >/dev/null; then
+            echo "::error::Release tag does not resolve to the merge commit"
+            exit 1
+          fi
+          echo "object=$object" >> "$GITHUB_OUTPUT"
 
   publish:
     name: Publish the release and attest its assets

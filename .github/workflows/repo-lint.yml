@@ -116,6 +116,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/scripts/test_maintenance.py
+          bash .github/scripts/test-refresh-versions.sh
+          python3 .github/scripts/test_release_tag.py
           python3 .github/scripts/native_reformat.py --selftest
           python3 .github/scripts/compose_proposal.py --selftest
 

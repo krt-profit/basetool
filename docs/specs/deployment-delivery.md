@@ -5036,9 +5036,12 @@ names is green on the machine of its author and never runs in CI, and nothing sa
    Require the protected main branch, the maintenance environment and a matching workflow and
    event policy. Scope the App to this repository, with no tag bypass. Commit with a matching
    sign-off and a GitHub signature. Reject missing configuration or unexpected identities.
+   Isolate each Compose proposal from other PRs. Record the version proposal branch before
+   resolution and condition its update or deletion on that same head.
 3. **Tagging.** Only the checkout-free tag job of `release-publish.yml` may use the release App
    credential, in the main-only release environment after a confirmed release PR merge.
-   Publication and attestation run separately. An existing tag must point to the expected merge.
+   A confirmed release without branch protection fails before authorization. Publication and
+   attestation run separately. Resolve lightweight and annotated tags to the expected merge.
 4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
    job checks the permissions boundary and validates proposal inputs.
 
