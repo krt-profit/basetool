@@ -1,13 +1,15 @@
 """Audit pinned workflow and composite action references against the approved repositories."""
 
 import argparse
-import concurrent.futures
 import json
+import math
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import timezone
+from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 
 import yaml
@@ -19,6 +21,7 @@ REFERENCE = re.compile(
 )
 MAX_BYTES = 1024 * 1024
 MAX_REFERENCES = 128
+THROTTLE_BUDGETS = (60, 120)
 GITHUB_OWNERS = {"actions", "github"}
 ACTION_PATHS = {
     "gradle/actions": ("dependency-submission", "setup-gradle", "wrapper-validation"),
@@ -132,24 +135,59 @@ def manifest(match):
     raise ValueError(f"No manifest at {match[0]}")
 
 
+def throttle_delay(header, budget):
+    """Honor an RFC 9110 Retry-After within the remaining pause allowance."""
+    if header is None:
+        return budget
+    if re.fullmatch(r"[0-9]+", header):
+        return int(header)
+    retry_at = parsedate_to_datetime(header).replace(tzinfo=timezone.utc)
+    # Round-trip all three HTTP-date forms because the email parser accepts trailing fields.
+    if header not in (
+        format_datetime(retry_at, usegmt=True),
+        retry_at.strftime("%A, %d-%b-%y %H:%M:%S GMT"),
+        retry_at.ctime(),
+    ):
+        raise ValueError("Invalid HTTP date")
+    return max(0, math.ceil(retry_at.timestamp() - time.time()))
+
+
+def load_with_backoff(load, match, pauses):
+    """Share the throttling budget across all references in one audit."""
+    while True:
+        try:
+            return load(match)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or (budget := next(pauses, None)) is None:
+                raise
+            try:
+                delay = throttle_delay(error.headers.get("Retry-After"), budget)
+            except (ValueError, OverflowError, OSError):
+                raise error from None
+            if delay > budget:
+                raise
+            error.close()
+            time.sleep(delay)
+
+
 def inventory(direct, approved, load=manifest):
     """Traverse immutable references once, including nested composite calls."""
     pending = set(direct)
     seen = {}
     if not pending:
         raise ValueError("No direct action references found")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        while pending:
-            if len(seen) + len(pending) > MAX_REFERENCES:
-                raise ValueError("Action graph exceeds the review bound")
-            batch = sorted(pending)
-            validated = [validate(ref, approved) for ref in batch]
-            pending.clear()
-            for ref, document in zip(batch, pool.map(load, validated)):
-                targets = sorted(set(references(document)))
-                seen[ref] = targets
-                pending.update(targets)
-            pending.difference_update(seen)
+    pauses = iter(THROTTLE_BUDGETS)
+    while pending:
+        if len(seen) + len(pending) > MAX_REFERENCES:
+            raise ValueError("Action graph exceeds the review bound")
+        batch = [validate(ref, approved) for ref in sorted(pending)]
+        pending.clear()
+        for match in batch:
+            document = load_with_backoff(load, match, pauses)
+            targets = sorted(set(references(document)))
+            seen[match[0]] = targets
+            pending.update(targets)
+        pending.difference_update(seen)
     return seen
 
 
