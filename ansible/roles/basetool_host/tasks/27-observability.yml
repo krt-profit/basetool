@@ -506,7 +506,8 @@
       Host-side monitoring: node_exporter on {{ basetool_host_node_exporter_listen }} (systemd +
       textfile collectors), prometheus-podman-exporter on {{ basetool_host_podman_exporter_listen }}
       as a user unit of {{ basetool_host_service_user }}, and basetool-container-metrics.timer (every 30s),
-      basetool-edge-firewall-metrics.timer (every 60s) and basetool-cert-expiry.timer (daily 03:40)
+      basetool-ci-metrics.timer (every 30 min), basetool-edge-firewall-metrics.timer (every 60s)
+      and basetool-cert-expiry.timer (daily 03:40)
       writing {{ basetool_host_textfile_dir }}. alloy is ENABLED but NOT started -- its
       configuration arrives with the first config bundle. The containerised monitoring services
       reach these over host.containers.internal, verified 2026-09-18; the host firewall keeps both

@@ -211,7 +211,7 @@ were missing on cutover day; the fix ships with v1.9.2 (§11.6).
 
 ## 7.4 The operational timers
 
-All seven are installed by the Ansible role — six from [`scripts/`](../../scripts/), plus the
+The Ansible role installs these timers from [`scripts/`](../../scripts/), plus the
 distribution's own `dnf-automatic.timer` with a role drop-in; none rides the config bundle.
 
 | Timer | Schedule | Runs as | Does |
@@ -220,6 +220,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `basetool-backup` | daily 04:15 | `deploy` | The restic backup to the backup store (§6.7) |
 | `basetool-restore-drill` | Sunday 05:30 | `deploy` | Restore the latest snapshot into a throwaway Postgres and score eight artifacts |
 | `basetool-cert-expiry` | daily 03:40, and at boot | `root` | Write `basetool_certificate_expiry_timestamp_seconds` for the certificate *files* |
+| `basetool-ci-metrics` | every 30 min | `deploy` | Export public [policy evidence](../ci-policy-monitor.md) without credentials |
+| `basetool-edge-firewall-metrics` | every 60 s | `deploy` | Export edge firewall status |
 | `basetool-container-metrics` | every 30 s | `root` | The cgroup textfile collector that replaces part of cAdvisor |
 | `basetool-container-cleanup` | Saturday 02:00 UTC | `deploy` | Weekly prune of stopped containers, superseded image names, unused images and networks — never volumes (§7.4a) |
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |

@@ -23,7 +23,10 @@ class Receiver(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        self.server.notifications.append((message["groupLabels"]["alertname"], message["status"]))
+        categories = sorted(item["labels"]["category"] for item in message["alerts"])
+        self.server.notifications.append(
+            (message["groupLabels"]["alertname"], message["status"], categories)
+        )
         self.send_response(200)
         self.end_headers()
 
@@ -43,17 +46,18 @@ def probe():
     now = datetime.datetime.now(datetime.UTC)
     events = [
         {
-            "labels": {"alertname": name, "severity": severity},
-            "startsAt": (now - datetime.timedelta(minutes=1)).isoformat(),
+            "labels": {"alertname": name, "severity": severity, "category": category},
+            "startsAt": now.isoformat(),
         }
         for name, severity in ALERTS.items()
+        for category in ("actions", "rulesets")
     ]
     with http.server.HTTPServer(("127.0.0.1", 18080), Receiver) as server:
         server.notifications = []
         server.timeout = 0.25
         expected = []
         for state in ("firing", "resolved"):
-            expected.extend((name, state) for name in ALERTS)
+            expected.extend((name, state, ["actions", "rulesets"]) for name in ALERTS)
             if state == "resolved":
                 for event in events:
                     event["endsAt"] = datetime.datetime.now(datetime.UTC).isoformat()
@@ -92,7 +96,9 @@ def exercise():
     template = root / "monitoring/alertmanager/alertmanager.yml.tmpl"
     original = yaml.safe_load(template.read_text(encoding="utf-8"))
     route = original["route"]
-    route.update(group_interval="1s", group_wait="0s")
+    route.update(group_interval="1s", group_wait="500ms")
+    for child in route["routes"]:
+        child["group_wait"] = "500ms"
     target = next(item for item in original["receivers"] if item["name"] == "email")
     resolved = target["email_configs"][0]["send_resolved"]
     receivers = [

@@ -41,12 +41,18 @@ def fingerprint(value):
 
 def request(path):
     """Read one bounded GitHub response without forwarding error bodies."""
-    raw = subprocess.check_output(
-        ["gh", "api", "-H", "X-GitHub-Api-Version: 2022-11-28", path],
+    call = subprocess.run(
+        ["gh", "api", "--include", "-H", "X-GitHub-Api-Version: 2022-11-28", path],
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
+        check=False,
         timeout=30,
     )
-    return json.loads(raw)
+    headers, _, body = call.stdout.replace(b"\r\n", b"\n").partition(b"\n\n")
+    if path == REPO + "/immutable-releases" and headers.split()[1:2] == [b"404"]:
+        return {"enabled": False}
+    call.check_returncode()
+    return json.loads(body)
 
 
 def collection(get, path, key):
@@ -60,7 +66,7 @@ def collection(get, path, key):
 def rulesets(get):
     """Include inherited rules and notice an added, removed or disabled policy."""
     rows = get(f"{REPO}/rulesets?includes_parents=true&per_page=100")
-    if not rows or len(rows) >= 100:
+    if not isinstance(rows, list) or len(rows) >= 100:
         raise ValueError("Missing or oversized ruleset inventory")
     return [get(f"{REPO}/rulesets/{int(row['id'])}") for row in rows]
 
@@ -107,9 +113,12 @@ def environments(get):
     result = []
     for env in collection(get, REPO + "/environments", "environments"):
         name = quote(env["name"], safe="")
-        branches = collection(
-            get, f"{REPO}/environments/{name}/deployment-branch-policies", "branch_policies"
-        )
+        branches = []
+        policy = env["deployment_branch_policy"]
+        if policy is not None and policy["custom_branch_policies"]:
+            branches = collection(
+                get, f"{REPO}/environments/{name}/deployment-branch-policies", "branch_policies"
+            )
         rules = []
         for rule in env["protection_rules"]:
             reviewers = [
@@ -140,6 +149,8 @@ def actions(get):
     """Include workflow defaults, approval policy, SHA enforcement and permitted repositories."""
     root = REPO + "/actions/permissions"
     mode = get(root)
+    if mode["enabled"] is False or mode["allowed_actions"] != "selected":
+        return [mode]
     return [
         {key: mode[key] for key in ("enabled", "allowed_actions", "sha_pinning_required")},
         get(root + "/workflow"),

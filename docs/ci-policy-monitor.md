@@ -68,7 +68,8 @@ automation**, the timer, the node exporter textfile collector and the latest mai
 
 Alertmanager groups by alert name, emails the operations receiver immediately for critical alerts
 and after 30 seconds for warnings, suppresses duplicates within the configured repeat interval
-and sends resolutions. For recovery require a complete new protected observation, zero drift in
+and sends resolutions. An unknown check leaves a confirmed alarm active until a newer observation
+clears that category. Other confirmed changes remain visible even during partial API outages. For recovery require a complete new protected observation, zero drift in
 every category and a resolved notification. Record real delivery separately when commissioning
 the timer on an authorized host.
 
