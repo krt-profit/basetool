@@ -1,0 +1,61 @@
+name: Mint a repository-scoped maintenance token
+description: Authenticate the maintenance App through the protected main workflow's OIDC identity.
+
+inputs:
+  client-id:
+    description: Client ID of the organization-owned basetool-maintenance App.
+    required: true
+  pull-requests:
+    description: Pull request permission needed for the planned write.
+    default: write
+
+outputs:
+  token:
+    description: Short-lived installation token for this repository.
+    value: ${{ steps.app.outputs.token }}
+  slug:
+    description: Verified maintenance App slug.
+    value: ${{ steps.app.outputs.app-slug }}
+  email:
+    description: GitHub author address for the matching DCO trailer.
+    value: ${{ steps.identity.outputs.email }}
+
+runs:
+  using: composite
+  steps:
+    - name: Require a protected maintenance run
+      shell: bash
+      env:
+        CLIENT_ID: ${{ inputs.client-id }}
+      run: |
+        set -euo pipefail
+        if [[ "$GITHUB_REPOSITORY" != krt-profit/basetool || "$GITHUB_REF" != refs/heads/main ||
+              "$GITHUB_REF_PROTECTED" != true || -z "$CLIENT_ID" || "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+          echo '::error::Maintenance requires the configured client ID and the protected main commit.'
+          exit 1
+        fi
+
+    - name: Exchange the job identity for an installation token
+      id: app
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+      with:
+        client-id: ${{ inputs.client-id }}
+        permission-contents: write
+        permission-pull-requests: ${{ inputs.pull-requests }}
+
+    - name: Verify the App and resolve its commit address
+      id: identity
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+        SLUG: ${{ steps.app.outputs.app-slug }}
+      run: |
+        set -euo pipefail
+        [[ "$SLUG" == basetool-maintenance ]]
+        id="$(gh api "users/${SLUG}%5Bbot%5D" --jq 'select(.type == "Bot") | .id')"
+        [[ "$id" =~ ^[1-9][0-9]*$ ]]
+        if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+          echo '::error::main advanced during preparation. Retry from the new tip.'
+          exit 1
+        fi
+        echo "email=${id}+${SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"

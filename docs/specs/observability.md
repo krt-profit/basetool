@@ -3323,6 +3323,11 @@ status queue without a gauge, or a renamed metric that silently breaks a dashboa
 incomplete (epic [#936](https://github.com/krt-profit/basetool/issues/936); the binding
 "monitoring moves with every feature" rule ships with the Phase-2 stack).
 
+**CI base-image checks** (REQ-OPS-085) report the latest refresh reason and the age of the
+approved pair through GitHub Actions. A failed daily run, a missing result and an overdue
+renewal are separate conditions in the [base runbook](../runtime-bases.md). The workflow
+has no application scheduler, production credential or production metrics endpoint.
+
 **Alert coverage of these signals.** Previously-unalerted `basetool_*` signals now back named alerts
 so an exported metric cannot silently regress unnoticed: the ingest handoff metrics feed
 `IngestHandoffErrors` / `IngestStagingUnavailable` (`IngestBackendUnavailable` went with the `/v1`

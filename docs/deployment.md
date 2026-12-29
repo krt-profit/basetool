@@ -568,30 +568,60 @@ commit itself always builds all three, and `promote.yml` orders `:testing` again
 config bundle's revision, which always names the published commit. A `main`-push run whose commit
 has been superseded by a newer `main` push before it starts skips entirely (green, "skipped —
 superseded" in its summary), so a busy merge day no longer queues one full pipeline per merge; a
-skipped commit has no `:sha-<short>` tag. A release commit's run never skips. The tag is created with a short-lived token of the **`basetool-release`
-GitHub App** (ADR-0201), minted from the secret `RELEASE_APP_PRIVATE_KEY`: the tag ruleset "Version"
-lets only that App and @greluc create `v*` tags, and an App token's events trigger
-`release-images.yml` where `GITHUB_TOKEN`'s would not. There is no fallback — without the key the
-publish job stops with an error. `release-prepare.yml`, `refresh-versions.yml`,
-`native-tool-updates.yml` and `release-publish.yml` read the key in the GitHub environment
-**`release`**, which only `main` may
-deploy to (CI-SEC-16, ADR-0201 amendments 3 and 4). `release-publish.yml` runs on every push to
-`main`: its `detect` job looks up the pull request whose merge commit was pushed and ends green
-unless that is a merged `release/vX.Y.Z` PR; only then does the `publish` job enter the
-environment. The same key is also a Dependabot secret for
-[Dependabot image bumps](#dependabot-image-bumps); a rotation updates both. The manual path is @greluc creating the tag at the release PR's
-merge commit and re-running the failed publish job, which then skips the tag and publishes the
-rest.
+skipped commit has no `:sha-<short>` tag. A release commit's run never skips.
+The checkout-free `tag` job uses the **`basetool-release` GitHub App** after the
+`detect` job confirms a merged release PR on `main`. Its short-lived token creates the
+version tag at the merge commit and triggers `release-images.yml`. The job resolves an existing
+lightweight or annotated tag to the same merge. A failed lookup or different target stops
+publication. Never move a conflicting tag. Only the release environment holds the tag credential after
+cutover. The separate `publish` job attests and uploads the assets.
 
-> [!important] One-time owner step (CI-SEC-16)
-> *Settings → Environments → New environment* `release`; *Deployment branches and tags* →
-> *Selected branches and tags* → branch rule `main`; no reviewers, no wait timer. Add the
-> environment secret `RELEASE_APP_PRIVATE_KEY` with the App's PEM. Then delete the **repository**
-> secret `RELEASE_APP_PRIVATE_KEY` under *Settings → Secrets and variables → Actions* — keep the
-> Dependabot copy. If a release job ran before this step, GitHub has already created `release`
-> without a branch rule; add the rule to it.
+See the [CI runbook](ci-trust.md) for the restricted `maintenance` environment, federation,
+release App isolation, secret retirement and recovery. The version ruleset reserves the
+exception for the release App and the owner. Never add the maintenance App to that list.
 
 Nothing is deployed yet: `:stable` still names the previous release.
+
+### Retrying immutable publication
+
+Keep [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+enabled. Re-run the original **Release · Publish** workflow for the merged release PR after a
+transient failure. A retry resolves the same tag and checks all eight file names, sizes, upload
+states and SHA-256 digests against the merge. The job summary distinguishes an existing verified
+release from a newly published one. A complete immutable release requires no writes.
+
+Only a draft created by GitHub Actions for this workflow run with the expected title, generated
+notes and run marker may be resumed. The writer addresses the draft by ID, uploads missing
+files only, then reads back all eight and checks the tag again before publishing. It checks the
+published files and immutable flag once more. A draft can remain after an interrupted upload.
+
+Stop promotion on an unexpected draft, changed tag, incomplete published release, conflicting
+file or missing digest. Preserve the workflow result and release ID for the owner. Check the
+original merge and signed provenance. Resolve any settings drift before retrying. Never replace
+a tag or file to force a retry. If the published artifact is wrong, prepare a new version through
+the regular release PR process.
+
+### Release index verification
+
+In **Release Images**, compare the six indexes in the assembly summary with the publish
+summary. Each new service index also lists its two scanned runtime digests. A reused
+index must equal the corresponding digest in the verified plan. The two bundles always
+come from this run. Inspect the signatures and GitHub provenance by digest as described
+in [Verifying releases](../.github/SECURITY.md). The registry tag `:assembly` is temporary
+Buildx workspace. Never select it for deployment.
+
+If a platform, source revision or attestation is missing, leave the rolling tags untouched.
+Check the failing job and the registry by digest. For a build or assembly error, rerun
+the complete workflow from the reviewed ref. A manual run rebuilds all images.
+If tag publication stops partway through, compare the affected tag and digest against the
+signing summary and confirm no newer run owns the target. Retry the failed publication
+only when the selected indexes are still the intended release. Keep promotion paused until
+every destination agrees. A newer release takes precedence over a stale retry.
+
+Inspect the `merge`, `sign` and `publish` conclusions in Actions. The release owner checks
+these before a promotion. Verify one new build and one reuse run on protected refs after
+a workflow change. Record the six digest matches, the two platform checks per service,
+and the signature and provenance results. No host action is needed to validate publication.
 
 ### Before a promotion: the host scripts
 
@@ -1251,10 +1281,9 @@ sudo -u deploy /opt/basetool/scripts/render-env-d.py \
 
 Dependabot edits `docker-compose*.yml` only. `.github/workflows/dependabot-compose.yml` completes each
 compose bump on its branch (ADR-0215, REQ-OPS-035): it re-resolves the digests the bump pins, moves
-the `TestImages` digest constants (Redis, PostgreSQL) and the sandbox Keycloak Dockerfile's `FROM`
-line to the pins in `docker-compose.yml`, runs
+the `TestImages` digest constants (Redis, PostgreSQL) to the pins in `docker-compose.yml`, runs
 `generate-quadlet.py` and `check-monitoring-image-pins.sh --fix`, and commits the changed files as
-`basetool-release[bot]`. The required checks then run again on that head and should be green.
+`basetool-maintenance[bot]`. The required checks then run again on that head and should be green.
 
 Dependabot does not propose `node-exporter`: production runs the host's EPEL package, and its pin
 moves by hand once the host runs a new version (REQ-OPS-032). An `alloy` bump is merged only after
@@ -1264,19 +1293,15 @@ that follows [the major-upgrade runbook](postgres-major-upgrade.md) in a release
 
 | What you see on the PR | What to do |
 | --- | --- |
-| A `basetool-release[bot]` commit, checks green | Review the diff — the digest may differ from the PR title when the tag was rebuilt — and merge. |
-| `Refuse a branch that is more than a Dependabot compose bump` failed | Someone pushed to the branch or used *Update branch*. Comment `@dependabot recreate`; the workflow runs again on the fresh branch. |
-| `Refuse to continue without the release App's key` failed | The Dependabot secret is missing — see below. |
-| `Mint a basetool-release App token` failed | The Dependabot copy of the key is stale or malformed — see below. |
+| A `basetool-maintenance[bot]` commit, checks green | Review the diff — the digest may differ from the PR title when the tag was rebuilt — and merge. |
+| Unexpected PR or commit | Review branch ownership and the rejected commit. Ask Dependabot to recreate a mixed branch. |
+| Maintenance token failed | Check the protected branch, environment ID, workflow, event and client ID in the [CI runbook](ci-trust.md). |
 | A warning `could not resolve the tag` | The registry could not be read; the digest is Dependabot's. Re-resolve it by hand before merging: `docker buildx imagetools inspect <repo>:<tag> --format '{{json .Manifest}}'`. |
 | A warning `pins … to 2 digests; leaving the TestImages constant` | `docker-compose.yml` pins one image to two digests; make them agree, then the constant follows on the next run. |
-| No run at all | The PR touches no `docker-compose*.yml`, or it is not Dependabot's. Regenerate by hand: `python .github/scripts/dependabot_compose_followup.py sync-test-images && python .github/scripts/dependabot_compose_followup.py sync-keycloak-dockerfile && python scripts/generate-quadlet.py && scripts/check-monitoring-image-pins.sh --fix`, commit, push. |
+| No follow-up | Discovery runs at minutes 13 and 43 UTC or on dispatch from `main`. Check the PR author, source repository, target and branch prefix. |
 
-**The App key lives in two secret stores.** A Dependabot-triggered run reads Dependabot secrets only,
-so `RELEASE_APP_PRIVATE_KEY` is set both in the `release` environment (*Settings → Environments*,
-see [Cutting a release](#cutting-a-release)) and under *Settings → Secrets and variables →
-Dependabot*, with the same PEM. Rotating the App's key updates **both**; the release workflows fail on
-a stale environment copy, this workflow on a stale Dependabot copy.
+Only the protected maintenance job may update the expected PR head, using a short-lived token.
+A stale head requires a fresh run. The job never reads a Dependabot secret.
 
 A `postgres` or `redis` digest bump recreates that stateful container on the next deploy tick after
 promotion; merging such a PR is the operator's decision to take that restart.
