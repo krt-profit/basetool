@@ -125,7 +125,12 @@ class SyncRunServiceTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"COMMODITY_PRICE, prices", "ORBIT_DISTANCE, distances", "JUMP_POINT, jump_points"})
+  @CsvSource({
+    "COMMODITY_PRICE, prices",
+    "COMMODITY_PRICE_RANGE, price_ranges",
+    "ORBIT_DISTANCE, distances",
+    "JUMP_POINT, jump_points"
+  })
   void aRunOfATradeDataJob_namesItsJobInTheSummary(SyncAggregate aggregate, String job) {
     assertThat(summaryOf(aggregate)).contains("job=" + job);
   }

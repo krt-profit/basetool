@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="perHour(expected, cautious)">
+<span th:text="${expected != null} ? '&asymp;&nbsp;' + ${#numbers.formatInteger(@moneyFormat.round(expected), 1, 'DEFAULT')} : '&ndash;'">&asymp;&nbsp;250.000</span>
+<span class="cell-sub" th:if="${expected != null and cautious != null and cautious.compareTo(expected) != 0}" th:classappend="${cautious.signum() < 0} ? 'text-warning'" th:text="#{traderoute.page.cautious(${'&asymp;&nbsp;' + #numbers.formatInteger(@moneyFormat.round(cautious), 1, 'DEFAULT')})}">vorsichtig &asymp;&nbsp;210.000</span>
+</th:block>
+</body>
+</html>

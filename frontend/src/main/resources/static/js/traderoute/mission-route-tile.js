@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
+import { besideExpected } from '/js/traderoute/route-cautious.js';
 import {
     decimal,
     estimatedDuration,
@@ -105,7 +106,8 @@ function mover(way, icon, { name }, possible) {
  * @returns {KrtHtml} the content with an empty place for its plan
  */
 export function routeTile(route, { index, count, manageable, open, missionId, notice = null }) {
-    const { id, name, note, title, ships = [], profit, seconds, profitPerHour } = route;
+    const { id, name, note, title, ships = [], profit, cautiousProfit } = route;
+    const { seconds, profitPerHour } = route;
     return krtHtml`<div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
         <div class="mission-route__what"><h3 class="card-title">${name}</h3><p>${title}</p>${
             note ? krtHtml`<p class="text-muted">${note}</p>` : ''
@@ -119,7 +121,7 @@ export function routeTile(route, { index, count, manageable, open, missionId, no
                 krtHtml`<li class="chip${ship.aboard ? ' chip--data' : ''}">${unitShipName(ship)}</li>`,
         )}</ul>
         <div class="route-marks">${tileMarks(route)}</div>${notice}
-        <div class="route-bar"><strong>${money(profit)}</strong><span>${estimatedDuration(seconds)}</span><span>${estimatedRate(
+        <div class="route-bar"><strong>${money(profit)}</strong>${besideExpected(profit, cautiousProfit)}<span>${estimatedDuration(seconds)}</span><span>${estimatedRate(
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(
             open ? 'mission.close' : 'mission.open',

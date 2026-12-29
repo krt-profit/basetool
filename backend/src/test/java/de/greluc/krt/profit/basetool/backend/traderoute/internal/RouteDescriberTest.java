@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.CautiousEarnings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
@@ -137,6 +138,11 @@ class RouteDescriberTest {
     assertThat(route.profitPerHour()).isEqualTo("9746.34");
     assertThat(route.capital()).isEqualTo("10.00");
     assertThat(route.revenue()).isEqualTo("10000.00");
+    CautiousEarnings cautious =
+        new CautiousEarnings(
+            new BigDecimal("8980.00"), new BigDecimal("9000.00"), new BigDecimal("8760.98"));
+    assertThat(route.cautious()).isEqualTo(cautious);
+    assertThat(route.ships()).extracting(TradeRouteShare::cautious).containsExactly(cautious);
     assertThat(route.runsCovered()).isEqualTo(5);
     assertThat(route.oldestPriceAt()).isEqualTo(REPORTED);
     assertThat(route.missingForcedTerminalIds()).isEmpty();
@@ -159,10 +165,13 @@ class RouteDescriberTest {
                 100,
                 List.of(100),
                 new BigDecimal("0.10"),
+                new BigDecimal("0.11"),
+                new BigDecimal("0.12"),
                 500,
                 TradePriceAge.FRESH,
                 REPORTED,
                 true,
+                null,
                 null));
     assertThat(route.lots())
         .containsExactly(
@@ -454,7 +463,11 @@ class RouteDescriberTest {
                 0)),
         List.of(legSeconds),
         List.of(new RouteLot(ORE, 0, 1, List.of(100), 10, 10_000)),
-        List.of(new ShipResult(1_000, 1_000_000, 999_000)),
+        List.of(
+            new ShipResult(
+                1_000,
+                new ShipResult.Earnings(900_000, 898_000),
+                new ShipResult.Earnings(1_000_000, 999_000))),
         OptionalInt.of(5),
         REPORTED);
   }
@@ -513,6 +526,8 @@ class RouteDescriberTest {
   }
 
   private static RouteOffer offer(UUID terminal, TradeSide side, long price) {
-    return new RouteOffer(terminal, ORE, side, price, 500, TradePriceAge.FRESH, true, REPORTED);
+    return new RouteOffer(
+            terminal, ORE, side, price, price, price + 2, 500, TradePriceAge.FRESH, true, REPORTED)
+        .withSafetyMargin(10);
   }
 }

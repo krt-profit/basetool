@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
 import de.greluc.krt.profit.basetool.logging.LogSafe;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -80,19 +81,24 @@ public class UexCommodityPriceSyncService {
 
   private final SyncReportService reports;
   private final MasterDataCacheEvictionService caches;
+  private final TradePriceReports priceReports;
+  private final LiveGameVersionCheck versionCheck;
+  private final LiveGameVersions liveVersions;
 
   /** Tells the route engine's data about stored prices. */
   private final ApplicationEventPublisher events;
 
   /**
-   * Fetches the price matrix and stores it, drops the cached materials and announces stored prices.
-   * Deliberately holds no transaction: the fetch runs with none open, and each chunk of rows
-   * commits on its own.
+   * Asks for the live game version, fetches the price matrix and stores it, drops the cached
+   * materials and announces stored prices. Belongs into a recorded attempt, which keeps the
+   * version; without one the prices are stored all the same. Deliberately holds no transaction: the
+   * fetch runs with none open, and each chunk of rows commits on its own.
    *
    * @return the number of price rows stored
    */
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public int syncCommodityPrices() {
+    versionCheck.check();
     int stored;
     try {
       stored = storeListedPrices();
@@ -139,11 +145,12 @@ public class UexCommodityPriceSyncService {
         loaded.withoutListedTwinPrices(
             usable, UexCommodityPriceDto::idCommodity, UexCommodityPriceDto::idTerminal);
 
+    LiveGameVersion live = liveVersions.current();
     SyncChunkWriter.Outcome<UUID> outcome =
         chunkWriter.write(
             written,
             SyncChunkWriter.DEFAULT_CHUNK_SIZE,
-            chunk -> writePriceChunk(chunk, lookups),
+            chunk -> writePriceChunk(chunk, lookups, live),
             "commodity price",
             dto ->
                 "(idCommodity="
@@ -270,18 +277,25 @@ public class UexCommodityPriceSyncService {
 
   /**
    * Writes one chunk of price rows inside its transaction, updating existing rows and creating the
-   * missing ones; rows with an unknown terminal or material are skipped.
+   * missing ones, and keeps their last reports (REQ-TRADE-199); rows with an unknown terminal or
+   * material are skipped.
+   *
+   * <p>A row last reported before the live game version stores no average price, so its last
+   * reported price is the expected one (REQ-DATA-030).
    *
    * <p>Created pairs are recorded in {@code lookups}, so later chunks and replays update them
    * instead of inserting duplicates.
    *
    * @param chunk the price rows of this chunk
    * @param lookups the preloaded id maps
+   * @param live the live game version
    * @return the ids of the price rows written
    */
   @NotNull
   private List<UUID> writePriceChunk(
-      @NotNull List<UexCommodityPriceDto> chunk, @NotNull UexMatrixLookups lookups) {
+      @NotNull List<UexCommodityPriceDto> chunk,
+      @NotNull UexMatrixLookups lookups,
+      @NotNull LiveGameVersion live) {
     List<UUID> existingIds = new ArrayList<>();
     for (UexCommodityPriceDto dto : chunk) {
       UUID materialId = lookups.parentId(dto.idCommodity());
@@ -320,15 +334,17 @@ public class UexCommodityPriceSyncService {
       price.setScuBuy(dto.scuBuy());
       price.setScuSell(dto.scuSell());
       price.setScuSellStock(dto.scuSellStock());
-      price.setPriceBuyAvg(dto.priceBuyAvg());
-      price.setPriceSellAvg(dto.priceSellAvg());
+      Instant reportedAt = dto.getParsedDateModified();
+      boolean outdated = live.outdates(price.getGameVersion(), reportedAt);
+      price.setPriceBuyAvg(outdated ? null : dto.priceBuyAvg());
+      price.setPriceSellAvg(outdated ? null : dto.priceSellAvg());
       price.setScuBuyAvg(dto.scuBuyAvg());
       price.setScuSellAvg(dto.scuSellAvg());
       price.setScuSellStockAvg(dto.scuSellStockAvg());
       price.setContainerSizes(UexValues.parseContainerSizes(dto.containerSizes()));
       price.setInventoryGradeBuy(UexValues.parseInventoryGrade(dto.statusBuy()));
       price.setInventoryGradeSell(UexValues.parseInventoryGrade(dto.statusSell()));
-      price.setDateModified(dto.getParsedDateModified());
+      price.setDateModified(reportedAt);
       written.put(key, price);
     }
     List<UUID> ids = new ArrayList<>();
@@ -337,6 +353,7 @@ public class UexCommodityPriceSyncService {
       lookups.rememberRow(entry.getKey().parentId(), entry.getKey().terminalId(), id);
       ids.add(id);
     }
+    priceReports.keepLastReportsOf(ids);
     return ids;
   }
 

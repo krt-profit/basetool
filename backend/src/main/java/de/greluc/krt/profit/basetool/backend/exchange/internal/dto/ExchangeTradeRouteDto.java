@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceRange;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChangeLine;
@@ -33,14 +34,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One computed route (REQ-TXCH-013). Money is whole aUEC, a time is whole seconds.
+ * One computed route (REQ-TXCH-013). Money is whole aUEC, a time is whole seconds. A figure without
+ * the word "cautious" is the expected one.
  *
  * @param index its index in the result, 0 for the best
  * @param profit the profit
  * @param duration how long it takes
  * @param profitPerHour the profit per hour, or {@code null} without a duration
- * @param capital the money it needs
+ * @param capital the money it needs at the start, at the cautious prices
  * @param revenue what it sells for
+ * @param cautious what it earns with the safety margin
  * @param runsCovered how many planned runs the stock covers, or {@code null} when unknown
  * @param oldestPriceAt when its oldest price was reported
  * @param roundTrip whether its last stop is the return to the first
@@ -60,6 +63,7 @@ public record ExchangeTradeRouteDto(
     @Nullable Long profitPerHour,
     long capital,
     long revenue,
+    @NotNull ExchangeTradeCautiousDto cautious,
     @Nullable Integer runsCovered,
     @Nullable Instant oldestPriceAt,
     boolean roundTrip,
@@ -71,6 +75,15 @@ public record ExchangeTradeRouteDto(
     @NotNull List<UUID> removedTerminalBts,
     @NotNull List<UUID> missingForcedTerminalBts,
     @Nullable ExchangeTradeChangeDto change) {
+
+  /**
+   * What some cargo earns with the safety margin of its request (REQ-TRADE-200).
+   *
+   * @param profit the profit
+   * @param revenue what it sells for
+   * @param profitPerHour the profit per hour, or {@code null} without a duration
+   */
+  public record ExchangeTradeCautiousDto(long profit, long revenue, @Nullable Long profitPerHour) {}
 
   /**
    * A time and how sure it is.
@@ -136,7 +149,10 @@ public record ExchangeTradeRouteDto(
    * @param side whether it is bought or sold
    * @param scu the amount of all ships, in SCU
    * @param scuPerShip the amount of each ship
-   * @param price the price of one SCU
+   * @param price the expected price of one SCU
+   * @param cautiousPrice that price made worse by the safety margin
+   * @param lastPrice the price of one SCU last reported when the route was computed
+   * @param priceRange between which prices it moved, or {@code null} without the offer
    * @param offeredScu the stock or demand, or {@code null} when unknown
    * @param priceAge how old the price is
    * @param priceReportedAt when the price was reported
@@ -149,11 +165,29 @@ public record ExchangeTradeRouteDto(
       int scu,
       @NotNull List<Integer> scuPerShip,
       long price,
+      long cautiousPrice,
+      long lastPrice,
+      @Nullable ExchangeTradePriceRangeDto priceRange,
       @Nullable Integer offeredScu,
       @NotNull TradePriceAge priceAge,
       @NotNull Instant priceReportedAt,
       boolean likely,
       @Nullable ExchangeTradeRatingDto availability) {}
+
+  /**
+   * Between which prices an offer moved since the last patch; a hint, no part of any figure
+   * (REQ-TRADE-199).
+   *
+   * @param state what is known
+   * @param low the lowest price of one SCU, or {@code null} while the state is unknown
+   * @param high the highest price of one SCU, or {@code null} while the state is unknown
+   * @param beforePatch whether the last report is from before the patch
+   */
+  public record ExchangeTradePriceRangeDto(
+      @NotNull TradePriceRange.State state,
+      @Nullable Long low,
+      @Nullable Long high,
+      boolean beforePatch) {}
 
   /**
    * The flight from one stop to the next.
@@ -235,17 +269,19 @@ public record ExchangeTradeRouteDto(
    * The share of one ship.
    *
    * @param shipTypeBt its ship type
-   * @param capital the money it needs
+   * @param capital the money it needs at the start, at the cautious prices
    * @param revenue what it sells for
    * @param profit its profit
    * @param profitPerHour its profit per hour, or {@code null} without a duration
+   * @param cautious what it earns with the safety margin
    */
   public record ExchangeTradeShipShareDto(
       @NotNull UUID shipTypeBt,
       long capital,
       long revenue,
       long profit,
-      @Nullable Long profitPerHour) {}
+      @Nullable Long profitPerHour,
+      @NotNull ExchangeTradeCautiousDto cautious) {}
 
   /**
    * An offer the member found sold out.
@@ -280,12 +316,16 @@ public record ExchangeTradeRouteDto(
    * @param seconds how long it takes, or {@code null} when unknown
    * @param profitPerHour the profit per hour, or {@code null} without a duration
    * @param profitPerShip the profit of each ship
+   * @param cautiousProfitPerShip each ship's profit with the safety margin, in the same order
+   * @param cautious what the route earns with the safety margin
    */
   public record ExchangeTradeFiguresDto(
       long profit,
       @Nullable Long seconds,
       @Nullable Long profitPerHour,
-      @NotNull List<Long> profitPerShip) {}
+      @NotNull List<Long> profitPerShip,
+      @NotNull List<Long> cautiousProfitPerShip,
+      @NotNull ExchangeTradeCautiousDto cautious) {}
 
   /**
    * A buy-sell path before and after an edit.

@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteVersions;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.AnswerPriceRanges;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.AnswerStops;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
@@ -53,6 +55,7 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
   private final SavedRouteService routes;
   private final CountingLoadouts loadouts;
   private final RatingDisclosure disclosure;
+  private final AnswerPriceRanges ranges;
 
   @NotNull
   @Override
@@ -67,7 +70,9 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
   @NotNull
   @Override
   public SavedRouteView read(@NotNull UUID memberId, @NotNull UUID routeId) {
-    return view(routes.content(memberId, routeId), memberId);
+    return ranges.in(
+        view(routes.content(memberId, routeId), memberId),
+        (view, change) -> view.withRoute(AnswerStops.route(view.route(), change)));
   }
 
   @NotNull

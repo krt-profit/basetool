@@ -39,6 +39,7 @@ class StoredTradeDataJobsTest {
       new StoredTradeDataJobs(
           runs,
           BoundProperties.defaults(CommodityPriceProperties.class),
+          BoundProperties.defaults(PriceRangeProperties.class),
           BoundProperties.defaults(UexProperties.class));
 
   @Test
@@ -54,6 +55,7 @@ class StoredTradeDataJobsTest {
         .containsExactly(
             new TradeDataJob(
                 "uex_price_sync", 3_600, true, STARTED, STARTED.plusSeconds(9), "PARTIAL", 12),
+            new TradeDataJob("uex_price_range_sync", 21_600, true, null, null, null, 0),
             new TradeDataJob("uex_distance_sync", 86_400, true, null, null, null, 0),
             new TradeDataJob("uex_jump_point_sync", 86_400, true, null, null, null, 0));
   }

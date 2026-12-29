@@ -90,6 +90,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class LoadoutCalculationServiceTest {
 
+  private static final int MAX_REFERENCE_STATEMENTS = 14;
   private static final String WING = "Wing";
   private static final int FULL_QUALITY = 1000;
 
@@ -874,6 +875,10 @@ class LoadoutCalculationServiceTest {
   void theQueries_doNotGrowWithTheParts() throws Exception {
     calculate();
     long few = queries();
+    assertThat(few)
+        .as("queries for the reference ship")
+        .isPositive()
+        .isLessThanOrEqualTo(MAX_REFERENCE_STATEMENTS);
     for (int port = 0; port < 12; port++) {
       UUID gun = parts.item("Gun " + port, "WeaponGun", 2);
       values.gun(gun, 1.0, 1.0, 60.0);

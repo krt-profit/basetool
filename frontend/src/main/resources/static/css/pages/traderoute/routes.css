@@ -466,6 +466,7 @@
 
     .route-cargo__what,
     .route-cargo__sum,
+    .route-cargo__prices,
     .route-cargo__trust,
     .trade-leg__figures {
         display: flex;
@@ -478,6 +479,7 @@
         justify-content: flex-end;
     }
 
+    .route-cargo__prices,
     .route-cargo__trust,
     .route-cargo__split {
         grid-column: 1 / -1;
@@ -849,6 +851,10 @@
 
         .route-cargo__sum {
             justify-content: flex-start;
+        }
+
+        .route-cargo__prices {
+            flex-direction: column;
         }
 
         .trade-leg {

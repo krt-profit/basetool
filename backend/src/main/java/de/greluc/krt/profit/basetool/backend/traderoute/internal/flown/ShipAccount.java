@@ -30,12 +30,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param earned its ticked sales
  * @param planned its sales still to come
  * @param cash what its purchases and sales changed of its cash
+ * @param peakOutlay the starting cash needed to cover every purchase after the sales at its stop
  * @param aboard what it carries, by commodity
  */
 public record ShipAccount(
     @NotNull Sales earned,
     @NotNull Sales planned,
     long cash,
+    long peakOutlay,
     @NotNull @Unmodifiable Map<UUID, Stock> aboard) {
 
   /** Copies the map. */

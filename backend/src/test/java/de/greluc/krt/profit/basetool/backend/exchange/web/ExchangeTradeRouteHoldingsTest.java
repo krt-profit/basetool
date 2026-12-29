@@ -322,6 +322,7 @@ class ExchangeTradeRouteHoldingsTest {
         null,
         null,
         null,
+        null,
         null);
   }
 

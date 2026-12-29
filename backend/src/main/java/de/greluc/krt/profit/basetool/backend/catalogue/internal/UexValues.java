@@ -44,6 +44,9 @@ public final class UexValues {
   /** The highest inventory grade UEX reports: a full stock (REQ-TRADE-003). */
   private static final int MAX_INVENTORY_GRADE = 7;
 
+  /** Longest game version that is stored. */
+  private static final int MAX_GAME_VERSION_LENGTH = 32;
+
   private UexValues() {}
 
   /**
@@ -136,6 +139,22 @@ public final class UexValues {
       log.debug("Non-numeric UEX container_sizes value '{}' — leaving it null", sizes);
       return null;
     }
+  }
+
+  /**
+   * Reads a game version as UEX names it, such as {@code "4.10.3"}.
+   *
+   * @param version the raw value, or {@code null}
+   * @return the version without surrounding blanks, or {@code null} when it is absent, blank or
+   *     longer than {@value #MAX_GAME_VERSION_LENGTH} characters
+   */
+  @Contract("null -> null")
+  public static @Nullable String parseGameVersion(@Nullable String version) {
+    if (!StringUtils.hasText(version)) {
+      return null;
+    }
+    String trimmed = version.strip();
+    return trimmed.length() > MAX_GAME_VERSION_LENGTH ? null : trimmed;
   }
 
   /**

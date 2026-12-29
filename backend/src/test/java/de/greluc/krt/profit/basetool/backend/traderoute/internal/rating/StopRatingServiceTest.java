@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -120,7 +121,7 @@ class StopRatingServiceTest {
                   null,
                   null,
                   null,
-                  BigDecimal.TEN,
+                  TradePrice.of(BigDecimal.TEN, null),
                   null,
                   null,
                   0,

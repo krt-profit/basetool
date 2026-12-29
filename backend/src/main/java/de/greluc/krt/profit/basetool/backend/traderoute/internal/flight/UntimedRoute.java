@@ -46,6 +46,7 @@ final class UntimedRoute {
         null,
         route.capital(),
         route.revenue(),
+        route.cautious().withProfitPerHour(null),
         route.runsCovered(),
         route.oldestPriceAt(),
         route.estimated(),
@@ -75,6 +76,11 @@ final class UntimedRoute {
   @NotNull
   private static TradeRouteShare of(@NotNull TradeRouteShare share) {
     return new TradeRouteShare(
-        share.shipTypeId(), share.capital(), share.revenue(), share.profit(), null);
+        share.shipTypeId(),
+        share.capital(),
+        share.revenue(),
+        share.profit(),
+        null,
+        share.cautious().withProfitPerHour(null));
   }
 }

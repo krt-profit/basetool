@@ -138,6 +138,10 @@ requires it and duplicating it into further files spreads personal data for no g
   free text; exported, ended after 7 days without a write, erased with the account, REQ-TRADE-133),
   `trade_route_flight_history` (the flights a member ended, without stop or leg times, no free text; at
   most 100, deleted by the member, after 90 days or with the account; exported, REQ-TRADE-150),
+  `trade_price_member_day` (the lowest and highest price members met on their flights per terminal,
+  commodity, side and UTC day, collected on departure or when completing the flight at the last
+  stop and shown to all in the price range. The row identifies neither a member nor a flight.
+  It is excluded from account export and erasure and expires after 30 days, REQ-TRADE-199),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the
@@ -559,6 +563,7 @@ The single table every other statement about retention must agree with.
 | Traces                                  | **14 days**                                                                    | Tempo retention                                                            | `block_retention` in `monitoring/tempo/tempo.yaml`      |
 | Keycloak realm events (login + admin)   | **30 days**                                                                    | Keycloak realm event expiration                                            | `events/config` + the `adminEventsExpiration` attribute |
 | Metrics (no personal data)              | 180 days                                                                       | Prometheus TSDB retention                                                  | `--storage.tsdb.retention.time` in `docker-compose.monitoring.yml` (→ `quadlet/systemd/prometheus.container`) |
+| Prices met on flights, without a member | **30 days** after the day | `TradePriceReports` with each price range run (REQ-TRADE-199) | — |
 | Sessions                                | 30 days idle for an authenticated session                                      | Spring Session / `redis-session` (REQ-SEC-025, REQ-SEC-089)                | `app.session.authenticated-timeout`                     |
 | Unconfirmed order money draft | **1 hour** from initial staging, cleared after resolution | `redis-session` key expiry (REQ-ORDERS-065) | `OrderMoneyDraftStore.LIFETIME` |
 | Exchange: change set waiting for the member's confirmation | At most **30 minutes** from staging, deleted when confirmed or discarded | Absolute expiry in `redis-shared` until opened (a shorter handoff TTL applies), then in `redis-session` at the original 30-minute deadline (REQ-XCH-021) | `IngestProperties.massChangeTtl()`, `HeldMassChangeStore.STAGING_LIFETIME`, `ExchangeMassChangeService.STAGING_REACH` |

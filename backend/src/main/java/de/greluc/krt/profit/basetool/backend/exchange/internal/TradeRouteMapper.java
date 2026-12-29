@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradePlaceDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRatingDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeCautiousDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeChangeLineDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeClosureDto;
@@ -36,10 +37,12 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeLegSectionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeLotDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeMarkDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradePriceRangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeShipShareDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeStopDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeStopMarker;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeTunnelDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.CautiousEarnings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -53,6 +56,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLeg;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegSection;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoutePriceRange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTunnel;
@@ -95,32 +100,47 @@ final class TradeRouteMapper {
   @NotNull
   ExchangeTradeRouteDto route(
       int index, @NotNull TradeRoute route, @NotNull List<RouteJobShip> ships) {
+    List<ExchangeTradeShipShareDto> shares =
+        route.ships().stream().map(TradeRouteMapper::share).toList();
+    long capital =
+        shares.isEmpty()
+            ? requiredCapital(route.capital())
+            : shares.stream().mapToLong(ExchangeTradeShipShareDto::capital).sum();
     return new ExchangeTradeRouteDto(
         index,
         auec(route.profit()),
         duration(route, ships),
         auecOrNull(route.profitPerHour()),
-        auec(route.capital()),
+        capital,
         auec(route.revenue()),
+        cautious(route.cautious()),
         route.runsCovered(),
         route.oldestPriceAt(),
         route.roundTrip(),
         route.stops().stream().map(this::stop).toList(),
         route.legs().stream().map(this::leg).toList(),
         route.lots().stream().map(TradeRouteMapper::lot).toList(),
-        route.ships().stream()
-            .map(ship ->
-                new ExchangeTradeShipShareDto(
-                    ship.shipTypeId(),
-                    auec(ship.capital()),
-                    auec(ship.revenue()),
-                    auec(ship.profit()),
-                    auecOrNull(ship.profitPerHour())))
-            .toList(),
+        shares,
         route.marks().stream().map(TradeRouteMapper::mark).toList(),
         sorted(route.removedTerminalIds()),
         sorted(route.missingForcedTerminalIds()),
         route.change() == null ? null : change(route.change()));
+  }
+
+  @NotNull
+  private static ExchangeTradeShipShareDto share(@NotNull TradeRouteShare ship) {
+    return new ExchangeTradeShipShareDto(
+        ship.shipTypeId(),
+        requiredCapital(ship.capital()),
+        auec(ship.revenue()),
+        auec(ship.profit()),
+        auecOrNull(ship.profitPerHour()),
+        cautious(ship.cautious()));
+  }
+
+  /** Each ship must cover its own peak outlay with whole aUEC. */
+  private static long requiredCapital(@NotNull BigDecimal amount) {
+    return amount.setScale(0, RoundingMode.CEILING).longValueExact();
   }
 
   /**
@@ -267,11 +287,20 @@ final class TradeRouteMapper {
         trade.scu(),
         trade.scuPerShip(),
         auec(trade.price()),
+        auec(trade.cautiousPrice()),
+        auec(trade.lastPrice()),
+        trade.priceRange() == null ? null : range(trade.priceRange()),
         trade.offeredScu(),
         trade.age(),
         trade.reportedAt(),
         trade.likely(),
         ratingOrNull(trade.availability()));
+  }
+
+  @NotNull
+  private static ExchangeTradePriceRangeDto range(@NotNull TradeRoutePriceRange range) {
+    return new ExchangeTradePriceRangeDto(
+        range.state(), auecOrNull(range.low()), auecOrNull(range.high()), range.beforePatch());
   }
 
   @NotNull
@@ -362,7 +391,21 @@ final class TradeRouteMapper {
         auec(figures.profit()),
         secondsOrNull(figures.seconds()),
         auecOrNull(figures.profitPerHour()),
-        figures.profitPerShip().stream().map(TradeRouteMapper::auec).toList());
+        figures.profitPerShip().stream().map(TradeRouteMapper::auec).toList(),
+        figures.cautiousProfitPerShip().stream().map(TradeRouteMapper::auec).toList(),
+        cautious(figures.cautious()));
+  }
+
+  /**
+   * Maps what some cargo earns with the safety margin.
+   *
+   * @param earnings the earnings
+   * @return the earnings for a client
+   */
+  @NotNull
+  static ExchangeTradeCautiousDto cautious(@NotNull CautiousEarnings earnings) {
+    return new ExchangeTradeCautiousDto(
+        auec(earnings.profit()), auec(earnings.revenue()), auecOrNull(earnings.profitPerHour()));
   }
 
   /**

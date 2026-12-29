@@ -73,19 +73,21 @@ class ShownLoadoutReader {
       @NotNull ShipType type,
       @NotNull LoadoutEquipment equipment,
       @NotNull ResolvedLoadout resolved) {
-    return metrics.time(() ->
-        new SharedCalculationDto(
-            calculator.build(),
-            LoadoutCalculator.FORMULA_VERSION,
-            disputes.of(type.getId(), calculator.build()),
-            values(type, equipment, resolved),
-            standard(type, equipment)));
+    return metrics.time(() -> {
+      String build = calculator.build();
+      return new SharedCalculationDto(
+          build,
+          LoadoutCalculator.FORMULA_VERSION,
+          disputes.of(type.getId(), build),
+          values(type, equipment, resolved),
+          standard(type, equipment));
+    });
   }
 
   private @NotNull LoadoutValuesDto standard(
       @NotNull ShipType type, @NotNull LoadoutEquipment equipment) {
     LoadoutEquipment standard = equipment.withEntries(LoadoutEquipment.NONE.entries());
-    return values(type, standard, reader.read(type, standard).resolved());
+    return values(type, standard, reader.readCarrying(type, standard).resolved());
   }
 
   private @NotNull LoadoutValuesDto values(

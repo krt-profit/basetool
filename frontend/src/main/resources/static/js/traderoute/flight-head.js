@@ -23,6 +23,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { money, time } from '/js/traderoute/route-format.js';
 import { routeOf } from '/js/traderoute/flight-source.js';
 import { placeOf } from '/js/traderoute/flight-state.js';
+import { besideExpected } from '/js/traderoute/route-cautious.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -95,11 +96,11 @@ function shipChoice(scene) {
  * @param {Flight} flight the flight
  * @returns {KrtHtml} the line
  */
-export function moneyLine({ earned = 0, planned = 0, aboardValue }) {
+export function moneyLine({ earned = 0, planned = 0, cautiousPlanned = planned, aboardValue }) {
     return krtHtml`<p class="flight-money"><strong>${routeText(
         'flight.money',
         money(earned + planned),
-    )}</strong> <span class="text-muted">${routeText('flight.aboardValue', money(aboardValue))}</span></p>`;
+    )}</strong> ${besideExpected(earned + planned, earned + cautiousPlanned)} <span class="text-muted">${routeText('flight.aboardValue', money(aboardValue))}</span></p>`;
 }
 
 /**

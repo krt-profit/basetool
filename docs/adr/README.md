@@ -565,6 +565,7 @@ either end.
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
 | [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |
 | [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |
+| [0504](0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md) | Trade routes count with average prices and a margin, and show price ranges as a hint | Accepted |
 | [0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) | A page says from when its state is when it joins a live-sync room | Accepted |
 | [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |
 | [0507](0507-ci-trust-boundaries.md) | Separate dependency execution, maintenance and release tagging | Accepted |
@@ -574,4 +575,5 @@ either end.
 | [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |
 | [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |
 | [0517](0517-reviewed-runtime-bases.md) | Review signed runtime bases as a pair | Accepted |
+| [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
 | [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |

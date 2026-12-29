@@ -71,6 +71,7 @@ final class TradeRouteDeviationMapper {
         trade.plannedScu(),
         trade.remainingScu(),
         difference(trade.price()),
+        difference(trade.lastPrice()),
         trade.priceHighlighted());
   }
 

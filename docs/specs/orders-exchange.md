@@ -366,6 +366,9 @@ alerts, and the window run's job are REQ-OBS-025.
   included, and leaves the unit's later entries unread; a reopened order and a client's own write as
   items; it never passes an announcement that commits late, counts a feed read and closes with the
   family switch (`ExchangeJobOrderFeedTest`).
+- [x] While an earlier transaction holds back a committed membership removal, a poll returns
+  neither the order nor a removal. After that transaction ends, the returned cursor delivers the
+  removal once (`ExchangeJobOrderFeedTest`, REQ-XCH-013).
 - [x] The gateway relays the feed and turns a removed entry that names a writer into
   `502 BACKEND_RELAY_FAILED` (ingest `ExchangeJobOrderRouteTest`, `ExchangeGoldenAnswerTest`,
   `ExchangeContractTest`).

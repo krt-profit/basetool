@@ -39,6 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * @param profit its profit in aUEC when it was shared
  * @param seconds its duration then; {@code null} when unknown
  * @param profitPerHour its profit per hour then; {@code null} when unknown
+ * @param cautiousProfit its cautious profit then in aUEC (REQ-TRADE-200)
+ * @param cautiousProfitPerHour its cautious profit per hour then; {@code null} when unknown
  * @param sharedAt when it was shared
  */
 public record SharedRouteSummary(
@@ -52,6 +54,8 @@ public record SharedRouteSummary(
     @NotNull BigDecimal profit,
     @Nullable Double seconds,
     @Nullable BigDecimal profitPerHour,
+    @NotNull BigDecimal cautiousProfit,
+    @Nullable BigDecimal cautiousProfitPerHour,
     @NotNull Instant sharedAt) {
 
   /**
@@ -73,6 +77,8 @@ public record SharedRouteSummary(
         line.profit(),
         line.seconds(),
         line.profitPerHour(),
+        line.cautiousProfit(),
+        line.cautiousProfitPerHour(),
         line.sharedAt());
   }
 

@@ -90,6 +90,7 @@ class TradeRouteDurationTest {
         BigDecimal.TEN,
         null,
         null,
+        null,
         false,
         false,
         List.of(),

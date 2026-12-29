@@ -28,10 +28,11 @@ import java.util.UUID;
  * (REQ-TRADE-038).
  *
  * @param shipTypeId its type
- * @param capital the cash it needs at the start
- * @param revenue what it sells for
- * @param profit what is left after its purchases
+ * @param capital the cash it needs at the start, at the cautious prices
+ * @param revenue what it is expected to sell for
+ * @param profit what is expected to be left after its purchases
  * @param profitPerHour its profit per hour of the convoy, or {@code null} without a duration
+ * @param cautious what it earns with the safety margin
  */
 @DtoMirror
 public record TradeRouteShare(
@@ -39,4 +40,5 @@ public record TradeRouteShare(
     BigDecimal capital,
     BigDecimal revenue,
     BigDecimal profit,
-    BigDecimal profitPerHour) {}
+    BigDecimal profitPerHour,
+    CautiousEarnings cautious) {}

@@ -106,6 +106,8 @@ class SavedRouteServiceTest {
     assertThat(content.getDataVersion()).isEqualTo(JobsForSaving.DATA_VERSION);
     assertThat(saved.title()).isEqualTo(found.title());
     assertThat(saved.stops()).isEqualTo(found.stops().size() - 1);
+    assertThat(saved.cautiousProfit()).isEqualTo(found.cautious().profit());
+    assertThat(saved.cautiousProfitPerHour()).isEqualTo(found.cautious().profitPerHour());
     assertThat(service.list(member)).containsExactly(saved);
   }
 

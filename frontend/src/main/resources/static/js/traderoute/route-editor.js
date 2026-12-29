@@ -222,8 +222,9 @@ export class RouteEditor {
 
     /** @returns {EditMarkup} the controls of the shown route */
     controls() {
-        return editMarkup(this.route(), {
-            history: this.history(),
+        const history = this.history();
+        const controls = editMarkup(this.route(), {
+            history,
             locked: this.isLocked(),
             searchStops: this.choices.limits.searchStops,
             routeStops: this.choices.limits.routeStops,
@@ -231,6 +232,8 @@ export class RouteEditor {
             built: this.work.built !== null,
             nameOf: (id) => this.choices.commodity(id)?.name ?? routeText('chip.gone'),
         });
+        controls.previousJob = history.previousJob(this.work.job);
+        return controls;
     }
 
     /**

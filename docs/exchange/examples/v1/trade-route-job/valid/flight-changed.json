@@ -81,7 +81,8 @@
       ],
       "starSystems": []
     },
-    "plannedRuns": 3
+    "plannedRuns": 3,
+    "safetyMarginPercent": 5
   },
   "ships": [
     {
