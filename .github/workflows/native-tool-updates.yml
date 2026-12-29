@@ -9,171 +9,190 @@ concurrency:
   group: native-tool-updates
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 env:
   BRANCH: chore/native-tool-updates
-  APP_EMAIL: "332641749+basetool-release[bot]@users.noreply.github.com"
 
 jobs:
-  propose:
-    name: Propose native tool updates
+  verify:
+    name: Verify native tool updates
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: release
     timeout-minutes: 30
     permissions:
       contents: read
-      pull-requests: read
+    outputs:
+      changed: ${{ steps.propose.outputs.changed }}
+      head: ${{ steps.branch.outputs.head }}
 
     steps:
-      - name: Checkout main
+      - name: Checkout the protected commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: main
           persist-credentials: false
 
-      - name: Self-test the update script
-        run: python3 .github/scripts/native_tool_updates.py --selftest
+      - name: Record the proposal branch tip
+        id: branch
+        run: |
+          set -euo pipefail
+          head="$(git ls-remote --heads origin "refs/heads/$BRANCH" | cut -f1)"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
 
-      - name: Move every tool with a newer qualifying release
+      - name: Select eligible releases and verify the updater
+        id: propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/native_tool_updates.py --selftest
+          python3 .github/scripts/native_tool_updates.py propose --outputs "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 27 and Gradle without shared caches
+        if: steps.propose.outputs.changed == 'true'
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-disabled: 'true'
+
+      - name: Verify the Linux files and collect the formatter output
+        if: steps.propose.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          ./gradlew spotlessApply --stacktrace
+          python3 .github/scripts/native_reformat.py pack "$RUNNER_TEMP/reformat.json"
+
+      - name: Hand over the proposed data
+        if: steps.propose.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-reformat
+          path: ${{ runner.temp }}/reformat.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish independently checked tool updates
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: maintenance
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+
+    steps:
+      - name: Checkout the protected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Reproduce the proposed pins without executing the new tools
         id: propose
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           python3 .github/scripts/native_tool_updates.py propose
-          --body-file "${RUNNER_TEMP}/native-tool-updates.md"
-          --outputs "${GITHUB_OUTPUT}"
+          --body-file "$RUNNER_TEMP/native-tool-updates.md" --outputs "$GITHUB_OUTPUT"
 
       - name: Decide what happens to the pull request
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           CHANGED: ${{ steps.propose.outputs.changed }}
+          VERIFIED: ${{ needs.verify.outputs.changed }}
+          EXPECTED_HEAD: ${{ needs.verify.outputs.head }}
           TITLE: ${{ steps.propose.outputs.title }}
         run: |
           set -euo pipefail
-          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${BRANCH}" --state open \
-            --json number --jq '.[0].number // ""')"
+          [[ "$VERIFIED" == "$CHANGED" && "$CHANGED" =~ ^(true|false)$ ]]
+          head="$(git ls-remote --heads origin "refs/heads/$BRANCH" | cut -f1)"
+          [[ "$head" == "$EXPECTED_HEAD" ]]
+          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --state open \
+            --json number,isCrossRepository,headRefOid | jq -r --arg head "$head" \
+            '.[] | select(.isCrossRepository == false and .headRefOid == $head) | .number')"
+          [[ -z "$open" || "$open" =~ ^[0-9]+$ ]]
           action=none
-          if [ "${CHANGED}" = "true" ]; then
-            refused="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${BRANCH}" --state closed \
-              --limit 200 --json number,title,mergedAt |
-              jq -r --arg title "${TITLE}" \
-                '[.[] | select(.mergedAt == null and .title == $title) | .number] | first // ""')"
-            if [ -n "${refused}" ]; then
-              echo "::notice title=native-tool-updates::#${refused} proposed this set and was closed unmerged; not proposing it again"
-            else
+          if [[ "$CHANGED" == true ]]; then
+            refused="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --state closed \
+              --limit 200 --json number,title,mergedAt,isCrossRepository |
+              jq -r --arg title "$TITLE" \
+                '[.[] | select(.isCrossRepository == false and .mergedAt == null and .title == $title) | .number] | first // ""')"
+            if [[ -z "$refused" ]]; then
               action=publish
+            else
+              echo "::notice::Skipping the proposal declined in #$refused"
             fi
-          elif [ -n "${open}" ]; then
+          elif [[ -n "$open" ]]; then
             action=close
           fi
-          echo "action=${action}, open pull request: ${open:-none}"
-          {
-            echo "action=${action}"
-            echo "pr=${open}"
-          } >> "$GITHUB_OUTPUT"
+          printf 'action=%s\npr=%s\nhead=%s\n' "$action" "$open" "$head" >> "$GITHUB_OUTPUT"
 
-      - name: Set up JDK 27 and Gradle
+      - name: Read the proposed data outside the checkout
         if: steps.plan.outputs.action == 'publish'
-        uses: ./.github/actions/setup-jdk-gradle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          cache-read-only: 'true'
+          name: native-reformat
+          path: ${{ runner.temp }}/proposal
 
-      - name: Verify the Linux files and reformat with spotlessApply
+      - name: Check the base, pins, file allowlist and formatting equivalence
         if: steps.plan.outputs.action == 'publish'
-        run: ./gradlew spotlessApply --stacktrace
+        run: python3 .github/scripts/native_reformat.py validate "$RUNNER_TEMP/proposal/reformat.json"
 
-      - name: Collect what spotlessApply reformatted
-        id: reformat
-        if: steps.plan.outputs.action == 'publish'
-        run: |
-          set -euo pipefail
-          added="$(git ls-files --others --exclude-standard)"
-          deleted="$(git diff --name-only --diff-filter=D)"
-          if [ -n "${added}${deleted}" ]; then
-            printf '%s\n' "${added}" "${deleted}"
-            echo "::error title=native-tool-updates::spotlessApply added or deleted a file; a reformat only modifies files"
-            exit 1
-          fi
-          list="${RUNNER_TEMP}/reformatted.txt"
-          git diff --name-only --diff-filter=M -- . \
-            ':!gradle/libs.versions.toml' ':!gradle/verification-metadata.xml' > "${list}"
-          echo "$(wc -l < "${list}") file(s) reformatted"
-          echo "list=${list}" >> "$GITHUB_OUTPUT"
-
-      - name: Refuse to continue without the release App's key
+      - name: Mint the maintenance token
         if: steps.plan.outputs.action != 'none'
-        env:
-          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
-        run: |
-          if [ "${HAS_KEY}" != "true" ]; then
-            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set in the release environment -- committing and opening the pull request needs the basetool-release GitHub App (ADR-0201); GITHUB_TOKEN may not open PRs in this organization"
-            exit 1
-          fi
-
-      - name: Mint a basetool-release App token
         id: app
-        if: steps.plan.outputs.action != 'none'
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        uses: ./.github/actions/maintenance-token
         with:
-          client-id: Iv23liHT1h5peKsDnrUD
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+          client-id: ${{ vars.MAINTENANCE_APP_CLIENT_ID }}
 
-      - name: Commit the bump and the reformat (GitHub-signed via API)
+      - name: Commit the bump and the reformat through GitHub
         id: commit
         if: steps.plan.outputs.action == 'publish'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_EMAIL: ${{ steps.app.outputs.email }}
           TITLE: ${{ steps.propose.outputs.title }}
           REFORMAT_SUBJECT: ${{ steps.propose.outputs.reformat-subject }}
-          REFORMATTED: ${{ steps.reformat.outputs.list }}
-          BUILD_BRANCH: chore/native-tool-updates-build-${{ github.run_id }}
+          EXPECTED_HEAD: ${{ steps.plan.outputs.head }}
+          BUILD_BRANCH: chore/native-tool-updates-build-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          base="$(git rev-parse HEAD)"
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-            -f "ref=refs/heads/${BUILD_BRANCH}" -f "sha=${base}" --silent
-          echo "build-branch=${BUILD_BRANCH}" >> "$GITHUB_OUTPUT"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/heads/$BUILD_BRANCH" -f "sha=$GITHUB_SHA" --silent
+          echo "build-branch=$BUILD_BRANCH" >> "$GITHUB_OUTPUT"
           commit() {
             local head="$1" message="$2"
             shift 2
-            python3 .github/scripts/create_signed_commit.py \
-              --repo "${GITHUB_REPOSITORY}" \
-              --branch "${BUILD_BRANCH}" \
-              --expected-head-oid "${head}" \
-              --message "${message}" \
-              --trailer "Signed-off-by: basetool-release[bot] <${APP_EMAIL}>" \
+            python3 -I "$GITHUB_WORKSPACE/.github/scripts/create_signed_commit.py" \
+              --repo "$GITHUB_REPOSITORY" \
+              --branch "$BUILD_BRANCH" \
+              --expected-head-oid "$head" \
+              --message "$message" \
+              --trailer "Signed-off-by: basetool-maintenance[bot] <$APP_EMAIL>" \
               "$@"
           }
-          head="$(commit "${base}" "${TITLE}" gradle/libs.versions.toml gradle/verification-metadata.xml)"
-          if [ -s "${REFORMATTED}" ]; then
-            mapfile -t files < "${REFORMATTED}"
-            head="$(commit "${head}" "${REFORMAT_SUBJECT}" "${files[@]}")"
-            if [ -n "$(tail -c 1 .git-blame-ignore-revs)" ]; then
+          head="$(commit "$GITHUB_SHA" "$TITLE" gradle/libs.versions.toml gradle/verification-metadata.xml)"
+          if [[ -s "$RUNNER_TEMP/files" ]]; then
+            mapfile -t files < "$RUNNER_TEMP/files"
+            head="$(cd "$RUNNER_TEMP/staging" && commit "$head" "$REFORMAT_SUBJECT" "${files[@]}")"
+            if [[ -n "$(tail -c 1 .git-blame-ignore-revs)" ]]; then
               echo >> .git-blame-ignore-revs
             fi
-            printf '%s\n' "${head}" >> .git-blame-ignore-revs
-            head="$(commit "${head}" "chore(format): leave the reformat out of git blame" .git-blame-ignore-revs)"
+            printf '%s\n' "$head" >> .git-blame-ignore-revs
+            head="$(commit "$head" "chore(format): leave the reformat out of git blame" .git-blame-ignore-revs)"
           fi
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${BRANCH}" --silent 2>/dev/null; then
-            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}" \
-              -f "sha=${head}" -F force=true --silent
-          else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/heads/${BRANCH}" -f "sha=${head}" --silent
-          fi
-          echo "::notice title=native-tool-updates::${BRANCH} is at ${head}"
+          git fetch --no-tags origin "refs/heads/$BUILD_BRANCH"
+          [[ "$(git rev-parse FETCH_HEAD)" == "$head" ]]
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_HEAD" origin "$head:refs/heads/$BRANCH"
 
-      - name: Delete the build branch
+      - name: Delete the temporary build branch
         if: always() && steps.commit.outputs.build-branch != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           BUILD_BRANCH: ${{ steps.commit.outputs.build-branch }}
-        run: gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BUILD_BRANCH}" --silent
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BUILD_BRANCH" --silent
 
       - name: Open or update the pull request
         if: steps.plan.outputs.action == 'publish'
@@ -183,12 +202,12 @@ jobs:
           PR: ${{ steps.plan.outputs.pr }}
         run: |
           set -euo pipefail
-          body="${RUNNER_TEMP}/native-tool-updates.md"
-          if [ -n "${PR}" ]; then
-            gh pr edit "${PR}" --repo "${GITHUB_REPOSITORY}" --title "${TITLE}" --body-file "${body}"
+          body="$RUNNER_TEMP/native-tool-updates.md"
+          if [[ -n "$PR" ]]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$body"
           else
-            gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head "${BRANCH}" \
-              --title "${TITLE}" --body-file "${body}" --assignee greluc \
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+              --title "$TITLE" --body-file "$body" --assignee greluc \
               --label dependencies --label automated
           fi
 
@@ -197,6 +216,11 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ steps.plan.outputs.pr }}
-        run: >-
-          gh pr close "${PR}" --repo "${GITHUB_REPOSITORY}" --delete-branch
-          --comment "main already carries the newest qualifying release of every tool."
+          EXPECTED_HEAD: ${{ steps.plan.outputs.head }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" == "$EXPECTED_HEAD" ]]
+          gh pr close "$PR" --repo "$GITHUB_REPOSITORY" \
+            --comment "main already carries the newest qualifying release of every tool."
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_HEAD" origin ":refs/heads/$BRANCH"

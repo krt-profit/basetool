@@ -329,6 +329,9 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)

@@ -2051,8 +2051,8 @@ fail-closed, exactly as REQ-OPS-015 specifies.
   declared **per job, on the signing jobs only** (`merge`, `build-config`, `build-keycloak-spi`);
   the jobs that run the project's build (`build`, `keycloak-spi-jar`) hold neither, so no build step
   can mint a certificate under the release identity (audit item CI-SEC-04, 2026-09-22). In
-  `release-publish.yml` they sit on the `publish` job, which runs in the `main`-only `release`
-  environment; its `detect` job holds only `contents: read` and `pull-requests: read` (ADR-0201).
+  `release-publish.yml` they sit on the `publish` job. Only `tag` enters the `main`-only `release`
+  environment. The `detect` job holds only `contents: read` and `pull-requests: read` (ADR-0507).
 - [ ] A published artifact verifies with `gh attestation verify` alone — no cosign, and no copy of
   the signer-identity regexp that `deploy.sh` and `promote.yml` must keep in sync.
 - [ ] `deploy.sh` is **unchanged**: the host-side gate remains the cosign verification of
@@ -2980,14 +2980,13 @@ fixes the documented monitoring pins with `scripts/check-monitoring-image-pins.s
 the result onto the Dependabot branch.
 
 - **Only a compose bump is completed.** The run refuses a branch holding any commit that is not
-  Dependabot's (compose files only) or the `basetool-release` App's, and any merge commit; a refused or
+  Dependabot's (compose files only) or the `basetool-maintenance` App's, and any merge commit; a refused or
   failed run leaves the PR red on `Repository gates`, as before.
-- **The commit triggers the required checks.** It is created with a `basetool-release` App token
-  (`contents: write`) read from the Dependabot secret `RELEASE_APP_PRIVATE_KEY`, through
+- **The commit triggers the required checks.** A scheduled or dispatched run on `main` uses a
+  `basetool-maintenance` installation token (REQ-OPS-077) and
   `createCommitOnBranch`, so GitHub signs it; `GITHUB_TOKEN` is never used for it, because its commits
   trigger no workflow.
-- **It passes the DCO check as a bot commit**: its author `basetool-release[bot]` is in the `bot_emails`
-  list of the *dco* step of `commit-gates.yml`, and its `Signed-off-by` matches the author.
+- **It passes DCO** with a `Signed-off-by` matching the maintenance bot author and email.
 - **A digest that cannot be resolved is kept and warned about**, never dropped; the workflow never
   adds or removes a file.
 - **The test images follow the compose pins.** Each digest-pinned constant in the test-support
@@ -3004,7 +3003,7 @@ the result onto the Dependabot branch.
 
 **Acceptance**
 
-- [ ] A Dependabot PR that bumps a compose image gains one `basetool-release[bot]` commit updating the
+- [ ] A Dependabot PR that bumps a compose image gains one `basetool-maintenance[bot]` commit updating the
   affected `quadlet/systemd/*.container` files (and any documented monitoring pin), and `Repository
   gates` is green on the new head without a human commit.
 - [ ] A second run on the completed head commits nothing.
@@ -3013,14 +3012,14 @@ the result onto the Dependabot branch.
 - [x] `dependabot_compose_followup.py --selftest` passes in `repo-lint.yml` (`quadlet-drift`),
   including the `sync-test-images` cases and the checks that the real `TestImages` and
   `docker-compose.yml` still hold the pins they sync.
-- [ ] A Redis or PostgreSQL digest bump's `basetool-release[bot]` commit also moves the matching
+- [ ] A Redis or PostgreSQL digest bump's `basetool-maintenance[bot]` commit also moves the matching
   `TestImages` constant.
 - [ ] A Dependabot digest bump of the Keycloak server Dockerfile's `FROM quay.io/keycloak/keycloak`
   line is green on `keycloak-version` (REQ-OPS-040) without a follow-up commit.
 
 **Enforced by:** `.github/workflows/dependabot-compose.yml` ·
 `.github/scripts/dependabot_compose_followup.py` · `.github/scripts/create_signed_commit.py` ·
-`.github/workflows/commit-gates.yml` (`bot_emails`) · `repo-lint.yml` (`quadlet-drift`,
+`.github/workflows/commit-gates.yml` (DCO) · `repo-lint.yml` (`quadlet-drift`,
 `monitoring-image-pins`) · **Decision:**
 [ADR-0215](../adr/0215-a-dependabot-compose-bump-carries-its-regenerated-units.md) · **Runbook:**
 `docs/deployment.md` → *Dependabot image bumps* · **Related:** REQ-OPS-004 (the units as the delivered
@@ -4213,7 +4212,7 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
 
 - **One pull request.** `native-tool-updates.yml` runs every Monday and on dispatch against `main`
   and opens or updates one pull request from `chore/native-tool-updates` through the
-  `basetool-release` App (ADR-0201), assigned to @greluc and labelled `dependencies` and
+  `basetool-maintenance` App (REQ-OPS-077), assigned to @greluc and labelled `dependencies` and
   `automated`. While it is open, every run rebuilds it from the current `main`.
 - **Stable releases past a cooldown.** A tool moves to its newest release that is neither a draft
   nor a prerelease and is at least seven days old: Ruff and shfmt from the GitHub releases of
@@ -4892,8 +4891,9 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
-  off. Playwright browsers are saved on `main` only. No composite action sets up Gradle for a
-  workflow, because the post step would then save the caches (`repo-lint.yml`).
+  off. Playwright browsers are saved on `main` only. Workflows invoke `setup-jdk-gradle` or
+  `gradle/actions/setup-gradle` directly. Nesting either in another composite action can lose
+  the read-only setting in the cache post step (`repo-lint.yml`).
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
@@ -5046,6 +5046,37 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
+### REQ-OPS-077 — CI separates dependency execution, maintenance writes and release authority
+
+1. **Proposals.** Unprivileged jobs can propose data. They receive no App credential, writable
+   shared Gradle cache or OIDC permission. A fresh runner checks out the protected commit, reads
+   only the expected data from this run and validates the proposed change before writing. It
+   executes no candidate script or tool. Recheck the main tip and any PR head before committing.
+2. **Maintenance.** Only the maintenance jobs of `dependabot-compose.yml`, `refresh-versions.yml`,
+   `native-tool-updates.yml` and `release-prepare.yml` can authenticate as `basetool-maintenance`.
+   Require the protected main branch, the maintenance environment and a matching workflow and
+   event policy. Scope the App to this repository, with no tag bypass. Commit with a matching
+   sign-off and a GitHub signature. Reject missing configuration or unexpected identities.
+   Isolate each Compose proposal from other PRs. Record the version proposal branch before
+   resolution and condition its update or deletion on that same head.
+3. **Tagging.** Only the checkout-free tag job of `release-publish.yml` may use the release App
+   credential, in the main-only release environment after a confirmed release PR merge.
+   A confirmed release without branch protection fails before authorization. Publication and
+   attestation run separately. Resolve lightweight and annotated tags to the expected merge.
+   Require the same tag object at publication and refuse implicit tag creation.
+4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
+   job checks the permissions boundary and validates proposal inputs.
+
+**Acceptance**
+
+- [ ] Off-branch jobs cannot authenticate. A changed PR head, unrelated path or modified catalog
+      value cannot become a maintenance commit.
+- [ ] A release tag can be created by the release identity alone among automated writers.
+- [ ] Exercise the deployment settings and verification checklist in the
+      [CI runbook](../ci-trust.md) after changing an identity or environment.
+
+**Related:** REQ-OPS-023, 035 and 059 · [ADR-0507](../adr/0507-ci-trust-boundaries.md)
 
 ## Open questions
 

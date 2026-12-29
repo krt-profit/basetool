@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Exercise the release workflow's tag resolution with an isolated GitHub CLI fixture."""
+
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+import yaml
+
+WORKFLOW = Path(__file__).resolve().parents[1] / "workflows" / "release-publish.yml"
+MERGE = "a" * 40
+OTHER = "b" * 40
+ANNOTATION = "c" * 40
+TAG = "v1.2.3"
+
+CLI = """
+gh() {
+  case "$*" in
+    *"git/matching-refs/tags/$TAG"*) echo "$REFS" ;;
+    *"git/ref/tags/$TAG"*) echo "$EXISTING" ;;
+    *"git/tags/$ANNOTATION"*) echo "$TAG_DATA" ;;
+    *"POST"*"git/refs"*)
+      echo "Create $*" >&2
+      echo "$CREATED" ;;
+    *) return 1 ;;
+  esac
+}
+"""
+
+
+class ReleaseTag(unittest.TestCase):
+    """Require the exact merge commit without replacing a tag."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Read the real checkout-free writer."""
+        cls.jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+        cls.step = cls.jobs["tag"]["steps"][-1]
+
+    def run_tag(self, target, *, annotated=False, unavailable=False):
+        """Simulate matching refs, tag objects and creation responses."""
+        ref = f"refs/tags/{TAG}"
+        direct = {"type": "commit", "sha": target}
+        obj = {"type": "tag", "sha": ANNOTATION} if annotated else direct
+        refs = [{"ref": ref + "0", "object": {"type": "commit", "sha": OTHER}}]
+        if target:
+            refs.append({"ref": ref, "object": obj})
+        return subprocess.run(
+            ["/bin/bash", "--noprofile", "--norc", "-c", CLI + self.step["run"]],
+            env={
+                "GITHUB_REPOSITORY": "owner/project",
+                "GITHUB_OUTPUT": "/dev/stdout",
+                "MERGE_SHA": MERGE,
+                "TAG": TAG,
+                "ANNOTATION": ANNOTATION,
+                "EXISTING": obj["sha"] or "",
+                "REFS": json.dumps([refs]) if not unavailable else "not JSON",
+                "TAG_DATA": json.dumps({"sha": ANNOTATION, "object": direct}),
+                "CREATED": json.dumps({"ref": ref, "object": {"type": "commit", "sha": MERGE}}),
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_create_only_absent_tag_at_merge(self):
+        """A longer matching prefix does not reserve the exact tag."""
+        result = self.run_tag(None)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"ref=refs/tags/{TAG}", result.stderr)
+        self.assertIn(f"sha={MERGE}", result.stderr)
+        self.assertIn(f"object={MERGE}", result.stdout)
+
+    def test_existing_tags(self):
+        """Preserve both forms and pass the pinned object to publication."""
+        for annotated in (False, True):
+            with self.subTest(annotated=annotated):
+                result = self.run_tag(MERGE, annotated=annotated)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("Create", result.stderr)
+                self.assertIn(f"object={ANNOTATION if annotated else MERGE}", result.stdout)
+
+    def test_conflict_or_lookup_error(self):
+        """No read failure or different target can fall through to tag creation."""
+        for result in (
+            self.run_tag(OTHER),
+            self.run_tag(OTHER, annotated=True),
+            self.run_tag(None, unavailable=True),
+        ):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("Create", result.stderr)
+
+    def test_recheck_before_release_write(self):
+        """A missing or moved tag must stop the checked release before any write."""
+        writer = self.jobs["publish"]["steps"][-1]
+        self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
+        self.assertEqual(writer["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
+        self.assertIn("--verify-tag", writer["run"])
+        for current in (OTHER, ""):
+            with self.subTest(current=current):
+                result = subprocess.run(
+                    [
+                        "/bin/bash",
+                        "-c",
+                        'gh() { if [[ "$1" == api ]]; then echo "$EXISTING"; else echo write >&2; fi; }\n'
+                        + writer["run"],
+                    ],
+                    env={
+                        "GITHUB_REPOSITORY": "owner/project",
+                        "TAG_OBJECT": MERGE,
+                        "TAG": TAG,
+                        "EXISTING": current,
+                        "NOTES": "notes",
+                    },
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("write", result.stderr)
+
+    def test_release_merge_needs_protected_main(self):
+        """Refuse a confirmed release before requesting the tagging environment."""
+        step = self.jobs["detect"]["steps"][0]
+        self.assertEqual(
+            step["env"]["PROTECTED_MAIN"],
+            "${{ github.ref == 'refs/heads/main' && github.ref_protected }}",
+        )
+        repo = "owner/project"
+        pull = {
+            "merged_at": "2026-01-01T00:00:00Z",
+            "base": {"ref": "main"},
+            "merge_commit_sha": MERGE,
+            "head": {"repo": {"full_name": repo}, "ref": f"release/{TAG}"},
+        }
+        for protection in ("true", "false", ""):
+            with self.subTest(protection=protection):
+                result = subprocess.run(
+                    ["/bin/bash", "-c", 'gh() { echo "$PULLS"; }\n' + step["run"]],
+                    env={
+                        "GITHUB_REPOSITORY": repo,
+                        "GITHUB_OUTPUT": "/dev/stdout",
+                        "PROTECTED_MAIN": protection,
+                        "PULLS": json.dumps([pull]),
+                        "SHA": MERGE,
+                    },
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode == 0, protection == "true")
+                self.assertEqual(f"tag={TAG}" in result.stdout, protection == "true")
+
+
+if __name__ == "__main__":
+    unittest.main()
