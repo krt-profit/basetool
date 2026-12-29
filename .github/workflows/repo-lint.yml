@@ -434,6 +434,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/check-promote-digest-pinning.py
 
+      - name: Check publication of the selected digest
+        if: ${{ !cancelled() }}
+        run: bash .github/actions/retag-verified-digest/retag.test.sh
+
       - name: one-release / Self-test the promotions' one-release gate
         if: ${{ !cancelled() }}
         run: bash .github/actions/verify-one-release/verify-one-release.test.sh
@@ -555,6 +559,10 @@ jobs:
       - name: internal-tls / Self-test the internal TLS minter
         if: ${{ !cancelled() }}
         run: bash scripts/workstation/mint-internal-tls.test.sh
+
+      - name: Check platform and release digest bindings
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_release_index.py
 
       - name: image-reuse-plan / Self-test the release reuse decision
         if: ${{ !cancelled() }}
