@@ -40,7 +40,7 @@ import { countLoadouts, shipIdOf, showLoadoutLoss } from '/js/hangar/ship-loadou
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
-import { bindListFilter } from '/js/kernel/krt-list-filter.js';
+import { bindHangarList } from '/js/hangar/hangar-list.js';
 import { bindLocationFilter } from '/js/kernel/krt-location-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
@@ -923,37 +923,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     syncConceptShip();
 
-    /**
-     * Keeps a pending filter or page ahead of a live reload of the same rows.
-     *
-     * @param {string} url the list address selected by the member
-     */
-    function navigate(url) {
-        void hangarSections.refresh(['ships', 'loadouts'], { navigateTo: url });
-    }
-
     bindLocationFilter(filterForm, hangarResults);
-    bindListFilter({
+    bindHangarList(hangarSections, {
         form: filterForm,
         results: hangarResults,
         searchId: 'hangar-ship-filter',
         listPath: '/hangar',
-        navigate,
         remember: { key: FILTER_PREF_KEY, names: ['locationId'] },
-    });
-
-    krtFetch.bindSwap({ container: '#hangar-results', history: true }, navigate);
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    if (!document.querySelector('#hangar-results')) return;
-    krtPageSections.create({
-        topicClass: 'CATALOGUE',
-        topic: 'catalogue',
-        sections: { catalogue: { container: '#hangar-results' } },
-        pageUrl() {
-            return window.location.pathname + window.location.search;
-        },
-        receiver: { coalesceMs: 1500 },
     });
 });

@@ -28,10 +28,18 @@ import vm from 'node:vm';
 import { fakePage } from './fake-page.mjs';
 import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
-const SOURCE = flattenModule('hangar/hangar.js', {
+const STUBS = {
     ...UI_STUBS,
     '/js/kernel/krt-fetch.js': `const krtFetch = {
-        swap(opts) { __ui.swaps.push(opts.url); return Promise.resolve(true); },
+        async swap(opts) {
+            __ui.swaps.push(opts.url);
+            if (opts.history) {
+                if (__ui.wait) await __ui.wait;
+                window.location.search = new URL(opts.url, 'https://example.org').search;
+                document.activeElement = null;
+            }
+            return true;
+        },
         bindSwap(opts, navigate) { __ui.page = navigate ?? ((url) => krtFetch.swap({ ...opts, url })); },
         getJson(url) {
             __ui.reads.push(url);
@@ -45,15 +53,6 @@ const SOURCE = flattenModule('hangar/hangar.js', {
         __ui.asked.push(message);
         return Promise.resolve(__ui.confirmed);
     }`,
-    '/js/kernel/krt-live-sync.js': `const krtLiveSync = {
-        createReceiver() {
-            return { beginRefresh(container) {
-                __ui.readsStarted.push(container);
-                return (keys) => __ui.readsFinished.push([...keys].sort().join(','));
-            } };
-        },
-        sendChanged(topic) { __ui.sent.push(topic); },
-    };`,
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, fn) { __ui.handlers[name] = fn; } };',
     '/js/kernel/safe-url.js':
@@ -81,7 +80,10 @@ const SOURCE = flattenModule('hangar/hangar.js', {
         'function bindOriginField() { return { show() {}, reset() {}, read() { return null; } }; }\nfunction bulkChangeOrigin() {}',
     '/js/hangar/ship-concept.js': 'function bindConceptShipType() { return () => {}; }',
     '/js/hangar/hangar-import.js': 'function initHangarImport() {}',
-});
+};
+
+const SOURCE = flattenModule('hangar/hangar.js', STUBS);
+const MEMBER = flattenModule('hangar/member-hangar.js', STUBS);
 
 const ORISON = '5a1c1f5e-0d3a-4a34-9d6e-3f1f0a4d2b11';
 
@@ -102,20 +104,38 @@ async function test(name, fn) {
  * Opens the page.
  *
  * @param {string} [search] the address's query
+ * @param {boolean} [member] whether to open the administrator's view
  */
-function open(search = '') {
+function open(search = '', member = false) {
+    const path = member ? '/member' : '/hangar';
+    const listId = member ? 'member-hangar-results' : 'hangar-results';
     const page = fakePage({
-        path: '/hangar',
+        path,
         search,
         selectors: {
-            '#hangar-results': 'hangar-results',
+            [`#${listId}`]: listId,
+            '#loadout-window': 'loadout-window',
+            'meta[name="krt-live-sync-sections"][data-topic-class="HANGAR_OWN"]': 'own-keys',
+            'meta[name="krt-live-sync-sections"][data-topic-class="CATALOGUE"]': 'catalogue-keys',
             '[data-trigger="hangar-open-home"]': 'set-home-location-btn',
         },
     });
-    page.element('hangar-results').dataset.liveSyncTopic = 'hangar';
+    page.element('own-keys').setAttribute('content', 'ships,loadouts');
+    page.element('catalogue-keys').setAttribute('content', 'catalogue,loaners,starmap');
+    const results = page.element(listId);
+    page.element('member-hangar').dataset.baseUrl = path;
+    page.document.dispatchEvent = (e) => page.document.fire(e.type, e);
+    results.dataset.liveSyncTopic = 'hangar';
+    results.matches = () => false;
+    const link = page.element('hangar-pager');
+    results.contains = (target) => target === link;
+    page.document.querySelectorAll = (selector) => (selector === `#${listId}` ? [results] : []);
     const ui = {
-        readsStarted: [],
-        readsFinished: [],
+        receivers: new Map(),
+        timers: [],
+        focusPager() {
+            page.document.activeElement = link;
+        },
         sent: [],
         swaps: [],
         writes: [],
@@ -125,11 +145,14 @@ function open(search = '') {
         counts: { ofShip: 0, total: 0 },
         confirmed: true,
     };
-    vm.runInContext(
-        SOURCE,
+    const { bindHangarList, krtPageSections } = vm.runInContext(
+        `${member ? MEMBER : SOURCE}\n;({ bindHangarList, krtPageSections })`,
         vm.createContext({
             __ui: ui,
             ...page.globals,
+            setTimeout: (callback) => ui.timers.push(callback),
+            URL,
+            CustomEvent,
             hangarI18n: {
                 homeBodyTemplate: 'Ort von {0} Schiffen',
                 homeBodyAll: 'Ort aller Schiffe',
@@ -139,10 +162,24 @@ function open(search = '') {
             hangarConflict: {},
         }),
     );
+    const sync = page.globals.window.krtLiveSync;
+    const createReceiver = sync.createReceiver;
+    sync.createReceiver = (config) => {
+        const receiver = createReceiver({ ...config, topic: null });
+        ui.receivers.set(config.topic, receiver);
+        return receiver;
+    };
+    sync.sendChanged = (topic) => ui.sent.push(topic);
     page.document.fire('DOMContentLoaded');
     return {
         ui,
         element: page.element,
+        document: page.document,
+        bindList(config) {
+            const sections = krtPageSections.create(config);
+            bindHangarList(sections, { results });
+            return sections.receiver;
+        },
         /** Swaps the list to one whose stats name the fleet's size, null when it is unknown. */
         swap(total) {
             const stats = page.element('hangar-stats');
@@ -160,16 +197,46 @@ function open(search = '') {
     };
 }
 
-for (const action of ['filter', 'page']) {
-    await test(`a hangar ${action} waits for the local read before applying loadout changes`, async () => {
+for (const keys of [['loadouts'], ['ships'], ['ships', 'loadouts'], null]) {
+    const change = keys?.join(' and ') ?? 'resync';
+    await test(`paging the member list preserves the window signal on ${change}`, async () => {
+        const { ui, document } = open('', true);
+        let signals = 0;
+        document.addEventListener('krt:loadouts-changed', () => signals++);
+        ui.receivers.get('hangar').apply(keys);
+        await ui.page('/member?page=2');
+        ui.timers.shift()();
+        assert.equal(signals, 1);
+        assert.deepEqual(ui.sent, []);
+    });
+}
+
+await test('a list without its own room still filters through the catalogue receiver', async () => {
+    const { ui, bindList } = open();
+    const receiver = bindList({ sections: { ships: { container: '#hangar-results' } } });
+    assert.equal(receiver, null);
+    await ui.filter('/hangar/squadron?search=Hull');
+    assert.deepEqual(ui.swaps, ['/hangar/squadron?search=Hull']);
+    assert.deepEqual(ui.sent, []);
+});
+
+for (const [action, topic, key] of [
+    ['page', 'hangar', 'loadouts'],
+    ['filter', 'hangar', 'ships'],
+    ['page', 'catalogue', 'catalogue'],
+]) {
+    await test(`a hangar ${action} releases a ${key} change when the focused link disappears`, async () => {
         const { ui } = open();
         const url = '/hangar?search=Cutlass&page=2';
+        const pending = Promise.withResolvers();
+        ui.wait = pending.promise;
+        ui.focusPager();
         ui[action](url);
-        assert.deepEqual(ui.readsStarted, ['#hangar-results']);
-        assert.deepEqual(ui.readsFinished, []);
-        await new Promise((resolve) => setImmediate(resolve));
+        ui.receivers.get(topic).apply([key]);
         assert.deepEqual(ui.swaps, [url]);
-        assert.deepEqual(ui.readsFinished, ['loadouts,ships']);
+        pending.resolve();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(ui.swaps, [url, url]);
         assert.deepEqual(ui.sent, []);
     });
 }

@@ -2000,6 +2000,19 @@ val testHangarPageJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar.js"),
     )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/member-hangar.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-loadout-loss.js"),
     )

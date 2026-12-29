@@ -1005,6 +1005,9 @@ Erkul link. A shared loadout says so there, and the admin can end the share (REQ
 not shown.
 
 - **Notes stay hidden from admins,** and so does whether there are any.
+- A ship change, a loadout change or a reconnect refreshes an open loadout window independently
+  of the list. If the admin is filtering or changing pages, the list refresh waits and uses the
+  resulting address. *`hangar-page.test.mjs`*
 - An admin can delete a loadout but not create or edit one. The confirmation says that notes would go
   with it and that the admin cannot see whether there are any. The member is told.
 
