@@ -285,23 +285,27 @@ public class HandoffStagingService {
     }
 
     String key = key(sub, handoffId);
-    Duration ttl = ingestProperties.handoffTtl();
+    Duration payloadTtl;
+    Duration indexTtl;
     if (kind == HandoffKind.MASS_CHANGE) {
       Instant expiresAt = deadline(json);
       requireLiveMassChange(expiresAt);
       redisTemplate.opsForValue().set(key, value, expiration(expiresAt));
-      ttl = requireLiveMassChange(expiresAt);
+      payloadTtl = requireLiveMassChange(expiresAt);
+      indexTtl = ingestProperties.massChangeTtl();
     } else {
-      redisTemplate.opsForValue().set(key, value, ttl);
+      payloadTtl = ingestProperties.handoffTtl();
+      indexTtl = payloadTtl;
+      redisTemplate.opsForValue().set(key, value, payloadTtl);
     }
-    trimSubjectIndex(sub, handoffId, indexKey, cap, ttl);
+    trimSubjectIndex(sub, handoffId, indexKey, cap, indexTtl);
     log.info(
         "Staged {} handoff (sub=u-{}, hid=h-{}, draftLen={}, ttl={})",
         kind,
         mask(sub),
         mask(handoffId),
         json.length(),
-        ttl);
+        payloadTtl);
     return new Staged(handoffId, key, stagedBytes);
   }
 
@@ -344,17 +348,18 @@ public class HandoffStagingService {
    * @param handoffId the id just staged
    * @param indexKey the subject's index
    * @param cap the most live entries in it
-   * @param ttl how long the handoff remains in Redis
+   * @param indexTtl the full lifetime of a new handoff that can enter the index before expiry is
+   *     set
    */
   private void trimSubjectIndex(
       @NotNull String sub,
       @NotNull String handoffId,
       @NotNull String indexKey,
       int cap,
-      @NotNull Duration ttl) {
+      @NotNull Duration indexTtl) {
     try {
       Long size = redisTemplate.opsForList().rightPush(indexKey, handoffId);
-      redisTemplate.expire(indexKey, ttl);
+      redisTemplate.expire(indexKey, indexTtl);
       long excess = size == null ? 0L : size - cap;
       for (long i = 0; i < excess; i++) {
         String evicted = redisTemplate.opsForList().leftPop(indexKey);

@@ -1900,6 +1900,10 @@ write cannot extend that deadline. If the deadline passes while settling the bud
 recording the digest, the gateway returns `503 SERVICE_UNAVAILABLE` without a confirmation
 link. This counts as a staging failure. A resend after expiry is evaluated anew.
 
+The shared index for a client and member keeps only handoff IDs. Each push renews the
+index for the full capped lifetime so a delayed update cannot shorten the slot of a newer
+batch. This leaves each document and its digest on their original deadline.
+
 When the backend answers `MASS_CHANGE_CONFIRMATION_REQUIRED`, the gateway stages the change set with
 its client, installation, resource and `stagedAt` (the gateway's clock) in the handoff staging
 (`HandoffKind.MASS_CHANGE`, one slot per client and member, `ingest:handoff-index:mass:<client>:<sub>`,

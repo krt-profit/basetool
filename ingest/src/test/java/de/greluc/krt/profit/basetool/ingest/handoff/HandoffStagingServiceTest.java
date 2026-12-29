@@ -21,6 +21,10 @@ package de.greluc.krt.profit.basetool.ingest.handoff;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -34,8 +38,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
@@ -288,6 +295,38 @@ class HandoffStagingServiceTest {
         .isBetween(Duration.ofMinutes(59), Duration.ofHours(1));
     assertThat(Duration.ofSeconds(redisTemplate.getExpire(change.key(), TimeUnit.SECONDS)))
         .isBetween(Duration.ofMinutes(4), Duration.ofMinutes(5).plusSeconds(1));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"PT5M,5", "PT1H,30"})
+  void aDelayedIndexExpiryCannotShortenTheNewerHandoffsSlot(String ttl, int minutes) {
+    var properties = TestProperties.ingest("handoff-ttl", ttl);
+    var staging = service(properties);
+    var delayedRedis = spy(redisTemplate);
+    var delayed = new HandoffStagingService(delayedRedis, objectMapper, properties);
+    String member = "user-delayed-" + ttl;
+    String index = HandoffStagingService.MASS_CHANGE_INDEX_PREFIX + CLIENT + ":" + member;
+    var replacement = new AtomicReference<HandoffStagingService.Staged>();
+    doAnswer(
+            call -> {
+              replacement.set(staging.stageMassChange(CLIENT, member, change("ships"), 4096));
+              return call.callRealMethod();
+            })
+        .when(delayedRedis)
+        .expire(eq(index), any(Duration.class));
+
+    Duration lifetime = Duration.ofMinutes(minutes);
+    Instant nearlyExpired = Instant.now().minus(lifetime).plusSeconds(30);
+    var first = delayed.stageMassChange(CLIENT, member, change("stock", nearlyExpired), 4096);
+
+    assertThat(redisTemplate.hasKey(first.key())).isFalse();
+    assertThat(redisTemplate.opsForList().range(index, 0, -1))
+        .containsExactly(replacement.get().handoffId());
+    assertThat(Duration.ofSeconds(redisTemplate.getExpire(index, TimeUnit.SECONDS)))
+        .isBetween(lifetime.minusSeconds(30), lifetime);
+
+    staging.stageMassChange(CLIENT, member, change("blueprints"), 4096);
+    assertThat(redisTemplate.hasKey(replacement.get().key())).isFalse();
   }
 
   /** A recorded digest finds its staged mass change while the member has not opened it. */
