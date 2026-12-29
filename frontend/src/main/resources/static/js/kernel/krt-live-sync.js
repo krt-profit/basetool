@@ -565,17 +565,7 @@ function createReceiver(cfg) {
     function flushReadyDeferred(settledForm = null) {
         const active = document.activeElement;
         const releasedFocus = active && settledForm?.contains(active) ? active : null;
-        /** @type {Record<string, SectionChange>} */
-        const ready = {};
-        Object.keys(deferred).forEach((k) => {
-            if (sectionBusy(k, releasedFocus)) {
-                return;
-            }
-            ready[k] = { generation: deferred[k], releasedFocus };
-            delete deferred[k];
-        });
-        refresh(ready);
-        hidePillIfEmpty();
+        flushChanges(Object.keys(deferred), releasedFocus);
     }
 
     function showPill() {
@@ -619,14 +609,25 @@ function createReceiver(cfg) {
 
     function flushTimer() {
         timer = null;
+        flushChanges(Object.keys(pendingNow));
+    }
+
+    /**
+     * Takes the latest change per section from both the timer and the updates button.
+     *
+     * @param {string[]} keys the sections released together
+     * @param {Element | null} [releasedFocus] the focused control of the settled form
+     */
+    function flushChanges(keys, releasedFocus = null) {
         /** @type {Record<string, SectionChange>} */
         const ready = {};
         let nowDeferred = false;
-        Object.entries(pendingNow).forEach(([k, pending]) => {
+        keys.forEach((k) => {
+            const pending = pendingNow[k];
             delete pendingNow[k];
             const change =
-                deferred[k] > pending.generation
-                    ? { generation: deferred[k], releasedFocus: null }
+                !pending || deferred[k] > pending.generation
+                    ? { generation: deferred[k], releasedFocus }
                     : pending;
             if (sectionBusy(k, change.releasedFocus)) {
                 deferred[k] = change.generation;

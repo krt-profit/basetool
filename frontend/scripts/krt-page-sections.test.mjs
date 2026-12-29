@@ -524,6 +524,21 @@ for (const trigger of ['updates button', 'form reset']) {
     });
 }
 
+await test('releasing a deferred change consumes the older timer entry for that section only', async () => {
+    const h = livePage();
+    const { field } = editableSection(h);
+    const { sections, context, timers, reads } = h;
+    sections.receiver.apply(['a', 'b']);
+    context.document.activeElement = field;
+    sections.receiver.apply(['a']);
+    context.document.activeElement = null;
+    h.pill.dispatchEvent(new Event('click'));
+    timers.shift()();
+    assert.deepEqual(plain(await Promise.all(reads)), [[true], [true]]);
+    assert.equal(fragmentCalls(h).length, 2);
+    assert.equal(h.pill, null);
+});
+
 await test('a slow sibling does not delay a later change to a completed section', async () => {
     const { sections, timers, context, reads } = livePage();
     const slow = Promise.withResolvers();

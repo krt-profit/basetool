@@ -1000,7 +1000,9 @@ pill offers what is already on screen; a change that arrives while it runs stays
 change when it fails.
 For sections managed by `krtPageSections`, each announcement identifies its dependent sections before
 coalescing. Each affected section keeps its latest change and can resume independently without
-refreshing its siblings again. Live reads wait for a local read of the same container, including
+refreshing its siblings again. Releasing a deferred section also consumes its queued changes, so
+the coalescing timer cannot interrupt that read. Other sections keep their original delay.
+Live reads wait for a local read of the same container, including
 targets selected after an asynchronous check. If a local read interrupts a live read, the interrupted
 change waits under the same rules. A failed live read never schedules itself.
 The updates button, a settled form and an explicit receiver recheck all respect local reads. Only
