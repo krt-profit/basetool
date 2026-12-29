@@ -1,3 +1,3 @@
 ### Fixed
 
-- „Verbundene Anwendungen“ zeigt Änderungen am gemeinsamen Lager in den letzten Änderungen mit einem verständlichen Namen statt mit einem technischen Kürzel.
+- **Gemeinsames Lager.** Unter „Verbundene Anwendungen“ erkennst du an verständlichen Namen, was eine App zuletzt im Lager geändert hat.

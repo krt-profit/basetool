@@ -1,12 +1,11 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-24.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-29.
 > **Owner area:** LXCH · **Related ADRs:** [ADR-0495](../adr/0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md),
 > [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
 > [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
 > [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)
-> **Status:** Partly implemented: the slot kinds, the scopes, the feed, the resolved view, the change sets,
-> their undo, the private notes and sharing by code. The decisions come from the wayfinder map
-> [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
-> item [#2820](https://github.com/krt-profit/basetool/issues/2820).
+> **Status:** Implemented in [#2821](https://github.com/krt-profit/basetool/issues/2821) for the loadouts
+> of [#2820](https://github.com/krt-profit/basetool/issues/2820). The decisions follow the wayfinder map
+> [#4316](https://github.com/krt-profit/basetool/issues/4316). Client approval and grants follow the release.
 
 # Loadouts on the exchange
 
@@ -527,7 +526,7 @@ answers none of them with a `500`. The published documents state every limit.
 
 **Acceptance**
 
-- [ ] Each code is registered in `docs/exchange/errors.md` and raised by its case.
+- [x] Each code is registered in `docs/exchange/errors.md` and raised by its case.
 - [x] Every refusal the loadout module can raise has its code here; a new one fails a test.
   *`ExchangeLoadoutReasonsTest`*
 
@@ -544,7 +543,7 @@ answers none of them with a `500`. The published documents state every limit.
 
 **Acceptance**
 
-- [ ] The contract test pins every schema, and `:frontend:checkExchangeDocs` passes with the new pages.
+- [x] The contract test pins every schema, and `:frontend:checkExchangeDocs` passes with the new pages.
 
 #### REQ-LXCH-013 — The exchange's counters cover loadouts
 
