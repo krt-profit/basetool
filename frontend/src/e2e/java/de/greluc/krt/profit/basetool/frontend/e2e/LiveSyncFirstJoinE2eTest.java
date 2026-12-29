@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -46,7 +47,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 @Tag("browser-sensitive")
 class LiveSyncFirstJoinE2eTest {
 
-  /** Provisions (or, in staging mode, targets) the stack for the whole run. */
+  /** Provides the isolated stack for the seeded operation. */
   @RegisterExtension static final E2eStackExtension STACK = new E2eStackExtension();
 
   private static final String USERNAME = System.getProperty("e2e.username", "test-admin");
@@ -64,13 +65,12 @@ class LiveSyncFirstJoinE2eTest {
   /** Launches the browser and seeds the user's IRIDIUM membership plus an operation. */
   @BeforeAll
   static void setUp() {
+    assumeTrue(STACK.managesStack());
     playwright = Playwright.create();
     browser = E2eSupport.launchBrowser(playwright, STACK.managesStack());
-    if (STACK.managesStack()) {
-      BackendSeeder seeder = new BackendSeeder();
-      seeder.ensureIridiumMembership(USERNAME, PASSWORD);
-      operationId = seeder.createOperation(USERNAME, PASSWORD, "E2E First Join");
-    }
+    BackendSeeder seeder = new BackendSeeder();
+    seeder.ensureIridiumMembership(USERNAME, PASSWORD);
+    operationId = seeder.createOperation(USERNAME, PASSWORD, "E2E First Join");
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -106,6 +106,7 @@ class LiveSyncFirstJoinE2eTest {
         reader.evaluate("window.__krtNoReload = true;");
 
         E2eSupport.navigate(witness, baseUrl + "/operations/" + operationId);
+        E2eSupport.awaitRooms(witness, "operation:" + operationId);
         E2eSupport.navigate(writer, baseUrl + "/operations/" + operationId);
         writer.locator("[data-testid='operation-edit']").click();
         writer.locator("#op-name").fill(RENAMED);

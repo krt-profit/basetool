@@ -59,8 +59,9 @@ function idle() {
  *
  * @param {number} [status] the status every request answers with
  * @param {Record<string, string>} [headers] the headers every request answers with
+ * @param {Error} [failure] the transport error for each request
  */
-function harness(status = 200, headers = {}) {
+function harness(status = 200, headers = {}, failure) {
     class FakeNode {
         isConnected = true;
     }
@@ -69,6 +70,7 @@ function harness(status = 200, headers = {}) {
     const select = new FakeSelect();
     const outside = new FakeNode();
     const writes = [];
+    const navigations = [];
     const swapped = [];
     const scrolls = [];
     const timers = [];
@@ -131,6 +133,7 @@ function harness(status = 200, headers = {}) {
             }
         },
         fetch() {
+            if (failure) return Promise.reject(failure);
             requests += 1;
             const body = `fragment ${requests}`;
             return Promise.resolve({
@@ -147,7 +150,7 @@ function harness(status = 200, headers = {}) {
         },
     };
     context.window = context;
-    context.location = { origin: 'https://example.test' };
+    context.location = { origin: 'https://example.test', assign: (url) => navigations.push(url) };
     vm.createContext(context);
     vm.runInContext(SOURCE, context);
 
@@ -165,6 +168,7 @@ function harness(status = 200, headers = {}) {
 
     return {
         writes,
+        navigations,
         attributes,
         swapped,
         scrolls,
@@ -179,7 +183,8 @@ function harness(status = 200, headers = {}) {
             due.forEach((timer) => timer.fn());
             await idle();
         },
-        swap: () => context.krtFetch.swap({ url: '/page', container: '#section', indicator }),
+        swap: (opts = {}, canApply) =>
+            context.krtFetch.swap({ url: '/page', container: '#section', indicator, ...opts }, canApply),
         place: (html) => context.krtFetch.place(container, html),
         indicator,
         press: (target = inside, extra = {}) =>
@@ -438,6 +443,26 @@ await test('a newer swap during the hold wins and the held one writes nothing', 
     assert.deepEqual(h.swapped, ['krt:swapping', 'krt:swapped']);
 });
 
+await test('a guard can defer a swap after a press without advancing the mark', async () => {
+    const h = harness(200, { 'X-Live-Sync-Mark': '0123456789abcdef.7' });
+    const errors = [];
+    let busy = false;
+    h.press();
+    const swap = h.swap({ onError: () => errors.push('failed') }, () => !busy);
+    await idle();
+    h.release();
+    h.click();
+    busy = true;
+    await h.runTimers();
+    assert.equal(await swap, false);
+    assert.deepEqual(h.writes, []);
+    assert.deepEqual(h.attributes, {});
+    assert.deepEqual(h.swapped, []);
+    assert.deepEqual(h.scrolls, []);
+    assert.deepEqual(errors, []);
+    assert.equal(await h.swap(), true);
+});
+
 await test('a new press inside the container keeps holding a swap the last press ended', async () => {
     const h = harness();
     h.press();
@@ -567,6 +592,28 @@ await test('the loading bar hides after a refused fragment too', async () => {
     assert.equal(h.indicator.hidden, false);
     assert.equal(await swap, false);
     assert.equal(h.indicator.hidden, true);
+});
+
+await test('only the current swap reports a refused fragment or transport failure', async () => {
+    for (const h of [harness(403), harness(200, {}, new TypeError('offline'))]) {
+        const failures = [];
+        const first = h.swap({ onError: () => failures.push('first') });
+        const last = h.swap({ onError: () => failures.push('last') });
+        assert.deepEqual(await Promise.all([first, last]), [false, false]);
+        assert.deepEqual(failures, ['last']);
+        assert.equal(h.indicator.hidden, true);
+    }
+});
+
+await test('an abort or handoff to a session gate reports no swap failure', async () => {
+    const gate = harness(403, { 'X-Terms-Acceptance-Required': '/terms' });
+    const aborted = harness(200, {}, new DOMException('cancelled', 'AbortError'));
+    const errors = [];
+    for (const h of [gate, aborted]) {
+        assert.equal(await h.swap({ onError: () => errors.push('failed') }), false);
+        assert.deepEqual(errors, []);
+    }
+    assert.deepEqual(gate.navigations, ['/terms']);
 });
 
 await test('a superseded swap leaves the loading bar to the newer one', async () => {

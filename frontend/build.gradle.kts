@@ -832,6 +832,9 @@ val testLiveSyncJs =
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
     )
     inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/joborder/orders-money-preview.js"),
+    )
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
     )
   }
@@ -847,9 +850,8 @@ val testDashboardWidgetsJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/dashboard/dashboard-widgets.js"),
     )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
-    )
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testUnsavedChangesJs =
@@ -1092,10 +1094,7 @@ val testPageSectionsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
-    )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testLockHeldJs =

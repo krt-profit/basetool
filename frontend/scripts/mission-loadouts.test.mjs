@@ -203,6 +203,21 @@ const cases = {
         const failed = await open({ answers: [refused(500)] });
         assert.equal(failed.page.rooms.length, 1);
     },
+    async 'a broken response body leaves the loadouts listening for a later change'() {
+        const broken = new Response('', { headers: { 'X-Live-Sync-Mark': 'unread.42' } });
+        broken.text = async () => {
+            throw new TypeError('connection closed');
+        };
+        const { page, shown } = await open({
+            answers: [async () => broken, lines('table=2 alpha=2')],
+        });
+        assert.deepEqual(page.errors, ['failed']);
+        assert.equal(page.rooms.length, 1);
+        assert.equal(page.rooms[0].since, undefined);
+        page.rooms[0].callbacks.onChanged();
+        await settle();
+        assert.deepEqual(shown(), ['table=2', 'alpha=2', '']);
+    },
     async 'a peer change shows the loadouts and an open window anew'() {
         const { page, shown } = await open({
             answers: [lines('table=1 alpha=1 bravo=1'), lines('table=2 alpha=2')],

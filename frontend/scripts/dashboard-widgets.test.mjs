@@ -17,51 +17,118 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Tests the marks a dashboard joins its live rooms with (REQ-FE-015). */
+/** Tests live dashboard updates through the shared transport and relay (REQ-FE-013, REQ-FE-015, REQ-FE-038). */
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { bundleModule } from './flatten-module.mjs';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
+import { miniDocument } from './mini-dom.mjs';
 
 const MARK = '0123456789abcdef.7';
+const SOURCE = flattenModule('dashboard/dashboard-widgets.js', {
+    ...UI_STUBS,
+    '/js/kernel/safe-url.js': 'function safeSameOriginUrl(url) { return url; }',
+    '/js/kernel/event-delegation.js': 'const krtEvents = { on() {} };',
+});
 
-const STUBS = {
-    '/js/kernel/safe-url.js': 'export function safeSameOriginUrl(url) { return url; }',
-    '/js/kernel/krt-fetch.js':
-        'export const krtFetch = { get: __page.get, setTrustedHtml(body, html) { body.html = html; } };',
-    '/js/kernel/event-delegation.js': 'export const krtEvents = { on() {} };',
-    '/js/kernel/krt-live-sync.js':
-        'export const krtLiveSync = { createReceiver: __page.createReceiver };',
-    '/js/kernel/krt-modal.js': 'export const krtModal = {};',
-};
+/** Opens a dashboard with a stock widget and the catalogue button that adds another one. */
+function dashboard(...answers) {
+    const document = miniDocument(`
+        <button data-widget-type="LOW_STOCK"></button>
+        <section data-dashboard-item data-widget-type="LOW_STOCK" data-widget-slug="low-stock"
+                 data-available="true" data-id="1" data-rows="5">
+            <div data-widget-body><button>initial</button></div>
+        </section>`);
+    const item = document.querySelector('[data-dashboard-item]');
+    const body = item.querySelector('[data-widget-body]');
+    const joined = [];
+    const swapped = [];
+    const urls = [];
+    document.addEventListener('krt:swapped', (event) => swapped.push(event.detail.container));
+    const context = {
+        document,
+        HTMLElement: item.constructor,
+        Node: item.constructor,
+        AbortController,
+        AbortSignal,
+        URL,
+        URLSearchParams,
+        CustomEvent,
+        location: { origin: 'https://example.test', protocol: 'https:', host: 'example.test' },
+        scrollTo() {},
+        addEventListener: document.addEventListener,
+        setTimeout,
+        clearTimeout,
+        async fetch(url) {
+            urls.push(new URL(url, context.location.origin));
+            return answers.shift();
+        },
+        WebSocket: class {
+            static OPEN = 1;
+            readyState = 1;
+            addEventListener() {}
+            send(frame) {
+                joined.push(JSON.parse(frame));
+            }
+        },
+    };
+    context.window = context;
+    vm.runInNewContext(SOURCE, context);
+    return { body, document, joined, swapped, urls, load: () => context.loadWidget(item) };
+}
+
+/** A marked stock fragment. */
+function stock() {
+    return new Response('stock', { headers: { 'X-Live-Sync-Mark': MARK } });
+}
 
 test('a widget added later joins its room with the mark of its own answer', async () => {
-    const attributes = {};
-    const joined = [];
-    const body = { querySelector: () => null };
-    const item = {
-        dataset: { id: '1', available: 'true', widgetType: 'LOW_STOCK' },
-        querySelector: () => body,
-        setAttribute: (name, value) => (attributes[name] = value),
-    };
-    const page = {
-        get: async () => new Response('stock', { headers: { 'X-Live-Sync-Mark': MARK } }),
-        createReceiver: ({ topic }) => joined.push({ topic, ...attributes }),
-    };
-    const { loadWidget } = vm.runInNewContext(
-        bundleModule('dashboard/dashboard-widgets.js', STUBS),
-        {
-            __page: page,
-            HTMLElement: class {},
-            CustomEvent: class {},
-            URLSearchParams,
-            document: { dispatchEvent() {}, addEventListener() {} },
-        },
-    );
+    const page = dashboard(stock());
+    await page.load();
 
-    await loadWidget(item);
+    assert.equal(page.urls[0].pathname, '/dashboard/widgets/low-stock');
+    assert.equal(page.urls[0].searchParams.get('rows'), '5');
+    assert.equal(page.body.textContent, 'stock');
+    assert.deepEqual(page.joined, [{ type: 'subscribe', topic: 'inventory', first: true, since: MARK }]);
+});
 
-    assert.equal(body.html, 'stock');
-    assert.deepEqual(joined, [{ topic: 'inventory', 'data-live-sync-mark': MARK }]);
+test('a late body cannot replace a newer widget or its mark', async () => {
+    const pending = Promise.withResolvers();
+    const started = Promise.withResolvers();
+    const slow = new Response(null, { headers: { 'X-Live-Sync-Mark': '0123456789abcdef.3' } });
+    slow.text = () => {
+        started.resolve();
+        return pending.promise;
+    };
+    const page = dashboard(slow, stock());
+    const first = page.load();
+    await started.promise;
+    await page.load();
+    pending.resolve('old stock');
+    await first;
+
+    assert.equal(page.body.textContent, 'stock');
+    assert.equal(page.body.dataset.liveSyncMark, MARK);
+    assert.deepEqual(page.swapped, [page.body]);
+});
+
+test('a press inside the widget holds the swap until the click', async () => {
+    const page = dashboard(stock());
+    const button = page.body.querySelector('button');
+    page.document.dispatchEvent({ type: 'pointerdown', isPrimary: true, button: 0, target: button });
+    const load = page.load();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(button.isConnected, true);
+    page.document.dispatchEvent({ type: 'pointerup', isPrimary: true });
+    page.document.dispatchEvent({ type: 'click' });
+    await load;
+    assert.equal(page.body.textContent, 'stock');
+});
+
+test('a failed widget offers a retry without joining the room', async () => {
+    const page = dashboard(new Response(null, { status: 503 }));
+    await page.load();
+    assert.ok(page.body.querySelector('[data-trigger="dashboard-widget-retry"]'));
+    assert.deepEqual(page.joined, []);
 });

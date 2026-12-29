@@ -367,7 +367,7 @@ test('a listener that joins an acknowledged room learns its state without a fram
     assert.deepEqual(late.heard, [], 'not before the subscription is handed out');
     await null;
 
-    assert.deepEqual(late.heard, ['subscribed', 'presence money']);
+    assert.deepEqual(late.heard, ['subscribed', 'resync', 'presence money']);
     assert.deepEqual(gone.heard, []);
     assert.deepEqual(ws.sent, []);
     assert.deepEqual(first.heard, ['subscribed', 'presence money']);
@@ -424,6 +424,31 @@ test('the first join names the mark of the page and reads again only when a chan
 
     const missed = markedRoom({ missed: true, mark: at(500) });
     assert.deepEqual(missed.first.heard, ['subscribed', 'resync']);
+});
+
+test('a related order refreshes its preview on a gap and on a change, not on every join', () => {
+    const h = harness(0.5, markedPage(at(100)));
+    const source = flattenModule('joborder/orders-money-preview.js', {
+        '/js/kernel/krt-fetch.js': '',
+        '/js/kernel/krt-live-sync.js': '',
+        '/js/kernel/krt-number-format.js': 'function separatorsFor() { return {}; }',
+        '/js/joborder/joborder-hooks.js': '',
+    });
+    const bind = vm.runInNewContext(`${source}\nbindMoneyPeer()`, {
+        document: { documentElement: { lang: 'en' } },
+        krtLiveSync: h.sync,
+    });
+    const reads = [];
+    bind('1', (changed) => reads.push(changed));
+    const ws = h.sockets[0];
+    ws.open();
+    ws.message({ type: 'subscribed', topic: 'order:1', missed: false, mark: at(200) });
+    assert.deepEqual(reads, []);
+    ws.message({ type: 'changed', topic: 'order:1', sections: ['money'], mark: at(300) });
+    assert.deepEqual(reads, [true]);
+    bind('2', (changed) => reads.push(changed));
+    ws.message({ type: 'subscribed', topic: 'order:2', missed: true, mark: at(400) });
+    assert.deepEqual(reads, [true, false]);
 });
 
 test('an answer that does not say whether a change was missed counts as missed', () => {
@@ -517,9 +542,14 @@ test('a change heard before the answer is not read twice', () => {
     const ws = h.sockets[0];
     ws.open();
     ws.message({ type: 'changed', topic: 'order:1', sections: ['money'], mark: at(400) });
+    const late = listener(h.sync, 'order:1');
+    const current = [];
+    h.sync.subscribe('order:1', { onResync: () => current.push('resync') }, { since: at(400) });
     ws.message({ type: 'subscribed', topic: 'order:1', missed: false, mark: at(399) });
 
     assert.deepEqual(first.heard, ['changed money', 'subscribed']);
+    assert.deepEqual(late.heard, ['subscribed', 'resync']);
+    assert.deepEqual(current, []);
 });
 
 test('a receiver names the oldest mark of its own parts, not the page’s', () => {
