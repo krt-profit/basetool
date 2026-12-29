@@ -280,7 +280,10 @@ The [CI workflow](.github/workflows/ci.yml) runs `./gradlew build --continue
 three parallel jobs (the backend with its tests in two parts, and everything else) and one that checks
 the parts' completeness and coverage, whose verdict is the check *Build, Test & Lint*; on
 `main` in one job that takes over the merge group's build cache and writes the caches every other run
-reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. See the
+reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. Its
+full build serializes projects, uses at most two Gradle workers and has a 120-minute job budget.
+The job log samples available memory, free swap and disk space in KiB and the cumulative kernel
+OOM kill count every minute. A value of `-1` indicates an unavailable counter. See the
 [cache handoff and credential procedure](#gradle-cache-access). The build includes Spotless, Checkstyle,
 SpotBugs, the frontend asset linters and JS type check, the full JUnit
 suite, and the JaCoCo coverage report. Reports are uploaded as workflow
