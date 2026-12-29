@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.IngestHandoffServic
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
@@ -45,12 +46,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceConnection;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
@@ -124,12 +125,13 @@ class HeldMassChangeIntegrationTest {
 
   @Test
   void neitherTheSessionNorRedisHoldsTheTextOnceTheStagingLifetimeIsOver() {
-    Duration left = Duration.ofSeconds(3);
-    String handoff = staged(Instant.now().minus(HeldMassChangeStore.STAGING_LIFETIME).plus(left));
+    assertThat(keys()).isEmpty();
+    Instant deadline = Instant.now().plusSeconds(3);
+    String handoff = staged(deadline.minus(HeldMassChangeStore.STAGING_LIFETIME));
 
     assertThat(load(handoff, session)).isEqualTo(HttpStatus.OK);
     assertThat(redisTexts()).hasSize(1).allSatisfy(text -> assertThat(text).contains(NOTE));
-    assertThat(lifetimes()).allSatisfy(time -> assertThat(time).isBetween(1L, left.toMillis()));
+    assertExpiresAt(deadline);
     assertThat(sessionTexts()).noneSatisfy(text -> assertThat(text).contains(NOTE));
 
     await().atMost(Duration.ofSeconds(20)).until(() -> redisTexts().isEmpty());
@@ -185,7 +187,8 @@ class HeldMassChangeIntegrationTest {
 
   @Test
   void aRefusedConfirmationIsKeptForTheRemainingTimeAndNoLonger() {
-    String handoff = staged(Instant.now().minus(Duration.ofMinutes(20)));
+    Instant stagedAt = Instant.now().minus(Duration.ofMinutes(20));
+    String handoff = staged(stagedAt);
     load(handoff, session);
     when(backend.confirmMassChange(any()))
         .thenThrow(
@@ -194,11 +197,7 @@ class HeldMassChangeIntegrationTest {
 
     assertThat(apply(handoff, session, member)).isEqualTo(HttpStatus.CONFLICT);
 
-    assertThat(lifetimes())
-        .hasSize(1)
-        .allSatisfy(time ->
-            assertThat(time)
-                .isBetween(Duration.ofMinutes(9).toMillis(), Duration.ofMinutes(10).toMillis()));
+    assertExpiresAt(stagedAt.plus(Duration.ofMinutes(30)));
     assertThat(load(handoff, session)).isEqualTo(HttpStatus.OK);
   }
 
@@ -247,8 +246,16 @@ class HeldMassChangeIntegrationTest {
         .toList();
   }
 
-  private @NotNull List<Long> lifetimes() {
-    return keys().stream().map(key -> redis.getExpire(key, TimeUnit.MILLISECONDS)).toList();
+  private void assertExpiresAt(@NotNull Instant deadline) {
+    List<String> held = keys();
+    assertThat(held).hasSize(1);
+    byte[] key = held.getFirst().getBytes(StandardCharsets.UTF_8);
+    try (var connection = (LettuceConnection) factory.getConnection()) {
+      var expiry = connection.getNativeConnection().pexpiretime(key);
+      assertThat(expiry.toCompletableFuture())
+          .succeedsWithin(factory.getClientConfiguration().getCommandTimeout())
+          .isEqualTo(deadline.toEpochMilli());
+    }
   }
 
   private @NotNull List<String> sessionTexts() {

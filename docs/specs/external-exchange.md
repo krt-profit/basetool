@@ -1857,7 +1857,9 @@ each against its own number (REQ-LXCH-008); a held-back batch is confirmed under
   case. Ticked 2026-09-28.*
 - [x] A batch is not confirmed after the client or installation was disconnected, or the client
   suspended, since its staging, nor past its 30-minute staging lifetime. After that neither the
-  session nor Redis holds its text. *`ExchangeMassChangeControllerTest`,
+  session nor Redis holds its text. The expiry in session Redis matches the absolute staging
+  deadline to the millisecond, including after a confirmation refused with `409`.
+  *`ExchangeMassChangeControllerTest`,
   `ConnectedAppsConfirmRelayControllerTest`, `HeldMassChangeStoreTest`, `HeldMassChangeIntegrationTest`,
   `MassChangeExpiryTest`, `RedisAclIngestIntegrationTest`.*
 - [x] A held batch replaces only the same client's older held batch for that member, never another
