@@ -46,7 +46,9 @@ export function bindHangarList(sections, options) {
      * @param {string} url the requested list address
      */
     async function navigate(url) {
+        const coverCatalogue = list === catalogue ? null : catalogue.receiver?.beginRefresh();
         const [shown] = await list.refresh(keys, { navigateTo: url });
+        coverCatalogue?.(shown ? ['catalogue'] : []);
         if (shown) {
             sections.receiver?.flushReadyDeferred();
             catalogue.receiver?.flushReadyDeferred();

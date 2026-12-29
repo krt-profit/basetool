@@ -35,6 +35,7 @@ const STUBS = {
             __ui.swaps.push(opts.url);
             if (opts.history) {
                 if (__ui.wait) await __ui.wait;
+                if (__ui.rejectPage) return false;
                 window.location.search = new URL(opts.url, 'https://example.org').search;
                 document.activeElement = null;
             }
@@ -217,6 +218,30 @@ await test('a list without its own room still filters through the catalogue rece
     assert.equal(receiver, null);
     await ui.filter('/hangar/squadron?search=Hull');
     assert.deepEqual(ui.swaps, ['/hangar/squadron?search=Hull']);
+    assert.deepEqual(ui.sent, []);
+});
+
+for (const focus of [true, false]) {
+    const state = focus ? 'deferred' : 'queued';
+    await test(`paging covers a ${state} catalogue change made before the request`, async () => {
+        const { ui } = open();
+        const url = '/hangar?page=2';
+        if (focus) ui.focusPager();
+        ui.receivers.get('catalogue').apply(['catalogue']);
+        await ui.page(url);
+        for (const flush of ui.timers.splice(0)) flush();
+        assert.deepEqual(ui.swaps, [url]);
+        assert.deepEqual(ui.sent, []);
+    });
+}
+
+await test('a failed navigation keeps a pending catalogue refresh on the current page', async () => {
+    const { ui } = open();
+    ui.rejectPage = true;
+    ui.receivers.get('catalogue').apply(['catalogue']);
+    await ui.page('/hangar?page=2');
+    ui.timers.shift()();
+    assert.deepEqual(ui.swaps, ['/hangar?page=2', '/hangar']);
     assert.deepEqual(ui.sent, []);
 });
 
