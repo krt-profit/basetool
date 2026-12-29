@@ -336,6 +336,8 @@ function page(search = '') {
 
     /** @type {Array<{ url: string, container: string, fragmentValue: string }>} */
     const swaps = [];
+    /** @type {Set<string>} the containers whose reads fail */
+    const failing = new Set();
     /** @type {object[]} */
     const writes = [];
     /** @type {string[]} */
@@ -397,9 +399,10 @@ function page(search = '') {
              * the swap is announced.
              *
              * @param {{ url: string, container: string, fragmentValue: string }} opts the swap
-             * @returns {Promise<boolean>} true
+             * @returns {Promise<boolean>} whether the read reached the page
              */
             swap(opts, canApply) {
+                if (failing.has(opts.container)) return Promise.resolve(false);
                 if (opts.fragmentValue === 'manufacturers') document.beforeManufacturers?.();
                 if (canApply && !canApply()) return Promise.resolve(false);
                 swaps.push({
@@ -435,7 +438,22 @@ function page(search = '') {
     FakeSocket.last.open();
     FakeSocket.last.deliver({ type: 'subscribed', topic: 'catalogue', missed: false });
 
+    /** @param {string[]} sections the changed sections of the catalogue room */
+    const announce = (sections) =>
+        FakeSocket.last.deliver({ type: 'changed', topic: 'catalogue', sections });
+    const flush = () => {
+        timers
+            .filter((timer) => timer.live)
+            .forEach((timer) => {
+                timer.live = false;
+                timer.fn();
+            });
+    };
+
     return {
+        announce,
+        flush,
+        failing,
         document,
         swaps,
         writes,
@@ -467,13 +485,8 @@ function page(search = '') {
          * @param {string[]} sections the changed sections
          */
         frame(sections) {
-            FakeSocket.last.deliver({ type: 'changed', topic: 'catalogue', sections });
-            timers
-                .filter((timer) => timer.live)
-                .forEach((timer) => {
-                    timer.live = false;
-                    timer.fn();
-                });
+            announce(sections);
+            flush();
         },
         /** @returns {FakeElement | null} the live-sync pill */
         pill: () => body.querySelector('#krt-livesync-pill'),
@@ -556,7 +569,61 @@ await test('the manufacturer search applies again to the re-rendered table', asy
 });
 
 /** Lets the write's answer and the swaps after it reach the page. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+await test('a ship-type toggle leaves a pending manufacturer change and its search intact', async () => {
+    const p = page('?query=Cut&page=1');
+    p.filter.value = 'drake';
+    p.announce(['catalogue']);
+    p.submit(p.toggle('ship-types', 'cutlass-id'));
+    await settle();
+    p.flush();
+
+    assert.deepEqual(p.displays(), { 'Aegis Dynamics': 'none', 'Drake Interplanetary': '' });
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.container),
+        ['#ship-types-results', '#manufacturers-results'],
+    );
+    assert.equal(p.pill(), null);
+});
+
+await test('a focused manufacturer still waits when a local ship-type refresh finishes', async () => {
+    const p = page();
+    p.submit(p.toggle('ship-types', 'cutlass-id'));
+    p.frame(['catalogue']);
+    const button = p.manufacturers.querySelector('button');
+    p.document.activeElement = button;
+    await settle();
+
+    assert.equal(p.document.activeElement, button);
+    assert.notEqual(p.pill(), null);
+    p.document.activeElement = p.document.body;
+    p.pill().listeners.click();
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.container),
+        ['#ship-types-results', '#manufacturers-results'],
+    );
+    assert.equal(p.pill(), null);
+});
+
+await test('a failed local read keeps both deferred catalogue updates', async () => {
+    const p = page();
+    p.failing.add('#ship-types-results');
+    p.submit(p.toggle('ship-types', 'cutlass-id'));
+    p.frame(['catalogue']);
+    p.document.activeElement = p.document.body;
+    await settle();
+    assert.deepEqual(p.swaps, []);
+    assert.notEqual(p.pill(), null);
+
+    p.failing.clear();
+    p.pill().listeners.click();
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.container),
+        ['#ship-types-results', '#manufacturers-results'],
+    );
+    assert.equal(p.pill(), null);
+});
 
 await test("a manufacturer's visibility toggle writes through the seam and re-renders the manufacturer table", async () => {
     const p = page('?query=Cut&page=1');
@@ -605,6 +672,22 @@ for (const [where, endpoint, id] of [
     ['manufacturer table', 'manufacturers', 'drake-id'],
     ['ship-type list', 'ship-types', 'cutlass-id'],
 ]) {
+    await test(`an early catalogue frame survives a focused toggle in the ${where}`, async () => {
+        const p = page();
+        p.submit(p.toggle(endpoint, id));
+        p.frame(['catalogue']);
+        assert.deepEqual(p.swaps, []);
+        assert.notEqual(p.pill(), null);
+        await settle();
+        p.flush();
+
+        assert.deepEqual(p.swaps.map((swap) => swap.container).sort(), [
+            '#manufacturers-results',
+            '#ship-types-results',
+        ]);
+        assert.equal(p.pill(), null);
+    });
+
     await test(`the catalogue frame of an own toggle in the ${where} does not wait behind the pill`, async () => {
         const p = page();
         p.submit(p.toggle(endpoint, id));

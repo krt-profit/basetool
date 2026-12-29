@@ -60,7 +60,7 @@ const STUBS = {
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create() { return {',
         '  write(opts) { __page.writes.push(opts); return Promise.resolve(__page.answer); },',
-        '  refresh(key, opts) { __page.refreshes.push([key, opts]); },',
+        '  async refresh(key, opts) { __page.refreshes.push([key, opts]); return [true]; },',
         '}; } };',
     ].join('\n'),
     '/js/catalogue/catalogue-list.js': 'function bindCatalogueList() {}',

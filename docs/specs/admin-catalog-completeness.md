@@ -76,10 +76,11 @@ name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040).
 a manufacturer's visibility change announces `catalogue` in the same room after its commit, on
 which every open `/ship-data` page re-renders the list on its page and the manufacturer table
 (`GET /ship-data?fragment=manufacturers`) in place, with the manufacturer search applied again;
-while the focus is in either, the change waits behind the live-sync pill. The administrator who
-toggles re-renders the list on its page or the table in place after the write's success, so the
-own page shows the new state without the frame and the pressed toggle no longer holds the focus
-that would keep the frame behind the pill.
+while the focus is in either, the change waits behind the live-sync pill. Both tables listen to
+the same `catalogue` room and track their pending updates separately. A successful visibility
+toggle or concept override refreshes its own table immediately. Once that refresh replaces the
+focused control, the other table applies its pending update if focus and edits permit. A failed
+local refresh leaves both updates pending (REQ-FE-010, REQ-FE-015).
 
 **Acceptance**
 
@@ -100,6 +101,9 @@ that would keep the frame behind the pill.
 - [x] After a successful visibility toggle the administrator's own `/ship-data` re-renders the list
   or the manufacturer table at once, and the `catalogue` frame that follows does not wait behind
   the pill; a peer's page follows the frame.
+- [x] A `catalogue` change arriving before the toggle completes reaches both tables once, preserving
+  the ship-type page and manufacturer search. New focus in the other table keeps its update behind
+  the pill (`:frontend:testShipDataLiveSyncJs`).
 
 **Enforced by:** `CatalogPagesTest`, `AdminMaterialsPageControllerTest`,
 `AdminLocationsPageControllerTest`, `AdminMissionDataPageControllerTest`,
