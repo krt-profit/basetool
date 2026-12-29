@@ -37,13 +37,18 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param side whether it is bought or sold
  * @param scu how much all ships trade together
  * @param scuPerShip how much each ship trades, in the order of the ships
- * @param price the price per SCU
+ * @param price the expected price per SCU, or the paid one once it is traded
+ * @param cautiousPrice the price per SCU with the safety margin, {@code price} when a stored route
+ *     lacks it
+ * @param lastPrice the price per SCU last reported when the route was computed, {@code price} when
+ *     a stored route lacks it
  * @param offeredScu the stock or the demand, or {@code null} when the demand is unknown
  * @param age the age band of the price
  * @param reportedAt when the price was reported
  * @param likely whether the stock or the demand is probably there (REQ-TRADE-005)
  * @param availability how reliable the members found the shown stock or demand, or {@code null}
  *     with too few reports
+ * @param priceRange between which prices it moved, or {@code null} where nobody asked for it
  */
 public record TradeRouteTrade(
     @NotNull UUID commodityId,
@@ -52,38 +57,63 @@ public record TradeRouteTrade(
     int scu,
     @NotNull @Unmodifiable List<Integer> scuPerShip,
     @NotNull BigDecimal price,
+    BigDecimal cautiousPrice,
+    BigDecimal lastPrice,
     @Nullable Integer offeredScu,
     @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
     boolean likely,
-    @With @Nullable RatingAggregate availability) {
+    @With @Nullable RatingAggregate availability,
+    @With @Nullable TradeRoutePriceRange priceRange) {
 
-  /** Copies the list. */
+  /** Copies the list and fills in the prices a stored route lacks. */
   public TradeRouteTrade {
     scuPerShip = List.copyOf(scuPerShip);
+    cautiousPrice = cautiousPrice == null ? price : cautiousPrice;
+    lastPrice = lastPrice == null ? price : lastPrice;
   }
 
   /**
-   * Replaces how much is traded at which price.
+   * Replaces how much is still to be traded.
    *
    * @param perShip how much each ship trades
+   * @return the trade with these amounts at its planned prices
+   */
+  @NotNull
+  public TradeRouteTrade withAmounts(@NotNull List<Integer> perShip) {
+    return priced(perShip, price, cautiousPrice);
+  }
+
+  /**
+   * Uses the actual price for both estimates and keeps the last market report.
+   *
+   * @param perShip how much each ship traded
    * @param paid the price per SCU
    * @return the trade with these amounts
    */
   @NotNull
-  public TradeRouteTrade withAmounts(@NotNull List<Integer> perShip, @NotNull BigDecimal paid) {
+  public TradeRouteTrade traded(@NotNull List<Integer> perShip, @NotNull BigDecimal paid) {
+    return priced(perShip, paid, paid);
+  }
+
+  @NotNull
+  private TradeRouteTrade priced(
+      @NotNull List<Integer> perShip, @NotNull BigDecimal expected, @NotNull BigDecimal cautious) {
     return new TradeRouteTrade(
         commodityId,
         commodityName,
         side,
         perShip.stream().mapToInt(Integer::intValue).sum(),
         perShip,
-        paid,
+        expected,
+        cautious,
+        lastPrice,
         offeredScu,
         age,
         reportedAt,
         likely,
-        availability);
+        availability,
+        priceRange);
   }
 
   /**

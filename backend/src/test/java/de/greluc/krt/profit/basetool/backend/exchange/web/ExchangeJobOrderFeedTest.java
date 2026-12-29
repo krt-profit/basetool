@@ -56,12 +56,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * The change feed of the member's job-order set under {@code exchange.joborders.read}, with the
- * fingerprint worker and the window run run as the scheduled tasks would (REQ-OXCH-003,
- * REQ-XCH-013): a key of the set is an item, any other key a tombstone {@code { key, removedAt }},
- * whether the relation was lost, the membership ended, the order's 7 days ended or it was deleted.
- */
+/** Tests job-order announcements, removals and cursor visibility (REQ-OXCH-003, REQ-XCH-013). */
 @SpringBootTest
 class ExchangeJobOrderFeedTest {
 
@@ -156,8 +151,7 @@ class ExchangeJobOrderFeedTest {
     drain(order);
     String cursor = snapshotCursor();
 
-    jdbc.update(
-        "DELETE FROM org_unit_membership WHERE user_id = ? AND org_unit_id = ?", member, own);
+    leaveUnit();
     JsonNode left = feed(cursor);
 
     assertThat(left.get("items")).isEmpty();
@@ -172,6 +166,31 @@ class ExchangeJobOrderFeedTest {
   }
 
   @Test
+  void aMembershipEndWaitsForAnEarlierTransactionWithoutLosingTheRemoval() throws Exception {
+    UUID order = order(other, own);
+    drain(order);
+    String cursor = snapshotCursor();
+
+    JsonNode deferred;
+    try (Connection earlier = dataSource.getConnection()) {
+      earlier.setAutoCommit(false);
+      try (PreparedStatement reserve = earlier.prepareStatement("SELECT pg_current_xact_id()")) {
+        assertThat(reserve.execute()).isTrue();
+      }
+      leaveUnit();
+      deferred = feedNow(cursor);
+      assertThat(deferred.get("items")).isEmpty();
+      assertThat(deferred.get("removed")).isEmpty();
+      earlier.commit();
+    }
+
+    JsonNode delivered = feed(deferred.get("nextCursor").asString());
+    assertThat(delivered.get("items")).isEmpty();
+    assertThat(keys(delivered.get("removed"))).containsExactly(order.toString());
+    assertThat(feed(delivered.get("nextCursor").asString()).get("removed")).isEmpty();
+  }
+
+  @Test
   void anOrderThatLeftTheUnitBeforeTheMemberDidIsGoneThoughTheClientSyncsOnlyAfterwards()
       throws Exception {
     UUID order = order(other, own);
@@ -180,8 +199,7 @@ class ExchangeJobOrderFeedTest {
     jdbc.update("UPDATE job_order SET requesting_org_unit_id = ? WHERE id = ?", foreign, order);
     drain(order);
 
-    jdbc.update(
-        "DELETE FROM org_unit_membership WHERE user_id = ? AND org_unit_id = ?", member, own);
+    leaveUnit();
     JsonNode page = feed(cursor);
 
     assertThat(page.get("items")).isEmpty();
@@ -268,7 +286,7 @@ class ExchangeJobOrderFeedTest {
         worker.setObject(2, order);
         worker.executeUpdate();
       }
-      JsonNode whileRunning = feed(cursor);
+      JsonNode whileRunning = feedNow(cursor);
 
       assertThat(whileRunning.get("items")).isEmpty();
       racing.commit();
@@ -290,11 +308,17 @@ class ExchangeJobOrderFeedTest {
         .andExpect(jsonPath("$.code").value("JOB_ORDER_EXCHANGE_DISABLED"));
   }
 
+  private void leaveUnit() {
+    jdbc.update(
+        "DELETE FROM org_unit_membership WHERE user_id = ? AND org_unit_id = ?", member, own);
+  }
+
   private void drain(UUID... fixtureOrders) {
     JobOrderFingerprintRuns.drain(jdbc, recomputation, fixtureOrders);
   }
 
   private String snapshotCursor() throws Exception {
+    world.awaitEarlierWriters();
     String cursor = null;
     boolean more = true;
     while (more) {
@@ -314,6 +338,11 @@ class ExchangeJobOrderFeedTest {
   }
 
   private JsonNode feed(String cursor) throws Exception {
+    world.awaitEarlierWriters();
+    return feedNow(cursor);
+  }
+
+  private JsonNode feedNow(String cursor) throws Exception {
     return page(get(PATH).param("cursor", cursor));
   }
 

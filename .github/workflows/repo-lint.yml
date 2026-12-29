@@ -120,6 +120,22 @@ jobs:
           python3 .github/scripts/native_reformat.py --selftest
           python3 .github/scripts/compose_proposal.py --selftest
 
+      - name: Test the runtime base policy and urgent patch drill
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_runtime_bases.py
+
+      - name: Install Cosign for the public base signatures
+        if: ${{ !cancelled() }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
+      - name: Verify the reviewed runtime base pair
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python3 .github/scripts/refresh_bases.py verify --base "$BASE"
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh

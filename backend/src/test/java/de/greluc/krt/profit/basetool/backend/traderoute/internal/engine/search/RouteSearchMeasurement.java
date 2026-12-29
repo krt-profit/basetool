@@ -51,18 +51,22 @@ final class RouteSearchMeasurement {
   /**
    * Prints one line per search.
    *
-   * @param args the folder of the stored answers, or nothing
+   * @param args the folder of the stored answers or nothing, and the safety margin in percent
    */
   public static void main(String[] args) {
     boolean live = args.length > 0 && !args[0].isBlank();
+    int margin = args.length > 1 ? Integer.parseInt(args[1]) : 0;
     RouteInstances.Market market =
-        live
-            ? new UexMarketFiles(Path.of(args[0])).read()
-            : RouteInstances.market(1, TERMINALS, COMMODITIES);
+        (live
+                ? new UexMarketFiles(Path.of(args[0])).read()
+                : RouteInstances.market(1, TERMINALS, COMMODITIES))
+            .withSafetyMargin(margin);
     System.out.printf(
         Locale.ROOT,
-        "%s market: %d terminals, %d commodities, %d offers; flight times are seeded%n",
+        "%s market with a margin of %d %%: %d terminals, %d commodities, %d offers; flight times"
+            + " are seeded%n",
         live ? "stored" : "seeded",
+        margin,
         market.snapshot().terminals().size(),
         market.snapshot().commodities().size(),
         market.snapshot().offers().size());

@@ -36,6 +36,8 @@ import java.util.UUID;
  * @param profit the aUEC the plan earns
  * @param seconds how long the plan takes, or {@code null} when unknown
  * @param profitPerHour the plan's profit per hour, or {@code null} when unknown
+ * @param cautiousProfit the plan's profit with the safety margin (REQ-TRADE-200)
+ * @param cautiousProfitPerHour that profit per hour, or {@code null} when unknown
  * @param snapshotAt when the plan was stored
  * @param stopTimes the stop times of the route
  * @param fleetSelected whether a fleet flies it
@@ -57,6 +59,8 @@ public record MissionRouteSummary(
     BigDecimal profit,
     Double seconds,
     BigDecimal profitPerHour,
+    BigDecimal cautiousProfit,
+    BigDecimal cautiousProfitPerHour,
     Instant snapshotAt,
     RouteStopTimes stopTimes,
     boolean fleetSelected,

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.ingest.web;
 
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.example;
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.ok;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -65,6 +67,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The job routes of the trade routes through both gates, with the backend relay mocked: a start is
@@ -168,6 +171,94 @@ class ExchangeTradeRouteJobRouteTest {
         .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
 
     verifyNoInteractions(relay);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/search, 4.0000000000000000001",
+    "/search, 1e-500",
+    "/search, 1e100000000",
+    "/search, 1e-100000000",
+    "/search, 4.5",
+    "/search, null",
+    "/replan, 4.0000000000000000001",
+    "/optimise, 1e-500",
+    "/candidates, 25.000000000000000001",
+    "/alternatives, -1e-500"
+  })
+  void aMarginMustBeWholeBeforeTreeBinding(String start, String token) throws Exception {
+    relayed(HttpMethod.POST, start, ok(example(QUEUED)));
+
+    call(HttpMethod.POST, start, withMargin(start, token))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"))
+        .andExpect(jsonPath("$.errors[0].pointer").value(marginPointer(start)));
+
+    verifyNoInteractions(relay);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/search, 5.0, 5",
+    "/replan, 2.5e1, 25",
+    "/optimise, 0, 0",
+    "/candidates, 5.0, 5",
+    "/alternatives, 25, 25"
+  })
+  void wholeMarginsReachTheBackend(String start, String token, int expected) throws Exception {
+    relayed(HttpMethod.POST, start, ok(example(QUEUED)));
+
+    call(HttpMethod.POST, start, withMargin(start, token)).andExpect(status().isAccepted());
+
+    assertThat(relayedBody(start).at(marginPointer(start)).decimalValue())
+        .isEqualByComparingTo(Integer.toString(expected));
+  }
+
+  @Test
+  void aSearchKeepsOrdinaryDecimalFieldsAndIgnoresAnUnrelatedNestedMargin() throws Exception {
+    relayed(HttpMethod.POST, "/search", ok(example(QUEUED)));
+    String body =
+        """
+        {"ships":[{"shipType":{"uexId":18}}],"offers":{"maxDanger":3.5},
+         "request":{"safetyMarginPercent":1e-500},"extra":{"deep":{"safetyMarginPercent":1e-500}}}
+        """;
+
+    call(HttpMethod.POST, "/search", body).andExpect(status().isAccepted());
+
+    JsonNode danger = relayedBody("/search").at("/offers/maxDanger");
+    assertThat(danger.isDouble()).isTrue();
+    assertThat(danger.doubleValue()).isEqualTo(3.5);
+  }
+
+  private @NotNull JsonNode relayedBody(@NotNull String start) {
+    ArgumentCaptor<JsonNode> body = ArgumentCaptor.forClass(JsonNode.class);
+    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND + start), body.capture(), any(), any());
+    return body.getValue();
+  }
+
+  private static @NotNull String withMargin(@NotNull String start, @NotNull String token) {
+    String request =
+        """
+        {"ships":[{"shipType":{"uexId":18}}],"safetyMarginPercent":%s}
+        """
+            .formatted(token);
+    if (start.equals("/search")) {
+      return request;
+    }
+    String field =
+        switch (start) {
+          case "/candidates" -> ",\"position\":1";
+          case "/alternatives" -> ",\"stop\":0";
+          default -> "";
+        };
+    return """
+    {"base":{"jobId":"%s","routeIndex":0},"request":%s%s}
+    """
+        .formatted(JOB, request, field);
+  }
+
+  private static @NotNull String marginPointer(@NotNull String start) {
+    return start.equals("/search") ? "/safetyMarginPercent" : "/request/safetyMarginPercent";
   }
 
   @Test

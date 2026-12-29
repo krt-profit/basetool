@@ -41,8 +41,9 @@ interface SavedRouteRepository extends JpaRepository<SavedRoute, UUID> {
       """
       SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteSummary(
         s.id, s.name, s.note, s.content.title, s.content.stopCount, s.content.shipCount,
-        s.content.profit, s.content.seconds, s.content.profitPerHour, s.labelVersion,
-        s.contentVersion, s.createdAt, s.lastOpenedAt, s.lastOpen, s.snapshotAt)
+        s.content.profit, s.content.seconds, s.content.profitPerHour, s.content.cautiousProfit,
+        s.content.cautiousProfitPerHour, s.labelVersion, s.contentVersion, s.createdAt,
+        s.lastOpenedAt, s.lastOpen, s.snapshotAt)
       FROM SavedRoute s
       """;
 

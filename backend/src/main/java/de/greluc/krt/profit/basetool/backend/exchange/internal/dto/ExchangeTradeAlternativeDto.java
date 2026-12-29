@@ -29,9 +29,12 @@ import org.jetbrains.annotations.NotNull;
  * @param sellStop the index of the stop it is sold at
  * @param sellTerminal that stop's terminal
  * @param scu how much fits
- * @param purchasePrice the price of one SCU paid
- * @param salePrice the price of one SCU received
+ * @param purchasePrice the expected price per SCU paid
+ * @param salePrice the expected price per SCU received
+ * @param cautiousPurchasePrice the purchase price per SCU with the safety margin
+ * @param cautiousSalePrice the sale price per SCU with the safety margin
  * @param profit what it adds
+ * @param cautiousProfit what it adds with the safety margin
  */
 public record ExchangeTradeAlternativeDto(
     @NotNull ExchangeTradeNamedDto commodity,
@@ -41,4 +44,7 @@ public record ExchangeTradeAlternativeDto(
     int scu,
     long purchasePrice,
     long salePrice,
-    long profit) {}
+    long cautiousPurchasePrice,
+    long cautiousSalePrice,
+    long profit,
+    long cautiousProfit) {}

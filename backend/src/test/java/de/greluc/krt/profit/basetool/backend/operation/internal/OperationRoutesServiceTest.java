@@ -110,6 +110,14 @@ class OperationRoutesServiceTest {
 
   private static MissionRouteOverview route(String name) {
     return new MissionRouteOverview(
-        UUID.randomUUID(), name, "a - b", 1, BigDecimal.TEN, 60.0, BigDecimal.ONE);
+        UUID.randomUUID(),
+        name,
+        "a - b",
+        1,
+        BigDecimal.TEN,
+        60.0,
+        BigDecimal.ONE,
+        BigDecimal.TWO,
+        BigDecimal.ZERO);
   }
 }

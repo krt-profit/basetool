@@ -60,6 +60,22 @@ class PrivacyControllerTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "de,beim Verlassen des Stopps oder beim Abschließen des Flugs am letzten Stopp,Im Flug"
+        + " eingegebene Preise in der gemeinsamen Preisspanne",
+    "en,when you leave the stop or finish the flight at the last stop,Prices entered during a"
+        + " flight in the shared price range"
+  })
+  void explainsSharedFlightPrices(String language, String collection, String retention)
+      throws Exception {
+    mockMvc
+        .perform(get("/privacy").param("lang", language))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString(collection)))
+        .andExpect(content().string(containsString(retention)));
+  }
+
   @Test
   void shouldReturnPrivacyView() throws Exception {
     mockMvc

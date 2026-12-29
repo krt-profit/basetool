@@ -1303,7 +1303,9 @@ crew member of a mission unit in the route fleet (REQ-TRADE-137). While a missio
 cancelled, nobody adds a route, sets the fleet or adopts a plan, admins included (REQ-TRADE-197).
 Saved, shared and unit routes, the switch, the rating reset and the cleanup are audited under
 `AuditDomain.TRADE_ROUTE`, mission routes and mission flights under `AuditDomain.MISSION`; route jobs,
-single rating reports and personal flights are documented exceptions (REQ-TRADE-170…175).
+single rating reports, personal flights and anonymous contributions to the shared price range
+are documented exceptions (REQ-TRADE-170…175). The exception for price contributions covers only
+the shared range. Mission flight ticks, including prices, and flight completion remain audited.
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 

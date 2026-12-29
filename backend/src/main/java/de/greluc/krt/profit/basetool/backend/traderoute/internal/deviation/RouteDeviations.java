@@ -111,7 +111,7 @@ public class RouteDeviations {
   }
 
   /**
-   * Finds the price of a stored route that moved most.
+   * Finds the price of a stored route that moved most, expected or last reported.
    *
    * @param route the stored route
    * @param market what the terminals offer today
@@ -123,7 +123,10 @@ public class RouteDeviations {
     return route.stops().stream()
         .flatMap(stop ->
             stop.trades().stream()
-                .map(trade -> price(trade, market.find(stop.terminalId(), trade))))
+                .flatMap(trade -> {
+                  RouteOffer offer = market.find(stop.terminalId(), trade);
+                  return Stream.of(expectedPrice(trade, offer), lastPrice(trade, offer));
+                }))
         .filter(price -> price.isAtLeast(properties.deviation().priceChangePercent()))
         .map(TradeRouteDifference::percent)
         .filter(Objects::nonNull)
@@ -132,10 +135,17 @@ public class RouteDeviations {
   }
 
   @NotNull
-  private static TradeRouteDifference price(
+  private static TradeRouteDifference expectedPrice(
       @NotNull TradeRouteTrade planned, @Nullable RouteOffer offer) {
     return TradeRouteDifference.of(
         planned.price(), offer == null ? null : RouteDescriber.money(offer.price()));
+  }
+
+  @NotNull
+  private static TradeRouteDifference lastPrice(
+      @NotNull TradeRouteTrade planned, @Nullable RouteOffer offer) {
+    return TradeRouteDifference.of(
+        planned.lastPrice(), offer == null ? null : RouteDescriber.money(offer.lastPrice()));
   }
 
   @Nullable
@@ -175,8 +185,11 @@ public class RouteDeviations {
   }
 
   private static boolean isWorthNaming(@NotNull TradeRouteTradeDeviation trade) {
-    BigDecimal change = trade.price().difference();
-    return !trade.kinds().isEmpty() || (change != null && change.signum() != 0);
+    return !trade.kinds().isEmpty() || isChanged(trade.price()) || isChanged(trade.lastPrice());
+  }
+
+  private static boolean isChanged(@NotNull TradeRouteDifference price) {
+    return price.difference() != null && price.difference().signum() != 0;
   }
 
   @NotNull
@@ -194,7 +207,9 @@ public class RouteDeviations {
             .anyMatch(lot -> !isSellable(route, lot, market))) {
       kinds.add(TradeRouteTradeDeviation.Kind.NOT_SELLABLE);
     }
-    TradeRouteDifference price = price(planned, offer);
+    TradeRouteDifference expected = expectedPrice(planned, offer);
+    TradeRouteDifference last = lastPrice(planned, offer);
+    int threshold = properties.deviation().priceChangePercent();
     return new TradeRouteTradeDeviation(
         planned.commodityId(),
         planned.commodityName(),
@@ -202,8 +217,9 @@ public class RouteDeviations {
         kinds,
         planned.scu(),
         offer == null ? Integer.valueOf(0) : market.scuPerRun(offer),
-        price,
-        price.isAtLeast(properties.deviation().priceChangePercent()));
+        expected,
+        last,
+        expected.isAtLeast(threshold) || last.isAtLeast(threshold));
   }
 
   @NotNull

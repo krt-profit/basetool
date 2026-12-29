@@ -3353,6 +3353,13 @@ and keep the caret and canonical FormData contract. They preserve a valid positi
 as digits, with no 15-digit cap or floating-point value. An invalid sign or fractional value,
 including malformed pasted numbers, stays visible and invalid. No input is rounded.
 
+The trade route's safety margin uses `exact-whole` with `data-number-allow-zero` and
+`data-number-ungrouped` (REQ-TRADE-073, REQ-TRADE-200). It accepts digits without grouping.
+A single dot or comma can introduce a decimal part consisting entirely of zeros. A nonzero
+fraction, a sign or malformed text stays visible and invalid in either language.
+For this field `valueAsNumber` returns the safe integer or `NaN` for blank, invalid or
+inexact input. Assigning a finite number validates the same text without rounding it.
+
 **Acceptance**
 
 - [x] Typing `1999999,0` on a German page shows `1.999.999,0`, `1999999.0` on an English page shows

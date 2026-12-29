@@ -225,8 +225,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
-`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
-whatever its switch: `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
+`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds six of them, which run
+whatever its switch: `uex_price_sync`, `uex_price_range_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
 `stop_rating_cleanup` and `traderoute_flight_cleanup` ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
@@ -476,3 +476,9 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Runtime base refresh
+
+The [base-image runbook](../runtime-bases.md) describes the two signed OS bases, the
+automated pin PR, age policy and rollback. [ADR-0517](../adr/0517-reviewed-runtime-bases.md)
+defines their boundary with the release pipeline.

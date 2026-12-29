@@ -26,13 +26,25 @@ import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { openedFor, openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
-import { decimal, money } from '/js/traderoute/route-format.js';
+import { cautiousFirst, isCautious } from '/js/traderoute/route-cautious.js';
+import { decimal, money, signed } from '/js/traderoute/route-format.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { boughtAt, crowdedOut } from '/js/traderoute/route-marks.js';
 import { refusalStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { canInsert, editStops } from '/js/traderoute/route-stops.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { aboard } from '/js/traderoute/route-timeline.js';
+
+/**
+ * Formats a pair of unit prices for an alternative trade.
+ *
+ * @param {number} purchase the purchase price
+ * @param {number} sale the sale price
+ * @returns {string} the two prices in aUEC per SCU
+ */
+function alternativePrices(purchase, sale) {
+    return `${decimal(purchase, 2)} → ${decimal(sale, 2)} aUEC/SCU`;
+}
 
 /** @import { OpenedFor, OwnDialog } from '/js/traderoute/own-dialog.js' */
 /** @import { DialogEditor } from '/js/traderoute/route-edit-dialogs.js' */
@@ -295,17 +307,34 @@ export class MarkDialog {
                         commodityName,
                         scu = 0,
                         purchasePrice = 0,
+                        cautiousPurchasePrice,
                         sellTerminalName,
                         salePrice = 0,
+                        cautiousSalePrice,
                         profit,
+                        cautiousProfit,
                     },
                     index,
                 ) => {
+                    const includeMargin =
+                        isCautious(purchasePrice, cautiousPurchasePrice) ||
+                        isCautious(salePrice, cautiousSalePrice);
                     const facts = [
                         `${decimal(scu)} SCU`,
-                        `${decimal(purchasePrice, 2)} → ${decimal(salePrice, 2)} aUEC/SCU`,
+                        alternativePrices(purchasePrice, salePrice),
+                        ...(includeMargin
+                            ? [
+                                  routeText(
+                                      'cautious',
+                                      alternativePrices(
+                                          cautiousPurchasePrice ?? purchasePrice,
+                                          cautiousSalePrice ?? salePrice,
+                                      ),
+                                  ),
+                              ]
+                            : []),
                         ...(sale ? [] : [routeText('way.sellsAt', sellTerminalName ?? '')]),
-                        `+${money(profit)}`,
+                        cautiousFirst(profit, cautiousProfit, (value) => signed(value ?? 0, money)),
                     ];
                     const text = krtHtml`<strong>${sale ? sellTerminalName : commodityName}</strong> <span class="text-muted">${facts.join(
                         ' · ',

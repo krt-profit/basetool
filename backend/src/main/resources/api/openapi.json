@@ -118170,6 +118170,20 @@
           }
         }
       },
+      "CautiousEarnings" : {
+        "type" : "object",
+        "properties" : {
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "revenue" : {
+            "type" : "number"
+          }
+        }
+      },
       "Channels" : {
         "type" : "object",
         "properties" : {
@@ -129113,6 +129127,9 @@
           "aboardValue" : {
             "type" : "number"
           },
+          "cautiousPlanned" : {
+            "type" : "number"
+          },
           "change" : {
             "$ref" : "#/components/schemas/TradeRouteChange"
           },
@@ -130219,6 +130236,12 @@
       "MissionRouteOverview" : {
         "type" : "object",
         "properties" : {
+          "cautiousProfit" : {
+            "type" : "number"
+          },
+          "cautiousProfitPerHour" : {
+            "type" : "number"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -130347,6 +130370,12 @@
       "MissionRouteSummary" : {
         "type" : "object",
         "properties" : {
+          "cautiousProfit" : {
+            "type" : "number"
+          },
+          "cautiousProfitPerHour" : {
+            "type" : "number"
+          },
           "contentVersion" : {
             "type" : "integer",
             "format" : "int64"
@@ -139630,6 +139659,12 @@
           "roundTrip" : {
             "type" : "boolean"
           },
+          "safetyMarginPercent" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 25,
+            "minimum" : 0
+          },
           "ships" : {
             "type" : "array",
             "items" : {
@@ -139902,6 +139937,12 @@
       "SavedRouteSummary" : {
         "type" : "object",
         "properties" : {
+          "cautiousProfit" : {
+            "type" : "number"
+          },
+          "cautiousProfitPerHour" : {
+            "type" : "number"
+          },
           "contentVersion" : {
             "type" : "integer",
             "format" : "int64"
@@ -140515,6 +140556,12 @@
       "SharedRouteSummary" : {
         "type" : "object",
         "properties" : {
+          "cautiousProfit" : {
+            "type" : "number"
+          },
+          "cautiousProfitPerHour" : {
+            "type" : "number"
+          },
           "code" : {
             "type" : "string",
             "description" : "The code without hyphens, as a link to the share carries it."
@@ -143595,6 +143642,9 @@
           "capital" : {
             "type" : "number"
           },
+          "cautious" : {
+            "$ref" : "#/components/schemas/CautiousEarnings"
+          },
           "change" : {
             "$ref" : "#/components/schemas/TradeRouteChange"
           },
@@ -143682,6 +143732,15 @@
           "buyStop" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "cautiousProfit" : {
+            "type" : "number"
+          },
+          "cautiousPurchasePrice" : {
+            "type" : "number"
+          },
+          "cautiousSalePrice" : {
+            "type" : "number"
           },
           "commodityId" : {
             "type" : "string",
@@ -143929,6 +143988,15 @@
       "TradeRouteFigures" : {
         "type" : "object",
         "properties" : {
+          "cautious" : {
+            "$ref" : "#/components/schemas/CautiousEarnings"
+          },
+          "cautiousProfitPerShip" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
           "profit" : {
             "type" : "number"
           },
@@ -144057,6 +144125,9 @@
               "$ref" : "#/components/schemas/Cargo"
             }
           },
+          "cautiousProfit" : {
+            "type" : "number"
+          },
           "placeName" : {
             "type" : "string"
           },
@@ -144073,6 +144144,24 @@
           },
           "terminalName" : {
             "type" : "string"
+          }
+        }
+      },
+      "TradeRoutePriceRange" : {
+        "type" : "object",
+        "properties" : {
+          "beforePatch" : {
+            "type" : "boolean"
+          },
+          "high" : {
+            "type" : "number"
+          },
+          "low" : {
+            "type" : "number"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "MOVED", "UNMOVED", "UNKNOWN" ]
           }
         }
       },
@@ -144143,6 +144232,9 @@
         "properties" : {
           "capital" : {
             "type" : "number"
+          },
+          "cautious" : {
+            "$ref" : "#/components/schemas/CautiousEarnings"
           },
           "profit" : {
             "type" : "number"
@@ -144328,12 +144420,18 @@
           "availability" : {
             "$ref" : "#/components/schemas/RatingAggregate"
           },
+          "cautiousPrice" : {
+            "type" : "number"
+          },
           "commodityId" : {
             "type" : "string",
             "format" : "uuid"
           },
           "commodityName" : {
             "type" : "string"
+          },
+          "lastPrice" : {
+            "type" : "number"
           },
           "likely" : {
             "type" : "boolean"
@@ -144344,6 +144442,9 @@
           },
           "price" : {
             "type" : "number"
+          },
+          "priceRange" : {
+            "$ref" : "#/components/schemas/TradeRoutePriceRange"
           },
           "reportedAt" : {
             "type" : "string",
@@ -144383,6 +144484,9 @@
               "enum" : [ "SOLD_OUT", "NO_DEMAND", "NOT_SELLABLE", "FILTERED_OUT", "AMOUNT_SHORT", "PRICE_STALE", "PRICE_EXPIRED" ]
             },
             "uniqueItems" : true
+          },
+          "lastPrice" : {
+            "$ref" : "#/components/schemas/TradeRouteDifference"
           },
           "plannedScu" : {
             "type" : "integer",
@@ -144682,6 +144786,12 @@
       "UnitRouteSummary" : {
         "type" : "object",
         "properties" : {
+          "cautiousProfit" : {
+            "type" : "number"
+          },
+          "cautiousProfitPerHour" : {
+            "type" : "number"
+          },
           "contentVersion" : {
             "type" : "integer",
             "format" : "int64"

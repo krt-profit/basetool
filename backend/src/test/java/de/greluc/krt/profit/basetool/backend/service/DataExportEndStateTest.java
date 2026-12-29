@@ -370,23 +370,23 @@ class DataExportEndStateTest {
     for (UUID keeper : List.of(s, other.getId())) {
       jdbc.update(
           "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, snapshot_at,"
-              + " request, ships, route, data_version, title, stop_count, ship_count, profit)"
-              + " VALUES (?, ?, 'Saved run', 'Saved note', now(), now(), '{}', '[]', CAST(? AS"
-              + " jsonb), 'v1', 'A → B', 2, 1, 1500)",
+              + " request, ships, route, data_version, title, stop_count, ship_count, profit,"
+              + " cautious_profit) VALUES (?, ?, 'Saved run', 'Saved note', now(), now(), '{}',"
+              + " '[]', CAST(? AS jsonb), 'v1', 'A → B', 2, 1, 1500, 1350)",
           UUID.randomUUID(),
           keeper,
           RATED_ROUTE);
       jdbc.update(
           "INSERT INTO trade_route_shared (id, user_id, name, request, ships, route,"
-              + " data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
-              + " 'Shared run', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
+              + " data_version, title, stop_count, ship_count, profit, cautious_profit) VALUES (?,"
+              + " ?, 'Shared run', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500, 1350)",
           UUID.randomUUID(),
           keeper);
       jdbc.update(
           "INSERT INTO trade_route_unit (id, owning_org_unit_id, contributor_id, name, note,"
               + " snapshot_at, request, ships, route, data_version, title, stop_count, ship_count,"
-              + " profit) VALUES (?, ?, ?, 'Unit run', 'Unit note', now(), '{}', '[]', '{}', 'v1',"
-              + " 'A → B', 2, 1, 1500)",
+              + " profit, cautious_profit) VALUES (?, ?, ?, 'Unit run', 'Unit note', now(), '{}',"
+              + " '[]', '{}', 'v1', 'A → B', 2, 1, 1500, 1350)",
           UUID.randomUUID(),
           Squadron.IRIDIUM_ID,
           keeper);
@@ -460,8 +460,9 @@ class DataExportEndStateTest {
         mission);
     jdbc.update(
         "INSERT INTO trade_route_mission (id, mission_id, order_index, name, snapshot_at, fleet,"
-            + " request, ships, route, data_version, title, stop_count, ship_count, profit)"
-            + " VALUES (?, ?, 0, 'Haul', now(), '[]', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 10)",
+            + " request, ships, route, data_version, title, stop_count, ship_count, profit,"
+            + " cautious_profit) VALUES (?, ?, 0, 'Haul', now(), '[]', '{}', '[]', '{}', 'v1', 'A →"
+            + " B', 2, 1, 10, 9)",
         route,
         mission);
     jdbc.update(

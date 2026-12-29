@@ -68,8 +68,8 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 """
                 SELECT r.name, r.note, r.title, r.request::text AS request, r.ships::text AS ships,
                        %s AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
-                       r.profit_per_hour, r.created_at, r.updated_at, r.last_opened_at,
-                       r.snapshot_at
+                       r.profit_per_hour, r.cautious_profit, r.cautious_profit_per_hour,
+                       r.created_at, r.updated_at, r.last_opened_at, r.snapshot_at
                 FROM trade_route_saved r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
@@ -87,7 +87,8 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 """
                 SELECT r.name, r.title, r.request::text AS request, r.ships::text AS ships,
                        %s AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
-                       r.profit_per_hour, r.created_at
+                       r.profit_per_hour, r.cautious_profit, r.cautious_profit_per_hour,
+                       r.created_at
                 FROM trade_route_shared r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
@@ -105,8 +106,8 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                 """
                 SELECT o.name AS org_unit, r.name, r.note, r.title, r.request::text AS request,
                        r.ships::text AS ships, %s AS route, r.stop_count, r.ship_count,
-                       r.profit, r.seconds, r.profit_per_hour, r.created_at, r.updated_at,
-                       r.snapshot_at
+                       r.profit, r.seconds, r.profit_per_hour, r.cautious_profit,
+                       r.cautious_profit_per_hour, r.created_at, r.updated_at, r.snapshot_at
                 FROM trade_route_unit r
                 JOIN org_unit o ON o.id = r.owning_org_unit_id
                 WHERE r.contributor_id = :userId

@@ -35,6 +35,8 @@ import org.springframework.validation.annotation.Validated;
  * @param apiUrl the UEX API base URL the endpoint paths are appended to
  * @param commoditiesEndpoint the commodity catalogue path
  * @param commoditiesPricesEndpoint the all-terminals commodity price path
+ * @param terminalPricesEndpoint the commodity price path of named terminals, with the price ranges
+ * @param gameVersionsEndpoint the path of the game versions UEX works with
  * @param starSystemsEndpoint the star-system reference path
  * @param companiesEndpoint the company (manufacturer) reference path
  * @param vehiclesEndpoint the vehicle catalogue path
@@ -73,6 +75,8 @@ public record UexProperties(
     @DefaultValue("https://api.uexcorp.uk/2.0") @NotBlank String apiUrl,
     @DefaultValue("/commodities") @NotBlank String commoditiesEndpoint,
     @DefaultValue("/commodities_prices_all") @NotBlank String commoditiesPricesEndpoint,
+    @DefaultValue("/commodities_prices") @NotBlank String terminalPricesEndpoint,
+    @DefaultValue("/game_versions") @NotBlank String gameVersionsEndpoint,
     @DefaultValue("/star_systems") @NotBlank String starSystemsEndpoint,
     @DefaultValue("/companies") @NotBlank String companiesEndpoint,
     @DefaultValue("/vehicles") @NotBlank String vehiclesEndpoint,

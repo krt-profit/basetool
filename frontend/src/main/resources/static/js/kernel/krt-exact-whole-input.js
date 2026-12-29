@@ -28,14 +28,14 @@ const fields = new WeakMap();
  * Reads whole digits without changing a non-whole or malformed value.
  *
  * @param {string} text the displayed number
- * @param {Separators} seps the page separators
+ * @param {Separators | null} seps the page separators, or null for ungrouped input
  * @param {boolean} allowZero whether zero is a valid value
  * @returns {string} canonical digits, or an empty string for invalid input
  */
 function canonicalWhole(text, seps, allowZero) {
-    const [integer, fraction, ...extra] = text.trim().split(seps.decimal);
+    const [integer, fraction, ...extra] = text.trim().split(seps?.decimal ?? /[.,]/);
     if (extra.length || (fraction !== undefined && !/^0+$/.test(fraction))) return '';
-    const [first, ...rest] = integer.split(seps.group);
+    const [first, ...rest] = seps ? integer.split(seps.group) : [integer];
     if (!/^\d+$/.test(first)) return '';
     if (rest.length && (first.length > 3 || rest.some((part) => !/^\d{3}$/.test(part)))) {
         return '';
@@ -67,15 +67,16 @@ function editWhole(text, caret, seps) {
  * Installs a localized text field whose valid value is an exact whole number.
  *
  * @param {HTMLInputElement} input the exact whole field
- * @param {Separators} seps the page separators
+ * @param {Separators} separators the page separators
  * @param {(field: HTMLInputElement) => string} readText reads its visible value
  * @param {(field: HTMLInputElement, value: string) => void} writeText writes its visible value
  * @returns {() => void} refreshes a reset or updated value
  */
-export function enhanceExactWhole(input, seps, readText, writeText) {
+export function enhanceExactWhole(input, separators, readText, writeText) {
     const existing = fields.get(input);
     if (existing) return existing;
     const allowZero = input.hasAttribute('data-number-allow-zero');
+    const seps = input.hasAttribute('data-number-ungrouped') ? null : separators;
     let previous = readText(input);
 
     /** @param {string} text the visible field value */
@@ -93,7 +94,11 @@ export function enhanceExactWhole(input, seps, readText, writeText) {
     /** @param {string} text the value to format when committed */
     const commit = (text) => {
         const amount = canonicalWhole(text, seps, allowZero);
-        show(amount ? formatParts({ neg: false, int: amount, frac: null }, seps) : text);
+        show(
+            amount && seps
+                ? formatParts({ neg: false, int: amount, frac: null }, seps)
+                : amount || text,
+        );
     };
 
     Object.defineProperty(input, 'value', {
@@ -103,11 +108,29 @@ export function enhanceExactWhole(input, seps, readText, writeText) {
             commit(String(value ?? ''));
         },
     });
+    if (!seps) {
+        Object.defineProperty(input, 'valueAsNumber', {
+            configurable: true,
+            get() {
+                const digits = input.value;
+                if (digits === '') return NaN;
+                const number = Number(digits);
+                return Number.isSafeInteger(number) ? number : NaN;
+            },
+            set(value) {
+                commit(Number.isFinite(value) ? String(value) : '');
+            },
+        });
+    }
     input.setAttribute('autocomplete', 'off');
     /** @param {Event} event the user input */
     const edited = (event) => {
         if (event instanceof InputEvent && event.isComposing) return;
         let text = readText(input);
+        if (!seps) {
+            show(text);
+            return;
+        }
         let caret = input.selectionStart ?? text.length;
         const kind = event instanceof InputEvent ? event.inputType : '';
         if (kind === 'deleteContentBackward' || kind === 'deleteContentForward') {

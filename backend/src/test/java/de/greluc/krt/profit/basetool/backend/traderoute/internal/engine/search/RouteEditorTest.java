@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoLot;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -151,11 +152,21 @@ class RouteEditorTest {
     List<ExtraTrade> alternatives = editor.alternatives(kept, 0);
 
     assertThat(alternatives)
-        .containsExactly(
-            new ExtraTrade(id(GAS), 0, 2, 10, 200 * 100, 290 * 100),
-            new ExtraTrade(id(GAS), 0, 1, 10, 200 * 100, 260 * 100));
+        .containsExactly(extra(0, 2, 10, 200, 290, 200, 290), extra(0, 1, 10, 200, 260, 200, 260));
     assertThat(editor.add(kept, List.of(taken(GAS, 0, 2, 10))).orElseThrow().lots())
         .containsExactlyInAnyOrder(lot(ORE, 0, 2, 50, 100, 200), lot(GAS, 0, 2, 10, 200, 290));
+  }
+
+  @Test
+  void alternativesNameTheirCautiousAndTheirExpectedPrices() {
+    HandMadeMarket market =
+        chain().sells(1, GAS, 200, 500).buys(2, GAS, 260, 500).buys(3, GAS, 210, 500);
+    RouteQuery query = query(RouteObjective.MAX_PROFIT, ship(60, null));
+
+    assertThat(
+            editor(market.safetyMargin(10), query, 1, 2, 3)
+                .alternatives(List.of(wanted(ORE, 0, 2, 50)), 0))
+        .containsExactly(extra(0, 1, 10, 220, 234, 200, 260));
   }
 
   @Test
@@ -201,6 +212,20 @@ class RouteEditorTest {
       int commodity, int buyStop, int sellStop, int scu, long purchasePrice, long salePrice) {
     return new RouteLot(
         id(commodity), buyStop, sellStop, List.of(scu), purchasePrice * 100, salePrice * 100);
+  }
+
+  private static ExtraTrade extra(
+      int buyStop,
+      int sellStop,
+      int scu,
+      long cautiousPurchase,
+      long cautiousSale,
+      long purchase,
+      long sale) {
+    return new ExtraTrade(
+        id(GAS),
+        new CargoLot(1, buyStop, sellStop, scu, cautiousPurchase * 100, cautiousSale * 100),
+        new CargoLot(1, buyStop, sellStop, scu, purchase * 100, sale * 100));
   }
 
   private static RouteTakenTrade taken(int commodity, int buyStop, int sellStop, int scu) {

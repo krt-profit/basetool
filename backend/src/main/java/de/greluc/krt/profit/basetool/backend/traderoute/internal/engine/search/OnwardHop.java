@@ -29,13 +29,15 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param terminalId where it leads
  * @param cargo the SCU by commodity, the largest amount first
- * @param profit what it earns, in hundredths of an aUEC
+ * @param profit what it earns with the safety margin, in hundredths of an aUEC
+ * @param expectedProfit what it earns at the expected prices, in hundredths of an aUEC
  * @param seconds how long it takes with its loading, {@link LegTimes#UNKNOWN} when nothing tells
  */
 public record OnwardHop(
     @NotNull UUID terminalId,
     @NotNull @Unmodifiable List<Cargo> cargo,
     long profit,
+    long expectedProfit,
     double seconds) {
 
   /** Copies the cargo. */

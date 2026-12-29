@@ -56,15 +56,38 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
             .mapToObj(landing -> clock.legSeconds(route.order(), landing))
             .toList(),
         lots(route),
-        route.plans().stream().map(RoutePlans::result).toList(),
+        route.plans().stream().map(plan -> result(route.order(), plan)).toList(),
         runsCovered(stops),
         oldestPrice(route));
   }
 
+  /** Returns what a route's ships earn together at the expected prices. */
+  long expectedProfit(@NotNull EvaluatedRoute route) {
+    return route.plans().stream()
+        .mapToLong(plan -> result(route.order(), plan).expected().profit())
+        .sum();
+  }
+
+  /** Returns some cargo at the expected prices; what is aboard keeps what it cost. */
   @NotNull
-  private static ShipResult result(@NotNull CargoPlan plan) {
+  CargoLot expected(@NotNull StopOrder order, @NotNull CargoLot lot) {
+    return new CargoLot(
+        lot.commodity(),
+        lot.buyStop(),
+        lot.sellStop(),
+        lot.scu(),
+        clock.isAboard(order, lot.buyStop())
+            ? lot.purchasePrice()
+            : offersAt(order, lot.buyStop()).purchaseOf(lot.commodity()).price(),
+        offersAt(order, lot.sellStop()).saleOf(lot.commodity()).price());
+  }
+
+  @NotNull
+  private ShipResult result(@NotNull StopOrder order, @NotNull CargoPlan plan) {
     return new ShipResult(
-        plan.peakOutlay(), plan.lots().stream().mapToLong(CargoLot::revenue).sum(), plan.profit());
+        plan.peakOutlay(),
+        ShipResult.Earnings.of(plan.lots()),
+        ShipResult.Earnings.of(plan.lots().stream().map(lot -> expected(order, lot)).toList()));
   }
 
   @NotNull
@@ -76,7 +99,7 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
     return byPath.entrySet().stream()
         .map(entry -> {
           Path path = entry.getKey();
-          CargoLot any = entry.getValue().getFirst();
+          CargoLot any = expected(route.order(), entry.getValue().getFirst());
           return new RouteLot(
               market.commodities().get(path.commodity()).id(),
               path.buyStop(),
@@ -163,16 +186,16 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
             Stream.concat(
                 clock.isAboard(route.order(), lot.buyStop())
                     ? Stream.empty()
-                    : Stream.of(offersAt(route, lot.buyStop()).purchaseOf(lot.commodity())),
-                Stream.of(offersAt(route, lot.sellStop()).saleOf(lot.commodity()))))
+                    : Stream.of(offersAt(route.order(), lot.buyStop()).purchaseOf(lot.commodity())),
+                Stream.of(offersAt(route.order(), lot.sellStop()).saleOf(lot.commodity()))))
         .map(RouteOffer::reportedAt)
         .min(Comparator.naturalOrder())
         .orElse(null);
   }
 
   @NotNull
-  private StopCandidate offersAt(@NotNull EvaluatedRoute route, int landing) {
-    return market.stops().get(clock.stopAt(route.order(), landing));
+  private StopCandidate offersAt(@NotNull StopOrder order, int landing) {
+    return market.stops().get(clock.stopAt(order, landing));
   }
 
   /** Where cargo is bought and sold, ordered as the route flies. */
