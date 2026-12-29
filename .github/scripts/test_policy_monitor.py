@@ -1,9 +1,11 @@
 """Exercise the status contract from private policy inspection to public workflow telemetry."""
 
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import policy_monitor as monitor
 import yaml
@@ -116,6 +118,73 @@ class PolicyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             monitor.collection(lambda _: {"total_count": 2, "items": [{}]}, "path", "items")
         self.assertTrue(all(value == "unknown" for value in monitor.compare({}, {}).values()))
+
+    def test_policy_removals_are_observations(self):
+        def removed(path):
+            if "/rulesets?" in path:
+                return []
+            if "/environments?" in path:
+                return {
+                    "total_count": 1,
+                    "environments": [
+                        {
+                            "id": 1,
+                            "name": "release",
+                            "can_admins_bypass": True,
+                            "deployment_branch_policy": None,
+                            "protection_rules": [],
+                        }
+                    ],
+                }
+            if path.endswith("/actions/permissions"):
+                return {"enabled": True, "allowed_actions": "all"}
+            if path.endswith("/immutable-releases"):
+                return {"enabled": False}
+            if path.startswith("orgs/"):
+                return {"total_count": 0, "installations": []}
+            self.fail("Unexpected conditional endpoint")
+
+        expected = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))
+        self.assertEqual(
+            set(monitor.compare(expected, monitor.observe(removed)).values()), {"drift"}
+        )
+
+    @patch("policy_monitor.subprocess.run")
+    def test_disabled_immutable_releases(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            ["gh"], 1, stdout=b"HTTP/2.0 404 Not Found\r\n\r\n{}"
+        )
+        self.assertEqual(monitor.request(monitor.REPO + "/immutable-releases"), {"enabled": False})
+        with self.assertRaises(subprocess.CalledProcessError):
+            monitor.request(monitor.REPO + "/environments")
+
+    def test_independent_drift_survives_partial_evidence_and_outage(self):
+        def mixed(path):
+            data = response(path)
+            if "jobs" in data:
+                steps = data["jobs"][0]["steps"]
+                steps[0]["conclusion"] = "failure"
+                steps[1]["conclusion"] = "skipped"
+                steps[-1]["conclusion"] = "failure"
+            else:
+                data["workflow_runs"][0]["conclusion"] = "failure"
+            return data
+
+        failed = metrics.collect(mixed, NOW)
+        self.assertIn('category="rulesets"} 1', failed)
+        self.assertIn("policy_available 0", failed)
+        missing = metrics.collect(lambda _: {}, NOW, failed)
+        self.assertIn('category="rulesets"} 1', missing)
+        self.assertNotIn('category="tags"} 0', missing)
+        self.assertIn('category="rulesets"} 1', metrics.collect(response, NOW, missing))
+
+        def later(path):
+            data = response(path)
+            if "workflow_runs" in data:
+                data["workflow_runs"][0]["created_at"] = "2026-01-03T03:04:05Z"
+            return data
+
+        self.assertIn('category="rulesets"} 0', metrics.collect(later, NOW, missing))
 
     def test_bypass_revision_and_owner_proof(self):
         row = {"updated_at": "2026-01-02T03:04:05Z", "id": 1}

@@ -1518,6 +1518,10 @@ transaction per pass) rather than per-scrape.
 
 #### The `basetool_*` names no JVM module emits
 
+[`scripts/ci_metrics.py`](../../scripts/ci_metrics.py) publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` every 30 minutes
+through the textfile collector (REQ-OBS-031).
+
 `basetool_container_*` and `basetool_container_metrics_*` are written by
 [`scripts/cgroup-container-metrics.py`](../../scripts/cgroup-container-metrics.py) into
 node_exporter's textfile directory (`/var/lib/basetool/textfile/containers.prom`), every 30 s
@@ -5617,6 +5621,7 @@ The half-hourly public workflow collector publishes `basetool_ci_policy_availabl
 `basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` by fixed category.
 The Ops automation dashboard shows drift and evidence age. A partial response must not appear
 healthy. A failed write must not refresh the original observation time.
+Only a newer successful category observation clears a confirmed alarm, even during API outages.
 
 - [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
   and a warning after five minutes with observations older than nine hours.

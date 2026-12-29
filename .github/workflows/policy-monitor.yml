@@ -49,43 +49,43 @@ jobs:
           python3 -I .github/scripts/policy_monitor.py
 
       - name: Check rulesets
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.rulesets != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.rulesets }}
         run: test "$STATUS" = ok
 
       - name: Check bypasses
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.bypasses != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.bypasses }}
         run: test "$STATUS" = ok
 
       - name: Check tags
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.tags != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.tags }}
         run: test "$STATUS" = ok
 
       - name: Check actions
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.actions != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.actions }}
         run: test "$STATUS" = ok
 
       - name: Check installations
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.installations != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.installations }}
         run: test "$STATUS" = ok
 
       - name: Check environments
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.environments != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.environments }}
         run: test "$STATUS" = ok
 
       - name: Check releases
-        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.audit.outputs.releases != 'unknown' }}
         env:
           STATUS: ${{ steps.audit.outputs.releases }}
         run: test "$STATUS" = ok

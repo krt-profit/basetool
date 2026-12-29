@@ -9,6 +9,7 @@ import json
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 from textfile_metrics import CollectorError, write_atomically
 
@@ -70,36 +71,91 @@ def jobs(read, run):
     return data["jobs"]
 
 
-def policy(read, now):
-    """A missing step, unavailable API or ambiguous result is missing evidence."""
-    run = latest(read, "policy-monitor", {"schedule", "workflow_dispatch"})
-    (job,) = [item for item in jobs(read, run) if item["name"] == "Verify repository policy"]
+def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name):
+    """Distinguish a confirmed failure from an unavailable check in the same attempt."""
+    run = latest(read, workflow, {"schedule", "workflow_dispatch"})
+    (job,) = [item for item in jobs(read, run) if item["name"] == job_name]
     if job["head_sha"] != run["head_sha"] or run["conclusion"] not in {"failure", "success"}:
         raise ValueError("Incomplete run")
-    (coverage,) = [row for row in job["steps"] if row["name"] == "Require complete policy evidence"]
-    if coverage["conclusion"] != "success":
-        raise ValueError("Incomplete observation")
+    (coverage,) = [row for row in job["steps"] if row["name"] == coverage_name]
     checks = {}
-    for category in POLICY_CHECKS:
-        (step,) = [row for row in job["steps"] if row["name"] == f"Check {category}"]
-        if step["conclusion"] not in {"success", "failure"}:
-            raise ValueError("Missing verdict")
-        checks[category] = int(step["conclusion"] == "failure")
-    if bool(max(checks.values())) != (run["conclusion"] == "failure"):
+    for category in categories:
+        (step,) = [row for row in job["steps"] if row["name"] == f"{prefix} {category}"]
+        if step["conclusion"] in {"success", "failure"}:
+            checks[category] = int(step["conclusion"] == "failure")
+    complete = coverage["conclusion"] == "success" and len(checks) == len(categories)
+    if (not complete or any(checks.values())) != (run["conclusion"] == "failure"):
         raise ValueError("Inconsistent status")
-    return [
-        f"basetool_ci_policy_observed_timestamp_seconds {observed_at(run, now)}",
-        *(f'basetool_ci_policy_drift{{category="{key}"}} {flag}' for key, flag in checks.items()),
-    ]
+    return observed_at(run, now), complete, checks
 
 
-def collect(read, now):
-    """Drop stale per-category results whenever the source becomes unreadable."""
+def prior_status(previous, metric, timestamp, categories):
+    """Accept only known active alarms and their observation timestamp from the previous scrape."""
+    stamp = 0
+    rows = set(previous.splitlines())
+    for line in rows:
+        if line.startswith(timestamp + " ") and line[len(timestamp) + 1 :].isdigit():
+            stamp = max(stamp, int(line[len(timestamp) + 1 :]))
+    return stamp, {key for key in categories if f'{metric}{{category="{key}"}} 1' in rows}
+
+
+def render(previous, series, categories, sample, subjects=()):
+    """Keep confirmed failures until a newer observation explicitly clears each one."""
+    available, timestamp, metric = series
+    stamp, active = prior_status(previous, metric, timestamp, categories)
     try:
-        lines = policy(read, now)
+        when, complete, checks = sample()
     except (ValueError, KeyError, TypeError, OSError):
-        return "basetool_ci_policy_available 0\n"
-    return "\n".join(["basetool_ci_policy_available 1", *lines, ""])
+        when, complete, checks = 0, False, {}
+    if when < stamp:
+        complete, checks = False, {}
+    for key in active:
+        if when <= stamp or key not in checks:
+            if checks.get(key) == 0:
+                complete = False
+            checks[key] = 1
+    lines = [f"{available} {int(complete)}"]
+    if when or active:
+        lines.append(f"{timestamp} {max(stamp, when)}")
+    if subjects and when:
+        verified = sum(checks.get(key) == 0 for key in subjects)
+        lines.append(f"basetool_ci_release_verified_subjects {verified}")
+    lines.extend(f'{metric}{{category="{key}"}} {flag}' for key, flag in sorted(checks.items()))
+    return "\n".join([*lines, ""])
+
+
+def collect(read, now, previous=""):
+    """Read policy drift without treating an outage as a recovery."""
+    return render(
+        previous,
+        (
+            "basetool_ci_policy_available",
+            "basetool_ci_policy_observed_timestamp_seconds",
+            "basetool_ci_policy_drift",
+        ),
+        POLICY_CHECKS,
+        lambda: verdicts(
+            read,
+            now,
+            "policy-monitor",
+            "Verify repository policy",
+            "Check",
+            POLICY_CHECKS,
+            "Require complete policy evidence",
+        ),
+    )
+
+
+def previous_scrape(path):
+    """Bound reads from the local node exporter textfile."""
+    try:
+        with Path(path).open("r", encoding="ascii") as source:
+            data = source.read(MAX_SIZE + 1)
+    except FileNotFoundError:
+        return ""
+    if len(data) > MAX_SIZE:
+        raise CollectorError("Oversized metrics file")
+    return data
 
 
 def main():
@@ -108,8 +164,10 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     try:
-        write_atomically(args.output, collect(get, time.time()))
-    except CollectorError:
+        previous = previous_scrape(args.output)
+        now = time.time()
+        write_atomically(args.output, collect(get, now, previous))
+    except (OSError, ValueError, CollectorError):
         print("Could not write CI status", file=sys.stderr)
         return 1
     return 0
