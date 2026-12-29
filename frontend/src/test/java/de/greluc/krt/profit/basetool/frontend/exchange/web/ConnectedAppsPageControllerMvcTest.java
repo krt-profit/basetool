@@ -188,8 +188,10 @@ class ConnectedAppsPageControllerMvcTest {
             "Was du oder andere danach geändert haben, bleibt.",
             "Freigaben, die sie in dieser Zeit gestartet hat, enden. Bei Schiffen mit"
                 + " zurückgesetztem Typ enden auch deine.",
-            "Fällt ein Loaner weg, gehen auch deine eigenen Loadouts darauf und ihre Freigaben verloren. Sie kommen beim Rückgängigmachen nicht zurück.",
-            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Wähle ein wiederhergestelltes Loadout für den Einsatz erneut aus.");
+            "Fällt ein Loaner weg, gehen auch deine eigenen Loadouts darauf und ihre Freigaben"
+                + " verloren. Sie kommen beim Rückgängigmachen nicht zurück.",
+            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Wähle ein"
+                + " wiederhergestelltes Loadout für den Einsatz erneut aus.");
   }
 
   @Test
@@ -209,8 +211,10 @@ class ConnectedAppsPageControllerMvcTest {
             "Whatever you or others changed afterwards stays.",
             "Shares it started in that time end. On ships whose type is set back, yours"
                 + " end too.",
-            "Losing a loaner deletes all its loadouts and shares, including yours. Undo cannot bring them back.",
-            "Undo does not restore notes, Materialbörse offers or sale proceeds. Select a restored loadout again for its mission.");
+            "Losing a loaner deletes all its loadouts and shares, including yours. Undo cannot"
+                + " bring them back.",
+            "Undo does not restore notes, Materialbörse offers or sale proceeds. Select a restored"
+                + " loadout again for its mission.");
   }
 
   @Test

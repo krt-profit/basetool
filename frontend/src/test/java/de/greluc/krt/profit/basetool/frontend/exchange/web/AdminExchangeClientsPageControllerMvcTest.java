@@ -381,8 +381,10 @@ class AdminExchangeClientsPageControllerMvcTest {
             "Was danach jemand anderes geändert hat, bleibt.",
             "Freigaben, die sie seitdem gestartet hat, enden. Bei Schiffen mit"
                 + " zurückgesetztem Typ enden auch die des Mitglieds.",
-            "Fällt ein Loaner weg, gehen auch die eigenen Loadouts des Mitglieds darauf und ihre Freigaben verloren. Sie kommen beim Rückgängigmachen nicht zurück.",
-            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Das Mitglied muss ein wiederhergestelltes Loadout für den Einsatz erneut auswählen.");
+            "Fällt ein Loaner weg, gehen auch die eigenen Loadouts des Mitglieds darauf und ihre"
+                + " Freigaben verloren. Sie kommen beim Rückgängigmachen nicht zurück.",
+            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Das Mitglied"
+                + " muss ein wiederhergestelltes Loadout für den Einsatz erneut auswählen.");
     assertThat(html).contains("sich nicht wieder aktiv setzen, jetzt ist keins aktiv");
   }
 
@@ -402,8 +404,10 @@ class AdminExchangeClientsPageControllerMvcTest {
             "Whatever someone else changed afterwards stays.",
             "Shares it started since then end. On ships whose type is set back, the"
                 + " member's own end too.",
-            "Losing a loaner deletes all its loadouts and shares, including the member's own. Undo cannot bring them back.",
-            "Undo does not restore notes, Materialbörse offers or sale proceeds. The member must select a restored loadout again for its mission.");
+            "Losing a loaner deletes all its loadouts and shares, including the member's own. Undo"
+                + " cannot bring them back.",
+            "Undo does not restore notes, Materialbörse offers or sale proceeds. The member must"
+                + " select a restored loadout again for its mission.");
     assertThat(html).contains("could not be made active again, none is active now");
   }
 
