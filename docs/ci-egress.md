@@ -14,7 +14,8 @@ The key is the workflow file stem and job id. The
 | Job key | Extra destinations, beyond GitHub and Actions |
 | --- | --- |
 | `release-images/sign` (six legs), `ansible-controller/sign` | Registry and Sigstore |
-| `release-images/publish`, `promote/promote`, `promote/sync-testing`, `promote-testing/promote` (six legs) | Registry |
+| `release-images/publish`, `promote/sync-testing` | Registry |
+| `promote/promote`, `promote-testing/promote` (six legs) | Registry and Sigstore TUF only |
 | `release-publish/publish` | Release assets and Sigstore |
 | `release-publish/tag` when split from publication | None |
 | `base-images/sign`, `base-images/propose` when the base workflow is installed | Registry and Sigstore |
@@ -25,12 +26,17 @@ The key is the workflow file stem and job id. The
   Direct DNS goes only to configured resolvers over TCP or UDP port 53.
 - **Registry.** GHCR and its package content host serve image indexes, manifests and
   signatures. **Release assets** use GitHub uploads and the release asset CDN.
-- **Sigstore.** The public TUF CDN serves trust metadata. Fulcio issues certificates.
+- **Sigstore.** The public TUF CDN serves trust metadata. The separate `tuf` counter
+  can stay at zero when Cosign uses the installer's cache. Promotion may refresh that
+  metadata. The promotion policy excludes the other Sigstore services.
+  Fulcio issues certificates.
   Rekor receives transparency entries and the timestamp authority returns timestamps.
   Review [current log shards](https://github.com/sigstore/rekor-tiles#readme) when a
   destination changes. There is no automatic trust expansion.
 - **Acquisition.** The runner fetches pinned actions. Checkout, tool installation and
-  artifact downloads precede the protected operation. The policy comes from
+  artifact downloads precede the protected operation. Both promotion workflows install
+  Cosign once in each verify and promote job. The re-tag action only uses that binary.
+  The policy comes from
   `raw.githubusercontent.com` at the workflow SHA, checked against a literal SHA-256
   before both uses. The image and controller signers need no checkout. Artifact transfer
   can use the results receiver and signed Azure Blob redirects outside the guard. Keep
@@ -47,6 +53,8 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
    required job and matrix leg. Confirm that all expected steps actually ran, that no
    `other` packets appeared and that the final **Clean egress trial** step succeeded.
    A skipped publication or a read-only retry cannot establish write-path coverage.
+   The testing synchronization marker requires a successful tag move. If testing stays
+   ahead of stable, wait for a normal promotion that updates testing.
 2. Compare the digest displayed by that step with the checked-in policy and the two
    workflow pins. Review the endpoint inventory and any changes to the job since the
    trial. Address a missing service through a new reviewed code change and repeat the
@@ -58,8 +66,10 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
    and add the reviewed pair. The JSON format is
    `{"release-images/sign":"<64 lowercase hex characters>/<decimal run id>"}`.
    Use the run id from the workflow URL. The new job checks the successful main run
-   and its latest attempt's job records against the policy, including all six legs where
-   applicable. The API reads public GitHub records without tokens. Unavailable, expired,
+   and its latest attempt's job records against the policy. For image signing and
+   testing promotion it checks the exact job name and one successful marker each for
+   backend, frontend, ingest, keycloak, config and keycloak-spi. Duplicate or missing
+   modules fail the check. The API reads public records without tokens. Unavailable, expired,
    incomplete or mismatched evidence stops an approved job before the protected step.
 5. Check the next authorized operation for `Egress enforce` and zero `other` packets.
    Treat a changed workflow or runner image as a reason to repeat the review. Before

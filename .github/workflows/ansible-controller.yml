@@ -74,7 +74,7 @@ jobs:
       - name: Load the pinned runner egress policy
         id: egress
         env:
-          POLICY_HASH: 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+          POLICY_HASH: 15884db9017213e04edff2dbd8fc1db4950e5f3629f933a43076e0ca435212c9
           CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
         run: |
           set -euo pipefail
@@ -112,7 +112,7 @@ jobs:
         id: egress_result
         if: ${{ always() && steps.egress.outputs.mode != '' }}
         env:
-          POLICY_HASH: 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+          POLICY_HASH: 15884db9017213e04edff2dbd8fc1db4950e5f3629f933a43076e0ca435212c9
           CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
         run: |
           set -euo pipefail
@@ -120,6 +120,6 @@ jobs:
           printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
           python3 -I "$policy" finish
 
-      - name: Clean egress trial sign 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+      - name: Clean egress trial sign 15884db9017213e04edff2dbd8fc1db4950e5f3629f933a43076e0ca435212c9
         if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
         run: echo 'Review this trial before enabling enforcement.'

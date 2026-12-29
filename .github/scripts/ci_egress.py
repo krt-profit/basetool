@@ -27,24 +27,30 @@ SERVICES = {
     "github": ("api.github.com", "github.com"),
     "registry": ("ghcr.io", "pkg-containers.githubusercontent.com"),
     "release": ("uploads.github.com", "release-assets.githubusercontent.com"),
+    "tuf": ("tuf-repo-cdn.sigstore.dev",),
     "sigstore": (
-        "tuf-repo-cdn.sigstore.dev",
         "fulcio.sigstore.dev",
         "rekor.sigstore.dev",
         "log2025-1.rekor.sigstore.dev",
         "timestamp.sigstore.dev",
     ),
 }
-SIGNING = ("registry", "sigstore")
+SIGNING = ("tuf", "registry", "sigstore")
+VERIFICATION = ("tuf", "registry")
+MODULES = ("backend", "frontend", "ingest", "keycloak", "config", "keycloak-spi")
+MATRIX_JOBS = {
+    "release-images/sign": "Sign and attest ({})",
+    "promote-testing/promote": "Promote {}",
+}
 JOBS = {
     "ansible-controller/sign": SIGNING,
     "release-images/sign": SIGNING,
     "release-images/publish": ("registry",),
     "release-publish/tag": (),
-    "release-publish/publish": ("release", "sigstore"),
-    "promote/promote": ("registry",),
+    "release-publish/publish": ("tuf", "release", "sigstore"),
+    "promote/promote": VERIFICATION,
     "promote/sync-testing": ("registry",),
-    "promote-testing/promote": ("registry",),
+    "promote-testing/promote": VERIFICATION,
     "base-images/sign": SIGNING,
     "base-images/propose": SIGNING,
 }
@@ -77,6 +83,23 @@ def github(path):
         return json.load(result)
 
 
+def complete_trial(key, marker, response):
+    """Match one successful marker per expected matrix job in an untruncated attempt."""
+    if response["total_count"] != len(response["jobs"]):
+        return False
+    verified = [
+        task
+        for task in response["jobs"]
+        if task["conclusion"] == "success"
+        for step in task["steps"]
+        if step["name"] == marker and step["conclusion"] == "success"
+    ]
+    if key not in MATRIX_JOBS:
+        return len(verified) == 1
+    expected = Counter(MATRIX_JOBS[key].format(module) for module in MODULES)
+    return Counter(task["name"] for task in verified) == expected
+
+
 def enforce(key, env):
     """Bind the operator's per-job approval to a full, clean main trial of this policy."""
     approvals = json.loads(env.get("CI_EGRESS_APPROVALS") or "{}")
@@ -105,14 +128,7 @@ def enforce(key, env):
         raise ValueError("invalid trial run")
     response = github(f"{trial}/attempts/{int(run['run_attempt'])}/jobs?per_page=100")
     marker = f"Clean egress trial {job} {digest}"
-    verified = [
-        task
-        for task in response["jobs"]
-        if task["conclusion"] == "success"
-        and any(s["name"] == marker and s["conclusion"] == "success" for s in task["steps"])
-    ]
-    expected = 6 if key in {"release-images/sign", "promote-testing/promote"} else 1
-    if len(verified) != expected or response["total_count"] != len(response["jobs"]):
+    if not complete_trial(key, marker, response):
         raise ValueError("incomplete trial")
     return True
 
@@ -256,7 +272,9 @@ def finish(key, mode, uid):
             raise ValueError("unexpected egress blocked")
         print("::warning::Unexpected egress observed. Review the policy before activation.")
         return False
-    if not all(counts[group] for group in JOBS[key] or ("github",)):
+    # Cosign can reuse trust metadata cached during installation.
+    required = JOBS[key] or ("github",)
+    if not all(counts[group] for group in required if group != "tuf"):
         print("::warning::Incomplete egress trial. Exercise every required service.")
         return False
     return mode == "report"

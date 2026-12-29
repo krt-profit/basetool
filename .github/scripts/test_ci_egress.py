@@ -16,7 +16,13 @@ import ci_egress as policy
 import yaml
 
 DIGEST = hashlib.sha256(Path(policy.__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+GITHUB = Path(__file__).resolve().parents[1]
 JOB = "release-images/sign"
+MODULES = ("backend", "frontend", "ingest", "keycloak", "config", "keycloak-spi")
+MATRIX_NAMES = {
+    JOB: "Sign and attest ({})",
+    "promote-testing/promote": "Promote {}",
+}
 ENV = {
     "GITHUB_ACTIONS": "true",
     "GITHUB_REPOSITORY": policy.REPO,
@@ -28,6 +34,27 @@ ENV = {
 }
 UID = 1001
 OTHER = "198.51.100.10"
+
+
+def workflow(name):
+    """Read the actual job definitions, resolving YAML step aliases."""
+    return yaml.safe_load((GITHUB / "workflows" / f"{name}.yml").read_text(encoding="utf-8"))
+
+
+def trial_jobs(key, modules):
+    """Produce successful job records with one policy marker per matrix leg."""
+    marker = f"Clean egress trial {key.split('/')[1]} {DIGEST}"
+    return {
+        "total_count": len(modules),
+        "jobs": [
+            {
+                "name": MATRIX_NAMES[key].format(module),
+                "conclusion": "success",
+                "steps": [{"name": marker, "conclusion": "success"}],
+            }
+            for module in modules
+        ],
+    }
 
 
 class TrialTests(unittest.TestCase):
@@ -44,8 +71,7 @@ class TrialTests(unittest.TestCase):
             "event": "push",
             "run_attempt": 1,
         }
-        marker = {"name": f"Clean egress trial sign {DIGEST}", "conclusion": "success"}
-        self.jobs = {"total_count": 6, "jobs": [{"conclusion": "success", "steps": [marker]}] * 6}
+        self.jobs = trial_jobs(JOB, MODULES)
 
     def test_scoped_hosted_context(self):
         self.assertEqual(policy.job_key(ENV), JOB)
@@ -60,19 +86,55 @@ class TrialTests(unittest.TestCase):
             self.assertFalse(policy.enforce(JOB, dict(self.approved, CI_EGRESS_APPROVALS="{}")))
             request.assert_not_called()
 
-    def test_successful_review_requires_all_six_matrix_jobs(self):
+    def test_review_uses_the_complete_latest_attempt(self):
         with patch.object(policy, "github", side_effect=[self.run, self.jobs]) as request:
             self.assertTrue(policy.enforce(JOB, self.approved))
             self.assertEqual(
                 request.call_args_list, [call("17"), call("17/attempts/1/jobs?per_page=100")]
             )
-        self.jobs["jobs"].pop()
-        self.jobs["total_count"] = 5
+
+        self.jobs["total_count"] += 1
         with (
             patch.object(policy, "github", side_effect=[self.run, self.jobs]),
             self.assertRaises(ValueError),
         ):
             policy.enforce(JOB, self.approved)
+
+    def test_only_one_success_per_expected_module_qualifies(self):
+        for key, name in MATRIX_NAMES.items():
+            source, job = key.split("/")
+            matrix = workflow(source)["jobs"][job]
+            self.assertCountEqual(matrix["strategy"]["matrix"]["module"], MODULES)
+            self.assertEqual(matrix["name"], name.format("${{ matrix.module }}"))
+            run = dict(self.run, path=f".github/workflows/{source}.yml")
+            env = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({key: f"{DIGEST}/17"}))
+            with patch.object(policy, "github", side_effect=[run, trial_jobs(key, MODULES[::-1])]):
+                self.assertTrue(policy.enforce(key, env))
+            for modules in (
+                MODULES[:1] * 6,
+                MODULES[:-1],
+                (*MODULES[:-1], MODULES[0]),
+                (*MODULES, MODULES[0]),
+                (*MODULES[:-1], "unexpected"),
+            ):
+                with (
+                    self.subTest(key=key, modules=modules),
+                    patch.object(policy, "github", side_effect=[run, trial_jobs(key, modules)]),
+                    self.assertRaises(ValueError),
+                ):
+                    policy.enforce(key, env)
+
+    def test_skipped_testing_write_cannot_qualify(self):
+        key = "promote/sync-testing"
+        run = dict(self.run, path=".github/workflows/promote.yml", event="workflow_dispatch")
+        env = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({key: f"{DIGEST}/17"}))
+        marker = {"name": f"Clean egress trial sync-testing {DIGEST}", "conclusion": "skipped"}
+        jobs = {"total_count": 1, "jobs": [{"conclusion": "success", "steps": [marker]}]}
+        with patch.object(policy, "github", side_effect=[run, jobs]), self.assertRaises(ValueError):
+            policy.enforce(key, env)
+        marker["conclusion"] = "success"
+        with patch.object(policy, "github", side_effect=[run, jobs]):
+            self.assertTrue(policy.enforce(key, env))
 
     def test_failed_untrusted_or_stale_trials_are_refused(self):
         for run in (
@@ -108,6 +170,17 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             policy.endpoints(JOB, {"ACTIONS_RUNTIME_URL": f"https://{host}.example.org/"})
 
+    def test_promotion_can_refresh_trust_metadata_without_signing_access(self):
+        tuf = "tuf-repo-cdn.sigstore.dev"
+        self.assertIn(tuf, policy.endpoints(JOB, {}))
+        for key in ("promote/promote", "promote-testing/promote"):
+            hosts = policy.endpoints(key, {})
+            self.assertIn(tuf, hosts)
+            self.assertNotIn("fulcio.sigstore.dev", hosts)
+            self.assertNotIn("rekor.sigstore.dev", hosts)
+        for key in ("promote/sync-testing", "release-images/publish"):
+            self.assertNotIn(tuf, policy.endpoints(key, {}))
+
     def test_dns_snapshot_is_dual_stack_isolated_and_fresh(self):
         resolvers = "nameserver 192.0.2.53\n"
         with (
@@ -132,6 +205,17 @@ class NetworkTests(unittest.TestCase):
                         self.assertNotIn(OTHER, "\n".join(rules))
                         self.assertTrue(rules[-1].endswith(f"dst-other -j {verdict}"))
                         self.assertEqual(any("-p udp --dport 53" in r for r in rules), version == 4)
+
+    def test_cached_trust_metadata_is_optional_and_cannot_replace_the_registry(self):
+        for counts, clean in (({"registry": 1}, True), ({"tuf": 1}, False)):
+            with (
+                patch.object(policy, "counters", return_value=counts),
+                patch.object(policy, "remove"),
+                patch.object(Path, "open", mock_open()),
+                patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(policy.finish("promote/promote", "report", UID), clean)
 
     def test_family_failure_removes_only_the_guard_and_never_grants_enforcement(self):
         for block in (False, True):
@@ -180,16 +264,62 @@ class NetworkTests(unittest.TestCase):
 class WiringTests(unittest.TestCase):
     """Keep the policy checksummed and active across every privileged operation."""
 
+    def test_retag_does_not_install_tools_inside_the_guard(self):
+        path = GITHUB / "actions/retag-verified-digest/action.yml"
+        nested = yaml.safe_load(path.read_text(encoding="utf-8"))["runs"]["steps"]
+        self.assertTrue(any("cosign verify" in step.get("run", "") for step in nested))
+        self.assertFalse(any("uses" in step for step in nested))
+
+    def test_all_retag_callers_install_pinned_cosign_before_verification_or_guard(self):
+        release = workflow("release-images")["env"]["COSIGN_RELEASE"]
+        for source in ("promote", "promote-testing"):
+            jobs = workflow(source)["jobs"]
+            for job in ("verify", "promote"):
+                with self.subTest(source=source, job=job):
+                    steps = jobs[job]["steps"]
+                    retag = [
+                        i
+                        for i, step in enumerate(steps)
+                        if step.get("uses") == "./.github/actions/retag-verified-digest"
+                    ]
+                    self.assertTrue(retag)
+                    installers = [
+                        i
+                        for i, step in enumerate(steps)
+                        if step.get("uses", "").startswith("sigstore/cosign-installer@")
+                    ]
+                    self.assertEqual(len(installers), 1)
+                    install = steps[installers[0]]
+                    self.assertNotIn("if", install)
+                    self.assertRegex(install["uses"], r"@[a-f0-9]{40}$")
+                    self.assertEqual(install["with"]["cosign-release"], release)
+                    self.assertLess(installers[0], min(retag))
+                    if job == "promote":
+                        start = next(
+                            i for i, step in enumerate(steps) if step.get("id") == "egress"
+                        )
+                        self.assertLess(installers[0], start)
+                    else:
+                        self.assertEqual(steps[retag[0]]["with"]["verify-only"], "true")
+
+    def test_sync_trial_requires_the_conditional_write_to_succeed(self):
+        steps = workflow("promote")["jobs"]["sync-testing"]["steps"]
+        write = next(step for step in steps if "retag.sh" in step.get("run", ""))
+        self.assertEqual(write["if"], "steps.decide.outputs.move == 'true'")
+        self.assertEqual(write.get("id"), "move_testing")
+        self.assertEqual(
+            steps[-1]["if"],
+            "${{ success() && steps.egress_result.outputs.clean == 'true' && steps.move_testing.outcome == 'success' }}",
+        )
+
     def test_pinned_policy_order_and_cleanup(self):
-        workflows = Path(__file__).resolve().parents[1] / "workflows"
         bootstrap = None
         cleanup = None
         for key in policy.JOBS:
-            workflow, name = key.split("/")
-            path = workflows / (workflow + ".yml")
-            if workflow == "base-images" and not path.exists():
+            source, name = key.split("/")
+            if source == "base-images" and not (GITHUB / "workflows/base-images.yml").exists():
                 continue
-            jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+            jobs = workflow(source)["jobs"]
             if name == "tag" and name not in jobs:
                 continue
             steps = jobs[name]["steps"]
@@ -233,7 +363,7 @@ class WiringTests(unittest.TestCase):
                     )
                 ):
                     self.assertTrue(start < index < finish)
-            if name in {"sign", "tag"} and workflow != "base-images":
+            if name in {"sign", "tag"} and source != "base-images":
                 self.assertFalse(
                     any(s.get("uses", "").startswith("actions/checkout@") for s in steps)
                 )

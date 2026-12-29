@@ -988,9 +988,9 @@ blocking every deploy; it is logged loudly on every skipped verification.
 
 **Version compatibility.** cosign is not backward-compatible across majors: cosign 3.x verifies
 both 2.x and 3.x keyless signatures, but cosign 2.x **cannot** verify 3.x signatures. The CI and
-the host therefore run **one** pinned cosign release: `release-images.yml` and the
-`retag-verified-digest` action pass it to `sigstore/cosign-installer` as `cosign-release`, the host
-role installs the same release by sha256, and a bump moves all three together
+the host therefore run **one** pinned cosign release. Release Images, both promotion workflows,
+the release verification action and the controller publisher pass it to `sigstore/cosign-installer`
+as `cosign-release`. The host role installs the same release by SHA-256. Update the pins together
 ([`dependency-pins.md`](../dependency-pins.md)). The host must never run a lower major than the CI
 signs with — otherwise the fail-closed gate blocks every deploy. Since 3.1.6, `cosign verify`
 accepts a new-format bundle only with the predicate type `cosign sign` writes
@@ -1052,7 +1052,8 @@ on a genuinely bad signature, which still aborts fail-closed.
 · `scripts/deploy.test.sh` (signature-gate self-tests, including the anchored identity) ·
 `.github/workflows/promote.yml` (pinned identity) · `scripts/check-cosign-identity.py` (repo-lint:
 every copy anchored and identical) · `.github/workflows/release-images.yml` (`ref-guard`,
-`COSIGN_RELEASE`) · `.github/actions/retag-verified-digest` (`cosign-release`) ·
+`COSIGN_RELEASE`) · `.github/workflows/promote-testing.yml` · `.github/actions/verify-one-release` ·
+`.github/workflows/ansible-controller.yml` · `.github/actions/retag-verified-digest` (verification) ·
 `ansible/roles/basetool_host/tasks/15-cosign.yml` · **Runbook:** `docs/deployment.md` → *Signature verification (cosign)* · **Decision:** ADR-0075
 
 ### REQ-OPS-016 — Deploy host runtime hardening
@@ -5075,7 +5076,12 @@ and must send no telemetry to another service.
 **Acceptance**
 
 - [ ] Report by default. A separate per-job operator approval must identify a successful
-      main trial of the same policy with all required matrix legs and no unknown traffic.
+      main trial of the same policy with no unknown traffic. Signing and testing promotion
+      require exactly one successful marker per expected module. Synchronizing testing
+      requires a successful tag write. A skipped write cannot qualify.
+- [ ] Install the pinned Cosign release once per promotion job, before the guard or
+      verify-only operation. Allow verification to refresh cached TUF metadata without
+      granting the promotion jobs access to signing services.
 - [ ] Restrict new runner-user connections on both IP families to the reviewed destinations
       and necessary local services when approved. A missing proof or failed installation
       then stops the protected operation.
