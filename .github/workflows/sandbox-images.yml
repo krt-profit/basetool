@@ -31,6 +31,7 @@ on:
       - scripts/build-sandbox-realm.py
       - scripts/keycloak/**
       - .github/actions/setup-buildx/**
+      - .github/actions/check-sandbox-image/**
       - .github/scripts/sandbox_image_plan.py
       - .github/workflows/sandbox-images.yml
   pull_request:
@@ -42,6 +43,7 @@ on:
       - docker/sandbox/app.Dockerfile
       - docker/sandbox/keycloak/**
       - docker-compose.sandbox-build.yml
+      - .github/actions/check-sandbox-image/**
       - .github/scripts/sandbox_image_plan.py
       - .github/workflows/sandbox-images.yml
   workflow_dispatch:
@@ -84,6 +86,10 @@ jobs:
           if [ "$PUBLISH" != "true" ]; then
             echo "ref ${REF}: this run publishes nothing"
             exit 0
+          fi
+          if [ "$GITHUB_REF_PROTECTED" != "true" ]; then
+            echo "::error::${REF} must be protected to publish sandbox images"
+            exit 1
           fi
           case "$REF" in
             refs/heads/main)
@@ -154,96 +160,56 @@ jobs:
           echo "$matrix"
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
 
+  check:
+    name: Check basetool-sandbox-${{ matrix.image }} (${{ matrix.arch }})
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.ref != 'refs/heads/main' && github.ref_type != 'tag')
+    needs: [ref-guard, plan]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy: &platforms
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - &verify
+        name: Build and verify the sandbox image
+        id: verify
+        uses: ./.github/actions/check-sandbox-image
+        with:
+          image: ${{ matrix.image }}
+          arch: ${{ matrix.arch }}
+          trivy-version: ${{ env.TRIVY_VERSION }}
+
   build:
     name: Build and check basetool-sandbox-${{ matrix.image }} (${{ matrix.arch }})
+    if: &can-publish >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref_protected && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     needs: [ref-guard, plan]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    strategy: *platforms
     env:
       IMAGE: ${{ matrix.image }}
       ARCH: ${{ matrix.arch }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Set up Docker Buildx
-        uses: ./.github/actions/setup-buildx
-
-      - name: Build the image for this platform
-        run: |
-          set -euo pipefail
-          created="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "CREATED=${created}" >> "$GITHUB_ENV"
-          docker buildx bake --file docker-compose.sandbox-build.yml "${IMAGE}-dev" \
-            --set "*.platform=linux/${ARCH}" \
-            --set "${IMAGE}-dev.labels.org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --set "${IMAGE}-dev.labels.org.opencontainers.image.created=${created}" \
-            --set "${IMAGE}-dev.tags=basetool-sandbox-${IMAGE}:check" \
-            --load
-          docker image inspect "basetool-sandbox-${IMAGE}:check" \
-            --format '{{.Os}}/{{.Architecture}} revision={{index .Config.Labels "org.opencontainers.image.revision"}} created={{index .Config.Labels "org.opencontainers.image.created"}}'
-
-      - name: guard / The image refuses the prod profile
-        if: matrix.image != 'keycloak'
-        run: |
-          set -uo pipefail
-          status=0
-          output="$(timeout 120 docker run --rm -e SPRING_PROFILES_ACTIVE=prod \
-            "basetool-sandbox-${IMAGE}:check" 2>&1)" || status=$?
-          if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
-            echo "::error::basetool-sandbox-${IMAGE} (${ARCH}) did not refuse the prod profile (exit ${status})" >&2
-            printf '%s\n' "$output" | tail -40 >&2
-            exit 1
-          fi
-          if ! printf '%s\n' "$output" | grep -q "This is a sandbox image"; then
-            echo "::error::basetool-sandbox-${IMAGE} (${ARCH}) stopped, but not because of the sandbox guard" >&2
-            printf '%s\n' "$output" | tail -40 >&2
-            exit 1
-          fi
-          echo "basetool-sandbox-${IMAGE} (${ARCH}) refuses the prod profile"
-
-      - name: guard / The Keycloak image refuses a non-dev start
-        if: matrix.image == 'keycloak'
-        run: |
-          set -uo pipefail
-          for command in "start" "start --optimized" "build"; do
-            read -r -a args <<< "$command"
-            status=0
-            output="$(timeout 60 docker run --rm basetool-sandbox-keycloak:check "${args[@]}" 2>&1)" \
-              || status=$?
-            if [ "$status" -ne 64 ]; then
-              echo "::error::basetool-sandbox-keycloak (${ARCH}) did not refuse '${command}' (exit ${status})" >&2
-              printf '%s\n' "$output" | tail -40 >&2
-              exit 1
-            fi
-            if ! printf '%s\n' "$output" | grep -q "only runs as 'start-dev'"; then
-              echo "::error::basetool-sandbox-keycloak (${ARCH}) stopped on '${command}', but not because of the sandbox guard" >&2
-              printf '%s\n' "$output" | tail -40 >&2
-              exit 1
-            fi
-          done
-          echo "basetool-sandbox-keycloak (${ARCH}) refuses every command but start-dev"
-
-      - name: secrets / Scan the image for secrets
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
-        with:
-          version: ${{ env.TRIVY_VERSION }}
-          image-ref: basetool-sandbox-${{ matrix.image }}:check
-          scanners: secret
-          exit-code: '1'
-          format: table
+      - *checkout
+      - *verify
 
       - name: Log in to GHCR
-        if: env.PUBLISH == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ${{ env.REGISTRY }}
@@ -265,7 +231,8 @@ jobs:
               raise SystemExit("::error::Missing or expired runtime base deadline")
 
       - name: Push the checked image by digest
-        if: env.PUBLISH == 'true'
+        env:
+          CREATED: ${{ steps.verify.outputs.created }}
         run: |
           set -euo pipefail
           target="${IMAGE}-dev"
@@ -288,7 +255,6 @@ jobs:
           echo "pushed ${name}@${digest}"
 
       - name: Upload the digest
-        if: env.PUBLISH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: sandbox-digest-${{ matrix.image }}-${{ matrix.arch }}
@@ -298,7 +264,7 @@ jobs:
 
   publish:
     name: Publish basetool-sandbox-${{ matrix.image }}
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    if: *can-publish
     needs: [ref-guard, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -376,7 +342,7 @@ jobs:
 
   smoke:
     name: Smoke-test the published images
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    if: *can-publish
     needs: publish
     permissions:
       contents: read
