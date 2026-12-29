@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.RouteAvoidances;
+import de.greluc.krt.profit.basetool.technical.ExactIntegerDeserializer;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Frontend mirror of the backend {@code RouteRequest}: a request for a trade route (REQ-TRADE-017,
@@ -68,5 +70,5 @@ public record RouteRequest(
     RouteOfferFilters offers,
     RouteAvoidances avoided,
     Integer plannedRuns,
-    Integer safetyMarginPercent,
+    @JsonDeserialize(using = ExactIntegerDeserializer.class) Integer safetyMarginPercent,
     RouteStopTimes stopTimes) {}

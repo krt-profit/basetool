@@ -56,9 +56,10 @@ exists, a `package` rule assigns its tree (for example `audit`, `kernel`, `orgun
 (test source set, package `…backend.architecture`)
 
 
-**Cross-application technical algorithms have a separate owner.** `technical-support` depends on
-Micrometer observation only and owns inbound-string normalization, the limit on inbound decimal
-numbers (REQ-API-030) and observation URL privacy.
+**Cross-application technical algorithms have a separate owner.** `technical-support` exposes
+Micrometer observation as its sole runtime API dependency. It owns inbound-string normalization,
+decimal scale limits and exact whole-number binding (REQ-API-030), and observation URL privacy.
+Applications using the field-specific integer reader supply Jackson at runtime (ADR-0366).
 The backend, frontend and ingest depend on it; it depends on none of their packages. Application
 components and binding facades retain local registration and delegate to that library (ADR-0366).
 No domain logic or security policy enters it, and logging-support remains limited to log hygiene.

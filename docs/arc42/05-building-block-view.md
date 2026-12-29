@@ -596,8 +596,9 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
 - **`keycloak-theme/krt-theme`** — not a Gradle module: the `login` and `account` themes in the
   organisation's design, shipped inside the config bundle.
 - **`technical-support`** — a small shipped library for identical string normalization, the limit
-  on inbound decimal numbers and observation request-target privacy. The three applications retain bean/binding adapters and depend
-  inward on this library; it owns no domain or security wiring ([ADR-0366](../adr/0366-shared-technical-algorithms-have-one-runtime-owner.md)).
+  on inbound decimal numbers, exact integer binding and observation request-target privacy.
+  The three applications retain bean and binding adapters and depend inward on this library.
+  It owns no domain or security wiring ([ADR-0366](../adr/0366-shared-technical-algorithms-have-one-runtime-owner.md)).
 - **`tls-support`** — a small shipped library for the internal mutual-TLS contract: the TLS 1.3 /
   HTTP/2 client context, the TLS 1.3 restriction of the OTLP span exporter
   (`OtlpExportTlsConfiguration`), the service allow-list each application port checks in the handshake

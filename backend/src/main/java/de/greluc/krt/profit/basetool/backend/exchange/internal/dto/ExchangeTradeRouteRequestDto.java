@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.MonitoringFilter;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
+import de.greluc.krt.profit.basetool.technical.ExactIntegerDeserializer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * What a client asks a trade route for (REQ-TXCH-012). A member left out has the value of a fresh
@@ -82,7 +84,8 @@ public record ExchangeTradeRouteRequestDto(
     @Nullable @Valid ExchangeTradeAvoidancesDto avoided,
     @Nullable Integer plannedRuns,
     @Nullable @Valid ExchangeTradeStopTimesDto stopTimes,
-    @Nullable Integer safetyMarginPercent) {
+    @Nullable @JsonDeserialize(using = ExactIntegerDeserializer.class)
+        Integer safetyMarginPercent) {
 
   /**
    * The minutes to compute with instead of the member's own. What is left out has the default.

@@ -1111,7 +1111,9 @@ The decision and the measurements behind it are in
 - [x] The margin can make another route the best one.
 - [x] Cargo aboard keeps its cost.
 - [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
-- [x] A margin below 0 or above 25 is refused; a request without one counts with 5 %.
+- [x] The web and Exchange reject a margin below 0, above 25 or with a fractional part. A whole
+  value such as 5.0 is valid. An omitted margin means 5 %. *`RouteProxyControllerTest`,
+  `RouteRequestValidationTest`, `ExchangeTradeRouteJobsTest`*
 - [x] The form keeps a margin of 0 as 0. On a phone a new search at zero updates the capital and
   hides the duplicate profit for the same cargo. *`TradeRoutesE2eTest`*
 - [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.

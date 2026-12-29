@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
 import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import de.greluc.krt.profit.basetool.technical.ExactIntegerDeserializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -41,6 +42,7 @@ import java.util.stream.Stream;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * A request for a trade route (REQ-TRADE-017, REQ-TRADE-020 to REQ-TRADE-026). Only the ship list
@@ -86,7 +88,11 @@ public record RouteRequest(
     @With @Valid RouteAvoidances avoided,
     @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns,
     @With @Nullable @Valid RouteStopTimes stopTimes,
-    @With @Min(0) @Max(RouteRequestLimits.MAX_SAFETY_MARGIN_PERCENT) Integer safetyMarginPercent) {
+    @With
+        @Min(0)
+        @Max(RouteRequestLimits.MAX_SAFETY_MARGIN_PERCENT)
+        @JsonDeserialize(using = ExactIntegerDeserializer.class)
+        Integer safetyMarginPercent) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {

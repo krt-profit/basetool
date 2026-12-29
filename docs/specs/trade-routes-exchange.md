@@ -324,7 +324,8 @@ capital per ship; per hangar ship optionally the loadout: the active one, the de
 one by its id), n from 2 to the search limit, round trip, start and end terminal, the objective
 with its time limit or minimum profit, the place and commodity filters, forced and excluded
 terminals, avoided jump connections and systems, illegal and warning commodities, probably
-available, the rating thresholds, planned runs and the safety margin (REQ-TRADE-200). A field left out takes the value of a fresh form
+available, the rating thresholds, planned runs and the safety margin (REQ-TRADE-200). The margin
+must be a whole number from 0 to 25. An omitted field takes the value of a fresh form
 (REQ-TRADE-027), never the browser's last values. For the loadout that is the active one with
 `exchange.loadouts.read` and the default one without (REQ-LXCH-010).
 

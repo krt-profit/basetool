@@ -103,6 +103,7 @@ class RouteRequestValidationTest {
         "\"plannedRuns\":100",
         "\"safetyMarginPercent\":0",
         "\"safetyMarginPercent\":25",
+        "\"safetyMarginPercent\":5.0",
         "\"avoided\":{}",
         "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\""
@@ -268,6 +269,7 @@ class RouteRequestValidationTest {
         "\"offers\":{\"maxBugs\":%s}",
         "\"offers\":{\"minAvailabilityPercent\":%s}",
         "\"maxStops\":%s",
+        "\"safetyMarginPercent\":%s",
         "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":%s",
         "\"objective\":\"FASTEST\",\"minimumProfit\":%s",
         "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"count\":%s}]",
@@ -286,6 +288,12 @@ class RouteRequestValidationTest {
             assertTimeoutPreemptively(
                 Duration.ofSeconds(5), () -> isRefused(field.formatted("-1e100000000"))))
         .isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.5", "4.5", "25.9"})
+  void aFractionalSafetyMarginIsRefused(String margin) {
+    assertThat(isRefused("\"safetyMarginPercent\":" + margin)).isTrue();
   }
 
   @Test

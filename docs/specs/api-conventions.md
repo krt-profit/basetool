@@ -1944,6 +1944,9 @@ never on its exponent. The limit is `DecimalLimits` in `technical-support`. It c
 
 - **Request bodies (backend):** every `BigDecimal` of a JSON body, sent as a number or as a string,
   in a property, a list or a map (`DecimalLimitModule` on the primary mapper).
+- **Whole-number JSON fields using `ExactIntegerDeserializer` (frontend and backend):** a decimal
+  token must meet the same scale limit before conversion and represent an exact 32-bit integer.
+  The safety margin in web and Exchange route requests uses this reader (REQ-TRADE-200).
 - **Forms and request parameters (frontend and backend):** every `BigDecimal` bound from text
   (`LimitedBigDecimalEditor` through each application's `GlobalBindingAdvice`). The text also has at
   most 1 000 characters, the length Jackson allows a JSON number.
