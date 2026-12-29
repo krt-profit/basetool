@@ -176,6 +176,33 @@ test('a convoy names what each ship earns before and now', () => {
     assert.match(text, /50 aUEC → 50 aUEC \(±0 aUEC\)/);
 });
 
+test('a convoy compares both profits per ship and flags a cautious loss', () => {
+    const text = shown(
+        {
+            before: {
+                profit: 150,
+                cautious: { profit: 110 },
+                profitPerShip: [100, 50],
+                cautiousProfitPerShip: [60, 50],
+            },
+            lines: [],
+        },
+        {
+            profit: 200,
+            cautious: { profit: 45 },
+            ships: [
+                { profit: 150, cautious: { profit: -5 } },
+                { profit: 50, cautious: { profit: 50 } },
+            ],
+        },
+    );
+
+    assert.match(text, /100 aUEC → 150 aUEC \(\+50 aUEC\)/);
+    assert.match(text, /class="text-warning">cautious&lt;60 aUEC → -5 aUEC/);
+    assert.doesNotMatch(text, /cautious&lt;50 aUEC/);
+    assert.match(text, /figure\.cautious.*?45 aUEC.*?before&lt;110 aUEC/s);
+});
+
 test('a route without a plan before it shows nothing', () => {
     assert.equal(shown(null), 'null');
 });

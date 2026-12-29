@@ -1078,7 +1078,10 @@ The decision and the measurements behind it are in
 - An answer tells the expected and the cautious earnings of the same cargo: for the route, each ship and
   each candidate's route, for an alternative commodity and for an onward flight, and at each trade both
   prices. Prices, revenue and profit without a further word are the expected ones; the capital is the cash
-  needed at the cautious prices.
+  needed at the cautious prices. Figures for the plan before an edit, the current plan and each
+  candidate give both profits per ship in the order of the ships on that route. The edit comparison
+  shows both when they differ and flags a cautious loss. Each alternative shows both pairs of unit
+  prices when they differ.
 - **In a flight** the margin counts only for what is still to be traded. A traded job is exact, so with every
   tick the cautious profit comes closer to the expected one (REQ-TRADE-139).
   A replan adds up the peak outlay of each ship over the whole flight. At each stop a ship
@@ -1107,7 +1110,8 @@ The decision and the measurements behind it are in
 - [x] Cargo aboard keeps its cost.
 - [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
 - [x] A margin below 0 or above 25 is refused; a request without one counts with 5 %.
-- [x] The form keeps a margin of 0 as 0.
+- [x] The form keeps a margin of 0 as 0. On a phone a new search at zero updates the capital and
+  hides the duplicate profit for the same cargo. *`TradeRoutesE2eTest`*
 - [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.
 - [x] A route tells both earnings, of all ships and of each one.
 - [x] A ticked job takes its margin out of the flight's cautious profit, at the paid price.
@@ -1117,7 +1121,8 @@ The decision and the measurements behind it are in
 `RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`, `FlightEditTest`,
 `CandidateSearchTest`, `SearchQualityTest`, `RouteRequestValidationTest`, `RouteRequestResolverTest`,
 `RouteFingerprintTest`, `RouteDescriberTest`, `FlightsTest`, `TradeRouteTest`, `SavedRouteServiceTest`,
-`V802CautiousProfitMigrationTest`, `:frontend:testRouteRequestJs`, `:frontend:testRouteResultJs` ·
+`V802CautiousProfitMigrationTest`, `:frontend:testRouteRequestJs`, `:frontend:testRouteResultJs`,
+`:frontend:testRouteChangesJs`, `:frontend:testRouteEditDialogsJs` ·
 **Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`,
 `ShipResult`, `CautiousEarnings`, `FlownRoute`, V802
 

@@ -20,6 +20,7 @@
 /** What an edit step did to the plan before it (REQ-TRADE-051, REQ-TRADE-057). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { isCautious } from '/js/traderoute/route-cautious.js';
 import { comparedFigures } from '/js/traderoute/route-deviations.js';
 import { decimal, money, signed } from '/js/traderoute/route-format.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
@@ -103,6 +104,38 @@ function amount({ status, scuBefore = 0, scuAfter = 0 }) {
 }
 
 /**
+ * Formats the change in profit on one ship.
+ *
+ * @param {number} old the earlier profit
+ * @param {number} now the new profit
+ * @returns {string} both profits and the absolute difference
+ */
+function profitChange(old, now) {
+    return `${money(old)} → ${money(now)} (${signed(now - old, money)})`;
+}
+
+/**
+ * Compares a ship's expected profit and the profit at the cautious prices.
+ *
+ * @param {ApiDto<'TradeRouteFigures'>} before the plan before the edit
+ * @param {ApiDto<'TradeRouteShare'>} ship the new plan for the ship
+ * @param {number} index the ship's place in the convoy
+ * @returns {KrtHtml} the expected comparison and any different cautious one
+ */
+function shipProfits(before, ship, index) {
+    const old = before.profitPerShip?.[index] ?? 0;
+    const now = ship.profit ?? 0;
+    const earlier = before.cautiousProfitPerShip?.[index] ?? old;
+    const current = ship.cautious?.profit ?? now;
+    const expected = profitChange(old, now);
+    if (earlier === old && current === now) return krtHtml`${expected}`;
+    return krtHtml`${expected} <span${current < 0 ? krtHtml` class="text-warning"` : ''}>${routeText(
+        'cautious',
+        profitChange(earlier, current),
+    )}</span>`;
+}
+
+/**
  * Renders the figures, the change list and what each ship of a convoy earns beside the plan before.
  *
  * @param {TimelineSource} source what the route is drawn from
@@ -117,6 +150,9 @@ export function changeBlock(source) {
     const unsellable = lines.filter(({ status }) => status === 'NOT_SELLABLE_AS_PLANNED').length;
     const reduced = lines.filter(({ status }) => status === 'REDUCED').length;
     const ships = route.ships ?? [];
+    const careful =
+        isCautious(before.profit, before.cautious?.profit) ||
+        isCautious(route.profit, route.cautious?.profit);
     return krtHtml`<section class="route-changes" aria-label="${routeText('changes')}">
         ${source.editing?.step ? krtHtml`<p class="text-muted">${source.editing.step}</p>` : ''}
         ${
@@ -130,11 +166,19 @@ export function changeBlock(source) {
                   )}</button></div>`
                 : ''
         }
-        ${comparedFigures({
-            profit: compared(before.profit, route.profit),
-            seconds: compared(before.seconds, route.seconds),
-            profitPerHour: compared(before.profitPerHour, route.profitPerHour),
-        })}
+        ${comparedFigures(
+            {
+                profit: compared(before.profit, route.profit),
+                seconds: compared(before.seconds, route.seconds),
+                profitPerHour: compared(before.profitPerHour, route.profitPerHour),
+            },
+            careful
+                ? compared(
+                      before.cautious?.profit ?? before.profit,
+                      route.cautious?.profit ?? route.profit,
+                  )
+                : undefined,
+        )}
         ${groups.map(
             ([name, held]) =>
                 krtHtml`<div data-change="${name}"><h4>${routeText(`change.${name}`)}</h4><ul>${held.map(
@@ -147,13 +191,10 @@ export function changeBlock(source) {
         }</p>
         ${
             ships.length > 1
-                ? krtHtml`<p class="form-hint"><strong>${routeText('perShip')}:</strong> ${ships
-                      .map((ship, index) => {
-                          const old = before.profitPerShip?.[index] ?? 0;
-                          const now = ship.profit ?? 0;
-                          return `${shipLabel(source, index)} ${money(old)} → ${money(now)} (${signed(now - old, money)})`;
-                      })
-                      .join(' · ')}</p>`
+                ? krtHtml`<p class="form-hint"><strong>${routeText('convoy.table')}:</strong> ${ships.map(
+                      (ship, index) =>
+                          krtHtml`${index ? ' · ' : ''}${shipLabel(source, index)} ${shipProfits(before, ship, index)}`,
+                  )}</p>`
                 : ''
         }
     </section>`;

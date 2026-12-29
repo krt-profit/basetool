@@ -71,22 +71,26 @@ function change({ difference: by, percent }, write, moreIsBetter) {
  */
 function tile(key, difference, write, writeChange, moreIsBetter) {
     const { before, now } = difference ?? {};
+    const loss = key === 'figure.cautious' && Number(now) < 0;
     return krtHtml`<div class="kpi-total kpi-total--inset"><div class="kpi-label">${routeText(
         key,
-    )}</div><div class="kpi-value">${write(now)}</div><div class="kpi-sub">${routeText(
+    )}</div><div class="kpi-value${loss ? ' text-warning' : ''}">${write(now)}</div><div class="kpi-sub">${routeText(
         'before',
         write(before),
     )}${change(difference ?? {}, writeChange, moreIsBetter)}</div></div>`;
 }
 
 /**
- * Renders the three figures of an opened route beside their old values.
+ * Renders the figures of an opened route beside their old values.
  *
  * @param {Deviations} deviations the deviations
+ * @param {Difference} [cautiousProfit] the profit comparison with a margin
  * @returns {KrtHtml} the tiles
  */
-export function comparedFigures({ profit, seconds, profitPerHour }) {
-    return krtHtml`<div class="route-figures">${tile('figure.profit', profit, money, money, true)}${tile(
+export function comparedFigures({ profit, seconds, profitPerHour }, cautiousProfit) {
+    return krtHtml`<div class="route-figures">${tile('figure.profit', profit, money, money, true)}${
+        cautiousProfit ? tile('figure.cautious', cautiousProfit, money, money, true) : ''
+    }${tile(
         'figure.duration',
         seconds,
         estimatedDuration,
