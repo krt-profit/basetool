@@ -1,6 +1,6 @@
 # ADR-0418 — The stable promotion stops on changed host scripts until the role run is confirmed
 
-- **Status:** Accepted
+- **Status:** Accepted · narrowed for 1.31.0 by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md)
 - **Date:** 2026-11-30
 - **Deciders:** @greluc
 - **Related:** spec REQ-OPS-045 · amends ADR-0247 · ADR-0188 · runbook `docs/deployment.md` →

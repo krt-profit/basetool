@@ -241,13 +241,17 @@ suiteTasks.configureEach {
 tasks.register<JavaExec>("measureRouteSearch") {
   group = "verification"
   description =
-    "Reports the run times of the trade route search; -ProuteMarket=<folder> takes stored UEX answers."
+    "Reports the run times of the trade route search; -ProuteMarket=<folder> takes stored UEX answers, " +
+      "-ProuteMargin=<percent> a safety margin."
   dependsOn(tasks.named("testClasses"))
   classpath = sourceSets["test"].runtimeClasspath
   mainClass.set(
     "de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteSearchMeasurement",
   )
-  args(providers.gradleProperty("routeMarket").getOrElse(""))
+  args(
+    providers.gradleProperty("routeMarket").getOrElse(""),
+    providers.gradleProperty("routeMargin").getOrElse("0"),
+  )
   maxHeapSize = "1g"
 }
 

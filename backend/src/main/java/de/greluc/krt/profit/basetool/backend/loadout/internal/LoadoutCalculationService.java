@@ -31,6 +31,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -39,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class LoadoutCalculationService {
 
   private final LoadoutShips ships;
@@ -79,17 +80,18 @@ public class LoadoutCalculationService {
       }
       LoadoutEquipment equipment =
           LoadoutRequests.assembled(request.entries(), request.assignments(), null);
-      ResolvedLoadout resolved = reader.read(type, equipment).resolved();
+      ResolvedLoadout resolved = reader.readCarrying(type, equipment).resolved();
       List<CountedPart> parts = calculator.parts(resolved);
+      String build = calculator.build();
       return new LoadoutCalculationDto(
           shipId,
           type.getId(),
-          calculator.build(),
+          build,
           LoadoutCalculator.FORMULA_VERSION,
           false,
           standIns(resolved),
           parts.stream().filter(CountedPart::blueprintUnknown).map(CountedPart::named).toList(),
-          disputes.of(type.getId(), calculator.build()),
+          disputes.of(type.getId(), build),
           calculator.values(type, equipment, resolved, parts));
     });
   }

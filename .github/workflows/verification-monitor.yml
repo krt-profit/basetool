@@ -1,0 +1,132 @@
+name: Verify the supply chain
+
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: verify-supply-chain
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Observe supply chain evidence
+    if: github.repository == 'krt-profit/basetool' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      checks: read
+      packages: read
+      attestations: read
+
+    steps:
+      - name: Checkout the protected monitor and input history
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the published digests
+        id: registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Inspect evidence
+        id: evidence
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        env:
+          REGISTRY: ${{ steps.registry.outcome }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/scripts/verification_monitor.py
+
+      - name: Verify origins
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['origins'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['origins'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify checksums
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['checksums'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['checksums'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify required
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['required'] != 'unknown' && steps.evidence.outputs['required'] != 'pending' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['required'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify bases
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['bases'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['bases'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify archive
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['archive'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['archive'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify publication
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['publication'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['publication'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify backend
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['backend'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['backend'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify frontend
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['frontend'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['frontend'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify ingest
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['ingest'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['ingest'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify keycloak
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['keycloak'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['keycloak'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify config
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['config'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['config'] }}
+        run: test "$STATUS" = ok
+
+      - name: Verify keycloak-spi
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['keycloak-spi'] != 'unknown' }}
+        env:
+          STATUS: ${{ steps.evidence.outputs['keycloak-spi'] }}
+        run: test "$STATUS" = ok
+
+      - name: Defer required
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.evidence.outputs['required'] == 'pending' }}
+        run: echo "Required checks are within their grace period"
+
+      - name: Require complete verification evidence
+        if: ${{ !cancelled() }}
+        env:
+          COMPLETE: ${{ steps.evidence.outputs.complete }}
+        run: test "$COMPLETE" = true

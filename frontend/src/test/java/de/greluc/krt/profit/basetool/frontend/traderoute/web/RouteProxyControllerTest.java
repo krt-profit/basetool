@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.sharing.client.ShareCodeBackendClient;
@@ -70,11 +72,16 @@ import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.reactive.function.client.WebClient;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The proxies of the route pages against a backend stand-in (REQ-TRADE-039, REQ-TRADE-089,
@@ -115,6 +122,45 @@ class RouteProxyControllerTest {
   @AfterEach
   void tearDown() throws Exception {
     server.shutdown();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.5", "4.5", "25.9"})
+  void aFractionalSafetyMarginNeverReachesTheBackend(String margin) throws Exception {
+    askWithMargin(margin).andExpect(status().isBadRequest());
+
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
+  void aWholeSafetyMarginReachesTheBackendIntact() throws Exception {
+    askWithMargin("5.0").andExpect(status().isAccepted());
+
+    RecordedRequest sent = server.takeRequest(1, TimeUnit.SECONDS);
+    assertThat(sent).isNotNull();
+    assertThat(
+            JsonMapper.builder()
+                .build()
+                .readTree(sent.getBody().readUtf8())
+                .path("safetyMarginPercent")
+                .toString())
+        .isEqualTo("5");
+  }
+
+  private ResultActions askWithMargin(String margin) throws Exception {
+    server.enqueue(
+        json(202, "{\"deadlineSeconds\":60,\"vanished\":0,\"ahead\":0,\"improvements\":0}"));
+    String body =
+        """
+        {"ships":[{"shipTypeId":"%s","reservedScu":0}],"roundTrip":false,"safetyMarginPercent":%s}
+        """
+            .formatted(ID, margin);
+    return MockMvcBuilders.standaloneSetup(jobs)
+        .build()
+        .perform(
+            post("/api/proxy/trade-routes/jobs/search")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
   }
 
   @Test

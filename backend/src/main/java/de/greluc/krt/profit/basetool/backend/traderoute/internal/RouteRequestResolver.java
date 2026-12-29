@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
@@ -43,6 +44,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -108,7 +110,9 @@ public class RouteRequestResolver {
     RouteRequest known = named.withAvoided(existing);
     RouteScope scope = scoping.apply(known);
     references.requireStops(scope.standing(), now);
-    RouteSnapshot snapshot = now.withOffers(MarkedOffers.of(now.offers(), scope.marks()));
+    RouteSnapshot snapshot =
+        now.withOffers(
+            planned(MarkedOffers.of(now.offers(), scope.marks()), known.safetyMarginPercent()));
     TravelConditions conditions =
         FlyingShip.conditionsOf(flying, known.avoided().in(geometry.systemGraph()));
     UnaryOperator<Set<UUID>> counting =
@@ -147,6 +151,12 @@ public class RouteRequestResolver {
         conditions,
         flying.stream().map(FlyingShip::described).toList(),
         sizeOf(named.avoided()) - sizeOf(existing));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static List<RouteOffer> planned(@NotNull List<RouteOffer> offers, int safetyMargin) {
+    return offers.stream().map(offer -> offer.withSafetyMargin(safetyMargin)).toList();
   }
 
   @NotNull

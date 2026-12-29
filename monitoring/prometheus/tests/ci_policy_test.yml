@@ -1,0 +1,123 @@
+rule_files:
+  - ../alerts/ci-policy.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: One active alert per drift category until recovery
+    interval: 1m
+    input_series:
+      - series: 'basetool_ci_policy_drift{category="rulesets"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_policy_drift{category="bypasses"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_policy_drift{category="tags"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_policy_drift{category="actions"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_policy_drift{category="installations"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_policy_drift{category="environments"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_policy_drift{category="releases"}'
+        values: "1x8 0x4"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CiPolicyDrift
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: CiPolicyDrift
+        exp_alerts:
+          - exp_labels:
+              category: "rulesets"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in rulesets"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+          - exp_labels:
+              category: "bypasses"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in bypasses"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+          - exp_labels:
+              category: "tags"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in tags"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+          - exp_labels:
+              category: "actions"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in actions"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+          - exp_labels:
+              category: "installations"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in installations"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+          - exp_labels:
+              category: "environments"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in environments"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+          - exp_labels:
+              category: "releases"
+              severity: critical
+            exp_annotations:
+              summary: "GitHub policy changed in releases"
+              description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+      - eval_time: 11m
+        alertname: CiPolicyDrift
+        exp_alerts: []
+  - name: Missing, incomplete and restored evidence
+    interval: 1m
+    input_series:
+      - series: 'basetool_ci_policy_available'
+        values: "0x48 1x4"
+      - series: 'basetool_ci_policy_observed_timestamp_seconds'
+        values: "_x48 2880x4"
+    alert_rule_test:
+      - eval_time: 47m
+        alertname: CiPolicyEvidenceMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "GitHub policy evidence is unavailable"
+              description: "Owner must check the collector, workflow and read-only installation. See docs/ci-policy-monitor.md."
+      - eval_time: 52m
+        alertname: CiPolicyEvidenceMissing
+        exp_alerts: []
+  - name: Collector absent
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 46m
+        alertname: CiPolicyEvidenceMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "GitHub policy evidence is unavailable"
+              description: "Owner must check the collector, workflow and read-only installation. See docs/ci-policy-monitor.md."
+  - name: Old evidence and a fresh run
+    interval: 1m
+    input_series:
+      - series: 'basetool_ci_policy_observed_timestamp_seconds'
+        values: "-32460x7 480x4"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: CiPolicyEvidenceStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "GitHub policy evidence is over nine hours old"
+              description: "Owner must restore scheduled checks and verify a fresh main observation. See docs/ci-policy-monitor.md."
+      - eval_time: 10m
+        alertname: CiPolicyEvidenceStale
+        exp_alerts: []

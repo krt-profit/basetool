@@ -8,10 +8,10 @@
 > [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md),
 > [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md),
 > [ADR-0479](../adr/0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md)
-> **Status:** In implementation; a ticked acceptance item is built, everything else is specified only.
-> The decisions come from the wayfinder map
-> [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
-> epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
+> **Status:** Implemented. The tool is off by default (REQ-TRADE-167).
+> [#3450](https://github.com/krt-profit/basetool/issues/3450) records the decisions for
+> [#2824](https://github.com/krt-profit/basetool/issues/2824).
+> [#4313](https://github.com/krt-profit/basetool/issues/4313) tracks activation after release.
 
 # Trade routes
 
@@ -58,7 +58,9 @@ Routes are computed by the Basetool's own engine on the locally synced UEX commo
 #### REQ-TRADE-002 — Commodity prices sync hourly
 
 Commodity prices have a sync job of their own, hourly by default (`traderoute.prices.interval`):
-one `/commodities_prices_all` call that replaces the price step of the daily UEX sweep. Every other
+one `/game_versions` call for the live game version (REQ-TRADE-199) and one `/commodities_prices_all` call
+that replaces the price step of the daily UEX sweep. Without the live version the run stores the prices all the
+same and stays complete; the failed call counts in `basetool_external_fetch_errors_total`. Every other
 UEX dataset keeps its daily schedule. A failed run keeps the last stored prices. The first run starts
 `traderoute.prices.initial-delay` (1 minute) after the boot and waits for the sweep the boot starts;
 the interval is at least 5 minutes, so the job cannot flood UEX.
@@ -73,11 +75,12 @@ push the daily sweeps out of its retention.
 
 - [x] The price job runs on its own interval and the daily sweep no longer writes prices.
 - [x] A failed price run leaves the stored prices and the data version unchanged.
+- [x] A run whose version call fails stores the prices and is complete.
 - [x] A row of an unknown terminal is skipped and named, vanished prices are still cleared and the run
       succeeds; an empty or cut-off list clears nothing.
 
 **Enforced by:** `UexCommodityPriceSchedulerTest`, `UexCommodityPriceSyncServiceTest`,
-`SyncReportServiceTest`, `UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
+`UexCommodityPriceRunIntegrationTest`, `UexClientTest`, `SyncReportServiceTest`, `UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
 `CommodityPriceProperties`
 
 #### REQ-TRADE-003 — A price row stores UEX's inventory grade per side
@@ -93,6 +96,136 @@ traded at that terminal. The buy side is the side where the member buys and the 
 **Enforced by:** `UexCommodityPriceSyncServiceTest`, `UexValuesTest`, `MaterialMatrixQueryDataTest`,
 `V650MaterialPriceInventoryGradesMigrationTest` · **Code:** `MaterialPrice`,
 `UexCommodityPriceSyncService`, `UexValues`, V650
+
+#### REQ-TRADE-198 — UEX's price range of each row is read about every six hours
+
+`material_price` stores for each side the lowest and highest price UEX holds for the last month, the
+game version of the row's last report, and the first report of that version known here. The range is a
+hint for the member (REQ-TRADE-199); no price, search or profit is computed from it.
+
+- One run asks `/game_versions` for the live version and `/commodities_prices` for every terminal with
+  a price, ten terminals a call and a random one to three seconds between two calls: 15 calls in all.
+- The next run falls six hours after the last complete one (`traderoute.price-ranges.interval`), up to
+  one hour earlier or later at random (`traderoute.price-ranges.spread`, shorter than half the
+  interval). When that moment has passed, after downtime or an incomplete run, it follows after a
+  random 5 to 60 minutes. The interval is at least one hour.
+- The scheduler places the next firing while a run still goes. A firing therefore runs the job only when a
+  run is due and no earlier firing still waits or runs, and checks again that it is due once it holds the
+  sync lock. When the last complete run cannot be read, the next firing follows within the hour.
+- A failed or empty call leaves the run `PARTIAL`. Discard every row in an incomplete response,
+  preserving each terminal's ranges, game versions and version start times. Without the live
+  version the run reads no price. In a complete response a side without a range or with a
+  contradictory range stores none.
+- The attempt records the live version as soon as UEX names it. A price call that fails says nothing
+  against it, so the version counts as the live one even while no run reads every terminal. The log names the
+  terminals of a call without a row.
+- At a terminal that lists a commodity twice, the range of a merged listing yields to that of the
+  commodity's own (REQ-DATA-046).
+- UEX starts lowest, highest and average anew with the first report of a new game version. A row nobody
+  reported since a patch keeps its old version and range, so its range counts only while its version is
+  the live one.
+- The run changes no price and no data version (REQ-TRADE-008).
+
+**Acceptance**
+
+- [x] A run stores the range of both sides and records the live game version with its attempt.
+- [x] The first report of a version stays its start until the row gets another version.
+- [x] A failed or empty call keeps the stored ranges and leaves the run incomplete; the live version the run
+  got counts all the same.
+- [x] The range of a merged listing does not replace that of the commodity's own.
+- [x] The terminals are asked ten at a time with a pause between two calls.
+- [x] The next run falls five to seven hours after the last complete one, an overdue one within the hour,
+  on a scheduler that asks for it while the run still goes.
+- [x] A failed read of the last run does not end the job.
+- [x] When a batch covers several priced terminals, only matching rows in the answer receive
+  a range. *`UexPriceRangeRunIntegrationTest`*
+
+**Enforced by:** `UexPriceRangeRunIntegrationTest`, `UexPriceRangeSyncServiceTest`,
+`UexPriceRangeSchedulerTest`, `AttemptJobTest`, `UexClientTest` · **Code:** `UexPriceRangeScheduler`,
+`AttemptJob`, `UexPriceRangeSyncService`, `PriceRangeProperties`, `MaterialPrice`, V800
+
+#### REQ-TRADE-199 — A price range spans UEX's month and the prices kept here, never a patch
+
+`trade_price_report` keeps every report of a commodity price the hourly price run saw: the price row, its
+report time and both prices, for 30 days. A report without a price is not kept. The reports go with their
+price row, and each range run first deletes those older than 30 days, whether UEX answers or not.
+
+`trade_price_member_day` keeps the prices members met on their flights: per price row, side and UTC day only
+the lowest and the highest one. It names no member, no flight, no time and no number of prices.
+
+- When the convoy leaves a stop (REQ-TRADE-138) or finishes the flight at its last stop
+  (REQ-TRADE-149), each ticked job there whose price differs from the plan contributes to the day's
+  range in the same transaction. Abandoning a flight contributes nothing from the current stop.
+  Earlier contributions remain in the range.
+- It counts when it lies at most 25 % below or above the last known price of the row; any other, and one
+  without a last known price, is left out and only counted in
+  `basetool_trade_price_member_reports_total{outcome}` (`counted`, `out_of_bounds`), once the step or completion commits.
+- The spans go with their price row and 30 days after their day began, with the kept reports.
+
+`TradePriceRanges` answers for some terminals, per commodity and side, between which prices the side moved:
+
+- UEX's range (REQ-TRADE-198) counts while the game version of the row is the live one, which is the one the
+  last price or range run named, complete or not. The live version was first seen by the first of the runs
+  that name it without another version in between; a version UEX names too early and again later counts
+  from the later time.
+- A kept report counts when it names a price and is not older than the latest of: 30 days ago, the time the
+  last recorded patch went live and the row's first dated report of its game version. If the row has
+  another version or lacks that date, also apply the time the live version was first seen.
+  A later dated report fills a missing start time without moving an established one.
+- So from the first price or range run after UEX names a new version, prices from before the patch no longer
+  count, whether an admin has recorded it or not.
+- **Known limit:** the old version counts as the live one until UEX names the new one and the next price run
+  has asked, about one hour later, and longer while UEX does not answer. In that time a row keeps UEX's old
+  range, a new report joins with the kept ones from before the patch to one range, and no row says that it is
+  from before the patch. An admin who records the patch change ends this for the kept reports at once.
+- A day of members' prices counts when all of it lies after the same time, so the day of a patch does not.
+- The range goes from the lowest to the highest price of all three sources. Members' prices widen it and are
+  no report, so they never make a price `UNMOVED`.
+
+| State | When | Range |
+| --- | --- | --- |
+| `MOVED` | lowest and highest differ | both |
+| `UNMOVED` | they are equal and at least three kept reports count | both |
+| `UNKNOWN` | otherwise: no range, or one price reported too rarely to call it unmoved | none |
+
+- A row is current when its last known version is the live one or when it was reported since the live version
+  was first seen; every other row is from **before the patch**. That is the safe side in the one case nobody
+  can decide: a row reported between the last run of the old version and the first of the new one whose
+  terminal has not been read since. The next read of the terminal or the next report settles it.
+- Before the first run that names one no live version is known: the kept reports count alone, and no row is from before
+  a patch.
+- The ranges are read when asked for. They are not part of the snapshot, so a new range changes no data
+  version and starts no search anew.
+- Every answer of the web pages and of the exchange with a route that can still be flown tells today's range
+  at each trade: a job's routes and candidates, a running flight, and saved, unit, opened and mission routes. One read
+  answers for all terminals of an answer. A trade whose price row is gone has none. A route of an ended
+  flight, or of a mission that is over, has none either: it shows what was planned then.
+
+**Acceptance**
+
+- [x] The same report is kept once, a later one beside it, and none older than 30 days.
+- [x] UEX's range and the kept reports join to one range.
+- [x] A price at most 25 % off the last known one can widen the range on departure or completion
+  at the last stop. Abandoning the flight skips that stop. Prices from a patch day do not count.
+- [x] A day of members' prices keeps one lowest and one highest price per side and goes after 30 days.
+- [x] Storing a member's price requires the caller's transaction. The test rolls back its catalogue
+  entries before checking that a call without a transaction fails (`StoredMemberTradePricesTest`).
+- [x] Reports from before the recorded patch, from before the live version and older than 30 days do not count.
+- [x] A version that was named too early and again later counts from the later time.
+- [x] A price is called unmoved from the third kept report on.
+- [x] A row nobody reported since the patch has no range and says that it is from before it; the first report
+  after the patch ends that before the next range run.
+- [x] One call that keeps failing after a patch does not hold the old version as the live one.
+- [x] A price run names a new live version itself; when its version call fails, the last known one stays.
+- [x] A running flight tells how a price moved; the ended flight and the route of a mission that is over do
+  not.
+
+**Enforced by:** `StoredTradePriceRangesTest`, `LiveGameVersionTest`, `TradePriceReportsTest`,
+`UexCommodityPriceRunIntegrationTest`, `UexPriceRangeSyncServiceTest`, `AnswerPriceRangesTest`,
+`PriceRangeAdviceTest`, `FlightsControllerTest`, `StoredMemberTradePricesTest`, `FlightsTest` · **Code:**
+`TradePriceRanges`, `StoredTradePriceRanges`, `MemberTradePrices`, `StoredMemberTradePrices`, `FlownPrices`,
+`TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, `LiveGameVersionCheck`, `AnswerPriceRanges`, `PriceRangeAdvice`,
+V801
 
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time
 
@@ -538,7 +671,8 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
 
 A ship's optional starting capital in aUEC (empty: unlimited) funds its purchases. Every purchase
 is paid from that ship's cash at hand at the stop: its capital minus its purchases plus its sales so
-far. One ship's money never funds another ship's purchase. No member balance presets the field.
+far, both at the cautious prices (REQ-TRADE-200). One ship's money never funds another ship's purchase.
+No member balance presets the field.
 
 **Acceptance**
 
@@ -642,7 +776,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   round trip, no start or end terminal; all
   systems, location kinds and loading modes; refuelling, armistice, illegal commodities, warning
   commodities and probably available off; monitoring any; no budget; reserve 0; planned runs 1; no
-  rating thresholds; no avoided connections or systems. The ship list is required and has no preset.
+  rating thresholds; no avoided connections or systems; safety margin 5 %. The ship list is required and
+  has no preset.
 
 **Acceptance**
 
@@ -832,7 +967,7 @@ Stops, loading and cargo stay in `traderoute`.
   across any number of stops. When a starting capital binds, it is a small LP solved with ojAlgo,
   rounded down to whole SCU per buy-sell path; what the rounding leaves free is filled again as far
   as hold, cash, stock and demand allow.
-- The price is constant per SCU (the UEX point price).
+- The price is constant per SCU: the cautious one of the offer (REQ-TRADE-200).
 - Several commodities per stop follow from the model; the hold is filled as fully as is profitable.
 - The cargo plan always maximises profit for its stop order; the objective chooses among stop
   orders. Under aUEC/h and under a time limit a clean-up pass then leaves cargo behind whose loading
@@ -948,6 +1083,79 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 **Enforced by:** `ConvoyCargoTest`, `RoutePlanTest`, `StopOverheadsTest`
 
+#### REQ-TRADE-200 — A route is planned with a safety margin and told with both profits
+
+The decision and the measurements behind it are in
+[ADR-0504](../adr/0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md).
+
+- A request carries a **safety margin** in whole percent, 0 to 25; left out it is 5. Every channel,
+  stored route and edit counts with the margin of its request.
+- The **expected price** of an offer is UEX's average of its side, or the last reported price while there
+  is no average of the live game version (REQ-DATA-030), in hundredths of an aUEC. The **cautious
+  price** is dearer by the margin for a purchase and cheaper by it for a sale, rounded to the hundredth of
+  an aUEC against the member: a purchase up, a sale down.
+- The engine plans with the cautious prices alone: whether a trade earns, the cargo plan, the cash of
+  each ship and the capital it needs, the minimum profit, the objective and every ranking. A pair of offers
+  that earns nothing at them is no trade.
+- An answer tells the expected and the cautious earnings of the same cargo: for the route, each ship and
+  each candidate's route, for an alternative commodity and for an onward flight, and at each trade both
+  prices. Prices, revenue and profit without a further word are the expected ones; the capital is the cash
+  needed at the cautious prices. The form accepts whole aUEC, so the web and Exchange round each
+  ship's peak outlay up to the next whole amount and add those amounts for the convoy. The engine
+  still computes in hundredths. Figures for the plan before an edit, the current plan and each
+  candidate give both profits per ship in the order of the ships on that route. The edit comparison
+  shows both when they differ and flags a cautious loss. Each alternative shows both pairs of unit
+  prices when they differ.
+- **In a flight** the margin counts only for what is still to be traded. A traded job is exact, so with every
+  tick the cautious profit comes closer to the expected one (REQ-TRADE-139).
+  A replan adds up the peak outlay of each ship over the whole flight. At each stop a ship
+  sells before it buys, with actual prices for ticked jobs and cautious prices for the rest.
+- The form offers the margin first under "Daten & Bewertungen", keeps it per browser like the filters
+  (REQ-TRADE-027), and the summaries name it when it is not 5.
+- The lists of saved, shared, unit and mission routes and the data export hold both profits. A route stored
+  without the cautious figures was planned at the expected prices, which stand for both.
+- What is already paid or received is exact: cargo aboard counts with what it cost, whatever the margin
+  (REQ-TRADE-066).
+- With a margin of 0 both prices are equal.
+- Each trade also keeps the **last reported price** of the moment the route was computed. No plan counts
+  with it; it is compared with today's when the route is opened (REQ-TRADE-085).
+  Ticking a job at a different price leaves that report and its time unchanged.
+- The age of a price stays that of its last report (REQ-TRADE-004), whatever reports the average holds.
+
+**Acceptance**
+
+- [x] An offer counts with the average of its side and without one with the last reported price; a side
+  without a positive last reported price is no offer.
+- [x] The profit calculator and an offer count with the same price.
+- [x] A purchase is rounded up and a sale down.
+- [x] With 1,000,000 aUEC and 10,000 aUEC per SCU a margin of 4 % buys 96 SCU, not 100.
+- [x] A trade that gains 10 % is planned at 4 % and not at 5 %.
+- [x] The margin can make another route the best one.
+- [x] Cargo aboard keeps its cost.
+- [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
+- [x] Web and Exchange requests reject a margin below 0, above 25 or with a fractional part. A whole
+  value such as 5.0 is valid. An omitted margin means 5 %. *`RouteProxyControllerTest`,
+  `RouteRequestValidationTest`, `ExchangeTradeRouteJobsTest`*
+- [x] The form accepts `5.0` and `5,0` as 5 and keeps `1.5` and `1,5` visible for correction.
+  A blank margin uses 5. *`TradeRoutesE2eTest`, `:frontend:testRouteFormJs`*
+- [x] The form keeps a margin of 0 as 0. On a phone a new search at zero updates the capital and
+  hides the duplicate profit for the same cargo. *`TradeRoutesE2eTest`*
+- [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.
+- [x] A route tells both earnings, of all ships and of each one.
+- [x] Two ships that each need 106.05 aUEC show 107 each and 214 in total. *`TradeRouteCapitalTest`,
+  `:frontend:testRouteResultJs`*
+- [x] A ticked job takes its margin out of the flight's cautious profit, at the paid price.
+- [x] A route stored without the cautious figures tells the expected ones for both, also in its list.
+
+**Enforced by:** `RouteOffersTest`, `OutdatedAverageIntegrationTest`, `RouteOfferTest`,
+`RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`, `FlightEditTest`,
+`CandidateSearchTest`, `SearchQualityTest`, `RouteRequestValidationTest`, `RouteRequestResolverTest`,
+`RouteFingerprintTest`, `RouteDescriberTest`, `FlightsTest`, `TradeRouteTest`, `SavedRouteServiceTest`,
+`V802CautiousProfitMigrationTest`, `:frontend:testRouteRequestJs`, `:frontend:testRouteResultJs`,
+`:frontend:testRouteChangesJs`, `:frontend:testRouteEditDialogsJs` ·
+**Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`,
+`ShipResult`, `CautiousEarnings`, `FlownRoute`, V802
+
 ### Route jobs
 
 #### REQ-TRADE-039 — Every computation is a route job held in Redis
@@ -1006,7 +1214,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
   whether a stand-in makes them an estimate, capacities minus reserves, container sizes and
   starting capitals; filters and lists; avoided
-  connections and systems; objective; stop overheads and convoy surcharges; planned runs; rating thresholds; the
+  connections and systems; objective; stop overheads and convoy surcharges; planned runs; the safety margin;
+  rating thresholds; the
   edit step's base and changes. An absent danger or bug limit is a value of its own, for no limit of
   the allowed range lets every rating pass. A route holds no member data, so the cache is shared.
 - Marks and hints that come from a loadout are added to each member's answer and are not part of the
@@ -1180,11 +1389,13 @@ each ranking are still planned exactly, so the answer holds what was found.
   boxes, for one ship and convoys, every loading mode, limited cash and time limits. The heuristic
   reaches at least 99 % of it, and the profit and duration it states are recomputed from its trades.
   Where time counts, the ships of a convoy are equal there and carry the same (REQ-TRADE-038).
+- With a safety margin (REQ-TRADE-200) a search finds exactly the routes of a market whose expected
+  prices are the cautious ones.
 - **Monotonicity:** for every instance, up to n stops is never worse than up to n − 1, n = 3…10. A
   search publishes its answers after every length, which are those of a request for that length.
 - A benchmark task (`:backend:measureRouteSearch`, `-ProuteMarket=<folder>` with the stored UEX
   answers `terminals.json` and `commodities_prices_all.json`, a seeded market of the same size without
-  it) on a locally fetched live snapshot reports n = 2…10 and every building block on a
+  it, `-ProuteMargin=<percent>` for a safety margin) on a locally fetched live snapshot reports n = 2…10 and every building block on a
   10-stop route, with one ship and with a 10-ship convoy, the build start and the onward estimate. It
   reports and does not gate CI.
 
@@ -1321,18 +1532,28 @@ need the plan itself, so they wait until the route is planned anew.
 
 #### REQ-TRADE-051 — A re-planned step shows its diff to the plan before it
 
-- Above the key figures, three tiles Gewinn, Dauer and Pro Stunde show the new value, "vorher" and
-  the change absolute and in percent, captioned with the step.
+- Above the key figures, the tiles "Gewinn", "Dauer" and "Pro Stunde" show the new value, "vorher"
+  and the change in absolute terms and in percent where defined. A fourth tile "Vorsichtig" compares
+  the cautious profits when either plan's cautious profit differs from its expected profit
+  (REQ-TRADE-200). The step captions the comparison.
 - A grouped change list: "Nicht wie geplant verkaufbar", "Weggefallen", "Geändert" (n → m SCU),
   "Neu im Plan", each line as commodity · buy place → sell place; the count of unchanged lines as a
   hint; "Frachtplan unverändert" when nothing changed.
 - In the timeline, cargo lines carry "neu" or "geändert" with "vorher n SCU"; a dropped or no longer
   sellable line stays struck through at its stops with its reason.
-- In a convoy a line "Pro Schiff" shows each ship's profit before and now.
+- When either plan is a convoy, "Anteil je Schiff" shows each ship's expected profit and any
+  different cautious profit. With the same ships in the same order, it shows the change per ship.
+  When ships change or move, it lists the two plans separately, each in its own order.
+  Repeated catalogue types can only be compared by position if the budget, reserve, planned
+  hold, container sizes and drive selection and performance also match. A hangar ship keeps
+  its identity across loadout changes. If the previous step has dropped out of the history,
+  the earlier profits carry ship numbers alone.
 
 **Acceptance**
 
 - [x] Each change kind lands in its group and marks its timeline line; an unchanged plan says so.
+- [x] A changed fleet keeps the earlier profits with their own ships, even when only one ship
+  remains. Undo and redo compare the shown step with its immediate predecessor.
 
 **Enforced by:** `:frontend:testRouteChangesJs`, `:frontend:testRouteEditorJs`
 
@@ -1403,7 +1624,8 @@ need the plan itself, so they wait until the route is planned anew.
 #### REQ-TRADE-055 — A candidate line shows its figures first and its reasons on expanding
 
 - A line shows rank, terminal with its marks and place line, the rank value ("≈ mit Weiterflug" or
-  "bis hier" with its unit; under "Mit Weiterflug" the line "Weiter ≈ +Gewinn → Ort" or "kein
+  "bis hier" with its unit; under a margin "vorsichtig …" first, as the list ranks
+  by it, then "erwartet …"; under "Mit Weiterflug" the line "Weiter: ≈ Gewinn → Ort" or "kein
   lohnender Weiterflug"), Δ Gewinn, Δ Dauer, aUEC/h (Gewinn where the rank value is already aUEC/h),
   danger and bugs as means ("?" while too few members reported, REQ-TRADE-125), "Anhängen" and an
   expand toggle.
@@ -1794,6 +2016,10 @@ label is in both message bundles. Phone means up to 768 px.
 - A stop count or a time limit of an earlier request above today's limit is cut to it, as is a typed
   number above the limit of its field. The field shows the new value, and a line below it names the
   limit until the member changes the value; on a phone the collapsed box shows it, too.
+- A whole safety margin above 25 is capped on entry or restore. A negative, fractional or
+  malformed margin remains visible with an error. It leaves the last valid draft intact and
+  blocks search, building a route and re-planning with the changed request until corrected
+  (REQ-TRADE-200, REQ-UI-037).
 - Switches for round trip, refuelling, armistice, illegal, warning commodities and probably
   available; segmented controls for monitoring and the objective, with the time limit or the
   minimum profit below it; toggle buttons for systems, location kinds, loading modes, categories,
@@ -1842,13 +2068,15 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 
 #### REQ-TRADE-075 — The result shows tabs, a route card, key figures and warnings
 
-- Tabs "Beste Route", "Alternative 1…4", each with aUEC/h, duration and stop count; on phones only
+- Tabs "Beste Route", "Alternative 1…4", each with aUEC/h (expected, then "vorsichtig …"), duration
+  and stop count; on phones only
   the name and "n Stopps".
 - The route card: the stop sequence as title (REQ-TRADE-079), the ship or "Konvoi · n Schiffe", and
   the actions CTA "Speichern" (then "Gespeichert"), outline "Losfliegen", ghost "Teilen", ghost "Für
   Einheit". Their dialogs and pages are in the saved, shared, unit-route and flight sections.
-- Six key-figure tiles: Gewinn (with revenue), Pro Stunde, Dauer (with "n Stopps" and round trip),
-  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Ältester Preis (its age, with
+- Six key-figure tiles: Gewinn and Pro Stunde (each expected, below it "vorsichtig …"), Dauer (with
+  "n Stopps" and round trip), Kapital nötig (peak outlay, "mit Sicherheitsaufschlag" under one),
+  Bestand reicht ~n× (with planned runs), Älteste Meldung (its age, with
   "veraltet" when it is stale; the status line above names the time of the last price sync as
   Datenstand). The objective's tile is accented; "≈" prefixes every duration and every rate of a
   route, here as in the mission tab, on the operation and in the lists of routes. On phones two tiles
@@ -1858,11 +2086,17 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
   opened route names both among its deviations), factory parts standing in, an estimated hold, active
   marks, missing forced terminals, and the deadline or stop hint.
-- In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
+- A table per ship (capital needed, revenue, profit, cautious profit, aUEC/h), for a convoy with its
+  total.
+- An expected value stands first and large, the cautious one beside or below it, always with its word;
+  a cautious loss has the warning tint. Where both are equal, as with a margin of 0, only the expected
+  one stands there (REQ-TRADE-200).
+- A search with a margin that finds nothing names the margin and that a smaller one may help.
 
 **Acceptance**
 
 - [x] Each warning kind appears exactly when its condition holds.
+- [x] Without a margin no cautious value shows. A cautious loss is tinted in the summary, each ship row and the convoy total.
 
 #### REQ-TRADE-076 — The stop timeline shows each stop, its cargo and each leg
 
@@ -1872,24 +2106,31 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   refuelling, armistice and monitoring, struck through where absent; the forced marker; danger and
   bugs with mean, members and age of the newest report, "Noch zu wenige Meldungen" below the minimum
   count; the member's own reports ("n eigene Meldungen").
-- Cargo lines, sales first: side (Verkauf, Kauf), commodity with its markers, SCU, aUEC/SCU, sum,
-  price age, availability with members, and the mark action. In a convoy each line shows the split
+- Cargo lines, sales first: side (Verkauf, Kauf), commodity with its markers, SCU, the expected
+  aUEC/SCU, sum; then, muted, the last reported price with its age ("zuletzt 3.900 · vor 2 Tagen", the
+  age alone when the plan counts with that price), the cautious price, a known range ("Schwankung
+  3.700–3.900", "bisher unverändert", REQ-TRADE-199) and "Preis von vor dem Patch"; then stock or
+  demand, availability with members, and the mark action. In a convoy each line shows the split
   per ship and the stop adds a shopping list per ship ("fliegt mit, lädt nichts" for a ship without
   a job).
+- Unknown ranges are told once per route, above the timeline: "Schwankung noch für keinen Preis
+  bekannt" or "Schwankung bei 3 von 8 Preisen bekannt"; nothing while all are known. A stop never
+  says that its range is unknown.
 - The stop time with its parts: overhead + loading by mode + convoy surcharge × further loading
   ships; the auto-load fee "nicht abgezogen".
 - A leg: duration with "≈" (REQ-TRADE-009) and, where the reader may know a reason, the marker
   "≈ geschätzt" with the reason as tooltip, Gm, jumps with the crossing constant,
   aboard / hold, the gateway sequence of a cross-system leg, and the detour box (REQ-TRADE-030).
-- On phones a cargo line stacks in three rows (side and commodity; SCU, price, sum; age,
-  availability, action).
+- On phones a cargo line stacks: side and commodity; SCU, price, sum; the price facts one below the
+  other; stock, availability, action.
 - Tablet and desktop show every stop tile as it is, up to the route limit.
 
 **Acceptance**
 
 - [x] A 10-stop route renders on a 360 px phone without sideways scrolling.
+- [x] A known range shows at its stop, unknown ones once for the route.
 
-**Enforced by:** `TradeRoutesE2eTest`
+**Enforced by:** `TradeRoutesE2eTest`, `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-077 — Markers share one label shape with a tint per meaning
 
@@ -2105,8 +2346,12 @@ routes page and route pages below.
 - **A hangar ship left with 0 SCU by its loadout**, or with less than its reserve, is a hard deviation
   of the whole route: the old snapshot stays, the route is "nicht berechenbar", and the ship does not
   drop out of its convoy. A ship that cannot fly for another reason (REQ-TRADE-084) is one as well.
-- A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
-  smaller one shows as numbers only.
+- A trade's expected price is compared with today's expected one and its last reported price with
+  today's last reported one, never one with the other. A route stored without the last reported price
+  compares the price it was planned with.
+- A **price change** is highlighted when one of the two changed by 10 %
+  (`traderoute.deviation.price-change-percent`); a smaller one shows as numbers only. The mission
+  list's largest price change takes the larger of both as well, since an average damps a jump.
 - New cargo lines, passed-over avoidances and changed detours are hints.
 - Saved, shared, unit and mission routes share this comparison; each compares with its own stored
   snapshot or plan.
@@ -2115,6 +2360,8 @@ routes page and route pages below.
 
 - [x] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
 - [x] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+- [x] A jump of the last reported price is highlighted though the average hardly moved, and the other
+  way round.
 - [x] A trade the member's own filters keep out is named as filtered out.
 - [x] An offer that covers one run of the plan is no deviation.
 
@@ -2595,7 +2842,7 @@ Recorded in
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
   included, and a mission without a route is not listed. The list shows the stored figures: name,
-  stop sequence, number of ships, profit, duration and profit per hour.
+  stop sequence, number of ships, expected and cautious profit, duration and profit per hour.
 
 **Acceptance**
 
@@ -2761,10 +3008,11 @@ in both message bundles. Phone means up to 768 px.
   row opens the route.
 - **Gespeichert:** last opened first; name, stop sequence (REQ-TRADE-079) and note; a marker when the
   last open could not compute a stop or a hangar ship fell back to its type; ships; aUEC/h as of the
-  last open; last opened. Row actions Teilen, Umbenennen and Löschen. "n von 50 Plätzen", a warning
-  at 50.
+  last open with the cautious one below; last opened. Row actions Teilen, Umbenennen and Löschen.
+  "n von 50 Plätzen", a warning at 50.
 - **Einheitsrouten:** unit badge, "eingetragen von" ("(du)" for the viewer's own, "ehemaliges
-  Mitglied" without a contributor), ships as types, aUEC/h and the snapshot's age. Every reader gets
+  Mitglied" without a contributor), ships as types, aUEC/h with the cautious one below and the snapshot's age.
+  Every reader gets
   "Als meine Route speichern" and Teilen; whoever may manage the entry also Umbenennen and Löschen.
   "n von 100" per unit, and the rights as a hint line.
 - **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
@@ -2863,7 +3111,8 @@ in both message bundles. Phone means up to 768 px.
   today has the sent value; the stopped search ended. Then the write ends like an answered one. The
   reset of ratings has nothing to compare; the page draws the ratings of today.
 - The new content of a stored route counts only with a newer version, however much the old one looks
-  like it. For a saved route the stop sequence and the figures must be the sent ones. For a mission
+  like it. For a saved route the stop sequence and the figures, including expected and cautious
+  profit, must match. A missing cautious profit on an older route equals its expected profit. For a mission
   route the stops with their jobs, the ship types and, for each ship, the unit, the starting capital,
   the reserve and the drive must be as well, and so must the stop times. Several members may change a
   unit route and its list does not tell who did, so its update stays open and the page keeps the
@@ -2920,8 +3169,9 @@ in both message bundles. Phone means up to 768 px.
 
 - A tab "Routen n" after "Finanzen & Auszahlung"; head "Routen des Einsatzes", "n von 10" and the
   note that the stored plan is the briefing; for a mission manager "Route hinzufügen".
-- A **route tile**: order number, name, stop sequence, the fleet as unit badges with ships, Gewinn,
-  Dauer and aUEC/h of the stored plan, markers ("Preis geändert −n %", "Flotte geändert", "keine
+- A **route tile**: order number, name, stop sequence, the fleet as unit badges with ships, Gewinn
+  with the cautious one, Dauer and aUEC/h of the stored plan, markers ("Preis geändert −n %", "Flotte
+  geändert", "keine
   Flotte gewählt"); for managers ↑ and ↓; "Plan anzeigen".
 - **Expanded:** the stored plan and the recomputation as two tabs with the tiles and the deviation
   box,
@@ -3783,7 +4033,8 @@ and channel shows the same state. The decision is recorded in
 
 #### REQ-TRADE-142 — A flight shows earned plus planned profit
 
-The money line reads "Verdient + noch geplant = <total> aUEC", with "Ladung an Bord: n aUEC
+The money line reads "Verdient + noch geplant = <total> aUEC", "vorsichtig …" under a margin, with "Ladung an
+Bord: n aUEC
 Einkaufswert" beside it.
 
 **Acceptance**
@@ -4639,7 +4890,8 @@ routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGa
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
-- The hourly price job (REQ-TRADE-002, it also serves `/materials`), the daily orbit-distance job
+- The hourly price job (REQ-TRADE-002, it also serves `/materials`), the price range job
+  (REQ-TRADE-198), the daily orbit-distance job
   (REQ-TRADE-010), the daily jump-point job (REQ-TRADE-028), the rating cleanup (REQ-TRADE-123) and
   the flight cleanup (REQ-TRADE-154) run whatever the switch, so the data is current the moment the
   tool is switched on.
@@ -4777,9 +5029,9 @@ writes), `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageContr
 
 #### REQ-TRADE-174 — The trade data jobs record their runs in `CATALOGUE`
 
-Every finished run of the price, orbit-distance and jump-point jobs (REQ-TRADE-169) records one
-`CATALOGUE_SYNC_RUN_FINISHED`, as each UEX sync run does, with the detail `job` = `prices`,
-`distances` or `jump_points` beside the existing details. About 26 rows a day, under the 730-day
+Every finished run of the price, price range, orbit-distance and jump-point jobs (REQ-TRADE-169)
+records one `CATALOGUE_SYNC_RUN_FINISHED`, as each UEX sync run does, with the detail `job` =
+`prices`, `price_ranges`, `distances` or `jump_points` beside the existing details. About 30 rows a day, under the 730-day
 ceiling of REQ-AUDIT-006.
 
 **Acceptance**
@@ -4789,7 +5041,7 @@ ceiling of REQ-AUDIT-006.
 **Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`,
 `AdminAuditLogModalRenderMvcTest` (the detail in the viewer's catalogue tab)
 
-#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
+#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports, personal flights and anonymous price contributions are not audited
 
 Each is a documented exception of REQ-AUDIT-001:
 
@@ -4805,6 +5057,9 @@ Each is a documented exception of REQ-AUDIT-001:
   included (REQ-TRADE-118). A report's stored origin finds a misbehaving client's reports.
 - **Personal flights and the flight history** (ticks, marks, edits, ends, deletions): a member's own
   working state, where a trail would record personal habits; the metrics count them.
+- **Only the anonymous contribution to the shared price range** (REQ-TRADE-199) has no separate
+  audit row because that would identify the contributor. Mission flight ticks, including prices,
+  departures and completions remain audited under REQ-TRADE-173.
 
 **Acceptance**
 
@@ -4851,11 +5106,12 @@ These rules are the trade-route part of the business metrics
 REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id as a label
 (REQ-OBS-006).
 
-#### REQ-TRADE-177 — Five scheduled jobs report through `TaskMetrics`
+#### REQ-TRADE-177 — Six scheduled jobs report through `TaskMetrics`
 
 | `ScheduledJob` | Schedule | Items |
 | --- | --- | --- |
 | `uex_price_sync` | hourly (`traderoute.prices.interval`) | price rows stored |
+| `uex_price_range_sync` | about every six hours (`traderoute.price-ranges.interval`, `.spread`) | price rows whose range was stored |
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
 | `stop_rating_cleanup` | daily (`traderoute.ratings.cleanup-cron`, UTC) | reports deleted |
@@ -4871,7 +5127,8 @@ whose row for the admin page cannot be stored stays a success and is logged.
 
 - [x] Each job publishes its executions, duration, items and enabled gauge after its first run.
 
-**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexTravelDataSchedulerTest` ·
+**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexPriceRangeSchedulerTest`,
+`UexTravelDataSchedulerTest` ·
 **(the cleanups):** `StopRatingCleanupTaskTest`, `FlightCleanupTaskTest`, `JobScheduleTest`,
 `RouteDataJobsTest`
 
@@ -4931,12 +5188,17 @@ whose row for the admin page cannot be stored stays a success and is logged.
   published only while the switch is on.
 - `basetool_uex_price_rows{freshness}`, `freshness` = `fresh`, `stale`, `expired` by
   REQ-TRADE-004.
+- `basetool_uex_price_ranges{side,state}`, the priced sides (`buy`, `sell`) by what UEX's range
+  tells (REQ-TRADE-198): `moved`, `flat` (lowest equals highest), `none`, or `outdated` for a last
+  report of an earlier game version; counted after each range run and at the start.
 
 **Acceptance**
 
+- [x] Every priced side counts once under its state, and a state without a side reads `0`.
 - [x] With the switch off the enabled gauge reads `0` and no snapshot age is published.
 
-**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`
+**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`,
+`PriceRangeGaugesTest`
 
 #### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
 
@@ -4959,6 +5221,8 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   switch:
   - `TradeRoutePriceSyncStale`: no successful `uex_price_sync` for 3 hours. `ExternalSyncStale` no
     longer covers prices.
+  - `TradeRoutePriceRangeSyncStale`: no complete `uex_price_range_sync` for 15 hours, two runs at
+    their latest. Only the ranges are old then.
   - `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
@@ -4978,9 +5242,11 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 **Acceptance**
 
 - [x] Every engine alert stays silent while the switch is off, whatever its metrics.
-- [x] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
+- [x] `TradeRoutePriceSyncStale` and `TradeRoutePriceRangeSyncStale` stay silent while their job is
+  disabled.
 
 **Enforced by:** `trade_route_price_sync_stale_test.yml`,
+`trade_route_price_range_sync_stale_test.yml`,
 `scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs),
 `trade_route_snapshot_stale_test.yml`, `trade_route_job_failures_test.yml`,
 `trade_route_search_lane_saturated_test.yml`, `trade_route_deadline_hits_test.yml` (the engine)
@@ -4989,17 +5255,18 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 
 `monitoring/grafana/dashboards/16-trade-routes.json`, with the rows:
 
-- **Data jobs:** last success, duration and items of the five jobs.
+- **Data jobs:** last success, duration and items of the six jobs.
 - **Route jobs:** rate by type and outcome, split by length and channel; p95 duration by type and
   length; deadline share and cache hits.
 - **Refusals:** by reason, the long slot's apart.
-- **Data:** snapshot age per replica, price rows by freshness, the switch.
+- **Data:** snapshot age per replica, price rows by freshness, price ranges by state, the switch.
 - **Stop ratings:** reports by scale and outcome (REQ-TRADE-117).
-- **Flights:** flights by kind and outcome, conflicts by part.
+- **Flights:** flights by kind and outcome, conflicts by part and reports of prices entered
+  by members (REQ-TRADE-199).
 
 **Acceptance**
 
-- [x] Every panel queries a metric of REQ-TRADE-117 or REQ-TRADE-177…180.
+- [x] Every panel queries a metric of REQ-TRADE-117, REQ-TRADE-177…180 or REQ-TRADE-199.
 
 **Enforced by:** `TradeRouteMonitoringTest`
 

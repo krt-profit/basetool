@@ -91,6 +91,14 @@ class UexValuesTest {
   }
 
   @Test
+  void gameVersion_isTrimmedAndNoneWhenBlankOrTooLong() {
+    assertEquals("4.10.3", UexValues.parseGameVersion(" 4.10.3 "));
+    assertNull(UexValues.parseGameVersion(null));
+    assertNull(UexValues.parseGameVersion(" "));
+    assertNull(UexValues.parseGameVersion("5".repeat(33)));
+  }
+
+  @Test
   @DisplayName("a container list is split into its sizes in UEX order")
   void containerSizes_areParsedInOrder() {
     assertEquals(

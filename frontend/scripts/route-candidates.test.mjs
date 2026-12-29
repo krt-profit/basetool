@@ -89,7 +89,7 @@ test('each key shows its own list, the onward flight marked as an estimate', () 
 
     assert.match(here, /Terminal a/);
     assert.doesNotMatch(here, /Terminal b|candidate\.onward/);
-    assert.match(further, /Terminal b.*candidate\.onward&lt;500 aUEC\|Far/s);
+    assert.match(further, /Terminal b.*candidate\.onward&lt;≈\u00a0500 aUEC\|Far/s);
     assert.match(further, /candidate\.estimate.*≈\u00a030 min/s);
     assert.match(here, /<strong>≈\u00a01\.000 aUEC&#x2F;h<\/strong>/);
     assert.match(further, /<strong>≈\u00a01\.000 aUEC&#x2F;h<\/strong>/);
@@ -226,4 +226,41 @@ test('held cargo names what moves, cargo planned anew how many lines change', ()
 
 test('without a candidate the list says so', () => {
     assert.match(list(found({ upToHere: [] })), /candidate\.none/);
+});
+
+/** A candidate planned with a safety margin, which ranks by its cautious figures. */
+const careful = (extra = {}) =>
+    candidate('a', {
+        figures: {
+            profit: 1000,
+            seconds: 3600,
+            profitPerHour: 1000,
+            cautious: { profit: 600, revenue: 900, profitPerHour: 600 },
+        },
+        onward: { ...onward, cautiousProfit: 300 },
+        ...extra,
+    });
+
+test('a line ranks by the cautious value and names the expected one', () => {
+    const ranked = (key, objective) => {
+        const { value, expected } = rankValue(careful(), key, objective);
+        return [value, expected];
+    };
+
+    assert.deepEqual(ranked('upToHere', 'PROFIT_PER_HOUR'), [600, 1000]);
+    assert.deepEqual(ranked('upToHere', 'MAX_PROFIT'), [600, 1000]);
+    assert.deepEqual(ranked('withOnwardFlight', 'MAX_PROFIT'), [900, 1500]);
+    assert.deepEqual(ranked('withOnwardFlight', 'PROFIT_PER_HOUR'), [600, 1000]);
+});
+
+test('the cautious figure heads a line, the expected one follows', () => {
+    const here = list(found({ upToHere: [careful()] }));
+    const further = list(found({ withOnwardFlight: [careful()] }), { key: 'withOnwardFlight' });
+
+    assert.match(here, /<strong>cautious&lt;≈\u00a0600 .*?<span>expected&lt;≈\u00a01\.000 aUEC/s);
+    assert.match(
+        further,
+        /candidate\.onward&lt;cautious&lt;≈\u00a0300 aUEC.*expected&lt;≈\u00a0500 aUEC/s,
+    );
+    assert.doesNotMatch(list(found()), /cautious|expected/);
 });

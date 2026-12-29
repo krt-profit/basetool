@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeCautiousDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeDurationDto;
 import java.time.Instant;
 import java.util.List;
@@ -52,6 +53,7 @@ public record ExchangeSavedTradeRouteListDto(@NotNull List<ExchangeSavedTradeRou
    * @param profit the profit in aUEC, or {@code null} when withheld
    * @param duration how long it takes, or {@code null} when withheld
    * @param profitPerHour the profit per hour, or {@code null} when withheld or without a duration
+   * @param cautious what it earns with the safety margin, or {@code null} when withheld
    */
   public record ExchangeSavedTradeRouteItemDto(
       @NotNull UUID id,
@@ -67,7 +69,8 @@ public record ExchangeSavedTradeRouteListDto(@NotNull List<ExchangeSavedTradeRou
       boolean figuresWithheld,
       @Nullable Long profit,
       @Nullable ExchangeTradeDurationDto duration,
-      @Nullable Long profitPerHour) {}
+      @Nullable Long profitPerHour,
+      @Nullable ExchangeTradeCautiousDto cautious) {}
 
   /**
    * A stop of a saved route.

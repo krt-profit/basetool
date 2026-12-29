@@ -1,0 +1,61 @@
+# CI verification signals
+
+The repository owner follows [Verify the supply chain](https://github.com/krt-profit/basetool/actions/workflows/verification-monitor.yml).
+It runs on protected main every six hours and accepts an owner dispatch. The token can read
+the checked-out repository, checks, pull requests, Actions, packages and attestations. It cannot
+submit code or publish images. The host consumes the job and step conclusions from the public
+API with the [same timer as policy drift](ci-policy-monitor.md). Never add a GitHub token to a
+host. Keep URLs, identities, paths to private data, digests and response bodies out of telemetry.
+
+## Signals
+
+- **origins** indicates a newly referenced host or GitHub publisher in monitored input files.
+  Compare each first-parent change in the preceding 24 hours, including reverts. The check covers
+  literal HTTP(S) references in workflow, build, tool, Docker, script and selected lock files.
+  Synthetic test files are excluded. It is conservative about references in comments. Dynamic destinations need the separate
+  runner network controls.
+- **checksums** compares Gradle verification components, distribution checksums, npm package
+  integrity, pinned Python requirements, workflow and composite action checksums including
+  platform-specific JDK digests, ReDoc integrity and Ansible collection and
+  wheel pins by artifact and version. Preserve both inputs. Verify a publisher statement from
+  an independent trust path before accepting any change.
+- **required** checks non-draft open PRs against main. A failed verdict is immediate. Missing
+  and pending checks get 90 minutes from the first required run on that head or PR creation
+  if no run exists. An unrelated rerun cannot reset this window.
+  Deferred results keep a previous alarm active until a successful check is observed. The nine required names must have successful GitHub Actions results for the current
+  head. Investigate absent runs, unexpected skips and failed conclusions separately. Match
+  the list to the protected branch rules when those rules change.
+- **bases** checks the latest completed main schedule or dispatch of
+  [Runtime Bases](https://github.com/krt-profit/basetool/actions/workflows/base-images.yml).
+  A failure and a gap over 30 hours are different signals. Restore the daily check before
+  adopting a new pair.
+- **archive** checks immutability and the complete nine-asset set for the latest release built
+  with the archive verifier. Older release tags predate the archive requirement. Asset metadata
+  does not replace an offline restoration drill.
+- **publication** reports a failed publisher or an incomplete set of signing jobs. Uninspected
+  images remain unknown and contribute zero verified subjects. A registry login failure leaves
+  the independent API and input checks available.
+- **backend**, **frontend**, **ingest**, **keycloak**, **config** and **keycloak-spi** each
+  require the most recent completed main image publication to have signed and attested all six
+  indexes. Skip superseded runs only when both assembly and publication were skipped. Resolve
+  each source tag once and independently verify the immutable digest against the expected
+  repository, workflow and commit. A promotion also checks the underlying build for a reused
+  digest. Missing publication, a failed lookup or incomplete provenance cannot yield six verified
+  subjects. Registry and API lookup errors or an inconclusive verifier exit mark evidence
+  unavailable. Empty attestations and verified statements with mismatched subjects fail.
+
+## Response
+
+| Alert | Threshold | Repository owner action |
+| --- | --- | --- |
+| CiVerificationFailed | Critical after 5 minutes | Pause affected publication, compare the protected run and inputs against the last trusted state and follow the incident procedure. |
+| CiVerificationMissing | Warning after 45 minutes | Check the timer, API quota, permissions, workflow attempts and required fields. Restore complete observations. |
+| CiVerificationStale | Warning after 5 minutes over 9 hours | Investigate schedules, restore collection and dispatch a new protected run. |
+
+Alertmanager groups by name and sends alerts and resolutions through the operations email
+receiver. The Ops automation dashboard shows completeness, age, failures and verified subjects.
+Review the original run privately. No alert indicates permission to change rules or deploy.
+Do not clear an incident solely because the 24-hour change window elapsed. Document the
+decision, reproduce the verification from trusted inputs and confirm a fresh complete result
+with all six subjects verified and the resolution delivered. Rehearse delivery with the isolated
+fixture before enabling a host timer.

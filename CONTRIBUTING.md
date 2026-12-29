@@ -456,7 +456,7 @@ are not evicted. It warns in the run when the total is
 still above 8 GiB afterwards. [`dependency-submission.yml`](.github/workflows/dependency-submission.yml)
 submits the resolved Gradle dependency graph on every push to `main`, so
 GitHub's dependency graph and Dependabot alerts see the Java dependencies at
-all, and on every pull request, where *Dependency review* compares against it.
+all. Internal pull requests submit their own graph for comparison. Forks use manifests.
 
 Tools a workflow installs outside Gradle are pinned by hash too: Python
 packages come from `--require-hashes` requirement files in
@@ -517,9 +517,10 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
 
 - **Every PR** runs *Dependency review* in the
   [Dependency Graph workflow](.github/workflows/dependency-submission.yml): it
-  submits the PR's resolved Gradle graph, then fails when the PR adds a
-  dependency with a HIGH or CRITICAL advisory, in any scope. In the merge
-  queue both jobs skip, which reports the required check as passed.
+  rejects new HIGH or CRITICAL advisories in every scope. The required check
+  evaluates the outcomes of resolution, submission and review. Forks require manifest review.
+  The merge queue requires the three workers to be skipped deliberately. See the
+  [dependency review guide](docs/dependency-review.md) for graph verification.
 - **Daily, and on PRs and `main` pushes that touch the build files, the
   catalog or a lockfile**, the
   [Vulnerability Scan](.github/workflows/vulnerability-scan.yml) builds the
@@ -556,6 +557,11 @@ runs both. Internal pull requests, forks and manual runs can restore task output
 configuration-cache key. The merge queue uploads only the task outputs it added. The protected
 `main` push checks the repository, event, commit and successful conclusion before consuming them.
 Read the takeover count or the full-build notice in that job. A cache miss requires no intervention.
+
+Run `python3 scripts/check-frontend-test-cache.py` when changing the frontend boot archive or
+the license test inputs. The probe uses the wrapper, a temporary frontend build directory and a
+separate cache. It expects a cache hit after changing only archive metadata, then verifies that
+missing and extra libraries fail the real license assertion. The regular test reports stay in place.
 
 **Moving the key is a separate owner operation.** Removing input references limits normal job use.
 A repository secret remains available to other workflows that request it. To enforce isolation

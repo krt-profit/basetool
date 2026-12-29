@@ -1,0 +1,12 @@
+[Unit]
+Description=Profit Basetool CI evidence status every 30 minutes
+
+[Timer]
+OnBootSec=120s
+OnUnitActiveSec=30min
+AccuracySec=60s
+RandomizedDelaySec=120s
+Unit=basetool-ci-metrics.service
+
+[Install]
+WantedBy=timers.target

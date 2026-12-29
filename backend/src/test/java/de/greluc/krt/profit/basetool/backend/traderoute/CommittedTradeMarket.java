@@ -136,14 +136,61 @@ public final class CommittedTradeMarket {
    * @param price aUEC per SCU
    */
   public void sellAt(@NotNull UUID terminal, @NotNull UUID commodity, @NotNull String price) {
+    report("sell", terminal, commodity, price);
+  }
+
+  /**
+   * Changes what a terminal asks for a commodity.
+   *
+   * @param terminal the terminal
+   * @param commodity the commodity
+   * @param price aUEC per SCU
+   */
+  public void buyAt(@NotNull UUID terminal, @NotNull UUID commodity, @NotNull String price) {
+    report("buy", terminal, commodity, price);
+  }
+
+  private void report(
+      @NotNull String side,
+      @NotNull UUID terminal,
+      @NotNull UUID commodity,
+      @NotNull String price) {
     jdbc.update(
-        "UPDATE material_price SET price_sell = ?, date_modified = ? WHERE terminal_id = ?"
-            + " AND material_id = ?",
+        "UPDATE material_price SET price_%1$s = ?, scu_%1$s = ?, date_modified = ?".formatted(side)
+            + " WHERE terminal_id = ? AND material_id = ?",
         new BigDecimal(price),
+        SCU,
         Timestamp.from(Instant.now()),
         terminal,
         commodity);
     publish();
+  }
+
+  /**
+   * Keeps price reports of the last hours for both sides of a commodity at a terminal.
+   *
+   * @param jdbc where the price row is stored
+   * @param terminal the terminal
+   * @param commodity the commodity
+   * @param prices the reported prices in aUEC per SCU, the newest first
+   */
+  public static void reported(
+      @NotNull JdbcTemplate jdbc,
+      @NotNull UUID terminal,
+      @NotNull UUID commodity,
+      @NotNull String... prices) {
+    for (int hoursAgo = 0; hoursAgo < prices.length; hoursAgo++) {
+      BigDecimal price = new BigDecimal(prices[hoursAgo]);
+      jdbc.update(
+          "INSERT INTO trade_price_report (material_price_id, reported_at, price_buy, price_sell)"
+              + " SELECT id, now() - make_interval(hours => ?), ?, ? FROM material_price"
+              + " WHERE terminal_id = ? AND material_id = ?",
+          hoursAgo,
+          price,
+          price,
+          terminal,
+          commodity);
+    }
   }
 
   /**

@@ -35,6 +35,8 @@ import org.jetbrains.annotations.Nullable;
  * @param profit the aUEC the plan earns
  * @param seconds how long the plan takes, or {@code null} when unknown
  * @param profitPerHour the plan's profit per hour, or {@code null} without a duration
+ * @param cautiousProfit the plan's cautious profit in aUEC (REQ-TRADE-200)
+ * @param cautiousProfitPerHour the plan's cautious profit per hour; {@code null} when unknown
  */
 public record MissionRouteOverview(
     @NotNull UUID id,
@@ -43,4 +45,6 @@ public record MissionRouteOverview(
     int ships,
     @NotNull BigDecimal profit,
     @Nullable Double seconds,
-    @Nullable BigDecimal profitPerHour) {}
+    @Nullable BigDecimal profitPerHour,
+    @NotNull BigDecimal cautiousProfit,
+    @Nullable BigDecimal cautiousProfitPerHour) {}

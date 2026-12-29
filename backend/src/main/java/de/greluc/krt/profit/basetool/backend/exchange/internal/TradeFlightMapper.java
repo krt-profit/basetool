@@ -86,6 +86,7 @@ final class TradeFlightMapper {
         flight.shipStates().stream().map(this::shipState).toList(),
         TradeRouteMapper.auec(flight.earned()),
         TradeRouteMapper.auec(flight.planned()),
+        TradeRouteMapper.auec(flight.cautiousPlanned()),
         TradeRouteMapper.auec(flight.aboardValue()),
         flight.undoSteps(),
         flight.redoSteps(),

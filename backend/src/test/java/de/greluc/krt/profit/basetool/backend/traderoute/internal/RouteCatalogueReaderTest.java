@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.CommodityWarning;
@@ -160,7 +161,16 @@ class RouteCatalogueReaderTest {
 
   private static TradeOfferFacts offer(UUID terminal, UUID commodity) {
     return new TradeOfferFacts(
-        terminal, commodity, BigDecimal.TEN, 5L, 4, null, null, null, null, NOW);
+        terminal,
+        commodity,
+        TradePrice.of(BigDecimal.TEN, null),
+        5L,
+        4,
+        null,
+        null,
+        null,
+        null,
+        NOW);
   }
 
   @ParameterizedTest

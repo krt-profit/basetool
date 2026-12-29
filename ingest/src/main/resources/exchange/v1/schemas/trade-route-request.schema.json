@@ -94,6 +94,12 @@
     "stopTimes": {
       "$ref": "#/$defs/stopTimes",
       "description": "The minutes a stop costs, for this route only; left out, the member's own."
+    },
+    "safetyMarginPercent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 25,
+      "description": "How much dearer purchases and cheaper sales are planned, in percent of the expected price. Routes are chosen and ranked by the cautious prices; 0 takes the expected ones. Left out, 5."
     }
   },
   "required": [

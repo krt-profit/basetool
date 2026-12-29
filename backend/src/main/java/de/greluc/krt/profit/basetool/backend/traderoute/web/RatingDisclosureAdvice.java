@@ -19,103 +19,56 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryDetail;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionRouteDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatings;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteDetail;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpened;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteOpened;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteDetail;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteOpened;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import org.springframework.core.MethodParameter;
-import org.springframework.http.MediaType;
-import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.server.ServerHttpRequest;
-import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /** Cuts the aggregates in every answer of the tool's pages to what may be shown (REQ-TRADE-125). */
 @RestControllerAdvice(basePackageClasses = RatingDisclosureAdvice.class)
 @RequiredArgsConstructor
-class RatingDisclosureAdvice implements ResponseBodyAdvice<Object> {
+class RatingDisclosureAdvice extends AnswerAdvice {
 
   private static final List<Rated<?>> RATED =
-      List.of(
-          new Rated<>(RouteJob.class, RatedAnswers::job),
-          new Rated<>(
-              SavedRouteOpened.class,
-              (opened, cut) -> opened.withJob(RatedAnswers.job(opened.job(), cut))),
-          new Rated<>(
-              SharedRouteOpened.class,
-              (opened, cut) -> opened.withJob(RatedAnswers.job(opened.job(), cut))),
-          new Rated<>(
-              UnitRouteOpened.class,
-              (opened, cut) -> opened.withJob(RatedAnswers.job(opened.job(), cut))),
-          new Rated<>(
-              MemberFlight.class,
-              (flight, cut) -> flight.withRoute(RatedAnswers.route(flight.route(), cut))),
-          new Rated<>(
-              FlightHistoryDetail.class,
-              (flight, cut) -> flight.withRoute(RatedAnswers.route(flight.route(), cut))),
-          new Rated<>(
-              MissionRouteDetail.class,
-              (route, cut) -> route.withPlan(RatedAnswers.route(route.plan(), cut))),
-          new Rated<>(
-              SavedRouteDetail.class,
-              (route, shown) -> route.withPlan(RatedAnswers.route(route.plan(), shown))),
-          new Rated<>(
-              UnitRouteDetail.class,
-              (route, shown) -> route.withPlan(RatedAnswers.route(route.plan(), shown))),
-          new Rated<>(
-              RouteChoicesResponse.class,
-              (choices, cut) ->
-                  choices.withTerminals(
-                      choices.terminals().stream()
-                          .map(terminal ->
-                              terminal
-                                  .withDanger(RatedAnswers.rating(terminal.danger(), cut))
-                                  .withBugs(RatedAnswers.rating(terminal.bugs(), cut)))
-                          .toList())),
-          new Rated<>(
-              StopRatings.class,
-              (ratings, cut) -> ratings.withRatings(RatedAnswers.list(ratings.ratings(), cut))));
+      Stream.<Rated<?>>concat(
+              RouteAnswer.EVERY.stream().map(Rated::of),
+              Stream.of(
+                  new Rated<>(
+                      RouteChoicesResponse.class,
+                      (choices, cut) ->
+                          choices.withTerminals(
+                              choices.terminals().stream()
+                                  .map(terminal ->
+                                      terminal
+                                          .withDanger(RatedAnswers.rating(terminal.danger(), cut))
+                                          .withBugs(RatedAnswers.rating(terminal.bugs(), cut)))
+                                  .toList())),
+                  new Rated<>(
+                      StopRatings.class,
+                      (ratings, cut) ->
+                          ratings.withRatings(RatedAnswers.list(ratings.ratings(), cut)))))
+          .toList();
 
   private final RatingDisclosure disclosure;
 
   @Override
-  public boolean supports(
-      @NotNull MethodParameter returnType,
-      @NotNull Class<? extends HttpMessageConverter<?>> converterType) {
-    return RATED.stream().anyMatch(rated -> rated.type() == returnType.getParameterType());
+  boolean changes(@NotNull Class<?> type) {
+    return RATED.stream().anyMatch(rated -> rated.type() == type);
   }
 
-  @Nullable
+  @NotNull
   @Override
-  public Object beforeBodyWrite(
-      @Nullable Object body,
-      @NotNull MethodParameter returnType,
-      @NotNull MediaType selectedContentType,
-      @NotNull Class<? extends HttpMessageConverter<?>> selectedConverterType,
-      @NotNull ServerHttpRequest request,
-      @NotNull ServerHttpResponse response) {
-    if (body == null) {
-      return null;
-    }
+  Object changed(@NotNull Object answer) {
     return RATED.stream()
-        .filter(rated -> rated.type().isInstance(body))
+        .filter(rated -> rated.type().isInstance(answer))
         .findFirst()
-        .map(rated -> rated.shown(body, disclosure))
-        .orElse(body);
+        .map(rated -> rated.shown(answer, disclosure))
+        .orElse(answer);
   }
 
   /**
@@ -126,6 +79,12 @@ class RatingDisclosureAdvice implements ResponseBodyAdvice<Object> {
    * @param <T> its type
    */
   private record Rated<T>(@NotNull Class<T> type, @NotNull RatingDisclosure.Walk<T> walk) {
+
+    @NotNull
+    private static <T> Rated<T> of(@NotNull RouteAnswer<T> answer) {
+      return new Rated<>(
+          answer.type(), (body, cut) -> answer.walk().over(body, RatedAnswers.stops(cut)));
+    }
 
     @NotNull
     private Object shown(@NotNull Object body, @NotNull RatingDisclosure disclosure) {

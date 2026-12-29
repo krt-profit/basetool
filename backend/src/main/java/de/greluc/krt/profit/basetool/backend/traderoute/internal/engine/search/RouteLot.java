@@ -31,8 +31,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param buyStop the landing it is bought at, counted from zero in flying order
  * @param sellStop the landing it is sold at
  * @param scuPerShip how much each ship carries, in the order of the ships
- * @param purchasePrice the price per SCU paid, in hundredths of an aUEC
- * @param salePrice the price per SCU received, in hundredths of an aUEC
+ * @param purchasePrice the expected price per SCU, or what cargo aboard cost, in hundredths of an
+ *     aUEC
+ * @param salePrice the expected price per SCU received, in hundredths of an aUEC
  */
 public record RouteLot(
     @NotNull UUID commodityId,

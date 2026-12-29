@@ -68,6 +68,7 @@ class RouteRequestValidationTest {
     assertThat(request.roundTrip()).isFalse();
     assertThat(request.objective()).isNull();
     assertThat(request.plannedRuns()).isOne();
+    assertThat(request.safetyMarginPercent()).isEqualTo(5);
     assertThat(request.timeLimitMinutes()).isNull();
     assertThat(request.minimumProfit()).isNull();
     assertThat(request.forcedTerminalIds()).isEmpty();
@@ -100,6 +101,9 @@ class RouteRequestValidationTest {
       strings = {
         "\"maxStops\":2",
         "\"plannedRuns\":100",
+        "\"safetyMarginPercent\":0",
+        "\"safetyMarginPercent\":25",
+        "\"safetyMarginPercent\":5.0",
         "\"avoided\":{}",
         "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\""
@@ -131,6 +135,8 @@ class RouteRequestValidationTest {
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + ID + "\"",
         "\"plannedRuns\":0",
         "\"plannedRuns\":101",
+        "\"safetyMarginPercent\":-1",
+        "\"safetyMarginPercent\":26",
         "\"timeLimitMinutes\":90",
         "\"objective\":\"FASTEST\"",
         "\"objective\":\"FASTEST\",\"minimumProfit\":0",
@@ -263,6 +269,7 @@ class RouteRequestValidationTest {
         "\"offers\":{\"maxBugs\":%s}",
         "\"offers\":{\"minAvailabilityPercent\":%s}",
         "\"maxStops\":%s",
+        "\"safetyMarginPercent\":%s",
         "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":%s",
         "\"objective\":\"FASTEST\",\"minimumProfit\":%s",
         "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"count\":%s}]",
@@ -281,6 +288,12 @@ class RouteRequestValidationTest {
             assertTimeoutPreemptively(
                 Duration.ofSeconds(5), () -> isRefused(field.formatted("-1e100000000"))))
         .isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.5", "4.5", "25.9"})
+  void aFractionalSafetyMarginIsRefused(String margin) {
+    assertThat(isRefused("\"safetyMarginPercent\":" + margin)).isTrue();
   }
 
   @Test

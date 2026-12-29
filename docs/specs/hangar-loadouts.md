@@ -1453,7 +1453,8 @@ metric names and the monitoring's view are in REQ-OBS-030.
 | port type unknown | an import brought a type on neither list of REQ-LOADOUT-029 |
 
 - The cleanup joins `ScheduledJobStale`. Stale loadouts have no alert; the dashboard shows them.
-- **300 ms has not been measured.** A load test before the release checks the threshold.
+- The [largest-ship measurements](../research/loadout-calculator-latency.md) support keeping
+  the 300 ms threshold. The alert stays silent when exactly 95 % finish within the target.
 
 **Acceptance**
 

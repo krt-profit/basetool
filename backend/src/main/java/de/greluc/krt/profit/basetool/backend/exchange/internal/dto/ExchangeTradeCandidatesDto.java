@@ -71,6 +71,7 @@ public record ExchangeTradeCandidatesDto(
    * @param terminal where it leads
    * @param cargo what it carries
    * @param profit its profit in aUEC
+   * @param cautiousProfit its profit with the safety margin in aUEC
    * @param seconds how long it takes, or {@code null} when unknown
    * @param estimated always {@code true}: one flight with the hold and the money at hand then
    */
@@ -78,6 +79,7 @@ public record ExchangeTradeCandidatesDto(
       @NotNull ExchangeTradeNamedDto terminal,
       @NotNull List<ExchangeTradeOnwardCargoDto> cargo,
       long profit,
+      long cautiousProfit,
       @Nullable Long seconds,
       boolean estimated) {}
 

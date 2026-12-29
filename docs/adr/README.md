@@ -203,7 +203,7 @@ either end.
 | [0134](0134-backend-joins-the-management-port-isolation.md) | The backend joins the management-port isolation, and keeps its gated log-level write | Accepted · amended by [ADR-0265](0265-the-management-ports-require-the-scrape-credential.md), [ADR-0268](0268-the-backend-is-internal-only-and-ingest-is-the-single-public-api-entry-point.md) |
 | [0135](0135-public-api-vhost-not-a-gateway.md) | The mobile API is exposed through a dedicated public vhost, not through a gateway | Superseded by [ADR-0268](0268-the-backend-is-internal-only-and-ingest-is-the-single-public-api-entry-point.md) · earlier amendment [ADR-0216](0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md) |
 | [0136](0136-external-contract-set-for-shipped-clients.md) | The endpoints a shipped client consumes are a frozen contract | Superseded by [ADR-0269](0269-the-frozen-external-contract-ends-with-its-only-client.md) |
-| [0137](0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md) | One image build per commit, and no BuildKit layer cache | Accepted · amended by [ADR-0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md), [ADR-0316](0316-the-trivy-scan-runs-inside-the-image-build-job.md) |
+| [0137](0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md) | One image build per commit, and no BuildKit layer cache | Accepted · amended by [ADR-0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md), [ADR-0316](0316-the-trivy-scan-runs-inside-the-image-build-job.md), [ADR-0508](0508-release-index-identity.md) |
 | [0138](0138-terms-wording-is-a-backend-resource.md) | The Terms-of-Use wording is a backend resource, readable without a token | Accepted |
 | [0139](0139-shared-committed-tls-material-for-the-test-stack.md) | The test stack's TLS material is committed and shared | Accepted |
 | [0140](0140-rejected-registrations-are-reopened-not-re-decided.md) | A rejected registration is reopened, not re-decided | Accepted |
@@ -211,7 +211,7 @@ either end.
 | [0142](0142-one-user-identifier-named-user-id-with-the-sub-as-an-authentication-input.md) | One user identifier, named `user_id`, with the Keycloak `sub` as an authentication input | Accepted |
 | [0143](0143-app-live-sync-bridge-over-backend-sse.md) | The app's live sync: a backend SSE stream and a client-published `changed` relay | Superseded by [ADR-0274](0274-the-backends-app-live-sync-bridge-ends-and-the-pwa-keeps-ws-sync.md) · the Redis startup addendum remains in force |
 | [0144](0144-csrf-is-exempted-for-the-whole-bearer-only-api.md) | CSRF is exempted for the whole bearer-only API, not per endpoint | Superseded by [ADR-0271](0271-csrf-and-cors-are-off-on-the-main-chain-and-a-guard-pins-bearer-only.md) |
-| [0145](0145-build-provenance-anchored-outside-the-registry.md) | Build provenance is anchored outside the registry, and release assets get provenance at all | Accepted |
+| [0145](0145-build-provenance-anchored-outside-the-registry.md) | Build provenance is anchored outside the registry, and release assets get provenance at all | Accepted · amended by [ADR-0508](0508-release-index-identity.md) |
 | [0146](0146-the-notification-push-carries-what-arrived.md) | The notification push carries what arrived, per notification type | Superseded by [ADR-0273](0273-the-notification-push-carries-no-typed-signal.md) |
 | [0147](0147-a-page-walk-census-is-identity-based-not-a-row-count.md) | A page-walk census counts identities, and a surplus is not a gap | Accepted |
 | [0148](0148-an-inbound-mapping-binds-only-what-the-upstream-serves.md) | An inbound mapping binds only what the upstream serves, and a phantom field is deleted rather than left writing null | Accepted |
@@ -267,21 +267,21 @@ either end.
 | [0198](0198-sk-member-management-page-lives-outside-the-admin-area.md) | The SK member-management page lives outside the admin area, reached from „Leitung" | Accepted |
 | [0199](0199-the-host-applies-security-updates-unattended-with-the-container-runtime-excluded.md) | The host applies security updates unattended, with the container runtime excluded | Accepted |
 | [0200](0200-e2e-images-are-built-once-per-run-and-shared-as-an-artifact.md) | The E2E images are built once per run and shared as an artifact | Accepted · amended by [ADR-0317](0317-the-e2e-image-build-reads-a-registry-cache-that-only-main-writes.md) |
-| [0201](0201-release-tags-and-release-prs-are-created-by-the-basetool-release-app.md) | Release tags and release PRs are created by the `basetool-release` GitHub App | Accepted |
+| [0201](0201-release-tags-and-release-prs-are-created-by-the-basetool-release-app.md) | Release tags and release PRs are created by the `basetool-release` GitHub App | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) |
 | [0202](0202-a-realm-is-brought-to-the-production-shape-by-a-provisioner-that-never-deletes.md) | A realm is brought to the production shape by a provisioner that never deletes | Accepted · amended by [ADR-0268](0268-the-backend-is-internal-only-and-ingest-is-the-single-public-api-entry-point.md), [ADR-0300](0300-officer-reach-is-derived-per-org-unit-and-the-keycloak-officer-role-is-retired.md), [ADR-0355](0355-roles-are-held-in-the-basetool-database.md), [ADR-0426](0426-the-edge-redacts-its-error-log-bounds-each-body-and-forwards-only-its-own-headers.md) |
 | [0203](0203-compose-stays-the-source-of-the-units-and-the-scripts-speak-podman-only.md) | The compose files stay the source of the units, and the operational scripts speak Podman only | Accepted |
 | [0204](0204-backend-and-ingest-call-http-through-restclient-without-webflux.md) | The backend and ingest call HTTP through `RestClient` on the JDK client; WebFlux is removed | Accepted |
 | [0205](0205-log-hygiene-lives-in-one-shipped-logging-support-module.md) | Log hygiene lives in one shipped `logging-support` module | Accepted |
 | [0206](0206-a-session-value-may-name-only-an-allow-listed-class.md) | A session value may name only an allow-listed class | Accepted |
 | [0207](0207-each-service-reaches-redis-as-its-own-acl-user.md) | Each service reaches Redis as its own ACL user | Accepted · amended by [ADR-0221](0221-redis-grows-to-768-mb-and-holds-a-bounded-exchange-partition.md), [ADR-0388](0388-the-session-store-gets-a-redis-the-ingest-gateway-cannot-reach.md), [ADR-0389](0389-the-ingest-gateway-runs-no-lua-in-redis.md) |
-| [0208](0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md) | Gradle verifies every dependency against a committed SHA-256; signatures are not verified yet | Accepted |
+| [0208](0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md) | Gradle verifies every dependency against a committed SHA-256; signatures are not verified yet | Accepted · amended by [ADR-0513](0513-dependency-review-verdict.md) |
 | [0209](0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md) | The images ship a Java AOT cache, trained on an eager context refresh and verified at build time | Accepted · amended ([JDK-8398809](https://bugs.openjdk.org/browse/JDK-8398809)) |
-| [0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md) | A main push that changes no image input re-tags the previous build | Accepted · amended by [ADR-0440](0440-a-release-is-what-one-release-images-run-published.md) |
+| [0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md) | A main push that changes no image input re-tags the previous build | Accepted · amended by [ADR-0440](0440-a-release-is-what-one-release-images-run-published.md), [ADR-0508](0508-release-index-identity.md) |
 | [0211](0211-each-internal-service-holds-its-own-leaf-from-a-private-ca.md) | Each internal service holds its own leaf from a private CA | Accepted |
 | [0212](0212-every-stylesheet-sits-in-a-cascade-layer.md) | Every stylesheet sits in a cascade layer | Accepted |
 | [0213](0213-a-release-that-moves-the-provider-jar-costs-one-outage.md) | A release that moves the Keycloak provider JAR costs one outage, not two | Accepted |
 | [0214](0214-code-carries-no-comments-besides-javadoc.md) | Code carries documentation comments and short technical comments, no history | Accepted |
-| [0215](0215-a-dependabot-compose-bump-carries-its-regenerated-units.md) | A Dependabot compose bump carries its regenerated units | Accepted |
+| [0215](0215-a-dependabot-compose-bump-carries-its-regenerated-units.md) | A Dependabot compose bump carries its regenerated units | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) |
 | [0216](0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md) | The exchange API is a separate, capability-scoped contract on the ingest gateway | Accepted · amended by [ADR-0257](0257-logisticians-read-and-write-their-units-shared-stock-through-the-exchange.md), [ADR-0354](0354-bank-resources-on-the-exchange.md), [ADR-0407](0407-job-orders-on-the-exchange.md), [ADR-0475](0475-trade-routes-on-the-exchange.md) |
 | [0217](0217-third-party-clients-are-public-device-grant-clients-in-a-db-registry.md) | Third-party clients are public device-grant clients, bound by DPoP and consent, approved in a database registry | Accepted |
 | [0218](0218-exchange-sync-semantics.md) | Exchange sync: direct writes, lots, tombstones, a journal with undo, and a mass-change guard | Accepted · amended by [ADR-0230](0230-an-exchange-stock-lot-is-everything-the-member-holds-at-its-quality.md) |
@@ -391,7 +391,7 @@ either end.
 | [0322](0322-a-kommandoleiter-needs-no-kommandogruppe.md) | A Kommandoleiter needs no Kommandogruppe | Accepted |
 | [0323](0323-the-start-page-opens-through-one-entry-point-and-the-full-reset-takes-no-version.md) | The start page opens through one entry point, and the full reset takes no version | Accepted |
 | [0324](0324-the-dependency-scan-reads-a-cached-nvd-feed-refreshed-on-its-own-schedule.md) | The dependency scan reads a cached NVD feed, refreshed on its own schedule | Superseded by [ADR-0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) |
-| [0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) | Dependencies are checked against the GitHub Advisory Database, not the NVD | Accepted · amended by [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) |
+| [0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) | Dependencies are checked against the GitHub Advisory Database, not the NVD | Accepted · amended by [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) · amended by [ADR-0513](0513-dependency-review-verdict.md) |
 | [0326](0326-the-backend-serves-the-dashboard-widget-catalogue-and-widget-fragments-share-one-controller-kind.md) | The backend serves the dashboard widget catalogue, and widget fragments share one controller kind | Accepted |
 | [0327](0327-agents-md-is-the-vendor-neutral-agent-instructions.md) | AGENTS.md is the vendor-neutral agent instructions | Accepted |
 | [0328](0328-the-admin-dashboard-widgets-listen-to-one-backend-published-admin-room.md) | The admin dashboard widgets listen to one backend-published admin room | Accepted |
@@ -457,7 +457,7 @@ either end.
 | [0388](0388-the-session-store-gets-a-redis-the-ingest-gateway-cannot-reach.md) | The session store gets a Redis the ingest gateway cannot reach | Accepted |
 | [0389](0389-the-ingest-gateway-runs-no-lua-in-redis.md) | The ingest gateway runs no Lua in Redis | Accepted |
 | [0390](0390-every-formatter-runs-from-spotless-and-a-pre-push-hook-holds-every-agent-to-it.md) | Every formatter runs from `spotlessApply`, and a pre-push hook holds every agent to it | Accepted |
-| [0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) | Native tool versions are proposed weekly from their publishers' digests | Accepted |
+| [0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) | Native tool versions are proposed weekly from their publishers' digests | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) |
 | [0392](0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md) | The P4K import resolves ship identity conflicts itself | Accepted |
 | [0393](0393-p4k-item-cases-open-only-where-an-admin-can-decide.md) | P4K item cases open only where an admin can decide something | Accepted |
 | [0394](0394-the-p4k-import-resolves-manufacturer-families-and-borrowed-names-itself.md) | The P4K import resolves manufacturer families and borrowed names itself | Accepted |
@@ -484,7 +484,7 @@ either end.
 | [0415](0415-the-export-carries-the-members-own-acts-without-the-other-person.md) | The export carries the member's own acts, without the other person | Accepted |
 | [0416](0416-an-erasure-register-keeps-account-deletions-in-force.md) | An erasure register keeps account deletions in force | Accepted |
 | [0417](0417-the-json-columns-are-mapped-by-one-explicit-jackson-3-mapper.md) | The JSON columns are mapped by one explicit Jackson 3 mapper | Accepted |
-| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted |
+| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
 | [0419](0419-the-rsi-loaner-article-is-the-only-loaner-source.md) | The RSI loaner article is the only loaner source | Accepted |
 | [0420](0420-a-concept-ship-may-be-held-but-never-flown.md) | A concept ship may be held but never flown | Accepted · p4kx non-flight-ready dataset pending |
 | [0421](0421-loaners-are-system-managed-ship-rows.md) | Loaners are system-managed ship rows | Accepted |
@@ -506,7 +506,7 @@ either end.
 | [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |
 | [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |
 | [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |
-| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted |
+| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted · amended by [ADR-0509](0509-verify-promotion-provenance.md) · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
 | [0441](0441-the-public-repository-names-no-private-infrastructure.md) | The public repository names no private infrastructure, and gitleaks rules hold the line | Accepted |
 | [0442](0442-every-internal-tls-handshake-prefers-the-hybrid-post-quantum-key-exchange.md) | Every internal TLS handshake prefers the hybrid post-quantum key exchange X25519MLKEM768 | Accepted |
 | [0443](0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) | Keycloak runs on an image of our own, on the Java 25 LTS | Accepted |
@@ -565,7 +565,18 @@ either end.
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
 | [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted · amended by [ADR-0521](0521-bounded-main-build.md) |
 | [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |
+| [0504](0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md) | Trade routes count with average prices and a margin, and show price ranges as a hint | Accepted |
 | [0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) | A page says from when its state is when it joins a live-sync room | Accepted |
 | [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |
+| [0507](0507-ci-trust-boundaries.md) | Separate dependency execution, maintenance and release tagging | Accepted |
+| [0508](0508-release-index-identity.md) | Verify the image index before signing and release tagging | Accepted |
+| [0509](0509-verify-promotion-provenance.md) | Verify release and origin attestations before approving promotion | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
+| [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |
+| [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |
+| [0517](0517-reviewed-runtime-bases.md) | Review signed runtime bases as a pair | Accepted |
+| [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
+| [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted |
+| [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |
 | [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
+| [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |

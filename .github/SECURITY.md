@@ -225,6 +225,16 @@ before reporting a finding against it:
   gh attestation verify backend-bom.json --repo krt-profit/basetool
   ```
 
+- **Release archive** — verify the final ZIP against its separate GitHub attestation.
+
+  ```bash
+  gh attestation verify release-evidence.zip --repo krt-profit/basetool
+  ```
+
+- **Offline verification** — [restore the signed release evidence](../docs/release-evidence.md)
+  against independent Git coordinates and trusted roots. The archive binds the eight
+  inventories, dependency scans and six signed OCI indexes to the same merge.
+
 A finding that requires bypassing these verification steps is itself in
 scope.
 

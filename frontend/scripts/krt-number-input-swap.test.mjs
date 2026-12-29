@@ -103,6 +103,8 @@ class FakeInput extends FakeElement {
         this.validationMessage = '';
     }
 
+    addEventListener() {}
+
     get defaultValue() {
         return this.getAttribute('value') ?? '';
     }
@@ -247,6 +249,64 @@ test('a krt:swapped handler reads the number of a swapped-in field', () => {
     h.swapped();
     assert.equal(read, 1500000);
     assert.equal(shown(field), '1.500.000');
+});
+
+test('only ungrouped whole fields treat either separator as a decimal point', () => {
+    const fields = { 'data-number-input': 'exact-whole', 'data-number-allow-zero': '' };
+    const grouped = new FakeInput(fields);
+    const plain = new FakeInput({ ...fields, 'data-number-ungrouped': '' });
+    const h = harness(() => {});
+    h.insert(grouped);
+    h.insert(plain);
+    h.swapped();
+
+    grouped.value = '1.500';
+    assert.equal(grouped.value, '1500');
+    assert.equal(shown(grouped), '1.500');
+    assert.ok(Number.isNaN(grouped.valueAsNumber));
+    grouped.value = '9007199254740993';
+    assert.equal(grouped.value, '9007199254740993');
+    assert.ok(Number.isNaN(grouped.valueAsNumber));
+    for (const text of ['1.500', '1,500', '5%', '1,0.0', '1,', '5.00000000000000001']) {
+        plain.value = text;
+        assert.equal(shown(plain), text);
+        assert.equal(plain.value, '');
+        assert.ok(Number.isNaN(plain.valueAsNumber));
+        assert.ok(plain.validationMessage);
+    }
+    for (const text of ['05.00', '5,0', '5']) {
+        plain.value = text;
+        assert.equal(plain.value, '5');
+        assert.equal(plain.valueAsNumber, 5);
+        assert.equal(shown(plain), '5');
+        assert.equal(plain.validationMessage, '');
+    }
+});
+
+test('ungrouped whole fields expose only exact numbers and validate numeric assignments', () => {
+    const field = new FakeInput({
+        'data-number-input': 'exact-whole',
+        'data-number-ungrouped': '',
+        'data-number-allow-zero': '',
+    });
+    const h = harness(() => {});
+    h.insert(field);
+    h.swapped();
+
+    assert.ok(Number.isNaN(field.valueAsNumber));
+    field.valueAsNumber = 0;
+    assert.equal(field.value, '0');
+    assert.equal(field.valueAsNumber, 0);
+    field.valueAsNumber = 1.5;
+    assert.equal(shown(field), '1.5');
+    assert.ok(field.validationMessage);
+    assert.ok(Number.isNaN(field.valueAsNumber));
+    field.value = '9007199254740993';
+    assert.ok(Number.isNaN(field.valueAsNumber));
+    assert.equal(field.value, '9007199254740993');
+    field.valueAsNumber = NaN;
+    assert.equal(shown(field), '');
+    assert.equal(field.validationMessage, '');
 });
 
 if (failures > 0) {

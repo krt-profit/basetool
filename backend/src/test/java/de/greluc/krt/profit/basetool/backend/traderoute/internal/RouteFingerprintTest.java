@@ -166,6 +166,20 @@ class RouteFingerprintTest {
   }
 
   @Test
+  @DisplayName("the safety margin counts, because it changes every planned price")
+  void theSafetyMarginCounts() {
+    assertThat(withSafetyMargin(5))
+        .isEqualTo(withSafetyMargin(5))
+        .isNotEqualTo(withSafetyMargin(0));
+  }
+
+  private static String withSafetyMargin(int percent) {
+    ResolvedRequest request = resolved(QUERY, TRAVEL, "v1", MINE);
+    when(request.request().safetyMarginPercent()).thenReturn(percent);
+    return RouteFingerprint.of(RouteJobKind.SEARCH, request, 4, null).digest();
+  }
+
+  @Test
   @DisplayName("a stand-in for the drive or the hold counts, because the route tells the estimate")
   void aShipThatMakesTheRouteAnEstimateCounts() {
     String known = digest(QUERY, TRAVEL, "v1", MINE);

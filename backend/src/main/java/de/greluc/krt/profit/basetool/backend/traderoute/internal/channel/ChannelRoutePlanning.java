@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.AnswerPriceRanges;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.AnswerStops;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
@@ -59,6 +61,7 @@ class ChannelRoutePlanning implements RoutePlanning {
   private final SavedRouteOpening savedRoutes;
   private final SharedRouteOpening sharedRoutes;
   private final RatingDisclosure disclosure;
+  private final AnswerPriceRanges ranges;
 
   @NotNull
   @Override
@@ -152,6 +155,6 @@ class ChannelRoutePlanning implements RoutePlanning {
 
   @NotNull
   private RouteJob shown(@NotNull RouteJob job) {
-    return disclosure.of(job, RatedAnswers::job);
+    return ranges.in(disclosure.of(job, RatedAnswers::job), AnswerStops::job);
   }
 }

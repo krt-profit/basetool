@@ -92,6 +92,8 @@ specification index to find a feature's contract and acceptance criteria.
 | [docs/arc42/README.md](docs/arc42/README.md) | Architecture documentation along the arc42 template — context, building blocks, runtime, deployment (as of **after the Podman cutover**), cross-cutting concepts, quality and known debt. |
 | [docs/adr/README.md](docs/adr/README.md) | Architecture Decision Records. |
 | [docs/archive/README.md](docs/archive/README.md) | Implemented plans and executed one-time runbooks, frozen as historical records (the Podman cutover, the multi-squadron and members-only rollouts, …). Not current procedure. |
+| [docs/ci-verification.md](docs/ci-verification.md) | Supply chain monitoring and release verification. |
+| [docs/ci-policy-monitor.md](docs/ci-policy-monitor.md) | Repository protections, evidence freshness and operational alerts. |
 | [docs/deployment.md](docs/deployment.md) | Production deployment runbook — host bootstrap, releases, rollback, troubleshooting. |
 | [backend/.../db/migration/README.md](backend/src/main/resources/db/migration/README.md) | Flyway migration conventions. |
 | [docs/e2e-test/README.md](docs/e2e-test/README.md) | End-to-end test use cases, one per functional flow. |
@@ -193,7 +195,7 @@ ArchUnit rules in each module's `ArchitectureTest.java` (`backend`, `frontend`, 
 ./gradlew :backend:licensee                                 # third-party licence gate (runs in check, ADR-0197)
 ```
 
-The four checked-in JSON/XML SBOM pairs describe the release version recorded in their metadata. Dependencies on the working branch can already differ. For an inventory of this checkout, run the four `cyclonedxBom` tasks above. Each verifies the generated inventory against its resolved runtime classpath. See the [release preparation workflow](.github/workflows/release-prepare.yml).
+The four checked-in JSON/XML SBOM pairs describe the release version recorded in their metadata. Dependencies on the working branch can already differ. For an inventory of this checkout, run the four `cyclonedxBom` tasks above. Each verifies the generated inventory against its resolved runtime classpath. See the [release preparation workflow](.github/workflows/release-prepare.yml). Each immutable release retains [signed evidence for offline verification](docs/release-evidence.md).
 
 Checkstyle runs with `maxWarnings = 0` and Spotless is wired into `check` — any unformatted file or new Checkstyle warning fails CI. `spotlessApply` and `spotlessCheck` run every formatter of the repository: google-java-format, ktfmt and Gson through Spotless, Ruff for Python and shfmt for shell scripts as verified release binaries, and Prettier for the CSS/JS (REQ-OPS-058, ADR-0390). Turn on the push gate once per clone with `git config core.hooksPath .githooks`: its `pre-push` hook refuses a push while `spotlessCheck` fails. The frontend additionally runs strict asset gates in `check` that no formatter covers — Stylelint (`:frontend:lintCss`, `:frontend:lintCssInline`), ESLint (`:frontend:lintJs`, `:frontend:lintProbeJs`) and HTMLHint (`:frontend:lintHtml`); run `spotlessApply` **and** those before pushing changes under `src/main/resources/static/**` or `templates/**`. The task list and the auto-fix recipe are in the [`lint-gate`](.claude/skills/lint-gate/SKILL.md) skill.
 
@@ -247,12 +249,17 @@ The optional SMTP channel sends registration notices and decisions. Discord logi
 clients on its configured vhost and forwards requests over the internal network.
 See [Exchange onboarding](docs/exchange/onboarding.md) and [realm configuration](docs/keycloak/README.md).
 
+**CI permissions.** The [CI runbook](docs/ci-trust.md) describes the restricted maintenance
+identity and the separate release tag authority.
+
 **Production runtime.** Production runs on a single Rocky Linux 10 host as **rootless Podman + Quadlet** units: every container is a systemd user unit of an unprivileged service account, generated from the compose files by [`scripts/generate-quadlet.py`](scripts/generate-quadlet.py) into [`quadlet/`](quadlet/) and shipped in the config bundle. The host itself is bootstrapped by the Ansible role under [`ansible/`](ansible/README.md); the internet-facing edge is the nginx container under [`docker/edge/`](docker/edge/). The Compose files stay the source of those units and remain the way local, test and E2E stacks run.
 
 **Provisioning.** [Ansible](ansible/README.md) runs syntax checks offline and requires a
 signed controller digest for provisioning.
 
-**Production release loop.** Hosts do not build images. [`release-images.yml`](.github/workflows/release-images.yml) builds, scans, signs (Cosign) and pushes the backend/frontend/ingest images, the `keycloak-spi` provider bundle and a `basetool-config` bundle to GHCR; [`promote.yml`](.github/workflows/promote.yml) re-tags a verified digest as `:stable` (and [`promote-testing.yml`](.github/workflows/promote-testing.yml) as `:testing`); the host's `basetool-deploy.timer` polls `:stable` every five minutes and `scripts/deploy.sh` applies new digests with health-check-gated rollback. While an upstream cycles, the edge serves a branded maintenance page. The full runbook — including manual rollback, backups & disaster recovery, and the admin-only monitoring stack — is in [**docs/deployment.md**](docs/deployment.md), with the deployment view in [arc42 §7](docs/arc42/README.md) and binding requirements under [`docs/specs/`](docs/specs/INDEX.md).
+**Runtime bases.** The [base-image workflow](docs/runtime-bases.md) refreshes and verifies the Alpine JRE and UBI Micro root independently. A reviewed pin PR selects the pair for application builds.
+
+**Production release loop.** Hosts do not build images. [`release-images.yml`](.github/workflows/release-images.yml) builds, scans, signs (Cosign) and pushes the backend/frontend/ingest and Keycloak images, the `keycloak-spi` provider bundle and a `basetool-config` bundle to GHCR. A separate signing job covers all six [verified indexes](docs/deployment.md#release-index-verification) before release tagging. [`promote.yml`](.github/workflows/promote.yml) re-tags a verified digest as `:stable` (and [`promote-testing.yml`](.github/workflows/promote-testing.yml) as `:testing`); the host's `basetool-deploy.timer` polls `:stable` every five minutes and `scripts/deploy.sh` applies new digests with health-check-gated rollback. While an upstream cycles, the edge serves a branded maintenance page. The full runbook — including manual rollback, backups & disaster recovery, and the admin-only monitoring stack — is in [**docs/deployment.md**](docs/deployment.md), with the deployment view in [arc42 §7](docs/arc42/README.md) and binding requirements under [`docs/specs/`](docs/specs/INDEX.md).
 
 **The Keycloak realm is not delivered.** It lives in each host's database, so a new host's realm — or a testing realm that has fallen behind — is brought to production's shape (the Basetool's clients, audience scopes, service-account roles, token settings) by [`scripts/provision-keycloak-realm.py`](scripts/provision-keycloak-realm.py): dry run by default. Review its proposed changes, including withheld scopes, client-level mappers and the retired Android client. See [Provision a realm](docs/keycloak/README.md#provision-a-realm) for the managed objects and procedure.
 
@@ -352,7 +359,7 @@ provider JAR, OTP claim for test admins and matching credentials together. Its
 - **`keycloak-spi`** — Keycloak provider JAR: the Discord identity provider, the guild/role login gate and its `basetool-notice` denial page (ADR-0030), the `basetool-exchange` admin extension that ends one client inside shared sessions (ADR-0226) and the `krt-freemarker` login forms that show the device code on the consent page (ADR-0228).
 - **`keycloak-theme/krt-theme`** — custom Keycloak login + account UI theme.
 - **`logging-support`** — the one `LogSafe`, PII-masking layout/encoder and parse-failure descriptor (`ParseFailures`) all three applications ship and log through (ADR-0205).
-- **`technical-support`** — the shared normalization and observation-privacy algorithms the applications ship (ADR-0366).
+- **`technical-support`** — shared input normalization, decimal limits, exact integer binding and observation privacy (ADR-0366).
 - **`tls-support`** — the internal mutual-TLS contract the applications ship: the TLS 1.3 / HTTP/2 client, the service allow-lists of their ports and the container health probe (REQ-SEC-093, ADR-0439).
 - **`test-support`** — test-only helper library shared by the backend and frontend anonymous-surface sweeps; never shipped.
 - **`scripts`** — server-side operations layer (deploy, env rendering, Quadlet generation, backup and restore drill, cleanup, host metrics) plus their systemd/logrotate units, and the CI gate scripts (`check-*`) with their self-tests.
@@ -462,6 +469,8 @@ travel-data jobs:
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
 | `traderoute.prices.interval` | `PT1H` | Pause between two runs of the commodity price job; at least five minutes. |
 | `traderoute.prices.initial-delay` | `PT1M` | Wait after the boot before the first price run, which then waits for the boot's UEX sweep. |
+| `traderoute.price-ranges.interval` | `PT6H` | Time from one complete read of UEX's price ranges to the next; at least one hour. |
+| `traderoute.price-ranges.spread` | `PT1H` | Largest random shift of that read, either way; shorter than half the interval. |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
 ### Trade routes
@@ -649,7 +658,7 @@ Operational script contracts and host companion drift are documented in
 [`docs/deployment.md`](docs/deployment.md#operational-source-and-drift-contracts); the role and release
 checks share the installed-file inventory.
 
-Shared normalization and observation privacy live in the narrow `technical-support` runtime library;
-application adapters keep their existing binding and component contracts (ADR-0366). The internal
+The `technical-support` runtime library owns shared input normalization, decimal limits, exact
+integer binding and observation privacy. Each application registers its own adapters (ADR-0366). The internal
 mutual-TLS client, the handshake allow-lists and the container health probe live in the narrow
 `tls-support` runtime library; each application decides which services its ports admit (ADR-0439).

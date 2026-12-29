@@ -118,6 +118,9 @@ the value of a fresh form in the Basetool, never of the member's last one.
   place. It replaces **all** of the member's own: what it leaves out has the Basetool's default, so
   start from the [member's times](#the-members-times) to change a single one. It is stored with a
   flight, never with a saved route.
+- `safetyMarginPercent`, 0 to 25, plans every purchase that much dearer and every sale that much
+  cheaper than expected. Routes are chosen and ranked by these cautious prices. Left out, it is 5.
+  Send 0 to rank by the expected prices.
 - `maxStops` is 2 up to the search limit, 10 by default; above it a search is
   `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, while [optimising](trade-route-editing.md#optimising)
   lowers it. Above 100 it is `400 SCHEMA_INVALID`.
@@ -137,7 +140,8 @@ its code, typed as the member has it: case, hyphens and spaces do not count.
 
 Both start a job of kind `REPLAN`: the stops stay, the cargo is planned on today's data.
 `result.deviations` compares the stored route with it: the figures before and now, and every stop,
-trade and ship that is no longer as planned. With `computable: false` the stops make no route any
+trade and ship that is no longer as planned; a trade compares its expected and its last reported
+price, each with its own of before. With `computable: false` the stops make no route any
 more; the route in the result is then the stored one with its old figures, `refusal` holds the code
 that says why, and `unknownReferenceBt` the id that names nothing any more, if that is the reason.
 
@@ -215,6 +219,21 @@ filters simply leave no trade.
 - `result.dataAt` tells when the prices were last synced. Show it beside the route. It is absent when
   nobody knows.
 - Money is an integer of whole aUEC, a time whole seconds, a distance whole metres.
+- `profit`, `revenue`, `profitPerHour` and `price` are the expected figures. `cautious` and
+  `cautiousPrice` hold the same with the safety margin of the request. Routes, candidates and
+  alternatives are ranked by the cautious ones, so a lower rank can show a higher expected profit.
+  Show both; with a margin of 0 they are equal. A cautious profit can be negative.
+- An expected price is the average of the reports since the last patch, or the last reported price
+  while there is no average. `lastPrice` is the one last reported when the route was computed.
+- `capital` is the money the ships need at the start. It is planned at the cautious prices, so it
+  can exceed `revenue` minus `profit`. Each ship needs enough whole aUEC to cover its peak outlay.
+  The convoy total adds up the individually rounded-up amounts.
+- `stops[].trades[].priceRange` tells between which prices the offer moved since the last patch, at
+  most 30 days back: `MOVED` with `low` and `high`, `UNMOVED` when several reports named one price,
+  `UNKNOWN` with too few reports. After a patch most are `UNKNOWN` for some weeks. It is a hint,
+  read anew with every answer; no figure is computed from it. `beforePatch` marks an offer nobody is
+  known to have reported since the patch. `priceRange` is `null` when the terminal no longer lists
+  the commodity.
 - `duration.seconds` is `null` when the duration is unknown; `estimated` marks one that rests on an
   estimate. `reasons` holds the codes for either: `ORBIT_DISTANCE`, `SURROUNDING_POSITION`,
   `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`,

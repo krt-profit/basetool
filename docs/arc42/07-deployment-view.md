@@ -211,7 +211,7 @@ were missing on cutover day; the fix ships with v1.9.2 (§11.6).
 
 ## 7.4 The operational timers
 
-All seven are installed by the Ansible role — six from [`scripts/`](../../scripts/), plus the
+The Ansible role installs these timers from [`scripts/`](../../scripts/), plus the
 distribution's own `dnf-automatic.timer` with a role drop-in; none rides the config bundle.
 
 | Timer | Schedule | Runs as | Does |
@@ -220,13 +220,15 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `basetool-backup` | daily 04:15 | `deploy` | The restic backup to the backup store (§6.7) |
 | `basetool-restore-drill` | Sunday 05:30 | `deploy` | Restore the latest snapshot into a throwaway Postgres and score eight artifacts |
 | `basetool-cert-expiry` | daily 03:40, and at boot | `root` | Write `basetool_certificate_expiry_timestamp_seconds` for the certificate *files* |
+| `basetool-ci-metrics` | every 30 min | `deploy` | Export public [policy evidence](../ci-policy-monitor.md) without credentials |
+| `basetool-edge-firewall-metrics` | every 60 s | `deploy` | Export edge firewall status |
 | `basetool-container-metrics` | every 30 s | `root` | The cgroup textfile collector that replaces part of cAdvisor |
 | `basetool-container-cleanup` | Saturday 02:00 UTC | `deploy` | Weekly prune of stopped containers, superseded image names, unused images and networks — never volumes (§7.4a) |
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
-`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
-whatever its switch: `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
+`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds six of them, which run
+whatever its switch: `uex_price_sync`, `uex_price_range_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
 `stop_rating_cleanup` and `traderoute_flight_cleanup` ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
@@ -329,6 +331,14 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
+attested SBOMs to the verified tag and publishes only a complete draft. The read-only
+collector waits for the matching image run. The publisher separately attests the final
+[release evidence archive](../release-evidence.md), verifies its exact bytes before any
+draft write and retains it for offline recovery.
+
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)
@@ -351,7 +361,15 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 Only `main` and a `vMAJOR.MINOR.PATCH` tag on a commit already on `main` may sign (the `ref-guard`
 job in `release-images.yml`), and only the jobs that sign hold the OIDC token that signing needs;
 the jobs that run the build do not. `promote.yml`, `promote-testing.yml` and `deploy.sh` trust the
-same anchored signer identity (REQ-OPS-015).
+same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-index-identity.md)
+binds the two platform manifests to each index before the checkout-free signing job.
+[Publication](../deployment.md#release-index-verification) checks the selected digest
+against each destination after all six signatures and attestations succeed.
+Both promotion workflows additionally verify GitHub build provenance for every origin
+and release commit before approval (ADR-0509). The host needs no GitHub credentials for this check.
+
+The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
+references, to reviewed repositories at immutable revisions (ADR-0514).
 
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
@@ -408,8 +426,10 @@ from `scripts/host-companions.json`): every tick compares the host's copies with
 deployed release's, exports `basetool_host_scripts_drift`, and a release whose apply-path scripts
 (`deploy.sh`, `lib/*`, `render-env-d.py`) differ from the host's is refused before anything changes
 (`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
-before the approval and stops on a changed host script until the run confirms the role run
-(ADR-0418). Provider JARs are barred from the config bundle and get their own promotable,
+before the approval and stops on a changed host script until the operator confirms the role ran
+on both hosts. [ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md)
+allows operators to exclude a demonstrably inactive testing host for 1.31.0 only.
+Provider JARs are barred from the config bundle and get their own promotable,
 signed artifact (ADR-0055). The SPI's compile version and the Keycloak distribution it is loaded by
 are pinned in different files — the catalog's `keycloak` and the Keycloak server Dockerfile — and
 `repo-lint.yml` (`keycloak-version`) fails when they name different Keycloak lines or when the
@@ -465,3 +485,18 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Runtime base refresh
+
+The [base-image runbook](../runtime-bases.md) describes the two signed OS bases, the
+automated pin PR, age policy and rollback. [ADR-0517](../adr/0517-reviewed-runtime-bases.md)
+defines their boundary with the release pipeline.
+
+## Repository policy observations
+
+A dedicated protected workflow compares GitHub settings using a read-only App. The host timer
+consumes only public conclusions through the node exporter textfile collector. See
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).
+
+The [verification monitor](../ci-verification.md) uses the same public collector to report
+input changes, required checks and independent image evidence (ADR-0519).

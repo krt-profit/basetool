@@ -5,58 +5,181 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Both jobs skip in the merge queue; the skipped review reports the required check as passed.
   merge_group:
   workflow_dispatch:
 
 concurrency:
-  group: dependency-submission-${{ github.ref }}
-  cancel-in-progress: true
+  group: dependency-submission-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  submit:
-    name: Submit the Gradle dependency graph
+  generate:
+    name: Resolve the Gradle dependency graph
     runs-on: ubuntu-latest
     if: >-
       github.event_name != 'merge_group'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up JDK 27 (Temurin)
         uses: ./.github/actions/setup-jdk
 
-      - name: Submit the resolved dependencies
+      - name: Upload the resolved dependencies
         uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        env:
+          GITHUB_DEPENDENCY_GRAPH_JOB_CORRELATOR: dependency_graph-submit
         with:
-          additional-arguments: --dependency-verification lenient
+          dependency-graph: generate-and-upload
+          additional-arguments: --dependency-verification strict
           cache-read-only: true
 
+  submit:
+    name: Submit the Gradle dependency graph
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download this run's Gradle snapshot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dependency-graph_dependency_graph-submit.json
+
+      - name: Require a nonempty snapshot for this commit and submit it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRAPH: dependency-graph-reports/dependency_graph-submit.json
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot="$(jq -ces --arg sha "$EXPECTED_SHA" --arg ref "$GITHUB_REF" --arg run "$GITHUB_RUN_ID" '
+            select(length == 1) | .[0] |
+            select(.version == 0 and .sha == $sha and .ref == $ref and .job.id == $run
+              and .job.correlator == "dependency_graph-submit"
+              and .detector.name == "GitHub Dependency Graph Gradle Plugin"
+              and (.detector.version | type == "string" and length > 0)
+              and .detector.url == "https://github.com/gradle/github-dependency-graph-gradle-plugin"
+              and (.scanned | sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 > 0)
+              and (.manifests | keys) == [.job.correlator]
+              and .manifests[.job.correlator].name == .job.correlator
+              and (.manifests[.job.correlator].resolved | type == "object" and length > 0
+                and any(.[]; .package_url | startswith("pkg:maven/org.springframework.boot/spring-boot@"))
+                and all(.[]; .package_url | type == "string"
+                  and test("^pkg:maven/[^/@?#[:space:]]+/[^/@?#[:space:]]+@[^/@?#[:space:]]+([?#][^[:space:]]+)?$"))))
+          ' "$GRAPH")" || {
+            echo "::error::Missing, empty or mismatched Gradle dependency graph"
+            exit 1
+          }
+          gh api --method POST "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" \
+            --input - <<< "$snapshot" | jq -e '.id | type == "number"'
+
   review:
-    name: Dependency review
+    name: Check dependency changes
     needs: submit
     if: >-
-      always() && github.event_name == 'pull_request'
-      && (needs.submit.result == 'success' || needs.submit.result == 'skipped')
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && (needs.submit.result == 'success' || github.event.pull_request.head.repo.full_name != github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
 
     steps:
+      - name: Wait for GitHub to compare the submitted snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE" != "$GITHUB_REPOSITORY" ]]; then
+            echo "Reviewing fork manifests without submitted snapshots"
+            exit 0
+          fi
+          for attempt in {1..18}; do
+            headers="$(gh api --include --silent "repos/$GITHUB_REPOSITORY/dependency-graph/compare/$BASE...$HEAD")"
+            grep -Eq '^HTTP/[^ ]+ 200' <<< "$headers"
+            if ! grep -Eiq '^x-github-dependency-graph-snapshot-warnings:[[:space:]]*[^[:space:]]' <<< "$headers"; then
+              exit 0
+            fi
+            echo "Waiting for dependency snapshots (attempt $attempt)"
+            sleep 10
+          done
+          echo "::error::Dependency snapshot comparison is incomplete"
+          exit 1
+
       - name: Review the dependency changes against the GitHub Advisory Database
+        id: advisories
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
           retry-on-snapshot-warnings: true
           license-check: false
+
+      - name: Require a complete advisory result from the evaluated comparison
+        env:
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          CLEAN: ${{ steps.advisories.outputs.vulnerable-changes == '[]' }}
+          REPORTED: ${{ steps.advisories.outputs.comment-content != '' }}
+          WARNINGS: ${{ contains(steps.advisories.outputs.comment-content, 'Snapshot Warnings') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CLEAN" == true && "$REPORTED" == true && -n "$SOURCE" ]] || {
+            echo "::error::Missing or adverse dependency review result"
+            exit 1
+          }
+          if [[ "$SOURCE" == "$GITHUB_REPOSITORY" && "$WARNINGS" != false ]]; then
+            echo "::error::The reviewed comparison lacks complete dependency snapshots"
+            exit 1
+          fi
+
+  gate:
+    name: Dependency review
+    needs: [generate, submit, review]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the expected result of every dependency job
+        env:
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          RESULTS: ${{ needs.generate.result }} ${{ needs.submit.result }} ${{ needs.review.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              [[ -n "$SOURCE" ]] || exit 1
+              if [[ "$SOURCE" == "$GITHUB_REPOSITORY" ]]; then
+                expected="success success success"
+              else
+                expected="skipped skipped success"
+              fi
+              ;;
+            push|workflow_dispatch) expected="success success skipped" ;;
+            merge_group) expected="skipped skipped skipped" ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$RESULTS" != "$expected" ]]; then
+            echo "::error::Expected '$expected' for generation, submission and review. Got '$RESULTS'"
+            exit 1
+          fi

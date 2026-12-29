@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
@@ -77,7 +78,7 @@ class LoanerMatrixScheduleTest {
 
   @Test
   void whileTheRegularInstantIsAheadTheTriggerAnswersIt() {
-    LoanerMatrixSchedule.LastAttempt last = attempt(UUID.randomUUID(), LAST_START);
+    AttemptSchedule.LastAttempt last = attempt(UUID.randomUUID(), LAST_START);
     Instant now = LAST_START.plus(Duration.ofDays(2));
 
     assertThat(schedule.nextRead(last, now, fixed(0))).isEqualTo(schedule.regularNext(last));
@@ -86,7 +87,7 @@ class LoanerMatrixScheduleTest {
 
   @Test
   void afterDowntimeTheFirstReadFallsFiveToSixtyMinutesAfterTheStart() {
-    LoanerMatrixSchedule.LastAttempt last = attempt(UUID.randomUUID(), LAST_START);
+    AttemptSchedule.LastAttempt last = attempt(UUID.randomUUID(), LAST_START);
     Instant now = LAST_START.plus(Duration.ofDays(9));
 
     assertThat(schedule.nextRead(last, now, lowest())).isEqualTo(now.plus(Duration.ofMinutes(5)));
@@ -105,7 +106,7 @@ class LoanerMatrixScheduleTest {
 
   @Test
   void aReadNowMovesTheNextRegularReadAWeekPastIt() {
-    LoanerMatrixSchedule.LastAttempt readNow =
+    AttemptSchedule.LastAttempt readNow =
         attempt(UUID.randomUUID(), LAST_START.plus(Duration.ofDays(6)));
 
     assertThat(schedule.due(readNow, LAST_START.plus(WEEK).plus(HALF_DAY))).isFalse();
@@ -115,13 +116,13 @@ class LoanerMatrixScheduleTest {
 
   @Test
   void theRegularInstantItselfIsDue() {
-    LoanerMatrixSchedule.LastAttempt last = attempt(UUID.randomUUID(), LAST_START);
+    AttemptSchedule.LastAttempt last = attempt(UUID.randomUUID(), LAST_START);
 
     assertThat(schedule.due(last, schedule.regularNext(last))).isTrue();
   }
 
-  private static LoanerMatrixSchedule.LastAttempt attempt(UUID id, Instant startedAt) {
-    return new LoanerMatrixSchedule.LastAttempt(id, startedAt);
+  private static AttemptSchedule.LastAttempt attempt(UUID id, Instant startedAt) {
+    return new AttemptSchedule.LastAttempt(id, startedAt);
   }
 
   private static RandomGenerator lowest() {

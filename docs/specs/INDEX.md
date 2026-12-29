@@ -48,7 +48,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Catalogue exchange: domains, variants and snapshots](catalogue-exchange.md) | CATX | Current |
 | [Kartellbank through the Exchange](bank-exchange.md) | BXCH | Current · [#3112](https://github.com/krt-profit/basetool/issues/3112) |
 | [Job orders through the Exchange](orders-exchange.md) | OXCH | Implemented · [#3607](https://github.com/krt-profit/basetool/issues/3607) |
-| [Trade routes on the exchange](trade-routes-exchange.md) | TXCH | Built except flights · [#4175](https://github.com/krt-profit/basetool/issues/4175) |
+| [Trade routes on the exchange](trade-routes-exchange.md) | TXCH | Implemented · [#4175](https://github.com/krt-profit/basetool/issues/4175) |
 
 ### Catalogue, stock and blueprints
 
@@ -93,7 +93,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 
 | Subject and source | Owner area | Status |
 | --- | --- | --- |
-| [Trade routes](trade-routes.md) | TRADE | Specified · [#2824](https://github.com/krt-profit/basetool/issues/2824) |
+| [Trade routes](trade-routes.md) | TRADE | Implemented, off by default · [#2824](https://github.com/krt-profit/basetool/issues/2824) |
 
 ### Missions, hangar and refinery
 
@@ -110,8 +110,8 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Refinery screenshot import](refinery-screenshot-import.md) | REFINERY | Current |
 | [Refinery-order pagination and refinery locations](refinery-orders-overview.md) | REFINERY | Current |
 | [Loadouts of hangar ships](hangar-loadouts.md) | LOADOUT | In progress · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
-| [Loadout calculator](loadout-calculator.md) | LCALC | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
-| [Loadouts on the exchange](loadouts-exchange.md) | LXCH | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
+| [Loadout calculator](loadout-calculator.md) | LCALC | In progress · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
+| [Loadouts on the exchange](loadouts-exchange.md) | LXCH | Implemented · [#2821](https://github.com/krt-profit/basetool/issues/2821) |
 | [Game patches, wipes and home locations](patch-change.md) | PATCH | Current · [#3328](https://github.com/krt-profit/basetool/issues/3328) |
 | [Member faction reputation](member-reputation.md) | REP | Current · [#3601](https://github.com/krt-profit/basetool/issues/3601) |
 

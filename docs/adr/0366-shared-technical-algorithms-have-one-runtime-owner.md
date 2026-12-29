@@ -1,7 +1,8 @@
 # ADR-0366 — Shared technical algorithms have one runtime owner
 
 Status: Accepted — amendment 1 (2026-11-17) adds the resilient Redis listener container,
-amendment 2 (2026-12-23) the limit on inbound decimal numbers
+amendment 2 (2026-12-23) the limit on inbound decimal numbers and amendment 3 (2026-12-29)
+exact integer binding
 
 ## Context
 
@@ -50,3 +51,11 @@ normalization. So does `LimitedBigDecimalEditor`: the applications bind it ident
 string editors, whose caps differ. Spring Beans is `compileOnly`, since each application that binds
 ships it. The Jackson module stays in the backend, its only user, and each application registers the
 editor itself.
+
+## Amendment 3 — exact integer binding (2026-12-29)
+
+Some request fields require whole numbers at each hop (REQ-TRADE-200). Jackson can truncate a
+fraction before the application validates the request. The proxy and backend therefore share
+`ExactIntegerDeserializer` beside `DecimalLimits`. Each field opts in explicitly. The reader accepts
+whole values such as `5.0` and applies the decimal scale bound before conversion. Jackson Databind
+is a compile-only dependency because the applications already ship it.

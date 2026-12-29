@@ -84,5 +84,6 @@
     "convoySurcharges": {
       "spaceStation": 0
     }
-  }
+  },
+  "safetyMarginPercent": 10
 }

@@ -28,20 +28,25 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The key figures of a route.
  *
- * @param profit the profit in aUEC
+ * @param profit the expected profit in aUEC
  * @param seconds the duration, or {@code null} when it is unknown
  * @param profitPerHour the profit per hour, or {@code null} without a duration
- * @param profitPerShip the profit of each ship, in the order of the ships
+ * @param profitPerShip the expected profit of each ship, in the order of the ships
+ * @param cautiousProfitPerShip each ship's profit with the safety margin, in the same order
+ * @param cautious what the route earns with the safety margin
  */
 public record TradeRouteFigures(
     @NotNull BigDecimal profit,
     @Nullable Double seconds,
     @Nullable BigDecimal profitPerHour,
-    @NotNull @Unmodifiable List<BigDecimal> profitPerShip) {
+    @NotNull @Unmodifiable List<BigDecimal> profitPerShip,
+    @NotNull @Unmodifiable List<BigDecimal> cautiousProfitPerShip,
+    @NotNull CautiousEarnings cautious) {
 
-  /** Copies the list. */
+  /** Copies the per-ship profits. */
   public TradeRouteFigures {
     profitPerShip = List.copyOf(profitPerShip);
+    cautiousProfitPerShip = List.copyOf(cautiousProfitPerShip);
   }
 
   /**
@@ -56,6 +61,8 @@ public record TradeRouteFigures(
         route.profit(),
         route.seconds(),
         route.profitPerHour(),
-        route.ships().stream().map(TradeRouteShare::profit).toList());
+        route.ships().stream().map(TradeRouteShare::profit).toList(),
+        route.ships().stream().map(ship -> ship.cautious().profit()).toList(),
+        route.cautious());
   }
 }

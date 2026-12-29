@@ -38,7 +38,7 @@
       },
       "type": "timeseries",
       "title": "Age of the last success",
-      "description": "How long ago each data job last succeeded. The price job runs hourly and TradeRoutePriceSyncStale fires past 3 hours, the others run daily and ScheduledJobStale fires past 26 hours. The jobs run whatever the tool's switch. REQ-TRADE-177.",
+      "description": "How long ago each data job last succeeded. The price job runs hourly and TradeRoutePriceSyncStale fires past 3 hours, the price range job about every six hours and TradeRoutePriceRangeSyncStale fires past 15 hours, the others run daily and ScheduledJobStale fires past 26 hours. The jobs run whatever the tool's switch. REQ-TRADE-177.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -67,7 +67,7 @@
       },
       "targets": [
         {
-          "expr": "time() - max by (task) (basetool_scheduled_job_last_success_timestamp_seconds{task=~\"uex_price_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"} > 0)",
+          "expr": "time() - max by (task) (basetool_scheduled_job_last_success_timestamp_seconds{task=~\"uex_price_sync|uex_price_range_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"} > 0)",
           "refId": "A",
           "legendFormat": "{{task}}",
           "datasource": {
@@ -116,7 +116,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (task) (increase(basetool_scheduled_job_duration_seconds_sum{task=~\"uex_price_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"}[1d])) / (sum by (task) (increase(basetool_scheduled_job_duration_seconds_count{task=~\"uex_price_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"}[1d])) > 0)",
+          "expr": "sum by (task) (increase(basetool_scheduled_job_duration_seconds_sum{task=~\"uex_price_sync|uex_price_range_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"}[1d])) / (sum by (task) (increase(basetool_scheduled_job_duration_seconds_count{task=~\"uex_price_sync|uex_price_range_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"}[1d])) > 0)",
           "refId": "A",
           "legendFormat": "{{task}}",
           "datasource": {
@@ -136,7 +136,7 @@
       },
       "type": "timeseries",
       "title": "Items per 24 h",
-      "description": "What the runs of the last 24 hours stored or deleted: price rows, orbit distances, jump edges, reports, ended flights with history entries, and mission routes that forgot a ship. REQ-TRADE-177.",
+      "description": "What the runs of the last 24 hours stored or deleted: price rows, price ranges, orbit distances, jump edges, reports, ended flights with history entries, and mission routes that forgot a ship. REQ-TRADE-177.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -165,7 +165,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (task) (increase(basetool_scheduled_job_items_total{task=~\"uex_price_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"}[1d]))",
+          "expr": "sum by (task) (increase(basetool_scheduled_job_items_total{task=~\"uex_price_sync|uex_price_range_sync|uex_distance_sync|uex_jump_point_sync|stop_rating_cleanup|traderoute_flight_cleanup\"}[1d]))",
           "refId": "A",
           "legendFormat": "{{task}}",
           "datasource": {
@@ -717,12 +717,61 @@
       ]
     },
     {
+      "id": 23,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "type": "timeseries",
+      "title": "Price ranges by state",
+      "description": "The priced sides of all UEX rows by what UEX's range of the last month tells: moved, flat (lowest equals highest), none, or outdated (the last report is from an earlier game version). Outdated jumps after a patch and falls as members report again. REQ-TRADE-179.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (side, state) (basetool_uex_price_ranges)",
+          "refId": "A",
+          "legendFormat": "{{side}} {{state}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
       "id": 21,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 52
       },
       "type": "row",
       "title": "Stop ratings",
@@ -735,7 +784,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 53
       },
       "type": "timeseries",
       "title": "Stop reports/hour by scale and outcome",
@@ -784,7 +833,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 53
+        "y": 61
       },
       "type": "row",
       "title": "Flights",
@@ -797,7 +846,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 54
+        "y": 62
       },
       "type": "timeseries",
       "title": "Flights/hour by kind and outcome",
@@ -846,7 +895,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 54
+        "y": 62
       },
       "type": "timeseries",
       "title": "Flight conflicts/hour by part",
@@ -882,6 +931,55 @@
           "expr": "sum by (part) (increase(basetool_traderoute_flight_conflicts_total[1h]))",
           "refId": "A",
           "legendFormat": "{{part}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 70
+      },
+      "type": "timeseries",
+      "title": "Prices met on flights/hour by outcome",
+      "description": "Prices members entered other than planned: counted for a price range, or more than 25 % off the last known price. REQ-TRADE-199.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (increase(basetool_trade_price_member_reports_total[1h]))",
+          "refId": "A",
+          "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

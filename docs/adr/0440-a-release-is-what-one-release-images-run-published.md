@@ -1,6 +1,6 @@
 # ADR-0440 — A release is what one release-images run published
 
-- **Status:** Accepted
+- **Status:** Accepted · narrowed for 1.31.0 by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md)
 - **Date:** 2026-12-07
 - **Deciders:** Repository owner (@greluc) — option "the gates ask for the run's signature" and the
   same check in `promote-testing.yml`, chosen 2026-12-07
@@ -10,6 +10,8 @@
   ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · REQ-OPS-015 (the signer identity) ·
   `.github/actions/verify-one-release` · `scripts/lib/deploy-release.sh` · runbook
   [`docs/deployment.md`](../deployment.md) → *Promoting to production*
+
+> [ADR-0509](0509-verify-promotion-provenance.md) adds GitHub provenance to both promotion gates.
 
 ## Context
 
