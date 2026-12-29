@@ -13,7 +13,7 @@ from pathlib import Path
 import dependabot_compose_followup as compose
 
 BOT = "dependabot[bot]"
-APP = "basetool-maintenance[bot]"
+FOLLOW_UP_AUTHORS = {"basetool-maintenance[bot]", "basetool-release[bot]"}
 PREFIX = "dependabot/docker_compose/"
 TAG = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
@@ -45,6 +45,13 @@ def eligible(pr: dict, repository: str) -> bool:
     )
 
 
+def completed(commit: dict) -> bool:
+    """Recognize a verified follow-up without granting its author write authority."""
+    return (commit["author"] or {}).get("login") in FOLLOW_UP_AUTHORS and commit["commit"][
+        "verification"
+    ]["verified"]
+
+
 def discover() -> list[dict]:
     """Select unfinished Compose pull requests, ignoring completed App commits."""
     items = []
@@ -63,9 +70,7 @@ def discover() -> list[dict]:
             if eligible(pr, os.environ["GITHUB_REPOSITORY"]):
                 head = pr["head"]["sha"]
                 commit = api(f"commits/{head}")
-                if (commit["author"] or {}).get("login") == APP and commit["commit"][
-                    "verification"
-                ]["verified"]:
+                if completed(commit):
                     continue
                 items.append({"number": pr["number"], "head": head})
     return items
@@ -232,6 +237,10 @@ def selftest() -> None:
         "head": {"ref": PREFIX + "demo", "repo": repo},
     }
     assert eligible(request, repo["full_name"])
+    for actor in (*FOLLOW_UP_AUTHORS, BOT):
+        for signed in (True, False):
+            commit = {"author": {"login": actor}, "commit": {"verification": {"verified": signed}}}
+            assert completed(commit) == (signed and actor != BOT)
     for key, value in (("state", "closed"), ("user", {"login": "other"}), ("head", {"repo": None})):
         assert not eligible({**request, key: value}, repo["full_name"])
     old = "demo:1@sha256:" + "a" * 64

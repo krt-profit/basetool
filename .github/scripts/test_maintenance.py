@@ -14,7 +14,7 @@ WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
 MAINTENANCE = {
     "refresh-versions": "publish",
     "release-prepare": "prepare",
-    "dependabot-compose": "publish",
+    "compose-maintenance": "publish",
     "native-tool-updates": "publish",
 }
 
@@ -70,9 +70,30 @@ class MaintenanceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_pair(module, version, json.dumps(report).encode(), xml)
 
+    def test_compose_failure_is_local_to_one_pull_request(self):
+        dispatcher = yaml.safe_load(
+            (WORKFLOWS / "dependabot-compose.yml").read_text(encoding="utf-8")
+        )
+        jobs = dispatcher["jobs"]
+        self.assertEqual(set(jobs), {"discover", "update"})
+        self.assertNotIn("write", jobs["discover"]["permissions"].values())
+        update = jobs["update"]
+        self.assertIs(update["strategy"]["fail-fast"], False)
+        self.assertEqual(update["uses"], "./.github/workflows/compose-maintenance.yml")
+        self.assertEqual(
+            update["with"], {"number": "${{ matrix.number }}", "head": "${{ matrix.head }}"}
+        )
+        workflow = yaml.safe_load(
+            (WORKFLOWS / "compose-maintenance.yml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(workflow["jobs"]["publish"]["needs"], "prepare")
+        for job in workflow["jobs"].values():
+            self.assertNotIn("strategy", job)
+
     def test_trust_boundaries(self):
         for path in WORKFLOWS.glob("*.yml"):
-            jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+            workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+            jobs = workflow["jobs"]
             for name, job in jobs.items():
                 with self.subTest(workflow=path.name, job=name):
                     text = json.dumps(job)
@@ -87,7 +108,8 @@ class MaintenanceTest(unittest.TestCase):
                     writer = MAINTENANCE[path.stem] == name
                     self.assertEqual("actions/maintenance-token" in text, writer)
                     self.assertNotIn("secrets.", text)
-                    permissions = job.get("permissions", {})
+                    permissions = job.get("permissions", workflow.get("permissions"))
+                    self.assertIsInstance(permissions, dict)
                     self.assertNotIn(
                         "write", [value for key, value in permissions.items() if key != "id-token"]
                     )
@@ -99,6 +121,12 @@ class MaintenanceTest(unittest.TestCase):
                             "./gradlew", "\n".join(step.get("run", "") for step in job["steps"])
                         )
                     for index, step in enumerate(job["steps"]):
+                        if step.get("uses") == "./.github/actions/setup-jdk-gradle":
+                            flags = step["with"]
+                            self.assertTrue(
+                                flags.get("cache-disabled") == "true"
+                                or flags.get("cache-read-only") == "true"
+                            )
                         if "maintenance_inputs.py" in step.get("run", ""):
                             self.assertTrue(
                                 any(

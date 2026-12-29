@@ -1235,8 +1235,7 @@ sudo -u deploy /opt/basetool/scripts/render-env-d.py \
 
 Dependabot edits `docker-compose*.yml` only. `.github/workflows/dependabot-compose.yml` completes each
 compose bump on its branch (ADR-0215, REQ-OPS-035): it re-resolves the digests the bump pins, moves
-the `TestImages` digest constants (Redis, PostgreSQL) and the sandbox Keycloak Dockerfile's `FROM`
-line to the pins in `docker-compose.yml`, runs
+the `TestImages` digest constants (Redis, PostgreSQL) to the pins in `docker-compose.yml`, runs
 `generate-quadlet.py` and `check-monitoring-image-pins.sh --fix`, and commits the changed files as
 `basetool-maintenance[bot]`. The required checks then run again on that head and should be green.
 
