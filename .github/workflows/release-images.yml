@@ -861,11 +861,14 @@ jobs:
           MODULE: ${{ matrix.sbom }}
         run: |
           set -euo pipefail
-          digest=$(sha256sum "$MODULE/docs/$MODULE-bom.json" | cut -d' ' -f1)
-          jq -e --arg digest "$digest" --arg version "$TRIVY_VERSION" '
-            select(.SchemaVersion == 2 and .ArtifactName != null)
+          bom="$MODULE/docs/$MODULE-bom.json"
+          digest=$(sha256sum "$bom" | cut -d' ' -f1)
+          jq -se --arg bom "$bom" --arg digest "$digest" --arg version "$TRIVY_VERSION" '
+            select(length == 1) | .[0]
+            | ("v" + .Trivy.Version) as $trivy
+            | select(.SchemaVersion == 2 and .ArtifactName == $bom and $trivy == $version)
             | [ .Results[]?.Vulnerabilities[]?.Severity ] as $severities
-            | {sha256:$digest, trivy:$version,
+            | {sha256:$digest, trivy:$trivy,
                high:($severities | map(select(. == "HIGH")) | length),
                critical:($severities | map(select(. == "CRITICAL")) | length)}
           ' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/counts.json"

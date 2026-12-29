@@ -19,7 +19,9 @@ SOURCE = {
     WORKFLOW,
     ".github/workflows/release-publish.yml",
     ".github/workflows/release-prepare.yml",
+    ".github/actions/setup-buildx/action.yml",
     ".github/actions/setup-buildx/Dockerfile",
+    ".github/actions/setup-jdk/action.yml",
     ".github/actions/setup-jdk-gradle/action.yml",
     ".github/requirements/ansible-lint.txt",
     ".github/requirements/pyyaml.txt",
@@ -91,6 +93,9 @@ def check_inputs(files: dict[str, bytes], version: str) -> None:
                 raise ValueError("Base evidence differs from the reviewed pin")
     for name in IMAGES:
         children(json.loads(files[f"index-{name}/index.json"]), PLATFORMS)
+    (trivy,) = re.findall(
+        r"^  TRIVY_VERSION: (v[0-9]+\.[0-9]+\.[0-9]+)\r?$", files[WORKFLOW].decode(), re.MULTILINE
+    )
     for module in MODULES:
         path = f"{module}/docs/{module}-bom"
         bom = files[path + ".json"]
@@ -99,8 +104,7 @@ def check_inputs(files: dict[str, bytes], version: str) -> None:
         if (
             summary.keys() != {"sha256", "trivy", "high", "critical"}
             or summary["sha256"] != sha256(bom)
-            or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", summary["trivy"])
-            or f"TRIVY_VERSION: {summary['trivy']}" not in files[WORKFLOW].decode()
+            or summary["trivy"] != trivy
             or any(
                 type(summary[key]) is not int or summary[key] < 0 for key in ("high", "critical")
             )

@@ -16,7 +16,7 @@ import yaml
 from collect_evidence import successful_run
 from evidence_inputs import ARCHIVE, BOMS, IMAGES, REPO, SOURCE, WORKFLOW, check_inputs, sha256
 from maintenance_inputs import MODULES
-from publish_release import Publication, prepare_evidence, signed_archive
+from publish_release import Publication, prepare_evidence, public_inputs, signed_archive
 from release_evidence import INDEX, PUBLISH, SIGNATURE, Release, archive, main, verify
 from test_publish_release import asset
 from test_release_index import AMD64, ARM64, index
@@ -40,7 +40,7 @@ def subject(name: str, data: bytes) -> dict:
 def fixture() -> dict[str, bytes]:
     """Represent an older schema-v1 release unrelated to any published version."""
     files = dict.fromkeys(SOURCE | BOMS, b"fixture")
-    files[WORKFLOW] = b"TRIVY_VERSION: v1.2.3"
+    files[WORKFLOW] = b"env:\n  TRIVY_VERSION: v1.2.3\n"
     for module in MODULES:
         path = f"{module}/docs/{module}-bom"
         bom = encode(
@@ -221,6 +221,9 @@ class Restoration(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 check_inputs(self.files | {name: encode(report | extra)}, "1.2.3")
+        for pin in (b"v1.2.30", b"v1.2.3-rc1"):
+            with self.subTest(pin=pin), self.assertRaises(ValueError):
+                check_inputs(self.files | {WORKFLOW: b"env:\n  TRIVY_VERSION: " + pin}, "1.2.3")
         with self.assertRaises(ValueError):
             verify(archive(self.package) + b"hidden", RELEASE, self.trust)
 
@@ -316,8 +319,72 @@ class Restoration(unittest.TestCase):
                 prepare_evidence(publication, RELEASE, self.work)
 
 
+class ScanReport(unittest.TestCase):
+    """Run the workflow's report reduction against the committed inventories."""
+
+    @classmethod
+    def setUpClass(cls):
+        workflow = yaml.safe_load(Path(WORKFLOW).read_bytes())
+        cls.version = workflow["env"]["TRIVY_VERSION"]
+        steps = workflow["jobs"]["evidence-scan"]["steps"]
+        cls.reduce = next(step["run"] for step in steps if "run" in step)
+
+    def summarise(self, module, **fields):
+        """Use an isolated report directory and the workflow's real pin."""
+        self.bom = Path(module) / "docs" / f"{module}-bom.json"
+        report = {
+            "SchemaVersion": 2,
+            "ArtifactName": self.bom.as_posix(),
+            "Trivy": {"Version": self.version.removeprefix("v")},
+        }
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (work / "report.json").write_bytes(encode(report | fields))
+        self.counts = work / "counts.json"
+        return subprocess.run(
+            ["bash", "-c", self.reduce],
+            env={"RUNNER_TEMP": str(work), "MODULE": module, "TRIVY_VERSION": self.version},
+            check=False,
+            capture_output=True,
+        )
+
+    def test_require_the_selected_bom_and_exact_scanner(self):
+        for fields in (
+            {"ArtifactName": "frontend/docs/frontend-bom.json"},
+            {"ArtifactName": "./backend/docs/backend-bom.json"},
+            {"Trivy": {"Version": self.version[1:] + "0"}},
+            {"Trivy": {}},
+        ):
+            with self.subTest(fields=fields):
+                self.assertNotEqual(self.summarise("backend", **fields).returncode, 0)
+
+    def test_empty_provider_inventory_and_normal_findings(self):
+        findings = [{"Severity": item} for item in ("HIGH", "HIGH", "CRITICAL")]
+        for module, fields, high, critical in (
+            ("keycloak-spi", {}, 0, 0),
+            ("backend", {"Results": [{"Vulnerabilities": findings}]}, 2, 1),
+        ):
+            with self.subTest(module=module):
+                result = self.summarise(module, **fields)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    json.loads(self.counts.read_bytes()),
+                    {
+                        "sha256": sha256(self.bom.read_bytes()),
+                        "trivy": self.version,
+                        "high": high,
+                        "critical": critical,
+                    },
+                )
+
+
 class Collection(unittest.TestCase):
     """Ensure the collector accepts only the expected tag workflow."""
+
+    def test_actual_checkout_includes_the_tool_revisions(self):
+        files = public_inputs()
+        for action in ("setup-jdk", "setup-jdk-gradle", "setup-buildx"):
+            name = f".github/actions/{action}/action.yml"
+            self.assertEqual(files.get(name), Path(name).read_bytes())
 
     def test_trusted_source_and_conclusion(self):
         run = {

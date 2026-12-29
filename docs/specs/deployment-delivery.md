@@ -5123,6 +5123,9 @@ after both limits expire and all preservation holds clear. Require explicit owne
       manifests, BOM pairs, scan summaries, six OCI index digests and GitHub signatures to a
       signed inventory. Export only approved public files. Exclude credentials, private data,
       raw scan reports and logs.
+- [ ] Include the JDK and Buildx setup actions that declare tool revisions. Before reducing
+      a Trivy report, require the exact module BOM path and the pinned scanner version.
+      Accept zero findings for an empty provider inventory. Check the version again on restore.
 - [ ] Wait for the successful matching release tag push using a separate read-only collector.
       Check each approved base inventory and SBOM against the pins when present. Verify the
       image evidence before attesting the inventory and verify the whole archive before writing.
