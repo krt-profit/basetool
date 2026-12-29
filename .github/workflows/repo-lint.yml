@@ -90,7 +90,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           hadolint docker/app/Dockerfile docker/config/Dockerfile docker/keycloak-spi/Dockerfile
-          docker/keycloak-server/Dockerfile docker/sandbox/app.Dockerfile
+          docker/keycloak-server/Dockerfile docker/sandbox/app.Dockerfile ansible/controller.Dockerfile
 
   repo-gates:
     name: Repository gates
@@ -412,38 +412,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash .github/actions/verify-one-release/verify-one-release.test.sh
 
-      - name: ansible-lint / Install ansible-core, ansible-lint and the pinned collections
+      - name: ansible-lint / Check the playbook and role in the offline controller
         if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          pip install --disable-pip-version-check --quiet \
-            --require-hashes -r .github/requirements/ansible-lint.txt
-          ansible --version | head -n 1
-          ansible-lint --version
-          attempts=3
-          delay=10
-          for i in $(seq 1 "${attempts}"); do
-            if ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections; then
-              exit 0
-            fi
-            if [ "${i}" -lt "${attempts}" ]; then
-              echo "::warning::ansible-galaxy attempt ${i}/${attempts} failed; retrying in ${delay}s"
-              sleep "${delay}"
-              delay=$(( delay * 2 ))
-            fi
-          done
-          echo "::error title=ansible-galaxy::collection install failed ${attempts} times" >&2
-          exit 1
-
-      - name: ansible-lint / Syntax-check the playbook
-        if: ${{ !cancelled() }}
-        working-directory: ansible
-        run: ansible-playbook -i localhost, --syntax-check site.yml
-
-      - name: ansible-lint / Lint the role
-        if: ${{ !cancelled() }}
-        working-directory: ansible
-        run: ansible-lint
+        run: bash ansible/controller.sh check
 
   self-tests:
     name: Self-tests
