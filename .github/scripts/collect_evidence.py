@@ -7,6 +7,7 @@ import os
 import subprocess
 import tempfile
 import time
+from http.client import HTTPException
 from pathlib import Path
 
 from evidence_inputs import (
@@ -120,7 +121,14 @@ def main() -> None:
     tag = "v" + release_version(os.environ["VERSION"])
     try:
         staged = stage_if_needed(tag)
-    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+    except (
+        OSError,
+        HTTPException,
+        KeyError,
+        TypeError,
+        ValueError,
+        subprocess.CalledProcessError,
+    ) as error:
         print(
             f"::warning::Collection failed ({type(error).__name__}). A verified release archive is required."
         )

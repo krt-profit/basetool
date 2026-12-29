@@ -4926,13 +4926,16 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
-  off. Playwright browsers are saved on `main` only. No composite action sets up Gradle for a
-  workflow, because the post step would then save the caches (`repo-lint.yml`).
+  off. Playwright browsers are saved on `main` only. Workflows invoke `setup-jdk-gradle` or
+  `gradle/actions/setup-gradle` directly. Nesting either in another composite action can lose
+  the read-only setting in the cache post step (`repo-lint.yml`).
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
+  Changes under `docker/app/` select all three application sandboxes, and a change to the
+  Keycloak build context selects its sandbox. A combined base pin update checks both sets.
   Both internal and fork pull requests run the shared sandbox checks with a read-only token.
   Package writers require protected `main` or a protected release tag verified against `main`.
 
@@ -5230,7 +5233,8 @@ after both limits expire and all preservation holds clear. Require explicit owne
       Accept zero findings for an empty provider inventory. Check the version again on restore.
 - [ ] Wait for the successful matching release tag push using a separate read-only collector.
       Accept fresh proofs only after successful upload and download. A failed transfer allows
-      only recovery of a verified archive. Keep every other prerequisite mandatory.
+      only recovery of a verified archive. Apply the same rule to a truncated release listing.
+      Keep every other prerequisite mandatory.
       Check each approved base inventory and SBOM against the pins when present. Verify the
       image evidence before attesting the inventory and verify the whole archive before writing.
 - [ ] Verify and reuse any existing signed archive on retry. If fresh collection fails, the
