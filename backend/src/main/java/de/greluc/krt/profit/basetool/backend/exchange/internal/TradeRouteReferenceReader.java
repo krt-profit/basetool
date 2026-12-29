@@ -29,9 +29,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogueR
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -69,17 +71,17 @@ class TradeRouteReferenceReader {
     Map<CatalogueTradeKind, Map<Integer, UUID>> ids = new EnumMap<>(CatalogueTradeKind.class);
     collected.uexIds.forEach((kind, uexIds) -> ids.put(kind, references.idsByUexId(kind, uexIds)));
     Known known = new Known(ids, catalogues);
-    return new Resolved<>(mapping.apply(known), Map.copyOf(known.pointers));
+    return new Resolved<>(mapping.apply(known), known.pointers);
   }
 
   /**
    * A mapped request.
    *
    * @param value the request
-   * @param pointers where the client's request first names each id
+   * @param pointers where the client's request names each id, in its order
    * @param <T> the type of the request
    */
-  record Resolved<T>(@NotNull T value, @NotNull Map<UUID, String> pointers) {
+  record Resolved<T>(@NotNull T value, @NotNull Map<UUID, List<String>> pointers) {
 
     /**
      * Calls the route tool and turns its unknown reference into the client's own pointer.
@@ -96,9 +98,18 @@ class TradeRouteReferenceReader {
         if (unknown == null) {
           throw e;
         }
-        throw ExchangeProblemException.tradeRouteUnknownReference(
-            pointers.getOrDefault(unknown.id(), unknown.pointer()));
+        throw ExchangeProblemException.tradeRouteUnknownReference(pointerTo(unknown));
       }
+    }
+
+    /** Finds the place the route tool means, which the client's body may hold one level deeper. */
+    @NotNull
+    private String pointerTo(@NotNull UnknownRouteReference unknown) {
+      List<String> named = pointers.getOrDefault(unknown.id(), List.of(unknown.pointer()));
+      return named.stream()
+          .filter(pointer -> pointer.endsWith(unknown.pointer()))
+          .findFirst()
+          .orElseGet(named::getFirst);
     }
   }
 
@@ -136,13 +147,13 @@ class TradeRouteReferenceReader {
     }
   }
 
-  /** Answers with the rows' ids and notes where each is named first. */
+  /** Answers with the rows' ids and notes where each is named. */
   @RequiredArgsConstructor
   private static final class Known implements TradeRouteReferences {
 
     private final Map<CatalogueTradeKind, Map<Integer, UUID>> ids;
     private final TradeRouteCatalogueReader catalogues;
-    private final Map<UUID, String> pointers = new HashMap<>();
+    private final Map<UUID, List<String>> pointers = new HashMap<>();
 
     @NotNull
     @Override
@@ -163,7 +174,7 @@ class TradeRouteReferenceReader {
     @NotNull
     @Override
     public UUID ownId(@NotNull String pointer, @NotNull UUID id) {
-      pointers.putIfAbsent(id, pointer);
+      pointers.computeIfAbsent(id, _ -> new ArrayList<>()).add(pointer);
       return id;
     }
 

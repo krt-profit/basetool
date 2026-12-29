@@ -89,9 +89,10 @@ Consequences worth stating:
   (ADR-0162, extended 2026-09-22). Compose keeps them non-internal for the local `-dev` twins, which
   publish their ports there. *Applied on production on 2026-09-25 (the networks recreated, a
   ~2.5-minute maintenance); the testing host still runs the old, non-internal networks.*
-- **The session store is a Redis of its own.** `redis-session` holds only Spring Session and sits on
-  `net-redis-session`, which only the frontend and its exporter join; `redis-shared` holds the
-  exchange and ingest keys and the pub/sub channels on the three other `net-redis-*` networks, so the
+- **The session store is a Redis of its own.** `redis-session` holds Spring Session,
+  short-lived order money drafts and opened confirmations. Only the frontend and the exporter
+  join `net-redis-session`. The shared exchange and ingest keys and the pub/sub channels live
+  in `redis-shared` on the three other `net-redis-*` networks, so the
   internet-facing gateway has no route to a session (REQ-SEC-089, ADR-0388).
 - **Each Redis ACL is rendered, not written.** `/etc/basetool/redis/session-users.acl` and
   `/etc/basetool/redis/shared-users.acl` come from `scripts/redis-session-users.acl.tmpl` and
@@ -463,3 +464,9 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Repository policy observations
+
+A dedicated protected workflow compares GitHub settings using a read-only App. The host timer
+consumes only public conclusions through the node exporter textfile collector. See
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).

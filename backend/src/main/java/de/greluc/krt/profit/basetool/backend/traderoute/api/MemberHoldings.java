@@ -27,7 +27,7 @@ import org.jetbrains.annotations.NotNull;
  * (REQ-TXCH-002, REQ-LXCH-010).
  *
  * @param hangarShip whether a ship of the hangar counts
- * @param loadout whether a stored loadout counts
+ * @param loadout whether a stored loadout counts or was chosen
  */
 public record MemberHoldings(boolean hangarShip, boolean loadout) {
 
@@ -48,8 +48,17 @@ public record MemberHoldings(boolean hangarShip, boolean loadout) {
     return new MemberHoldings(
         request.ships().stream().anyMatch(ship -> ship.hangarShipId() != null)
             || ships.stream().anyMatch(ship -> ship.hangarShipId() != null),
-        ships.stream()
-            .anyMatch(ship -> ship.loadout() != null && ship.loadout().loadoutId() != null));
+        request.ships().stream().anyMatch(MemberHoldings::isLoadoutChosen)
+            || ships.stream().anyMatch(MemberHoldings::isLoadoutCounted));
+  }
+
+  private static boolean isLoadoutChosen(@NotNull RouteShipEntry ship) {
+    return ship.loadout() != null && ship.loadout().kind() == RouteLoadoutKind.STORED;
+  }
+
+  private static boolean isLoadoutCounted(@NotNull RouteJobShip ship) {
+    RouteJobLoadout loadout = ship.loadout();
+    return loadout != null && (loadout.loadoutId() != null || loadout.chosenGone());
   }
 
   /**

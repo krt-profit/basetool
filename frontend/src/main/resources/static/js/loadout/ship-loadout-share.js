@@ -42,7 +42,9 @@ export function initSharing({ sections, text, pageUrl, showStored }) {
      * @param {{ question: string, confirm: string, success: string }} wording the texts' names
      */
     async function change(loadoutId, method, { question, confirm, success }) {
-        if (!(await showKrtConfirm(text('shareTitle'), text(question), text(confirm)))) return;
+        const action = text(confirm);
+        const title = method === 'DELETE' ? action : text('shareTitle');
+        if (!(await showKrtConfirm(title, text(question), action))) return;
         const result = await sections.write({
             method,
             url: `${pageUrl}/${encodeURIComponent(loadoutId)}/share`,

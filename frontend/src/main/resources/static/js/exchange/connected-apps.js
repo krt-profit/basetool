@@ -21,6 +21,12 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import {
+    inactiveLoadoutLines,
+    leftOutLines,
+    lostLoadoutLines,
+} from '/js/exchange/connected-apps-left-out.js';
+import { undoOutcomeUnknown } from '/js/exchange/connected-apps-undo-outcome.js';
 
 function initConnectedApps() {
     const BASE = '/connected-apps';
@@ -50,6 +56,7 @@ function initConnectedApps() {
             confirmCancel: text('confirmCancel'),
             confirmClientTitle: text('confirmClientTitle'),
             confirmClientBody: text('confirmClientBody'),
+            confirmClientShares: text('confirmClientShares'),
             confirmInstallationTitle: text('confirmInstallationTitle'),
             confirmInstallationBody: text('confirmInstallationBody'),
         };
@@ -60,11 +67,18 @@ function initConnectedApps() {
      *
      * @returns {{
      *     done: string,
+     *     endedShares: string,
      *     skippedTitle: string,
+     *     leftOutTitle: string,
+     *     lostLoadoutsTitle: string,
+     *     inactiveLoadoutsTitle: string,
+     *     leftOut: { paint: string, more: string },
      *     unnamed: string,
+     *     unknown: { title: string, body: string },
      *     reasons: Record<string, string>,
      *     resources: Record<string, string>,
-     * }} the texts, the reason and resource labels keyed by their backend codes
+     * }} the texts, the reason and resource labels keyed by their backend codes; a reason that
+     *     reads differently for one resource is keyed by `RESOURCE:REASON`
      */
     function readUndoMessages() {
         const holder = document.getElementById('ca-undo-i18n');
@@ -76,11 +90,20 @@ function initConnectedApps() {
         };
         return {
             done: text('done'),
+            endedShares: text('endedShares'),
             skippedTitle: text('skippedTitle'),
+            leftOutTitle: text('leftOutTitle'),
+            lostLoadoutsTitle: text('lostLoadoutsTitle'),
+            inactiveLoadoutsTitle: text('inactiveLoadoutsTitle'),
+            leftOut: { paint: text('leftOutPaint'), more: text('leftOutMore') },
             unnamed: text('unnamed'),
+            unknown: { title: text('unknownTitle'), body: text('unknownBody') },
             reasons: {
                 CHANGED_AFTERWARDS: text('reasonChangedAfterwards'),
+                'LOADOUT:CHANGED_AFTERWARDS': text('reasonChangedAfterwardsLoadout'),
                 GONE: text('reasonGone'),
+                ACTIVE_LOADOUT_GONE: text('reasonActiveLoadoutGone'),
+                HOLDS_OWN_LOADOUTS: text('reasonHoldsOwnLoadouts'),
                 STOCK_BOOKED: text('reasonStockBooked'),
             },
             resources: {
@@ -90,39 +113,111 @@ function initConnectedApps() {
                 ORG_STOCK: text('resourceOrgStock'),
                 REFINERY_ORDER: text('resourceRefineryOrder'),
                 LOANER: text('resourceLoaner'),
+                LOADOUT: text('resourceLoadout'),
             },
         };
     }
 
     /**
-     * Shows what an undo restored and what it left alone, as text only.
-     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> }} result
+     * Closes the undo dialog and shows how the undo ended in its place on the page, which gets the
+     * focus because the list with the button that opened the dialog is rendered anew.
+     * @param {'success' | 'warning'} kind
+     * @param {(box: HTMLElement) => void} fill
      */
-    function showUndoResult(result) {
+    function showUndoEnd(kind, fill) {
+        krtModal.close('ca-undo-modal');
         const box = document.getElementById('ca-undo-result');
         if (!box) {
             return;
         }
+        box.className = `alert alert-${kind} ca-undo-result`;
         box.replaceChildren();
-        const done = document.createElement('p');
-        done.textContent = undoI18n.done.replace('{0}', String(result.restored));
-        box.appendChild(done);
-        if (result.skipped && result.skipped.length) {
-            const title = document.createElement('h3');
-            title.textContent = undoI18n.skippedTitle;
-            box.appendChild(title);
-            const list = document.createElement('ul');
-            list.className = 'ca-undo-skipped';
-            result.skipped.forEach((entry) => {
-                const item = document.createElement('li');
-                const resource = undoI18n.resources[entry.resource] || entry.resource;
-                const reason = undoI18n.reasons[entry.reason] || entry.reason;
-                item.textContent = `${resource}: ${entry.label || undoI18n.unnamed} \u2013 ${reason}`;
-                list.appendChild(item);
-            });
-            box.appendChild(list);
-        }
+        fill(box);
         box.hidden = false;
+        box.focus();
+    }
+
+    /**
+     * Adds a line of text to the undo's result.
+     * @param {HTMLElement} box
+     * @param {'p' | 'h3'} tag
+     * @param {string} line
+     */
+    function appendText(box, tag, line) {
+        const element = document.createElement(tag);
+        element.textContent = line;
+        box.appendChild(element);
+    }
+
+    /**
+     * Adds a titled list to the undo's result, unless it is empty.
+     * @param {HTMLElement} box
+     * @param {string} titleText
+     * @param {string[]} lines
+     */
+    function appendList(box, titleText, lines) {
+        if (!lines.length) {
+            return;
+        }
+        appendText(box, 'h3', titleText);
+        const list = document.createElement('ul');
+        list.className = 'ca-undo-list';
+        lines.forEach((line) => {
+            const item = document.createElement('li');
+            item.textContent = line;
+            list.appendChild(item);
+        });
+        box.appendChild(list);
+    }
+
+    /**
+     * Lists what an undo restored, which loadouts are back but not active, what it left alone, what
+     * the restored loadouts lost and which loadouts went with a loaner, as text only.
+     * @param {HTMLElement} box
+     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'inactiveLoadouts' | 'inactiveLoadoutsTotal' | 'leftOut' | 'leftOutTotal' | 'lostLoadouts' | 'lostLoadoutsTotal' | 'endedShares'>} result
+     */
+    function appendUndoResult(box, result) {
+        appendText(box, 'p', undoI18n.done.replace('{0}', String(result.restored)));
+        if (result.endedShares) {
+            appendText(box, 'p', undoI18n.endedShares.replace('{0}', String(result.endedShares)));
+        }
+        appendList(
+            box,
+            undoI18n.inactiveLoadoutsTitle,
+            inactiveLoadoutLines(result, undoI18n.leftOut),
+        );
+        appendList(
+            box,
+            undoI18n.skippedTitle,
+            (result.skipped || []).map((entry) => {
+                const resource = undoI18n.resources[entry.resource] || entry.resource;
+                const reason =
+                    undoI18n.reasons[`${entry.resource}:${entry.reason}`] ||
+                    undoI18n.reasons[entry.reason] ||
+                    entry.reason;
+                return `${resource}: ${entry.label || undoI18n.unnamed} \u2013 ${reason}`;
+            }),
+        );
+        appendList(box, undoI18n.leftOutTitle, leftOutLines(result, undoI18n.leftOut));
+        appendList(box, undoI18n.lostLoadoutsTitle, lostLoadoutLines(result, undoI18n.leftOut));
+    }
+
+    /**
+     * Says that the outcome of an undo is open, when its answer leaves that open. It offers no reload:
+     * while the server does not answer, a reload loses the page.
+     *
+     * @param {number} status the answer's HTTP status, or 0 when none arrived
+     * @returns {boolean} whether the failure is reported
+     */
+    function reportUnknownOutcome(status) {
+        if (!undoOutcomeUnknown(status)) {
+            return false;
+        }
+        showUndoEnd('warning', (box) => {
+            appendText(box, 'h3', undoI18n.unknown.title);
+            appendText(box, 'p', undoI18n.unknown.body);
+        });
+        return true;
     }
 
     const undoForm = document.getElementById('ca-undo-form');
@@ -146,10 +241,15 @@ function initConnectedApps() {
                 errorMessage: i18n.error,
                 submitter,
                 onSuccess(result) {
-                    krtModal.close('ca-undo-modal');
-                    showUndoResult(result);
+                    showUndoEnd('success', (box) => appendUndoResult(box, result));
                     return refreshApps();
                 },
+                onError(status) {
+                    const handled = reportUnknownOutcome(status);
+                    if (!handled && document.activeElement === document.body) span?.focus();
+                    return handled;
+                },
+                onNetworkError: () => reportUnknownOutcome(0),
             });
         });
     }
@@ -228,10 +328,13 @@ function initConnectedApps() {
         if (clientBtn) {
             const app = clientBtn.closest('[data-client-id]');
             const clientId = app ? app.getAttribute('data-client-id') : null;
+            const shares = app ? Number(app.getAttribute('data-shares')) : 0;
             if (clientId) {
                 disconnect(
                     i18n.confirmClientTitle,
-                    i18n.confirmClientBody,
+                    shares > 0
+                        ? `${i18n.confirmClientBody} ${i18n.confirmClientShares.replace('{0}', String(shares))}`
+                        : i18n.confirmClientBody,
                     `${BASE}/${encodeURIComponent(clientId)}`,
                     clientBtn,
                 );

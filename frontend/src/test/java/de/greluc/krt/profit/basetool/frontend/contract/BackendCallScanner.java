@@ -78,15 +78,8 @@ import org.jetbrains.annotations.Nullable;
  * Resolves every frontend call to the backend into an HTTP verb and a path template, by parsing the
  * sources with the JDK's own compiler front end (REQ-FE-028).
  *
- * <p>A call is a {@code backendApiClient} verb ({@code get}, {@code post}, {@code put}, {@code
- * patch}, {@code delete}), a {@code backendApiClient.execute(…)} whose request lambda names the
- * verb and URI, or a request on one of the {@link #RAW_CLIENTS}. The URI expression is folded from
- * string literals, {@code +} concatenation, constants of any class, effectively-final locals,
- * {@code String} parameters (through the call sites of their method), helper methods returning a
- * {@code String}, {@code String.format}/{@code formatted}, conditionals, switch expressions and
- * {@code UriComponentsBuilder} and catalogue {@code QueryTemplate} chains. Every other operand,
- * including a conditional branch or a switch arm that does not fold, is a runtime value and becomes
- * a {@link #DYNAMIC} part.
+ * <p>The scanner folds URI expressions for direct verbs, request callbacks and {@link
+ * #RAW_CLIENTS}. Runtime values become {@link #DYNAMIC} parts.
  */
 final class BackendCallScanner {
 
@@ -480,10 +473,9 @@ final class BackendCallScanner {
     }
 
     /**
-     * Whether this is a {@code backendApiClient} write verb rather than an {@code execute(…)} or a
-     * raw-client request.
+     * Identifies direct writes through {@code backendApiClient}, including {@code postWithin}.
      *
-     * @return {@code true} for a direct {@code post}, {@code put}, {@code patch} or {@code delete}
+     * @return whether the URI is subject to the write-template check
      */
     boolean isDirectWrite() {
       return execute == null && WRITE_VERBS.contains(verb) && rawClient == null;
@@ -575,8 +567,9 @@ final class BackendCallScanner {
     Scope scope = new Scope(type, method, Map.of(), 0);
     String receiver = receiverName(select.getExpression());
     if ("backendApiClient".equals(receiver)) {
-      if (VERB_METHODS.contains(name) && !node.getArguments().isEmpty()) {
-        String verb = name.toUpperCase(Locale.ROOT);
+      String verbMethod = "postWithin".equals(name) ? "post" : name;
+      if (VERB_METHODS.contains(verbMethod) && !node.getArguments().isEmpty()) {
+        String verb = verbMethod.toUpperCase(Locale.ROOT);
         ExpressionTree uri = node.getArguments().get(0);
         return new Site(verb, uri, scope, location(unit, node), key(type, method, verb, uri), null);
       }

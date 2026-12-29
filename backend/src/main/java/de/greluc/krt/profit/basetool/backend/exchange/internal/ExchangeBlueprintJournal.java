@@ -63,17 +63,17 @@ public class ExchangeBlueprintJournal implements ExchangeEntryRestorer {
    *     {@code GONE} when its earlier state names an acquisition date that cannot be read
    */
   @Override
-  public @Nullable String restore(
+  public @Nullable ExchangeUndoSkipReason restore(
       @NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group) {
     ExchangeJournalEntry newest = group.getFirst();
     String productKey = newest.getEntityKey();
     if (ExchangeEntryRestorer.changedAfterwards(
         changeRepository, scope.member(), newest, ExchangeBlueprintFeedService.keyOf(productKey))) {
-      return ExchangeUndoService.CHANGED_AFTERWARDS;
+      return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
     }
     String json = group.getLast().getBeforeState();
     if (json != null && State.unreadable(objectMapper.readTree(json))) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     State before = read(json);
     Optional<PersonalBlueprint> owned =

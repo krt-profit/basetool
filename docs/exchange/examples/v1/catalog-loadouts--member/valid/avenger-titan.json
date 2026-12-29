@@ -17,7 +17,8 @@
       ],
       "flags": [],
       "itemBt": null,
-      "itemGuid": null
+      "itemGuid": null,
+      "slotKind": "SHIELD"
     },
     {
       "path": "hardpoint_weapon_left",
@@ -28,7 +29,8 @@
       ],
       "flags": [],
       "itemBt": "7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b",
-      "itemGuid": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e"
+      "itemGuid": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e",
+      "slotKind": "WEAPON_GUN"
     },
     {
       "path": "hardpoint_weapon_left/magazine",

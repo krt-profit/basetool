@@ -2000,6 +2000,19 @@ val testHangarPageJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar.js"),
     )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/member-hangar.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
+    )
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-loadout-loss.js"),
     )
@@ -3344,7 +3357,7 @@ val testHiddenLoanersJs =
 val testConnectedAppsConfirmJs =
   registerNodeScriptTest(
     "testConnectedAppsConfirmJs",
-    "Regression tests for the confirmation page of a held change set: what the member reads after each refusal.",
+    "Regression tests for the confirmation page of a held change set: what the member reads before and after confirming.",
     "scripts/connected-apps-confirm.test.mjs",
     "npmSetup",
   ) {
@@ -3365,6 +3378,36 @@ val testConnectedAppsConfirmJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
     )
+  }
+
+val testUndoLeftOutJs =
+  registerNodeScriptTest(
+    "testUndoLeftOutJs",
+    "Regression tests for the items an undo names as lost: one line per slot or paint and the rest of a cut list.",
+    "scripts/connected-apps-left-out.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-left-out.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
+val testUndoOutcomeJs =
+  registerNodeScriptTest(
+    "testUndoOutcomeJs",
+    "Regression tests for the failed answers of an undo: an open outcome is told on the page, a refusal shows its own text.",
+    "scripts/connected-apps-undo-outcome.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/exchange"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testOwnerPickerJs =
@@ -3756,6 +3799,8 @@ tasks.named("check").configure {
     testShipDataConceptJs,
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
+    testUndoLeftOutJs,
+    testUndoOutcomeJs,
     testConnectedAppsConfirmJs,
     testOwnerPickerJs,
     testOrdersDetailInventoryJs,

@@ -1290,7 +1290,8 @@ exchange, the backend's registry mirror, revocations and key deny list under `ex
 gateway's quotas, byte budget and idempotency results under `ingest:xch:*` (ADR-0221,
 REQ-XCH-023) — runs with a durability and memory posture matched to a store whose loss forces users
 to re-login — **not** a throwaway cache (ADR-0074). Two instances carry it since ADR-0388:
-`redis-session` holds only Spring Session, `redis-shared` everything else, and both keep AOF,
+`redis-session` holds Spring Session, short-lived order money drafts and opened confirmations.
+`redis-shared` holds the cross-service data. Both keep AOF,
 RDB and `noeviction` (an evicted revocation re-opens access as surely as an evicted session logs a
 member out):
 
@@ -5040,6 +5041,21 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
+### REQ-OPS-086 — Observe the repository security policy
+
+Run a protected, read-only policy comparison every six hours and on owner dispatch. Bind the
+App to the approved repository, workflow, main branch and environment. Review baseline updates
+by PR and control settings separately. Keep exceptions time limited. Never auto-accept drift.
+
+- [ ] Compare rulesets, hidden bypass revisions, tag protections, Actions settings, App
+  installations, environment access and release immutability. Require administrator proof of
+  hidden actors when approving a baseline.
+- [ ] Publish status and category only. Fail the workflow on changes or missing observations.
+  Exercise each signal, partial responses, notification grouping and recovery offline.
+
+**Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
 
 ## Open questions
 

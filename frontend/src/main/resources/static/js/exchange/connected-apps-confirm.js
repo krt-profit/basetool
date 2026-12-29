@@ -20,6 +20,7 @@
 import { hiddenLoanerTypes } from '/js/exchange/connected-apps-hidden-loaners.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
 function initConnectedAppsConfirm() {
     const BASE = '/connected-apps/confirm';
@@ -43,6 +44,8 @@ function initConnectedAppsConfirm() {
         return {
             error: text('error'),
             summary: text('summary'),
+            summaryRemoves: text('summaryRemoves'),
+            summaryMixed: text('summaryMixed'),
             done: text('done'),
             discarded: text('discarded'),
             refused: text('refused'),
@@ -54,6 +57,18 @@ function initConnectedAppsConfirm() {
                 'org-stock': text('resourceOrgStock'),
                 'refinery-orders': text('resourceRefineryOrders'),
                 loaners: text('resourceLoaners'),
+                loadouts: text('resourceLoadouts'),
+                'loadout-notes': text('resourceLoadoutNotes'),
+            }),
+            hints: /** @type {Record<string, string>} */ ({
+                blueprints: text('hintBlueprints'),
+                stock: text('hintStock'),
+                ships: text('hintShips'),
+                'org-stock': text('hintOrgStock'),
+                'refinery-orders': text('hintRefineryOrders'),
+                loaners: text('hintLoaners'),
+                loadouts: text('hintLoadouts'),
+                'loadout-notes': text('hintLoadoutNotes'),
             }),
         };
     }
@@ -160,6 +175,38 @@ function initConnectedAppsConfirm() {
         line.hidden = chips.length === 0;
     }
 
+    /**
+     * Says what the previewed change set does; removals are named as such.
+     * @param {Required<ApiDto<'ConnectedAppMassChangeResultDto'>>} result
+     * @returns {string}
+     */
+    function summaryOf(result) {
+        const removed = result.removed;
+        let template = i18n.summary;
+        if (removed > 0) {
+            template = removed === result.applied ? i18n.summaryRemoves : i18n.summaryMixed;
+        }
+        return format(template, [
+            result.clientName,
+            i18n.resources[result.resource] || result.resource,
+            result.applied,
+            result.unchanged,
+            result.notApplied,
+            removed,
+        ]);
+    }
+
+    /**
+     * Says what of the change set can be taken back later, which differs by resource.
+     * @param {string} resource
+     */
+    function renderHint(resource) {
+        const hint = document.getElementById('cac-hint');
+        if (hint) {
+            hint.textContent = i18n.hints[resource] || '';
+        }
+    }
+
     /** Loads the preview; every failure leaves the loading state for a closing or retryable one. */
     function load() {
         show('cac-loading');
@@ -175,18 +222,28 @@ function initConnectedAppsConfirm() {
             onSuccess(result) {
                 const summary = document.getElementById('cac-summary');
                 if (summary) {
-                    summary.textContent = format(i18n.summary, [
-                        result.clientName,
-                        i18n.resources[result.resource] || result.resource,
-                        result.applied,
-                        result.unchanged,
-                        result.notApplied,
-                    ]);
+                    summary.textContent = summaryOf(result);
                 }
+                renderHint(result.resource);
                 renderHiddenLoaners(result.hiddenLoaners);
                 show('cac-preview');
             },
         });
+    }
+
+    /**
+     * Handles a refused confirmation; truthy when it was handled. A batch that met a newer state is
+     * previewed again, because the page's address no longer names it after a reload.
+     * @param {number} status
+     * @param {any} body
+     */
+    function refusedConfirmation(status, body) {
+        if (body?.code === 'OPTIMISTIC_LOCK') {
+            showFrontendErrorToast(body.detail || i18n.error);
+            load();
+            return true;
+        }
+        return refusal(status, body);
     }
 
     if (!handoffId) {
@@ -211,7 +268,7 @@ function initConnectedAppsConfirm() {
                 toast: false,
                 errorMessage: i18n.error,
                 submitter: confirmBtn,
-                onError: refusal,
+                onError: refusedConfirmation,
                 onSuccess(result) {
                     outcome(format(i18n.done, [result.applied]));
                 },

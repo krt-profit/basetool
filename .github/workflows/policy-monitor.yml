@@ -1,0 +1,97 @@
+name: Repository policy monitor
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: policy-monitor
+  cancel-in-progress: false
+
+jobs:
+  policy:
+    name: Verify repository policy
+    if: github.repository == 'krt-profit/basetool' && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: policy-monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout the protected monitor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Request read-only policy access
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          client-id: ${{ vars.POLICY_MONITOR_APP_CLIENT_ID }}
+          permission-administration: read
+          permission-organization-administration: read
+          permission-actions: read
+
+      - name: Collect policy status
+        id: audit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          [[ "$APP" == basetool-policy-monitor ]]
+          python3 -I .github/scripts/policy_monitor.py
+
+      - name: Check rulesets
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.rulesets }}
+        run: test "$STATUS" = ok
+
+      - name: Check bypasses
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.bypasses }}
+        run: test "$STATUS" = ok
+
+      - name: Check tags
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.tags }}
+        run: test "$STATUS" = ok
+
+      - name: Check actions
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.actions }}
+        run: test "$STATUS" = ok
+
+      - name: Check installations
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.installations }}
+        run: test "$STATUS" = ok
+
+      - name: Check environments
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.environments }}
+        run: test "$STATUS" = ok
+
+      - name: Check releases
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.releases }}
+        run: test "$STATUS" = ok
+
+      - name: Require complete policy evidence
+        if: ${{ !cancelled() }}
+        env:
+          COMPLETE: ${{ steps.audit.outputs.complete }}
+        run: test "$COMPLETE" = true

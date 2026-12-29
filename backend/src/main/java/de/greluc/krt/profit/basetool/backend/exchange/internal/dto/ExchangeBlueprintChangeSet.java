@@ -36,7 +36,16 @@ import org.jetbrains.annotations.Nullable;
  * @param dryRun whether to report what would happen without writing
  */
 public record ExchangeBlueprintChangeSet(
-    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun) {
+    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun)
+    implements ExchangeOpSet<ExchangeBlueprintChangeSet.Op> {
+
+  /** The op that takes a blueprint away. */
+  public static final String REMOVE = "remove";
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return REMOVE.equals(op.op());
+  }
 
   /**
    * One change.

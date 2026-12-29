@@ -23,20 +23,20 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.exchange.client.ExchangeBackendClient;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeRequestDto;
+import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeResultDto;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.IngestHandoffService;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import jakarta.servlet.http.HttpSession;
-import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,15 +45,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The confirmation page's requests (REQ-XCH-021, ADR-0110): the script consumes the handoff once,
- * the change set then waits in the member's server session until the staging lifetime counted from
- * the gateway's staging runs out, and the browser only ever names it by its handoff id.
+ * the change set then waits in the {@link HeldMassChangeStore} until the staging lifetime counted
+ * from the gateway's staging runs out, for the session that opened it alone, and the browser only
+ * ever names it by its handoff id.
  */
 @Slf4j
 @RestController
@@ -62,20 +60,15 @@ import tools.jackson.databind.json.JsonMapper;
 @PreAuthorize("isAuthenticated()")
 public class ConnectedAppsConfirmRelayController {
 
-  /** The session attribute holding the consumed change sets by handoff id. */
-  static final String SESSION_KEY = "connectedApps.massChanges";
-
-  /** How long after the gateway staged a change set it can still be previewed or confirmed. */
-  static final Duration STAGING_LIFETIME = Duration.ofMinutes(30);
-
-  private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+  /** What the session attributes that hold the id of an opened handoff start with. */
+  static final String SESSION_PREFIX = "connectedApps.massChange.";
 
   private final IngestHandoffService handoffService;
   private final ExchangeBackendClient exchangeClient;
-  private final Clock clock = Clock.systemUTC();
+  private final HeldMassChangeStore held;
 
   /**
-   * Consumes the staged change set, keeps it in the session and previews it; a repeated load of a
+   * Consumes the staged change set, keeps it for this session and previews it; a repeated load of a
    * handoff this session already consumed previews the kept change set again.
    *
    * @param ref the handoff id
@@ -89,7 +82,8 @@ public class ConnectedAppsConfirmRelayController {
       @RequestBody @NotNull HandoffRef ref,
       @AuthenticationPrincipal @Nullable OidcUser principal,
       @NotNull HttpSession session) {
-    ConnectedAppMassChangeRequestDto request = consumeOrKept(ref.handoffId(), principal, session);
+    ConnectedAppMassChangeRequestDto request =
+        consumeOrKept(CurrentUser.userIdText(principal), ref.handoffId(), session);
     if (request == null) {
       return ResponseEntity.notFound().build();
     }
@@ -100,67 +94,95 @@ public class ConnectedAppsConfirmRelayController {
   }
 
   /**
-   * Applies the change set kept for the handoff, once, while its staging lifetime lasts.
+   * Applies the change set kept for the handoff, once, while its staging lifetime lasts. A {@code
+   * 409} of the backend wrote nothing, so the change set stays kept and can be confirmed again.
    *
    * @param ref the handoff id
+   * @param principal the member
    * @param session the member's session
    * @return what was applied, {@code 404} when nothing live is kept for the id, or the relayed
    *     backend error
    */
   @PostMapping(value = "/apply", headers = "X-Requested-With=XMLHttpRequest")
   public ResponseEntity<Object> apply(
-      @RequestBody @NotNull HandoffRef ref, @NotNull HttpSession session) {
-    ConnectedAppMassChangeRequestDto request = take(session, ref.handoffId());
+      @RequestBody @NotNull HandoffRef ref,
+      @AuthenticationPrincipal @Nullable OidcUser principal,
+      @NotNull HttpSession session) {
+    String member = CurrentUser.userIdText(principal);
+    ConnectedAppMassChangeRequestDto request = take(member, ref.handoffId(), session);
     if (request == null) {
       return ResponseEntity.notFound().build();
     }
     return relay(
         log,
         "confirm held-back change set (ajax)",
-        () -> ResponseEntity.ok(exchangeClient.confirmMassChange(request)));
+        () -> ResponseEntity.ok(confirm(member, ref.handoffId(), session, request)));
+  }
+
+  /**
+   * Confirms a taken change set and keeps it again when the backend refuses it with a conflict.
+   *
+   * @param member the member's subject
+   * @param handoffId the handoff id
+   * @param session the member's session
+   * @param request the change set
+   * @return what was applied
+   * @throws BackendServiceException when the backend refuses the change set or does not answer
+   */
+  private @NotNull ConnectedAppMassChangeResultDto confirm(
+      @NotNull String member,
+      @NotNull String handoffId,
+      @NotNull HttpSession session,
+      @NotNull ConnectedAppMassChangeRequestDto request) {
+    try {
+      return exchangeClient.confirmMassChange(request);
+    } catch (BackendServiceException refused) {
+      SectionFallback.rethrowHandOff(refused);
+      if (refused.getStatusCode() == HttpStatus.CONFLICT.value()) {
+        keep(member, handoffId, session, request);
+      }
+      throw refused;
+    }
   }
 
   /**
    * Drops the change set kept for the handoff; nothing is written.
    *
    * @param ref the handoff id
+   * @param principal the member
    * @param session the member's session
    * @return {@code 204}
    */
   @PostMapping(value = "/discard", headers = "X-Requested-With=XMLHttpRequest")
   public ResponseEntity<Void> discard(
-      @RequestBody @NotNull HandoffRef ref, @NotNull HttpSession session) {
-    take(session, ref.handoffId());
+      @RequestBody @NotNull HandoffRef ref,
+      @AuthenticationPrincipal @Nullable OidcUser principal,
+      @NotNull HttpSession session) {
+    take(CurrentUser.userIdText(principal), ref.handoffId(), session);
     return ResponseEntity.noContent().build();
   }
 
   /**
-   * Consumes the staged change set and keeps it in the session, or, when the handoff is already
-   * consumed, reads the change set this session keeps for it.
+   * Consumes the staged change set and keeps it for this session, or, when the handoff is already
+   * consumed, reads the change set kept for the session that opened it.
    *
+   * @param member the member's subject
    * @param handoffId the handoff id
-   * @param principal the member
    * @param session the member's session
-   * @return the change set, or {@code null} when neither the gateway nor the session holds a live
-   *     one for the id
+   * @return the change set, or {@code null} when there is no live one for the id
    */
   private @Nullable ConnectedAppMassChangeRequestDto consumeOrKept(
-      @Nullable String handoffId, @Nullable OidcUser principal, @NotNull HttpSession session) {
-    if (handoffId == null) {
+      @Nullable String member, @Nullable String handoffId, @NotNull HttpSession session) {
+    if (member == null || handoffId == null) {
       return null;
     }
     Optional<StagedMassChange> consumed =
-        handoffService.consume(
-            CurrentUser.userIdText(principal),
-            handoffId,
-            HandoffKind.MASS_CHANGE,
-            StagedMassChange.class);
+        handoffService.consume(member, handoffId, HandoffKind.MASS_CHANGE, StagedMassChange.class);
     if (consumed.isEmpty()) {
-      String json = kept(session).get(handoffId);
-      return json == null ? null : live(json);
+      return openedHere(handoffId, session) ? held.read(member, handoffId) : null;
     }
     StagedMassChange staged = consumed.get();
-    if (staged.changeSet() == null || staged.stagedAt() == null || expired(staged.stagedAt())) {
+    if (staged.changeSet() == null || staged.stagedAt() == null) {
       return null;
     }
     ConnectedAppMassChangeRequestDto request =
@@ -171,89 +193,49 @@ public class ConnectedAppsConfirmRelayController {
             staged.changeSet().toString(),
             staged.stagedAt(),
             staged.idempotencyKey());
-    keep(session, handoffId, request);
-    return request;
+    return keep(member, handoffId, session, request) ? request : null;
   }
 
   /**
-   * Keeps a consumed change set in the session and drops the kept ones whose lifetime ran out.
+   * Keeps a change set for what is left of its staging lifetime; the session learns the id alone.
    *
-   * @param session the session
+   * @param member the member's subject
    * @param handoffId the handoff id
+   * @param session the member's session
    * @param request the change set
+   * @return whether it is kept; {@code false} when its lifetime has run out
    */
-  private void keep(
-      @NotNull HttpSession session,
+  private boolean keep(
+      @NotNull String member,
       @NotNull String handoffId,
+      @NotNull HttpSession session,
       @NotNull ConnectedAppMassChangeRequestDto request) {
-    Map<String, String> kept = new HashMap<>();
-    kept(session)
-        .forEach((id, json) -> {
-          if (live(json) != null) {
-            kept.put(id, json);
-          }
-        });
-    kept.put(handoffId, MAPPER.writeValueAsString(request));
-    session.setAttribute(SESSION_KEY, kept);
+    boolean kept = held.keep(member, handoffId, request);
+    if (kept) {
+      session.setAttribute(SESSION_PREFIX + handoffId, handoffId);
+    }
+    return kept;
   }
 
   /**
-   * Takes a kept change set out of the session.
+   * Takes the change set this session keeps for a handoff.
    *
-   * @param session the session
+   * @param member the member's subject
    * @param handoffId the handoff id
+   * @param session the member's session
    * @return the change set, or {@code null} when none is kept for the id or its lifetime ran out
    */
   private @Nullable ConnectedAppMassChangeRequestDto take(
-      @NotNull HttpSession session, @Nullable String handoffId) {
-    if (handoffId == null) {
+      @Nullable String member, @Nullable String handoffId, @NotNull HttpSession session) {
+    if (member == null || handoffId == null || !openedHere(handoffId, session)) {
       return null;
     }
-    Map<String, String> kept = new HashMap<>(kept(session));
-    String json = kept.remove(handoffId);
-    session.setAttribute(SESSION_KEY, kept);
-    return json == null ? null : live(json);
+    session.removeAttribute(SESSION_PREFIX + handoffId);
+    return held.take(member, handoffId);
   }
 
-  /**
-   * Reads a kept change set if its staging lifetime still lasts.
-   *
-   * @param json the kept change set
-   * @return the change set, or {@code null} when it does not read or has expired
-   */
-  private @Nullable ConnectedAppMassChangeRequestDto live(@NotNull String json) {
-    try {
-      ConnectedAppMassChangeRequestDto request =
-          MAPPER.readValue(json, ConnectedAppMassChangeRequestDto.class);
-      return request == null || request.stagedAt() == null || expired(request.stagedAt())
-          ? null
-          : request;
-    } catch (JacksonException _) {
-      return null;
-    }
-  }
-
-  /**
-   * Whether a change set staged at the given time is past its staging lifetime.
-   *
-   * @param stagedAt when the gateway staged it
-   * @return whether it can no longer be previewed or confirmed
-   */
-  private boolean expired(@NotNull Instant stagedAt) {
-    return !stagedAt.plus(STAGING_LIFETIME).isAfter(clock.instant());
-  }
-
-  /**
-   * Reads the kept change sets.
-   *
-   * @param session the session
-   * @return the JSON of each kept change set by handoff id
-   */
-  @SuppressWarnings("unchecked")
-  private static @NotNull Map<String, String> kept(@NotNull HttpSession session) {
-    return session.getAttribute(SESSION_KEY) instanceof Map<?, ?> map
-        ? (Map<String, String>) map
-        : Map.of();
+  private static boolean openedHere(@NotNull String handoffId, @NotNull HttpSession session) {
+    return session.getAttribute(SESSION_PREFIX + handoffId) != null;
   }
 
   /**

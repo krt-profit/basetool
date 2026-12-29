@@ -40,8 +40,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Names journaled exchange entries for the member — a blueprint, a material or item, a ship's or a
- * loaner's type, a refinery order's location — with one lookup per catalogue however many entries
- * there are (REQ-XCH-022, REQ-XCH-032).
+ * loaner's type, a refinery order's location, a loadout's name — with one lookup per catalogue
+ * however many entries there are (REQ-XCH-022, REQ-XCH-032).
  */
 @Component
 @RequiredArgsConstructor
@@ -117,17 +117,32 @@ public class ExchangeEntryLabels {
             shipTypeOf.put(entry.getId(), type);
           }
         }
+        case LOADOUT -> {
+          UUID marked = ExchangeLoadoutJournal.shipOfMark(entry.getEntityKey());
+          String name = text(state, ExchangeLoadoutJournal.NAME);
+          if (marked != null) {
+            shipOf.put(entry.getId(), marked);
+          } else if (name != null) {
+            labels.put(entry.getId(), name);
+          }
+        }
+        case LOADOUT_NOTE -> {
+          String name = text(state, ExchangeLoadoutJournal.NAME);
+          if (name != null) {
+            labels.put(entry.getId(), name);
+          }
+        }
         case null -> throw new NullPointerException("resource");
       }
     }
     Map<UUID, String> materials = new HashMap<>();
-    materialRepository
-        .findAllById(new HashSet<>(materialOf.values()))
-        .forEach(m -> materials.put(m.getId(), m.getName()));
+    Set<UUID> materialIds = new HashSet<>(materialOf.values());
+    materialRepository.findAllById(materialIds).forEach(m -> materials.put(m.getId(), m.getName()));
+    nameMerged(materials, materialRepository.findLocalIdRedirects(materialIds));
     Map<UUID, String> items = new HashMap<>();
-    gameItemRepository
-        .findAllById(new HashSet<>(itemOf.values()))
-        .forEach(i -> items.put(i.getId(), i.getName()));
+    Set<UUID> itemIds = new HashSet<>(itemOf.values());
+    gameItemRepository.findAllById(itemIds).forEach(i -> items.put(i.getId(), i.getName()));
+    nameMerged(items, gameItemRepository.findLocalIdRedirects(itemIds));
     Map<UUID, UUID> typeOfShip = new HashMap<>();
     for (Ship ship : shipRepository.findAllById(new HashSet<>(shipOf.values()))) {
       typeOfShip.put(ship.getId(), ship.getShipType().getId());
@@ -138,14 +153,7 @@ public class ExchangeEntryLabels {
     for (ShipType type : shipTypeRepository.findAllById(typeIds)) {
       types.put(type.getId(), type.getName());
     }
-    shipTypeRepository
-        .findLocalIdRedirects(typeIds)
-        .forEach((merged, survivor) -> {
-          String name = types.get(survivor);
-          if (name != null) {
-            types.put(merged, name);
-          }
-        });
+    nameMerged(types, shipTypeRepository.findLocalIdRedirects(typeIds));
     put(labels, materialOf, materials);
     put(labels, itemOf, items);
     put(labels, shipTypeOf, types);
@@ -156,6 +164,40 @@ public class ExchangeEntryLabels {
       }
     });
     return labels;
+  }
+
+  /**
+   * Names loadouts by the state before a write, as an undo of that write leaves them.
+   *
+   * @param firstWrites the client's first write to each loadout
+   * @return the names by entry id
+   */
+  public @NotNull Map<UUID, String> restoredLoadouts(
+      @NotNull Collection<ExchangeJournalEntry> firstWrites) {
+    Map<UUID, String> names = new HashMap<>();
+    for (ExchangeJournalEntry entry : firstWrites) {
+      String name = text(parse(entry.getBeforeState()), ExchangeLoadoutJournal.NAME);
+      if (name != null) {
+        names.put(entry.getId(), name);
+      }
+    }
+    return names;
+  }
+
+  /**
+   * Gives ids merged into another catalogue entry the name of the one that stayed.
+   *
+   * @param names the names by catalogue id
+   * @param survivors the entry that stayed by merged id
+   */
+  private static void nameMerged(
+      @NotNull Map<UUID, String> names, @NotNull Map<UUID, UUID> survivors) {
+    survivors.forEach((merged, survivor) -> {
+      String name = names.get(survivor);
+      if (name != null) {
+        names.put(merged, name);
+      }
+    });
   }
 
   /**

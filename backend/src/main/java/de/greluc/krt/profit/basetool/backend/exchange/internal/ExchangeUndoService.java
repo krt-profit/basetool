@@ -23,11 +23,14 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeUndoRunningException;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto.LostLoadout;
+import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SharedOnShip;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -36,10 +39,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -63,19 +69,6 @@ import org.springframework.util.function.SingletonSupplier;
 @RequiredArgsConstructor
 public class ExchangeUndoService {
 
-  /** The reason of an entry changed after the client's last write to it. */
-  static final String CHANGED_AFTERWARDS = "CHANGED_AFTERWARDS";
-
-  /**
-   * The reason of an entry that no longer belongs to the member, or whose catalogue entry is gone.
-   */
-  static final String GONE = "GONE";
-
-  /**
-   * The reason of a refinery pickup that booked stock, which the member takes back in the Lager.
-   */
-  static final String STOCK_BOOKED = "STOCK_BOOKED";
-
   private static final String RESTORED = "restored";
   private static final String SKIPPED = "skipped";
 
@@ -83,6 +76,9 @@ public class ExchangeUndoService {
   private static final Set<ExchangeResource> HANGAR =
       Collections.unmodifiableSet(EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER));
 
+  private final ExchangeUndoLock undoLock;
+  private final ExchangeUndoHierarchy hierarchy;
+  private final LockWaitBound waitBound;
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeClientRepository clientRepository;
   private final ExchangeBlueprintJournal blueprintJournal;
@@ -90,13 +86,17 @@ public class ExchangeUndoService {
   private final ExchangeStockRestoration stockRestoration;
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
   private final ExchangeLoanerJournal loanerJournal;
-  private final ShipCommands shipCommands;
-  private final ShipRepository shipRepository;
+  private final ExchangeLoadoutUndo loadoutUndo;
+  private final ExchangeShareUndo shareUndo;
+  private final ExchangeUndoShipLocks shipLocks;
+  private final ExchangeUndoLoaners undoLoaners;
+  private final ExchangeUndoMarks undoMarks;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
   private final ExchangeLiveSync liveSync;
   private final ExchangeEntryLabels entryLabels;
+  private final ExchangeLeftOutItems leftOutItems;
   private final ExchangeChangeRetentionProperties retention;
   private final MeterRegistry meterRegistry;
   private final Clock clock = Clock.systemUTC();
@@ -110,6 +110,9 @@ public class ExchangeUndoService {
    *     reaches only as far back as that retention
    * @return how many entries were restored, and the ones left alone with the reason
    * @throws NotFoundException when the client is not registered
+   * @throws ExchangeUndoRunningException when another undo of the member runs
+   * @throws org.springframework.dao.PessimisticLockingFailureException when something the undo sets
+   *     back stayed locked; nothing is undone
    */
   @Transactional
   public @NotNull ExchangeUndoResultDto undo(
@@ -139,9 +142,19 @@ public class ExchangeUndoService {
           new ExchangeUndoResultDto.Skipped(
               entry.getResource().name(),
               labels.get(entry.getId()),
-              outcome.skipped().get(i).reason()));
+              outcome.skipped().get(i).reason().name()));
     }
-    return new ExchangeUndoResultDto(outcome.restored(), List.copyOf(skipped));
+    Map<UUID, String> inactive = entryLabels.restoredLoadouts(outcome.inactive());
+    return new ExchangeUndoResultDto(
+        outcome.restored(),
+        List.copyOf(skipped),
+        inactive.values().stream().sorted().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
+        inactive.size(),
+        leftOutItems.list(member, outcome.leftOut()),
+        outcome.leftOut().size(),
+        outcome.lostLoadouts().stream().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
+        outcome.lostLoadouts().size(),
+        outcome.endedShares());
   }
 
   /**
@@ -177,7 +190,11 @@ public class ExchangeUndoService {
   }
 
   /**
-   * Restores every entry in scope and refreshes the member's pages for what changed.
+   * Restores every entry in scope, brings the member's loaners in line once after the ships and
+   * their loadouts, and refreshes the member's pages for what changed. Undos of one member run one
+   * after the other, so an entry an undo sets back is closed when the next one reads the journal.
+   * From the Profit hierarchy on it waits for each lock at most {@link LockWaitBound#MEMBER_WRITE},
+   * because a patch change and the order writes behind it wait as long.
    *
    * @param member the member
    * @param clientId the client
@@ -196,6 +213,7 @@ public class ExchangeUndoService {
       @Nullable String installationKey,
       @Nullable ExchangeResource resource,
       @Nullable Set<UUID> pools) {
+    undoLock.take(member, pools == null);
     Instant floor = clock.instant().minus(retention.maxAge());
     Instant from = since.isBefore(floor) ? floor : since;
     Map<String, List<ExchangeJournalEntry>> groups = new TreeMap<>();
@@ -209,65 +227,142 @@ public class ExchangeUndoService {
               entry.getResource().name() + ':' + entry.getEntityKey(), _ -> new ArrayList<>())
           .add(entry);
     }
-    var stock = stockRestoration.prepare(member, groups.values(), pools);
-    if (groups.values().stream()
-        .anyMatch(group -> HANGAR.contains(group.getFirst().getResource()))) {
-      lockHangar(member, pools == null);
+    boolean coversShares = resource == null || resource == ExchangeResource.LOADOUT;
+    List<List<ExchangeJournalEntry>> ships = of(groups, EnumSet.of(ExchangeResource.SHIP));
+    final ExchangeLoadoutWrites loadouts =
+        loadoutUndo.read(of(groups, EnumSet.of(ExchangeResource.LOADOUT)), ships);
+    hierarchy.lockFor(coversShares, groups.values());
+    waitBound.untilTransactionEnds(LockWaitBound.MEMBER_WRITE);
+    if (coversShares) {
+      shareUndo.lock(member);
     }
-    int restored = 0;
-    List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
-    List<Skipped> skipped = new ArrayList<>();
-    Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
-    List<UUID> undone = new ArrayList<>();
-    Set<UUID> refineryOrders = new LinkedHashSet<>();
+    loadoutUndo.holdItems(
+        loadouts, shipJournal.capturedLoadouts(ships), stockRestoration.itemsOf(groups.values()));
+    refineryOrderJournal.lock(member, of(groups, EnumSet.of(ExchangeResource.REFINERY_ORDER)));
+    ExchangeStockRestoration.Action stock =
+        stockRestoration.prepare(member, groups.values(), pools);
+    List<SharedOnShip> shares =
+        coversShares ? shareUndo.find(member, clientId, from, installationKey) : List.of();
     ExchangeEntryRestorer.UndoScope scope =
         new ExchangeEntryRestorer.UndoScope(
             member,
             clientId,
-            SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)));
-    for (List<ExchangeJournalEntry> group : groups.values()) {
+            SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)),
+            shipLocks.lock(
+                member,
+                clientId,
+                shipsOf(groups, loadouts, shares),
+                !of(groups, HANGAR).isEmpty(),
+                pools == null));
+    final int endedShares = shareUndo.end(member, scope.ships(), shares);
+    Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
+    groups.forEach((key, group) -> {
+      if (!concernsLoadouts(group)) {
+        reasons.put(key, restore(scope, stock, group));
+      }
+    });
+    ExchangeLoadoutUndo.Result loadoutResult = loadoutUndo.restore(scope, loadouts);
+    int restored = endedShares;
+    List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
+    List<Skipped> skipped = new ArrayList<>();
+    List<ExchangeJournalEntry> inactive = new ArrayList<>();
+    Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
+    if (endedShares > 0) {
+      touched.add(ExchangeResource.LOADOUT);
+      CommittedCount.of(counter(clientId, ExchangeResource.LOADOUT, RESTORED), endedShares);
+    }
+    List<List<ExchangeJournalEntry>> closed = new ArrayList<>();
+    Set<UUID> refineryOrders = new LinkedHashSet<>();
+    for (Map.Entry<String, List<ExchangeJournalEntry>> entry : groups.entrySet()) {
+      List<ExchangeJournalEntry> group = entry.getValue();
       ExchangeJournalEntry newest = group.getFirst();
       ExchangeResource entryResource = newest.getResource();
-      String reason =
-          (entryResource == ExchangeResource.STOCK || entryResource == ExchangeResource.ORG_STOCK)
-              ? stockRestoration.restore(stock, group)
-              : restorer(entryResource).restore(scope, group);
+      ExchangeUndoSkipReason reason =
+          concernsLoadouts(group)
+              ? loadoutResult.reasons().get(newest.getEntityKey())
+              : reasons.get(entry.getKey());
       if (reason != null) {
         skippedEntries.add(newest);
         skipped.add(new Skipped(newest.getId(), entryResource, reason));
-        counter(clientId, entryResource, SKIPPED).increment();
-        continue;
+        CommittedCount.of(counter(clientId, entryResource, SKIPPED));
+      } else {
+        restored++;
+        CommittedCount.of(counter(clientId, entryResource, RESTORED));
+        if (concernsLoadouts(group) && loadoutResult.inactive().contains(newest.getEntityKey())) {
+          inactive.add(group.getLast());
+        }
       }
-      group.forEach(entry -> undone.add(entry.getId()));
-      restored++;
-      touched.add(entryResource);
-      if (entryResource == ExchangeResource.REFINERY_ORDER) {
-        refineryOrders.add(UUID.fromString(newest.getEntityKey()));
+      if (reason == null || reason.changedTheEntry()) {
+        closed.add(group);
+        touched.add(entryResource);
+        if (entryResource == ExchangeResource.REFINERY_ORDER) {
+          refineryOrders.add(UUID.fromString(newest.getEntityKey()));
+        }
       }
-      counter(clientId, entryResource, RESTORED).increment();
     }
-    if (!undone.isEmpty()) {
-      journalRepository.markUndone(undone, clock.instant());
+    List<LostLoadout> lostLoadouts =
+        touched.contains(ExchangeResource.SHIP)
+            ? undoLoaners.settle(member, pools == null)
+            : List.of();
+    if (!closed.isEmpty()) {
+      journalRepository.markUndone(
+          closed.stream().flatMap(List::stream).map(ExchangeJournalEntry::getId).toList(),
+          clock.instant());
+      undoMarks.keep(scope, loadouts, loadoutResult.marksFrom(), closed);
     }
     touched.forEach(entryResource -> refresh(member, entryResource, refineryOrders));
-    return new Outcome(restored, List.copyOf(skipped), List.copyOf(skippedEntries));
+    return new Outcome(
+        restored,
+        closed.size() + endedShares,
+        List.copyOf(skipped),
+        List.copyOf(skippedEntries),
+        List.copyOf(inactive),
+        loadoutResult.leftOut(),
+        lostLoadouts,
+        endedShares);
+  }
+
+  private static @NotNull List<List<ExchangeJournalEntry>> of(
+      @NotNull Map<String, List<ExchangeJournalEntry>> groups,
+      @NotNull Set<ExchangeResource> resources) {
+    return groups.values().stream()
+        .filter(group -> resources.contains(group.getFirst().getResource()))
+        .toList();
   }
 
   /**
-   * Takes the member's loaner locks, then every ship of the member and the mission units that carry
-   * one, each in ascending id order, before the first entry is set back: a ship set back or deleted
-   * can end or change any loaner of the member.
+   * Lists every ship and loaner the undo touches.
    *
-   * @param member the member
-   * @param run whether an administrator's run undoes, which waits for a running write of the member
+   * @param groups the client's writes by entry
+   * @param loadouts its writes to loadouts and marks
+   * @param shares the shares it started
+   * @return the ids
    */
-  private void lockHangar(@NotNull UUID member, boolean run) {
-    if (run) {
-      shipCommands.lockLoanersForRun(member);
-    } else {
-      shipCommands.lockLoaners(member);
-    }
-    shipCommands.lockMissionUnits(shipRepository.lockIdsOwnedBy(List.of(member)));
+  private static @NotNull Set<UUID> shipsOf(
+      @NotNull Map<String, List<ExchangeJournalEntry>> groups,
+      @NotNull ExchangeLoadoutWrites loadouts,
+      @NotNull List<SharedOnShip> shares) {
+    Set<UUID> ids = new HashSet<>(loadouts.byShip().keySet());
+    shares.forEach(shared -> ids.add(shared.shipId()));
+    of(groups, HANGAR).stream()
+        .map(group -> ExchangeIds.parse(group.getFirst().getEntityKey()))
+        .filter(Objects::nonNull)
+        .forEach(ids::add);
+    return ids;
+  }
+
+  private static boolean concernsLoadouts(@NotNull List<ExchangeJournalEntry> group) {
+    return group.getFirst().getResource() == ExchangeResource.LOADOUT;
+  }
+
+  private @Nullable ExchangeUndoSkipReason restore(
+      @NotNull ExchangeEntryRestorer.UndoScope scope,
+      @NotNull ExchangeStockRestoration.Action stock,
+      @NotNull List<ExchangeJournalEntry> group) {
+    ExchangeResource resource = group.getFirst().getResource();
+    return resource == ExchangeResource.STOCK || resource == ExchangeResource.ORG_STOCK
+        ? stockRestoration.restore(stock, group)
+        : restorer(resource).restore(scope, group);
   }
 
   /**
@@ -275,7 +370,7 @@ public class ExchangeUndoService {
    *
    * @param resource the resource
    * @return its restorer
-   * @throws IllegalStateException for stock resources, whose entries are prepared together
+   * @throws IllegalStateException for stock and loadouts, whose entries are set back together
    */
   private @NotNull ExchangeEntryRestorer restorer(@NotNull ExchangeResource resource) {
     return switch (resource) {
@@ -285,6 +380,8 @@ public class ExchangeUndoService {
           throw new IllegalStateException("Stock entries are restored together");
       case REFINERY_ORDER -> refineryOrderJournal;
       case LOANER -> loanerJournal;
+      case LOADOUT -> throw new IllegalStateException("Loadouts are restored together");
+      case LOADOUT_NOTE -> throw new IllegalStateException("A note is never undone");
     };
   }
 
@@ -301,6 +398,7 @@ public class ExchangeUndoService {
       case BLUEPRINT -> liveSync.blueprintsChanged(member);
       case STOCK, ORG_STOCK -> liveSync.stockChanged(false);
       case SHIP, LOANER -> liveSync.hangarChanged(member);
+      case LOADOUT, LOADOUT_NOTE -> liveSync.loadoutsChanged(member);
       case REFINERY_ORDER -> refineryOrderJournal.announce(member, refineryOrders);
       case null -> throw new NullPointerException("resource");
     }
@@ -329,22 +427,35 @@ public class ExchangeUndoService {
   /**
    * What an undo did for one member.
    *
-   * @param restored how many entries were restored
+   * @param restored how many entries were restored, an ended share counted as one
+   * @param changed how many entries the undo changed: the restored ones and the marks it cleared
    * @param skipped the entries left alone, in the order they were met
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
+   * @param inactive the client's first write to each restored loadout that is not active again,
+   *     because someone else moved the mark ({@link ExchangeUndoSkipReason#ACTIVE_LOADOUT_CHANGED})
+   * @param leftOut the items the restored loadouts lost, by loadout
+   * @param lostLoadouts the loadouts that went with a loaner the undo ended, by loaner type
+   * @param endedShares how many shares the client had started ended
    */
   public record Outcome(
       int restored,
+      int changed,
       @NotNull @Unmodifiable List<Skipped> skipped,
-      @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries) {}
+      @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries,
+      @NotNull @Unmodifiable List<ExchangeJournalEntry> inactive,
+      @NotNull @Unmodifiable List<LeftOutPart> leftOut,
+      @NotNull @Unmodifiable List<LostLoadout> lostLoadouts,
+      int endedShares) {}
 
   /**
    * One entry an undo left alone.
    *
    * @param journalEntryId the entry's newest journal entry
    * @param resource the entry's resource
-   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE} or {@code STOCK_BOOKED}
+   * @param reason why
    */
   public record Skipped(
-      @NotNull UUID journalEntryId, @NotNull ExchangeResource resource, @NotNull String reason) {}
+      @NotNull UUID journalEntryId,
+      @NotNull ExchangeResource resource,
+      @NotNull ExchangeUndoSkipReason reason) {}
 }

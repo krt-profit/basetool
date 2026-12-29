@@ -46,7 +46,8 @@ public interface ShipCommands {
 
   /**
    * Takes the locks of {@link #lockLoaners(UUID)} for a run in the background: the bound covers the
-   * loaner-grants lock alone, and a running write of the member is waited for.
+   * loaner-grants lock alone, and a running write of the member is waited for up to the
+   * transaction's own lock timeout.
    *
    * @param member the member whose ships the run writes
    * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past the bound;
@@ -71,6 +72,16 @@ public interface ShipCommands {
    */
   @NotNull
   LoanerSettlement settleLoaners(@NotNull UUID member);
+
+  /**
+   * Brings the member's loaners in line as {@link #settleLoaners(UUID)} does, after an undo of a
+   * client's ship writes. After a bulk undo a notice tells the member of the loadouts an ended
+   * loaner takes along; the answer to the member's own undo names them (REQ-LOADOUT-055).
+   *
+   * @param member the member whose ships the undo set back
+   * @param bulk whether it was an administrator's bulk undo
+   */
+  void settleLoanersAfterUndo(@NotNull UUID member, boolean bulk);
 
   /**
    * Adds a ship a connected application creates for the member without naming a unit (REQ-XCH-017),
@@ -178,8 +189,11 @@ public interface ShipCommands {
    * @param member the owning member
    * @param shipId the new ship
    * @param captured what {@link #captureLoadouts(UUID, UUID)} returned for the deleted ship
+   * @return what came back and what the catalogue no longer holds
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the member has no
    *     such ship
    */
-  void restoreLoadouts(@NotNull UUID member, @NotNull UUID shipId, @NotNull JsonNode captured);
+  @NotNull
+  RestoredLoadouts restoreLoadouts(
+      @NotNull UUID member, @NotNull UUID shipId, @NotNull JsonNode captured);
 }

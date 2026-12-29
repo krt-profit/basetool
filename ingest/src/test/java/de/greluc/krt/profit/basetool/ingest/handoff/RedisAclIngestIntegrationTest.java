@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -108,22 +109,31 @@ class RedisAclIngestIntegrationTest {
 
   @Test
   void theMassChangeDigestRunsUnderTheIngestUser() {
-    HandoffStagingService service =
-        new HandoffStagingService(
-            template(ingest), JsonMapper.builder().build(), TestProperties.ingest());
+    var config = TestProperties.ingest();
+    var service = new HandoffStagingService(template(ingest), JsonMapper.builder().build(), config);
+    Instant stagedAt = Instant.now().minus(Duration.ofMinutes(25));
     HandoffStagingService.Staged staged =
-        service.stageMassChange("versekit", "sub-acl", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange(
+            "versekit",
+            "sub-acl",
+            "{\"resource\":\"stock\",\"stagedAt\":\"" + stagedAt + "\"}",
+            4096);
 
     service.rememberMassChange(
         "versekit",
         "sub-acl",
-        new HandoffStagingService.HeldMassChange("d1", staged.handoffId(), "held"));
+        new HandoffStagingService.HeldMassChange("d1", staged.handoffId(), "held"),
+        config.massChangeDeadline(stagedAt));
 
     assertThat(service.liveMassChange("versekit", "sub-acl", "d1"))
         .as("SET and GET of the digest ran under the ingest user")
         .isNotNull();
-    assertThat(template(admin).getExpire("ingest:handoff-digest:mass:versekit:sub-acl"))
-        .isPositive();
+    var observer = template(admin);
+    long before = observer.getExpire(staged.key());
+    long digestTtl = observer.getExpire("ingest:handoff-digest:mass:versekit:sub-acl");
+    long after = observer.getExpire(staged.key());
+    assertThat(after).isPositive();
+    assertThat(digestTtl).isBetween(after, before);
   }
 
   @Test
