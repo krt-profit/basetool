@@ -600,6 +600,28 @@ original merge and signed provenance. Resolve any settings drift before retrying
 a tag or file to force a retry. If the published artifact is wrong, prepare a new version through
 the regular release PR process.
 
+### Release index verification
+
+In **Release Images**, compare the six indexes in the assembly summary with the publish
+summary. Each new service index also lists its two scanned runtime digests. A reused
+index must equal the corresponding digest in the verified plan. The two bundles always
+come from this run. Inspect the signatures and GitHub provenance by digest as described
+in [Verifying releases](../.github/SECURITY.md). The registry tag `:assembly` is temporary
+Buildx workspace. Never select it for deployment.
+
+If a platform, source revision or attestation is missing, leave the rolling tags untouched.
+Check the failing job and the registry by digest. For a build or assembly error, rerun
+the complete workflow from the reviewed ref. A manual run rebuilds all images.
+If tag publication stops partway through, compare the affected tag and digest against the
+signing summary and confirm no newer run owns the target. Retry the failed publication
+only when the selected indexes are still the intended release. Keep promotion paused until
+every destination agrees. A newer release takes precedence over a stale retry.
+
+Inspect the `merge`, `sign` and `publish` conclusions in Actions. The release owner checks
+these before a promotion. Verify one new build and one reuse run on protected refs after
+a workflow change. Record the six digest matches, the two platform checks per service,
+and the signature and provenance results. No host action is needed to validate publication.
+
 ### Before a promotion: the host scripts
 
 Run playbook examples from `ansible/` using the [verified controller](../ansible/README.md#checking-the-role-and-obtaining-a-controller).

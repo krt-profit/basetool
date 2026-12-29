@@ -132,6 +132,9 @@ EOF
 run_checker "$(workflow "$RESOLVE_JOB" "$PINNED_SCAN" "$PINNED_PROMOTE" "$LOOKUP_JOB")"
 expect_status 1 "resolves the version tag itself" "a later job that inspects the version tag fails"
 
+run_checker "$(workflow "$RESOLVE_JOB" "$PINNED_SCAN" "$PINNED_PROMOTE" "${LOOKUP_JOB/imagetools inspect/imagetools create}")"
+expect_status 1 "skips the verified tag publisher" "a direct registry tag write fails"
+
 run_checker "${WORK}/missing.yml"
 expect_status 2 "does not exist" "a missing workflow fails loudly"
 
