@@ -1779,7 +1779,9 @@ is late-bound per viewer); only the acting client's own refresh may deliberately
 every open page resyncs all its sections at once, often while its member is away from the tab. A
 section whose container holds an edited, unsaved form counts as busy like a focused one (REQ-FE-010,
 REQ-FE-024): it waits behind the pill and re-renders once that form is saved or reset, while every
-section without edits refreshes at once.
+section without edits refreshes at once. A peer refresh checks again immediately before the fragment
+is written, including after a held press. An edit begun during the request keeps the old markup and
+its mark until the deferred section can be read again.
 
 **A page misses no change before its first join** ([ADR-0505](../adr/0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md)).
 Every state a page shows has a mark, `<instance>.<ticks>` of the frontend's monotonic clock counted from a random number, which
@@ -1798,12 +1800,16 @@ change at the mark or after it, and whenever the relay cannot tell, which is the
 unreadable mark, a mark of another instance, one older than the memory reaches, one from before the
 relay last subscribed to the other replicas' changes and a room dropped for lack of space. The page
 then resyncs as after a reconnect, also when the answer lacks `missed`. A change that the room's limit
-drops is noted as well. A receiver sent to the room it holds stays in it, so a page whose reads fail
+drops is noted on the receiving instance. The limit suppresses the broadcast to other replicas. A
+change rejected by the socket limit is discarded before it can create a room entry. A receiver
+sent to the room it holds stays in it, so a page whose reads fail
 reads once per announced change. A change that meets the join is either in
 the answer or relayed, never both. The comparison comes after the access check, and `denied` carries
 neither `missed` nor a mark. A second `subscribe` for a room whose check still runs gets the one
 answer of that check, for the older of the two marks. `subscribed` and `changed` carry the relay's
-`mark`, by which the page itself decides for a listener that joins a room it already holds.
+`mark`, by which the page itself decides for a listener that joins a room it already holds. If a
+change arrives before the acknowledgement, a listener added between them catches up on that change
+without making the listeners that already heard it read twice.
 
 **Cross-replica correctness rides Redis pub/sub** (`basetool:livesync:changed`): the relay delivers
 locally first, then publishes `{v, topic, sections, origin}`; instances skip their own origin on
@@ -1895,6 +1901,14 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [x] A page that missed nothing reads nothing again after its first join; a refused page learns
   nothing about the room; a page of another instance, without a mark or older than 15 minutes reads
   once more (`LiveSyncWebSocketHandlerTest`, `LiveSyncChangeMemoryTest`).
+- [x] A late listener catches up even when a change overtakes the acknowledgement. A current preview
+  or mission flight does not reload merely because it joined (`krt-live-sync.test.mjs`,
+  `mission-flight-on-map.test.mjs`).
+- [x] A failed loadout response body leaves the page listening for the next change
+  (`mission-loadouts.test.mjs`). A slower widget response cannot replace a newer one
+  (`dashboard-widgets.test.mjs`).
+- [x] An edit begun while a peer refresh is in flight holds the section behind the updates pill
+  (`krt-page-sections.test.mjs`, `krt-fetch-swap-press.test.mjs`).
 - [x] A page whose reads keep failing reads once per announced change (`krt-live-sync.test.mjs`,
   `mission-templates.test.mjs`).
 - [x] A signed-in page carries a readable mark, a signed-out one none (`LiveSyncSectionKeysTest`).
