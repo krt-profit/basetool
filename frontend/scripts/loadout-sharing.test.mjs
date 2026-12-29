@@ -148,6 +148,7 @@ const cases = {
         page.confirmed = false;
         await page.handlers['loadout-share'](new HTMLElement(ROW));
         assert.equal(page.writes.length, 0);
+        assert.equal(page.questions[0][0], 'shareTitle');
 
         page.confirmed = true;
         await page.handlers['loadout-share'](new HTMLElement(ROW));
@@ -158,6 +159,7 @@ const cases = {
     async 'ending a share asks first and deletes it'() {
         const { page } = openOwner();
         await page.handlers['loadout-share-end'](new HTMLElement(ROW));
+        assert.equal(page.questions[0][0], 'endConfirm');
         assert.equal(page.questions.length, 1);
         assert.equal(page.writes[0].method, 'DELETE');
     },

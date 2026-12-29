@@ -157,6 +157,7 @@ class AdminExchangeClientsE2eTest {
    * finds the start still disabled and the client still active, all without a reload (REQ-XCH-034).
    */
   @Test
+  @Tag("browser-sensitive")
   void theBulkUndoChecksItsScopeBeforeItCanStart() {
     String baseUrl = STACK.baseUrl();
     String clientId =
@@ -182,6 +183,7 @@ class AdminExchangeClientsE2eTest {
         assertThat(page.locator("#xc-undo-submit")).isDisabled();
         page.locator("#xc-undo-check").click();
         assertThat(page.locator("#xc-undo-preview")).isVisible();
+        assertThat(page.locator("#xc-undo-preview")).isFocused();
         assertThat(page.locator("#xc-undo-submit")).isDisabled();
         page.keyboard().press("Escape");
 

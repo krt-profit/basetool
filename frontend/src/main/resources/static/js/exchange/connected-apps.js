@@ -244,7 +244,11 @@ function initConnectedApps() {
                     showUndoEnd('success', (box) => appendUndoResult(box, result));
                     return refreshApps();
                 },
-                onError: reportUnknownOutcome,
+                onError(status) {
+                    const handled = reportUnknownOutcome(status);
+                    if (!handled && document.activeElement === document.body) span?.focus();
+                    return handled;
+                },
                 onNetworkError: () => reportUnknownOutcome(0),
             });
         });

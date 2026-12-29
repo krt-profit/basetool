@@ -1030,6 +1030,7 @@ REQ-TRADE-090.
   recipient.
 - **The share is live.** The page follows the owner's changes without a reload.
 - The editor always shows that a loadout is shared, with its code, its link and „Freigabe beenden".
+  The dialog to end sharing names that action in both its title and its confirmation button.
 - The owner is not told who opens or takes it over, and no such count is shown to them.
 - A copy of a loadout is not shared.
 

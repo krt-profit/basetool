@@ -173,6 +173,18 @@ class ConnectedAppsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
+  void theUndoPeriodComesBeforeTheWarningsAndTheActionsStayInTheFooter() throws Exception {
+    assertThat(page("de"))
+        .containsSubsequence(
+            "id=\"ca-undo-form\"",
+            "id=\"ca-undo-span\"",
+            "<ul class=\"help-card__list",
+            "class=\"krt-modal-foot\"",
+            "data-testid=\"ca-undo-submit\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
   void theUndoQuestionIsShortAndListsWhatToExpect_inGerman() throws Exception {
     String html = page("de");
 

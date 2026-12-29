@@ -2011,7 +2011,9 @@ admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005
 is short on both pages, so that it can be read on a phone:** at most two sentences, the second for
 these two exceptions, and a list of at most four points. They name what others changed since, which
 shares end, what a loaner that goes takes along, and what the undo does not set back: notes,
-Materialbörse offers and sale proceeds. Neither page grows wider than a phone: an application's
+Materialbörse offers and sale proceeds. The member sees the period selector before the list.
+When another undo is running and the browser loses focus on the disabled button, the selector
+takes focus in the open dialog. Neither page grows wider than a phone: an application's
 permissions and names without a blank wrap
 (`ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`). Loadout writes
 are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
@@ -3136,7 +3138,8 @@ malicious or faulty release — from *Administration → Verbundene Anwendungen*
 suspends the client through the registry's own path, then undoes member by member with the
 member's undo semantics (REQ-XCH-022), lists what it left alone, notifies every member whose data
 it changed, and is audited and instrumented. Re-activating the client stays a separate admin action
-(owner decisions 2026-09-27; ADR-0227).
+(owner decisions 2026-09-27; ADR-0227). The scope preview takes focus after the check.
+The displayed times follow the page language. *`AdminExchangeClientsE2eTest`.*
 
 **Acceptance**
 

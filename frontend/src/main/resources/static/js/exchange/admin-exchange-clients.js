@@ -625,7 +625,9 @@ function initAdminExchangeClients() {
                 return '';
             }
             const date = new Date(iso);
-            return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+            return Number.isNaN(date.getTime())
+                ? iso
+                : date.toLocaleString(document.documentElement.lang || undefined);
         }
 
         /** @returns {string} the chosen start of the span as an ISO instant, or '' when unset */
@@ -742,6 +744,7 @@ function initAdminExchangeClients() {
                     preview.textContent = text;
                     preview.hidden = false;
                     submit.disabled = entries === 0;
+                    preview.focus();
                 },
             });
         }

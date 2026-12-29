@@ -42,6 +42,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -276,6 +277,8 @@ class ExchangeConnectionsE2eTest {
           page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
           assertNoSidewaysScroll(page);
           page.locator("section.ca-app[data-client-id='" + CLIENT_ID + "'] [data-ca-undo]").click();
+          assertThat(page.locator("#ca-undo-span"))
+              .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
           page.getByTestId("ca-undo-submit").click();
           Locator result = page.getByTestId("ca-undo-result");
           assertThat(result).containsText(keptName);
