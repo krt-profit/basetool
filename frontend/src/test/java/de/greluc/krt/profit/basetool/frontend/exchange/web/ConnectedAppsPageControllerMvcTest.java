@@ -608,10 +608,11 @@ class ConnectedAppsPageControllerMvcTest {
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
   void anUndoIsRelayedAndItsResultComesBack() throws Exception {
-    when(backendApiClient.post(
+    when(backendApiClient.postWithin(
             eq("/api/v1/connected-apps/{clientId}/undo"),
             any(ExchangeUndoRequestDto.class),
             eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
             eq("versekit")))
         .thenReturn(
             new ExchangeUndoResultDto(
@@ -640,10 +641,11 @@ class ConnectedAppsPageControllerMvcTest {
         .andExpect(jsonPath("$.inactiveLoadouts[0]").value("Cargo"));
 
     verify(backendApiClient)
-        .post(
+        .postWithin(
             eq("/api/v1/connected-apps/{clientId}/undo"),
             eq(new ExchangeUndoRequestDto(Instant.parse("2026-09-27T10:00:00Z"))),
             eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
             eq("versekit"));
   }
 
@@ -660,10 +662,11 @@ class ConnectedAppsPageControllerMvcTest {
             "hardpoint_remote_top/gun_02",
             new SlotName(LoadoutSlotKind.WEAPON_GUN, List.of(), 2),
             null);
-    when(backendApiClient.post(
+    when(backendApiClient.postWithin(
             eq("/api/v1/connected-apps/{clientId}/undo"),
             any(ExchangeUndoRequestDto.class),
             eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
             eq("versekit")))
         .thenReturn(
             new ExchangeUndoResultDto(
@@ -705,10 +708,11 @@ class ConnectedAppsPageControllerMvcTest {
   @WithMockUser(roles = "KRT_MEMBER")
   void anUndoRefusedBesideAnotherOne_reachesTheMemberWithItsOwnText() throws Exception {
     String text = "Another undo is still running.";
-    when(backendApiClient.post(
+    when(backendApiClient.postWithin(
             eq("/api/v1/connected-apps/{clientId}/undo"),
             any(ExchangeUndoRequestDto.class),
             eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
             eq("versekit")))
         .thenThrow(
             new BackendServiceException(

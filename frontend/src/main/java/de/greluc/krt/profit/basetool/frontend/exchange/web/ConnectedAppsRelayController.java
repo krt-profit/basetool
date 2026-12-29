@@ -99,7 +99,7 @@ public class ConnectedAppsRelayController {
   }
 
   /**
-   * Undoes a client's writes to the member's blueprints, stock and ships since a point in time.
+   * Undoes the client's journaled changes since the selected time.
    *
    * @param clientId the client id; anything outside the registry's shape is refused here
    * @param request the point in time

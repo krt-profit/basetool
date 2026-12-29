@@ -2029,8 +2029,10 @@ Profit hierarchy up to the general lock timeout, 25 s (`APP_DB_LOCK_TIMEOUT_MS`,
 nothing but its undo lock meanwhile. **For each later lock every undo waits at most 1.5 s**
 (`LockWaitBound#MEMBER_WRITE`), because a patch change waits for the hierarchy it holds. Past that the
 member's own undo answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and
-nothing is undone. An undo that waits for the hierarchy, or for several locks in a row, can still outlast the
-page's request and commit. The member's page then does not say that nothing changed: it says that the outcome
+nothing is undone. The frontend gives the member's undo 80 seconds to return its result, inside the edge's
+90-second response limit. A full first sync can take longer to undo than the ordinary five-second budget
+(`ExchangeBackendClientTest`). The frontend sends the write once. An undo that waits for the hierarchy
+or for several locks in a row can still outlast the page's request and commit. The page then says the outcome
 is open and that the member should check their data once the Basetool answers again (`undoOutcomeUnknown`).
 It offers no reload, which would lose the page while the server does not answer. This notice and the result
 of an undo stand in the same place on the page and get the focus, since the button that opened the dialog is
