@@ -7,6 +7,7 @@ import io
 import ipaddress
 import json
 import os
+import subprocess
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -232,6 +233,58 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(self.report("base-images/propose", counts))
         self.assertFalse(self.report("base-images/sign", counts))
         self.assertTrue(self.report("base-images/sign", {**counts, "sigstore": 1}))
+
+    def test_invalid_resolver_configuration_cannot_start_a_trial(self):
+        for text in ("", "# no resolver", "search example.org", "nameserver", "nameserver bad"):
+            with (
+                self.subTest(text=text),
+                patch.object(policy, "enforce", side_effect=[False, True]),
+                patch.object(Path, "read_text", return_value=text),
+                patch.object(policy.socket, "getaddrinfo", return_value=[]),
+                patch.object(policy, "kernel") as kernel,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertIn("::warning::", output.getvalue())
+                with self.assertRaises(ValueError):
+                    policy.start(JOB, ENV, UID)
+                kernel.assert_not_called()
+
+    def test_failed_or_malformed_counters_disqualify_the_trial_and_stop_enforcement(self):
+        for result, error in (
+            (OSError, OSError),
+            (subprocess.TimeoutExpired("read", 15), subprocess.SubprocessError),
+            ("1 0 /* dst-registry */", ValueError),
+            ("invalid 0 /* dst-other */", ValueError),
+        ):
+            for mode in ("report", "enforce"):
+                with (
+                    self.subTest(result=result, mode=mode),
+                    patch.object(policy, "kernel", side_effect=[None, result]),
+                    patch.object(policy, "remove") as remove,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    if mode == "report":
+                        self.assertFalse(policy.finish(JOB, mode, UID))
+                        self.assertIn("::warning::", output.getvalue())
+                    else:
+                        with self.assertRaises(error):
+                            policy.finish(JOB, mode, UID)
+                    remove.assert_called_once_with(policy.TOOLS, UID)
+
+    def test_cleanup_errors_are_fatal_even_after_a_counter_failure(self):
+        for mode in ("report", "enforce"):
+            with (
+                self.subTest(mode=mode),
+                patch.object(policy, "counters", side_effect=ValueError),
+                patch.object(policy, "kernel", side_effect=[OSError, None]) as kernel,
+                redirect_stdout(io.StringIO()),
+                self.assertRaisesRegex(RuntimeError, "cleanup failed"),
+            ):
+                policy.finish(JOB, mode, UID)
+            self.assertEqual(
+                [c.args[0] for c in kernel.call_args_list], [f"{t}-restore" for t in policy.TOOLS]
+            )
 
     def test_family_failure_removes_only_the_guard_and_never_grants_enforcement(self):
         for block in (False, True):

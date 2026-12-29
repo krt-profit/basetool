@@ -5173,7 +5173,10 @@ and must send no telemetry to another service.
       and necessary local services when approved. A missing proof or failed installation
       then stops the protected operation.
 - [ ] Exercise allowed and unexpected destinations, missing instrumentation, incomplete
-      evidence and rollback offline. Always request cleanup, even after a failed step.
+      evidence and rollback offline. Require a valid resolver and readable counters for
+      both IP families. In report mode, warn on missing observation data and disqualify
+      the trial. In enforcement mode, fail the job. Always request cleanup, even after a
+      failed step. A cleanup error is fatal in either mode.
 - [ ] Publish only bounded category counts and status. Record activation and rollback
       separately from a code change.
 

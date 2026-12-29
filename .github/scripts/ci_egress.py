@@ -17,6 +17,8 @@ from collections import Counter
 from pathlib import Path
 
 REPO = "krt-profit/basetool"
+OBSERVATION_ERRORS = (OSError, ValueError, subprocess.SubprocessError)
+UNAVAILABLE = "::warning::Egress observation unavailable. This run cannot qualify for enforcement."
 CHAIN = "BASETOOL_EGRESS"
 TOOLS = ("/usr/sbin/iptables", "/usr/sbin/ip6tables")
 SERVICES = {
@@ -150,17 +152,22 @@ def endpoints(key, env):
 def destinations(key, env, resolvers):
     """Resolve A and AAAA records afresh without broadening to an entire CDN."""
     targets = {}
+    for line in resolvers.splitlines():
+        fields = line.split()
+        if fields[:1] == ["nameserver"]:
+            if len(fields) < 2:
+                raise ValueError("missing resolver address")
+            ip = ipaddress.ip_address(fields[1])
+            for proto in ("tcp", "udp"):
+                targets[ip, proto, 53] = "dns"
+    if not targets:
+        raise ValueError("missing resolver")
     for host, group in endpoints(key, env).items():
         for *_, addr in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
             ip = ipaddress.ip_address(addr[0])
             if not ip.is_global or ip.is_multicast:
                 raise ValueError("unexpected service address")
             targets[ip, "tcp", 443] = group
-    for line in resolvers.splitlines():
-        if line.split()[:1] == ["nameserver"]:
-            ip = ipaddress.ip_address(line.split()[1])
-            for proto in ("tcp", "udp"):
-                targets[ip, proto, 53] = "dns"
     return targets
 
 
@@ -229,11 +236,11 @@ def start(key, env, uid):
         for version, tool in zip((4, 6), TOOLS):
             apply(tool, rules(version, targets, block, uid))
             installed.append(tool)
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except OBSERVATION_ERRORS:
         remove(installed, uid)
         if block:
             raise
-        print("::warning::Egress observation unavailable. This run cannot qualify for enforcement.")
+        print(UNAVAILABLE)
         return "unavailable"
     return "enforce" if block else "report"
 
@@ -262,6 +269,11 @@ def finish(key, mode, uid):
     try:
         for tool in TOOLS:
             counts.update(counters(tool, uid))
+    except OBSERVATION_ERRORS:
+        if mode == "enforce":
+            raise
+        print(UNAVAILABLE)
+        return False
     finally:
         remove(TOOLS, uid)
     summary = ", ".join(f"{group}={counts[group]}" for group in sorted(counts))

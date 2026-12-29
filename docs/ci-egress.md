@@ -83,9 +83,12 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
 
 The summary reports aggregate packet counts by fixed category. These are counts of new
 outbound packets, including retries. They cannot identify unique requests or prove a
-specific hostname on a shared address. A missing resolver, unavailable packet filtering
-or unexpected destination cannot yield a clean observation. The reporter records neither
-request data nor raw destination addresses. There is no external monitoring service.
+specific hostname on a shared address. A missing or malformed resolver, unavailable
+packet filtering or unreadable counters disqualify an observation. In report mode these
+conditions warn and allow the remaining steps to run after successful cleanup. Enforcement
+fails on any of them. A cleanup error fails the job in either mode.
+The reporter records neither request data nor raw destination addresses. There is no
+external monitoring service.
 Use the workflow status, warnings and job summary to investigate changes.
 
 In enforcement mode, the final rule rejects unknown new traffic. Any such packet also
