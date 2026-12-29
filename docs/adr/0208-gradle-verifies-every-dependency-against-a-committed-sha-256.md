@@ -11,6 +11,8 @@
   produces — this ADR is about what it consumes) ·
   [`CONTRIBUTING.md`](../../CONTRIBUTING.md) → *Dependency verification*
 
+> [ADR-0513](0513-dependency-review-verdict.md) amends graph verification and the required result. See the [dependency review guide](../dependency-review.md).
+
 ## Context
 
 Every CI run, every image build and every release resolves 2,216 files from 1,255 components (jars,
