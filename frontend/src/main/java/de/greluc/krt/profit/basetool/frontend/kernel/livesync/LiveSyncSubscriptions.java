@@ -282,10 +282,7 @@ final class LiveSyncSubscriptions {
     Set<String> subs = LiveSyncSessionRegistry.subscriptions(session);
     LiveSyncPendingJoins pending = LiveSyncPendingJoins.of(session);
     if (decision.denied()) {
-      if (subs != null) {
-        subs.remove(topic.canonical());
-      }
-      pending.abandon(topic);
+      releasePendingSlot(pending, subs, topic);
       String reason = denyReason(decision);
       sendDenied(session, topic.canonical(), reason);
       subscribeCounter(topic, MetricNames.OUTCOME_DENIED, reason).increment();
@@ -296,10 +293,7 @@ final class LiveSyncSubscriptions {
     }
     WebSocketSession decorated = LiveSyncSessionRegistry.decorated(session);
     if (!decorated.isOpen() || subs == null || !subs.contains(topic.canonical())) {
-      if (subs != null) {
-        subs.remove(topic.canonical());
-      }
-      pending.abandon(topic);
+      releasePendingSlot(pending, subs, topic);
       return;
     }
     LiveSyncPendingJoins.Joined joined =
@@ -313,6 +307,17 @@ final class LiveSyncSubscriptions {
       rooms.sendSnapshot(decorated, topic);
     }
     subscribeCounter(topic, MetricNames.OUTCOME_ALLOWED, MetricNames.REASON_NONE).increment();
+  }
+
+  private static void releasePendingSlot(
+      @NotNull LiveSyncPendingJoins pending,
+      @Nullable Set<String> subscriptions,
+      @NotNull LiveSyncTopic topic) {
+    // A retry can record its own mark as soon as the slot is free.
+    pending.abandon(topic);
+    if (subscriptions != null) {
+      subscriptions.remove(topic.canonical());
+    }
   }
 
   /**

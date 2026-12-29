@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -48,6 +50,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -850,6 +853,47 @@ class LiveSyncWebSocketHandlerTest {
     assertThat(lastBroadcast(eve).propertyNames())
         .containsExactlyInAnyOrder("type", "topic", "reason");
     assertThat(registry.find(MetricNames.LIVESYNC_FIRST_JOIN).counter()).isNull();
+  }
+
+  @Test
+  void firstJoin_retryAsDenialReleasesTheSlot_keepsTheRetryMark() throws Exception {
+    List<Runnable> deferred = new ArrayList<>();
+    LiveSyncWebSocketHandler relay = handlerRunning(deferred);
+    String topic = operationTopic();
+    FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
+    relay.afterConnectionEstablished(bob);
+    when(authorizer.authorize(any(), any(), any(), any(), any(), any()))
+        .thenReturn(
+            LiveSyncSubscriptionAuthorizer.Decision.DENY_INDETERMINATE,
+            LiveSyncSubscriptionAuthorizer.Decision.ALLOW);
+    relay.handleTextMessage(bob, subscribeFrame(topic, markAfter(Duration.ZERO)));
+    relay.publishFromServer(topic, List.of("overview"));
+    String refreshed = markAfter(Duration.ofMillis(1));
+
+    Set<String> slots = LiveSyncSessionRegistry.subscriptions(bob);
+    assertThat(slots).contains(topic);
+    Set<String> retryOnRelease = mock(delegatesTo(slots));
+    doAnswer(
+            _ -> {
+              boolean released = slots.remove(topic);
+              if (released) {
+                relay.handleTextMessage(bob, subscribeFrame(topic, refreshed));
+              }
+              return released;
+            })
+        .when(retryOnRelease)
+        .remove(topic);
+    bob.attributes.replaceAll((_, value) -> value == slots ? retryOnRelease : value);
+
+    deferred.removeFirst().run();
+    assertThat(lastBroadcast(bob).get("type").asString()).isEqualTo("denied");
+    assertThat(deferred).hasSize(1);
+    deferred.removeFirst().run();
+
+    assertThat(bob.sent).hasSize(2);
+    JsonNode reply = lastBroadcast(bob);
+    assertThat(reply.get("type").asString()).isEqualTo("subscribed");
+    assertThat(reply.get("missed").asBoolean()).isFalse();
   }
 
   @Test

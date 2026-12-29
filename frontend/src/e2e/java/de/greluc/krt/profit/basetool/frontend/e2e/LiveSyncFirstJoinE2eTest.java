@@ -33,6 +33,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -152,7 +153,7 @@ class LiveSyncFirstJoinE2eTest {
      *
      * @param page the page's end of the socket
      */
-    void hold(WebSocketRoute page) {
+    void hold(@NotNull WebSocketRoute page) {
       WebSocketRoute relay = page.connectToServer();
       page.onMessage(frame -> {
         asked.add(frame.text());

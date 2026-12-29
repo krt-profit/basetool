@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -166,7 +167,7 @@ class LiveSyncChangeMemoryTest {
     return memory.since(ROOM, since).verdict();
   }
 
-  private void pass(Duration time) {
+  private void pass(@NotNull Duration time) {
     nanos.addAndGet(time.toNanos());
   }
 }

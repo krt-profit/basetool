@@ -58,8 +58,10 @@ class LiveSyncMarkFilterTest {
 
     filter.doFilter(request, response, (_, _) -> {});
 
-    assertThat(response.getHeader(LiveSyncMarkFilter.HEADER))
-        .isEqualTo(request.getAttribute(LiveSyncMarkFilter.REQUEST_ATTRIBUTE));
+    String header = response.getHeader(LiveSyncMarkFilter.HEADER);
+    assertThat(header).isNotNull();
+    assertThat(LiveSyncMark.parse(header)).isNotNull();
+    assertThat(header).isEqualTo(request.getAttribute(LiveSyncMarkFilter.REQUEST_ATTRIBUTE));
   }
 
   @Test
