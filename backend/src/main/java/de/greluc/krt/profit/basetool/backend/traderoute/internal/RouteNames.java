@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegPoint;
@@ -34,17 +36,33 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminals the terminals by id
  * @param commodities the commodities by id
  * @param mapObjects the objects of the starmap a member may see, by id
+ * @param bodies the starmap objects of the terminals' moons and planets a member may see, by
+ *     terminal
  */
 public record RouteNames(
     @NotNull @Unmodifiable Map<UUID, TradeTerminalLabel> terminals,
     @NotNull @Unmodifiable Map<UUID, String> commodities,
-    @NotNull @Unmodifiable Map<UUID, TradeMapLabel> mapObjects) {
+    @NotNull @Unmodifiable Map<UUID, TradeMapLabel> mapObjects,
+    @NotNull @Unmodifiable Map<UUID, UUID> bodies) {
 
   /** Copies the maps. */
   public RouteNames {
     terminals = Map.copyOf(terminals);
     commodities = Map.copyOf(commodities);
     mapObjects = Map.copyOf(mapObjects);
+    bodies = Map.copyOf(bodies);
+  }
+
+  /**
+   * Names terminals and commodities where nothing of the starmap shows.
+   *
+   * @param terminals the terminals by id
+   * @param commodities the commodities by id
+   */
+  public RouteNames(
+      @NotNull @Unmodifiable Map<UUID, TradeTerminalLabel> terminals,
+      @NotNull @Unmodifiable Map<UUID, String> commodities) {
+    this(terminals, commodities, Map.of(), Map.of());
   }
 
   /**
@@ -75,7 +93,8 @@ public record RouteNames(
    * Shows a point of a leg.
    *
    * @param point the point
-   * @return the object, or a gap when none stands there that the member may see
+   * @return the object, or a gap when none stands there that the member may see; the gap of a
+   *     terminal or gateway carries its name
    */
   @NotNull
   TradeRouteLegPoint point(@NotNull PathPoint point) {
@@ -86,7 +105,12 @@ public record RouteNames(
             ? TradeRouteLegPoint.GAP
             : new TradeRouteLegPoint(id, label.name(), label.nameDe());
       }
-      case PathPoint.UnlinkedTerminal _, PathPoint.UnlinkedGateway _ -> TradeRouteLegPoint.GAP;
+      case PathPoint.UnlinkedTerminal(UUID id) -> TradeRouteLegPoint.gap(terminal(id).name());
+      case PathPoint.UnlinkedGateway(JumpConnection connection, UUID orbitId) -> {
+        JumpGateway first = connection.first();
+        JumpGateway end = first.orbitId().equals(orbitId) ? first : connection.second();
+        yield TradeRouteLegPoint.gap(end.orbitName());
+      }
     };
   }
 }

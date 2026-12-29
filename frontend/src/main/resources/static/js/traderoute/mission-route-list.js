@@ -42,9 +42,13 @@ function createTile(routeId) {
 
 /** Draws the tiles in place. */
 export class MissionRouteList {
-    /** @param {HTMLElement} element the list */
-    constructor(element) {
+    /**
+     * @param {HTMLElement} element the list
+     * @param {string} missionId the mission
+     */
+    constructor(element, missionId) {
         this.element = element;
+        this.missionId = missionId;
         /** @type {Map<string, HTMLElement>} */
         this.tiles = new Map();
     }
@@ -68,9 +72,10 @@ export class MissionRouteList {
             const { id = '' } = route;
             const tile = /** @type {HTMLElement} */ (this.tiles.get(id));
             const open = id === opened?.routeId;
+            const { missionId } = this;
             const notice = open ? null : noticeOf(id);
-            const count = routes.length;
-            patchHtml(tile, routeTile(route, { index, count, manageable, open, notice }));
+            const shown = { index, count: routes.length, manageable, open, missionId, notice };
+            patchHtml(tile, routeTile(route, shown));
             const place = tile.querySelector('[data-mission-plan]');
             if (open && !place?.contains(opened.box)) place?.append(opened.box);
         }

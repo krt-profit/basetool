@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -65,6 +66,9 @@ class StarmapMeasuringE2eTest {
   private static final int NARROW_PHONE_WIDTH = 320;
   private static final int PHONE_HEIGHT = 812;
   private static final int LOW_PHONE_HEIGHT = 667;
+  private static final int LOWEST_PHONE_HEIGHT = 568;
+  private static final int SIDEWAYS_WIDTH = 667;
+  private static final int SIDEWAYS_HEIGHT = 375;
   private static final int TABLET_WIDTH = 1024;
   private static final int TABLET_HEIGHT = 768;
 
@@ -199,10 +203,11 @@ class StarmapMeasuringE2eTest {
   }
 
   /** A point that takes the focus stands above the buttons, also where they need two rows. */
-  @Test
-  void aFocusedPointIsNotBehindTheButtons() {
+  @ParameterizedTest
+  @ValueSource(ints = {LOW_PHONE_HEIGHT, LOWEST_PHONE_HEIGHT})
+  void aFocusedPointIsNotBehindTheButtons(int height) {
     onTheMap(page -> {
-      measureOnAPhone(page, NARROW_PHONE_WIDTH, LOW_PHONE_HEIGHT);
+      measureOnAPhone(page, NARROW_PHONE_WIDTH, height);
       BoundingBox back = page.locator("[data-measure-do='back']").boundingBox();
       BoundingBox end = page.locator("[data-measure-do='end']").boundingBox();
       Assertions.assertTrue(end.y >= back.y + back.height, "the buttons stand in two rows");
@@ -216,6 +221,67 @@ class StarmapMeasuringE2eTest {
         double buttons = page.locator(".measure__actions--chain").boundingBox().y;
         Assertions.assertTrue(point.y + point.height <= buttons, "point " + index);
       }
+    });
+  }
+
+  /**
+   * On a small phone held sideways the button that measures a planet itself can be pressed, as the
+   * first point and as a later one.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void onAPhoneHeldSidewaysAPlanetItselfBecomesAPoint(boolean first) {
+    onTheMap(page -> {
+      page.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
+      row(page, SYSTEM).click();
+      page.locator("#starmap-measure-toggle").click();
+      if (!first) {
+        row(page, WEST).click();
+      }
+      row(page, PLANET).click();
+      page.locator("[data-measure-do='body']").click();
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]"))
+          .hasCount(first ? 1 : 2);
+    });
+  }
+
+  /**
+   * In a window too low for fixed buttons they scroll with the points: the grip names the total,
+   * the map stays in view, and at the top of the sheet the newest point shows (REQ-MAP-032).
+   *
+   * @param width the width of the window in pixels
+   * @param height its height in pixels
+   */
+  @ParameterizedTest
+  @CsvSource({"667, 270", "568, 320", "320, 480"})
+  void inALowWindowTheNewestPointShowsAndTheButtonsFollowIt(int width, int height) {
+    onTheMap(page -> {
+      measureOnAPhone(page, width, height);
+      assertThat(page.locator("#starmap-list-grip")).containsText(Pattern.compile("\\d"));
+      Assertions.assertTrue(
+          page.locator("#starmap .map-page__stage").boundingBox().height > 0, "the map shows");
+
+      Locator sheet = page.locator("#starmap-places");
+      sheet.evaluate("places => { places.scrollTop = 0; }");
+      BoundingBox places = sheet.boundingBox();
+      BoundingBox grip = sheet.locator(".map-page__grip").boundingBox();
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      BoundingBox newest = points.last().boundingBox();
+      Assertions.assertTrue(
+          newest.y >= grip.y + grip.height - 1, "the newest point is not cut above");
+      Assertions.assertTrue(
+          newest.y + newest.height <= places.y + places.height + 1,
+          "the newest point is not cut below");
+
+      page.locator("[data-measure-do='back']").click();
+      assertThat(points).hasCount(2);
+      page.locator("[data-measure-do='end']").click();
+      assertThat(page.locator("#starmap-measure")).isHidden();
+
+      E2eSupport.navigate(page, STACK.baseUrl() + "/starmap?object=" + PLANET);
+      page.locator("#starmap-measure-toggle").click();
+      page.locator("[data-measure-do='body']").click();
+      assertThat(points).hasCount(1);
     });
   }
 

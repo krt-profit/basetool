@@ -588,6 +588,7 @@ class RouteDeviationsTest {
         null,
         null,
         null,
+        null,
         system,
         LocationKind.CITY,
         null,

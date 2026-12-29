@@ -30,8 +30,10 @@ import org.jetbrains.annotations.Nullable;
  * @param summary the route
  * @param plan the stored plan
  * @param maxStops the most stops its request asks for, or {@code null} for a fresh form's
+ * @param frozen whether the mission is over, whose plan carries no ratings (REQ-TRADE-197)
  */
 public record MissionRouteDetail(
     @NotNull MissionRouteSummary summary,
     @With @NotNull TradeRoute plan,
-    @Nullable Integer maxStops) {}
+    @Nullable Integer maxStops,
+    boolean frozen) {}

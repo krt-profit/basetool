@@ -1023,6 +1023,17 @@ val testKrtMapSymbolsJs =
     )
   }
 
+val testLastWishJs =
+  registerNodeScriptTest(
+    "testLastWishJs",
+    "Tests that only the last of several openings counts.",
+    "scripts/last-wish.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testKrtFetchSwapPressJs =
   registerNodeScriptTest(
     "testKrtFetchSwapPressJs",
@@ -2103,6 +2114,70 @@ val testFlightFocusJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testFlightLayerJs =
+  registerNodeScriptTest(
+    "testFlightLayerJs",
+    "Tests how the flight view opens and closes over a page.",
+    "scripts/flight-layer.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+  }
+
+val testFlightMapJs =
+  registerNodeScriptTest(
+    "testFlightMapJs",
+    "Tests of the small map in the flight view (REQ-TRADE-190).",
+    "scripts/flight-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+  }
+
+val testFlightNextJs =
+  registerNodeScriptTest(
+    "testFlightNextJs",
+    "Tests of the way from the end of a flight to the next plan.",
+    "scripts/flight-next.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testFlightPaceJs =
+  registerNodeScriptTest(
+    "testFlightPaceJs",
+    "Tests that the writes of a flight wait for each other and its buttons rest after a change.",
+    "scripts/flight-pace.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+  }
+
 val testFlightOutageJs =
   registerNodeScriptTest(
     "testFlightOutageJs",
@@ -2692,6 +2767,156 @@ val testRouteStopsJs =
 val starmapTexts =
   files("scripts/starmap-dictionary.mjs", "src/main/resources/templates/starmap/starmap.html")
 
+val testRouteOnMapJs =
+  registerNodeScriptTest(
+    "testRouteOnMapJs",
+    "Tests of a stored route on the starmap: its layer, its short list, and how it opens and closes.",
+    "scripts/route-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteSourcesOnMapJs =
+  registerNodeScriptTest(
+    "testRouteSourcesOnMapJs",
+    "Tests that every page with a route leads to the starmap with its stops and state, and back (REQ-TRADE-188).",
+    "scripts/route-sources-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/map-flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mission-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+  }
+
+val testFlightOnMapJs =
+  registerNodeScriptTest(
+    "testFlightOnMapJs",
+    "Tests of the running flight on the starmap: its layer, its list and its buttons (REQ-TRADE-194, REQ-TRADE-195).",
+    "scripts/flight-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/map-flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testFlightListInViewJs =
+  registerNodeScriptTest(
+    "testFlightListInViewJs",
+    "Tests that the list of a flight on the starmap keeps the current entry in view.",
+    "scripts/flight-list-in-view.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/map-flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testMissionFlightOnMapJs =
+  registerNodeScriptTest(
+    "testMissionFlightOnMapJs",
+    "Tests of the running flight of a mission route on the starmap and who may step it.",
+    "scripts/mission-flight-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/map-flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mission-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+  }
+
+val testRouteMapsJs =
+  registerNodeScriptTest(
+    "testRouteMapsJs",
+    "Tests of the small maps beside a route: when they load, their fields and where they lead.",
+    "scripts/route-maps.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapSmallMapJs =
+  registerNodeScriptTest(
+    "testStarmapSmallMapJs",
+    "Tests of the drawing of a star system in a small field of another page.",
+    "scripts/starmap-small-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-figures.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteRatingsOnMapJs =
+  registerNodeScriptTest(
+    "testRouteRatingsOnMapJs",
+    "Tests of the ratings in the place details of the starmap: who sees them and how to report.",
+    "scripts/route-ratings-on-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -2736,6 +2961,20 @@ val testStarmapNamesJs =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/starmap-figures.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapFocusJs =
+  registerNodeScriptTest(
+    "testStarmapFocusJs",
+    "Tests where the focus goes when a part of the starmap page changes.",
+    "scripts/starmap-focus.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
@@ -2895,6 +3134,21 @@ val testStarmapMeasureJs =
     "testStarmapMeasureJs",
     "Tests of measuring on the starmap: the chain of points, its values, its line and its controls.",
     "scripts/starmap-measure.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(starmapTexts)
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapExtensionsJs =
+  registerNodeScriptTest(
+    "testStarmapExtensionsJs",
+    "Tests of what another part of the app adds to the starmap page: layer, panel, address and notes.",
+    "scripts/starmap-extensions.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
@@ -3322,6 +3576,7 @@ tasks.named("check").configure {
     testKrtFetchReadJs,
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
+    testLastWishJs,
     testKrtMapSymbolsJs,
     testLockHeldJs,
     testPageSectionsJs,
@@ -3396,7 +3651,13 @@ tasks.named("check").configure {
     testFlightEndJs,
     testFlightEntryJs,
     testFlightFocusJs,
+    testFlightLayerJs,
+    testFlightListInViewJs,
+    testFlightMapJs,
+    testFlightNextJs,
+    testFlightOnMapJs,
     testFlightOutageJs,
+    testFlightPaceJs,
     testFlightRandomJs,
     testFlightSeenJs,
     testFlightStartJs,
@@ -3423,6 +3684,7 @@ tasks.named("check").configure {
     testRouteStoredPageJs,
     testMissionDetailHeadJs,
     testMissionFlightJs,
+    testMissionFlightOnMapJs,
     testMissionRandomJs,
     testRouteLastPressJs,
     testRouteEditDialogsJs,
@@ -3430,11 +3692,17 @@ tasks.named("check").configure {
     testMissionRouteRunsJs,
     testRouteListPagesJs,
     testMissionRoutesJs,
+    testRouteMapsJs,
+    testRouteOnMapJs,
+    testRouteRatingsOnMapJs,
     testRouteSourceJs,
+    testRouteSourcesOnMapJs,
     testRouteAddressJs,
     testRouteStopsJs,
     testStarmapDataJs,
+    testStarmapExtensionsJs,
     testStarmapFilterJs,
+    testStarmapFocusJs,
     testStarmapGlobeJs,
     testStarmapLiveJs,
     testStarmapMenuJs,
@@ -3444,6 +3712,7 @@ tasks.named("check").configure {
     testStarmapSceneJs,
     testStarmapSearchJs,
     testStarmapShopsJs,
+    testStarmapSmallMapJs,
     testStarmapStockJs,
     testStarmapSurfaceJs,
     testStarmapStepsJs,

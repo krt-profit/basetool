@@ -46,8 +46,9 @@ public class StarmapPageController {
   static final String PAGE = "/starmap";
 
   /**
-   * Renders the page with the live-sync room of the caller's own hangar, whose ships the map shows
-   * (REQ-MAP-014).
+   * Renders the page with the live-sync rooms of the caller's own hangar, whose ships the map
+   * shows, and of the caller's own trade routes, one of which it can open (REQ-MAP-014,
+   * REQ-TRADE-183).
    *
    * @param principal the caller
    * @param model the view model
@@ -59,6 +60,8 @@ public class StarmapPageController {
     String id = CurrentUser.userIdText(principal);
     model.addAttribute(
         "hangarLiveSyncTopic", id == null ? null : LiveSyncTopicClass.HANGAR_OWN.topic(id));
+    model.addAttribute(
+        "routesLiveSyncTopic", id == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(id));
     return "starmap/starmap";
   }
 }

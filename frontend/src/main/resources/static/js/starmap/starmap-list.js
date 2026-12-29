@@ -34,7 +34,6 @@ import { updateRegion } from '/js/starmap/starmap-region.js';
 import { objectRow, rowItem, systemRow } from '/js/starmap/starmap-rows.js';
 import { hitsInWords, renderHits } from '/js/starmap/starmap-search-list.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
-import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { OffersState } from '/js/starmap/starmap-good-list.js' */
 /** @import { SearchState } from '/js/starmap/starmap-search-list.js' */
@@ -126,7 +125,7 @@ function placeLists(state, focus) {
  * @returns {ListRow} the row „Über …"
  */
 function aboutRow(row) {
-    return { ...row, name: mapText('area.about', row.name) };
+    return { ...row, name: mapText('area.about', row.name), about: true };
 }
 
 /**
@@ -208,15 +207,14 @@ export function levelHeading(state) {
 export function renderPlaceList(target, state) {
     if (state.search) {
         target.setAttribute('aria-busy', String(state.search.loading.length > 0));
-        if (updateRegion(target, renderHits(state.search, state))) applyTones(target);
+        updateRegion(target, renderHits(state.search, state));
         return;
     }
     if (state.offers) {
         const busy = state.filtering || state.offers.loading.length > 0;
         target.setAttribute('aria-busy', String(busy));
         const notes = filterNotes(state.model, null);
-        const markup = krtHtml`${notes}${renderOffers(state.offers, state)}`;
-        if (updateRegion(target, markup)) applyTones(target);
+        updateRegion(target, krtHtml`${notes}${renderOffers(state.offers, state)}`);
         return;
     }
     const { model, focus, loading, filtering } = state;
@@ -228,9 +226,10 @@ export function renderPlaceList(target, state) {
         return;
     }
     const places = focus === null ? systemList(state) : placeLists(state, focus);
-    const markup = krtHtml`${layerLists(state)}${aboutSystem(state)}${filterNotes(model, focus)}${places}`;
-    if (!updateRegion(target, markup)) return;
-    applyTones(target);
+    updateRegion(
+        target,
+        krtHtml`${layerLists(state)}${aboutSystem(state)}${filterNotes(model, focus)}${places}`,
+    );
 }
 
 /**

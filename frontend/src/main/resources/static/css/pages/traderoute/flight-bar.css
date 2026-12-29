@@ -31,6 +31,7 @@
 
     .flight-bar__unsure {
         flex: 1 1 100%;
+        grid-column: 1 / -1;
         order: 3;
     }
 
@@ -70,9 +71,34 @@
             align-self: center;
             min-height: var(--touch-target);
         }
+    }
 
-        .flight-bar__unsure {
-            grid-column: 1 / -1;
+    @media (height <= 500px) {
+        body > header:has(> .flight-bar:not([hidden])) {
+            padding-bottom: 0;
+        }
+
+        .flight-bar {
+            display: grid;
+            grid-template-columns: auto minmax(4rem, 1fr) fit-content(50%) auto;
+            gap: 0 var(--space-3);
+            margin-top: 0;
+            padding-block: 0;
+        }
+
+        .flight-bar__title,
+        .flight-bar__name,
+        .flight-bar__place {
+            grid-column: auto;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .flight-bar__open {
+            grid-area: 1 / 4;
+            min-height: var(--touch-target);
+            padding-block: 0;
         }
     }
 }

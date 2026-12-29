@@ -27,8 +27,8 @@ import { renderHead } from '/js/starmap/starmap-details-head.js';
 import { retryNote, staleNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
-import { applyTones } from '/js/starmap/starmap-tones.js';
 
+/** @import { DetailsAdditions } from '/js/starmap/starmap-additions.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 
@@ -45,6 +45,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  *     for a tab that always shows; `data` is what it read, or null before that
  * @property {(id: string, again: boolean) => Promise<any>} read reads what it shows; `again` while the
  *     member looks at it
+ * @property {(data: any) => void} [onRead] hears what was read about the place on screen
  * @property {(object: MapObject, data: any) => KrtHtml} render renders what it read
  * @property {(body: HTMLElement, data: any) => void} [fill] writes the parts of its content that change while
  *     the rest stays
@@ -99,11 +100,13 @@ export class PlaceDetails {
      * @param {StarmapModel} model the loaded objects
      * @param {DetailsTab[]} tabs the tabs in their order
      * @param {DetailsHandlers} handlers hears what a member does
+     * @param {DetailsAdditions} additions what extensions add
      */
-    constructor(parts, model, tabs, { onClose, onTab, onMeasure }) {
+    constructor(parts, model, tabs, { onClose, onTab, onMeasure }, additions) {
         this.parts = parts;
         this.model = model;
         this.tabs = tabs;
+        this.additions = additions;
         /** @type {string | null} */
         this.id = null;
         this.tab = FIRST_TAB;
@@ -140,6 +143,10 @@ export class PlaceDetails {
                 if (this.loadOf(current.id).state === 'failed') this.load(current.id, true);
             });
         }
+        parts.body.addEventListener('click', (event) => {
+            const button = /** @type {Element} */ (event.target).closest('button');
+            if (button) additions.onPress(button);
+        });
         tabs.forEach((tab) => tab.bind?.(parts.body, () => this.render()));
     }
 
@@ -156,6 +163,7 @@ export class PlaceDetails {
             this.parts.panel.scrollTop = 0;
             this.parts.body.scrollTop = 0;
             this.tabs.forEach((tab) => tab.reset?.());
+            this.additions.onPlace((id !== null && this.model.objects.get(id)) || null);
             if (id !== null)
                 this.tabs.filter(({ atOnce }) => atOnce).forEach((tab) => this.load(tab.id));
         }
@@ -248,6 +256,7 @@ export class PlaceDetails {
         }
         if (loads !== this.loads || loads.get(id) !== running) return;
         if (done.state === 'ready' || !running.due) loads.set(id, done);
+        if (done.state === 'ready') tab.onRead?.(done.data);
         if (running.due) this.load(id);
         else this.render();
     }
@@ -289,18 +298,21 @@ export class PlaceDetails {
         const { head, tabs, body } = this.parts;
         const shown = this.tabsOf(object);
         const current = this.current();
-        if (updateRegion(head, renderHead(this.model, object, this.loadOf(FIRST_TAB).data))) {
-            applyTones(head);
-        }
+        const facts = this.loadOf(FIRST_TAB).data;
+        const added = this.additions.head(object);
+        updateRegion(head, krtHtml`${renderHead(this.model, object, facts)}${added}`);
         tabs.hidden = shown.length === 0;
         updateRegion(
             tabs,
             krtHtml`${shown.map(({ tab, count }) => tabButton(tab.id, count, tab === current))}`,
         );
         body.setAttribute('aria-busy', String(this.loadOf(current?.id ?? '').state === 'loading'));
-        updateRegion(body, current ? this.content(current, object) : krtHtml``);
         const { data } = this.loadOf(current?.id ?? '');
-        if (data !== null) current?.fill?.(body, data);
+        updateRegion(body, current ? this.content(current, object) : krtHtml``, {
+            onShown: () => {
+                if (data !== null) current?.fill?.(body, data);
+            },
+        });
         const tab = current?.id ?? null;
         if (tab === this.shown) return;
         this.shown = tab;
@@ -317,9 +329,9 @@ export class PlaceDetails {
         const { note, body } = this.parts;
         const { state, data, pressed } = this.loadOf(tab?.id ?? '');
         const stale = data !== null && (state === 'failed' || pressed);
-        const held = note.contains(document.activeElement);
-        updateRegion(note, stale ? staleNote(RETRY, pressed) : krtHtml``);
-        if (held && !stale) body.focus({ preventScroll: true });
+        updateRegion(note, stale ? staleNote(RETRY, pressed) : krtHtml``, {
+            nameHeir: () => body,
+        });
     }
 
     /**

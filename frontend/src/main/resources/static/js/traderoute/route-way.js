@@ -20,7 +20,7 @@
 /** Draws what a stop is like and the way to the next one, for the timeline and a running flight. */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { distance, duration, money } from '/js/traderoute/route-format.js';
+import { distance, duration, estimatedDuration, money } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { estimateText, routeText } from '/js/traderoute/route-text.js';
 
@@ -117,6 +117,16 @@ export function crossings({ sections = [] }) {
     return sections.flatMap(({ tunnel }) =>
         tunnel ? [{ from: tunnel.fromSystemName ?? '?', to: tunnel.toSystemName ?? '?' }] : [],
     );
+}
+
+/**
+ * Words how long a leg takes.
+ *
+ * @param {Leg} leg the leg
+ * @returns {string} its duration, which is always an estimate (REQ-TRADE-009), or why it is unknown
+ */
+export function legTime({ seconds, gap }) {
+    return gap ? routeText(`gap.${gap}`) : estimatedDuration(seconds);
 }
 
 /**

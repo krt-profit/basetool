@@ -138,8 +138,9 @@ class StarmapPatternsTest {
             "(width >= 1200px)",
             "(width < 768px)",
             "(width < 768px) or (height < 520px)",
-            "(width < 768px) and (height < 520px)",
-            "(568px <= width < 768px) and (height < 520px)");
+            "((width < 768px) and (height < 520px)) or (height < 272px)",
+            "(568px <= width < 768px) and (height < 520px)",
+            "(568px <= width < 667px) and (height < 520px)");
   }
 
   @Test
@@ -170,7 +171,7 @@ class StarmapPatternsTest {
   }
 
   @Test
-  void theMeasurementFadesAtACutEdgeButNeverOverAnOpenList()
+  void measurementAndRouteFadeAtACutEdgeButNeverOverAnOpenListOrTheButtonsOfAFlight()
       throws IOException, URISyntaxException {
     assertThat(CssRules.read(STARMAP_PAGE_CSS))
         .filteredOn(rule -> rule.body().contains("mask-image"))
@@ -178,8 +179,8 @@ class StarmapPatternsTest {
         .satisfies(rule -> {
           assertThat(rule.selector())
               .isEqualTo(
-                  ".measure:is(.is-clipped-start, .is-clipped-end)"
-                      + ":not(:has([aria-expanded='true']))");
+                  ":is(.measure, .map-section):is(.is-clipped-start, .is-clipped-end)"
+                      + ":not( :has([aria-expanded='true'], .map-section__actions--flight) )");
           assertThat(rule.body()).contains("to bottom");
         });
   }

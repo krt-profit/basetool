@@ -20,6 +20,7 @@
 /** Draws the list of places, the page of a place and the member's own reports (REQ-TRADE-129). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { mapName, mapRoom } from '/js/kernel/krt-map-symbols.js';
 import {
     aggregateText,
     ownReport,
@@ -79,28 +80,33 @@ function shownShares(ratings, object, draw) {
 }
 
 /**
- * Renders the rows of the place list.
+ * Renders the room for the map symbol of a place.
  *
- * @param {RatedPlace[]} places the places
- * @param {StopRatings} ratings the aggregates
- * @returns {KrtHtml} a row per place with its danger and the bugs of its terminals
+ * @param {RatedPlace} place the place
+ * @returns {KrtHtml} the room, empty for a place without a map object
  */
-export function placeRows(places, ratings) {
-    return krtHtml`${places.map(
-        (place) =>
-            krtHtml`<tr data-place="${place.key}" data-testid="rated-place"><td><a class="row-link" href="${placeAddress(
-                place.terminals[0],
-            )}"><span class="cell-title">${place.name}</span> <span class="cell-sub">${whereabouts(place)}</span></a></td><td data-label="${routeText(
-                'rating.danger',
-            )}">${
-                place.placeId
-                    ? shownValue(ratings, dangerOf(place.placeId))
-                    : krtHtml`<span class="text-muted">${routeText('rating.unplaced')}</span>`
-            }</td><td data-label="${routeText('rating.bugs')}"><ul class="rating-terminals">${place.terminals.map(
-                ({ id = '', name }) =>
-                    krtHtml`<li><span>${name}</span> ${shownValue(ratings, bugsOf(id))}</li>`,
-            )}</ul></td></tr>`,
-    )}`;
+export function symbolRoom({ name, placeId }) {
+    return placeId ? mapRoom(name, placeId) : krtHtml``;
+}
+
+/**
+ * Renders the cells of a place in the list.
+ *
+ * @param {RatedPlace} place the place
+ * @param {StopRatings} ratings the aggregates
+ * @returns {KrtHtml} its name, its danger and the bugs of its terminals
+ */
+export function placeCells(place, ratings) {
+    return krtHtml`<td><span class="place-name"><a class="row-link" href="${placeAddress(
+        place.terminals[0],
+    )}"><span class="cell-title">${place.name}</span></a>${symbolRoom(place)}</span> <span class="cell-sub">${whereabouts(place)}</span></td><td data-label="${routeText('rating.danger')}">${
+        place.placeId
+            ? shownValue(ratings, dangerOf(place.placeId))
+            : krtHtml`<span class="text-muted">${routeText('rating.unplaced')}</span>`
+    }</td><td data-label="${routeText('rating.bugs')}"><ul class="rating-terminals">${place.terminals.map(
+        ({ id = '', name }) =>
+            krtHtml`<li><span>${name}</span> ${shownValue(ratings, bugsOf(id))}</li>`,
+    )}</ul></td>`;
 }
 
 /**
@@ -127,7 +133,7 @@ export function reportRows(reports) {
     return krtHtml`${reports.map((report) => {
         const { id, object, value, reportedAt, weightPercent = 0, countsUntil } = report;
         const name = reportedObject(report);
-        return krtHtml`<tr data-testid="own-rating"><td><span class="cell-title">${name}</span> <span class="cell-sub">${routeText(
+        return krtHtml`<tr data-testid="own-rating"><td><span class="cell-title">${mapName(name, object?.placeId)}</span> <span class="cell-sub">${routeText(
             `scale.${object?.scale}`,
         )}</span></td><td data-label="${routeText('mine.value')}">${stepName(
             object?.scale,
