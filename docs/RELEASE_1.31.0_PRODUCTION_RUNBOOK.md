@@ -195,6 +195,12 @@ To undo step 2, link the city or station back.
 
 ## 2. The update window
 
+**Before the window**, the owner completes the [publication checks](release-evidence.md#publication-checks)
+even if testing is inactive. Verify both workflow results, all nine assets including
+`release-evidence.zip`, the archive digest and attestation, and the immutable flag.
+[Record the outcome](release-evidence.md#rollout-and-monitoring) and investigate any missing
+or failed check before promotion (REQ-OPS-088).
+
 **Condition: the backup changeover is finished.** The scripts of 1.30.4 fail on a second backup within
 one UTC day, because the store refuses their clean-up, so without the new scripts step 3 cannot follow
 the nightly backup.

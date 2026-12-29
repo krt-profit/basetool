@@ -3574,7 +3574,8 @@ after the apps, and the promotion failed.
   the operator attests that the role ran from the tag on production, its scripts and companions
   match, and the deployment record contains evidence that testing is inactive. The job summary
   and approval record state production only and the testing exclusion. List role commands for
-  production only in this case. The comparison and all other gates still run. The testing tags
+  production only in this case. The comparison and all other gates still run. The owner still
+  checks the signed publication evidence under REQ-OPS-088. The testing tags
   can still advance. Prevent both automatic and manual deployment there until its scripts, key,
   backup and storage-place check are ready.
 - **Bootstrap.** A host whose `deploy.sh` lacks this check cannot guard itself; its first install comes
