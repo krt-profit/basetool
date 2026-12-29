@@ -2841,6 +2841,8 @@ this rule is what notices.
 
 - [x] A fixture calling a retired path and one calling an existing path with the wrong verb are
   both reported; an `execute(…)` fixture declaring `GET` while sending `POST` is reported.
+- [x] The scanner checks `postWithin(…)` as `POST` for literal paths and URI templates. It reports
+  a call to a path that serves only `GET`.
 - [x] A probe template that is no `GET` of the document is reported.
 - [x] The guard found the admin update and delete of a member's personal-inventory item calling
   `PUT`/`DELETE /api/v1/personal-inventory/admin/{id}`, which the backend never served (it serves

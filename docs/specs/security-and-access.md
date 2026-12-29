@@ -4665,6 +4665,8 @@ proxy seam, it is a `400` from Spring's type conversion, handled by `GlobalExcep
   body) has a URI-template twin that encodes each variable, and every write call passes its runtime
   values through it; the only reviewed concatenation is the UEX override's entity kind, narrowed to
   its allow-list first (`WriteUriTemplateTest`, 2026-10-04).
+- [x] `WriteUriTemplateTest` accepts a `postWithin(…)` call that passes an identifier as a URI
+  template variable and reports one that concatenates the identifier into the path.
 - [x] Every `BackendApiClient` read (`get`, with a `Class` or a `ParameterizedTypeReference`
   response) and every `execute(…)` request passes its runtime values as URI-template variables,
   with no reviewed exception; a value with reserved characters keeps its
