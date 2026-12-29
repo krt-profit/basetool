@@ -208,6 +208,8 @@ the lowest and the highest one. It names no member, no flight, no time and no nu
 - [x] A price at most 25 % off the last known one can widen the range on departure or completion
   at the last stop. Abandoning the flight skips that stop. Prices from a patch day do not count.
 - [x] A day of members' prices keeps one lowest and one highest price per side and goes after 30 days.
+- [x] Storing a member's price requires the caller's transaction. The test rolls back its catalogue
+  entries before checking that a call without a transaction fails (`StoredMemberTradePricesTest`).
 - [x] Reports from before the recorded patch, from before the live version and older than 30 days do not count.
 - [x] A version that was named too early and again later counts from the later time.
 - [x] A price is called unmoved from the third kept report on.

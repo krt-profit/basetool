@@ -977,6 +977,8 @@ rolled-back APPLY do neither); `P4kCatalogueChangeTest` (evict, then publish, af
 `MaterialServiceCachingTest` (`getMaterial` populates only the by-id cache, the list reads only the list
 cache, and a write evicts both); `TerminalServiceCachingTest` / `PoiServiceCachingTest` /
 `OutpostServiceCachingTest` (each read populates its cache and every override mutator evicts it).
+The terminal page cache also works alongside unrelated rows without a version. The cache test
+creates its own terminals in a transaction and leaves the rest of the catalogue alone.
 
 **Enforced by:** `MasterDataCacheEvictionService`, `UexScheduler.runAllSyncSteps`,
 `ScWikiScheduler.runAllSyncSteps`, `P4kImportJobRunner.run` (APPLY-committed evict), `P4kCatalogueChange` (APPLY and review resolution),

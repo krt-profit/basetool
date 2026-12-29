@@ -39,8 +39,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.IllegalTransactionStateException;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Which prices of members are kept, and what of them (REQ-TRADE-199). */
@@ -129,11 +129,16 @@ class StoredMemberTradePricesTest {
   }
 
   @Test
-  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   @DisplayName("the prices are only kept together with what the caller writes")
   void thePricesNeedTheTransactionOfTheCaller() {
+    TestTransaction.end();
+
     assertThatThrownBy(() -> wired.add(UUID.randomUUID(), List.of(sold("92"))))
         .isInstanceOf(IllegalTransactionStateException.class);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT EXISTS (SELECT FROM terminal WHERE id = ?)", Boolean.class, terminal))
+        .isFalse();
   }
 
   @NotNull
