@@ -551,6 +551,11 @@ function initAdminExchangeClients() {
 
         /** @type {number | null} */
         let pollTimer = null;
+        /** @type {AbortController | null} */
+        let installationRead = null;
+        /** @type {{ id: string, payload: ReturnType<typeof scope>, ready: boolean } | null} */
+        let currentCheck = null;
+        let startPending = false;
 
         function readUndoMessages() {
             const holder = document.getElementById('xc-undo-i18n');
@@ -576,6 +581,7 @@ function initAdminExchangeClients() {
                 installationRevoked: text(data, 'installationRevoked'),
                 summary: text(data, 'summary'),
                 skippedTitle: text(data, 'skippedTitle'),
+                inactiveLoadoutsTitle: text(data, 'inactiveLoadoutsTitle'),
                 none: text(data, 'none'),
                 more: text(data, 'more'),
                 unnamed: text(data, 'unnamed'),
@@ -585,8 +591,12 @@ function initAdminExchangeClients() {
                 /** @type {Record<string, string>} */
                 reasons: {
                     CHANGED_AFTERWARDS: text(data, 'reasonChangedAfterwards'),
+                    'LOADOUT:CHANGED_AFTERWARDS': text(data, 'reasonChangedAfterwardsLoadout'),
                     GONE: text(data, 'reasonGone'),
+                    ACTIVE_LOADOUT_GONE: text(data, 'reasonActiveLoadoutGone'),
+                    HOLDS_OWN_LOADOUTS: text(data, 'reasonHoldsOwnLoadouts'),
                     STOCK_BOOKED: text(data, 'reasonStockBooked'),
+                    BUSY: text(data, 'reasonBusy'),
                     FAILED: text(data, 'reasonFailed'),
                 },
                 /** @type {Record<string, string>} */
@@ -597,6 +607,7 @@ function initAdminExchangeClients() {
                     ORG_STOCK: text(data, 'resourceOrgStock'),
                     REFINERY_ORDER: text(data, 'resourceRefineryOrder'),
                     LOANER: text(data, 'resourceLoaner'),
+                    LOADOUT: text(data, 'resourceLoadout'),
                 },
             };
         }
@@ -619,7 +630,9 @@ function initAdminExchangeClients() {
                 return '';
             }
             const date = new Date(iso);
-            return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+            return Number.isNaN(date.getTime())
+                ? iso
+                : date.toLocaleString(document.documentElement.lang || undefined);
         }
 
         /** @returns {string} the chosen start of the span as an ISO instant, or '' when unset */
@@ -640,15 +653,22 @@ function initAdminExchangeClients() {
             };
         }
 
+        /** Allows a checked scope to start once the previous start has settled. */
+        function updateStart() {
+            submit.disabled = startPending || !currentCheck?.ready;
+        }
+
         /** Forgets a check, so the scope has to be checked again before it can start. */
         function resetCheck() {
-            submit.disabled = true;
+            currentCheck = null;
+            updateStart();
             preview.hidden = true;
             preview.textContent = '';
         }
 
         /** Loads the installations with changes since the chosen time into the select. */
         function loadInstallations() {
+            installationRead?.abort();
             const id = form.getAttribute('data-client-id') || '';
             const iso = sinceIso();
             while (installation.options.length > 1) {
@@ -657,13 +677,17 @@ function initAdminExchangeClients() {
             if (!id || !iso) {
                 return;
             }
+            installationRead = new AbortController();
+            const { signal } = installationRead;
             krtFetch
                 .getJson(
                     `${BASE}/${encodeURIComponent(id)}/undo/installations?since=${encodeURIComponent(
                         iso,
                     )}`,
+                    { signal },
                 )
                 .then((/** @type {ApiDto<'ExchangeBulkUndoInstallationDto'>[]} */ rows) => {
+                    if (signal.aborted) return;
                     rows.forEach((row) => {
                         const option = document.createElement('option');
                         option.value = row.installationId || '';
@@ -680,7 +704,7 @@ function initAdminExchangeClients() {
                     });
                 })
                 .catch(() => {
-                    showFrontendErrorToast(i18n.error);
+                    if (!signal.aborted) showFrontendErrorToast(i18n.error);
                 });
         }
 
@@ -716,14 +740,21 @@ function initAdminExchangeClients() {
             if (!id || !form.reportValidity()) {
                 return;
             }
+            resetCheck();
+            const request = { id, payload: scope(), ready: false };
+            const stale = () => currentCheck !== request;
+            currentCheck = request;
             krtFetch.write({
                 method: 'POST',
                 url: `${BASE}/${encodeURIComponent(id)}/undo/preview`,
-                payload: scope(),
+                payload: request.payload,
                 toast: false,
                 errorMessage: i18n.error,
                 submitter: check,
+                onError: stale,
+                onNetworkError: stale,
                 onSuccess(/** @type {ApiDto<'ExchangeBulkUndoPreviewDto'>} */ result) {
+                    if (stale()) return;
                     const members = result.members != null ? result.members : 0;
                     const entries = result.entries != null ? result.entries : 0;
                     let text =
@@ -735,27 +766,39 @@ function initAdminExchangeClients() {
                     }
                     preview.textContent = text;
                     preview.hidden = false;
-                    submit.disabled = entries === 0;
+                    request.ready = entries > 0;
+                    updateStart();
+                    preview.focus();
                 },
             });
         }
 
         /** Starts the run after a confirmation and shows it in the list. */
-        function start() {
-            const id = form.getAttribute('data-client-id') || '';
-            if (!id || submit.disabled) {
+        async function start() {
+            const request = currentCheck;
+            if (!request?.ready || startPending) {
                 return;
             }
-            const send = function () {
-                krtFetch.write({
+            startPending = true;
+            try {
+                const ok = await showKrtConfirm(
+                    i18n.confirmTitle,
+                    i18n.confirmBody,
+                    i18n.confirmOk,
+                    i18n.confirmCancel,
+                );
+                if (!ok || currentCheck !== request) {
+                    return;
+                }
+                await krtFetch.write({
                     method: 'POST',
-                    url: `${BASE}/${encodeURIComponent(id)}/undo`,
-                    payload: scope(),
+                    url: `${BASE}/${encodeURIComponent(request.id)}/undo`,
+                    payload: request.payload,
                     successMessage: i18n.started,
                     errorMessage: i18n.error,
                     submitter: submit,
                     onSuccess() {
-                        krtModal.close('xc-undo-modal');
+                        if (currentCheck === request) krtModal.close('xc-undo-modal');
                         return clients.refresh(['registry', 'undoRuns']).then(afterRunsRefresh);
                     },
                     onError() {
@@ -763,18 +806,10 @@ function initAdminExchangeClients() {
                         return false;
                     },
                 });
-            };
-
-            showKrtConfirm(
-                i18n.confirmTitle,
-                i18n.confirmBody,
-                i18n.confirmOk,
-                i18n.confirmCancel,
-            ).then((ok) => {
-                if (ok) {
-                    send();
-                }
-            });
+            } finally {
+                startPending = false;
+                updateStart();
+            }
         }
 
         afterRunsRefresh = schedulePoll;
@@ -795,7 +830,37 @@ function initAdminExchangeClients() {
         }
 
         /**
-         * Shows one run's totals and the entries it left alone, as text only.
+         * Adds a titled list to a run's detail, closed with the number of entries it does not show.
+         * @param {HTMLElement} body
+         * @param {string} titleText
+         * @param {string[]} lines
+         * @param {number} total
+         */
+        function appendRunList(body, titleText, lines, total) {
+            if (lines.length === 0) {
+                return;
+            }
+            const title = document.createElement('h3');
+            title.textContent = titleText;
+            body.appendChild(title);
+            const list = document.createElement('ul');
+            list.className = 'xc-undo-skipped';
+            lines.forEach((line) => {
+                const item = document.createElement('li');
+                item.textContent = line;
+                list.appendChild(item);
+            });
+            body.appendChild(list);
+            if (total > lines.length) {
+                const more = document.createElement('p');
+                more.textContent = format(i18n.more, [total - lines.length]);
+                body.appendChild(more);
+            }
+        }
+
+        /**
+         * Shows one run's totals, the entries it left alone and the loadouts it brought back
+         * inactive, as text only.
          * @param {string} runId
          */
         function showRun(runId) {
@@ -821,35 +886,37 @@ function initAdminExchangeClients() {
                         const none = document.createElement('p');
                         none.textContent = i18n.none;
                         body.appendChild(none);
-                    } else {
-                        const title = document.createElement('h3');
-                        title.textContent = i18n.skippedTitle;
-                        body.appendChild(title);
-                        const list = document.createElement('ul');
-                        list.className = 'xc-undo-skipped';
-                        skipped.forEach((entry) => {
-                            const item = document.createElement('li');
-                            const reason = i18n.reasons[entry.reason || ''] || entry.reason || '';
-                            const who = entry.memberName || i18n.unnamed;
-                            if (entry.resource) {
-                                const what = i18n.resources[entry.resource] || entry.resource;
-                                item.textContent = `${who} \u2013 ${what}: ${
-                                    entry.label || i18n.unnamed
-                                } \u2013 ${reason}`;
-                            } else {
-                                item.textContent = `${who} \u2013 ${reason}`;
-                            }
-                            list.appendChild(item);
-                        });
-                        body.appendChild(list);
-                        const total =
-                            detail.skippedTotal != null ? detail.skippedTotal : skipped.length;
-                        if (total > skipped.length) {
-                            const more = document.createElement('p');
-                            more.textContent = format(i18n.more, [total - skipped.length]);
-                            body.appendChild(more);
-                        }
                     }
+                    appendRunList(
+                        body,
+                        i18n.skippedTitle,
+                        skipped.map((entry) => {
+                            const reason =
+                                i18n.reasons[`${entry.resource}:${entry.reason}`] ||
+                                i18n.reasons[entry.reason || ''] ||
+                                entry.reason ||
+                                '';
+                            const who = entry.memberName || i18n.unnamed;
+                            if (!entry.resource) {
+                                return `${who} \u2013 ${reason}`;
+                            }
+                            const what = i18n.resources[entry.resource] || entry.resource;
+                            const label = entry.label || i18n.unnamed;
+                            return `${who} \u2013 ${what}: ${label} \u2013 ${reason}`;
+                        }),
+                        detail.skippedTotal || 0,
+                    );
+                    appendRunList(
+                        body,
+                        i18n.inactiveLoadoutsTitle,
+                        (detail.inactiveLoadouts || []).map(
+                            (entry) =>
+                                `${entry.memberName || i18n.unnamed} \u2013 ${
+                                    entry.loadout || i18n.unnamed
+                                }`,
+                        ),
+                        detail.inactiveLoadoutsTotal || 0,
+                    );
                     krtModal.open('xc-undo-run-modal');
                 })
                 .catch(() => {
@@ -857,6 +924,11 @@ function initAdminExchangeClients() {
                 });
         }
 
+        document.getElementById('xc-undo-modal')?.addEventListener('krt:modal-closing', () => {
+            resetCheck();
+            installationRead?.abort();
+        });
+        since.addEventListener('input', resetCheck);
         since.addEventListener('change', () => {
             resetCheck();
             loadInstallations();

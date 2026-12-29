@@ -33,7 +33,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /** Names slots with the slots above them, so a name says where it stands outside the table. */
 final class SlotTrails {
 
-  private static final String BELOW = " › ";
+  /** Stands between the names of a slot and of the one below it. */
+  static final String BELOW = " › ";
 
   private SlotTrails() {}
 

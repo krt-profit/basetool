@@ -211,7 +211,7 @@ public class ExchangeBlueprintWriteService
     for (int i = 0; i < ops.size(); i++) {
       ExchangeBlueprintChangeSet.Op op = ops.get(i);
       String productKey;
-      if (op.key() != null && "remove".equals(op.op())) {
+      if (op.key() != null && ExchangeBlueprintChangeSet.REMOVE.equals(op.op())) {
         productKey = productKeyOf(op.key(), keysByBt);
       } else if (op.ref() != null) {
         ExchangeResolveResponse.Result result = Objects.requireNonNull(resolved.get(i));
@@ -269,7 +269,8 @@ public class ExchangeBlueprintWriteService
     List<ExchangeItemRef> refs = new ArrayList<>();
     for (int i = 0; i < ops.size(); i++) {
       ExchangeBlueprintChangeSet.Op op = ops.get(i);
-      if (op.ref() != null && !(op.key() != null && "remove".equals(op.op()))) {
+      if (op.ref() != null
+          && !(op.key() != null && ExchangeBlueprintChangeSet.REMOVE.equals(op.op()))) {
         indexes.add(i);
         refs.add(op.ref());
       }

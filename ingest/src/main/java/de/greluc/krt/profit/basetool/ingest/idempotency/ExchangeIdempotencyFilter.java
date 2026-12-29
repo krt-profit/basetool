@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.problem.ProblemResponseWriter;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
+import de.greluc.krt.profit.basetool.ingest.store.BudgetExpiry;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
@@ -61,9 +62,8 @@ import tools.jackson.databind.ObjectMapper;
  * the cache is read again, so a request that raced the first one's answer replays it instead of
  * writing twice. The gates, limits and quota run before this filter, so a refused request is never
  * cached; neither is any {@code 401}, {@code 403}, {@code 429}, {@code 5xx}, a refusal of {@link
- * #NOT_CACHED_CODES} or the answer to a body that is not a JSON document ({@link #NOT_REPLAYABLE}).
- * A write the byte budget refuses gives its daily quota count back and is told to retry when enough
- * of the budget expires.
+ * #NOT_CACHED_CODES} or an answer marked {@link #NOT_REPLAYABLE}. A write the byte budget refuses
+ * gives its daily quota count back and is told to retry when enough of the budget expires.
  */
 public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
@@ -75,7 +75,8 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
   /**
    * The request attribute that keeps an answer out of the cache whatever its status, set for a body
-   * that is not a JSON document.
+   * that is not a JSON document, for an answer that carries a share code and for a take-over, whose
+   * key the backend keeps (REQ-LXCH-009).
    */
   public static final String NOT_REPLAYABLE =
       ExchangeIdempotencyFilter.class.getName() + ".notReplayable";
@@ -243,7 +244,11 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
         return;
       }
       if (!budget.reserve(
-          context.clientId(), context.member(), reservation, reserved, properties.lockTtl())) {
+          context.clientId(),
+          context.member(),
+          reservation,
+          reserved,
+          BudgetExpiry.after(properties.lockTtl()))) {
         quotas.refundCounted(request);
         wrapper.setHeader(
             HttpHeaders.RETRY_AFTER,
@@ -314,7 +319,7 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
           reserved,
           key,
           size,
-          properties.idempotencyTtl())) {
+          BudgetExpiry.after(properties.idempotencyTtl()))) {
         logger.warn("An exchange answer does not fit the budget and is not cached for replay");
         return false;
       }

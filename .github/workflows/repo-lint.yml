@@ -111,6 +111,15 @@ jobs:
           fi
           python3 -c "import yaml; print('PyYAML', yaml.__version__)"
 
+      - name: Check maintenance isolation
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_maintenance.py
+          bash .github/scripts/test-refresh-versions.sh
+          python3 .github/scripts/native_reformat.py --selftest
+          python3 .github/scripts/compose_proposal.py --selftest
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh
@@ -130,6 +139,15 @@ jobs:
       - name: gradle-input-paths / Check every build-script input path exists
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py
+
+      - name: Check workflow permissions and the merge queue handoff
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_gradle_cache.py
+          bash .github/scripts/test_take_over_build_cache.sh
+          python3 .github/scripts/test_sandbox_jobs.py
+          python3 .github/scripts/test_scan_jobs.py
 
       - name: node-tests / Self-test the Node test checker
         if: ${{ !cancelled() }}
@@ -303,6 +321,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/app_version.py --selftest
 
+      - name: release-publish / Check release tags and immutable publication
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_release_tag.py
+          python3 .github/scripts/test_publish_release.py
+
       - name: sbom-coverage / Self-test the module classification
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_sbom_coverage.py --selftest
@@ -407,6 +432,10 @@ jobs:
       - name: promote-digest-pinning / Check the promotions resolve the version once
         if: ${{ !cancelled() }}
         run: python3 scripts/check-promote-digest-pinning.py
+
+      - name: Check publication of the selected digest
+        if: ${{ !cancelled() }}
+        run: bash .github/actions/retag-verified-digest/retag.test.sh
 
       - name: one-release / Self-test the promotions' one-release gate
         if: ${{ !cancelled() }}
@@ -533,6 +562,10 @@ jobs:
       - name: internal-tls / Self-test the internal TLS minter
         if: ${{ !cancelled() }}
         run: bash scripts/workstation/mint-internal-tls.test.sh
+
+      - name: Check platform and release digest bindings
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_release_index.py
 
       - name: image-reuse-plan / Self-test the release reuse decision
         if: ${{ !cancelled() }}

@@ -36,7 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * @param dryRun whether to plan and report without writing
  */
 public record ExchangeLoanerChangeSet(
-    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun) {
+    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun)
+    implements ExchangeOpSet<ExchangeLoanerChangeSet.Op> {
 
   /** The op that writes a loaner's location, fitted mark and unit. */
   public static final String UPDATE = "update";
@@ -46,6 +47,11 @@ public record ExchangeLoanerChangeSet(
 
   /** The op that shows a hidden loaner again. */
   public static final String SHOW = "show";
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return false;
+  }
 
   /**
    * One loaner op; {@code version} and the fields after it belong to {@code update}.

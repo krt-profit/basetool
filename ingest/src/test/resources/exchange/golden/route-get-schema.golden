@@ -3,7 +3,7 @@ GET /exchange/v1/schemas/page.schema.json
 === response
 200
 cache-control: max-age=3600, public
-content-length: 5740
+content-length: 5970
 content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 content-type: application/schema+json
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
@@ -11,4 +11,4 @@ x-content-type-options: nosniff
 x-correlation-id: <correlation-id>
 x-frame-options: DENY
 x-xss-protection: 0
-sha-256 d5f11930f90c02725dd49d7006a3cb337aa1829af81c689f76499069dd385fdc
+sha-256 12e3f8fa1e4e9e57b2cf906d786ee053f277285698b5a1e9d49e254f56c11bef

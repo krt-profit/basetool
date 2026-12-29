@@ -49,6 +49,14 @@ Nur im ephemeren Modus (`assumeTrue(STACK.managesStack())`). Jede Klasse ruft `E
 
 **Erwartet:** Das Gateway antwortet nach der Sperre mit `403 CLIENT_SUSPENDED` und nach der Aktivierung wieder mit `200` (Registerspiegel mit fünf Sekunden Cache, der Test wartet bis zu 90 s). Ein Fehlschlag lässt den Client nicht gesperrt zurück.
 
+### Loadouts am Handy zurücknehmen (`undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`)
+
+1. Device-Login mit den Loadout-Rechten; der Client legt auf einem Schiff des Mitglieds zwei Loadouts an, eines mit einem langen Namen ohne Leerzeichen.
+2. Das Mitglied teilt das Loadout mit dem langen Namen.
+3. Auf `/connected-apps` nimmt das Mitglied bei 360 × 640 px die Änderungen der Anwendung zurück.
+
+**Erwartet:** Die Seite scrollt nie seitwärts, weder mit der Liste der Rechte noch mit dem Ergebnis. Das Ergebnis nennt das geteilte Loadout; es bleibt, das andere ist gelöscht.
+
 ### Korpus-Rundlauf (`theCorpusReachesMeineBlueprintsAndTheFeedOfAnotherInstallation`)
 
 1. Eine lesende Installation liest den Blaupausen-Snapshot bis zum Ende und merkt sich den Cursor.

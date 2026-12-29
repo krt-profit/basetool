@@ -48,9 +48,9 @@ cannot carry.
 
 ### Flights with a stored loadout
 
-A hangar ship may count with a loadout the member stored. For a client that may not read loadouts
-such a flight and every write to it is `403 SCOPE_MISSING`. Its history entry comes with
-`figuresWithheld: true` and `null` for the money, and cannot be deleted through the client.
+A hangar ship may count with a loadout the member stored. Such a flight, and every write to it, needs
+scope `exchange.loadouts.read` too, otherwise it is `403 SCOPE_MISSING`. Its history entry then comes
+with `figuresWithheld: true` and `null` for the money, and cannot be deleted through the client.
 
 ## Writing
 

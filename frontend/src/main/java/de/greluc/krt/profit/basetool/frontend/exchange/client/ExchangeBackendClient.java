@@ -351,7 +351,7 @@ public class ExchangeBackendClient {
   }
 
   /**
-   * Undoes a client's writes to the caller's blueprints, stock and ships since a point in time.
+   * Undoes the client's journaled changes since the selected time.
    *
    * @param clientId the registry client id, already checked against the registry's shape
    * @param request the point in time
@@ -360,8 +360,12 @@ public class ExchangeBackendClient {
   @Nullable
   public ExchangeUndoResultDto undoClientWrites(
       @NotNull String clientId, @NotNull ExchangeUndoRequestDto request) {
-    return backendApiClient.post(
-        CONNECTED_APPS + "/{clientId}/undo", request, ExchangeUndoResultDto.class, clientId);
+    return backendApiClient.postWithin(
+        CONNECTED_APPS + "/{clientId}/undo",
+        request,
+        ExchangeUndoResultDto.class,
+        BackendApiClient.EDGE_RESPONSE_BUDGET,
+        clientId);
   }
 
   /**

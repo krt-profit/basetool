@@ -18,9 +18,7 @@
  */
 
 /**
- * Regression tests for the hangar dialogs' ship-type picker (REQ-P4K-022, REQ-HANGAR-002): the
- * manufacturer filter, its option groups, the manufacturer mark and the choice of a ship type the
- * filter had hidden.
+ * Checks ship type selection and manufacturer marks (REQ-P4K-022, REQ-HANGAR-002, REQ-HANGAR-020).
  */
 
 import assert from 'node:assert/strict';
@@ -92,12 +90,16 @@ class FakeSelect {
         );
     }
 
+    get selectedIndex() {
+        return this.options.findIndex((option) => option.value === this.chosen);
+    }
+
     get value() {
-        return this.chosen;
+        return this.chosen ?? '';
     }
 
     set value(v) {
-        this.chosen = this.options.some((o) => o.value === v) ? v : '';
+        this.chosen = this.options.some((o) => o.value === v) ? v : null;
     }
 
     get selectedOptions() {
@@ -249,12 +251,27 @@ test('the manufacturer filter keeps the option groups and leaves out a group it 
     assert.deepEqual(layout(p.shipType), ['', ['ready', ['t-1', 't-2']], ['concept', ['t-3']]]);
 });
 
+test('restoring the manufacturer filter keeps the chosen type when moving options selects a sibling', () => {
+    const p = groupedPicker();
+    p.shipType.value = 't-1';
+    const replace = p.shipType.replaceChildren.bind(p.shipType);
+    p.shipType.replaceChildren = (...children) => {
+        replace(...children);
+        p.shipType.value = 't-2';
+    };
+    p.manufacturer.fire('change');
+    assert.equal(p.shipType.value, 't-1');
+    assert.deepEqual(p.shown(), ['m-1']);
+    assert.equal(p.changes(), 0);
+});
+
 test('a filter that hides the chosen type clears it and fires change', () => {
     const p = groupedPicker();
     p.choose('t-3');
     p.manufacturer.value = 'm-2';
     p.manufacturer.fire('change');
     assert.equal(p.shipType.value, '');
+    assert.equal(p.shipType.selectedIndex, 0);
     assert.equal(p.changes(), 1);
 });
 

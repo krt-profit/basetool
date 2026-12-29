@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemStatWriter;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ItemClassResolver;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ItemReconciliationService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ItemSelectabilityAnnouncer;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerScwikiIdentityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ScWikiClient;
@@ -128,6 +129,7 @@ class ScWikiItemSyncServiceClosureTest {
                 scWikiClient, properties, gameItemStatRepository, syncReportService),
             itemReconciliationService,
             new ScWikiItemFieldWriter(new ItemClassResolver(meterRegistry), syncReportService),
+            mock(ItemSelectabilityAnnouncer.class),
             meterRegistry,
             self);
     lenient().when(self.getObject()).thenReturn(service);

@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param applied the ops that change, or changed, something
  * @param unchanged the ops that find their state already
  * @param notApplied the ops refused or not matched
+ * @param removed how many of the applied ops take, or took, an entry away
  * @param hiddenLoaners the loaner types a loaner change set hides, or hid, in name order; {@code
  *     null} for every other resource
  */
@@ -45,4 +46,5 @@ public record ConnectedAppMassChangeResultDto(
     int applied,
     int unchanged,
     int notApplied,
+    int removed,
     @Nullable @Unmodifiable List<ShipTypeNameDto> hiddenLoaners) {}

@@ -194,8 +194,15 @@ exempt-column|exchange_keyed_write.client_id
 exempt-column|exchange_keyed_write.content_hash
 exempt-column|exchange_keyed_write.idempotency_key
 exempt-column|exchange_keyed_write.result
+exempt-column|exchange_loadout_link.client_id
+exempt-column|exchange_loadout_link.external_id
+exempt-column|exchange_loadout_link.installation_key
+exempt-column|exchange_loadout_take_over.client_id
+exempt-column|exchange_loadout_take_over.idempotency_key
 exempt-column|exchange_refinery_order_link.client_id
 exempt-column|exchange_refinery_order_link.client_key
+exempt-column|exchange_share_origin.client_id
+exempt-column|exchange_share_origin.installation_key
 exempt-column|exchange_ship_link.client_id
 exempt-column|exchange_ship_link.external_id
 exempt-column|exchange_ship_link.installation_key
@@ -234,6 +241,7 @@ exempt-column|job_type.description
 exempt-column|job_type.name
 exempt-column|loadout_share_report.outcome
 exempt-column|loadout_share_report.ship_type_name
+exempt-column|loadout_status_recheck.judged
 exempt-column|loadout_value_report.build_version
 exempt-column|loadout_value_report.outcome
 exempt-column|loadout_value_report.setup

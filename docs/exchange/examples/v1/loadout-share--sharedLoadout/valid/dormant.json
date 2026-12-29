@@ -1,0 +1,13 @@
+{
+  "name": "Escort",
+  "shipTypeBt": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+  "buildVersion": "4.3.0-LIVE.10452200",
+  "dormant": true,
+  "paint": {
+    "itemBt": "6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a",
+    "status": "FITS"
+  },
+  "slots": [],
+  "weaponGroups": [],
+  "entriesWithoutSlot": 0
+}

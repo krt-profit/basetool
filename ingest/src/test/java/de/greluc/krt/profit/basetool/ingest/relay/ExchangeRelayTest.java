@@ -289,6 +289,12 @@ class ExchangeRelayTest {
   }
 
   @Test
+  void aRateLimitArrivingWithAnotherStatusIsARelayFailure() {
+    assertThat(interpret(409, "{\"code\":\"RATE_LIMITED\"}").code())
+        .isEqualTo("BACKEND_RELAY_FAILED");
+  }
+
+  @Test
   void theUnavailableGateCodesCarryTheGatewayGatesRetryAfter() {
     assertThat(ExchangeRelay.retryAfterSeconds("EXCHANGE_DISABLED")).isEqualTo("30");
     assertThat(ExchangeRelay.retryAfterSeconds("REGISTRY_UNAVAILABLE")).isEqualTo("30");

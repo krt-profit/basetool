@@ -65,6 +65,12 @@ public final class ExchangeSeam {
    */
   public static final int AREA_SWITCH_RETRY_AFTER_SECONDS = 300;
 
+  /** The capability that opens a share code with the content of a loadout (REQ-LXCH-009). */
+  public static final String SHARE_CODE_CAPABILITY = "exchange.loadouts.read";
+
+  /** The other capability that opens a share code, which then tells its kind only. */
+  public static final String SHARE_CODE_OTHER_CAPABILITY = "exchange.traderoutes.plan";
+
   /**
    * Stands for the capability of a route that needs the read scope of the catalogue domain its
    * request's {@code kind} resolves, as {@link #RESOLVE_KIND_SCOPES} lists it (REQ-CATX-028).
@@ -92,7 +98,7 @@ public final class ExchangeSeam {
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
 
-  /** The relay operations outside the trade-route family. */
+  /** The relay operations outside the trade-route and the loadout family. */
   private static final @Unmodifiable List<RelayOperation> SHARED_OPERATIONS =
       List.of(
           new RelayOperation(
@@ -626,11 +632,13 @@ public final class ExchangeSeam {
               "job-order-write.schema.json#/$defs/written"));
 
   /**
-   * The 98 relay operations on 93 backend paths, each with the gateway route that relays it, the
+   * The 107 relay operations on 102 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
-      Stream.concat(SHARED_OPERATIONS.stream(), ExchangeTradeRouteSeam.OPERATIONS.stream())
+      Stream.of(
+              SHARED_OPERATIONS, ExchangeLoadoutSeam.OPERATIONS, ExchangeTradeRouteSeam.OPERATIONS)
+          .flatMap(List::stream)
           .toList();
 
   /** The query parameters a paged relay operation passes on. */
@@ -666,7 +674,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The forty-one capability scopes. */
+  /** The forty-five capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -676,6 +684,10 @@ public final class ExchangeSeam {
           "exchange.stock.write",
           "exchange.hangar.read",
           "exchange.hangar.write",
+          "exchange.loadouts.read",
+          "exchange.loadouts.write",
+          "exchange.loadouts.notes",
+          "exchange.loadouts.share",
           "exchange.demand.read",
           "exchange.demand.details",
           "exchange.orgunits.read",
@@ -751,6 +763,13 @@ public final class ExchangeSeam {
           "PESSIMISTIC_LOCK",
           "IDEMPOTENCY_KEY_REUSED",
           "HANGAR_LOANERS_BUSY",
+          "LOADOUT_DORMANT",
+          "LOADOUT_LIMIT",
+          "NAME_NOT_ALLOWED",
+          "SHARING_BANNED",
+          "SHARE_NOT_FOUND",
+          "SHIP_TYPE_MISMATCH",
+          "SHARE_NOT_COPYABLE",
           "CURSOR_EXPIRED",
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "RELOCATION_PENDING",

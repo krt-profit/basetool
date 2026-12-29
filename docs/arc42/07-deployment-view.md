@@ -89,9 +89,10 @@ Consequences worth stating:
   (ADR-0162, extended 2026-09-22). Compose keeps them non-internal for the local `-dev` twins, which
   publish their ports there. *Applied on production on 2026-09-25 (the networks recreated, a
   ~2.5-minute maintenance); the testing host still runs the old, non-internal networks.*
-- **The session store is a Redis of its own.** `redis-session` holds only Spring Session and sits on
-  `net-redis-session`, which only the frontend and its exporter join; `redis-shared` holds the
-  exchange and ingest keys and the pub/sub channels on the three other `net-redis-*` networks, so the
+- **The session store is a Redis of its own.** `redis-session` holds Spring Session,
+  short-lived order money drafts and opened confirmations. Only the frontend and the exporter
+  join `net-redis-session`. The shared exchange and ingest keys and the pub/sub channels live
+  in `redis-shared` on the three other `net-redis-*` networks, so the
   internet-facing gateway has no route to a session (REQ-SEC-089, ADR-0388).
 - **Each Redis ACL is rendered, not written.** `/etc/basetool/redis/session-users.acl` and
   `/etc/basetool/redis/shared-users.acl` come from `scripts/redis-session-users.acl.tmpl` and
@@ -328,6 +329,11 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
+attested SBOMs to the verified tag and publishes only a complete draft.
+
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)
@@ -350,9 +356,12 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 Only `main` and a `vMAJOR.MINOR.PATCH` tag on a commit already on `main` may sign (the `ref-guard`
 job in `release-images.yml`), and only the jobs that sign hold the OIDC token that signing needs;
 the jobs that run the build do not. `promote.yml`, `promote-testing.yml` and `deploy.sh` trust the
-same anchored signer identity (REQ-OPS-015). Both promotion workflows additionally verify
-GitHub build provenance for every origin and release commit before approval (ADR-0509).
-The host needs no GitHub credentials for this check.
+same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-index-identity.md)
+binds the two platform manifests to each index before the checkout-free signing job.
+[Publication](../deployment.md#release-index-verification) checks the selected digest
+against each destination after all six signatures and attestations succeed.
+Both promotion workflows additionally verify GitHub build provenance for every origin
+and release commit before approval (ADR-0509). The host needs no GitHub credentials for this check.
 
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
@@ -360,7 +369,8 @@ queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merg
 PR is never behind. Every required check runs on the `merge_group` event — both CodeQL analyses
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
-run that writes the Gradle caches (REQ-OPS-074, ADR-0499). One PR per group keeps one merge commit per push, which the release and
+run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
+ADR-0499). One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with

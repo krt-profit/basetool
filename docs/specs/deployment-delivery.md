@@ -122,7 +122,8 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
   required reviewer configured on that environment gates the run before any `:stable` flip, and the
   run creates exactly one deployment record (no phantom "Inactive" badge on the repo home page).
 - [ ] The `promote` job cosign-verifies the resolved digest against the release-images identity
-  before re-tagging; an image not signed by our own release pipeline cannot be promoted.
+  before re-tagging. The shared promotion action requires the resolved digest and verifies both
+  the Buildx result and the destination tag against it. A mismatch fails the run.
 - [ ] Only the `resolve` job reads the version tag. `scan`, `host-scripts`, `verify`,
   `same-revision`, `promote` and `sync-testing` take each digest from its `digests` output
   (`retag-verified-digest` with `source-digest`); `scripts/check-promote-digest-pinning.py` fails
@@ -617,8 +618,10 @@ provider-JAR change for that tick (the manual-staging fallback in the runbook st
 - [ ] `release-images.yml` builds, asserts (only the JAR, no secret-shaped file) and cosign-signs
   a `basetool-keycloak-spi` artifact; it never writes `:stable` (REQ-OPS-002). The JAR is compiled
   in its own job (`keycloak-spi-jar`, `contents: read`, no Gradle cache) and handed over as a
-  run-scoped artifact; the job that pushes and signs (`build-keycloak-spi`) runs no Gradle.
-- [ ] `promote.yml` promotes `keycloak-spi` in lock-step with the four other artifacts.
+  run-scoped artifact. `build-keycloak-spi` pushes by digest and checks the contents.
+  After `merge` verifies the indexes, `sign` signs them and `publish` applies tags.
+  None of these jobs runs Gradle.
+- [ ] `promote.yml` promotes `keycloak-spi` in lock-step with the five other artifacts.
 - [ ] `deploy.sh` resolves + cosign-trusts the `keycloak-spi:stable` digest and, when it changes,
   swaps the JAR into `keycloak/providers/` before the release apply, so keycloak starts on the new
   JAR **inside** the release's single restart window and the single health gate covers it.
@@ -645,7 +648,7 @@ provider-JAR change for that tick (the manual-staging fallback in the runbook st
 - [ ] A JAR that cannot be extracted is a recorded pre-gate failure (`FATAL`, backoff,
   `DeployFailed`) and changes nothing on the host.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`keycloak-spi-jar`, `build-keycloak-spi`) · `.github/workflows/promote.yml` (matrix) · `docker/keycloak-spi/Dockerfile` · `scripts/deploy.sh` (`stage_keycloak_spi_jar`, `swap_in_keycloak_spi_jar`, `restore_previous_keycloak_spi_jar`, `explain_gate_failure`, the 5-field marker, the rollback block) · `scripts/lib/container-runtime.sh` (`rt_apply_stack`, `rt_await_stack`, `RT_STACK_ORDER`, `RT_WINDOW_SECONDS`) · `scripts/lib/deploy-observability.sh` (`record_restart_window`) · `monitoring/grafana/dashboards/11-ops-automation.json` · `scripts/deploy.test.sh` (`scenario_spi_*`, `scenario_apps_only_restart_each_unit_once`) · `scripts/container-runtime.test.sh` · **Runbook:** `docs/deployment.md` → *Keycloak provider JAR* · **Decisions:** ADR-0055, ADR-0213, ADR-0397
+**Enforced by:** `.github/workflows/release-images.yml` (`keycloak-spi-jar`, `build-keycloak-spi`, `merge`, `sign`, `publish`) · `.github/workflows/promote.yml` (matrix) · `docker/keycloak-spi/Dockerfile` · `scripts/deploy.sh` (`stage_keycloak_spi_jar`, `swap_in_keycloak_spi_jar`, `restore_previous_keycloak_spi_jar`, `explain_gate_failure`, the 5-field marker, the rollback block) · `scripts/lib/container-runtime.sh` (`rt_apply_stack`, `rt_await_stack`, `RT_STACK_ORDER`, `RT_WINDOW_SECONDS`) · `scripts/lib/deploy-observability.sh` (`record_restart_window`) · `monitoring/grafana/dashboards/11-ops-automation.json` · `scripts/deploy.test.sh` (`scenario_spi_*`, `scenario_apps_only_restart_each_unit_once`) · `scripts/container-runtime.test.sh` · **Runbook:** `docs/deployment.md` → *Keycloak provider JAR* · **Decisions:** ADR-0055, ADR-0213, ADR-0397
 
 ### REQ-OPS-013 — Idempotence fast-exit only over a verified running stack
 
@@ -1290,7 +1293,8 @@ exchange, the backend's registry mirror, revocations and key deny list under `ex
 gateway's quotas, byte budget and idempotency results under `ingest:xch:*` (ADR-0221,
 REQ-XCH-023) — runs with a durability and memory posture matched to a store whose loss forces users
 to re-login — **not** a throwaway cache (ADR-0074). Two instances carry it since ADR-0388:
-`redis-session` holds only Spring Session, `redis-shared` everything else, and both keep AOF,
+`redis-session` holds Spring Session, short-lived order money drafts and opened confirmations.
+`redis-shared` holds the cross-service data. Both keep AOF,
 RDB and `noeviction` (an evicted revocation re-opens access as surely as an evicted session logs a
 member out):
 
@@ -1646,20 +1650,20 @@ passes, and the doubt case is always a full build:
 1. the run is the **push** of a version tag (`workflow_dispatch` always rebuilds — it is the
    documented manual kick for a release whose images are missing or suspect);
 2. the derived source tag has the expected `sha-<hex>` shape;
-3. all three app images resolve under that tag in GHCR;
+3. all four service images resolve under that tag in GHCR;
 4. each resolved index carries **both** `linux/amd64` and `linux/arm64` children;
 5. each digest cosign-verifies against this workflow's identity pinned to `refs/heads/main` and
    anchored (`^…@refs/heads/main$`) —
    deliberately narrower than promote.yml's `(heads/main|tags/vX.Y.Z)`, because the only legitimate
-   producer of a reuse candidate is the main-branch run of that commit.
+   producer of a reuse candidate is the main-branch run of that commit. Its certificate must
+   also name the full source commit for the selected tag.
 
 The digest is **re-signed** by the tag run even though gate 5 already proved it is signed, so the
 invariant "every digest a release tag points at was signed by the run that applied the tag" holds
 independently of the gates. Trivy is **not** re-run: the scan is per digest, and that digest was
 scanned by the main run under the same SARIF categories. The `basetool-config` and
 `basetool-keycloak-spi` bundles are rebuilt on both runs — they are seconds-scale `FROM scratch`
-images off the critical path, and leaving them alone keeps the reuse logic confined to the three
-app images. A rebuilt `basetool-keycloak-spi` bundle therefore has a new digest in every release,
+images off the critical path. Reuse applies to the four service images. A rebuilt `basetool-keycloak-spi` bundle therefore has a new digest in every release,
 while the JAR inside it is byte-identical as long as its inputs are (the live JARs of v1.26.6 and
 v1.26.7 on production share one SHA-256); the host compares the JAR, not the digest, before it
 restarts keycloak (REQ-OPS-007).
@@ -1680,13 +1684,14 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
      module build scripts** (Gradle configures every project for every build, and the frontend jar
      embeds the Licensee reports of the backend, ingest and keycloak-spi classpaths),
      `logging-support/src/main`, the Dockerfile itself (base-image digests), the root `.dockerignore`,
-     `release-images.yml`, `.github/actions/setup-buildx/` and `.github/scripts/app_version.py`.
+     `release-images.yml`, `.github/actions/setup-buildx/`, `.github/scripts/release_index.py`
+     and `.github/scripts/app_version.py`.
 
    The Keycloak image `basetool-keycloak` (REQ-OPS-070) is the fourth image of the plan. Its
    `runtime` target copies nothing from the build context — the self-test walks the target's stage
    graph and asserts it — so no source file of the repository is its input: it rebuilds only when
    `docker/keycloak-server/Dockerfile` (the distribution, JRE and UBI digests) or the pipeline
-   (`release-images.yml`, `.github/actions/setup-buildx/`) changes, and an input shared by the app
+   (`release-images.yml`, `.github/scripts/release_index.py`, `.github/actions/setup-buildx/`) changes, and an input shared by the app
    images alone leaves it re-tagged.
 
    A base that is missing, all-zero or not an ancestor of the pushed commit rebuilds every image;
@@ -1704,15 +1709,16 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
 **A superseded `main`-push run skips entirely** (ADR-0137 amendment, 2026-09-23). The concurrency
 group stays per commit, so every push to `main` queues a run; when `plan` starts and the pushed commit
 is already a strict ancestor of `origin/main`'s tip, `plan` sets `skip=true` and every later job
-(`build`, `merge`, `build-config`, `keycloak-spi-jar`, `build-keycloak-spi`) is skipped, the run
+(`build`, `merge`, `build-config`, `keycloak-spi-jar`, `build-keycloak-spi`, `sign` and `publish`)
+is skipped, the run
 green, with the reason in the job summary. Never for a range containing a release commit, a tag push or
 `workflow_dispatch`, and never when the tip cannot be read or is not a descendant (force push).
 Decided by `image_reuse_plan.py --skip-check`.
 
 `plan` emits the re-tagged modules, their verified digests and a `build` matrix of only the images to
-build; each `build` cell scans the image it pushed; `merge` assembles the built ones, re-tags the others and signs
-all four. A failed build cell stops `merge` for **all four**, so a commit's `:sha-<short>` exists for
-every image or for none — which the next push's lookup relies on.
+build. Each `build` cell scans the image it pushed. `merge` assembles new indexes and verifies
+the entire selection (REQ-OPS-078). A failed build cell stops `merge` for **all four**. Only
+after `sign` succeeds for every index does `publish` apply the release tags.
 
 **The four images of one `main` tag need not share a build.** A re-tagged image's
 `org.opencontainers.image.revision` label, buildx provenance and — for the frontend — version chip name
@@ -1729,7 +1735,7 @@ What reads that, and why it stays correct:
   deliberately-ahead testing back.)
 - **The one-release gates** of `promote.yml`, `promote-testing.yml` and `deploy.sh` (REQ-OPS-036)
   do not require five equal labels. A re-tagged digest carries the main-branch signature of the run
-  that built it and of the run that re-tagged it, and `merge` signs every digest it tags; an artifact
+  that built it and of the run that re-tagged it. The `sign` job covers every index. An artifact
   therefore belongs to the release of commit C when it is built from C or carries a signature of C's
   run. The `:sha-<short>` set of a `main` commit that rebuilt only some images is one release and
   can be promoted to testing and production.
@@ -1754,9 +1760,8 @@ produced artifact.
   re-tags `basetool-keycloak` (subject to step 3), whatever application input it changes;
   `image_reuse_plan.py --selftest` asserts that the `runtime` target of the Keycloak Dockerfile
   copies nothing from the build context.
-- [ ] A re-tagged image's `merge` cell re-tags the digest `plan` **verified** (no second resolution
-  between check and use) and signs it; `build`, and with it the scan, runs only for the images being
-  built.
+- [ ] Reuse signs and re-tags the digest `plan` **verified** without another source lookup.
+  `build` and its scan run only for rebuilt images.
 - [ ] A `workflow_dispatch` run always builds — on `main` or a release tag on `main`; any other ref
   is refused by `ref-guard` before anything is built (REQ-OPS-015, since 2026-09-22).
 - [ ] The BuildKit image the builds boot is pinned **by digest** in
@@ -1771,8 +1776,8 @@ produced artifact.
   limit — at the quota, a new cache consumer only degrades every existing one.
 - [ ] Trivy runs as the last steps of each `build` cell, against the digest that cell pushed, with
   `exit-code: 0` and the SARIF category `trivy-<module>-<platform>`. A failure of the scan action or
-  of the SARIF upload fails that cell and therefore stops `merge` for all three images; the run is
-  re-run (ADR-0316).
+  of the SARIF upload fails that cell and therefore stops `merge` for all four images.
+  Retry the run (ADR-0316).
 - [x] A `main` push rebuilds exactly the images whose own or shared inputs its range changed (all
   three on a shared input or a release commit), and re-tags each other image whose predecessor
   verifies and is at most 7 days old; an image that fails a gate is built. `image_reuse_plan.py
@@ -1795,7 +1800,7 @@ produced artifact.
   is a step of `ci.yml`'s `gradle-checks` action, after the build that leaves the daemon and the Gradle caches
   warm — 28 s for all four, measured locally.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`plan`, `build`, `merge`) ·
+**Enforced by:** `.github/workflows/release-images.yml` (`plan`, `build`, `merge`, `sign`, `publish`) ·
 `.github/scripts/image_reuse_plan.py` · `.github/workflows/promote.yml` (`sync-testing`) ·
 `frontend/build.gradle.kts` (`resolvedAppVersion`) · `scripts/check-gitless-config-cache.sh`
 (`.github/actions/gradle-checks`) · **Decision:** [ADR-0137](../adr/0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md),
@@ -1948,6 +1953,8 @@ for why the missing-probe half is not redundant.
 - [ ] The comparison reads `org.opencontainers.image.revision`, never the image timestamp.
 - [ ] An unreadable or unknown revision leaves `:testing` untouched and emits a warning.
 - [ ] It cosign-verifies against the **same** release-images identity regexp as `promote.yml`.
+  The shared publisher checks the digest returned by Buildx and the destination tag for both
+  explicit promotion and automatic testing alignment after production promotion (REQ-OPS-002).
 - [ ] Only its `resolve` job reads the version tag; `verify`, `same-revision` and `promote` take each
   digest from the `digests` output, and `same-revision` requires the six to be one release before
   `promote` re-tags any of them (REQ-OPS-036, `scripts/check-promote-digest-pinning.py`).
@@ -2036,29 +2043,27 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 **Acceptance**
 
-- [ ] `merge` (per module), `build-config` and `build-keycloak-spi` each attest the **manifest
-  digest** they just signed — the subject is a digest, never a tag, so every tag pointing at that
+- [ ] Each `sign` cell attests the **manifest digest** it just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
 - [ ] `release-publish.yml` attests **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
-  not a hardcoded count -- **before** `gh release create/upload`, so no published asset is ever
-  downloadable in an unattested window.
+  not a hardcoded count -- **before** creating a draft or uploading a file, so no published asset is
+  ever downloadable in an unattested window. A verified, complete immutable release needs no new
+  attestation when its workflow is retried.
 - [ ] `push-to-registry` is `false` at every call site.
 - [ ] The attestation runs on a reuse run too (REQ-OPS-021), so every digest a release tag points
   at was attested by the run that applied the tag, not only by the run that built it.
 - [ ] Both workflows declare `id-token: write` **and** `attestations: write`; `release-publish.yml`
   additionally keeps `contents: write` for the release itself. In `release-images.yml` both are
-  declared **per job, on the signing jobs only** (`merge`, `build-config`, `build-keycloak-spi`);
-  the jobs that run the project's build (`build`, `keycloak-spi-jar`) hold neither, so no build step
-  can mint a certificate under the release identity (audit item CI-SEC-04, 2026-09-22). In
-  `release-publish.yml` they sit on the `publish` job, which runs in the `main`-only `release`
-  environment; its `detect` job holds only `contents: read` and `pull-requests: read` (ADR-0201).
+  declared **only on the checkout-free `sign` matrix**. Builds, assembly and publication hold
+  neither. In `release-publish.yml` they sit on the `publish` job. Only `tag` enters the protected
+  main-only `release` environment. The `detect` job holds only `contents: read` and
+  `pull-requests: read` (ADR-0507, ADR-0508).
 - [ ] A published artifact verifies with `gh attestation verify` alone — no cosign, and no copy of
   the signer-identity regexp that `deploy.sh` and `promote.yml` must keep in sync.
 - [ ] `deploy.sh` is **unchanged**: the host-side gate remains the cosign verification of
   REQ-OPS-015, and the host acquires no GitHub credential.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`merge`, `build-config`,
-`build-keycloak-spi`) · `.github/workflows/release-publish.yml` · **Runbook:**
+**Enforced by:** `.github/workflows/release-images.yml` (`merge`, `sign`, `publish`) · `.github/workflows/release-publish.yml` · **Runbook:**
 `.github/SECURITY.md` → *Verifying Releases* · **Decision:** ADR-0145
 
 ### REQ-OPS-024 — A promotion is gated on the promoted digest's vulnerability scan
@@ -2224,6 +2229,13 @@ Recorded here rather than left to look like an oversight.
 - [ ] `release-publish.yml` lists every BOM file **twice**: as an attestation subject and as a
   release asset. Attested but unpublished is useless; published but unattested is the gap
   REQ-OPS-023 closed.
+- [ ] Before attestation, check the exact tag object and compare all existing assets against the
+  committed bytes by name, upload state, size and SHA-256. A complete immutable release ends the
+  retry without writing. Reject missing published assets, unexpected or duplicate files, mismatches,
+  ambiguous releases, foreign drafts and unavailable evidence.
+- [ ] Only create a draft or resume the same automation run's draft. Upload missing assets by
+  release ID, verify the full draft and tag again before publishing, then confirm the published
+  release is immutable and still matches. Never replace a release, tag or asset on a retry.
 - [ ] `check_sbom_coverage.py` runs on every pull request via `repo-lint.yml` and fails on any of
   the above.
 - [ ] `cyclonedxDirectBom` and `cyclonedxBom` are untracked, and `release-prepare.yml` regenerates
@@ -2236,7 +2248,9 @@ Recorded here rather than left to look like an oversight.
   fails when `metadata.component.version` is not the project version, and
   `check_sbom_coverage.py` fails if the flag is removed.
 
-**Enforced by:** `.github/scripts/check_sbom_coverage.py` · `.github/workflows/repo-lint.yml`
+**Enforced by:** `.github/scripts/check_sbom_coverage.py` · `.github/scripts/publish_release.py` ·
+`.github/scripts/test_release_tag.py` · `.github/scripts/test_publish_release.py` ·
+`.github/workflows/repo-lint.yml`
 (`sbom-coverage`) · `verifyCyclonedxBom` (`build-logic`, `basetool.sbom-conventions`) · `.github/workflows/ci.yml` ·
 `.github/workflows/release-prepare.yml` · `.github/workflows/release-publish.yml`
 · **Related:** REQ-OPS-023 (their provenance), REQ-OPS-024 (what is scanned), REQ-OPS-029 (the
@@ -2475,8 +2489,9 @@ release does not have.
 **The footer's two lists are therefore derived from the pipeline and asserted against it**, not kept
 by hand beside it:
 
-- `SERVICE_IMAGES` must equal the `module:` build matrix in `release-images.yml` — the modules whose
-  image is actually built, scanned, signed and pushed.
+- `SERVICE_IMAGES` must equal the service entries of the `module:` signing matrix in
+  `release-images.yml` and the four services of the reuse plan. The two bundles are mandatory
+  entries in the signing matrix and have separate delivery instructions.
 - `SBOM_MODULES` must equal the shipped-module set of REQ-OPS-025 — the modules whose BOM is
   attached and committed under `<module>/docs/`.
 
@@ -2496,8 +2511,8 @@ generated one is a silent-drift machine — did not stop at the artifacts themse
 
 - [ ] `extract_release_notes.py` builds the image and SBOM lists from `SERVICE_IMAGES` /
   `SBOM_MODULES` rather than from literal lines, so the two sections cannot disagree with each other.
-- [ ] `check_sbom_coverage.py` reads `release-images.yml`'s build matrix and fails when it and
-  `SERVICE_IMAGES` differ in either direction.
+- [ ] `check_sbom_coverage.py` fails if either bundle is absent from the signing matrix or its
+  service entries differ from the reuse plan or `SERVICE_IMAGES` in either direction.
 - [ ] The same check fails when `SBOM_MODULES` and the REQ-OPS-025 shipped set differ in either
   direction.
 - [ ] Both run on every pull request through `repo-lint.yml` (`sbom-coverage`).
@@ -2979,14 +2994,13 @@ fixes the documented monitoring pins with `scripts/check-monitoring-image-pins.s
 the result onto the Dependabot branch.
 
 - **Only a compose bump is completed.** The run refuses a branch holding any commit that is not
-  Dependabot's (compose files only) or the `basetool-release` App's, and any merge commit; a refused or
+  Dependabot's (compose files only) or the `basetool-maintenance` App's, and any merge commit; a refused or
   failed run leaves the PR red on `Repository gates`, as before.
-- **The commit triggers the required checks.** It is created with a `basetool-release` App token
-  (`contents: write`) read from the Dependabot secret `RELEASE_APP_PRIVATE_KEY`, through
+- **The commit triggers the required checks.** A scheduled or dispatched run on `main` uses a
+  `basetool-maintenance` installation token (REQ-OPS-077) and
   `createCommitOnBranch`, so GitHub signs it; `GITHUB_TOKEN` is never used for it, because its commits
   trigger no workflow.
-- **It passes the DCO check as a bot commit**: its author `basetool-release[bot]` is in the `bot_emails`
-  list of the *dco* step of `commit-gates.yml`, and its `Signed-off-by` matches the author.
+- **It passes DCO** with a `Signed-off-by` matching the maintenance bot author and email.
 - **A digest that cannot be resolved is kept and warned about**, never dropped; the workflow never
   adds or removes a file.
 - **The test images follow the compose pins.** Each digest-pinned constant in the test-support
@@ -3003,7 +3017,7 @@ the result onto the Dependabot branch.
 
 **Acceptance**
 
-- [ ] A Dependabot PR that bumps a compose image gains one `basetool-release[bot]` commit updating the
+- [ ] A Dependabot PR that bumps a compose image gains one `basetool-maintenance[bot]` commit updating the
   affected `quadlet/systemd/*.container` files (and any documented monitoring pin), and `Repository
   gates` is green on the new head without a human commit.
 - [ ] A second run on the completed head commits nothing.
@@ -3012,14 +3026,14 @@ the result onto the Dependabot branch.
 - [x] `dependabot_compose_followup.py --selftest` passes in `repo-lint.yml` (`quadlet-drift`),
   including the `sync-test-images` cases and the checks that the real `TestImages` and
   `docker-compose.yml` still hold the pins they sync.
-- [ ] A Redis or PostgreSQL digest bump's `basetool-release[bot]` commit also moves the matching
+- [ ] A Redis or PostgreSQL digest bump's `basetool-maintenance[bot]` commit also moves the matching
   `TestImages` constant.
 - [ ] A Dependabot digest bump of the Keycloak server Dockerfile's `FROM quay.io/keycloak/keycloak`
   line is green on `keycloak-version` (REQ-OPS-040) without a follow-up commit.
 
 **Enforced by:** `.github/workflows/dependabot-compose.yml` ·
 `.github/scripts/dependabot_compose_followup.py` · `.github/scripts/create_signed_commit.py` ·
-`.github/workflows/commit-gates.yml` (`bot_emails`) · `repo-lint.yml` (`quadlet-drift`,
+`.github/workflows/commit-gates.yml` (DCO) · `repo-lint.yml` (`quadlet-drift`,
 `monitoring-image-pins`) · **Decision:**
 [ADR-0215](../adr/0215-a-dependabot-compose-bump-carries-its-regenerated-units.md) · **Runbook:**
 `docs/deployment.md` → *Dependabot image bumps* · **Related:** REQ-OPS-004 (the units as the delivered
@@ -4005,9 +4019,13 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   `backend`, `frontend`, `ingest` and `keycloak-spi` from their resolved runtime classpaths
   (REQ-OPS-025) and runs Trivy over each SBOM and over `frontend/package-lock.json` and
   `.github/tools/markdownlint/package-lock.json`, dev dependencies included, with the settings of
-  the image scans (REQ-OPS-024): `HIGH,CRITICAL`, `ignore-unfixed`. One job, `Scan the
-  dependencies`, scans all six; a finding fails that target's `Scan <target>` step and the other
-  targets are still scanned. Outside pull requests each target's SARIF goes to the Security tab under
+  the image scans (REQ-OPS-024) with `HIGH,CRITICAL` and `ignore-unfixed`. One job scans all six.
+  A finding fails that target's `Scan <target>` step and the other targets are still scanned.
+  Internal and fork pull requests, dispatches off `main` and runs without branch protection
+  keep scanning with read-only jobs. Only protected `main` can retire a category or file a
+  scheduled failure report. Only pushes,
+  scheduled runs and dispatches on protected `main` run the jobs with `security-events: write`.
+  On those runs each target's SARIF goes to the Security tab under
   the category `trivy-deps-<target>`. A failed scheduled scan opens or comments on the issue
   *Scheduled vulnerability scan failed*.
 - **Accepted findings expire.** An advisory that does not apply is listed in
@@ -4018,15 +4036,15 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
   monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
   exporters, lego) and runs Trivy over each digest. Each `Scan image (<repository>)` job writes the
-  number of `HIGH,CRITICAL` findings with and without a fix to the run summary and, outside pull
-  requests, the fixed ones as SARIF under `trivy-image-<repository>`: the image's repository name
+  number of `HIGH,CRITICAL` findings with and without a fix to the run summary. On protected
+  `main` it uploads the fixed ones as SARIF under `trivy-image-<repository>`, the image's repository name
   without tag or digest, so a bump uploads into the same code-scanning configuration and a finding
   the new version fixes closes (ADR-0460). Two pins of one repository fail the listing. The image
   scan is advisory: a finding never fails it, because a digest moves only with the upstream
   rebuild, while a job that cannot scan counts as a failed scheduled scan. The project's own images
   are gated at promotion instead (REQ-OPS-024).
 - **A category no unit pins any more is retired.** A configuration that gets no more uploads keeps
-  its alerts open. `workflow_dispatch` with `retire_categories` (space-separated `trivy-image-*`
+  its alerts open. `workflow_dispatch` on protected `main` with `retire_categories` (space-separated `trivy-image-*`
   names) adds a `Retire category (<name>)` leg per name to the same job, which uploads a Trivy
   SARIF with no results under that category and so closes its alerts as fixed. It refuses any other
   name and the category of a pinned image. A change that drops an image repository from the units
@@ -4044,23 +4062,26 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 
 - [x] No workflow downloads the NVD or holds an NVD API key, and the root build applies no OWASP
   Dependency-Check plugin.
+- [x] `test_scan_jobs.py` checks the same lists and images on both paths, the upload permissions
+  and the dedicated code-scanning categories.
 - [x] The Trivy step of the scan sets `limit-severities-for-sarif`, so the `HIGH,CRITICAL` filter
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
-- [ ] *Dependency review* and `Scan the dependencies` pass on the pull request that introduces
-  them.
+- [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
 - [ ] A runtime image's SARIF category is `trivy-image-<repository>`; two pins of one repository
   fail `List the runtime images`.
-- [ ] A dispatch with `retire_categories` uploads an empty Trivy SARIF from `scan-runtime-image` for
-  each listed category and refuses a name outside `trivy-image-*` or one a unit still pins.
+- [ ] A dispatch on protected `main` with `retire_categories` uploads an empty Trivy SARIF from
+  `scan-runtime-image` for each listed category and refuses a name outside `trivy-image-*` or one
+  a unit still pins. Other refs refuse retirement.
 - [ ] A bundled Grafana data source below its minimum version fails the monitoring config check
   (`check-monitoring-configs.test.sh`).
 
 **Enforced by:** `.github/workflows/dependency-submission.yml` ·
-`.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
+`.github/workflows/vulnerability-scan.yml` · `.github/scripts/test_scan_jobs.py` ·
+`.github/trivy/ignore.yaml` ·
 `.github/actions/scan-dependencies` · `.github/actions/report-failed-run` · **Decision:**
 [ADR-0325](../adr/0325-dependencies-are-checked-against-the-github-advisory-database.md) ·
 [ADR-0460](../adr/0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) ·
@@ -4215,7 +4236,7 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
 
 - **One pull request.** `native-tool-updates.yml` runs every Monday and on dispatch against `main`
   and opens or updates one pull request from `chore/native-tool-updates` through the
-  `basetool-release` App (ADR-0201), assigned to @greluc and labelled `dependencies` and
+  `basetool-maintenance` App (REQ-OPS-077), assigned to @greluc and labelled `dependencies` and
   `automated`. While it is open, every run rebuilds it from the current `main`.
 - **Stable releases past a cooldown.** A tool moves to its newest release that is neither a draft
   nor a prerelease and is at least seven days old: Ruff and shfmt from the GitHub releases of
@@ -4885,9 +4906,12 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
   passed.
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
-  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
+  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`.
+  The lookup checks the repository, event and commit again before downloading any artifact. Without
   such a run it builds everything itself, for which this job alone may take 60 minutes.
-- **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
+- **Only the protected `main` push writes the Gradle caches** and receives `GRADLE_ENCRYPTION_KEY`
+  for encrypted configuration-cache entries. Other jobs can read dependencies and task outputs
+  without receiving the key. A job that disables the cache neither restores nor saves it. The workflow
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
@@ -4898,6 +4922,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   push that changes a dependency file (REQ-OPS-054).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
+  Both internal and fork pull requests run the shared sandbox checks with a read-only token.
+  Package writers require protected `main` or a protected release tag verified against `main`.
 
 **Acceptance**
 
@@ -4912,13 +4938,16 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
+- [x] The cache tests check every workflow's Gradle setup and reject handoffs from a pull request,
+  another repository, another commit or a failed merge group.
 - [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
 - [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
   group ran.
 - [ ] The Actions caches stay below 10 GB for a week after the change.
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
-`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` · `build-logic`
+`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` ·
+`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` · `build-logic`
 (`basetool.test-parts-conventions`) ·
 `backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·
@@ -5040,6 +5069,71 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
+### REQ-OPS-077 — CI separates dependency execution, maintenance writes and release authority
+
+1. **Proposals.** Unprivileged jobs can propose data. They receive no App credential, writable
+   shared Gradle cache or OIDC permission. A fresh runner checks out the protected commit, reads
+   only the expected data from this run and validates the proposed change before writing. It
+   executes no candidate script or tool. Recheck the main tip and any PR head before committing.
+2. **Maintenance.** Only the maintenance jobs of `dependabot-compose.yml`, `refresh-versions.yml`,
+   `native-tool-updates.yml` and `release-prepare.yml` can authenticate as `basetool-maintenance`.
+   Require the protected main branch, the maintenance environment and a matching workflow and
+   event policy. Scope the App to this repository, with no tag bypass. Commit with a matching
+   sign-off and a GitHub signature. Reject missing configuration or unexpected identities.
+   Isolate each Compose proposal from other PRs. Record the version proposal branch before
+   resolution and condition its update or deletion on that same head.
+3. **Tagging.** Only the checkout-free tag job of `release-publish.yml` may use the release App
+   credential, in the main-only release environment after a confirmed release PR merge.
+   A confirmed release without branch protection fails before authorization. Publication and
+   attestation run separately. Resolve lightweight and annotated tags to the expected merge.
+   Only a successful lookup without the exact version ref permits creation. Keep the verified
+   tag object ID for publication.
+   Require the same tag object at publication and refuse implicit tag creation.
+4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
+   job checks the permissions boundary and validates proposal inputs.
+
+**Acceptance**
+
+- [ ] Off-branch jobs cannot authenticate. A changed PR head, unrelated path or modified catalog
+      value cannot become a maintenance commit.
+- [ ] A release tag can be created by the release identity alone among automated writers.
+- [ ] Exercise the deployment settings and verification checklist in the
+      [CI runbook](../ci-trust.md) after changing an identity or environment.
+
+**Related:** REQ-OPS-023, 035 and 059 · [ADR-0507](../adr/0507-ci-trust-boundaries.md)
+
+### REQ-OPS-078 — Sign and publish exactly the selected release indexes
+
+Each new service build uploads its per-platform Buildx digest. Trivy scans that immutable
+reference on its intended platform (REQ-OPS-021). The assembly job checks the single-platform
+indexes and takes the merged index digest from the Buildx result descriptor. It verifies
+that the selected index contains exactly those two runtime manifests and their matching
+BuildKit evidence. Both the digests and positive integer byte sizes must match. The `:assembly` tag
+is a write target only. No job reads it to select an index.
+
+Both bundle jobs push by digest and inspect the contents of both platforms at that build
+output. Reuse requires the exact digest selected by the verified plan, including a main
+signature from the selected source commit. All six indexes must contain one runtime
+manifest and matching BuildKit evidence for each of Linux amd64 and arm64. The platform
+configs must agree on their source revision. New builds must name the current commit.
+
+**Acceptance**
+
+- [ ] Missing, duplicate, malformed or changed platform descriptors, evidence subjects,
+      inconsistent revisions and an incomplete build or reuse matrix prevent signing.
+- [ ] Only the checkout-free `sign` job has signing and attestation rights. It receives
+      the validated digest map after all applicable build, scan and assembly steps pass.
+- [ ] Publication starts only after all six signatures and GitHub attestations succeed.
+      Every release and promotion tag operation checks the Buildx result and reads the
+      destination back against the selected digest. A mismatch fails the run.
+- [ ] Review the selected indexes and scanned platform digests in the assembly summary.
+      Follow the [release checks](../deployment.md#release-index-verification) for retries.
+
+**Enforced by** [Release Images](../../.github/workflows/release-images.yml),
+[release index tests](../../.github/scripts/test_release_index.py) and
+[tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
+See [ADR-0508](../adr/0508-release-index-identity.md).
 
 ## Open questions
 

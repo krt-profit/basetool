@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightPositionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightStartDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightTickDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.EndedFlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightMarksRequest;
@@ -60,6 +61,7 @@ public class ExchangeTradeFlightService {
 
   private final MemberFlights flights;
   private final TradeRouteHoldings holdings;
+  private final TradeRouteLoadouts loadouts;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteReferenceReader references;
   private final TradeRouteNameReader names;
@@ -326,9 +328,10 @@ public class ExchangeTradeFlightService {
       @NotNull Authentication authentication, @NotNull FlightView view) {
     FlightView showable = holdings.requireReadableFlight(view, authentication);
     Instant dataAt = syncs.current().of(showable.flight().dataVersion());
-    return names.named(known ->
-        new TradeFlightMapper(known)
-            .flight(showable.flight(), requests.shown(showable.flight().request()), dataAt));
+    ExchangeTradeRouteRequestDto request =
+        requests.shown(showable.flight().request(), loadouts.of(authentication));
+    return names.named(
+        known -> new TradeFlightMapper(known).flight(showable.flight(), request, dataAt));
   }
 
   /** Takes the planned price as planned, although a client only sees it in whole aUEC. */

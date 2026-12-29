@@ -52,4 +52,15 @@ public class ExchangeHangarMetrics {
             route.getTag())
         .increment();
   }
+
+  /**
+   * Counts a share a client started, once its transaction commits.
+   *
+   * @param clientId the registry client id the relay bounded
+   */
+  public void countShareStarted(@NotNull String clientId) {
+    CommittedCount.of(
+        meterRegistry.counter(
+            ExchangeMetricNames.EXCHANGE_SHARES_CREATED, MetricNames.TAG_CLIENT_ID, clientId));
+  }
 }

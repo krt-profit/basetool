@@ -276,22 +276,44 @@ class ShipLoadoutPageMvcTest {
   }
 
   @Test
+  void anInactiveLoadout_saysWhoSeesItNow() throws Exception {
+    LoadoutSharingDto unshared = new LoadoutSharingDto(false, List.of());
+    LoadoutSharingDto shared =
+        new LoadoutSharingDto(false, List.of(new LoadoutShareDto(LOADOUT, CODE)));
+    LoadoutMissionDto chosen = new LoadoutMissionDto(LOADOUT, "Aurora");
+    String untilShared = "bis du es teilst";
+    String byCode = "Auch jedes Mitglied mit dem Code sieht es.";
+    String inMission = "sehen es auch dessen Leitung und Teilnehmer.";
+
+    shipIs(opened(unshared));
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains(untilShared)
+        .doesNotContain(byCode, inMission);
+
+    shipIs(opened(shared));
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains("Außer dir sehen Admins dieses Loadout.", byCode)
+        .doesNotContain(untilShared, inMission);
+
+    shipIs(opened(unshared, chosen));
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains(inMission)
+        .doesNotContain(untilShared, byCode);
+
+    shipIs(opened(shared, chosen));
+    assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
+        .contains(byCode, inMission)
+        .doesNotContain(untilShared);
+  }
+
+  @Test
   void theDeleteButton_carriesTheMissionsWithThatChoice() throws Exception {
-    ShipLoadoutsDto plain = ship(null, true);
     shipIs(
-        new ShipLoadoutsDto(
-            plain.shipId(),
-            plain.shipName(),
-            plain.shipTypeName(),
-            true,
-            plain.active(),
-            plain.loadouts(),
-            plain.needAttention(),
-            plain.sharing(),
-            List.of(
-                new LoadoutMissionDto(LOADOUT, "Aurora"),
-                new LoadoutMissionDto(LOADOUT, "Borealis"),
-                new LoadoutMissionDto(SHIP, "Foreign"))));
+        opened(
+            new LoadoutSharingDto(false, List.of()),
+            new LoadoutMissionDto(LOADOUT, "Aurora"),
+            new LoadoutMissionDto(LOADOUT, "Borealis"),
+            new LoadoutMissionDto(SHIP, "Foreign")));
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
         .contains("data-missions=\"Aurora, Borealis\"")
@@ -432,7 +454,7 @@ class ShipLoadoutPageMvcTest {
 
   @Test
   void aSharedLoadout_showsItsCodeAndLink_insteadOfTheMenuEntry() throws Exception {
-    shipIs(sharing(new LoadoutSharingDto(false, List.of(new LoadoutShareDto(LOADOUT, CODE)))));
+    shipIs(opened(new LoadoutSharingDto(false, List.of(new LoadoutShareDto(LOADOUT, CODE)))));
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
         .contains("data-testid=\"loadout-share-code\"")
@@ -448,7 +470,7 @@ class ShipLoadoutPageMvcTest {
         .contains("data-testid=\"loadout-share-open\"")
         .doesNotContain("data-testid=\"loadout-share-banned\"");
 
-    shipIs(sharing(new LoadoutSharingDto(true, List.of())));
+    shipIs(opened(new LoadoutSharingDto(true, List.of())));
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
         .contains("data-testid=\"loadout-share-banned\"")
@@ -467,7 +489,7 @@ class ShipLoadoutPageMvcTest {
     verify(backendApiClient).delete(OF_LOADOUT + "/share", Void.class, LOADOUT);
   }
 
-  private static ShipLoadoutsDto sharing(LoadoutSharingDto sharing) {
+  private static ShipLoadoutsDto opened(LoadoutSharingDto sharing, LoadoutMissionDto... missions) {
     ShipLoadoutsDto plain = ship(null, true);
     return new ShipLoadoutsDto(
         plain.shipId(),
@@ -478,7 +500,7 @@ class ShipLoadoutPageMvcTest {
         plain.loadouts(),
         plain.needAttention(),
         sharing,
-        plain.missions());
+        List.of(missions));
   }
 
   private void shipIs(ShipLoadoutsDto ship) {

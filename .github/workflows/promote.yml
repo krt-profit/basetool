@@ -515,10 +515,7 @@ jobs:
           for module in backend frontend ingest keycloak config keycloak-spi; do
             image="${REGISTRY_HOST}/${OWNER}/basetool-${module}"
             digest="$(jq -r --arg module "${module}" '.[$module]' <<<"${DIGESTS}")"
-            docker buildx imagetools create \
-              --tag "${image}:testing" \
-              "${image}@${digest}"
-            echo "Promoted ${digest} -> ${image}:testing"
+            bash .github/actions/retag-verified-digest/retag.sh "$image" "$digest" "${image}:testing"
           done
 
       - name: Summarise

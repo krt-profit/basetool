@@ -7,6 +7,8 @@
   ADR-0201 · [`native-tool-updates.yml`](../../.github/workflows/native-tool-updates.yml) ·
   [`native_tool_updates.py`](../../.github/scripts/native_tool_updates.py)
 
+> [ADR-0507](0507-ci-trust-boundaries.md) amends the CI trust boundaries. See the [CI runbook](../ci-trust.md) for current operation.
+
 ## Context
 
 - Ruff and shfmt (ADR-0390) and the Node.js archive are resolved through Ivy repositories declared

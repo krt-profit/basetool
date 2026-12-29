@@ -61,14 +61,17 @@ class LiveSyncSectionMapParityTest {
         List.of(
             "/static/js/catalogue/material-detail.js",
             "/static/js/inventory/inventory-game-item.js",
-            "/static/js/hangar/hangar.js",
-            "/static/js/hangar/member-hangar.js",
-            "/static/js/hangar/hangar-squadron.js")) {
+            "/static/js/hangar/hangar-list.js")) {
       String js = readResource(module);
       assertThat(js)
           .as("%s refreshes the existing catalogue-bearing fragment", module)
           .contains("topicClass: 'CATALOGUE'", "topic: 'catalogue'")
-          .containsPattern("catalogue:\\s*\\{\\s*container:");
+          .containsPattern("catalogue:\\s*\\{\\s*container\\s*[:}]");
+    }
+    for (String page : List.of("hangar.js", "member-hangar.js", "hangar-squadron.js")) {
+      assertThat(readResource("/static/js/hangar/" + page))
+          .as("%s binds its list to catalogue and hangar changes", page)
+          .contains("from '/js/hangar/hangar-list.js'", "bindHangarList(");
     }
   }
 
