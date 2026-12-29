@@ -101,24 +101,23 @@ class ExchangeHandoffStaging {
       long bytes,
       @NotNull Supplier<HandoffStagingService.Staged> stage,
       @NotNull Function<HandoffStagingService.Staged, ResponseEntity<?>> answer) {
-    HandoffStagingService.Staged staged;
     try {
       Duration ttl =
           switch (subject) {
             case DRAFT -> ingestProperties.handoffTtl();
             case MASS_CHANGE -> ingestProperties.massChangeTtl();
           };
-      staged = withinBudget(context, bytes, ttl, stage);
+      var staged = withinBudget(context, bytes, ttl, stage);
       if (staged == null) {
         return budgetExhausted(context, request, bytes);
       }
+      return answer.apply(staged);
     } catch (ExchangeUnavailableException | DataAccessException e) {
       log.warn("A {} could not be staged: {}", subject.noun, e.getClass().getSimpleName());
       countStagingFailure();
       return responses.unavailable(
           ExchangeRefusals.SERVICE_UNAVAILABLE, subject.unavailableDetail, RETRY_AFTER_SECONDS);
     }
-    return answer.apply(staged);
   }
 
   /**

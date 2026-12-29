@@ -29,7 +29,6 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.concurrent.TimeUnit;
@@ -287,14 +286,14 @@ public class HandoffStagingService {
     Duration ttl = ingestProperties.handoffTtl();
     if (kind == HandoffKind.MASS_CHANGE) {
       Instant expiresAt = deadline(json);
-      requireLive(expiresAt);
+      requireLiveMassChange(expiresAt);
       redisTemplate
           .opsForValue()
           .set(
               key,
               value,
               Expiration.unixTimestamp(expiresAt.toEpochMilli(), TimeUnit.MILLISECONDS));
-      ttl = requireLive(expiresAt);
+      ttl = requireLiveMassChange(expiresAt);
     } else {
       redisTemplate.opsForValue().set(key, value, ttl);
     }
@@ -311,10 +310,17 @@ public class HandoffStagingService {
 
   private @NotNull Instant deadline(@NotNull String document) {
     var stamp = objectMapper.readValue(document, StagingTime.class);
-    return stamp.stagedAt().plus(ingestProperties.massChangeTtl()).truncatedTo(ChronoUnit.MILLIS);
+    return ingestProperties.massChangeDeadline(stamp.stagedAt());
   }
 
-  private static @NotNull Duration requireLive(@NotNull Instant expiresAt) {
+  /**
+   * Checks that the confirmation link is still live after a staging step.
+   *
+   * @param expiresAt the absolute deadline of the held change set
+   * @return the time remaining for the handoff
+   * @throws ExchangeUnavailableException if less than one millisecond remains
+   */
+  public static @NotNull Duration requireLiveMassChange(@NotNull Instant expiresAt) {
     Duration remaining = Duration.between(Instant.now(), expiresAt);
     if (remaining.toMillis() <= 0) {
       throw new ExchangeUnavailableException(

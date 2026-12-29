@@ -29,6 +29,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -39,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nimbusds.jose.jwk.ECKey;
+import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffKind;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
@@ -56,6 +60,7 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -724,8 +729,7 @@ class ExchangeChangeRouteTest {
     assertThat(staged() - before).isEqualTo(1.0);
   }
 
-  @Test
-  void aHeldBackMassChangeRecordsItsDigestForAResend() throws Exception {
+  private void holdBlueprintChange() {
     when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(
             new ExchangeRelay.Result(
@@ -735,6 +739,45 @@ class ExchangeChangeRouteTest {
     when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
         .thenReturn(new HandoffStagingService.Staged("hid-1", "ingest:handoff:x:hid-1", 321L));
     when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(321L);
+  }
+
+  @Test
+  void aDigestWriteThatFinishesAtExpiryReturnsNoConfirmationLink() throws Exception {
+    holdBlueprintChange();
+    var failures =
+        meterRegistry.counter(
+            MetricNames.INGEST_HANDOFF_ERRORS,
+            MetricNames.TAG_REASON,
+            MetricNames.REASON_STAGING_UNAVAILABLE);
+    double failuresBefore = failures.count();
+    double stagedBefore = staged();
+    var ttl = context.getBean(IngestProperties.class).handoffTtl();
+    var now = new AtomicReference<>(Instant.ofEpochMilli(System.currentTimeMillis()));
+    doAnswer(
+            _ -> {
+              now.updateAndGet(start -> start.plus(ttl));
+              return null;
+            })
+        .when(stagingService)
+        .rememberMassChange(eq("versekit"), eq(member), any());
+
+    try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+      clock.when(Instant::now).thenAnswer(_ -> now.get());
+      post("/exchange/v1/me/blueprints/changes", ADD)
+          .andExpect(status().isServiceUnavailable())
+          .andExpect(header().string("Retry-After", "60"))
+          .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+          .andExpect(jsonPath("$.confirmationUrl").doesNotExist());
+    }
+
+    assertThat(staged() - stagedBefore).isZero();
+    assertThat(failures.count() - failuresBefore).isEqualTo(1.0);
+    verify(idempotency, never()).store(anyString(), any());
+  }
+
+  @Test
+  void aHeldBackMassChangeRecordsItsDigestForAResend() throws Exception {
+    holdBlueprintChange();
 
     post("/exchange/v1/me/blueprints/changes", ADD).andExpect(status().isConflict());
 

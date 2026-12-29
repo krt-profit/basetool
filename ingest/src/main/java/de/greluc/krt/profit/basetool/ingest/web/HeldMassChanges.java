@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.problem.Problems;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -121,12 +122,12 @@ class HeldMassChanges {
   }
 
   /**
-   * Counts a newly staged held batch, records its digest so a resend finds it, and answers where
-   * the member confirms it.
+   * Records the digest for resends and counts the batch only if its confirmation is still live.
    *
    * @param context the admitted request
    * @param digest the change set's digest, or {@code null} when none was computed
    * @param handoffId the staged batch's handoff id
+   * @param stagedAt the gateway's staging time
    * @param detail the guard's explanation
    * @return {@code 409 MASS_CHANGE_CONFIRMATION_REQUIRED} with the {@code confirmationUrl}
    */
@@ -135,17 +136,19 @@ class HeldMassChanges {
       @NotNull ExchangeRequestContext context,
       @Nullable String digest,
       @NotNull String handoffId,
+      @NotNull Instant stagedAt,
       @Nullable String detail) {
-    meterRegistry
-        .counter(
-            MetricNames.EXCHANGE_MASS_CHANGES_STAGED, MetricNames.TAG_CLIENT_ID, context.clientId())
-        .increment();
     if (digest != null) {
       stagingService.rememberMassChange(
           context.clientId(),
           context.member(),
           new HandoffStagingService.HeldMassChange(digest, handoffId, detail));
     }
+    HandoffStagingService.requireLiveMassChange(ingestProperties.massChangeDeadline(stagedAt));
+    meterRegistry
+        .counter(
+            MetricNames.EXCHANGE_MASS_CHANGES_STAGED, MetricNames.TAG_CLIENT_ID, context.clientId())
+        .increment();
     return confirmationRequired(handoffId, detail);
   }
 

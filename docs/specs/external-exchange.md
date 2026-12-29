@@ -1894,7 +1894,9 @@ member's undo restores it; the threat model lists it as an accepted risk.
 
 The gateway sets an absolute expiry in shared Redis when it stages a batch. Unopened batches
 expire at `stagedAt` plus the configured handoff lifetime, capped at 30 minutes. A delayed
-write cannot extend that deadline. A resend after expiry is evaluated anew.
+write cannot extend that deadline. If the deadline passes while settling the budget or
+recording the digest, the gateway returns `503 SERVICE_UNAVAILABLE` without a confirmation
+link. This counts as a staging failure. A resend after expiry is evaluated anew.
 
 When the backend answers `MASS_CHANGE_CONFIRMATION_REQUIRED`, the gateway stages the change set with
 its client, installation, resource and `stagedAt` (the gateway's clock) in the handoff staging

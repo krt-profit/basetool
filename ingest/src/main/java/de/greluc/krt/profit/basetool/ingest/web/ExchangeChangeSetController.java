@@ -340,7 +340,8 @@ public class ExchangeChangeSetController {
     document.put("clientId", context.clientId());
     document.put("installationKey", context.keyThumbprint());
     document.put("resource", resource);
-    document.put("stagedAt", Instant.now().toString());
+    Instant stagedAt = Instant.now();
+    document.put("stagedAt", stagedAt.toString());
     document.put("idempotencyKey", request.getHeader(ExchangeIdempotencyFilter.IDEMPOTENCY_KEY));
     document.set("changeSet", body);
     String json = objectMapper.writeValueAsString(document);
@@ -360,6 +361,7 @@ public class ExchangeChangeSetController {
         () ->
             stagingService.stageMassChange(
                 context.clientId(), context.member(), json, storeProperties.maxMassChangeBytes()),
-        staged -> heldMassChanges.staged(context, digest, staged.handoffId(), result.detail()));
+        staged ->
+            heldMassChanges.staged(context, digest, staged.handoffId(), stagedAt, result.detail()));
   }
 }
