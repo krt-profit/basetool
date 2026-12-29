@@ -81,9 +81,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOr
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWithTargetDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeJobOrderWrittenDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutShareDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerMatrixDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLocationListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOpenedShareDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgDemandDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockMembersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockPageDto;
@@ -92,6 +96,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUn
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolvedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteContentDto;
@@ -100,6 +105,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSaved
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeletedDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteLabelDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSharedLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingReportsDto;
@@ -109,6 +115,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopR
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingsDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTakenOverLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightHistoryDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightCounterDto;
@@ -267,10 +274,20 @@ class ExchangeWireContractTest {
    */
   private static final String HOME_LOCATION_CHOICE = "/me/patch-change/home-location";
 
+  /**
+   * The routes whose body names a share code, which answer only for a running share; {@code
+   * ExchangeLoadoutShareControllerTest} sends them one.
+   */
+  private static final Set<String> SHARE_CODE_ROUTES =
+      Set.of("/share-codes/open", "/me/loadouts/take-over");
+
   /** The path variables of a catalogue page route, filled with the built version's first page. */
   private static final String CATALOG_VERSION = "{version}";
 
   private static final String CATALOG_PAGE = "{page}";
+
+  /** The path variable of a route below one loadout, filled with the seeded one. */
+  private static final String LOADOUT_ID = "{id}";
 
   /** The backend's answer type of every published answer schema it produces. */
   private static final Map<String, Class<?>> ANSWER_TYPES =
@@ -284,6 +301,13 @@ class ExchangeWireContractTest {
           Map.entry("page--stockPage", ExchangeStockPageDto.class),
           Map.entry("page--shipPage", ExchangeShipPageDto.class),
           Map.entry("page--loanerPage", ExchangeLoanerPageDto.class),
+          Map.entry("page--loadoutPage", ExchangeLoadoutPageDto.class),
+          Map.entry("resolved-loadout", ExchangeResolvedLoadoutDto.class),
+          Map.entry("loadout-share--share", ExchangeLoadoutShareDto.class),
+          Map.entry("loadout-share--opened", ExchangeOpenedShareDto.class),
+          Map.entry("loadout-share--sharedLoadout", ExchangeSharedLoadoutDto.class),
+          Map.entry("loadout-share--takenOver", ExchangeTakenOverLoadoutDto.class),
+          Map.entry("loadout-notes", ExchangeLoadoutNoteListDto.class),
           Map.entry("page--orgStockPage", ExchangeOrgStockPageDto.class),
           Map.entry("page--refineryOrderPage", ExchangeRefineryOrderPageDto.class),
           Map.entry("page--bankAccountPage", ExchangeBankAccountPageDto.class),
@@ -372,6 +396,9 @@ class ExchangeWireContractTest {
   @Autowired private List<ExchangeCatalogRowSource> catalogSources;
   @Autowired private ExchangeCatalogVersionRepository catalogVersions;
 
+  /** The id of the member's seeded loadout. */
+  private final UUID loadout = UUID.randomUUID();
+
   private MockMvc mockMvc;
   private UUID member;
   private String client;
@@ -445,11 +472,13 @@ class ExchangeWireContractTest {
 
   @Test
   void everyPublishedRequestFixtureIsAcceptedAndEveryAnswerMatchesItsSchema() throws Exception {
+    seedLoadout();
     int sent = 0;
     for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (operation.requestSchema() == null
           || BANK_WRITES.contains(operation.relayPath())
           || JOB_ORDER_WRITES.contains(operation.relayPath())
+          || SHARE_CODE_ROUTES.contains(operation.relayPath())
           || HOME_LOCATION_CHOICE.equals(operation.relayPath())
           || operation.relayPath().startsWith(TRADE_ROUTES)) {
         continue;
@@ -461,7 +490,7 @@ class ExchangeWireContractTest {
         String name = folder + "/valid/" + fixture.getFileName();
         MockHttpServletResponse answer =
             relay(
-                post(ExchangeSeam.RELAY_PREFIX + operation.relayPath())
+                post(loadoutPath(operation))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(Files.readString(fixture, StandardCharsets.UTF_8)));
         assertThat(answer.getStatus())
@@ -517,13 +546,11 @@ class ExchangeWireContractTest {
         continue;
       }
       String path =
-          ExchangeSeam.RELAY_PREFIX
-              + operation
-                  .relayPath()
-                  .replace(
-                      CATALOG_VERSION,
-                      Long.toString(catalogVersionOf(catalogVersionBySlug, operation.relayPath())))
-                  .replace(CATALOG_PAGE, "1");
+          loadoutPath(operation)
+              .replace(
+                  CATALOG_VERSION,
+                  Long.toString(catalogVersionOf(catalogVersionBySlug, operation.relayPath())))
+              .replace(CATALOG_PAGE, "1");
       if (!operation.paged()) {
         String answer =
             read(
@@ -558,7 +585,7 @@ class ExchangeWireContractTest {
     }
     assertThat(items)
         .as("every paged resource shows its seeded entry")
-        .hasSize(6)
+        .hasSize(7)
         .allSatisfy((path, seen) -> assertThat(seen).as(path).isPositive());
     assertThat(
             mapper.readTree(read(ExchangeSeam.RELAY_PREFIX + "/me/org-units")).path("items").size())
@@ -601,7 +628,7 @@ class ExchangeWireContractTest {
     }
     assertThat(removed)
         .as("every feed reports its removed entry")
-        .hasSize(5)
+        .hasSize(6)
         .allSatisfy((path, count) -> assertThat(count).as(path).isPositive());
   }
 
@@ -695,9 +722,11 @@ class ExchangeWireContractTest {
   /**
    * Seeds one owned blueprint, one stock lot at a UEX city, one Logistician membership of a
    * Staffel, one shared material and one shared ship component lot in that Staffel's pool, one ship
-   * and one loaner in that Staffel and one running refinery order with one good for the member.
+   * and one loaner in that Staffel, one loadout on another ship and one running refinery order with
+   * one good for the member.
    */
   private void seed() {
+    seedLoadout();
     Blueprint blueprint = new Blueprint();
     blueprint.setScwikiUuid(UUID.randomUUID());
     blueprint.setScwikiKey("bp_" + UUID.randomUUID());
@@ -852,6 +881,45 @@ class ExchangeWireContractTest {
         material,
         material,
         order);
+  }
+
+  /** Seeds one loadout on a ship of the member whose type has one gun slot. */
+  private void seedLoadout() {
+    UUID type = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship_type (id, name, p4k_uuid) VALUES (?, ?, ?)",
+        type,
+        "Wire loadout hull " + type,
+        UUID.randomUUID());
+    shipTypes.add(type);
+    jdbc.update(
+        "INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, min_size, max_size,"
+            + " types, flags, port_tags, required_tags)"
+            + " VALUES (?, ?, 0, 'hardpoint_nose', 2, 2, ARRAY['WeaponGun'], '{}', '{}', '{}')",
+        UUID.randomUUID(),
+        type);
+    UUID ship = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, version, ship_type_id, insurance, fitted, owner_id, origin)"
+            + " VALUES (?, 0, ?, 'LTI', false, ?, 'PLEDGE')",
+        ship,
+        type,
+        member);
+    jdbc.update(
+        "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?, 1, 'Wire loadout')",
+        loadout,
+        ship);
+  }
+
+  /**
+   * Returns the backend path of an operation, a loadout's id filled in.
+   *
+   * @param operation the operation
+   * @return the path
+   */
+  private @NotNull String loadoutPath(@NotNull RelayOperation operation) {
+    return ExchangeSeam.RELAY_PREFIX
+        + operation.relayPath().replace(LOADOUT_ID, loadout.toString());
   }
 
   /** Deletes the member's refinery orders with their goods. */

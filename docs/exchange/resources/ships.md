@@ -143,6 +143,11 @@ member holds; they are never in this feed, and an op naming one of their ids is 
 creates, retypes or removes a ship can change the member's loaners; the mass-change guard counts
 only the member's own ships, and a loaner that ends because of the batch is no removal.
 
+**Loss of a loaner.** If the change ends the
+loaner, all its loadouts and their shares are lost, including the member's own. Undoing the
+change can bring back the loaner, but cannot restore those loadouts or shares. If a deleted
+loadout returns on an owned ship, the member must select it again for any mission that used it.
+
 **Org unit.** `orgUnit` works differently: leaving it out never changes the ship's unit. Send it to
 choose one: the `id` of one of the units [`GET /exchange/v1/me/org-units`](org-units.md) lists, or
 `null` for none. A new ship without `orgUnit` belongs to the member's only unit, or to none when

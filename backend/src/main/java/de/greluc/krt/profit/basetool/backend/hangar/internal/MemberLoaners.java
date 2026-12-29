@@ -53,7 +53,8 @@ class MemberLoaners {
 
   /**
    * Takes the locks of {@link #lock(UUID)} for a background run: the bound covers the grants lock
-   * alone, and a running write of the member is waited for up to the general lock timeout.
+   * alone, and a running write of the member is waited for up to the transaction's own lock
+   * timeout.
    *
    * @param member the member whose ships the run changes
    * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when a catalogue

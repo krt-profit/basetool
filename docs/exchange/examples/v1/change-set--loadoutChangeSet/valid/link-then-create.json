@@ -1,0 +1,47 @@
+{
+  "ops": [
+    {
+      "opId": "1",
+      "op": "link",
+      "externalId": "vk-41",
+      "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01"
+    },
+    {
+      "opId": "2",
+      "op": "create",
+      "externalId": "vk-42",
+      "shipId": "4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2c",
+      "name": "Long haul",
+      "slots": [
+        {
+          "slot": "hardpoint_shield_generator",
+          "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "acquisition": "CRAFTED",
+          "qualities": [
+            {
+              "position": {
+                "tierIndex": 0,
+                "slotPath": [
+                  {
+                    "type": "mandatory",
+                    "index": 0
+                  }
+                ]
+              },
+              "quality": 870
+            }
+          ]
+        },
+        {
+          "slot": "hardpoint_missile_rack"
+        }
+      ],
+      "assignments": [
+        {
+          "slot": "hardpoint_turret",
+          "assignment": "PILOT"
+        }
+      ]
+    }
+  ]
+}

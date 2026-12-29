@@ -60,6 +60,7 @@ public class GameItemAdminService {
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
   private final SyncCoordinator syncCoordinator;
+  private final ItemSelectabilityAnnouncer selectability;
 
   /** This service's proxy, so a change's transaction runs inside the lock. */
   private final ObjectProvider<GameItemAdminService> self;
@@ -128,8 +129,10 @@ public class GameItemAdminService {
             gameItemRepository.findById(id), () -> "Game item " + id + " was not found.");
     boolean unobtainable = !obtainable;
     if (item.isUnobtainable() != unobtainable) {
+      ItemSelectability before = ItemSelectability.of(item);
       item.setUnobtainableSince(unobtainable ? Instant.now() : null);
       gameItemRepository.saveAndFlush(item);
+      selectability.announceChanges(before);
       auditRecorder.record(
           CatalogueAuditEventType.CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED,
           item.getId(),

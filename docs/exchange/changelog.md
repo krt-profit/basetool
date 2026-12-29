@@ -3,8 +3,45 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-27
+
+- **New: trade routes with the member's loadouts.** With `exchange.loadouts.read` a hangar ship of a
+  route counts with its active, its default or a stored loadout, the active one when `loadout` is left
+  out. Jobs, saved routes and flights in which a stored loadout counts open with that scope, and
+  `ships[].loadout` tells what it means: the loadout, `chosenGone`, `craftedDrive` and `standIns`
+  ([trade routes](resources/trade-routes.md#the-result)). Additive: one optional field.
+- **Changed: two refusals of trade routes.** Without `exchange.loadouts.read` a job whose chosen
+  loadout is gone answers `403 SCOPE_MISSING`, like one whose loadout exists; it was readable before.
+  A step, a save or a flight start on a job without a route answers `403 SCOPE_MISSING` instead of
+  `409 TRADE_ROUTE_BASE_NOT_USABLE` when the client may not read a ship or loadout of the job, so also
+  without `exchange.hangar.read`.
+- **Changed: `POST /exchange/v1/share-codes/open` also opens with `exchange.traderoutes.plan`.** Without
+  `exchange.loadouts.read` the answer names the kind only, also for a loadout
+  ([sharing by code](resources/loadouts.md#sharing-by-code)).
+- **Clarified: a loadout change set and a take-over can answer `409 PESSIMISTIC_LOCK`.** They wait at
+  most 1.5 seconds for a part or paint that another change, such as a catalogue import, holds, a
+  change set also for the active marks of its ships, and are then refused; nothing was written. Retry
+  the same request under the same key
+  ([loadout errors](resources/loadouts.md#errors)). No schema changes.
+
 ## 2026-12-26
 
+- **New: sharing loadouts by code.** `POST /exchange/v1/me/loadouts/{id}/share` and `…/share/end` start
+  and end the share of a loadout under `exchange.loadouts.share`.
+  `POST /exchange/v1/share-codes/open` answers what a code opens under `exchange.loadouts.read`, and
+  `POST /exchange/v1/me/loadouts/take-over` copies a shared loadout onto a ship of the member under
+  `exchange.loadouts.write`. A code travels in a body only. Opening and taking over share a budget
+  of 30 lookups a minute with the member's web session. The member's undo ends the shares a client
+  started. A take-over keeps its `Idempotency-Key` with the copy, so a retry after a lost answer
+  copies nothing twice; no answer of it is cached, so a retry tells the present state, and one after
+  `409 VERSION_CONFLICT` can succeed under the same key.
+  Additive: four routes, the schema `loadout-share` and the codes `SHARING_BANNED`, `SHARE_NOT_FOUND`,
+  `SHIP_TYPE_MISMATCH` and `SHARE_NOT_COPYABLE`; `LOADOUT_LIMIT` and `NAME_NOT_ALLOWED` now also
+  answer a whole request ([sharing by code](resources/loadouts.md#sharing-by-code)).
+- **Clarified: a change set whose answer was lost.** After a `502` the set may have been applied, and
+  its retry under the same key runs again, except for org stock. The guide lists what each op
+  answers when it had been applied
+  ([when the answer was lost](sync-guide.md#when-the-answer-was-lost)). Nothing behaves differently.
 - **Fixed: a repeated org-stock change set is booked once.** Until now a repeat under the same
   `Idempotency-Key` could book a second time when the first answer was lost on the way or timed
   out. The server now keeps the key of a change set that applied at least one op for 7 days with its
@@ -27,8 +64,47 @@ the one narrowing on a transition named in [versioning](versioning.md).
   in a `5xx`. Retry the same request under the same key
   ([patch change](resources/patch-change.md#errors)). No schema changes.
 
+## 2026-12-25
+
+- **Fixed: the mass-change guard judges a stock lot by what the batch leaves it with.** Several ops
+  on one lot count once, by the lot's quantity before the batch and after its last op, so a cut in
+  steps counts like one cut and a rise the batch takes back covers no other lot's fall
+  ([the mass-change guard](sync-guide.md#the-mass-change-guard)). No schema changes.
+
 ## 2026-12-24
 
+- **New: the loadout feed.** `GET /exchange/v1/me/loadouts` answers the member's loadouts as a
+  snapshot and a change feed with tombstones, under `exchange.loadouts.read`, at most 100 a page. A
+  loadout carries the slots the member set with how each part was got, its qualities and a `status`
+  against the current Build, the paint, the weapon assignment, three counters and whether it is
+  active, shared or dormant ([loadouts](resources/loadouts.md)). Additive: a new route, the schema
+  `loadout` and the page definition `loadoutPage`; the sandbox seeds a loadout
+  ([sandbox](sandbox.md)).
+- **New: one loadout resolved.** `GET /exchange/v1/me/loadouts/{id}/resolved` answers every slot of
+  the ship with the part that counts, why a factory part stands in, and who fires which mount, under
+  `exchange.loadouts.read`. A dormant loadout answers `409 LOADOUT_DORMANT`. Additive: a new route,
+  the schema `resolved-loadout` and one error code ([loadouts](resources/loadouts.md)).
+- **New: changing loadouts.** `POST /exchange/v1/me/loadouts/changes` links, creates, changes,
+  activates and deletes loadouts under `exchange.loadouts.write`, at most 100 ops and 2,000 slot
+  changes a set. An op names only what it changes; one refused slot refuses the op, and the result
+  item names every slot concerned in the new optional field `slots`. Deletes count for the
+  mass-change guard. Any set can answer `409 HANGAR_LOANERS_BUSY`. Additive: a
+  new route, the change set `loadoutChangeSet`, one optional result field and twelve per-op reasons
+  ([changing loadouts](resources/loadouts.md#changing-loadouts--post-exchangev1meloadoutschanges)).
+- **New: private notes on loadouts.** `GET /exchange/v1/me/loadouts/{id}/notes` answers the notes of
+  one loadout, and `POST /exchange/v1/me/loadouts/{id}/notes/changes` sets and deletes them, at most
+  100 ops a set, both under `exchange.loadouts.notes`. Deletes count for the mass-change guard; no
+  undo brings a text back. A change set can answer `409 HANGAR_LOANERS_BUSY`. Additive: two
+  routes, the schema `loadout-notes`, the change set `loadoutNoteChangeSet` and the reason
+  `NOTE_TOO_LONG` ([loadouts](resources/loadouts.md)).
+- **New: four scopes for the member's loadouts.** `exchange.loadouts.read`, granted only with
+  `exchange.hangar.read`, and `exchange.loadouts.write`, `.notes` and `.share`, each granted
+  only with `exchange.loadouts.read` ([capabilities](README.md#capabilities)). No client has
+  them yet; apply for the ones your client needs ([onboarding](onboarding.md)).
+- **New: `slotKind` on the ports of `items` and `loadouts`.** For members, a port of
+  `defaultLoadout[]` and `ports[]` names the kind of loadout slot it is, such as `WEAPON_GUN`; a
+  port without it is not offered as a slot
+  ([catalogue domains](resources/catalog-domains.md)). Additive: one optional field.
 - **New: the cargo of a ship by purpose.** Rows of the catalogue domain `ships` carry
   `installedScu` (every cargo grid together), `craftingScu` (workbenches and fabricators) and
   `miningScu` (mined material) beside `cargoScu`

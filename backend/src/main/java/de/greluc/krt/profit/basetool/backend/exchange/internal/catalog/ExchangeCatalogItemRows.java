@@ -297,7 +297,8 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
         port.types(),
         port.flags(),
         port.portTags(),
-        port.requiredTags());
+        port.requiredTags(),
+        port.slotKind());
   }
 
   /**

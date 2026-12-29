@@ -43,6 +43,9 @@ public class ExchangeLiveSync {
   /** The section of the member's own blueprints room. */
   static final String BLUEPRINT_LIST = "list";
 
+  /** The section of the member's own loadouts room. */
+  static final String LOADOUTS = "loadouts";
+
   /** The section of the shared Lager room. */
   static final String STOCK = "stock";
 
@@ -88,6 +91,15 @@ public class ExchangeLiveSync {
    */
   public void blueprintsChanged(@NotNull UUID member) {
     afterCommit(LiveSyncTopic.of(LiveSyncTopicClass.BLUEPRINTS_OWN, member), BLUEPRINT_LIST);
+  }
+
+  /**
+   * Refreshes the member's own loadouts after the commit.
+   *
+   * @param member the member
+   */
+  public void loadoutsChanged(@NotNull UUID member) {
+    afterCommit(LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, member), LOADOUTS);
   }
 
   /**

@@ -164,7 +164,7 @@
         },
         "loadout": {
           "$ref": "#/$defs/loadout",
-          "description": "Which loadout of the hangar ship counts."
+          "description": "Which loadout of the hangar ship counts; left out, its active one with `exchange.loadouts.read` and its default one without."
         }
       },
       "oneOf": [
@@ -190,7 +190,7 @@
             "DEFAULT",
             "STORED"
           ],
-          "description": "ACTIVE and STORED are refused with 403 SCOPE_MISSING to a client that may not read the member's loadouts."
+          "description": "ACTIVE and STORED need `exchange.loadouts.read`, otherwise 403 SCOPE_MISSING."
         },
         "loadoutId": {
           "type": "string",

@@ -36,6 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param flags the port's flags without a leading {@code $}
  * @param portTags the tags the port offers
  * @param requiredTags the tags an item must carry to fit the port
+ * @param slotKind the kind of slot a loadout offers the port as (REQ-LOADOUT-029), or {@code null}
+ *     when it takes no slot entry
  * @param origin the strictest origin of the port's values; {@link P4kValueOrigin#ENCRYPTED} when
  *     unattested
  */
@@ -49,6 +51,7 @@ public record CatalogueItemPortFacts(
     @NotNull @Unmodifiable List<String> flags,
     @NotNull @Unmodifiable List<String> portTags,
     @NotNull @Unmodifiable List<String> requiredTags,
+    @Nullable LoadoutSlotKind slotKind,
     @NotNull P4kValueOrigin origin) {
 
   /** Copies the lists. */

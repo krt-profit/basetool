@@ -42,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * @param dryRun whether to report what would happen without writing
  */
 public record ExchangeRefineryOrderChangeSet(
-    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun) {
+    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun)
+    implements ExchangeOpSet<ExchangeRefineryOrderChangeSet.Op> {
 
   /** The longest run an op may report, one year in minutes. */
   public static final long MAX_DURATION_MINUTES = 525_600L;
@@ -56,6 +57,11 @@ public record ExchangeRefineryOrderChangeSet(
   public boolean storesStock() {
     return ops.stream()
         .anyMatch(op -> op.kind() == Kind.PICKUP && op.lines() != null && !op.lines().isEmpty());
+  }
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return op.kind() == Kind.DELETE;
   }
 
   /**

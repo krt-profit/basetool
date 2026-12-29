@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** Checks source evidence before the review offers to attach or merge an item. */
 class P4kItemReviewActionsTest {
@@ -42,8 +44,9 @@ class P4kItemReviewActionsTest {
   private static final String CLASS_NAME = "Review_Optic";
 
   private final GameItemRepository items = mock(GameItemRepository.class);
+  private final ItemSelectabilityAnnouncer selectability = mock(ItemSelectabilityAnnouncer.class);
   private final P4kItemReviewActions actions =
-      new P4kItemReviewActions(items, mock(ItemReconciliationService.class));
+      new P4kItemReviewActions(items, mock(ItemReconciliationService.class), selectability);
 
   @Test
   void knownDistinctManufacturersKeepTheUexPeerInspectableOnly() {
@@ -93,6 +96,34 @@ class P4kItemReviewActionsTest {
         .filteredOn(candidate -> candidate.action() == P4kReviewAction.MERGE_ITEM)
         .singleElement()
         .satisfies(candidate -> assertThat(candidate.targetId()).isEqualTo(uex.getId()));
+  }
+
+  @Test
+  void attachingTheP4kIdentity_announcesAnItemThatNoSourceListedAnyMore() {
+    GameItem wiki = wiki();
+    wiki.setP4kUuid(null);
+    wiki.setUexDeletedAt(Instant.EPOCH);
+    when(items.findByExternalUuid(wiki.getExternalUuid())).thenReturn(Optional.of(wiki));
+    when(items.findByP4kUuid(wiki.getExternalUuid())).thenReturn(Optional.empty());
+
+    actions.apply(
+        review(wiki),
+        new P4kReviewCandidate(
+            P4kReviewAction.ATTACH_P4K,
+            wiki.getId(),
+            0L,
+            null,
+            NAME,
+            CLASS_NAME,
+            null,
+            wiki.getExternalUuid(),
+            List.of(),
+            List.of()),
+        UUID.randomUUID());
+
+    ArgumentCaptor<ItemSelectability> before = ArgumentCaptor.captor();
+    verify(selectability).announceChanges(before.capture());
+    assertThat(before.getValue().changed()).containsExactly(wiki.getId());
   }
 
   private void mockRows(GameItem wiki, GameItem uex) {

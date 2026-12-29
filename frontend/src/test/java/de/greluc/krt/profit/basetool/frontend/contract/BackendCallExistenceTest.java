@@ -174,11 +174,14 @@ class BackendCallExistenceTest {
             "GET /api/v1/missions/search",
             "GET /api/v1/retired/{}",
             "DELETE /api/v1/missions/{}",
+            "POST /api/v1/missions/sync",
+            "POST /api/v1/missions/{}/units",
             "POST /api/v1/missions/{}/report",
             "GET /api/v1/missions/{}/crew");
     assertThat(missing(fixture.calls(), fixtureOperations))
-        .hasSize(2)
+        .hasSize(3)
         .anySatisfy(m -> assertThat(m).startsWith("GET /api/v1/retired/{}"))
+        .anySatisfy(m -> assertThat(m).startsWith("POST /api/v1/missions/{}/units"))
         .anySatisfy(m -> assertThat(m).startsWith("DELETE /api/v1/missions/{}"));
     assertThat(fixture.unresolved())
         .extracting(BackendCallScanner.Unresolved::key)
@@ -234,7 +237,7 @@ class BackendCallExistenceTest {
       }
       """;
 
-  /** A source whose calls cover every folding rule, one retired path and one wrong verb. */
+  /** A source covering path folding, a retired path and unsupported verbs. */
   private static final String FIXTURE_SOURCE =
       """
       package fixture;
@@ -270,6 +273,11 @@ class BackendCallExistenceTest {
               .toUriString(), Void.class);
         }
 
+        void budgeted(UUID id, Object body, Duration budget) {
+          backendApiClient.postWithin(BASE + "/sync", body, Object.class, budget);
+          backendApiClient.postWithin(BASE + "/{id}/units", body, Object.class, budget, id);
+        }
+
         void execute(UUID id) {
           backendApiClient.execute(
               HttpMethod.GET,
@@ -294,6 +302,7 @@ class BackendCallExistenceTest {
       """
       {"paths": {
         "/api/v1/missions/{id}": {"get": {}},
+        "/api/v1/missions/sync": {"post": {}},
         "/api/v1/missions/{id}/units": {"get": {}},
         "/api/v1/missions/{id}/owner/{userId}": {"put": {}},
         "/api/v1/missions/{id}/{section}": {"get": {}},

@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/loadout-share.schema.json",
+  "title": "Shared loadouts",
+  "description": "The share code of an own loadout, what a code opens, and the copy of a shared loadout.",
+  "$defs": {
+    "share": {
+      "title": "Share of a loadout",
+      "description": "How one of the member's loadouts is shared after the write.",
+      "type": "object",
+      "properties": {
+        "loadoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Opaque identifier issued by the Basetool. Clients store and echo it, never parse it."
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The code of the running share; absent when the loadout is not shared."
+        }
+      },
+      "required": [
+        "loadoutId"
+      ]
+    },
+    "code": {
+      "title": "Share code to open",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The code as the member typed it; blanks, hyphens and case do not matter."
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "opened": {
+      "title": "Opened share",
+      "description": "What a code opens. A trade route comes as its kind only, and so does a loadout for a client without `exchange.loadouts.read`.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "LOADOUT",
+            "ROUTE"
+          ],
+          "description": "What is shared."
+        },
+        "loadout": {
+          "$ref": "#/$defs/sharedLoadout"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "sharedLoadout": {
+      "title": "Shared loadout",
+      "description": "The build as it is now. It names no owner, no way a part was got and no computed value.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "The loadout's name, free text of its owner."
+        },
+        "shipTypeBt": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The ship type."
+        },
+        "buildVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The Build the equipment was last saved with; absent when unknown."
+        },
+        "dormant": {
+          "type": "boolean",
+          "description": "Whether the ship type carries no loadouts at present; then slots and weapon groups are empty."
+        },
+        "paint": {
+          "$ref": "resolved-loadout.schema.json#/$defs/paint",
+          "description": "The paint; absent for the factory one."
+        },
+        "slots": {
+          "type": "array",
+          "maxItems": 5000,
+          "description": "Every slot in game order, each before the ones below it.",
+          "items": {
+            "$ref": "resolved-loadout.schema.json#/$defs/slot"
+          }
+        },
+        "weaponGroups": {
+          "$ref": "resolved-loadout.schema.json#/$defs/weaponGroups"
+        },
+        "entriesWithoutSlot": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many entries of the owner have no slot any more."
+        }
+      },
+      "required": [
+        "name",
+        "shipTypeBt",
+        "dormant",
+        "slots",
+        "weaponGroups",
+        "entriesWithoutSlot"
+      ]
+    },
+    "takeOver": {
+      "title": "Take a shared loadout over",
+      "description": "Copies the shared loadout onto exactly one of an own ship and a loaner of the same type, all of it or nothing.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The code as the member typed it; blanks, hyphens and case do not matter."
+        },
+        "shipId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The member's ship that gets the copy."
+        },
+        "loanerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The member's loaner that gets the copy."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The name of the copy, at most 60 characters; absent for the shared loadout's. A taken name gets a number."
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "shipId"
+          ]
+        },
+        {
+          "required": [
+            "loanerId"
+          ]
+        }
+      ]
+    },
+    "takenOver": {
+      "title": "Taken over loadout",
+      "description": "The new loadout of the member. It is not active, and every part has the acquisition UNKNOWN.",
+      "type": "object",
+      "properties": {
+        "loadoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Opaque identifier issued by the Basetool."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "The name it got, which can differ from the one asked for."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The counter of name and Erkul link."
+        },
+        "slotsVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The counter of slots, paint and weapon assignment."
+        }
+      },
+      "required": [
+        "loadoutId",
+        "name",
+        "version",
+        "slotsVersion"
+      ]
+    }
+  }
+}

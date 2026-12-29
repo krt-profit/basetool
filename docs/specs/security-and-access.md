@@ -4665,6 +4665,8 @@ proxy seam, it is a `400` from Spring's type conversion, handled by `GlobalExcep
   body) has a URI-template twin that encodes each variable, and every write call passes its runtime
   values through it; the only reviewed concatenation is the UEX override's entity kind, narrowed to
   its allow-list first (`WriteUriTemplateTest`, 2026-10-04).
+- [x] `WriteUriTemplateTest` accepts a `postWithin(…)` call that passes an identifier as a URI
+  template variable and reports one that concatenates the identifier into the path.
 - [x] Every `BackendApiClient` read (`get`, with a `Class` or a `ParameterizedTypeReference`
   response) and every `execute(…)` request passes its runtime values as URI-template variables,
   with no reviewed exception; a value with reserved characters keeps its
@@ -5313,15 +5315,18 @@ independent quality/quantity evidence, foreign-record exclusion and removal of t
 **What the sections cover beyond the core tables.** The account section lists the optional RSI
 handle, and as a name spelling it is scrubbed from other members' free text (REQ-SEC-072); the
 Lager section lists each row's „gestohlen" marker (REQ-INV-053). The external client exchange
-contributes eight sections: the installations with their labels (`connectedApps`, the label scrubbed
+contributes eleven sections: the installations with their labels (`connectedApps`, the label scrubbed
 like other free text; a revoked installation is the deny-list entry for its key), the client
 revocations (`connectedAppRevocations`), the change sequence (`exchangeChanges`: resource, key,
 channel and client of every change to the member's synced data, kept 90 days, ADR-0224), the write
 journal (`exchangeJournal`: client, resource, key, action and the entry before and after each
 client write, kept 90 days; the states scrubbed like other free text, since a note or a ship name
 can name somebody), what an admin's bulk undo left alone for the member (`exchangeBulkUndoSkips`:
-run, client, resource, reason and when the run started, kept 90 days) and the ship links
+run, client, resource, reason and when the run started, kept 90 days), the ship links
 (`exchangeShipLinks`: client, the installation's id for the ship, the ship and when it was linked),
+the loadout links (`exchangeLoadoutLinks`: the same for a loadout, REQ-LXCH-003), the shares a client
+started (`exchangeLoadoutShares`: client and when, without the code, REQ-LXCH-009), the loadouts a
+client copied from a share (`exchangeLoadoutTakeOvers`: client, the client's key, the copy and when),
 the refinery-order keys (`exchangeRefineryOrderKeys`: client, the client's key, the order and
 when the client created it) and the kept org-stock requests (`exchangeKeyedWrites`: client, the
 request's key, the hash of its content, its result and when it ran, kept 7 days)
@@ -5996,7 +6001,7 @@ The request lands in an admin queue; it is **never** carried out by the member's
 **Why a request and not a self-delete.** The deletion removes the Keycloak account, purges the
 member's warehouse stock, hangar, personal inventory, blueprints, notifications and grades — and,
 with the account row, the optional RSI handle (REQ-SEC-072) and the exchange's connections,
-revocations, change sequence, write journal, ship links and bulk-undo skips, whose foreign keys
+revocations, change sequence, write journal, ship and loadout links and bulk-undo skips, whose foreign keys
 cascade — and
 reassigns their missions and refinery orders to an admin (REQ-DATA-008). None of that is
 reversible. A control on one's own profile page that did all of it on one click would be the most
@@ -6386,6 +6391,9 @@ keep the contract of the Keycloak base template it overrides:
   member ticked it on a previous attempt of the same login (`login.rememberMe`), exactly as the base
   theme does. A pre-ticked box made the long remember-me session (30 days idle, 180 days max in the
   realm) the default for every login, including one on a shared or borrowed machine.
+- **The language switch** has a target of at least 44 × 44 CSS pixels on the sign-in and
+  consent pages (REQ-UI-009). The sign-in page offers alternative sign-in methods only when
+  at least one provider is visible. *`ExchangeE2eSupport` checks both controls on a phone.*
 - **The buttons stay in view in a low window.** Below a height of 800 px the page takes less space around
   its headings, so that „Anmelden" and the button of the Discord login are in view without scrolling at
   1280 × 720 and 1366 × 650 px, as long as the page shows neither a message nor a known username. With
@@ -7384,12 +7392,13 @@ REQ-SEC-068 bound what a compromised **client** reaches, not a fault in the Redi
 service that makes the server run its own code reads every key in the process. The internet-facing
 ingest gateway must therefore not share a process with the sessions (ADR-0388).
 
-**The rule:** Spring Session lives in `redis-session`, which only the frontend reaches; the exchange
-state, the ingest handoff and the three pub/sub channels live in `redis-shared`.
+**The rule:** Only the frontend reaches the application data in `redis-session`. The shared
+exchange state, the ingest handoff and the three pub/sub channels live in `redis-shared`.
 
 - **The frontend holds two connections.** `spring.data.redis.*` is the session store: Spring
   Session, its startup keyspace step (REQ-SEC-068), the active-session gauge, the `redis`
-  readiness contributor and short-lived order money drafts (REQ-ORDERS-065) use it. `app.shared-redis.*` is the shared Redis: live sync's publications
+  readiness contributor, short-lived order money drafts (REQ-ORDERS-065) and opened change sets
+  awaiting confirmation (REQ-XCH-021) use it. `app.shared-redis.*` is the shared Redis. Live sync's publications
   and subscriptions and the handoff pickup use it (`SharedRedis`). The second connection is not a
   `RedisConnectionFactory` bean, so the auto-configuration and every unqualified injection keep the
   session store.

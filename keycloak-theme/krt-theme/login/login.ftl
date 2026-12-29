@@ -43,7 +43,7 @@
                 </div>
             </form>
 
-            <#if realm.password && social.providers??>
+            <#if realm.password && social.providers?has_content>
                 <div id="kc-social-providers" class="krt-social">
                     <div class="krt-social-divider"><span>${msg("identity-provider-login-label")}</span></div>
                     <#list social.providers as p>

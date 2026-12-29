@@ -24,7 +24,9 @@ import static de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExp
 
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
 import java.util.List;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,6 +38,10 @@ public class ExchangeExportSections implements PersonalDataExportSection {
 
   @Override
   public @NotNull List<Section> sections() {
+    return Stream.of(connections(), writes(), links(), choices()).flatMap(List::stream).toList();
+  }
+
+  private static @NotNull @Unmodifiable List<Section> connections() {
     return List.of(
         new Section(
                 120,
@@ -67,7 +73,11 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                   JOIN exchange_client c ON c.id = r.exchange_client_id
                 WHERE r.user_id = :userId ORDER BY r.revoked_at
                 """)
-            .processedAs(Activity.CONNECTED_APPLICATIONS, Retention.CONNECTION, Source.MEMBER),
+            .processedAs(Activity.CONNECTED_APPLICATIONS, Retention.CONNECTION, Source.MEMBER));
+  }
+
+  private static @NotNull @Unmodifiable List<Section> writes() {
+    return List.of(
         new Section(
                 140,
                 "exchangeChanges",
@@ -99,7 +109,7 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                        CASE WHEN resource = 'ORG_STOCK' THEN (after_state::jsonb - 'holder')::text
                             ELSE after_state END AS after_state,
                        recorded_at, undone_at
-                FROM exchange_journal WHERE user_id = :userId ORDER BY recorded_at
+                FROM exchange_journal WHERE user_id = :userId ORDER BY recorded_at, seq
                 """)
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS,
@@ -125,9 +135,13 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                 Activity.CONNECTED_APPLICATIONS,
                 Retention.EXCHANGE_NINETY_DAYS,
                 Source.OTHER_MEMBERS,
-                Source.SYSTEM),
+                Source.SYSTEM));
+  }
+
+  private static @NotNull @Unmodifiable List<Section> links() {
+    return List.of(
         new Section(
-                170,
+                169,
                 "exchangeShipLinks",
                 ART_15,
                 "Recorded when an installation of an external client links its own id for a ship to"
@@ -138,6 +152,20 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                 """)
             .processedAs(
                 Activity.CONNECTED_APPLICATIONS, Retention.SHIP_LINK, Source.CONNECTED_APPLICATION),
+        new Section(
+                170,
+                "exchangeLoadoutLinks",
+                ART_15,
+                "Recorded when an installation of an external client links its own id for a loadout"
+                    + " to one of the member's loadouts.",
+                """
+                SELECT client_id, installation_key, external_id, loadout_id, created_at
+                FROM exchange_loadout_link WHERE user_id = :userId ORDER BY created_at
+                """)
+            .processedAs(
+                Activity.CONNECTED_APPLICATIONS,
+                Retention.LOADOUT_LINK,
+                Source.CONNECTED_APPLICATION),
         new Section(
                 172,
                 "exchangeRefineryOrderKeys",
@@ -153,6 +181,38 @@ public class ExchangeExportSections implements PersonalDataExportSection {
                 Retention.CLIENT_ORDER_KEY,
                 Source.CONNECTED_APPLICATION),
         keyedWrites(),
+        new Section(
+                173,
+                "exchangeLoadoutShares",
+                ART_15,
+                "Recorded when an external client starts the share of one of the member's"
+                    + " loadouts.",
+                """
+                SELECT client_id, installation_key, created_at
+                FROM exchange_share_origin WHERE user_id = :userId ORDER BY created_at, share_id
+                """)
+            .processedAs(
+                Activity.CONNECTED_APPLICATIONS,
+                Retention.LOADOUT_SHARE,
+                Source.CONNECTED_APPLICATION),
+        new Section(
+                171,
+                "exchangeLoadoutTakeOvers",
+                ART_15,
+                "Recorded when an external client copies a shared loadout onto one of the member's"
+                    + " ships.",
+                """
+                SELECT client_id, idempotency_key, loadout_id, created_at
+                FROM exchange_loadout_take_over WHERE user_id = :userId ORDER BY created_at
+                """)
+            .processedAs(
+                Activity.CONNECTED_APPLICATIONS,
+                Retention.LOADOUT_LINK,
+                Source.CONNECTED_APPLICATION));
+  }
+
+  private static @NotNull @Unmodifiable List<Section> choices() {
+    return List.of(
         new Section(
                 175,
                 "connectedAppsNameWithholding",

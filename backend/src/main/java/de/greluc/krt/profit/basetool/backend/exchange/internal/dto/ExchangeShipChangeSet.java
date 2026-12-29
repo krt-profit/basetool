@@ -37,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * @param dryRun whether to plan and report without writing
  */
 public record ExchangeShipChangeSet(
-    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun) {
+    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun)
+    implements ExchangeOpSet<ExchangeShipChangeSet.Op> {
 
   /** The op that links an installation's ship to a server ship. */
   public static final String LINK = "link";
@@ -47,6 +48,11 @@ public record ExchangeShipChangeSet(
 
   /** The op that removes a ship. */
   public static final String REMOVE = "remove";
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return REMOVE.equals(op.op());
+  }
 
   /**
    * One ship op; which fields it needs depends on {@code op}.

@@ -29,6 +29,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -39,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nimbusds.jose.jwk.ECKey;
+import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffKind;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
@@ -46,20 +50,24 @@ import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.store.BudgetExpiry;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -71,6 +79,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The change routes through both gates, with the backend relay, the idempotency store and the
@@ -110,7 +119,7 @@ class ExchangeChangeRouteTest {
     member = UUID.randomUUID().toString();
     String scopes =
         "exchange.connect exchange.blueprints.write exchange.stock.write exchange.hangar.write"
-            + " exchange.orgstock.write";
+            + " exchange.orgstock.write exchange.loadouts.write exchange.loadouts.notes";
     when(jwtDecoder.decode(TOKEN))
         .thenReturn(
             ExchangeTestSupport.token(
@@ -198,6 +207,101 @@ class ExchangeChangeRouteTest {
             any(),
             any(),
             any());
+  }
+
+  @Test
+  void aLoadoutChangeSetReachesItsBackendRoute_countedOnce_andAnIdThatIsNoUuidNever()
+      throws Exception {
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any(), isNull()))
+        .thenReturn(ok(example("change-result/valid/loadout-slots-refused.json")));
+
+    post(
+            "/exchange/v1/me/loadouts/changes",
+            example("change-set--loadoutChangeSet/valid/link-then-create.json"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].slots[0]").value("hardpoint_shield_generator"));
+    post(
+            "/exchange/v1/me/loadouts/changes",
+            example("change-set--loadoutChangeSet/invalid/item-is-no-uuid.json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/loadouts/changes"),
+            any(),
+            any(),
+            any(),
+            isNull());
+    verify(quotas, never()).countFurtherOps(any(), anyLong());
+  }
+
+  @Test
+  void aHeldBackSetOfLoadoutNotesIsStagedWithItsLoadout() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any(), isNull()))
+        .thenReturn(new ExchangeRelay.Result(409, null, "MASS_CHANGE_CONFIRMATION_REQUIRED", ""));
+    when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
+        .thenReturn(new HandoffStagingService.Staged("hid-3", "ingest:handoff:x:hid-3", 123L));
+    when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(123L);
+    String loadout = UUID.randomUUID().toString();
+
+    post(
+            "/exchange/v1/me/loadouts/" + loadout + "/notes/changes",
+            example("change-set--loadoutNoteChangeSet/valid/add-change-delete.json"))
+        .andExpect(status().isConflict());
+
+    verify(relay)
+        .forward(
+            eq(HttpMethod.POST),
+            eq("/api/v1/exchange/me/loadouts/" + loadout + "/notes/changes"),
+            any(),
+            any(),
+            any(),
+            isNull());
+    ArgumentCaptor<String> staged = ArgumentCaptor.forClass(String.class);
+    verify(stagingService).stageMassChange(eq("versekit"), eq(member), staged.capture(), anyLong());
+    JsonNode document = MAPPER.readTree(staged.getValue());
+    assertThat(document.get("resource").stringValue()).isEqualTo("loadout-notes");
+    assertThat(document.get("changeSet").get("loadoutId").stringValue()).isEqualTo(loadout);
+  }
+
+  @Test
+  void aSetOfNotesForMalformedLoadoutIdIsRefusedBeforeTheRelay() throws Exception {
+    post(
+            "/exchange/v1/me/loadouts/not-an-id/notes/changes",
+            example("change-set--loadoutNoteChangeSet/valid/add-change-delete.json"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].pointer").value("/id"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
+  }
+
+  @Test
+  void aLoadoutChangeSetOverItsLimitsIsTooLarge() throws Exception {
+    String op = "{\"op\":\"link\",\"externalId\":\"a\",\"loadoutId\":\"b\"}";
+    post(
+            "/exchange/v1/me/loadouts/changes",
+            "{\"ops\":[" + String.join(",", Collections.nCopies(101, op)) + "]}")
+        .andExpect(status().isContentTooLarge())
+        .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
+    String half =
+        "{\"op\":\"slots\",\"loadoutId\":\"b\",\"slotsVersion\":0,\"slots\":["
+            + String.join(",", Collections.nCopies(500, "{\"slot\":\"a\"}"))
+            + "],\"resetSlots\":["
+            + String.join(",", Collections.nCopies(501, "\"b\""))
+            + "]}";
+    String note = "{\"op\":\"set\",\"slot\":\"a\",\"text\":\"b\"}";
+    post(
+            "/exchange/v1/me/loadouts/" + UUID.randomUUID() + "/notes/changes",
+            "{\"ops\":[" + String.join(",", Collections.nCopies(101, note)) + "]}")
+        .andExpect(status().isContentTooLarge())
+        .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
+    post("/exchange/v1/me/loadouts/changes", "{\"ops\":[" + half + "," + half + "]}")
+        .andExpect(status().isContentTooLarge())
+        .andExpect(jsonPath("$.code").value("BATCH_TOO_LARGE"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
@@ -610,11 +714,18 @@ class ExchangeChangeRouteTest {
         .isEqualTo("blueprints");
     assertThat(MAPPER.readTree(staged.getValue()).at("/changeSet/ops/0/op").stringValue())
         .isEqualTo("add");
-    assertThat(Instant.parse(MAPPER.readTree(staged.getValue()).get("stagedAt").stringValue()))
-        .isBetween(start, Instant.now());
+    Instant stagedAt =
+        Instant.parse(MAPPER.readTree(staged.getValue()).get("stagedAt").stringValue());
+    assertThat(stagedAt).isBetween(start, Instant.now());
+    Instant deadline = context.getBean(IngestProperties.class).massChangeDeadline(stagedAt);
+    var expiry = ArgumentCaptor.forClass(BudgetExpiry.class);
     verify(budget)
         .reserve(
-            eq("versekit"), eq(member), startsWith(ExchangeBudget.PENDING_PREFIX), eq(321L), any());
+            eq("versekit"),
+            eq(member),
+            startsWith(ExchangeBudget.PENDING_PREFIX),
+            eq(321L),
+            expiry.capture());
     verify(budget)
         .settle(
             eq("versekit"),
@@ -623,12 +734,13 @@ class ExchangeChangeRouteTest {
             eq(321L),
             eq("ingest:handoff:x:hid-1"),
             eq(321L),
-            any());
+            expiry.capture());
+    assertThat(expiry.getAllValues())
+        .allSatisfy(value -> assertThat(value.from(stagedAt.plusSeconds(5))).isEqualTo(deadline));
     assertThat(staged() - before).isEqualTo(1.0);
   }
 
-  @Test
-  void aHeldBackMassChangeRecordsItsDigestForAResend() throws Exception {
+  private void holdBlueprintChange() {
     when(relay.forward(any(), anyString(), any(), any(), any(), any()))
         .thenReturn(
             new ExchangeRelay.Result(
@@ -638,15 +750,102 @@ class ExchangeChangeRouteTest {
     when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
         .thenReturn(new HandoffStagingService.Staged("hid-1", "ingest:handoff:x:hid-1", 321L));
     when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(321L);
+  }
+
+  private enum ExpiryStep {
+    HANDOFF,
+    SETTLEMENT,
+    DIGEST
+  }
+
+  @ParameterizedTest
+  @EnumSource(ExpiryStep.class)
+  void expiryDuringStagingReturnsNoConfirmationLink(ExpiryStep step) throws Exception {
+    holdBlueprintChange();
+    var failures =
+        meterRegistry.counter(
+            MetricNames.INGEST_HANDOFF_ERRORS,
+            MetricNames.TAG_REASON,
+            MetricNames.REASON_STAGING_UNAVAILABLE);
+    double failuresBefore = failures.count();
+    double stagedBefore = staged();
+    var ttl = context.getBean(IngestProperties.class).massChangeTtl();
+    var now = new AtomicReference<>(Instant.ofEpochMilli(System.currentTimeMillis()));
+    Runnable expire = () -> now.updateAndGet(start -> start.plus(ttl));
+    switch (step) {
+      case HANDOFF ->
+          when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
+              .thenAnswer(_ -> {
+                expire.run();
+                return new HandoffStagingService.Staged("hid-1", "ingest:handoff:x:hid-1", 321L);
+              });
+      case SETTLEMENT ->
+          when(budget.settle(
+                  eq("versekit"),
+                  eq(member),
+                  startsWith(ExchangeBudget.PENDING_PREFIX),
+                  anyLong(),
+                  anyString(),
+                  anyLong(),
+                  any()))
+              .thenAnswer(_ -> {
+                expire.run();
+                return true;
+              });
+      case DIGEST ->
+          doAnswer(
+                  _ -> {
+                    expire.run();
+                    return null;
+                  })
+              .when(stagingService)
+              .rememberMassChange(eq("versekit"), eq(member), any(), any());
+    }
+
+    try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+      clock.when(Instant::now).thenAnswer(_ -> now.get());
+      post("/exchange/v1/me/blueprints/changes", ADD)
+          .andExpect(status().isServiceUnavailable())
+          .andExpect(header().string("Retry-After", "60"))
+          .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+          .andExpect(jsonPath("$.confirmationUrl").doesNotExist());
+    }
+
+    if (step == ExpiryStep.HANDOFF) {
+      verify(budget)
+          .release(eq("versekit"), eq(member), startsWith(ExchangeBudget.PENDING_PREFIX), eq(321L));
+      verify(budget, never())
+          .settle(
+              anyString(),
+              anyString(),
+              startsWith(ExchangeBudget.PENDING_PREFIX),
+              anyLong(),
+              anyString(),
+              anyLong(),
+              any());
+    }
+    if (step != ExpiryStep.DIGEST) {
+      verify(stagingService, never()).rememberMassChange(anyString(), anyString(), any(), any());
+    }
+    assertThat(staged() - stagedBefore).isZero();
+    assertThat(failures.count() - failuresBefore).isEqualTo(1.0);
+    verify(idempotency, never()).store(anyString(), any());
+  }
+
+  @Test
+  void aHeldBackMassChangeRecordsItsDigestForAResend() throws Exception {
+    holdBlueprintChange();
 
     post("/exchange/v1/me/blueprints/changes", ADD).andExpect(status().isConflict());
 
     verify(stagingService)
         .rememberMassChange(
-            "versekit",
-            member,
-            new HandoffStagingService.HeldMassChange(
-                "digest-1", "hid-1", "40 removals in 24 hours."));
+            eq("versekit"),
+            eq(member),
+            eq(
+                new HandoffStagingService.HeldMassChange(
+                    "digest-1", "hid-1", "40 removals in 24 hours.")),
+            any(Instant.class));
   }
 
   @Test

@@ -76,6 +76,27 @@ public final class ExchangeRoutes {
   /** The member's loaner feed below {@link #GATEWAY} (REQ-XCH-058, REQ-XCH-060). */
   public static final String MEMBER_LOANERS = MEMBER + "loaners";
 
+  /** The member's loadout feed below {@link #GATEWAY} (REQ-LXCH-003). */
+  public static final String MEMBER_LOADOUTS = MEMBER + "loadouts";
+
+  /** The private notes of a loadout below its id (REQ-LXCH-007). */
+  public static final String NOTES = "/notes";
+
+  /** The share of a loadout below its id (REQ-LXCH-009). */
+  public static final String SHARE = "/share";
+
+  /** Ends the share of a loadout, below {@link #SHARE} (REQ-LXCH-009). */
+  public static final String END = "/end";
+
+  /** Copies a shared loadout onto an own ship, below {@link #MEMBER_LOADOUTS} (REQ-LXCH-009). */
+  public static final String TAKE_OVER = "/take-over";
+
+  /** Opens a share code, below {@link #GATEWAY} (REQ-LXCH-009). */
+  public static final String OPEN_SHARE_CODE = "/share-codes/open";
+
+  /** The resolved view of a loadout below its id (REQ-LXCH-004). */
+  public static final String RESOLVED = "/resolved";
+
   /** The member's patch-change read below {@link #GATEWAY} (REQ-PATCH-050). */
   public static final String MEMBER_PATCH_CHANGE = MEMBER + "patch-change";
 
@@ -354,6 +375,31 @@ public final class ExchangeRoutes {
           write(HttpMethod.POST, GATEWAY + MEMBER_SHIPS + CHANGES, "exchange.hangar.write"),
           route(HttpMethod.GET, GATEWAY + MEMBER_LOANERS, "exchange.hangar.read"),
           write(HttpMethod.POST, GATEWAY + MEMBER_LOANERS + CHANGES, "exchange.hangar.write"),
+          route(HttpMethod.GET, GATEWAY + MEMBER_LOADOUTS, "exchange.loadouts.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + RESOLVED,
+              "exchange.loadouts.read"),
+          write(HttpMethod.POST, GATEWAY + MEMBER_LOADOUTS + CHANGES, "exchange.loadouts.write"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + NOTES,
+              "exchange.loadouts.notes"),
+          write(
+              HttpMethod.POST,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + NOTES + CHANGES,
+              "exchange.loadouts.notes"),
+          write(
+              HttpMethod.POST,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + SHARE,
+              "exchange.loadouts.share"),
+          write(
+              HttpMethod.POST,
+              GATEWAY + MEMBER_LOADOUTS + "/{id}" + SHARE + END,
+              "exchange.loadouts.share"),
+          write(HttpMethod.POST, GATEWAY + MEMBER_LOADOUTS + TAKE_OVER, "exchange.loadouts.write"),
+          route(HttpMethod.POST, GATEWAY + OPEN_SHARE_CODE, "exchange.loadouts.read")
+              .orWith("exchange.traderoutes.plan"),
           route(HttpMethod.GET, GATEWAY + MEMBER_REFINERY_ORDERS, "exchange.refinery.read"),
           write(
               HttpMethod.POST,
@@ -562,6 +608,7 @@ public final class ExchangeRoutes {
         method,
         PathPatternParser.defaultInstance.parse(path),
         capability,
+        null,
         false,
         null,
         false,
@@ -582,6 +629,7 @@ public final class ExchangeRoutes {
         method,
         PathPatternParser.defaultInstance.parse(path),
         capability,
+        null,
         false,
         null,
         false,
@@ -603,6 +651,7 @@ public final class ExchangeRoutes {
         HttpMethod.GET,
         PathPatternParser.defaultInstance.parse(path),
         capability,
+        null,
         false,
         domain,
         page,
@@ -623,6 +672,7 @@ public final class ExchangeRoutes {
         method,
         PathPatternParser.defaultInstance.parse(path),
         capability,
+        null,
         true,
         null,
         false,
@@ -635,6 +685,8 @@ public final class ExchangeRoutes {
    * @param method the method
    * @param pattern the path pattern
    * @param capability the capability it needs, or {@link #PER_KIND}
+   * @param otherCapability a second capability that admits the route as well, or {@code null}; the
+   *     backend then answers by the one held
    * @param write whether the route writes, and so counts against the daily quota
    * @param catalogDomain the catalogue domain a catalogue read serves, or {@code null} for every
    *     other route; a catalogue read is limited by the catalogue limits alone (REQ-CATX-014)
@@ -646,6 +698,7 @@ public final class ExchangeRoutes {
       @NotNull HttpMethod method,
       @NotNull PathPattern pattern,
       @NotNull String capability,
+      @Nullable String otherCapability,
       boolean write,
       @Nullable String catalogDomain,
       boolean catalogPage,
@@ -656,6 +709,17 @@ public final class ExchangeRoutes {
 
     /** The account check's path, which has its own hourly limit. */
     static final String ACCOUNT_CHECK = "/exchange/v1/me/account-check";
+
+    /**
+     * Lets a second capability admit the route as well.
+     *
+     * @param other the second capability
+     * @return the same route for either capability
+     */
+    private @NotNull Route orWith(@NotNull String other) {
+      return new Route(
+          method, pattern, capability, other, write, catalogDomain, catalogPage, scopeTransition);
+    }
 
     /**
      * Whether this is the account check.
@@ -730,8 +794,9 @@ public final class ExchangeRoutes {
      * Whether a set of capabilities admits this route.
      *
      * @param granted the capabilities both the token and the registry hold
-     * @return {@code true} when the route's capability is among them; for {@link #PER_KIND} when
-     *     the scope of some kind is, the controller then checks the request's own kind
+     * @return {@code true} when one of the route's capabilities is among them; for {@link
+     *     #PER_KIND} when the scope of some kind is, the controller then checks the request's own
+     *     kind
      */
     public boolean admits(@Nullable Set<String> granted) {
       if (granted == null || granted.isEmpty()) {
@@ -740,7 +805,8 @@ public final class ExchangeRoutes {
       if (PER_KIND.equals(capability)) {
         return RESOLVE_KIND_SCOPES.values().stream().anyMatch(granted::contains);
       }
-      return granted.contains(capability);
+      return granted.contains(capability)
+          || (otherCapability != null && granted.contains(otherCapability));
     }
   }
 }

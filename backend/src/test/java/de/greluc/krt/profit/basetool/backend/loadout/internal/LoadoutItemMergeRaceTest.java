@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.backend.loadout.internal.WaitingWrit
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueReconciliationBusyException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutAttempt;
@@ -32,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -59,7 +61,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * A write that names an item a merge retires waits for the merge without holding what the merge
- * locks, so the merge finishes: a save and a copy are refused as stale, an undo leaves the item out
+ * locks, so the merge finishes: a save and a copy are refused as stale, an undo leaves the item
+ * out. A merge that meets a loadout another write holds gives up instead of waiting
  * (REQ-LOADOUT-015, REQ-LOADOUT-019, REQ-LOADOUT-020).
  */
 @SpringBootTest
@@ -166,6 +169,35 @@ class LoadoutItemMergeRaceTest {
   }
 
   @Test
+  void aMergeThatMeetsAHeldLoadout_isBusy_andNeverDeadlocksWithAWriteOfSeveralLoadouts() {
+    save(0, EquipmentFixtures.entry(EquipmentFixtures.SHIELD, parts.otherShield));
+    UUID second =
+        commands.create(member.getId(), ship, new LoadoutCreateRequest("Second", null)).id();
+    LoadoutEquipmentRequest naming =
+        new LoadoutEquipmentRequest(
+            0L, List.of(EquipmentFixtures.entry(AFT, parts.otherShield)), null, List.of());
+
+    try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+      transactions.executeWithoutResult(_ -> {
+        batch.attempt(c ->
+            c.changeLabel(member.getId(), loadout, new LoadoutLabelRequest("Renamed", null, 0L)));
+        Future<?> merge = pool.submit(this::moveOntoTheSurvivor);
+
+        assertThatThrownBy(() -> merge.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            .hasCauseInstanceOf(CatalogueReconciliationBusyException.class);
+        assertThat(batch.attempt(c -> c.saveEquipment(member.getId(), second, naming)))
+            .isInstanceOf(LoadoutAttempt.Stored.class);
+      });
+    }
+    moveOntoTheSurvivor();
+
+    assertThat(service.view(member.getId(), loadout).entries())
+        .containsExactly(EquipmentFixtures.stored(EquipmentFixtures.SHIELD, survivor));
+    assertThat(service.view(member.getId(), second).entries())
+        .containsExactly(EquipmentFixtures.stored(AFT, survivor));
+  }
+
+  @Test
   void anUndoThatRestoresTheRetiredItem_leavesItOut() throws Exception {
     save(
         0,
@@ -182,6 +214,13 @@ class LoadoutItemMergeRaceTest {
     UUID restored = loadouts.view(member.getId(), ship).loadouts().getFirst().id();
     assertThat(service.view(member.getId(), restored).entries())
         .containsExactly(EquipmentFixtures.stored(AFT, survivor));
+  }
+
+  private void moveOntoTheSurvivor() {
+    transactions.executeWithoutResult(_ -> {
+      items.lockReconciliationRows(List.of(parts.otherShield, survivor));
+      participant.reassignGameItem(parts.otherShield, survivor);
+    });
   }
 
   private void assertRefusedAsStale(long version, SlotEntryRequest... entries) throws Exception {
