@@ -33,7 +33,9 @@ bump stored the same browsers again.
    them over and runs the full `./gradlew build`. The build cache addresses an entry by its inputs, so
    an entry that does not fit is not used. Without such a run or artifact, the push run builds
    everything itself.
-4. **Only that push run writes the Gradle caches.** Every other workflow restores them read-only.
+4. **Only the protected `main` push writes the Gradle caches and receives the configuration-cache
+   encryption key.** Read-only jobs can reuse dependencies and task outputs. They generate their own
+   local configuration cache. Release jobs can opt out of restoration entirely.
    A workflow calls `setup-jdk-gradle` itself: inside another local composite action its post step
    loses `cache-read-only` ([actions/runner#2030](https://github.com/actions/runner/issues/2030))
    and saves over 1 GB per pull request.

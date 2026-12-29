@@ -80,7 +80,6 @@ jobs:
         uses: ./.github/actions/setup-jdk-gradle
         with:
           cache-read-only: 'true'
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Verify the Linux files and reformat with spotlessApply
         if: steps.plan.outputs.action == 'publish'

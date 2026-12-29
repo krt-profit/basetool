@@ -111,6 +111,13 @@ jobs:
           fi
           python3 -c "import yaml; print('PyYAML', yaml.__version__)"
 
+      - name: Check Gradle cache permissions and the merge queue handoff
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_gradle_cache.py
+          bash .github/scripts/test_take_over_build_cache.sh
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh

@@ -4870,9 +4870,12 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
   passed.
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
-  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
+  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`.
+  The lookup checks the repository, event and commit again before downloading any artifact. Without
   such a run it builds everything itself, for which this job alone may take 60 minutes.
-- **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
+- **Only the protected `main` push writes the Gradle caches** and receives `GRADLE_ENCRYPTION_KEY`
+  for encrypted configuration-cache entries. Other jobs can read dependencies and task outputs
+  without receiving the key. A job that disables the cache neither restores nor saves it. The workflow
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
@@ -4897,13 +4900,16 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
+- [x] The cache tests check every workflow's Gradle setup and reject handoffs from a pull request,
+  another repository, another commit or a failed merge group.
 - [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
 - [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
   group ran.
 - [ ] The Actions caches stay below 10 GB for a week after the change.
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
-`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` · `build-logic`
+`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` ·
+`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` · `build-logic`
 (`basetool.test-parts-conventions`) ·
 `backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·

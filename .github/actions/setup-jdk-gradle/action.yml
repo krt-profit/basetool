@@ -22,9 +22,8 @@ inputs:
   cache-encryption-key:
     description: >
       Passed to setup-gradle as `cache-encryption-key`: the base64 AES key that encrypts the
-      configuration-cache data kept in the Actions cache. A composite action cannot read secrets, so
-      each workflow passes the GRADLE_ENCRYPTION_KEY repository secret; an empty value (a fork pull
-      request) leaves the key unset.
+      configuration-cache data kept in the Actions cache. Only the protected main push in ci.yml
+      receives the key. Read-only jobs use dependencies and task outputs without a shared key.
     required: false
     default: ''
 
