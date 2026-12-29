@@ -25,6 +25,7 @@ GAUGE|basetool.loadout.reports|{kind=share, state=closed}|null
 GAUGE|basetool.loadout.reports|{kind=share, state=open}|null
 GAUGE|basetool.loadout.reports|{kind=value, state=closed}|null
 GAUGE|basetool.loadout.reports|{kind=value, state=open}|null
+GAUGE|basetool.loadout.status.recheck.oldest.age|{}|seconds
 GAUGE|basetool.loadouts|{state=active}|null
 GAUGE|basetool.loadouts|{state=dormant}|null
 GAUGE|basetool.loadouts|{state=shared}|null

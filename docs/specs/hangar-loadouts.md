@@ -411,12 +411,20 @@ qualities, its note and everything below it to another slot of the same loadout.
   without the notes; the mark keeps its time, so a later patch change treats it like any other
   (REQ-LOADOUT-023). An item the catalogue no longer holds is left out,
   and the answer of the undo says which.
+- **The member's undo names each left-out item** with its loadout, its slot or the paint, and the name it
+  had when the journal kept the state; a row without names shows the slot alone. The slot has the name of
+  the loadout page, below the slots it sits in (REQ-LOADOUT-030); a slot the game no longer knows shows its
+  path. It lists 100 at most and always the total. This holds for every loadout an undo sets back (REQ-LXCH-008). An admin's undo lists
+  none: its run keeps the entries it skipped and the loadouts that came back inactive, not the parts that
+  were left out.
 
 **Acceptance**
 
 - [x] Each row of the table holds, for loadouts, entries and notes.
 - [x] The confirmation shows the number, and none when there is none.
-- [ ] The undo of a ship deletion names, per loadout, the parts that were left out.
+- [x] The undo of a ship deletion names, per loadout, the parts that were left out, and their slots as the
+  loadout page does. *`ExchangeLoadoutUndoLeftOutTest`, `MemberSlotTrailsTest`,
+  `ConnectedAppsPageControllerMvcTest`*
 
 The number of a ship's loadouts and the number of all loadouts of a member come with the marks of
 REQ-LOADOUT-026. When it cannot be read, the confirmation says that loadouts go too. A new type for a
@@ -442,11 +450,16 @@ owner on 2026-12-24.
 | a merge of two accounts that drops a duplicate loaner | yes, to the account that stays |
 | the member's own delete, „Hangar leeren" or change of a ship, the loaners it ends included | no |
 | the member's hangar import | no |
-| a connected application, its undo included | no |
+| a connected application's own write | no |
+| an administrator's bulk undo of an application's writes, for the loaners it ends | yes |
+| the member's undo of them, for the loaners it ends | no, its answer names the loadouts |
 | the erasure of the account | no |
 
 - The import and a connected application act for the member, so their writes count as the member's own.
-- An administrator who works in their own hangar is the member.
+- An undo that takes back a ship the application created takes only the application's own loadouts along
+  (REQ-LXCH-008), so it sends nothing for that ship.
+- An administrator who works in their own hangar is the member. Their own bulk undo tells them all the
+  same, because its result names no loadout.
 - One change sends a member one notice, however many ships go and in however many steps. None is sent
   when no loadout went.
 - The notice carries no name of a loadout or of a ship.
@@ -459,8 +472,8 @@ owner on 2026-12-24.
 - [x] The text reads in the singular for one loadout, in German and in English.
 - [x] A change that rolls back sends nothing.
 
-**Tests:** `LostLoadoutNoticesTest`, `LoanerTriggerTest`, `ShipTypeMergeLoanersIntegrationTest`,
-`LoanerAccountMergeIntegrationTest`, `LoadoutsLostNoticeWordingTest`
+**Tests:** `LostLoadoutNoticesTest`, `LoanerTriggerTest`, `ExchangeUndoLoanersTest`,
+`ShipTypeMergeLoanersIntegrationTest`, `LoanerAccountMergeIntegrationTest`, `LoadoutsLostNoticeWordingTest`
 
 #### REQ-LOADOUT-020 — Catalogue merges move entries
 
@@ -477,10 +490,16 @@ ship-type merge follows REQ-LOADOUT-019.
   the item out.
 - [x] A write whose item stays locked, as during a P4K APPLY, answers `409 PESSIMISTIC_LOCK` before the
   page gives up, and nothing is stored later.
+- [x] A merge that meets a loadout another write holds gives up at once and moves its entries in a later
+  attempt.
 
 A save, a copy, a take-over and an undo hold the items they name before they write a loadout, in the
 order in which a merge locks both. A member's write waits for its ship and its items together at most as
-long as REQ-DATA-034 allows.
+long as REQ-DATA-034 allows. A change set of a connected application holds the items of all its ops at once
+and waits for them that long after it locked its ships (REQ-LXCH-006), and an undo waits that long for each of
+its locks (REQ-LXCH-008). A merge never waits for a loadout, because a transaction that
+writes several can hold one and then wait for an item of the next: it rolls back and is tried again, as
+with a held stock lot.
 
 **Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`, `BusyItemRefusalTest`
 
@@ -699,6 +718,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
   the overflow menu.
 - Beside the active mark the editor says who sees that loadout: officer reach in the ship's unit, and
   managers and participants of a mission the ship is assigned to.
+- On an inactive loadout it says that admins see it. When the loadout is shared or chosen for a mission, it
+  names those circles too; otherwise it says that sharing or choosing it widens the circle.
 - Deleting asks first. The confirmation says that notes go too, that the default loadout counts from
   then on when the active one is deleted, and which unfinished missions the member had chosen it for.
 - A loadout that is gone when the deletion arrives, as after one whose answer got lost, counts as deleted.
@@ -984,6 +1005,9 @@ Erkul link. A shared loadout says so there, and the admin can end the share (REQ
 not shown.
 
 - **Notes stay hidden from admins,** and so does whether there are any.
+- A ship change, a loadout change or a reconnect refreshes an open loadout window independently
+  of the list. If the admin is filtering or changing pages, the list refresh waits and uses the
+  resulting address. *`hangar-page.test.mjs`*
 - An admin can delete a loadout but not create or edit one. The confirmation says that notes would go
   with it and that the admin cannot see whether there are any. The member is told.
 
@@ -1009,6 +1033,7 @@ REQ-TRADE-090.
   recipient.
 - **The share is live.** The page follows the owner's changes without a reload.
 - The editor always shows that a loadout is shared, with its code, its link and „Freigabe beenden".
+  The dialog to end sharing names that action in both its title and its confirmation button.
 - The owner is not told who opens or takes it over, and no such count is shown to them.
 - A copy of a loadout is not shared.
 
@@ -1215,8 +1240,8 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 
 - [x] Each write of the table records exactly one event of its type, in the transaction of the write. The
   end of a share by an undo has the box below.
-- [ ] A share an undo ends is recorded as `LOADOUT_SHARE_ENDED` with the undo as its cause; the exchange
-  (#2821) brings the undo.
+- [x] A share an undo ends is recorded as `LOADOUT_SHARE_ENDED` with the undo as its cause, in the
+  transaction of the undo. *`ExchangeLoadoutUndoSharesTest`*
 - [x] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
 - [x] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
 

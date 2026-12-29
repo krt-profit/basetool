@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.ChosenLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutMissionDto;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -48,6 +49,14 @@ public class MissionChosenLoadouts implements ChosenLoadoutObserver {
     return List.copyOf(
         choices.findUnfinishedMissions(
             loadoutIds, UnitShipRelease.FINISHED_STATUSES, Limit.of(MAX_MISSIONS)));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull Set<UUID> chosenAmong(@NotNull Collection<UUID> loadoutIds) {
+    return loadoutIds.isEmpty()
+        ? Set.of()
+        : Set.copyOf(choices.findChosenAmong(loadoutIds, UnitShipRelease.FINISHED_STATUSES));
   }
 
   @Override

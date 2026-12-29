@@ -71,7 +71,8 @@ public class RestClientConfig {
   /**
    * Timeout on the exchange relay once connected: about three times the p99 of a 500-op stock
    * change set with the admitted number of large sets in flight, and below the idempotency claim's
-   * lifetime, so a write the backend commits is answered rather than failed (REQ-XCH-023).
+   * lifetime (REQ-XCH-023). A write that takes longer is answered {@code 502}; the backend can
+   * still commit it, and a repeat under its key runs again (REQ-XCH-020).
    */
   static final Duration EXCHANGE_READ_TIMEOUT = Duration.ofSeconds(30);
 

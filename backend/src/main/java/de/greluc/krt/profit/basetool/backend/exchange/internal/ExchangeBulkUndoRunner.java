@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AsyncConfig;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.platform.api.BusyRetry;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import jakarta.annotation.PostConstruct;
@@ -31,6 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -38,7 +41,8 @@ import org.springframework.stereotype.Component;
 /**
  * Works through an admin's bulk undo on the single-thread bulk undo executor (REQ-XCH-034): member
  * by member, each in its own transaction, as the admin who started it, and instrumented as the
- * {@code exchange_bulk_undo} job.
+ * {@code exchange_bulk_undo} job. A member something of whom stays locked is tried again in a new
+ * transaction ({@link BusyRetry}).
  */
 @Slf4j
 @Component
@@ -122,14 +126,18 @@ public class ExchangeBulkUndoRunner {
               run.getResource() == null ? null : run.getResource().name());
       for (UUID member : members) {
         try {
-          step.processMember(run, client, member);
+          BusyRetry.whileBusy(
+              () -> step.processMember(run, client, member), ExchangeBulkUndoRunner::gaveWay);
         } catch (RuntimeException e) {
           failed++;
           log.warn(
               "Bulk undo run {} could not process one member: {}",
               runId,
               e.getClass().getSimpleName());
-          step.recordFailure(runId, member);
+          step.recordFailure(
+              runId,
+              member,
+              gaveWay(e) ? ExchangeUndoSkipReason.BUSY : ExchangeUndoSkipReason.FAILED);
         }
         processed++;
       }
@@ -146,5 +154,11 @@ public class ExchangeBulkUndoRunner {
           "Bulk undo run " + runId + " could not process " + failed + " member(s)");
     }
     return processed;
+  }
+
+  /** Tells whether an undo failed because another transaction kept a lock it needs. */
+  private static boolean gaveWay(@NotNull RuntimeException failure) {
+    return failure instanceof PessimisticLockingFailureException
+        || failure instanceof ShipsBusyException;
   }
 }

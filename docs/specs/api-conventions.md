@@ -294,7 +294,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `NOT_ACCEPTABLE` (`406`) — 26 codes.
 - **One enum per module, in the module's `api` package** — `bank.api.BankProblemCode` (the 20
   `BANK_*` codes, among them `BANK_APPROVER_NOTE_REQUIRED`, 400, REQ-BANK-041), `exchange.api.ExchangeProblemCode` (`ACTING_MEMBER_REFUSED`, which the exchange
-  module's `ActingMemberFilter` answers), `inventory.api.InventoryProblemCode` (`OVER_ALLOCATION`),
+  module's `ActingMemberFilter` answers, and `EXCHANGE_UNDO_RUNNING`, `409`, REQ-XCH-022), `inventory.api.InventoryProblemCode` (`OVER_ALLOCATION`),
   `joborder.api.JobOrderProblemCode` (`PRODUCTION_ALLOCATION`, `MONEY_PROVISION_REFUSED`),
   `refinery.api.RefineryProblemCode` (`MISSION_PARTICIPANT_REQUIRED`),
   `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`; `MISSION_FINISHED`, REQ-MISSION-040),

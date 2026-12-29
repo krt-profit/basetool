@@ -48,7 +48,7 @@ final class P4kStoredRows {
   /** The tables of a run itself, of other parts of the backend and of what a run tells by. */
   private static final String OTHER_TABLES =
       "^(p4k_import.*|p4k_review.*|p4k_correction.*|.*_loadout_digest"
-          + "|external_sync_report|.*audit.*|flyway.*|spring_session.*)$";
+          + "|loadout_status_recheck|external_sync_report|.*audit.*|flyway.*|spring_session.*)$";
 
   /** The columns that say when, how often and by whom a row was written. */
   private static final String WRITTEN = "^(version|created_at|updated_at|.*origin.*)$";

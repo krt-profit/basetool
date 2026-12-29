@@ -24,6 +24,9 @@
         padding: 0;
         list-style: none;
     }
+    .ca-capabilities .chip {
+        white-space: normal;
+    }
     .ca-muted {
         margin: 0;
         color: var(--color-gray-2-text);
@@ -38,6 +41,9 @@
     .ca-undone td {
         opacity: 0.6;
     }
+    .ca-undo-result {
+        overflow-wrap: anywhere;
+    }
     .ca-undo-result h3 {
         margin: var(--space-3) 0 var(--space-2);
         font-size: var(--fs-sm);
@@ -45,7 +51,7 @@
     .ca-undo-result p {
         margin: 0;
     }
-    .ca-undo-skipped {
+    .ca-undo-list {
         margin: 0;
         padding-left: var(--space-4);
     }

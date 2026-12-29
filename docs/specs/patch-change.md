@@ -1317,7 +1317,7 @@ read; an admin role widens nothing.
 ### REQ-PATCH-052 — An exchange client makes the member's choice with the web's rules
 
 Under the capability `exchange.patch.write`, which the registry grants only together with
-`exchange.patch.read` (`error.exchange.client.patchWriteNeedsRead`),
+`exchange.patch.read` (`error.exchange.client.partnerMissing.exchange.patch.write`),
 `POST /exchange/v1/me/patch-change/home-location` with `{"location": "<id>", "patchChange": "<id>"}`,
 the phase the client's read showed (REQ-PATCH-062), makes the member's
 choice with the rules of REQ-PATCH-021 and REQ-PATCH-022 and runs the same relocation in the same
@@ -1554,7 +1554,8 @@ transaction can hold one; its lock count grows with its material scopes and rows
 Lager's lots, and the rows it planned stay as they were until it locks them.
 
 Every write that locks a row the trigger also locks takes the hierarchy lock before that row: the
-web and exchange refinery-order writes, the decisions on a supply pledge, a purchasing deal's lock,
+web and exchange refinery-order writes and the undo of the latter, the decisions on a supply pledge, a
+purchasing deal's lock,
 the job-order money notice guard, the account erasure and the account merge. The effects run in one
 fixed order: stock, ships, refinery orders, money, reputation, active loadouts, home-location phase.
 

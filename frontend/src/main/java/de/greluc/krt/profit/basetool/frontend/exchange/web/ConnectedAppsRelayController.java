@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 import de.greluc.krt.profit.basetool.frontend.exchange.client.ExchangeBackendClient;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoRequestDto;
 import jakarta.validation.Valid;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,9 @@ public class ConnectedAppsRelayController {
 
   /** Talks to the backend. */
   private final ExchangeBackendClient exchangeClient;
+
+  /** Names the slots of what an undo left out. */
+  private final LeftOutSlotNames leftOutSlotNames;
 
   /**
    * Disconnects a whole client for the member.
@@ -95,24 +99,29 @@ public class ConnectedAppsRelayController {
   }
 
   /**
-   * Undoes a client's writes to the member's blueprints, stock and ships since a point in time.
+   * Undoes the client's journaled changes since the selected time.
    *
    * @param clientId the client id; anything outside the registry's shape is refused here
    * @param request the point in time
+   * @param locale the page's language, in which slots are named
    * @return the entries restored and skipped, {@code 400} for a malformed id, or the relayed
    *     backend error
    */
   @PostMapping(value = "/{clientId}/undo", headers = "X-Requested-With=XMLHttpRequest")
   public ResponseEntity<Object> undo(
       @PathVariable @NotNull String clientId,
-      @Valid @RequestBody @NotNull ExchangeUndoRequestDto request) {
+      @Valid @RequestBody @NotNull ExchangeUndoRequestDto request,
+      @NotNull Locale locale) {
     if (!CLIENT_ID.matcher(clientId).matches()) {
       return ResponseEntity.badRequest().build();
     }
     return relay(
         log,
         "undo exchange client writes (ajax)",
-        () -> ResponseEntity.ok(exchangeClient.undoClientWrites(clientId, request)));
+        () ->
+            ResponseEntity.ok(
+                leftOutSlotNames.worded(
+                    exchangeClient.undoClientWrites(clientId, request), locale)));
   }
 
   /**

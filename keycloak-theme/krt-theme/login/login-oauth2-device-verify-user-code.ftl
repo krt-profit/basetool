@@ -5,7 +5,6 @@
         ${msg("oauth2DeviceVerificationTitle")}
     <#elseif section = "form">
         <div class="login-container">
-            <h1>${msg("oauth2DeviceVerificationTitle")}</h1>
             <div class="krt-warning-box" role="note" id="krt-device-phishing-warning">
                 <strong>${msg("krtDeviceWarningTitle")}</strong>
                 <p>${msg("krtDeviceWarningText")}</p>

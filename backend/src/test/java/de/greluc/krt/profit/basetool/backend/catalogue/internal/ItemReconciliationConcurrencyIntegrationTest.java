@@ -73,6 +73,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
   @Autowired private StockCommands stock;
   @Autowired private AuditRecorder auditRecorder;
+  @Autowired private ItemSelectabilityAnnouncer selectability;
   @Autowired private LockWaitBound waitBound;
 
   @Test
@@ -105,6 +106,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
             reports,
             p4kConflicts,
             auditRecorder,
+            selectability,
             waitBound);
 
     try (var pool = Executors.newFixedThreadPool(2)) {

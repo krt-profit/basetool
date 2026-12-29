@@ -128,6 +128,11 @@ public class ConnectedAppsController {
               + " unless it was changed afterwards; Materialbörse offers are not restored.")
   @ApiResponse(responseCode = "200", description = "The entries restored and skipped")
   @ApiResponse(responseCode = "404", description = "The client is not registered")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "Another undo of the member runs (EXCHANGE_UNDO_RUNNING), or another change locks the"
+              + " member's ships and loaners (HANGAR_LOANERS_BUSY); nothing was changed")
   public ResponseEntity<ExchangeUndoResultDto> undo(
       @PathVariable @NotNull String clientId,
       @NotNull @Valid @RequestBody ExchangeUndoRequestDto request,

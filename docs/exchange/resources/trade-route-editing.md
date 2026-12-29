@@ -37,10 +37,11 @@ schemas refuse them.
   with a `replan` without `base`.
 - A `request` replaces the base's as a whole and follows the rules of a
   [search](trade-routes.md#searching), scopes included. Taken over from the base, its hangar ships
-  count with their default loadout.
-- A base with a hangar ship needs scope `exchange.hangar.read` in every step, otherwise
-  `403 SCOPE_MISSING`, also when the step sends a `request` of its own: the answer shows the base's
-  figures beside the new ones.
+  keep the loadout chosen there with scope `exchange.loadouts.read`; without it they count with their
+  default one.
+- A base with a hangar ship needs scope `exchange.hangar.read` in every step, and one in which a stored
+  loadout counts also `exchange.loadouts.read`, otherwise `403 SCOPE_MISSING`, also when the step sends
+  a `request` of its own: the answer shows the base's figures beside the new ones.
 - Ships with values of their own (`frozenShipValues` in the base's job) keep them only while the
   step sends no `request`.
 

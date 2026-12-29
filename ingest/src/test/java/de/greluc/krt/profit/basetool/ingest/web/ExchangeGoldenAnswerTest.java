@@ -562,11 +562,39 @@ class ExchangeGoldenAnswerTest {
         post(
             "/me/ships/changes", fixture("change-set--shipChangeSet/valid/link-then-upsert.json")));
     routes.put("route-get-loaners", get("/me/loaners?limit=10"));
+    routes.put("route-get-loadouts", get("/me/loadouts?limit=10"));
+    routes.put(
+        "route-get-loadout-resolved",
+        get("/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/resolved"));
     routes.put(
         "route-post-loaner-changes",
         post(
             "/me/loaners/changes",
             fixture("change-set--loanerChangeSet/valid/update-hide-show.json")));
+    routes.put(
+        "route-get-loadout-notes", get("/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/notes"));
+    routes.put(
+        "route-post-loadout-note-changes",
+        post(
+            "/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/notes/changes",
+            fixture("change-set--loadoutNoteChangeSet/valid/add-change-delete.json")));
+    routes.put(
+        "route-post-loadout-share",
+        post("/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/share", "{}"));
+    routes.put(
+        "route-post-loadout-share-end",
+        post("/me/loadouts/9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01/share/end", "{}"));
+    routes.put(
+        "route-post-loadout-take-over",
+        post("/me/loadouts/take-over", fixture("loadout-share--takeOver/valid/onto-a-ship.json")));
+    routes.put(
+        "route-post-share-code-open",
+        post("/share-codes/open", fixture("loadout-share--code/valid/as-typed.json")));
+    routes.put(
+        "route-post-loadout-changes",
+        post(
+            "/me/loadouts/changes",
+            fixture("change-set--loadoutChangeSet/valid/change-one-slot.json")));
     routes.put("route-get-refinery-orders", get("/me/refinery-orders?limit=10"));
     routes.put(
         "route-post-refinery-order-changes",
@@ -854,10 +882,27 @@ class ExchangeGoldenAnswerTest {
         case "GET /api/v1/exchange/me/stock" -> fixture("page--stockPage/valid/snapshot.json");
         case "GET /api/v1/exchange/me/ships" -> SHIP_PAGE;
         case "GET /api/v1/exchange/me/loaners" -> fixture("page--loanerPage/valid/feed.json");
+        case "GET /api/v1/exchange/me/loadouts" -> fixture("page--loadoutPage/valid/feed.json");
+        case "GET /api/v1/exchange/me/loadouts/{id}/resolved" ->
+            fixture("resolved-loadout/valid/stand-in-and-empty-slot.json");
         case "POST /api/v1/exchange/me/loaners/changes" ->
             "{\"dryRun\":false,\"applied\":3,\"unchanged\":1,\"notApplied\":0,"
                 + "\"results\":[{\"index\":3,\"result\":\"unchanged\"}],"
                 + "\"detachedFromMissions\":1}";
+        case "GET /api/v1/exchange/me/loadouts/{id}/notes" ->
+            fixture("loadout-notes/valid/one-gone-slot.json");
+        case "POST /api/v1/exchange/me/loadouts/{id}/notes/changes" ->
+            "{\"dryRun\":false,\"applied\":3,\"unchanged\":0,\"notApplied\":0,\"results\":[]}";
+        case "POST /api/v1/exchange/me/loadouts/{id}/share" ->
+            fixture("loadout-share--share/valid/shared.json");
+        case "POST /api/v1/exchange/me/loadouts/{id}/share/end" ->
+            fixture("loadout-share--share/valid/ended.json");
+        case "POST /api/v1/exchange/me/loadouts/take-over" ->
+            fixture("loadout-share--takenOver/valid/numbered.json");
+        case "POST /api/v1/exchange/share-codes/open" ->
+            fixture("loadout-share--opened/valid/loadout.json");
+        case "POST /api/v1/exchange/me/loadouts/changes" ->
+            fixture("change-result/valid/loadout-slots-refused.json");
         case "GET /api/v1/exchange/me/refinery-orders" ->
             fixture("page--refineryOrderPage/valid/snapshot.json");
         case "POST /api/v1/exchange/me/refinery-orders/changes" ->

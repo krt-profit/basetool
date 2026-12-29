@@ -63,18 +63,20 @@ class TradeRouteStepMapper {
    * @param step the step
    * @param inherited the request the step takes over from its base, or {@code null} without one
    * @param references resolves its references
+   * @param loadouts what the client may do with the member's loadouts
    * @return the edit
    */
   @NotNull
   RouteEdit edit(
       @NotNull ExchangeTradeRouteStepDto step,
       @Nullable RouteRequest inherited,
-      @NotNull TradeRouteReferences references) {
+      @NotNull TradeRouteReferences references,
+      @NotNull TradeRouteLoadoutAccess loadouts) {
     ExchangeTradeRouteBaseDto base = step.base();
     ExchangeTradeRouteRequestDto request = step.request();
     return new RouteEdit(
         base == null ? null : base(base),
-        request == null ? inherited : requests.request(request, "/request", references),
+        request == null ? inherited : requests.request(request, "/request", references, loadouts),
         stops(step.stops(), references),
         marks(step.marks(), references),
         null);
@@ -97,16 +99,18 @@ class TradeRouteStepMapper {
    * @param step the step
    * @param inherited the request of its base, or {@code null} without one
    * @param references resolves its references
+   * @param loadouts what the client may do with the member's loadouts
    * @return the route tool's request
    */
   @NotNull
   RouteReplanRequest replan(
       @NotNull ExchangeTradeRouteReplanDto step,
       @Nullable RouteRequest inherited,
-      @NotNull TradeRouteReferences references) {
+      @NotNull TradeRouteReferences references,
+      @NotNull TradeRouteLoadoutAccess loadouts) {
     List<ExchangeTradeTakenDto> taken = Objects.requireNonNullElse(step.taken(), List.of());
     return new RouteReplanRequest(
-        edit(step, inherited, references),
+        edit(step, inherited, references, loadouts),
         modeOf(step),
         IntStream.range(0, taken.size())
             .mapToObj(index -> {
@@ -137,16 +141,18 @@ class TradeRouteStepMapper {
    * @param step the step
    * @param inherited the request of its base, or {@code null} without one
    * @param references resolves its references
+   * @param loadouts what the client may do with the member's loadouts
    * @return the route tool's request
    */
   @NotNull
   RouteCandidatesRequest candidates(
       @NotNull ExchangeTradeRouteCandidatesDto step,
       @Nullable RouteRequest inherited,
-      @NotNull TradeRouteReferences references) {
+      @NotNull TradeRouteReferences references,
+      @NotNull TradeRouteLoadoutAccess loadouts) {
     ExchangeTradeRefDto sold = step.soldCommodity();
     return new RouteCandidatesRequest(
-        edit(step, inherited, references),
+        edit(step, inherited, references, loadouts),
         step.position(),
         step.priorCargo() == PriorCargo.HOLD,
         sold == null ? null : commodity(sold, "/soldCommodity", references));

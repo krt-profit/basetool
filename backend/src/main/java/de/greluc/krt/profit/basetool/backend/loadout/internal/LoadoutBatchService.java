@@ -25,6 +25,10 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -44,26 +48,58 @@ class LoadoutBatchService implements LoadoutBatch {
 
   private final LoadoutCommands commands;
   private final LoadoutNoteCommands notes;
+  private final ActiveLoadoutRepository marks;
+  private final LoadoutItemHold itemHold;
+  private final LockWaitBound waitBound;
 
   /**
    * Builds the commands from the services the web's commands use as well.
    *
    * @param loadouts creates, copies, relabels and deletes loadouts
+   * @param drafts creates loadouts with their slots
    * @param equipment saves slots and paint
    * @param moves moves entries
    * @param activeLoadouts marks the active loadout
    * @param liveSync tells the hangar room of a change
    * @param noteService writes the private notes
+   * @param marks locks the active marks
+   * @param itemHold holds the items
+   * @param waitBound bounds the wait for marks and items
    */
   LoadoutBatchService(
       @NotNull LoadoutService loadouts,
+      @NotNull LoadoutDraftService drafts,
       @NotNull LoadoutEquipmentService equipment,
       @NotNull LoadoutMoveService moves,
       @NotNull ActiveLoadoutService activeLoadouts,
       @NotNull LoadoutLiveSync liveSync,
-      @NotNull LoadoutNoteService noteService) {
-    commands = new LoadoutCommandService(loadouts, equipment, moves, activeLoadouts, liveSync);
+      @NotNull LoadoutNoteService noteService,
+      @NotNull ActiveLoadoutRepository marks,
+      @NotNull LoadoutItemHold itemHold,
+      @NotNull LockWaitBound waitBound) {
+    commands =
+        new LoadoutCommandService(loadouts, drafts, equipment, moves, activeLoadouts, liveSync);
     notes = new LoadoutNoteCommandService(noteService);
+    this.marks = marks;
+    this.itemHold = itemHold;
+    this.waitBound = waitBound;
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void holdMarks(@NotNull Collection<UUID> shipIds) {
+    if (!shipIds.isEmpty()) {
+      marks.holdAllOf(shipIds);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void hold(@NotNull Collection<UUID> shipIds, @NotNull Collection<UUID> itemIds) {
+    waitBound.within(
+        LockWaitBound.MEMBER_WRITE,
+        () -> holdMarks(shipIds),
+        () -> itemHold.hold(Set.copyOf(itemIds)));
   }
 
   @Override

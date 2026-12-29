@@ -1,0 +1,15 @@
+{
+  "ops": [
+    {
+      "op": "slots",
+      "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01",
+      "slotsVersion": 4,
+      "slots": [
+        {
+          "slot": "hardpoint_shield_generator",
+          "itemBt": "shield"
+        }
+      ]
+    }
+  ]
+}

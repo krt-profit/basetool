@@ -37,6 +37,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param flags the port's flags without a leading {@code $}
  * @param itemId the item row the port holds by default, or {@code null}
  * @param itemGuid the GUID of the entity the port holds by default, or {@code null} when empty
+ * @param slotKind the kind of slot a loadout offers the port as (REQ-LOADOUT-029), or {@code null}
+ *     when it takes no slot entry
  * @param origin the strictest origin of the port's values; {@link P4kValueOrigin#ENCRYPTED} when
  *     unattested
  */
@@ -48,6 +50,7 @@ public record CatalogueLoadoutPortFacts(
     @NotNull @Unmodifiable List<String> flags,
     @Nullable UUID itemId,
     @Nullable UUID itemGuid,
+    @Nullable LoadoutSlotKind slotKind,
     @NotNull P4kValueOrigin origin) {
 
   /** Copies the types and flags. */

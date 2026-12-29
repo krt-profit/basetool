@@ -139,6 +139,9 @@ class DataExportEndStateTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
 
+  /** The key thumbprint of the subject's seeded installation. */
+  private static final String THUMBPRINT = "A".repeat(43);
+
   private User subject;
   private User other;
   private Squadron squadron;
@@ -551,6 +554,18 @@ class DataExportEndStateTest {
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship.getId(),
         loadout);
+    jdbc.update(
+        "INSERT INTO exchange_loadout_link (id, user_id, client_id, installation_key, external_id,"
+            + " loadout_id) VALUES (?, ?, 'zzz-export-client', ?, 'ext-loadout-1', ?)",
+        UUID.randomUUID(),
+        subject.getId(),
+        THUMBPRINT,
+        loadout);
+    jdbc.update(
+        "INSERT INTO exchange_loadout_take_over (loadout_id, user_id, client_id, idempotency_key,"
+            + " created_at) VALUES (?, ?, 'zzz-export-client', 'take-over-key-1', now())",
+        loadout,
+        subject.getId());
     jdbc.update("UPDATE mission_unit SET ship_id = ? WHERE id = ?", ship.getId(), subjectUnit);
     jdbc.update(
         "INSERT INTO mission_unit_loadout_choice (mission_unit_id, ship_id, loadout_id)"
@@ -597,14 +612,21 @@ class DataExportEndStateTest {
   private void seedShare() {
     Map.of("R1KQ2M9X0D", subject.getId(), "7ZZZZZZZZZ", other.getId())
         .forEach((code, owner) -> {
+          UUID share = UUID.randomUUID();
           jdbc.update("INSERT INTO issued_share_code (code) VALUES (?)", code);
           jdbc.update(
               "INSERT INTO share_code (id, code, kind, target_id, owner_id)"
                   + " VALUES (?, ?, 'LOADOUT', ?, ?)",
-              UUID.randomUUID(),
+              share,
               code,
               UUID.randomUUID(),
               owner);
+          jdbc.update(
+              "INSERT INTO exchange_share_origin (share_id, user_id, client_id, installation_key,"
+                  + " created_at) VALUES (?, ?, 'zzz-export-client', ?, now())",
+              share,
+              owner,
+              THUMBPRINT);
           jdbc.update("INSERT INTO sharing_ban (user_id) VALUES (?)", owner);
         });
   }
@@ -816,7 +838,6 @@ class DataExportEndStateTest {
             + " VALUES (?, 'zzz-export-client', 'Zzz Export Client', 'ACTIVE', now())",
         client);
     UUID installation = UUID.randomUUID();
-    String thumbprint = "A".repeat(43);
     jdbc.update(
         "INSERT INTO exchange_installation (id, exchange_client_id, user_id, key_thumbprint, label,"
             + " first_seen_at, last_seen_at, created_at) VALUES (?, ?, ?, ?, ?, now(), now(),"
@@ -824,7 +845,7 @@ class DataExportEndStateTest {
         installation,
         client,
         subject.getId(),
-        thumbprint,
+        THUMBPRINT,
         "Rechner von " + OTHER);
     jdbc.update(
         "INSERT INTO exchange_client_revocation (exchange_client_id, user_id, revoked_at)"
@@ -838,7 +859,7 @@ class DataExportEndStateTest {
             + " FALSE, ?, ?)",
         UUID.randomUUID(),
         subject.getId(),
-        thumbprint,
+        THUMBPRINT,
         UUID.randomUUID(),
         "{\"von\":\"" + OTHER + "\"}",
         "{\"an\":\"" + OTHER + "\"}");
@@ -861,7 +882,7 @@ class DataExportEndStateTest {
             + " ship_id) VALUES (?, ?, 'zzz-export-client', ?, 'ext-1', ?)",
         UUID.randomUUID(),
         subject.getId(),
-        thumbprint,
+        THUMBPRINT,
         ship.getId());
     jdbc.update(
         "INSERT INTO exchange_refinery_order_link (id, user_id, client_id, client_key,"
