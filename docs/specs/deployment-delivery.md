@@ -2120,7 +2120,7 @@ that is not production — gating it would make the bypass routine and wear it o
   (REQ-OPS-085). The final promotion scan remains mandatory subject to the recorded bypass above.
 - [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
-  `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
+  `needs: [validate-inputs, resolve, same-revision, scan, host-scripts]`, so a reviewer is only asked about the
   listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
   to both. `release-images.yml` sets `limit-severities-for-sarif`, so its SARIF carries no finding
@@ -3085,6 +3085,14 @@ images' labels. The deployed-release record `last-deployed.digests` carries the 
 its sixth field when the target has one. Break-glass: `BASETOOL_REQUIRE_ONE_RELEASE=false`,
 announced in the log.
 
+Before requesting either environment approval, the promotion jobs require both platform labels
+to agree and verify GitHub SLSA build provenance for each digest under the release-images identity
+on main or a version tag. Match the repository, exact subject and immutable source revision.
+Fetch every page of the digest's attestations and verify the resulting JSON Lines bundle.
+For a reused digest require both its build revision and the release revision. Config and provider
+bundles must originate from the selected release. Absent or invalid evidence blocks promotion.
+These additional checks run in GitHub Actions only (ADR-0509).
+
 The host makes one `cosign verify` per artifact whose label differs from the candidate, without a
 retry: the same digest passed the signature gate seconds earlier, and a transient failure reads as
 "not one release yet", which the next tick retries. The workflows retry three times, because they
@@ -3104,6 +3112,8 @@ once, because the wait would never end.
 
 **Acceptance**
 
+- [ ] Both promotion paths report six verified subjects before approval. A missing attestation,
+  unavailable store, mismatched source or incomplete reuse evidence blocks the approval.
 - [ ] `promote.yml` and `promote-testing.yml` re-tag nothing before every artifact verified and the
   six are one release, and verify, compare and re-tag the digests their `resolve` job published,
   not the tag.
@@ -4922,6 +4932,10 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
+- **The frontend license test reads the actual boot archive.** Its archive input to the test
+  cache is the sorted list of packaged `BOOT-INF/lib/*.jar` names, retaining duplicates. Build
+  timestamps and archive paths do not change that list. Normal test classes, classpath and
+  resource inputs still participate in the cache key (ADR-0423).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
   Changes under `docker/app/` select all three application sandboxes, and a change to the
@@ -4939,6 +4953,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   results or no execution data.
 - [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
   count together.
+- [x] `scripts/check-frontend-test-cache.py` reuses the license test across archive metadata
+  changes and detects both unexpected and missing libraries in rebuilt archives.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.

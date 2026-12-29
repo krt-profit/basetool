@@ -6,6 +6,7 @@ import de.greluc.krt.profit.basetool.conventions.OssLicensePolicy
 import de.greluc.krt.profit.basetool.conventions.ShippedLicenseReport
 import de.greluc.krt.profit.basetool.conventions.backendModuleDirectories
 import de.greluc.krt.profit.basetool.conventions.registerNodeScriptTest
+import java.util.zip.ZipFile
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 buildscript {
@@ -300,7 +301,20 @@ tasks.named<Test>("test") {
   systemProperty("basetool.updateSnapshots", updateSnapshots.get())
 
   val bootJar = frontendBootJar
-  inputs.file(bootJar).withPropertyName("frontendBootJar").withPathSensitivity(PathSensitivity.NONE)
+  inputs.property(
+    "frontendBootLibraries",
+    bootJar.map { archive ->
+      ZipFile(archive.asFile).use { zip ->
+        zip
+          .entries()
+          .asSequence()
+          .map { it.name }
+          .filter { it.startsWith("BOOT-INF/lib/") && it.endsWith(".jar") }
+          .sorted()
+          .toList()
+      }
+    },
+  )
   jvmArgumentProviders.add(
     CommandLineArgumentProvider {
       listOf("-Dbasetool.frontendBootJar=" + bootJar.get().asFile.absolutePath)
