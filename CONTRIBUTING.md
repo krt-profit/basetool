@@ -466,8 +466,8 @@ Keep the header uv writes: Dependabot's `uv` entry recompiles a `.txt` from its
 without it would be recompiled for another Python. markdownlint-cli comes from
 the lockfile in [`.github/tools/markdownlint/`](.github/tools/markdownlint/)
 through `npm ci` (Dependabot proposes its bumps; by hand,
-`npm install --package-lock-only` there); the Ansible collections in
-`ansible/requirements.yml` are exact versions. No workflow runs `npx --yes`
+`npm install --package-lock-only` there). [Ansible](ansible/README.md) runs in an isolated
+controller with all collection versions and digests locked in `ansible/collections.lock.json`. No workflow runs `npx --yes`
 or an unpinned `pip install`. The pins Dependabot cannot see are listed, with how
 each one moves, in [`docs/dependency-pins.md`](docs/dependency-pins.md) →
 *Pins outside Dependabot*.
