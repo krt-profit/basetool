@@ -136,6 +136,8 @@ class StopChoices {
               trade.expected().scu(),
               RouteDescriber.money(trade.expected().purchasePrice()),
               RouteDescriber.money(trade.expected().salePrice()),
+              RouteDescriber.money(trade.cautious().purchasePrice()),
+              RouteDescriber.money(trade.cautious().salePrice()),
               RouteDescriber.money(trade.expected().profit()),
               RouteDescriber.money(trade.cautious().profit()));
         })

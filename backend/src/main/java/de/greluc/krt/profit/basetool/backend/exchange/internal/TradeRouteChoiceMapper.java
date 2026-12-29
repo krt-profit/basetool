@@ -125,6 +125,8 @@ final class TradeRouteChoiceMapper {
                 alternative.scu(),
                 TradeRouteMapper.auec(alternative.purchasePrice()),
                 TradeRouteMapper.auec(alternative.salePrice()),
+                TradeRouteMapper.auec(alternative.cautiousPurchasePrice()),
+                TradeRouteMapper.auec(alternative.cautiousSalePrice()),
                 TradeRouteMapper.auec(alternative.profit()),
                 TradeRouteMapper.auec(alternative.cautiousProfit())))
         .toList();

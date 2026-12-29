@@ -104,5 +104,8 @@ A position outside the route is `400 TRADE_ROUTE_POSITION_INVALID`.
 ## Loading more at a stop
 
 `alternatives` needs a base and the index of the `stop`. Each entry names a commodity, the later
-stop that buys it, how much fits beside the plan and what it adds. The one with the highest
-`cautiousProfit` comes first, at most 1000. Take some with `replan` and `taken`.
+stop that buys it, how much fits beside the plan and what it adds. Compare the expected prices per
+SCU (`purchasePrice` and `salePrice`) with `cautiousPurchasePrice` and `cautiousSalePrice`, which
+include the safety margin. Use `profit` and `cautiousProfit` for the whole trade. The per-SCU
+prices are rounded separately. The highest `cautiousProfit` comes first, up to 1000 alternatives.
+Take some with `replan` and `taken`.

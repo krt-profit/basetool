@@ -211,6 +211,10 @@ class ExchangeTradeRouteEditTest {
     JsonNode first = offered.at("/result/alternatives/0");
     assertThat(first.at("/commodity/bt").asString()).isEqualTo(market.gas.toString());
     assertThat(first.path("scu").asInt()).isEqualTo(60);
+    assertThat(first.path("purchasePrice").asLong()).isEqualTo(50);
+    assertThat(first.path("cautiousPurchasePrice").asLong()).isEqualTo(53);
+    assertThat(first.path("salePrice").asLong()).isEqualTo(80);
+    assertThat(first.path("cautiousSalePrice").asLong()).isEqualTo(76);
     assertThat(first.path("profit").asLong()).isEqualTo(1_800);
     assertThat(first.path("cautiousProfit").asLong()).isEqualTo(1_410);
     JsonNode taken =

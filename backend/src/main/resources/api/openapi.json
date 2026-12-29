@@ -143188,6 +143188,12 @@
           "cautiousProfit" : {
             "type" : "number"
           },
+          "cautiousPurchasePrice" : {
+            "type" : "number"
+          },
+          "cautiousSalePrice" : {
+            "type" : "number"
+          },
           "commodityId" : {
             "type" : "string",
             "format" : "uuid"

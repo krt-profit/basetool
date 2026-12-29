@@ -345,7 +345,9 @@ the place of a waiting job in its queue, the number of better results of a runni
 opened route that cannot be computed the id that names nothing any more. It carries no member data.
 Beside every expected figure and price it carries the cautious one of the safety margin (REQ-TRADE-200):
 per route, ship and trade, for the figures before an edit, a candidate, the onward flight and an
-alternative. Each trade tells its price range of today (REQ-TRADE-199), read with every answer, so a job, a
+alternative. Each alternative carries `cautiousPurchasePrice` and `cautiousSalePrice` alongside
+`purchasePrice` and `salePrice`. Round each per-SCU price independently from the total profit.
+Each trade tells its price range of today (REQ-TRADE-199), read with every answer, so a job, a
 saved route and a flight tell it alike.
 For a client with `exchange.loadouts.read` it carries the marks that come from a loadout; for one
 without, that hangar ships count with their default loadout (REQ-LXCH-010).

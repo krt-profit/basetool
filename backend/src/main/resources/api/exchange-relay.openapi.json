@@ -19034,6 +19034,14 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "cautiousPurchasePrice" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cautiousSalePrice" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "commodity" : {
             "$ref" : "#/components/schemas/ExchangeTradeNamedDto"
           },

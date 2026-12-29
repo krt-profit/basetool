@@ -1251,6 +1251,8 @@ trade-route-flight.schema.json#/properties/stepCounter FACT_VALUE
 trade-route-flight.schema.json#/properties/undoSteps FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/buyStop FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/cautiousProfit FACT_VALUE
+trade-route-job.schema.json#/$defs/alternative/properties/cautiousPurchasePrice FACT_VALUE
+trade-route-job.schema.json#/$defs/alternative/properties/cautiousSalePrice FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/purchasePrice FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/salePrice FACT_VALUE

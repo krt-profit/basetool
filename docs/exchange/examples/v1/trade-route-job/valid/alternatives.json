@@ -124,6 +124,8 @@
         "scu": 20,
         "purchasePrice": 2000,
         "salePrice": 2400,
+        "cautiousPurchasePrice": 2100,
+        "cautiousSalePrice": 2280,
         "profit": 8000,
         "cautiousProfit": 3600
       }

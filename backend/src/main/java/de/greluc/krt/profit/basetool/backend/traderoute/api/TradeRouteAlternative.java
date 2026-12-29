@@ -35,6 +35,8 @@ import org.jetbrains.annotations.NotNull;
  * @param scu how much fits the free hold and cash, the stock and the demand
  * @param purchasePrice the expected price per SCU paid
  * @param salePrice the expected price per SCU received
+ * @param cautiousPurchasePrice the purchase price per SCU with the safety margin
+ * @param cautiousSalePrice the sale price per SCU with the safety margin
  * @param profit what it is expected to add
  * @param cautiousProfit what it adds with the safety margin
  */
@@ -48,5 +50,7 @@ public record TradeRouteAlternative(
     int scu,
     @NotNull BigDecimal purchasePrice,
     @NotNull BigDecimal salePrice,
+    @NotNull BigDecimal cautiousPurchasePrice,
+    @NotNull BigDecimal cautiousSalePrice,
     @NotNull BigDecimal profit,
     @NotNull BigDecimal cautiousProfit) {}

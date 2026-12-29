@@ -1620,11 +1620,19 @@
         },
         "purchasePrice": {
           "type": "integer",
-          "description": "The price of one SCU paid."
+          "description": "The expected purchase price per SCU."
         },
         "salePrice": {
           "type": "integer",
-          "description": "The price of one SCU received."
+          "description": "The expected sale price per SCU."
+        },
+        "cautiousPurchasePrice": {
+          "type": "integer",
+          "description": "The purchase price per SCU with the safety margin."
+        },
+        "cautiousSalePrice": {
+          "type": "integer",
+          "description": "The sale price per SCU with the safety margin."
         },
         "profit": {
           "type": "integer",
@@ -1643,6 +1651,8 @@
         "scu",
         "purchasePrice",
         "salePrice",
+        "cautiousPurchasePrice",
+        "cautiousSalePrice",
         "profit",
         "cautiousProfit"
       ]
