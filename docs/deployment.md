@@ -570,8 +570,9 @@ superseded" in its summary), so a busy merge day no longer queues one full pipel
 skipped commit has no `:sha-<short>` tag. A release commit's run never skips.
 The checkout-free `tag` job uses the **`basetool-release` GitHub App** after the
 `detect` job confirms a merged release PR on `main`. Its short-lived token creates the
-version tag at the merge commit and triggers `release-images.yml`. An existing tag pointing
-elsewhere stops the workflow. Only the release environment holds the tag credential after
+version tag at the merge commit and triggers `release-images.yml`. The job resolves an existing
+lightweight or annotated tag to the same merge. A failed lookup or different target stops
+publication. Never move a conflicting tag. Only the release environment holds the tag credential after
 cutover. The separate `publish` job attests and uploads the assets.
 
 See the [CI runbook](ci-trust.md) for the restricted `maintenance` environment, federation,
@@ -579,6 +580,25 @@ release App isolation, secret retirement and recovery. The version ruleset reser
 exception for the release App and the owner. Never add the maintenance App to that list.
 
 Nothing is deployed yet: `:stable` still names the previous release.
+
+### Retrying immutable publication
+
+Keep [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+enabled. Re-run the original **Release · Publish** workflow for the merged release PR after a
+transient failure. A retry resolves the same tag and checks all eight file names, sizes, upload
+states and SHA-256 digests against the merge. The job summary distinguishes an existing verified
+release from a newly published one. A complete immutable release requires no writes.
+
+Only a draft created by GitHub Actions for this workflow run with the expected title, generated
+notes and run marker may be resumed. The writer addresses the draft by ID, uploads missing
+files only, then reads back all eight and checks the tag again before publishing. It checks the
+published files and immutable flag once more. A draft can remain after an interrupted upload.
+
+Stop promotion on an unexpected draft, changed tag, incomplete published release, conflicting
+file or missing digest. Preserve the workflow result and release ID for the owner. Check the
+original merge and signed provenance. Resolve any settings drift before retrying. Never replace
+a tag or file to force a retry. If the published artifact is wrong, prepare a new version through
+the regular release PR process.
 
 ### Before a promotion: the host scripts
 

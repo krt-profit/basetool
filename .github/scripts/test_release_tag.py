@@ -123,6 +123,29 @@ class ReleaseTag(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, protection == "true")
                 self.assertEqual(f"tag={TAG}" in result.stdout, protection == "true")
 
+    def test_attestation_precedes_only_planned_publication(self):
+        """The checked tag and inventory must reach the same guarded steps."""
+        publish = self.jobs["publish"]
+        self.assertEqual(publish["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
+        plan, attest, write = publish["steps"][-3:]
+        self.assertEqual(plan["id"], "plan")
+        self.assertEqual(plan["run"], "python3 .github/scripts/publish_release.py plan")
+        self.assertTrue(attest["uses"].startswith("actions/attest-build-provenance@"))
+        self.assertCountEqual(
+            attest["with"]["subject-path"].split(), publish["env"]["ASSETS"].split()
+        )
+        for step in (attest, write):
+            self.assertEqual(step["if"], "steps.plan.outputs.target != 'complete'")
+            self.assertNotIn("continue-on-error", step)
+        self.assertEqual(write["env"]["DRAFT_TARGET"], "${{ steps.plan.outputs.target }}")
+        self.assertEqual(write["run"], "python3 .github/scripts/publish_release.py publish")
+
+    def test_no_published_asset_replacement(self):
+        """The release job cannot overwrite immutable assets or metadata."""
+        publish = self.jobs["publish"]
+        self.assertNotIn("--clobber", str(publish))
+        self.assertNotIn("gh release edit", str(publish))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -330,6 +330,8 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 [ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
 proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
+attested SBOMs to the verified tag and publishes only a complete draft.
 
 ```
   git push ──► GitHub Actions ──► GHCR

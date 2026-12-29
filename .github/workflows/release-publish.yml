@@ -74,6 +74,8 @@ jobs:
     if: needs.detect.outputs.tag != '' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment: release
+    outputs:
+      object: ${{ steps.tag.outputs.object }}
     timeout-minutes: 5
     permissions: {}
 
@@ -140,6 +142,14 @@ jobs:
       id-token: write
       attestations: write
 
+    env:
+      TAG_OBJECT: ${{ needs.tag.outputs.object }}
+      VERSION: ${{ needs.detect.outputs.version }}
+      ASSETS: |
+        backend/docs/backend-bom.json backend/docs/backend-bom.xml
+        frontend/docs/frontend-bom.json frontend/docs/frontend-bom.xml
+        ingest/docs/ingest-bom.json ingest/docs/ingest-bom.xml
+        keycloak-spi/docs/keycloak-spi-bom.json keycloak-spi/docs/keycloak-spi-bom.xml
     steps:
       - name: Resolve version from the release branch
         id: ver
@@ -173,7 +183,15 @@ jobs:
             --version "${VERSION}" --registry "${REGISTRY}" --owner "${IMAGE_OWNER}" > "$body"
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
+      - name: Verify the tag and release state
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ steps.notes.outputs.path }}
+        run: python3 .github/scripts/publish_release.py plan
+
       - name: Attest the release assets
+        if: steps.plan.outputs.target != 'complete'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: |
@@ -186,22 +204,10 @@ jobs:
             keycloak-spi/docs/keycloak-spi-bom.json
             keycloak-spi/docs/keycloak-spi-bom.xml
 
-      - name: Create or update the GitHub Release
+      - name: Publish and verify the complete draft
+        if: steps.plan.outputs.target != 'complete'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.ver.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
-        run: |
-          set -euo pipefail
-          assets=(
-            backend/docs/backend-bom.json backend/docs/backend-bom.xml
-            frontend/docs/frontend-bom.json frontend/docs/frontend-bom.xml
-            ingest/docs/ingest-bom.json ingest/docs/ingest-bom.xml
-            keycloak-spi/docs/keycloak-spi-bom.json keycloak-spi/docs/keycloak-spi-bom.xml
-          )
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES}"
-            gh release upload "${TAG}" "${assets[@]}" --clobber
-          else
-            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES}" "${assets[@]}"
-          fi
+          DRAFT_TARGET: ${{ steps.plan.outputs.target }}
+        run: python3 .github/scripts/publish_release.py publish
