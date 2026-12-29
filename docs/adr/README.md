@@ -274,7 +274,7 @@ either end.
 | [0205](0205-log-hygiene-lives-in-one-shipped-logging-support-module.md) | Log hygiene lives in one shipped `logging-support` module | Accepted |
 | [0206](0206-a-session-value-may-name-only-an-allow-listed-class.md) | A session value may name only an allow-listed class | Accepted |
 | [0207](0207-each-service-reaches-redis-as-its-own-acl-user.md) | Each service reaches Redis as its own ACL user | Accepted · amended by [ADR-0221](0221-redis-grows-to-768-mb-and-holds-a-bounded-exchange-partition.md), [ADR-0388](0388-the-session-store-gets-a-redis-the-ingest-gateway-cannot-reach.md), [ADR-0389](0389-the-ingest-gateway-runs-no-lua-in-redis.md) |
-| [0208](0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md) | Gradle verifies every dependency against a committed SHA-256; signatures are not verified yet | Accepted |
+| [0208](0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md) | Gradle verifies every dependency against a committed SHA-256; signatures are not verified yet | Accepted · amended by [ADR-0513](0513-dependency-review-verdict.md) |
 | [0209](0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md) | The images ship a Java AOT cache, trained on an eager context refresh and verified at build time | Accepted · amended ([JDK-8398809](https://bugs.openjdk.org/browse/JDK-8398809)) |
 | [0210](0210-a-main-push-that-changes-no-image-input-re-tags-the-previous-build.md) | A main push that changes no image input re-tags the previous build | Accepted · amended by [ADR-0440](0440-a-release-is-what-one-release-images-run-published.md) |
 | [0211](0211-each-internal-service-holds-its-own-leaf-from-a-private-ca.md) | Each internal service holds its own leaf from a private CA | Accepted |
@@ -391,7 +391,7 @@ either end.
 | [0322](0322-a-kommandoleiter-needs-no-kommandogruppe.md) | A Kommandoleiter needs no Kommandogruppe | Accepted |
 | [0323](0323-the-start-page-opens-through-one-entry-point-and-the-full-reset-takes-no-version.md) | The start page opens through one entry point, and the full reset takes no version | Accepted |
 | [0324](0324-the-dependency-scan-reads-a-cached-nvd-feed-refreshed-on-its-own-schedule.md) | The dependency scan reads a cached NVD feed, refreshed on its own schedule | Superseded by [ADR-0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) |
-| [0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) | Dependencies are checked against the GitHub Advisory Database, not the NVD | Accepted · amended by [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) |
+| [0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) | Dependencies are checked against the GitHub Advisory Database, not the NVD | Accepted · amended by [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) · amended by [ADR-0513](0513-dependency-review-verdict.md) |
 | [0326](0326-the-backend-serves-the-dashboard-widget-catalogue-and-widget-fragments-share-one-controller-kind.md) | The backend serves the dashboard widget catalogue, and widget fragments share one controller kind | Accepted |
 | [0327](0327-agents-md-is-the-vendor-neutral-agent-instructions.md) | AGENTS.md is the vendor-neutral agent instructions | Accepted |
 | [0328](0328-the-admin-dashboard-widgets-listen-to-one-backend-published-admin-room.md) | The admin dashboard widgets listen to one backend-published admin room | Accepted |
@@ -569,3 +569,4 @@ either end.
 | [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |
 | [0507](0507-ci-trust-boundaries.md) | Separate dependency execution, maintenance and release tagging | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
+| [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |

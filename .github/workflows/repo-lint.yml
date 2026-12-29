@@ -133,6 +133,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/ci-fail-before.py --selftest
 
+      - name: Check dependency review outcomes
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_dependency_review.py
+
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py --selftest
