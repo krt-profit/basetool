@@ -158,7 +158,8 @@ answer fails the call instead of being buffered.
 - [x] The Keycloak login page itself renders configured (non-hidden) IdPs as social buttons via the
   krt-theme `login.ftl` social block, so the Discord entry point is reachable from the credential
   form, the extractor's device-grant verification page, and any direct login — not only the app
-  sidebar. Requires the `discord` IdP's "Hide on login page" = OFF.
+  sidebar. Requires the `discord` IdP's "Hide on login page" = OFF. With no visible provider
+  the form also omits the divider that introduces these buttons.
 - [x] A failed username/password login points to the Discord button: the krt-theme overrides
   `invalidUserMessage` (DE/EN) with the hint that an account registered through Discord has no
   password. The text is the same for every failed attempt, whether the username exists or not, so

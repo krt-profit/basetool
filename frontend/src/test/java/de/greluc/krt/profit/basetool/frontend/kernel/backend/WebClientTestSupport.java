@@ -67,6 +67,23 @@ final class WebClientTestSupport {
       AppHttpProperties.BackendProtocol protocol,
       AppHttpProperties.BackendCodec codec,
       String backendUrl) {
+    return config(protocol, codec, backendUrl, Duration.ofSeconds(10));
+  }
+
+  /**
+   * Builds a backend configuration with an independent read timeout.
+   *
+   * @param protocol the wire protocol
+   * @param codec the wire format
+   * @param backendUrl the stub server's origin
+   * @param readTimeout the ordinary read limit
+   * @return the configuration without a Spring context
+   */
+  static WebClientConfig config(
+      AppHttpProperties.BackendProtocol protocol,
+      AppHttpProperties.BackendCodec codec,
+      String backendUrl,
+      Duration readTimeout) {
     ExchangeFilterFunction passthrough = (request, next) -> next.exchange(request);
 
     WebClientLoggingFilter logging = mock(WebClientLoggingFilter.class);
@@ -86,7 +103,7 @@ final class WebClientTestSupport {
             Duration.ofSeconds(3),
             Duration.ofSeconds(10),
             Duration.ofSeconds(120),
-            Duration.ofSeconds(10),
+            readTimeout,
             Duration.ofSeconds(10),
             protocol,
             20,

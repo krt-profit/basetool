@@ -774,7 +774,7 @@ select[aria-invalid='true'],
 .pf-c-login__main-header-utilities,
 #kc-locale {
     position: absolute;
-    top: 20px;
+    top: var(--space-3);
     right: 20px;
     z-index: 100;
 }
@@ -807,6 +807,8 @@ select[aria-invalid='true'],
     border: 1px solid var(--color-gray-2) !important;
     border-bottom: 2px solid var(--color-primary) !important;
     padding: 8px 15px !important;
+    min-height: 44px;
+    min-width: 44px;
     font-family: var(--font-body) !important;
     font-size: 0.9em !important;
     cursor: pointer;

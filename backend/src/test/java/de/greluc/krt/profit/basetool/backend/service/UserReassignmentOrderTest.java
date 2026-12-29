@@ -106,6 +106,9 @@ class UserReassignmentOrderTest {
           "150:ExchangeUserReassignment|exchange_installation.user_id"
               + "[exchange_client_id+key_thumbprint],"
               + "exchange_ship_link.user_id[client_id+installation_key+external_id],"
+              + "exchange_loadout_link.user_id[client_id+installation_key+external_id],"
+              + "exchange_share_origin.user_id,"
+              + "exchange_loadout_take_over.user_id[client_id+idempotency_key],"
               + "exchange_refinery_order_link.user_id[client_id+client_key+retired_at],"
               + "exchange_keyed_write.user_id[client_id+idempotency_key]"
               + "|exchange_client_revocation.user_id,exchange_change.user_id,"
@@ -167,7 +170,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(125);
+    assertThat(all).doesNotHaveDuplicates().hasSize(128);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

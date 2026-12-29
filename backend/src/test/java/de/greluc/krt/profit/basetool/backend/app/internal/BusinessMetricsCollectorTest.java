@@ -71,6 +71,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutCalculator;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutConditionCounts;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutShareReportRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutStatusRecheckGauge;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutStatusRecheckRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutValueReportRepository;
 import de.greluc.krt.profit.basetool.backend.materialexchange.api.MaterialExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.materialexchange.internal.MaterialExchangeBusinessGauges;
@@ -132,6 +134,7 @@ class BusinessMetricsCollectorTest {
   @Mock private DisputedValueRepository disputedValues;
   @Mock private LoadoutCalculator loadoutCalculator;
   @Mock private LoadoutConditionCounts loadoutConditions;
+  @Mock private LoadoutStatusRecheckRepository loadoutRechecks;
   @Mock private ShareCodes shareCodes;
   @Mock private SharingBanRepository sharingBans;
   @Mock private MemberReputationRepository memberReputations;
@@ -188,6 +191,7 @@ class BusinessMetricsCollectorTest {
                     loadoutCalculator,
                     Clock.systemUTC()),
                 new SharingBusinessGauges(sharingBans),
+                new LoadoutStatusRecheckGauge(loadoutRechecks),
                 new ReputationBusinessGauges(memberReputations, memberReputationSharings),
                 new BankBusinessGauges(bankBookingRequestRepository),
                 new JobOrderBusinessGauges(jobOrderRepository),

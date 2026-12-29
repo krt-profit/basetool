@@ -43,7 +43,8 @@ CONDITIONS = {
     "remainder": NOT_ON_PUSH,
     "coverage": NOT_ON_PUSH,
     "main": (
-        "${{ !cancelled() && github.event_name == 'push' && needs.supersede.outputs.skip != 'true' }}"
+        "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' "
+        "&& github.ref_protected && needs.supersede.outputs.skip != 'true' }}"
     ),
 }
 JOB_KEYS = {

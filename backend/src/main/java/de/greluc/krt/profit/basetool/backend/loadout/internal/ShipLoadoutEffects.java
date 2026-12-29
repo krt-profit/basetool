@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import java.util.Collection;
@@ -51,6 +52,11 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   private final LoadoutMementos mementos;
   private final LoadoutLiveSync liveSync;
   private final LoadoutShares shares;
+
+  @Override
+  public void holdMarks(@NotNull Collection<UUID> shipIds) {
+    marks.holdAllOf(shipIds);
+  }
 
   @Override
   public @NotNull ShipLoadoutCount typeChanged(@NotNull UUID shipId) {
@@ -91,8 +97,8 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   }
 
   @Override
-  public void shipRestored(@NotNull UUID shipId, @NotNull JsonNode captured) {
-    mementos.restore(shipId, captured);
+  public @NotNull RestoredLoadouts shipRestored(@NotNull UUID shipId, @NotNull JsonNode captured) {
+    return mementos.restore(shipId, captured);
   }
 
   /**

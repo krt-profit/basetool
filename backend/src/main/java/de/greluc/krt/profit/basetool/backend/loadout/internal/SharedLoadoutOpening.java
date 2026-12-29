@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
 import de.greluc.krt.profit.basetool.backend.sharing.api.OpenedShare;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -54,14 +55,36 @@ class SharedLoadoutOpening {
    */
   @NotNull
   SharedLoadout open(@Nullable String code, @NotNull UUID readerId) {
-    OpenedShare share = lookup.open(code, readerId);
+    return of(lookup.open(code, readerId));
+  }
+
+  /**
+   * Reads what an opened share leads to.
+   *
+   * @param share the share
+   * @return the loadout and its ship
+   * @throws NotFoundException when it leads to no loadout
+   */
+  @NotNull
+  SharedLoadout of(@NotNull OpenedShare share) {
+    return find(share).orElseThrow(SharedLoadoutOpening::missing);
+  }
+
+  /**
+   * Reads what an opened share leads to.
+   *
+   * @param share the share
+   * @return the loadout and its ship, or empty for another kind and a loadout that is gone
+   */
+  @NotNull
+  Optional<SharedLoadout> find(@NotNull OpenedShare share) {
     if (share.target().kind() != ShareKind.LOADOUT) {
-      throw missing();
+      return Optional.empty();
     }
-    Loadout loadout =
-        loadouts.findById(share.target().id()).orElseThrow(SharedLoadoutOpening::missing);
-    return new SharedLoadout(
-        share.code(), loadout, ships.shared(loadout).orElseThrow(SharedLoadoutOpening::missing));
+    return loadouts
+        .findById(share.target().id())
+        .flatMap(loadout ->
+            ships.shared(loadout).map(ship -> new SharedLoadout(share.code(), loadout, ship)));
   }
 
   private static @NotNull NotFoundException missing() {

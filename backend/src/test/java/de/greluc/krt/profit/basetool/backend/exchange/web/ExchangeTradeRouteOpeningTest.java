@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.LOADOUTS;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
@@ -30,6 +31,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -69,6 +71,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.WebApplicationContext;
@@ -152,7 +155,8 @@ class ExchangeTradeRouteOpeningTest {
   }
 
   @Test
-  void aRouteCountingAStoredLoadoutStaysClosed_evenWithOtherShips() throws Exception {
+  void aRouteCountingAStoredLoadoutOpensOnlyWithTheLoadoutScope_evenWithOtherShips()
+      throws Exception {
     RouteJobShip outfitted =
         new RouteJobShip(
             UUID.randomUUID(),
@@ -163,11 +167,20 @@ class ExchangeTradeRouteOpeningTest {
     UUID id =
         saved(JobsForSaving.ended(jobs, owner(), found, JobsForSaving.REQUEST, List.of(outfitted)));
 
-    assertRefused(world.send(OPEN_SAVED, savedBody(id, ""), BOTH), 403, "SCOPE_MISSING");
-    assertRefused(
-        world.send(OPEN_SAVED, savedBody(id, ships(world.shipType(96))), BOTH),
-        403,
-        "SCOPE_MISSING");
+    for (String ships : List.of("", ships(world.shipType(96)))) {
+      for (String missing : List.of(HANGAR, LOADOUTS)) {
+        assertRefused(
+            world.send(OPEN_SAVED, savedBody(id, ships), BOTH + "," + missing),
+            403,
+            "SCOPE_MISSING");
+      }
+    }
+    assertThat(row(id).get("last_opened_at").toString()).startsWith("2954");
+
+    for (String ships : List.of("", ships(world.shipType(96)))) {
+      assertAnswers(
+          world.send(OPEN_SAVED, savedBody(id, ships), BOTH + "," + HANGAR + "," + LOADOUTS), 202);
+    }
   }
 
   @Test
@@ -247,6 +260,25 @@ class ExchangeTradeRouteOpeningTest {
     assertThat(job.path("kind").asString()).isEqualTo("REPLAN");
     assertThat(sharedRow(shared.id())).usingRecursiveComparison().isEqualTo(before);
     assertThat(assertAnswers(world.read("/saved-routes", READ), 200).path("items").size()).isZero();
+  }
+
+  @Test
+  void aRoutesCodeTellsItsKindAlone_withEitherScopeThatOpensCodes() throws Exception {
+    String code = shared().code();
+
+    for (String scopes : List.of(PLAN, LOADOUTS, PLAN + "," + LOADOUTS)) {
+      MockHttpServletResponse opened =
+          world.perform(
+              post("/api/v1/exchange/share-codes/open")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(sharedBody(code)),
+              world.member(),
+              world.client(),
+              scopes);
+
+      assertAnswers(opened, 200);
+      assertThat(opened.getContentAsString()).isEqualTo("{\"kind\":\"ROUTE\"}");
+    }
   }
 
   @Test

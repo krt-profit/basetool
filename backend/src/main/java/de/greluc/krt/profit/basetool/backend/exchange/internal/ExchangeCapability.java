@@ -23,8 +23,8 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Arrays;
 import java.util.Optional;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * A capability a registry client may be granted, identified on the wire and in the database by its
  * OAuth scope (REQ-XCH-004).
  */
-@RequiredArgsConstructor
+@AllArgsConstructor
 public enum ExchangeCapability {
 
   /** The base capability: service document, installation label and account check. */
@@ -55,6 +55,18 @@ public enum ExchangeCapability {
 
   /** Changing the member's own hangar: the ships and the loaners. */
   HANGAR_WRITE("exchange.hangar.write"),
+
+  /** Reading the member's own loadouts, without their notes and share codes (REQ-LXCH-002). */
+  LOADOUTS_READ("exchange.loadouts.read", HANGAR_READ),
+
+  /** Creating, changing and deleting the member's own loadouts (REQ-LXCH-002). */
+  LOADOUTS_WRITE("exchange.loadouts.write", LOADOUTS_READ),
+
+  /** Reading and changing the member's private notes on loadouts (REQ-LXCH-002). */
+  LOADOUTS_NOTES("exchange.loadouts.notes", LOADOUTS_READ),
+
+  /** Sharing the member's loadouts by share code and ending the shares (REQ-LXCH-002). */
+  LOADOUTS_SHARE("exchange.loadouts.share", LOADOUTS_READ),
 
   /** Reading the anonymised demand of the member's org units. */
   DEMAND_READ("exchange.demand.read"),
@@ -113,11 +125,8 @@ public enum ExchangeCapability {
   /** Reading the latest patch change and the member's home-location prompt (REQ-PATCH-050). */
   PATCH_READ("exchange.patch.read"),
 
-  /**
-   * Making the member's home-location choice, granted only with {@link #PATCH_READ}
-   * (REQ-PATCH-052).
-   */
-  PATCH_WRITE("exchange.patch.write"),
+  /** Making the member's home-location choice (REQ-PATCH-052). */
+  PATCH_WRITE("exchange.patch.write", PATCH_READ),
 
   /** Reading the catalogue domain {@code manufacturers} (REQ-CATX-001, REQ-CATX-011). */
   CATALOG_MANUFACTURERS_READ("exchange.catalog.manufacturers.read"),
@@ -158,11 +167,8 @@ public enum ExchangeCapability {
   /** Reading the member's saved trade routes (REQ-TXCH-002). */
   TRADE_ROUTES_READ("exchange.traderoutes.read"),
 
-  /**
-   * Saving, changing and deleting the member's trade routes, granted only with {@link
-   * #TRADE_ROUTES_READ} (REQ-TXCH-002).
-   */
-  TRADE_ROUTES_WRITE("exchange.traderoutes.write"),
+  /** Saving, changing and deleting the member's trade routes (REQ-TXCH-002). */
+  TRADE_ROUTES_WRITE("exchange.traderoutes.write", TRADE_ROUTES_READ),
 
   /** Reading and writing the member's personal flight and flight history (REQ-TXCH-002). */
   TRADE_ROUTES_FLY("exchange.traderoutes.fly"),
@@ -170,16 +176,25 @@ public enum ExchangeCapability {
   /** Reading the stop-rating aggregates and the member's own reports (REQ-TXCH-002). */
   STOP_RATINGS_READ("exchange.stopratings.read"),
 
-  /**
-   * Reporting a stop rating and deleting the member's own report, granted only with {@link
-   * #STOP_RATINGS_READ} (REQ-TXCH-002).
-   */
-  STOP_RATINGS_WRITE("exchange.stopratings.write");
+  /** Reporting a stop rating and deleting the member's own report (REQ-TXCH-002). */
+  STOP_RATINGS_WRITE("exchange.stopratings.write", STOP_RATINGS_READ);
 
   /** The OAuth scope that carries this capability. */
   @Getter(onMethod_ = @__(@JsonValue))
   @NotNull
   private final String scope;
+
+  /** The capability this one is granted only together with, or {@code null} for none. */
+  @Getter @Nullable private final ExchangeCapability partner;
+
+  /**
+   * Creates a capability that is granted on its own.
+   *
+   * @param scope the OAuth scope that carries it
+   */
+  ExchangeCapability(@NotNull String scope) {
+    this(scope, null);
+  }
 
   /**
    * Resolves a capability from its OAuth scope.

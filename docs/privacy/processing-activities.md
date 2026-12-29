@@ -311,8 +311,10 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   [`external-exchange.md`](../specs/external-exchange.md)).
 - **Data held by the tool:** per installation the client, the DPoP key thumbprint, the
   client-supplied label (at most 40 characters, never logged or audited), first and last seen, and
-  the ship links; per refinery order a client created, the client's own key of it (client, key,
-  order id, created and retired time); per disconnected client the revocation time; the change sequence of the member's
+  the ship and loadout links; per refinery order a client created, the client's own key of it (client, key,
+  order id, created and retired time); per loadout a client copied from a share,
+  the client, the take-over's `Idempotency-Key`, the copy's id and the time; per running share a client
+  started, the client, the installation and the time, without the code; per disconnected client the revocation time; the change sequence of the member's
   synced data (resource, key, channel, client, installation) with its tombstones, the member's
   loaners and hide marks included (resource `LOANER`); the write journal
   (client, installation, resource, key, action and the entry before and after — which can carry a
@@ -396,10 +398,20 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Basetool. The client keeps job-order data of every kind at most 7 days, outside cloud-synced
   folders, never in a backup or diagnostics and never forwarded, as its approval requires
   (REQ-OXCH-010).
+  For loadouts (ADR-0495, REQ-LXCH-001…013), a client approved for `exchange.loadouts.read`
+  receives the member's own loadouts with name, link, parts, how the member got each part, the
+  qualities of a crafted one, paint, weapon assignment, active mark and whether a share runs, and
+  the content of a loadout another member shared by code, which names nobody; with
+  `exchange.loadouts.write` it changes the member's loadouts and copies shared ones, with
+  `exchange.loadouts.notes` it reads and changes the member's private notes, and with
+  `exchange.loadouts.share` it receives the codes and starts and ends shares. Without the notes
+  scope no answer tells that notes exist.
   For trade routes (ADR-0475, REQ-TXCH-001…021), a client approved for `exchange.traderoutes.plan`
-  computes and edits routes for the member and reads the member's own stop times and convoy
-  surcharges; with `exchange.traderoutes.read` it receives the member's saved routes with name and
-  note and opens a route by a share code, which names nobody; with `exchange.traderoutes.write` it
+  computes and edits routes for the member, reads the member's own stop times and convoy
+  surcharges, opens a route by a share code, which names nobody, and learns what kind of thing a
+  share code opens; with `exchange.traderoutes.read` it receives the member's saved routes with
+  name and note. For a client with `exchange.loadouts.read` jobs, saved routes and flights carry
+  the loadout that counts for each of the member's ships. With `exchange.traderoutes.write` it
   saves, renames, replaces and deletes the member's saved routes, audited with the client's id
   and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
   aggregates that name nobody, none below 3 members and no distribution below 5, and the member's
@@ -419,17 +431,22 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Keycloak consent is an OAuth authorisation of the client, not a consent under Art. 6(1)(a) (owner
   decision 2026-09-28).
 - **Where:** `exchange_installation`, `exchange_client_revocation`, `exchange_change`,
-  `exchange_journal`, `exchange_ship_link`, `exchange_refinery_order_link`, `exchange_keyed_write`,
+  `exchange_journal`, `exchange_ship_link`, `exchange_loadout_link`, `exchange_share_origin`
+  (which client started a running share, without its code), `exchange_loadout_take_over`,
+  `exchange_refinery_order_link`, `exchange_keyed_write`,
   `exchange_bulk_undo_run` / `exchange_bulk_undo_skip`, `exchange_name_withholding`,
   `exchange_job_order_fingerprint`; for job orders `job_order.created_by_client_id`,
   `created_by_member_id`, `create_idempotency_key` and `comment_client_id` and
   `job_order_money_target_change.client_id`;
-  `redis-shared`'s `exchange:*` and `ingest:xch:*`; the Keycloak realm.
+  `exchange:*`, `ingest:xch:*`, `ingest:handoff:*` and the handoff indexes and digests in
+  `redis-shared`, opened confirmations in `redis-session` (`basetool:session:mass-change:*`)
+  and the Keycloak realm.
 - **Retention:** a connected installation for as long as it stays connected; a **disconnected
   installation with its label 90 days after the disconnection**, and a **client revocation 90 days
   after the revocation** (owner decision 2026-09-28, `ExchangeConnectionRetentionTask`, REQ-XCH-035;
-  each run is audited in „Verbundene Anwendungen" as counts only); a ship link until its
-  ship is deleted, at the latest with the account; the change sequence, the journal and the
+  each run is audited in „Verbundene Anwendungen" as counts only); a ship or loadout link until its
+  ship or loadout is deleted, a take-over's key until its copy is, and which client started a share until the share ends, each at the latest
+  with the account; the change sequence, the journal and the
   bulk-undo runs 90 days; a refinery-order key while its order exists, then until no journal or
   change-sequence entry refers to the order any more, so at most those 90 days longer (owner
   decision 2026-11-09, the nightly `exchange_change_retention` run, REQ-XCH-056); the identifier of a
@@ -439,7 +456,7 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   member row
   goes with the account (`ON DELETE CASCADE`, REQ-DATA-008); a bulk-undo run keeps its counts with
   `requested_by` nulled, and the Redis copy of a revocation (the member's id and the key's
-  thumbprint) expires 90 days after the revocation. The name withholding is kept for as long as the account exists. All nine
+  thumbprint) expires 90 days after the revocation. The name withholding is kept for as long as the account exists. All twelve
   are in the Art. 15 export (REQ-SEC-058). The creating member and the create's key of a job order
   are cleared when the nightly window run finds the order outside the client set — 7 days after
   closing, at most one run later, and for an aUEC order not before its settlement closed — and the
@@ -528,7 +545,7 @@ The single table every other statement about retention must agree with.
 |                  What                   |                                     Window                                     |                                Enforced by                                 |                      Configuration                      |
 |-----------------------------------------|--------------------------------------------------------------------------------|----------------------------------------------------------------------------|---------------------------------------------------------|
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
-| Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
+| Loadouts of a hangar ship               | Life of the ship, at most of the account; when a connected application deletes the loadout or its ship, a copy without the notes stays in the write journal for its **90 days**, at most the life of the account | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
 | Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
 | Issued share codes                      | Kept for good, without a member or a target, so that none is issued twice       | `issued_share_code` holds the code alone                                   | —                                                       |
 | Report about a calculator value         | Until an admin closes it, then **90 days**; at most the life of the reporter's account | `LoadoutReportRetentionTask` (REQ-LOADOUT-049); `ON DELETE CASCADE` from `app_user` | `app.loadouts.report-retention.max-age` |
@@ -544,22 +561,24 @@ The single table every other statement about retention must agree with.
 | Metrics (no personal data)              | 180 days                                                                       | Prometheus TSDB retention                                                  | `--storage.tsdb.retention.time` in `docker-compose.monitoring.yml` (→ `quadlet/systemd/prometheus.container`) |
 | Sessions                                | 30 days idle for an authenticated session                                      | Spring Session / `redis-session` (REQ-SEC-025, REQ-SEC-089)                | `app.session.authenticated-timeout`                     |
 | Unconfirmed order money draft | **1 hour** from initial staging, cleared after resolution | `redis-session` key expiry (REQ-ORDERS-065) | `OrderMoneyDraftStore.LIFETIME` |
+| Exchange: change set waiting for the member's confirmation | At most **30 minutes** from staging, deleted when confirmed or discarded | Absolute expiry in `redis-shared` until opened (a shorter handoff TTL applies), then in `redis-session` at the original 30-minute deadline (REQ-XCH-021) | `IngestProperties.massChangeTtl()`, `HeldMassChangeStore.STAGING_LIFETIME`, `ExchangeMassChangeService.STAGING_REACH` |
 | Ingest handoff (companion import)       | **30 minutes**, single use                                                     | `redis-shared` key expiry (REQ-INGEST-003)                                 | `app.ingest.handoff-ttl`                                |
 | Exchange: disconnected installation with its label | **90 days** after the disconnection | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
 | Exchange: client revocation | **90 days** after the revocation | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
 | Public catalogue: day counter per network pseudonym (Redis) | Until **one hour after the end of its UTC day**, at most 25 hours | Redis key expiry (REQ-CATX-017) | `PublicCatalogTransferCap.GRACE` (ingest) |
 | Public catalogue: access-log line with the network pseudonym | **31 days**, as the application logs | Loki compactor retention; journald (REQ-CATX-017) | — |
 | Public catalogue: network in the per-minute limit (memory) | At most **1 hour** without a request, never written | Bounded in-memory LRU (REQ-CATX-017) | `RateLimitBuckets.IDLE_EXPIRY` (ingest) |
-| Exchange: connected installation, ship links | While connected; a ship link until its ship is deleted, at the latest with the account | Disconnection, then the sweep above; `ON DELETE CASCADE` (REQ-DATA-008) | — |
+| Exchange: connected installation, ship and loadout links | While connected; a ship or loadout link until its ship or loadout is deleted, at the latest with the account | Disconnection, then the sweep above; `ON DELETE CASCADE` (REQ-DATA-008) | — |
 | Exchange change sequence, write journal, bulk-undo runs | **90 days** | `ExchangeChangeRetentionTask` (REQ-XCH-013/-022/-034) | `app.exchange.change-retention.max-age` |
 | Exchange refinery-order keys | While the order exists, then until no journal or change-sequence entry refers to it | `ExchangeChangeRetentionTask` (REQ-XCH-056); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.max-age` |
+| Exchange loadout take-over keys | Until the copy is deleted, at the latest with the account | `ON DELETE CASCADE` (REQ-LXCH-009, REQ-DATA-008) | — |
+| Exchange: which client started a running share | Until the share ends, at the latest with the account | `ON DELETE CASCADE` from `share_code` (REQ-LXCH-008, REQ-DATA-008) | — |
 | Exchange: key and result of an org-stock change set | **7 days**, at most one nightly run later | `ExchangeChangeRetentionTask` (REQ-XCH-045); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.keyed-write-max-age` |
 | Exchange: creating member and key of a client-created job order | Until the order leaves the client set: **7 days** after closing, at most one nightly run later; an aUEC order not before its settlement closed; at the latest with the account | `JobOrderWindowTask` (REQ-OXCH-010); `ON DELETE SET NULL` | `app.exchange.job-order-window.cron` |
 | Exchange revocation and deny-list mirror (Redis) | **90 days** after the revocation | Redis key expiry (REQ-XCH-008) | `ExchangeRevocationMirror.RETENTION` |
 | Exchange idempotency results (Redis) | **1 hour** | Redis key expiry (REQ-XCH-020) | `app.exchange.store.idempotency-ttl` (ingest) |
 | Exchange catalogue transfer counters with the account id (Redis) | Until the end of the following UTC day, at most **2 days** | Redis key expiry (REQ-CATX-014) | `ExchangeCatalogTransfers` (ingest) |
 | Exchange catalogue read log lines (member pseudonym, A13) | **31 days** | Loki compactor retention, as the platform logs | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` keys the pseudonym |
-| Exchange staged mass change | **30 minutes** | Expiry of the staged change (REQ-XCH-021) | `ExchangeMassChangeService.STAGING_REACH` |
 | Exchange client session, online and offline (Keycloak) | **30 days** idle, **90 days** at most | Keycloak client attributes (REQ-XCH-005) | `EXCHANGE_OFFLINE_SESSION_*` and `EXCHANGE_SESSION_*` in `scripts/provision-keycloak-realm.py` |
 | Backups | Up to ~6 months (120 days after the month's last snapshot, metrics 35 days, plus four weekly copies) | `backup-store-expire.sh` on the store (REQ-OPS-074) | `BACKUP_KEEP_DAYS_CORE` / `_METRICS` in `scripts/lib/backup-months.sh` |
 | Bank booking history and holder register (handle snapshots) | Kept beyond account deletion under Art. 6(1)(f), subject to an Art. 17 request; after the account's deletion the name goes **3 years** after the booking or the holder's last activity | `NameRetentionTask`, area `bank_ledger` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |

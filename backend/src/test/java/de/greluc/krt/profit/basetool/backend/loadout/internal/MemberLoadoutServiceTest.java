@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadout;
+import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutPage;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MemberLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesMark;
@@ -109,11 +110,12 @@ class MemberLoadoutServiceTest {
     create(stranger, hangar.ship(stranger, parts.type).getId(), "Foreign");
 
     List<UUID> read = new ArrayList<>();
-    List<MemberLoadout> page = reader.page(member.getId(), null, 4, NotesAccess.WITHHELD);
-    assertThat(page).hasSize(4);
-    while (!page.isEmpty()) {
-      page.forEach(loadout -> read.add(loadout.id()));
+    MemberLoadoutPage page = reader.page(member.getId(), null, 4, NotesAccess.WITHHELD);
+    page.loadouts().forEach(loadout -> read.add(loadout.id()));
+    assertThat(read).hasSize(4);
+    while (page.more()) {
       page = reader.page(member.getId(), read.getLast(), 4, NotesAccess.WITHHELD);
+      page.loadouts().forEach(loadout -> read.add(loadout.id()));
     }
 
     assertThat(read).containsExactlyInAnyOrderElementsOf(own).doesNotHaveDuplicates();
@@ -298,8 +300,27 @@ class MemberLoadoutServiceTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @Test
+  void theMark_theCount_andAName_areReadForTheMemberOnly() {
+    UUID escort = create(member, ship, "Escort");
+    create(member, hangar.ship(member, parts.type).getId(), "Escort");
+    UUID strangerShip = hangar.ship(stranger, parts.type).getId();
+    UUID foreign = create(stranger, strangerShip, "Foreign");
+    marks.change(member.getId(), ship, new ActiveLoadoutRequest(escort, 0L));
+    marks.change(stranger.getId(), strangerShip, new ActiveLoadoutRequest(foreign, 0L));
+
+    assertThat(reader.count(member.getId())).isEqualTo(2);
+    assertThat(states.idNamed(member.getId(), ship, "ESCORT")).contains(escort);
+    assertThat(states.idNamed(member.getId(), ship, "Other")).isEmpty();
+    assertThat(states.idNamed(member.getId(), strangerShip, "Foreign")).isEmpty();
+    assertThat(states.activeOf(member.getId(), ship).loadoutId()).isEqualTo(escort);
+    assertThat(states.activeOf(member.getId(), strangerShip).loadoutId()).isNull();
+  }
+
   private @NotNull List<MemberLoadout> firstPage() {
-    return reader.page(member.getId(), null, MemberLoadoutReader.MAX_LOADOUTS, NotesAccess.GRANTED);
+    return reader
+        .page(member.getId(), null, MemberLoadoutReader.MAX_LOADOUTS, NotesAccess.GRANTED)
+        .loadouts();
   }
 
   private void allStates() {

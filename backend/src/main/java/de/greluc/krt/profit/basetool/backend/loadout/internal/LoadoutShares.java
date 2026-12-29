@@ -139,6 +139,18 @@ class LoadoutShares {
   }
 
   /**
+   * Finds the ids of every share of a loadout that a member runs.
+   *
+   * @param ownerId the member
+   * @return the shares' ids by loadout
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, UUID> shareIdsOf(@NotNull UUID ownerId) {
+    return shareCodes.shareIdsOf(ShareKind.LOADOUT, ownerId);
+  }
+
+  /**
    * Tells whether a share of a loadout runs.
    *
    * @param shareId the share's id
@@ -202,7 +214,15 @@ class LoadoutShares {
     }
   }
 
-  private @NotNull List<UUID> endAll(@NotNull Collection<UUID> loadoutIds) {
+  /**
+   * Ends the shares of some loadouts.
+   *
+   * @param loadoutIds the loadouts
+   * @return those that were shared
+   */
+  @NotNull
+  @Unmodifiable
+  List<UUID> endAll(@NotNull Collection<UUID> loadoutIds) {
     reportedChanged(loadoutIds);
     Map<UUID, UUID> running = shareCodes.shareIdsOf(ShareKind.LOADOUT, loadoutIds);
     return announced(running, shareCodes.endAll(ShareKind.LOADOUT, loadoutIds));

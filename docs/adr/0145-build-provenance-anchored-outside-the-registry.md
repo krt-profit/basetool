@@ -128,3 +128,12 @@ host gate is not the gap this ADR found.
   exposed to, and there is no reason to walk into it now.
 - **Teach `deploy.sh` to verify GitHub attestations.** Rejected on REQ-OPS-001: it puts a GitHub
   credential on the production host in order to improve a check the host already performs.
+
+## Amendment — Immutable release publication
+
+A release retry verifies the tag object and every SBOM digest before any attestation or upload.
+The workflow resumes only its own draft and never replaces an existing attachment. The release
+becomes public after the whole draft matches the attested files. A complete immutable release
+finishes the retry without writes. This keeps the original asset identities available to every
+consumer of the provenance. See [the retry procedure](../deployment.md#retrying-immutable-publication)
+and REQ-OPS-025.

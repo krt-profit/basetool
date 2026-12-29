@@ -260,7 +260,8 @@ public class ExchangeOrgStockWriteService
                     op.result(),
                     op.reason(),
                     op.id(),
-                    op.patchChange()))
+                    op.patchChange(),
+                    op.slots()))
             .toList(),
         result.offersReduced(),
         result.offersRemoved(),

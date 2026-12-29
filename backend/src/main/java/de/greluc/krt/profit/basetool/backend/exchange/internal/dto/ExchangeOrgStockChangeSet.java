@@ -53,7 +53,13 @@ import org.jetbrains.annotations.Nullable;
  * @param dryRun whether to report what would happen without writing
  */
 public record ExchangeOrgStockChangeSet(
-    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun) {
+    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun)
+    implements ExchangeOpSet<ExchangeOrgStockChangeSet.Op> {
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return false;
+  }
 
   /** The supported org-stock wire operations. */
   @RequiredArgsConstructor

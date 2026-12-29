@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRep
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LostLoadouts;
@@ -49,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockQuantityProvenan
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -60,6 +62,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -390,13 +393,7 @@ class ExchangeUndoControllerTest {
                 Integer.class,
                 member))
         .isZero();
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM audit_event WHERE event_type = 'EXCHANGE_CHANGES_UNDONE'"
-                    + " AND target_user_id = ?",
-                Integer.class,
-                member))
-        .isEqualTo(1);
+    assertThat(undosAudited()).isEqualTo(1);
   }
 
   @Test
@@ -490,6 +487,72 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
+  void anAdministratorsRunBesideAMembersUndo_bringsARemovedShipBackOnce() throws Exception {
+    UUID removed = ship("Retired", shipType("Cutlass Black"));
+    write(
+            "ships",
+            "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
+        .andExpect(jsonPath("$.applied").value(1));
+    Instant since = Instant.now().minus(1, ChronoUnit.HOURS);
+    ExchangeClient registered =
+        clientRepository.findWithCapabilitiesByClientId(client).orElseThrow();
+
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<ExchangeUndoResultDto> own =
+          race.hold(null, () -> undoService.undo(member, client, since));
+      Future<ExchangeUndoService.Outcome> administrator =
+          race.startWaiting(null, () -> transactions.execute(_ -> withinRun(registered, since)));
+
+      assertThat(own.commit().restored()).isEqualTo(1);
+      assertThat(LockRace.finish(administrator).restored()).isZero();
+    }
+
+    assertThat(names()).containsExactly("Retired");
+  }
+
+  @Test
+  void aMembersUndoBesideAnotherOne_isRefused_andChangesNothingLaterEither() throws Exception {
+    UUID removed = ship("Retired", shipType("Cutlass Black"));
+    write(
+            "ships",
+            "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
+        .andExpect(jsonPath("$.applied").value(1));
+    Instant since = Instant.now().minus(1, ChronoUnit.HOURS);
+    ExchangeClient registered =
+        clientRepository.findWithCapabilitiesByClientId(client).orElseThrow();
+
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<ExchangeUndoService.Outcome> administrator =
+          race.hold(null, () -> withinRun(registered, since));
+
+      undo(since)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("EXCHANGE_UNDO_RUNNING"))
+          .andExpect(jsonPath("$.restored").doesNotExist());
+
+      assertThat(administrator.commit().restored()).isEqualTo(1);
+    }
+
+    assertThat(names()).containsExactly("Retired");
+    assertThat(undosAudited()).isEqualTo(1);
+    undo(since).andExpect(jsonPath("$.restored").value(0));
+  }
+
+  /** Undoes the client's writes to the member's entries as an administrator's run does. */
+  private ExchangeUndoService.Outcome withinRun(
+      @NotNull ExchangeClient registered, @NotNull Instant since) {
+    return undoService.undoWithinRun(member, registered, since, null, null, UUID.randomUUID());
+  }
+
+  private @Nullable Integer undosAudited() {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM audit_event WHERE event_type = 'EXCHANGE_CHANGES_UNDONE'"
+            + " AND target_user_id = ?",
+        Integer.class,
+        member);
+  }
+
+  @Test
   void aDeletedShipComesBackWithItsLoadoutsAndTheActiveMark_butWithoutNotes() throws Exception {
     UUID removed = ship("Retired", shipType("Cutlass"));
     UUID escort = loadout(removed, 1, "Escort");
@@ -524,7 +587,10 @@ class ExchangeUndoControllerTest {
         .contains("Escort")
         .doesNotContain("only mine");
 
-    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+    undo(Instant.now().minus(1, ChronoUnit.HOURS))
+        .andExpect(jsonPath("$.restored").value(1))
+        .andExpect(jsonPath("$.leftOut").isEmpty())
+        .andExpect(jsonPath("$.leftOutTotal").value(0));
 
     assertThat(
             jdbc.queryForList(
@@ -555,7 +621,7 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
-  void undoingAnAddedShip_takesItsLoadoutsAlong_withoutANotice() throws Exception {
+  void undoingAnAddedShip_leavesItWithTheMembersOwnLoadouts_withoutANotice() throws Exception {
     write(
             "ships",
             ("{\"ops\":[{\"op\":\"upsert\",\"externalId\":\"vk-1\",\"shipType\":{\"bt\":\"%s\"},"
@@ -565,9 +631,16 @@ class ExchangeUndoControllerTest {
     UUID added = jdbc.queryForObject("SELECT id FROM ship WHERE owner_id = ?", UUID.class, member);
     LostLoadouts.give(jdbc, added, 2);
 
-    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+    undo(Instant.now().minus(1, ChronoUnit.HOURS))
+        .andExpect(jsonPath("$.restored").value(0))
+        .andExpect(jsonPath("$.skipped.length()").value(1))
+        .andExpect(jsonPath("$.skipped[0].resource").value("SHIP"))
+        .andExpect(jsonPath("$.skipped[0].reason").value("HOLDS_OWN_LOADOUTS"));
 
-    assertThat(names()).isEmpty();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Integer.class, added))
+        .isEqualTo(2);
     assertThat(LostLoadouts.told(events)).isEmpty();
   }
 

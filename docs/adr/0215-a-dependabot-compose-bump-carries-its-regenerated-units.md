@@ -9,6 +9,8 @@
   (Amendment 2) · [`docs/specs/deployment-delivery.md`](../specs/deployment-delivery.md)
   (`REQ-OPS-035`, `REQ-OPS-004`) · [`docs/deployment.md`](../deployment.md) → *Dependabot image bumps*
 
+> [ADR-0507](0507-ci-trust-boundaries.md) amends the CI trust boundaries. See the [CI runbook](../ci-trust.md) for current operation.
+
 ## Context
 
 The compose files are the source of the production units (ADR-0203): `scripts/generate-quadlet.py`

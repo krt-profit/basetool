@@ -45,8 +45,8 @@ class LoadoutItemHold {
   private final LockWaitBound waitBound;
 
   /**
-   * Holds some items for a restore, which runs under the bounds of its undo; a merge under way is
-   * waited for.
+   * Holds some items and waits for a merge under way up to the transaction's own lock timeout: for
+   * an undo or a change set, which bound it.
    *
    * @param named the items
    * @return the ones that still exist

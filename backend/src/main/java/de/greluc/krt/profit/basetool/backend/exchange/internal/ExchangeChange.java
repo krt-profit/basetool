@@ -30,6 +30,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * One entry of the exchange change feed: a member's entity of one resource changed (REQ-XCH-013,
@@ -45,6 +46,9 @@ import org.hibernate.annotations.Immutable;
 @Getter
 @NoArgsConstructor
 public class ExchangeChange {
+
+  /** The {@link #sourceChannel} of a client's write. */
+  private static final String CLIENT_CHANNEL = "client";
 
   /** The database sequence number, the minor part of the feed position. */
   @Id
@@ -87,4 +91,16 @@ public class ExchangeChange {
   /** When it changed. */
   @Column(name = "changed_at", nullable = false, updatable = false)
   private Instant changedAt;
+
+  /**
+   * Whether an installation made this change.
+   *
+   * @param caller the client, installation and member
+   * @return {@code true} when the caller's installation wrote it
+   */
+  boolean isWrittenBy(@NotNull ExchangeCaller caller) {
+    return CLIENT_CHANNEL.equals(sourceChannel)
+        && caller.clientId().equals(sourceClient)
+        && caller.installationKey().equals(sourceKey);
+  }
 }

@@ -51,5 +51,14 @@ public enum ExchangeFeedResource {
   JOB_ORDER,
 
   /** The member's loaners, keyed by loaner id; never a ship of {@link #SHIP} (REQ-XCH-058). */
-  LOANER
+  LOANER,
+
+  /** The member's loadouts, keyed by loadout id (REQ-LXCH-003). */
+  LOADOUT,
+
+  /**
+   * The private notes on the member's loadouts, keyed by loadout id; read together with {@link
+   * #LOADOUT}, and only for a client that may read the notes (REQ-LXCH-003).
+   */
+  LOADOUT_NOTE
 }

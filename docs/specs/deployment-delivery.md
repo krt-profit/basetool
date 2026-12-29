@@ -1293,7 +1293,8 @@ exchange, the backend's registry mirror, revocations and key deny list under `ex
 gateway's quotas, byte budget and idempotency results under `ingest:xch:*` (ADR-0221,
 REQ-XCH-023) — runs with a durability and memory posture matched to a store whose loss forces users
 to re-login — **not** a throwaway cache (ADR-0074). Two instances carry it since ADR-0388:
-`redis-session` holds only Spring Session, `redis-shared` everything else, and both keep AOF,
+`redis-session` holds Spring Session, short-lived order money drafts and opened confirmations.
+`redis-shared` holds the cross-service data. Both keep AOF,
 RDB and `noeviction` (an evicted revocation re-opens access as surely as an evicted session logs a
 member out):
 
@@ -2045,17 +2046,18 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 - [ ] Each `sign` cell attests the **manifest digest** it just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
 - [ ] `release-publish.yml` attests **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
-  not a hardcoded count -- **before** `gh release create/upload`, so no published asset is ever
-  downloadable in an unattested window.
+  not a hardcoded count -- **before** creating a draft or uploading a file, so no published asset is
+  ever downloadable in an unattested window. A verified, complete immutable release needs no new
+  attestation when its workflow is retried.
 - [ ] `push-to-registry` is `false` at every call site.
 - [ ] The attestation runs on a reuse run too (REQ-OPS-021), so every digest a release tag points
   at was attested by the run that applied the tag, not only by the run that built it.
 - [ ] Both workflows declare `id-token: write` **and** `attestations: write`; `release-publish.yml`
   additionally keeps `contents: write` for the release itself. In `release-images.yml` both are
-  declared **only on the `sign` matrix**. All builds, assembly and publication hold neither,
-  so no build step can mint a certificate under the release identity (audit item CI-SEC-04, 2026-09-22). In
-  `release-publish.yml` they sit on the `publish` job, which runs in the `main`-only `release`
-  environment; its `detect` job holds only `contents: read` and `pull-requests: read` (ADR-0201).
+  declared **only on the checkout-free `sign` matrix**. Builds, assembly and publication hold
+  neither. In `release-publish.yml` they sit on the `publish` job. Only `tag` enters the protected
+  main-only `release` environment. The `detect` job holds only `contents: read` and
+  `pull-requests: read` (ADR-0507, ADR-0508).
 - [ ] A published artifact verifies with `gh attestation verify` alone — no cosign, and no copy of
   the signer-identity regexp that `deploy.sh` and `promote.yml` must keep in sync.
 - [ ] `deploy.sh` is **unchanged**: the host-side gate remains the cosign verification of
@@ -2227,6 +2229,13 @@ Recorded here rather than left to look like an oversight.
 - [ ] `release-publish.yml` lists every BOM file **twice**: as an attestation subject and as a
   release asset. Attested but unpublished is useless; published but unattested is the gap
   REQ-OPS-023 closed.
+- [ ] Before attestation, check the exact tag object and compare all existing assets against the
+  committed bytes by name, upload state, size and SHA-256. A complete immutable release ends the
+  retry without writing. Reject missing published assets, unexpected or duplicate files, mismatches,
+  ambiguous releases, foreign drafts and unavailable evidence.
+- [ ] Only create a draft or resume the same automation run's draft. Upload missing assets by
+  release ID, verify the full draft and tag again before publishing, then confirm the published
+  release is immutable and still matches. Never replace a release, tag or asset on a retry.
 - [ ] `check_sbom_coverage.py` runs on every pull request via `repo-lint.yml` and fails on any of
   the above.
 - [ ] `cyclonedxDirectBom` and `cyclonedxBom` are untracked, and `release-prepare.yml` regenerates
@@ -2239,7 +2248,9 @@ Recorded here rather than left to look like an oversight.
   fails when `metadata.component.version` is not the project version, and
   `check_sbom_coverage.py` fails if the flag is removed.
 
-**Enforced by:** `.github/scripts/check_sbom_coverage.py` · `.github/workflows/repo-lint.yml`
+**Enforced by:** `.github/scripts/check_sbom_coverage.py` · `.github/scripts/publish_release.py` ·
+`.github/scripts/test_release_tag.py` · `.github/scripts/test_publish_release.py` ·
+`.github/workflows/repo-lint.yml`
 (`sbom-coverage`) · `verifyCyclonedxBom` (`build-logic`, `basetool.sbom-conventions`) · `.github/workflows/ci.yml` ·
 `.github/workflows/release-prepare.yml` · `.github/workflows/release-publish.yml`
 · **Related:** REQ-OPS-023 (their provenance), REQ-OPS-024 (what is scanned), REQ-OPS-029 (the
@@ -2983,14 +2994,13 @@ fixes the documented monitoring pins with `scripts/check-monitoring-image-pins.s
 the result onto the Dependabot branch.
 
 - **Only a compose bump is completed.** The run refuses a branch holding any commit that is not
-  Dependabot's (compose files only) or the `basetool-release` App's, and any merge commit; a refused or
+  Dependabot's (compose files only) or the `basetool-maintenance` App's, and any merge commit; a refused or
   failed run leaves the PR red on `Repository gates`, as before.
-- **The commit triggers the required checks.** It is created with a `basetool-release` App token
-  (`contents: write`) read from the Dependabot secret `RELEASE_APP_PRIVATE_KEY`, through
+- **The commit triggers the required checks.** A scheduled or dispatched run on `main` uses a
+  `basetool-maintenance` installation token (REQ-OPS-077) and
   `createCommitOnBranch`, so GitHub signs it; `GITHUB_TOKEN` is never used for it, because its commits
   trigger no workflow.
-- **It passes the DCO check as a bot commit**: its author `basetool-release[bot]` is in the `bot_emails`
-  list of the *dco* step of `commit-gates.yml`, and its `Signed-off-by` matches the author.
+- **It passes DCO** with a `Signed-off-by` matching the maintenance bot author and email.
 - **A digest that cannot be resolved is kept and warned about**, never dropped; the workflow never
   adds or removes a file.
 - **The test images follow the compose pins.** Each digest-pinned constant in the test-support
@@ -3007,7 +3017,7 @@ the result onto the Dependabot branch.
 
 **Acceptance**
 
-- [ ] A Dependabot PR that bumps a compose image gains one `basetool-release[bot]` commit updating the
+- [ ] A Dependabot PR that bumps a compose image gains one `basetool-maintenance[bot]` commit updating the
   affected `quadlet/systemd/*.container` files (and any documented monitoring pin), and `Repository
   gates` is green on the new head without a human commit.
 - [ ] A second run on the completed head commits nothing.
@@ -3016,14 +3026,14 @@ the result onto the Dependabot branch.
 - [x] `dependabot_compose_followup.py --selftest` passes in `repo-lint.yml` (`quadlet-drift`),
   including the `sync-test-images` cases and the checks that the real `TestImages` and
   `docker-compose.yml` still hold the pins they sync.
-- [ ] A Redis or PostgreSQL digest bump's `basetool-release[bot]` commit also moves the matching
+- [ ] A Redis or PostgreSQL digest bump's `basetool-maintenance[bot]` commit also moves the matching
   `TestImages` constant.
 - [ ] A Dependabot digest bump of the Keycloak server Dockerfile's `FROM quay.io/keycloak/keycloak`
   line is green on `keycloak-version` (REQ-OPS-040) without a follow-up commit.
 
 **Enforced by:** `.github/workflows/dependabot-compose.yml` ·
 `.github/scripts/dependabot_compose_followup.py` · `.github/scripts/create_signed_commit.py` ·
-`.github/workflows/commit-gates.yml` (`bot_emails`) · `repo-lint.yml` (`quadlet-drift`,
+`.github/workflows/commit-gates.yml` (DCO) · `repo-lint.yml` (`quadlet-drift`,
 `monitoring-image-pins`) · **Decision:**
 [ADR-0215](../adr/0215-a-dependabot-compose-bump-carries-its-regenerated-units.md) · **Runbook:**
 `docs/deployment.md` → *Dependabot image bumps* · **Related:** REQ-OPS-004 (the units as the delivered
@@ -3999,9 +4009,13 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   `backend`, `frontend`, `ingest` and `keycloak-spi` from their resolved runtime classpaths
   (REQ-OPS-025) and runs Trivy over each SBOM and over `frontend/package-lock.json` and
   `.github/tools/markdownlint/package-lock.json`, dev dependencies included, with the settings of
-  the image scans (REQ-OPS-024): `HIGH,CRITICAL`, `ignore-unfixed`. One job, `Scan the
-  dependencies`, scans all six; a finding fails that target's `Scan <target>` step and the other
-  targets are still scanned. Outside pull requests each target's SARIF goes to the Security tab under
+  the image scans (REQ-OPS-024) with `HIGH,CRITICAL` and `ignore-unfixed`. One job scans all six.
+  A finding fails that target's `Scan <target>` step and the other targets are still scanned.
+  Internal and fork pull requests, dispatches off `main` and runs without branch protection
+  keep scanning with read-only jobs. Only protected `main` can retire a category or file a
+  scheduled failure report. Only pushes,
+  scheduled runs and dispatches on protected `main` run the jobs with `security-events: write`.
+  On those runs each target's SARIF goes to the Security tab under
   the category `trivy-deps-<target>`. A failed scheduled scan opens or comments on the issue
   *Scheduled vulnerability scan failed*.
 - **Accepted findings expire.** An advisory that does not apply is listed in
@@ -4012,15 +4026,15 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
   monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
   exporters, lego) and runs Trivy over each digest. Each `Scan image (<repository>)` job writes the
-  number of `HIGH,CRITICAL` findings with and without a fix to the run summary and, outside pull
-  requests, the fixed ones as SARIF under `trivy-image-<repository>`: the image's repository name
+  number of `HIGH,CRITICAL` findings with and without a fix to the run summary. On protected
+  `main` it uploads the fixed ones as SARIF under `trivy-image-<repository>`, the image's repository name
   without tag or digest, so a bump uploads into the same code-scanning configuration and a finding
   the new version fixes closes (ADR-0460). Two pins of one repository fail the listing. The image
   scan is advisory: a finding never fails it, because a digest moves only with the upstream
   rebuild, while a job that cannot scan counts as a failed scheduled scan. The project's own images
   are gated at promotion instead (REQ-OPS-024).
 - **A category no unit pins any more is retired.** A configuration that gets no more uploads keeps
-  its alerts open. `workflow_dispatch` with `retire_categories` (space-separated `trivy-image-*`
+  its alerts open. `workflow_dispatch` on protected `main` with `retire_categories` (space-separated `trivy-image-*`
   names) adds a `Retire category (<name>)` leg per name to the same job, which uploads a Trivy
   SARIF with no results under that category and so closes its alerts as fixed. It refuses any other
   name and the category of a pinned image. A change that drops an image repository from the units
@@ -4038,23 +4052,26 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 
 - [x] No workflow downloads the NVD or holds an NVD API key, and the root build applies no OWASP
   Dependency-Check plugin.
+- [x] `test_scan_jobs.py` checks the same lists and images on both paths, the upload permissions
+  and the dedicated code-scanning categories.
 - [x] The Trivy step of the scan sets `limit-severities-for-sarif`, so the `HIGH,CRITICAL` filter
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
-- [ ] *Dependency review* and `Scan the dependencies` pass on the pull request that introduces
-  them.
+- [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
 - [ ] A runtime image's SARIF category is `trivy-image-<repository>`; two pins of one repository
   fail `List the runtime images`.
-- [ ] A dispatch with `retire_categories` uploads an empty Trivy SARIF from `scan-runtime-image` for
-  each listed category and refuses a name outside `trivy-image-*` or one a unit still pins.
+- [ ] A dispatch on protected `main` with `retire_categories` uploads an empty Trivy SARIF from
+  `scan-runtime-image` for each listed category and refuses a name outside `trivy-image-*` or one
+  a unit still pins. Other refs refuse retirement.
 - [ ] A bundled Grafana data source below its minimum version fails the monitoring config check
   (`check-monitoring-configs.test.sh`).
 
 **Enforced by:** `.github/workflows/dependency-submission.yml` ·
-`.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
+`.github/workflows/vulnerability-scan.yml` · `.github/scripts/test_scan_jobs.py` ·
+`.github/trivy/ignore.yaml` ·
 `.github/actions/scan-dependencies` · `.github/actions/report-failed-run` · **Decision:**
 [ADR-0325](../adr/0325-dependencies-are-checked-against-the-github-advisory-database.md) ·
 [ADR-0460](../adr/0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) ·
@@ -4209,7 +4226,7 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
 
 - **One pull request.** `native-tool-updates.yml` runs every Monday and on dispatch against `main`
   and opens or updates one pull request from `chore/native-tool-updates` through the
-  `basetool-release` App (ADR-0201), assigned to @greluc and labelled `dependencies` and
+  `basetool-maintenance` App (REQ-OPS-077), assigned to @greluc and labelled `dependencies` and
   `automated`. While it is open, every run rebuilds it from the current `main`.
 - **Stable releases past a cooldown.** A tool moves to its newest release that is neither a draft
   nor a prerelease and is at least seven days old: Ruff and shfmt from the GitHub releases of
@@ -4879,9 +4896,12 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
   passed.
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
-  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
+  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`.
+  The lookup checks the repository, event and commit again before downloading any artifact. Without
   such a run it builds everything itself, for which this job alone may take 60 minutes.
-- **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
+- **Only the protected `main` push writes the Gradle caches** and receives `GRADLE_ENCRYPTION_KEY`
+  for encrypted configuration-cache entries. Other jobs can read dependencies and task outputs
+  without receiving the key. A job that disables the cache neither restores nor saves it. The workflow
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
@@ -4892,6 +4912,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   push that changes a dependency file (REQ-OPS-054).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
+  Both internal and fork pull requests run the shared sandbox checks with a read-only token.
+  Package writers require protected `main` or a protected release tag verified against `main`.
 
 **Acceptance**
 
@@ -4906,13 +4928,16 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
+- [x] The cache tests check every workflow's Gradle setup and reject handoffs from a pull request,
+  another repository, another commit or a failed merge group.
 - [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
 - [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
   group ran.
 - [ ] The Actions caches stay below 10 GB for a week after the change.
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
-`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` · `build-logic`
+`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` ·
+`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` · `build-logic`
 (`basetool.test-parts-conventions`) ·
 `backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·
@@ -5034,6 +5059,39 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
+### REQ-OPS-077 — CI separates dependency execution, maintenance writes and release authority
+
+1. **Proposals.** Unprivileged jobs can propose data. They receive no App credential, writable
+   shared Gradle cache or OIDC permission. A fresh runner checks out the protected commit, reads
+   only the expected data from this run and validates the proposed change before writing. It
+   executes no candidate script or tool. Recheck the main tip and any PR head before committing.
+2. **Maintenance.** Only the maintenance jobs of `dependabot-compose.yml`, `refresh-versions.yml`,
+   `native-tool-updates.yml` and `release-prepare.yml` can authenticate as `basetool-maintenance`.
+   Require the protected main branch, the maintenance environment and a matching workflow and
+   event policy. Scope the App to this repository, with no tag bypass. Commit with a matching
+   sign-off and a GitHub signature. Reject missing configuration or unexpected identities.
+   Isolate each Compose proposal from other PRs. Record the version proposal branch before
+   resolution and condition its update or deletion on that same head.
+3. **Tagging.** Only the checkout-free tag job of `release-publish.yml` may use the release App
+   credential, in the main-only release environment after a confirmed release PR merge.
+   A confirmed release without branch protection fails before authorization. Publication and
+   attestation run separately. Resolve lightweight and annotated tags to the expected merge.
+   Only a successful lookup without the exact version ref permits creation. Keep the verified
+   tag object ID for publication.
+   Require the same tag object at publication and refuse implicit tag creation.
+4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
+   job checks the permissions boundary and validates proposal inputs.
+
+**Acceptance**
+
+- [ ] Off-branch jobs cannot authenticate. A changed PR head, unrelated path or modified catalog
+      value cannot become a maintenance commit.
+- [ ] A release tag can be created by the release identity alone among automated writers.
+- [ ] Exercise the deployment settings and verification checklist in the
+      [CI runbook](../ci-trust.md) after changing an identity or environment.
+
+**Related:** REQ-OPS-023, 035 and 059 · [ADR-0507](../adr/0507-ci-trust-boundaries.md)
 
 ### REQ-OPS-078 — Sign and publish exactly the selected release indexes
 

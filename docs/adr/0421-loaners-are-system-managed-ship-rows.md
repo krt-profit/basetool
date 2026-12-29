@@ -197,7 +197,8 @@ patch change was through, and a retry added the ship a second time.
 the two is busy. The account erasure, the account merge, the patch change and the administrator's
 bulk undo wait longer for a member lock, up to the 20 s of the patch change's own bound or the 25 s
 of the general lock timeout (REQ-DATA-009): refusing them for one member's short write would make
-an administrator repeat the whole action.
+an administrator repeat the whole action. ADR-0227 Amendment 1 replaces the long wait of the bulk undo
+by short ones it repeats.
 
 A write that locks ships without a loaner lock has the same bound for each ship it waits for, not
 for all together, and the same refusal (`ShipLockWait`): a unit's ship assignment, the writes of a

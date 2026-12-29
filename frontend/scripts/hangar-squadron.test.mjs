@@ -20,7 +20,7 @@
 /**
  * Regression tests for the unit overview (REQ-HANGAR-013, REQ-LOADOUT-035): opened owner rows ask
  * for the lines to their loadouts, a new list opens the same rows again, and a peer's change shows
- * an open window anew. The transport and the page sections are recording stand-ins.
+ * an open window anew. The list binding and the page sections are recording stand-ins.
  */
 
 import assert from 'node:assert/strict';
@@ -29,8 +29,11 @@ import { flattenModule } from './flatten-module.mjs';
 
 const STUBS = {
     '/js/kernel/krt-fetch.js': 'const krtFetch = { swap() {}, bindSwap() {} };',
+    '/js/hangar/hangar-list.js': `function bindHangarList(sections, options) {
+        __page.list = { sections, ...options };
+    }`,
     '/js/kernel/krt-page-sections.js':
-        'const krtPageSections = { create(config) { __page.sections.push(config); } };',
+        'const krtPageSections = { create(config) { __page.sections.push(config); return config; } };',
 };
 
 /** An element with attributes and data. */
@@ -57,7 +60,7 @@ class HTMLElement {
 }
 
 /** Opens the overview with the rows of the given types, one of them without loadouts. */
-function open(types) {
+function open(types, topic = 'hangar-units') {
     const page = { sections: [], asked: [], announced: 0 };
     const listeners = {};
     let toggles = [];
@@ -71,16 +74,18 @@ function open(types) {
         });
     };
     show(types);
-    const results = new HTMLElement({}, { liveSyncTopic: 'hangar-units' });
+    const form = new HTMLElement();
+    const results = new HTMLElement({}, { liveSyncTopic: topic });
+    const controls = { 'squadron-results': results, 'squadron-filter-form': form };
     const fire = (type, event = {}) => (listeners[type] || []).forEach((fn) => fn(event));
     const document = {
         addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
         dispatchEvent(event) {
             if (event.type === 'krt:loadout-lines') {
                 page.asked.push(event.detail.group.dataset.shipType);
-            } else page.announced += 1;
+            } else if (event.type === 'krt:loadouts-changed') page.announced += 1;
         },
-        getElementById: (id) => (id === 'squadron-results' ? results : groups[id]) || null,
+        getElementById: (id) => controls[id] || groups[id] || null,
         querySelector: () => results,
         querySelectorAll: () => toggles,
     };
@@ -102,6 +107,8 @@ function open(types) {
     fire('DOMContentLoaded');
     return {
         page,
+        form,
+        results,
         toggle: (index) => fire('click', { target: toggles[index] }),
         swap(shown, id = 'squadron-results') {
             show(shown);
@@ -113,7 +120,12 @@ function open(types) {
                 .map((toggle) => groups[toggle.getAttribute('aria-controls')])
                 .filter((group) => !group.hidden)
                 .map((group) => group.dataset.shipType),
-        unit: () => page.sections.find((section) => section.topicClass === 'HANGAR_UNIT'),
+        unit: (container) =>
+            page.sections.find(
+                (section) =>
+                    section.topicClass === 'HANGAR_UNIT' &&
+                    section.sections.ships.container === container,
+            ),
     };
 }
 
@@ -143,13 +155,35 @@ const cases = {
         swap(['arrow'], 'other');
         assert.deepEqual(page.asked, ['arrow']);
     },
-    'the change of a peer shows an open window anew and renders the list behind it'() {
+    'search and paging use the live list even when the unit has no room'() {
+        const pinned = 'hangar-unit:9b12eec6-1c3e-454d-b04b-aec064de59aa';
+        for (const topic of ['hangar-units', pinned, '']) {
+            const { page, form, results, unit } = open(['arrow'], topic);
+            assert.ok(page.list);
+            assert.equal(page.list.sections, unit('#squadron-results'));
+            assert.equal(page.list.sections.topic, topic);
+            assert.equal(page.list.form, form);
+            assert.equal(page.list.results, results);
+            assert.equal(page.list.searchId, 'squadron-ship-filter');
+            assert.equal(page.list.listPath, '/hangar/squadron');
+        }
+    },
+    'a peer change and a resync reach the loadout window independently of a list read'() {
         const { page, unit } = open(['arrow']);
-        const ran = [];
-        unit().receiver.refresh(['ships'], (keys) => ran.push(...keys));
-        assert.equal(page.announced, 1);
-        assert.deepEqual(ran, ['ships']);
-        assert.equal(unit().sections.ships.refreshWhileModalOpen, true);
+        const list = unit('#squadron-results');
+        const dialog = unit('#loadout-window');
+        assert.ok(dialog);
+        assert.equal(dialog.topic, list.topic);
+        assert.equal(dialog.sections.ships.signal, true);
+        assert.equal(list.sections.ships.refreshWhileModalOpen, true);
+        for (const keys of [['ships'], []]) {
+            const sections = dialog.receiver.expand(keys);
+            assert.deepEqual([...sections], ['ships']);
+            dialog.receiver.refresh(sections, () =>
+                assert.fail('a dialog signal fetched the list'),
+            );
+        }
+        assert.equal(page.announced, 2);
     },
 };
 let failures = 0;

@@ -40,16 +40,45 @@ public interface ExchangeBulkUndoSkipRepository extends JpaRepository<ExchangeBu
    */
   @Query(
       """
-      SELECT s FROM ExchangeBulkUndoSkip s WHERE s.runId = :runId
-      ORDER BY CASE WHEN s.reason = 'FAILED' THEN 0 ELSE 1 END, s.userId, s.id
+      SELECT s FROM ExchangeBulkUndoSkip s
+      WHERE s.runId = :runId AND s.reason <> ExchangeUndoSkipReason.ACTIVE_LOADOUT_CHANGED
+      ORDER BY
+        CASE WHEN s.reason IN (ExchangeUndoSkipReason.FAILED, ExchangeUndoSkipReason.BUSY)
+          THEN 0 ELSE 1 END,
+        s.userId, s.id
       """)
   List<ExchangeBulkUndoSkip> findPage(@Param("runId") UUID runId, Pageable page);
 
   /**
-   * Counts a run's skipped entries.
+   * Lists one page of the loadouts a run restored without making them active again.
    *
    * @param runId the run
+   * @param page the page
+   * @return the loadouts' rows
+   */
+  @Query(
+      """
+      SELECT s FROM ExchangeBulkUndoSkip s
+      WHERE s.runId = :runId AND s.reason = ExchangeUndoSkipReason.ACTIVE_LOADOUT_CHANGED
+      ORDER BY s.userId, s.id
+      """)
+  List<ExchangeBulkUndoSkip> findInactivePage(@Param("runId") UUID runId, Pageable page);
+
+  /**
+   * Counts a run's rows of one reason.
+   *
+   * @param runId the run
+   * @param reason the reason
    * @return how many there are
    */
-  long countByRunId(UUID runId);
+  long countByRunIdAndReason(UUID runId, ExchangeUndoSkipReason reason);
+
+  /**
+   * Counts a run's rows of every reason but one.
+   *
+   * @param runId the run
+   * @param reason the reason left out
+   * @return how many there are
+   */
+  long countByRunIdAndReasonNot(UUID runId, ExchangeUndoSkipReason reason);
 }
