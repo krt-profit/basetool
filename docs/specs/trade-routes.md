@@ -1081,6 +1081,8 @@ The decision and the measurements behind it are in
   needed at the cautious prices.
 - **In a flight** the margin counts only for what is still to be traded. A traded job is exact, so with every
   tick the cautious profit comes closer to the expected one (REQ-TRADE-139).
+  A replan adds up the peak outlay of each ship over the whole flight. At each stop a ship
+  sells before it buys, with actual prices for ticked jobs and cautious prices for the rest.
 - The form offers the margin first under "Daten & Bewertungen", keeps it per browser like the filters
   (REQ-TRADE-027), and the summaries name it when it is not 5.
 - The lists of saved, shared, unit and mission routes and the data export hold both profits. A route stored
@@ -1090,6 +1092,7 @@ The decision and the measurements behind it are in
 - With a margin of 0 both prices are equal.
 - Each trade also keeps the **last reported price** of the moment the route was computed. No plan counts
   with it; it is compared with today's when the route is opened (REQ-TRADE-085).
+  Ticking a job at a different price leaves that report and its time unchanged.
 - The age of a price stays that of its last report (REQ-TRADE-004), whatever reports the average holds.
 
 **Acceptance**
@@ -1111,7 +1114,7 @@ The decision and the measurements behind it are in
 - [x] A route stored without the cautious figures tells the expected ones for both, also in its list.
 
 **Enforced by:** `RouteOffersTest`, `OutdatedAverageIntegrationTest`, `RouteOfferTest`,
-`RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`,
+`RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`, `FlightEditTest`,
 `CandidateSearchTest`, `SearchQualityTest`, `RouteRequestValidationTest`, `RouteRequestResolverTest`,
 `RouteFingerprintTest`, `RouteDescriberTest`, `FlightsTest`, `TradeRouteTest`, `SavedRouteServiceTest`,
 `V802CautiousProfitMigrationTest`, `:frontend:testRouteRequestJs`, `:frontend:testRouteResultJs` ·

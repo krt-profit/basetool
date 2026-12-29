@@ -152,7 +152,7 @@ public final class FlownRoute {
         RouteDescriber.money(profit),
         seconds,
         RouteDescriber.perHour(profit, seconds),
-        RouteDescriber.money(cautious.stream().mapToLong(FlownRoute::costOf).sum()),
+        RouteDescriber.money(cautious.stream().mapToLong(ShipAccount::peakOutlay).sum()),
         RouteDescriber.money(revenue),
         RouteDescriber.cautious(
             cautious.stream().mapToLong(FlownRoute::profitOf).sum(),
@@ -314,12 +314,8 @@ public final class FlownRoute {
     return account.earned().revenue() + account.planned().revenue();
   }
 
-  private static long costOf(@NotNull ShipAccount account) {
-    return account.earned().cost() + account.planned().cost();
-  }
-
   private static long profitOf(@NotNull ShipAccount account) {
-    return revenueOf(account) - costOf(account);
+    return account.earned().profit() + account.planned().profit();
   }
 
   @NotNull
@@ -331,7 +327,7 @@ public final class FlownRoute {
     long profit = profitOf(account);
     return new TradeRouteShare(
         shipType,
-        RouteDescriber.money(costOf(cautious)),
+        RouteDescriber.money(cautious.peakOutlay()),
         RouteDescriber.money(revenueOf(account)),
         RouteDescriber.money(profit),
         RouteDescriber.perHour(profit, seconds),

@@ -81,11 +81,11 @@ public record TradeRouteTrade(
    */
   @NotNull
   public TradeRouteTrade withAmounts(@NotNull List<Integer> perShip) {
-    return priced(perShip, price, cautiousPrice, lastPrice);
+    return priced(perShip, price, cautiousPrice);
   }
 
   /**
-   * Replaces the plan by what was traded, whose price is exact.
+   * Uses the actual price for both estimates and keeps the last market report.
    *
    * @param perShip how much each ship traded
    * @param paid the price per SCU
@@ -93,15 +93,12 @@ public record TradeRouteTrade(
    */
   @NotNull
   public TradeRouteTrade traded(@NotNull List<Integer> perShip, @NotNull BigDecimal paid) {
-    return priced(perShip, paid, paid, paid);
+    return priced(perShip, paid, paid);
   }
 
   @NotNull
   private TradeRouteTrade priced(
-      @NotNull List<Integer> perShip,
-      @NotNull BigDecimal expected,
-      @NotNull BigDecimal cautious,
-      @NotNull BigDecimal last) {
+      @NotNull List<Integer> perShip, @NotNull BigDecimal expected, @NotNull BigDecimal cautious) {
     return new TradeRouteTrade(
         commodityId,
         commodityName,
@@ -110,7 +107,7 @@ public record TradeRouteTrade(
         perShip,
         expected,
         cautious,
-        last,
+        lastPrice,
         offeredScu,
         age,
         reportedAt,

@@ -91,6 +91,7 @@ public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
     ShipAccount.Sales earned = ShipAccount.Sales.NONE;
     ShipAccount.Sales planned = ShipAccount.Sales.NONE;
     long cash = 0;
+    long peakOutlay = 0;
     Map<UUID, ShipAccount.Stock> aboard = new HashMap<>();
     for (FlownTrade job : jobs) {
       UUID commodity = job.key().commodityId();
@@ -98,6 +99,7 @@ public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
       if (job.key().side() == TradeSide.PURCHASE) {
         aboard.put(commodity, stock.plus(job.scu(), job.price()));
         cash -= job.scu() * job.price();
+        peakOutlay = Math.max(peakOutlay, -cash);
         continue;
       }
       int sold = Math.min(job.scu(), stock.scu());
@@ -111,7 +113,7 @@ public record FlightLedger(@NotNull @Unmodifiable List<ShipAccount> ships) {
       }
     }
     aboard.values().removeIf(stock -> stock.scu() == 0);
-    return new ShipAccount(earned, planned, cash, aboard);
+    return new ShipAccount(earned, planned, cash, peakOutlay, aboard);
   }
 
   /**

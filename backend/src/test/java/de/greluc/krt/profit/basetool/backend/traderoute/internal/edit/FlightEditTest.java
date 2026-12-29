@@ -118,6 +118,44 @@ class FlightEditTest {
   }
 
   @Test
+  void eachShipFundsItsNextPurchaseFromItsOwnSaleBeforeTheConvoyAddsUpThePeaks() {
+    world.ship(100, null).ship(40, null);
+    desk = new EditDesk(world, flight);
+    flight.start(desk.plan(convoy(100, 40).withSafetyMarginPercent(5), "A", "B", "C"));
+    flight.tick(0, 0, "ore", PURCHASE, 100, 110);
+    flight.tick(1, 0, "ore", PURCHASE, 40, 95);
+    flight.at(1);
+    flight.tick(0, 1, "ore", SALE, 100, 250);
+
+    TradeRoute route = routeOf(replan());
+
+    assertThat(route.capital()).isEqualByComparingTo("17500");
+    assertThat(route.ships().getFirst().capital()).isEqualByComparingTo("11000");
+    assertThat(route.ships().getLast().capital()).isEqualByComparingTo("6500");
+    assertThat(route.ships().getFirst().profit()).isEqualByComparingTo("24000");
+    assertThat(route.ships().getLast().profit()).isEqualByComparingTo("6200");
+    assertThat(route.ships().getFirst().cautious().profit()).isEqualByComparingTo("21500");
+    assertThat(route.ships().getLast().cautious().profit()).isEqualByComparingTo("4900");
+    assertThat(route.profit()).isEqualByComparingTo("30200");
+    assertThat(route.cautious().profit()).isEqualByComparingTo("26400");
+  }
+
+  @Test
+  void aDeviatingPurchaseKeepsItsLastMarketReportWhenReplanned() {
+    start(false, "A", "B", "C");
+    var planned = flight.state().route().stops().getFirst().trades().getFirst();
+    flight.tick(0, 0, "ore", PURCHASE, 100, 110);
+    flight.at(1);
+
+    var bought = routeOf(replan()).stops().getFirst().trades().getFirst();
+
+    assertThat(bought.price()).isEqualByComparingTo("110");
+    assertThat(bought.cautiousPrice()).isEqualByComparingTo("110");
+    assertThat(bought.lastPrice()).isEqualByComparingTo(planned.lastPrice());
+    assertThat(bought.reportedAt()).isEqualTo(planned.reportedAt());
+  }
+
+  @Test
   void noBlockChangesWhatIsDone() {
     world.buys("E", "gas", 210);
     start(false, "A", "B", "C", "E");
