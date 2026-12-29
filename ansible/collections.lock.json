@@ -1,0 +1,23 @@
+{
+  "wheel": {
+    "version": "15.1.0",
+    "sha256": "41746068bc0a87f9d574af37a2ad0666731e173ba6c92757643979db59c0f4d9"
+  },
+  "collections": {
+    "ansible.posix": {
+      "version": "2.2.2",
+      "source": "https://github.com/ansible-collections/ansible.posix/tree/e98d9a0756458be1ac710988498000973889075c",
+      "manifest_sha256": "1824aa70a8d190a17680471554c0d6db16bb6bc3dda10e9f85c57adbe93c5bab"
+    },
+    "community.general": {
+      "version": "14.1.0",
+      "source": "https://github.com/ansible-collections/community.general/tree/cc761228a823927e5e9e85a6d8b0683aa0269ddd",
+      "manifest_sha256": "2f36138955c924f30ab6aa643721c5104f3e795672de621953f9693860ec0014"
+    },
+    "community.library_inventory_filtering_v1": {
+      "version": "1.1.5",
+      "source": "https://github.com/ansible-collections/community.library_inventory_filtering/tree/5f70dd8678885157cb186e8b64382a30cab3e12f",
+      "manifest_sha256": "54250b53c47a747513146ea8c2b01260d0c69d6ded09b27929fb7c1a6e624168"
+    }
+  }
+}

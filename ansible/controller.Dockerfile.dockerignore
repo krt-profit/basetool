@@ -1,0 +1,5 @@
+**
+!.github/requirements/ansible-lint.txt
+!ansible/collections.lock.json
+!ansible/controller_collections.py
+!ansible/test_controller_collections.py
