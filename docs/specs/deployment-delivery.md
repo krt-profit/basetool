@@ -2924,9 +2924,14 @@ that has no entry at all, before it is used.
   [`dependency-pins.md`](../dependency-pins.md#moving-the-jdk-of-ci) says how the pin moves.
 - **The CI tools outside Gradle are pinned the same way** (CI-SEC-12): pip installs read
   `--require-hashes` requirement files under `.github/requirements/`, markdownlint-cli is installed
-  with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and the Ansible collections are
-  exact versions. Galaxy publishes no hash a requirements file could pin, so the collections are
-  version-pinned only. Each requirement file is compiled from the `<name>.in` beside it and keeps
+  with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and Ansible consumes a reviewed,
+  SHA-256-locked wheel containing the complete set of pinned collections (ADR-0512).
+  Galaxy availability and system collection discovery cannot influence a check. CI and provisioning use
+  the same digest-pinned base, hashed wheels and verified collection manifests. Syntax and lint
+  run offline on a synthetic inventory. Record the input lock before verification, even if a check
+  fails. Promotion and drift instructions use the same verified launcher. A provisioner verifies the protected publishing workflow,
+  the digest and the input fingerprint before allowing access to a dedicated SSH agent.
+  Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when
   it recompiles the file; Dependabot's npm entry covers the markdownlint lockfile. The pins it
   cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
