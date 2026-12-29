@@ -137,6 +137,8 @@ hint for the member (REQ-TRADE-199); no price, search or profit is computed from
 - [x] The next run falls five to seven hours after the last complete one, an overdue one within the hour,
   on a scheduler that asks for it while the run still goes.
 - [x] A failed read of the last run does not end the job.
+- [x] When a batch covers several priced terminals, only matching rows in the answer receive
+  a range. *`UexPriceRangeRunIntegrationTest`*
 
 **Enforced by:** `UexPriceRangeRunIntegrationTest`, `UexPriceRangeSyncServiceTest`,
 `UexPriceRangeSchedulerTest`, `AttemptJobTest`, `UexClientTest` · **Code:** `UexPriceRangeScheduler`,

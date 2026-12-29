@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -34,6 +36,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -55,6 +58,7 @@ class UexPriceRangeRunIntegrationTest {
   private static final int COMMODITY = 993_102;
   private static final int UNPRICED_COMMODITY = 993_103;
   private static final int MERGED_COMMODITY = 993_104;
+  private static final int OTHER_TERMINAL = 993_105;
   private static final String OLD_VERSION = "4.10.3";
   private static final String LIVE_VERSION = "5.0.0";
   private static final Instant FIRST_REPORT = Instant.parse("2954-06-15T12:00:00Z");
@@ -76,18 +80,9 @@ class UexPriceRangeRunIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    Terminal terminal = new Terminal();
-    terminal.setIdTerminal(TERMINAL);
-    terminal.setName("Price-Range-Terminal");
-    final MaterialPrice price = new MaterialPrice();
-    price.setTerminal(terminals.save(terminal));
-    committed.terminal(terminal.getId());
     Material material = material(COMMODITY, "Price-Range-Known");
     materialId = material.getId();
-    price.setMaterial(material);
-    price.setPriceBuy(BigDecimal.TEN);
-    price.setDateModified(FIRST_REPORT);
-    priceId = prices.save(price).getId();
+    priceId = pricedTerminal(TERMINAL, material);
     material(UNPRICED_COMMODITY, "Price-Range-Unpriced");
     when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
   }
@@ -95,6 +90,7 @@ class UexPriceRangeRunIntegrationTest {
   @Test
   @DisplayName("a run stores the range of each side and names the live game version")
   void aRunStoresTheRangesAndTheLiveVersion() {
+    UUID other = pricedTerminal(OTHER_TERMINAL, materials.findById(materialId).orElseThrow());
     answer(
         row(COMMODITY, LIVE_VERSION, FIRST_REPORT)
             .buyLow(new BigDecimal("9"))
@@ -108,6 +104,7 @@ class UexPriceRangeRunIntegrationTest {
 
     assertThat(result.status()).isEqualTo(SyncRunStatus.SUCCESS);
     assertThat(result.count()).isEqualTo(1);
+    assertThat(prices.findById(other).orElseThrow().getRangeBuyLow()).isNull();
     MaterialPrice stored = stored();
     assertThat(stored.getRangeBuyLow()).isEqualByComparingTo("9");
     assertThat(stored.getRangeBuyHigh()).isEqualByComparingTo("12");
@@ -210,15 +207,14 @@ class UexPriceRangeRunIntegrationTest {
             .buyHigh(new BigDecimal("12"))
             .build());
     run();
-    when(uexClient.getCommodityPriceRanges(List.of(TERMINAL)))
-        .thenAnswer(_ -> {
-          List<UexCommodityPriceRangeDto> rows =
-              hasData
-                  ? List.of(row(COMMODITY, "5.1.0", FIRST_REPORT.plusSeconds(60)).build())
-                  : List.of();
-          progress.fetched(rows.size(), rows.size(), false);
-          return UexClient.FetchResult.partial(rows);
-        });
+    respond(() -> {
+      List<UexCommodityPriceRangeDto> rows =
+          hasData
+              ? List.of(row(COMMODITY, "5.1.0", FIRST_REPORT.plusSeconds(60)).build())
+              : List.of();
+      progress.fetched(rows.size(), rows.size(), false);
+      return UexClient.FetchResult.partial(rows);
+    });
     when(uexClient.getLiveGameVersion()).thenReturn("5.1.0");
 
     assertThat(run().status()).isEqualTo(SyncRunStatus.PARTIAL);
@@ -249,6 +245,19 @@ class UexPriceRangeRunIntegrationTest {
     assertThat(stored().getRangeSellHigh()).isNull();
   }
 
+  private @NotNull UUID pricedTerminal(int id, @NotNull Material material) {
+    Terminal terminal = new Terminal();
+    terminal.setIdTerminal(id);
+    terminal.setName("Price-Range-Terminal-" + id);
+    MaterialPrice price = new MaterialPrice();
+    price.setTerminal(terminals.save(terminal));
+    committed.terminal(terminal.getId());
+    price.setMaterial(material);
+    price.setPriceBuy(BigDecimal.TEN);
+    price.setDateModified(FIRST_REPORT);
+    return prices.save(price).getId();
+  }
+
   private Material material(int commodity, @NotNull String name) {
     Material material = new Material();
     material.setIdCommodity(commodity);
@@ -260,8 +269,25 @@ class UexPriceRangeRunIntegrationTest {
   }
 
   private void answer(UexCommodityPriceRangeDto... rows) {
-    when(uexClient.getCommodityPriceRanges(List.of(TERMINAL)))
-        .thenReturn(UexClient.FetchResult.of(List.of(rows)));
+    respond(() -> UexClient.FetchResult.of(List.of(rows)));
+  }
+
+  private void respond(@NotNull Supplier<UexClient.FetchResult<UexCommodityPriceRangeDto>> reply) {
+    doAnswer(
+            call -> {
+              List<Integer> ids = call.getArgument(0);
+              if (ids.contains(TERMINAL)) {
+                return reply.get();
+              }
+              // Other batches need a complete answer without a matching price row.
+              var unpriced =
+                  row(UNPRICED_COMMODITY, LIVE_VERSION, FIRST_REPORT)
+                      .idTerminal(ids.getFirst())
+                      .build();
+              return UexClient.FetchResult.of(List.of(unpriced));
+            })
+        .when(uexClient)
+        .getCommodityPriceRanges(anyList());
   }
 
   private SyncRunService.Result run() {
