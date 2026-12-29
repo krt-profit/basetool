@@ -21,22 +21,30 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.IntSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Removes the price runs a test recorded, whose game version would count as the live one in every
- * later test of the database.
+ * Removes only the UEX price attempts started by this fixture, including their findings and audit
+ * summaries.
  */
 final class RecordedPriceRuns implements BeforeEachCallback, AfterEachCallback {
 
+  private final List<UUID> runIds = new ArrayList<>();
   private Instant startedAt = Instant.EPOCH;
+  private SyncRunService runs;
+  private SyncRunProgress progress;
 
   /** Returns when the test started, to the millisecond. */
   @NotNull
@@ -44,23 +52,54 @@ final class RecordedPriceRuns implements BeforeEachCallback, AfterEachCallback {
     return startedAt;
   }
 
+  /** Runs a price sync and records its id before any part of the task can fail. */
+  @NotNull
+  SyncRunService.Result run(@NotNull SyncAggregate aggregate, @NotNull IntSupplier task) {
+    return runs.run(
+        SyncSourceSystem.UEX,
+        aggregate,
+        null,
+        () -> {
+          recordActive();
+          return task.getAsInt();
+        });
+  }
+
+  /** Records the calling thread's active sync, including one started by the scheduler. */
+  void recordActive() {
+    runIds.add(Objects.requireNonNull(progress.active()).getRunId());
+  }
+
+  /** Obtains the attempt recorder and its thread-local progress from the shared test context. */
   @Override
   public void beforeEach(@NotNull ExtensionContext context) {
+    ApplicationContext application = SpringExtension.getApplicationContext(context);
+    runs = application.getBean(SyncRunService.class);
+    progress = application.getBean(SyncRunProgress.class);
     startedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
   }
 
+  /** Deletes the recorded attempts and their associated rows in one transaction. */
   @Override
   public void afterEach(@NotNull ExtensionContext context) {
-    JdbcTemplate jdbc = SpringExtension.getApplicationContext(context).getBean(JdbcTemplate.class);
-    List<UUID> recorded =
-        jdbc.queryForList(
-            "SELECT id FROM external_sync_run"
-                + " WHERE aggregate = 'COMMODITY_PRICE' AND started_at >= ?::timestamptz",
-            UUID.class,
-            startedAt.toString());
-    for (UUID run : recorded) {
-      jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", run);
-      jdbc.update("DELETE FROM external_sync_run WHERE id = ?", run);
+    if (runIds.isEmpty()) {
+      return;
+    }
+    ApplicationContext application = SpringExtension.getApplicationContext(context);
+    JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+    try {
+      application
+          .getBean(TransactionTemplate.class)
+          .executeWithoutResult(_ -> {
+            for (UUID id : runIds) {
+              jdbc.update("DELETE FROM external_sync_report WHERE run_id = ?", id);
+              jdbc.update(
+                  "DELETE FROM audit_event WHERE domain = 'CATALOGUE' AND subject_id = ?", id);
+              jdbc.update("DELETE FROM external_sync_run WHERE id = ?", id);
+            }
+          });
+    } finally {
+      runIds.clear();
     }
   }
 }

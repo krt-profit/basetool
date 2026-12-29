@@ -159,7 +159,8 @@ interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
               CAST(:since AS TIMESTAMPTZ),
               p.game_version_since,
               CASE
-                WHEN p.game_version = CAST(:liveVersion AS TEXT) THEN NULL
+                WHEN p.game_version = CAST(:liveVersion AS TEXT)
+                  AND p.game_version_since IS NOT NULL THEN NULL
                 ELSE CAST(:liveSeenAt AS TIMESTAMPTZ)
               END) AS since
           ) counting

@@ -28,12 +28,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTool;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +64,6 @@ class UexCommodityPriceRunIntegrationTest {
 
   @Autowired private UexClient uexClient;
   @Autowired private UexCommodityPriceSyncService prices;
-  @Autowired private SyncRunService runs;
   @Autowired private LiveGameVersions liveVersions;
   @Autowired private TradeCatalogueReader reader;
   @Autowired private TerminalRepository terminals;
@@ -71,30 +72,27 @@ class UexCommodityPriceRunIntegrationTest {
   @Autowired private TradeRouteTool routeTool;
   @Autowired private AutowireCapableBeanFactory beans;
 
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
   @RegisterExtension private final RecordedPriceRuns recorded = new RecordedPriceRuns();
+
+  private final String newCommodityName = "Price-Run-Unknown-" + UUID.randomUUID();
 
   @BeforeEach
   void setUp() {
     Terminal terminal = new Terminal();
     terminal.setIdTerminal(KNOWN_TERMINAL);
     terminal.setName("Price-Run-Terminal");
-    terminals.save(terminal);
+    committed.terminal(terminals.save(terminal).getId());
     Material material = new Material();
     material.setIdCommodity(KNOWN_COMMODITY);
     material.setName("Price-Run-Known");
     material.setType(MaterialType.NO_REFINE);
-    materials.save(material);
+    committed.material(materials.save(material).getId());
   }
 
   @AfterEach
-  void tearDown() {
-    jdbc.update(
-        "DELETE FROM material_price WHERE terminal_id IN"
-            + " (SELECT id FROM terminal WHERE id_terminal = ?)",
-        KNOWN_TERMINAL);
-    jdbc.update(
-        "DELETE FROM material WHERE id_commodity IN (?, ?)", KNOWN_COMMODITY, UNKNOWN_COMMODITY);
-    jdbc.update("DELETE FROM terminal WHERE id_terminal = ?", KNOWN_TERMINAL);
+  void recordImportedMaterial() {
+    materials.findByName(newCommodityName).ifPresent(row -> committed.material(row.getId()));
   }
 
   @Test
@@ -106,7 +104,7 @@ class UexCommodityPriceRunIntegrationTest {
                 List.of(
                     price(KNOWN_COMMODITY, "Price-Run-Known", KNOWN_TERMINAL),
                     price(KNOWN_COMMODITY, "Price-Run-Known", UNKNOWN_TERMINAL),
-                    price(UNKNOWN_COMMODITY, "Price-Run-Unknown", KNOWN_TERMINAL))));
+                    price(UNKNOWN_COMMODITY, newCommodityName, KNOWN_TERMINAL))));
 
     SyncRunService.Result first = run();
     final Instant firstTime = reader.pricesSyncedAt();
@@ -175,10 +173,12 @@ class UexCommodityPriceRunIntegrationTest {
   @DisplayName("the price job stores prices while the route tool is switched off")
   void thePriceJobStoresPricesWhileTheRouteToolIsOff() {
     assertThat(routeTool.isEnabled()).isFalse();
-    when(uexClient.getCommoditiesPricesAll())
-        .thenReturn(
-            UexClient.FetchResult.of(
-                List.of(price(KNOWN_COMMODITY, "Price-Run-Known", KNOWN_TERMINAL))));
+    listsTheKnownPrice();
+    when(uexClient.getLiveGameVersion())
+        .thenAnswer(_ -> {
+          recorded.recordActive();
+          return LIVE_VERSION;
+        });
 
     scheduledJob().syncPrices();
 
@@ -208,8 +208,7 @@ class UexCommodityPriceRunIntegrationTest {
   }
 
   private SyncRunService.Result run() {
-    return runs.run(
-        SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE, null, prices::syncCommodityPrices);
+    return recorded.run(SyncAggregate.COMMODITY_PRICE, prices::syncCommodityPrices);
   }
 
   private static UexCommodityPriceDto price(int commodity, String name, int terminal) {

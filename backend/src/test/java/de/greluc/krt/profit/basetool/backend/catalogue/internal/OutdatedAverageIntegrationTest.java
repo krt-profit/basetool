@@ -66,7 +66,6 @@ class OutdatedAverageIntegrationTest {
   @Autowired private ApplicationContext context;
   @Autowired private UexClient uexClient;
   @Autowired private UexCommodityPriceSyncService prices;
-  @Autowired private SyncRunService runs;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private TradeCatalogueReader routes;
   @Autowired private ProfitCalculationService calculator;
@@ -155,13 +154,7 @@ class OutdatedAverageIntegrationTest {
                     listed(MINE, reportedAt).priceBuy(BUY).priceBuyAvg(BUY_AVERAGE).build(),
                     listed(CITY, reportedAt).priceSell(SELL).priceSellAvg(SELL_AVERAGE).build())));
 
-    assertThat(
-            runs.run(
-                    SyncSourceSystem.UEX,
-                    SyncAggregate.COMMODITY_PRICE,
-                    null,
-                    prices::syncCommodityPrices)
-                .count())
+    assertThat(recorded.run(SyncAggregate.COMMODITY_PRICE, prices::syncCommodityPrices).count())
         .isEqualTo(2);
   }
 

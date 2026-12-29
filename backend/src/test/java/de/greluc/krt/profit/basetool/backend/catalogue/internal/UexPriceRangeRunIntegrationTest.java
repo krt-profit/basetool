@@ -28,17 +28,19 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceRangeDto;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -59,7 +61,6 @@ class UexPriceRangeRunIntegrationTest {
 
   @Autowired private UexClient uexClient;
   @Autowired private UexPriceRangeSyncService ranges;
-  @Autowired private SyncRunService runs;
   @Autowired private SyncRunProgress progress;
   @Autowired private TerminalRepository terminals;
   @Autowired private MaterialRepository materials;
@@ -67,18 +68,20 @@ class UexPriceRangeRunIntegrationTest {
   @Autowired private LiveGameVersions liveVersions;
   @Autowired private JdbcTemplate jdbc;
 
-  private Instant startedAt;
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+  @RegisterExtension private final RecordedPriceRuns recorded = new RecordedPriceRuns();
+
   private UUID priceId;
   private UUID materialId;
 
   @BeforeEach
   void setUp() {
-    startedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     Terminal terminal = new Terminal();
     terminal.setIdTerminal(TERMINAL);
     terminal.setName("Price-Range-Terminal");
     final MaterialPrice price = new MaterialPrice();
     price.setTerminal(terminals.save(terminal));
+    committed.terminal(terminal.getId());
     Material material = material(COMMODITY, "Price-Range-Known");
     materialId = material.getId();
     price.setMaterial(material);
@@ -87,24 +90,6 @@ class UexPriceRangeRunIntegrationTest {
     priceId = prices.save(price).getId();
     material(UNPRICED_COMMODITY, "Price-Range-Unpriced");
     when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
-  }
-
-  @AfterEach
-  void tearDown() {
-    jdbc.update("DELETE FROM material_redirect WHERE uex_commodity_id = ?", MERGED_COMMODITY);
-    jdbc.update("DELETE FROM material_price WHERE id = ?", priceId);
-    jdbc.update("DELETE FROM material WHERE id_commodity IN (?, ?)", COMMODITY, UNPRICED_COMMODITY);
-    jdbc.update("DELETE FROM terminal WHERE id_terminal = ?", TERMINAL);
-    List<UUID> recorded =
-        jdbc.queryForList(
-            "SELECT id FROM external_sync_run"
-                + " WHERE aggregate = 'COMMODITY_PRICE_RANGE' AND started_at >= ?::timestamptz",
-            UUID.class,
-            startedAt.toString());
-    for (UUID run : recorded) {
-      jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", run);
-      jdbc.update("DELETE FROM external_sync_run WHERE id = ?", run);
-    }
   }
 
   @Test
@@ -203,6 +188,10 @@ class UexPriceRangeRunIntegrationTest {
     run();
     assertThat(stored().getGameVersionSince()).isEqualTo(FIRST_REPORT);
 
+    answer(row(COMMODITY, LIVE_VERSION, FIRST_REPORT).dateModified(null).build());
+    run();
+    assertThat(stored().getGameVersionSince()).isNull();
+
     Instant patched = FIRST_REPORT.plusSeconds(3_600);
     answer(row(COMMODITY, LIVE_VERSION, patched).build());
     run();
@@ -211,9 +200,10 @@ class UexPriceRangeRunIntegrationTest {
     assertThat(stored().getGameVersionSince()).isEqualTo(patched);
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
   @DisplayName("a failed read keeps the stored ranges, but the new version is live at once")
-  void aFailedReadKeepsTheStoredRanges() {
+  void aFailedReadKeepsTheStoredRanges(boolean hasData) {
     answer(
         row(COMMODITY, LIVE_VERSION, FIRST_REPORT)
             .buyLow(new BigDecimal("9"))
@@ -222,8 +212,12 @@ class UexPriceRangeRunIntegrationTest {
     run();
     when(uexClient.getCommodityPriceRanges(List.of(TERMINAL)))
         .thenAnswer(_ -> {
-          progress.fetched(0, 0, false);
-          return UexClient.FetchResult.partial(List.of());
+          List<UexCommodityPriceRangeDto> rows =
+              hasData
+                  ? List.of(row(COMMODITY, "5.1.0", FIRST_REPORT.plusSeconds(60)).build())
+                  : List.of();
+          progress.fetched(rows.size(), rows.size(), false);
+          return UexClient.FetchResult.partial(rows);
         });
     when(uexClient.getLiveGameVersion()).thenReturn("5.1.0");
 
@@ -231,9 +225,11 @@ class UexPriceRangeRunIntegrationTest {
 
     assertThat(stored().getRangeBuyLow()).isEqualByComparingTo("9");
     assertThat(stored().getGameVersion()).isEqualTo(LIVE_VERSION);
+    assertThat(stored().getGameVersionSince()).isEqualTo(FIRST_REPORT);
     LiveGameVersion live = liveVersions.current();
     assertThat(live.name()).isEqualTo("5.1.0");
-    assertThat(live.outdates(stored().getGameVersion(), startedAt.minusSeconds(1))).isTrue();
+    assertThat(live.outdates(stored().getGameVersion(), recorded.startedAt().minusSeconds(1)))
+        .isTrue();
   }
 
   @Test
@@ -258,7 +254,9 @@ class UexPriceRangeRunIntegrationTest {
     material.setIdCommodity(commodity);
     material.setName(name);
     material.setType(MaterialType.NO_REFINE);
-    return materials.save(material);
+    Material stored = materials.save(material);
+    committed.material(stored.getId());
+    return stored;
   }
 
   private void answer(UexCommodityPriceRangeDto... rows) {
@@ -267,8 +265,7 @@ class UexPriceRangeRunIntegrationTest {
   }
 
   private SyncRunService.Result run() {
-    return runs.run(
-        SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE_RANGE, null, ranges::syncPriceRanges);
+    return recorded.run(SyncAggregate.COMMODITY_PRICE_RANGE, ranges::syncPriceRanges);
   }
 
   private MaterialPrice stored() {

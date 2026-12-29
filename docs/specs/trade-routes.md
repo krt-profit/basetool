@@ -112,9 +112,10 @@ hint for the member (REQ-TRADE-199); no price, search or profit is computed from
 - The scheduler places the next firing while a run still goes. A firing therefore runs the job only when a
   run is due and no earlier firing still waits or runs, and checks again that it is due once it holds the
   sync lock. When the last complete run cannot be read, the next firing follows within the hour.
-- A failed or empty call keeps the ranges of its terminals and leaves the run `PARTIAL`: each terminal it
-  asks for has a price, so UEX has a row for it. Without the live version the run reads no price. A side
-  without a range, or with a contradicting one, stores none.
+- A failed or empty call leaves the run `PARTIAL`. Discard every row in an incomplete response,
+  preserving each terminal's ranges, game versions and version start times. Without the live
+  version the run reads no price. In a complete response a side without a range or with a
+  contradictory range stores none.
 - The attempt records the live version as soon as UEX names it. A price call that fails says nothing
   against it, so the version counts as the live one even while no run reads every terminal. The log names the
   terminals of a call without a row.
@@ -166,8 +167,9 @@ the lowest and the highest one. It names no member, no flight, no time and no nu
   that name it without another version in between; a version UEX names too early and again later counts
   from the later time.
 - A kept report counts when it names a price and is not older than the latest of: 30 days ago, the time the
-  last recorded patch went live, the row's first report of its game version, and for a row of another
-  version than the live one the time that was first seen.
+  last recorded patch went live and the row's first dated report of its game version. If the row has
+  another version or lacks that date, also apply the time the live version was first seen.
+  A later dated report fills a missing start time without moving an established one.
 - So from the first price or range run after UEX names a new version, prices from before the patch no longer
   count, whether an admin has recorded it or not.
 - **Known limit:** the old version counts as the live one until UEX names the new one and the next price run

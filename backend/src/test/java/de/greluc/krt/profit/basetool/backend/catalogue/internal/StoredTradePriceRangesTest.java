@@ -330,6 +330,20 @@ class StoredTradePriceRangesTest {
   }
 
   @Test
+  void aLiveRowWithoutAReportDateExcludesPricesFromBeforeThePatch() {
+    liveSince(daysAgo(3));
+    uexRange(LIVE_VERSION, null, "95", "105");
+    report(daysAgo(5), "20");
+    memberDay("SELL", 4, "80", "120");
+    report(daysAgo(1), "90");
+
+    TradePriceRange range = range(null);
+
+    assertThat(range.sell().low()).isEqualByComparingTo("90");
+    assertThat(range.sell().high()).isEqualByComparingTo("105");
+  }
+
+  @Test
   @DisplayName("other terminals and rows without a price are left out")
   void onlyPricedRowsOfTheTerminalsAreAnswered() {
     assertThat(ranges.at(Set.of(UUID.randomUUID()), null)).isEmpty();
@@ -370,14 +384,14 @@ class StoredTradePriceRangesTest {
 
   private void uexRange(
       @NotNull String version,
-      @NotNull Instant since,
+      @Nullable Instant since,
       @Nullable String low,
       @Nullable String high) {
     jdbc.update(
         "UPDATE material_price SET game_version = ?, game_version_since = ?::timestamptz,"
             + " range_sell_low = ?, range_sell_high = ? WHERE id = ?",
         version,
-        since.toString(),
+        since == null ? null : since.toString(),
         low == null ? null : new BigDecimal(low),
         high == null ? null : new BigDecimal(high),
         price);

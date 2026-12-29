@@ -81,12 +81,13 @@ public class UexPriceRangeSyncService {
       }
       int to = Math.min(terminalIds.size(), from + UexClient.MAX_TERMINALS_PER_CALL);
       List<Integer> asked = terminalIds.subList(from, to);
-      List<UexCommodityPriceRangeDto> answer = uexClient.getCommodityPriceRanges(asked).data();
-      if (answer.isEmpty()) {
-        log.warn("UEX sent no price ranges for the terminals {}; the stored ones stay.", asked);
+      UexClient.FetchResult<UexCommodityPriceRangeDto> answer =
+          uexClient.getCommodityPriceRanges(asked);
+      if (!answer.complete() || answer.data().isEmpty()) {
+        log.warn("Incomplete UEX price ranges for terminals {}. Keeping the stored ranges.", asked);
         progress.invalidateCensus();
       } else {
-        stored += store(answer, listings);
+        stored += store(answer.data(), listings);
       }
     }
     gauges.refresh();
@@ -147,7 +148,7 @@ public class UexPriceRangeSyncService {
     fillSide(range.buyLow(), range.buyHigh(), row::setRangeBuyLow, row::setRangeBuyHigh);
     fillSide(range.sellLow(), range.sellHigh(), row::setRangeSellLow, row::setRangeSellHigh);
     String version = UexValues.parseGameVersion(range.gameVersion());
-    if (!Objects.equals(row.getGameVersion(), version)) {
+    if (!Objects.equals(row.getGameVersion(), version) || row.getGameVersionSince() == null) {
       row.setGameVersion(version);
       row.setGameVersionSince(version == null ? null : range.reportedAt());
     }
