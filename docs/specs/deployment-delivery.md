@@ -618,8 +618,10 @@ provider-JAR change for that tick (the manual-staging fallback in the runbook st
 - [ ] `release-images.yml` builds, asserts (only the JAR, no secret-shaped file) and cosign-signs
   a `basetool-keycloak-spi` artifact; it never writes `:stable` (REQ-OPS-002). The JAR is compiled
   in its own job (`keycloak-spi-jar`, `contents: read`, no Gradle cache) and handed over as a
-  run-scoped artifact; the job that pushes and signs (`build-keycloak-spi`) runs no Gradle.
-- [ ] `promote.yml` promotes `keycloak-spi` in lock-step with the four other artifacts.
+  run-scoped artifact. `build-keycloak-spi` pushes by digest and checks the contents.
+  After `merge` verifies the indexes, `sign` signs them and `publish` applies tags.
+  None of these jobs runs Gradle.
+- [ ] `promote.yml` promotes `keycloak-spi` in lock-step with the five other artifacts.
 - [ ] `deploy.sh` resolves + cosign-trusts the `keycloak-spi:stable` digest and, when it changes,
   swaps the JAR into `keycloak/providers/` before the release apply, so keycloak starts on the new
   JAR **inside** the release's single restart window and the single health gate covers it.
@@ -646,7 +648,7 @@ provider-JAR change for that tick (the manual-staging fallback in the runbook st
 - [ ] A JAR that cannot be extracted is a recorded pre-gate failure (`FATAL`, backoff,
   `DeployFailed`) and changes nothing on the host.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`keycloak-spi-jar`, `build-keycloak-spi`) · `.github/workflows/promote.yml` (matrix) · `docker/keycloak-spi/Dockerfile` · `scripts/deploy.sh` (`stage_keycloak_spi_jar`, `swap_in_keycloak_spi_jar`, `restore_previous_keycloak_spi_jar`, `explain_gate_failure`, the 5-field marker, the rollback block) · `scripts/lib/container-runtime.sh` (`rt_apply_stack`, `rt_await_stack`, `RT_STACK_ORDER`, `RT_WINDOW_SECONDS`) · `scripts/lib/deploy-observability.sh` (`record_restart_window`) · `monitoring/grafana/dashboards/11-ops-automation.json` · `scripts/deploy.test.sh` (`scenario_spi_*`, `scenario_apps_only_restart_each_unit_once`) · `scripts/container-runtime.test.sh` · **Runbook:** `docs/deployment.md` → *Keycloak provider JAR* · **Decisions:** ADR-0055, ADR-0213, ADR-0397
+**Enforced by:** `.github/workflows/release-images.yml` (`keycloak-spi-jar`, `build-keycloak-spi`, `merge`, `sign`, `publish`) · `.github/workflows/promote.yml` (matrix) · `docker/keycloak-spi/Dockerfile` · `scripts/deploy.sh` (`stage_keycloak_spi_jar`, `swap_in_keycloak_spi_jar`, `restore_previous_keycloak_spi_jar`, `explain_gate_failure`, the 5-field marker, the rollback block) · `scripts/lib/container-runtime.sh` (`rt_apply_stack`, `rt_await_stack`, `RT_STACK_ORDER`, `RT_WINDOW_SECONDS`) · `scripts/lib/deploy-observability.sh` (`record_restart_window`) · `monitoring/grafana/dashboards/11-ops-automation.json` · `scripts/deploy.test.sh` (`scenario_spi_*`, `scenario_apps_only_restart_each_unit_once`) · `scripts/container-runtime.test.sh` · **Runbook:** `docs/deployment.md` → *Keycloak provider JAR* · **Decisions:** ADR-0055, ADR-0213, ADR-0397
 
 ### REQ-OPS-013 — Idempotence fast-exit only over a verified running stack
 
@@ -1688,7 +1690,7 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
    `runtime` target copies nothing from the build context — the self-test walks the target's stage
    graph and asserts it — so no source file of the repository is its input: it rebuilds only when
    `docker/keycloak-server/Dockerfile` (the distribution, JRE and UBI digests) or the pipeline
-   (`release-images.yml`, `.github/actions/setup-buildx/`) changes, and an input shared by the app
+   (`release-images.yml`, `.github/scripts/release_index.py`, `.github/actions/setup-buildx/`) changes, and an input shared by the app
    images alone leaves it re-tagged.
 
    A base that is missing, all-zero or not an ancestor of the pushed commit rebuilds every image;
@@ -5039,7 +5041,7 @@ Each new service build uploads its per-platform Buildx digest. Trivy scans that 
 reference on its intended platform (REQ-OPS-021). The assembly job checks the single-platform
 indexes and takes the merged index digest from the Buildx result descriptor. It verifies
 that the selected index contains exactly those two runtime manifests and their matching
-BuildKit evidence digests. The `:assembly` tag
+BuildKit evidence. Both the digests and positive integer byte sizes must match. The `:assembly` tag
 is a write target only. No job reads it to select an index.
 
 Both bundle jobs push by digest and inspect the contents of both platforms at that build

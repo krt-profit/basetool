@@ -74,7 +74,6 @@ jobs:
       reused_modules: ${{ steps.decide.outputs.reused_modules }}
       digests: ${{ steps.decide.outputs.digests }}
       build_matrix: ${{ steps.decide.outputs.build_matrix }}
-      source_tag: ${{ steps.decide.outputs.source_tag }}
       skip: ${{ steps.decide.outputs.skip }}
 
     steps:
@@ -106,7 +105,6 @@ jobs:
       - name: Decide
         id: decide
         env:
-          SOURCE_TAG: ${{ steps.source-tag.outputs.version }}
           REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
@@ -129,7 +127,6 @@ jobs:
               printf 'reused_modules=%s\n' "$reused"
               printf 'digests=%s\n' "$2"
               printf 'build_matrix=%s\n' "$matrix"
-              printf 'source_tag=%s\n' "${4:-}"
               printf 'skip=false\n'
             } >> "$GITHUB_OUTPUT"
             {
@@ -222,7 +219,6 @@ jobs:
                 printf 'reused_modules=[]\n'
                 printf 'digests={}\n'
                 printf 'build_matrix=[]\n'
-                printf 'source_tag=\n'
                 printf 'skip=true\n'
               } >> "$GITHUB_OUTPUT"
               {

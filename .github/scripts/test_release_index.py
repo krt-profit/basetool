@@ -38,11 +38,13 @@ def index(*platforms: str) -> dict:
                 {
                     "mediaType": release.MANIFEST_MEDIA,
                     "digest": sha(i),
+                    "size": 512,
                     "platform": {"os": "linux", "architecture": name.split("/")[1]},
                 },
                 {
                     "mediaType": release.MANIFEST_MEDIA,
                     "digest": sha(10 + i),
+                    "size": 256,
                     "platform": {"os": "unknown", "architecture": "unknown"},
                     "annotations": {
                         "vnd.docker.reference.type": "attestation-manifest",
@@ -80,6 +82,19 @@ class ReleaseIndexTest(unittest.TestCase):
         repeated["manifests"][2]["digest"] = sha(0)
         with self.assertRaises(ValueError):
             release.children(repeated, release.PLATFORMS)
+
+    def test_requires_positive_integer_sizes_for_runtime_and_evidence(self) -> None:
+        for position in (0, 1):
+            for size in (None, False, True, 0, -1, 1.5, "512"):
+                with self.subTest(position=position, size=size):
+                    bad = index(AMD64, ARM64)
+                    descriptor = bad["manifests"][position]
+                    if size is None:
+                        del descriptor["size"]
+                    else:
+                        descriptor["size"] = size
+                    with self.assertRaisesRegex(ValueError, "manifest size"):
+                        release.children(bad, release.PLATFORMS)
 
     def test_requires_complete_attestation_coverage(self) -> None:
         bad = index(AMD64, ARM64)
@@ -125,8 +140,8 @@ class ReleaseIndexTest(unittest.TestCase):
                 (
                     sha(4),
                     {
-                        AMD64: release.PlatformManifests(sha(0), sha(10)),
-                        ARM64: release.PlatformManifests(sha(1), sha(11)),
+                        AMD64: release.PlatformManifests(sha(0), sha(10), 512, 256),
+                        ARM64: release.PlatformManifests(sha(1), sha(11), 512, 256),
                     },
                 ),
             )
@@ -135,8 +150,10 @@ class ReleaseIndexTest(unittest.TestCase):
             )
             self.assertEqual(lookup.call_args.args[0], f"{IMAGE}@{sha(4)}")
         for changed in (
-            release.PlatformManifests(sha(5), sha(10)),
-            release.PlatformManifests(sha(0), sha(15)),
+            release.PlatformManifests(sha(0), sha(10), 513, 256),
+            release.PlatformManifests(sha(0), sha(10), 512, 257),
+            release.PlatformManifests(sha(5), sha(10), 512, 256),
+            release.PlatformManifests(sha(0), sha(15), 512, 256),
         ):
             with (
                 patch.object(release, "create_index", return_value=sha(4)),
