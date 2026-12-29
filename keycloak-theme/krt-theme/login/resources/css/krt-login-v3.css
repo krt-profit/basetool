@@ -774,7 +774,7 @@ select[aria-invalid='true'],
 .pf-c-login__main-header-utilities,
 #kc-locale {
     position: absolute;
-    top: 20px;
+    top: var(--space-3);
     right: 20px;
     z-index: 100;
 }
