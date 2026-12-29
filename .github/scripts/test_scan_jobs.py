@@ -18,7 +18,7 @@ PUBLISH = (
     "&& (github.event_name == 'push' || github.event_name == 'schedule' "
     "|| github.event_name == 'workflow_dispatch')"
 )
-CHECK = "github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"
+CHECK = "github.event_name == 'pull_request' || github.ref != 'refs/heads/main' || !github.ref_protected"
 WRITERS = {"scan", "scan-runtime-image"}
 
 
@@ -62,6 +62,18 @@ class ScanJobTest(unittest.TestCase):
                 self.assertNotIn("upload-sarif", str(reader["steps"]))
         self.assertEqual(self.jobs["check"]["steps"], self.jobs["scan"]["steps"])
         self.assertEqual(len(self.jobs["check-runtime-image"]["steps"]), 3)
+
+    def test_unprotected_main_keeps_read_only_scans_without_retirement(self):
+        for name in ("check", "check-runtime-image"):
+            self.assertIn("|| !github.ref_protected", self.jobs[name]["if"])
+        self.assertIn("&& github.ref_protected", self.jobs["report"]["if"])
+        listing = self.jobs["runtime-images"]["steps"][-1]["run"]
+        self.assertEqual(listing.count("GITHUB_REF_PROTECTED"), 1)
+        self.assertIn(
+            'if [[ -n "$RETIRE_CATEGORIES" && ( "$GITHUB_REF" != refs/heads/main '
+            '|| "$GITHUB_REF_PROTECTED" != true ) ]]; then',
+            listing,
+        )
 
     def test_every_dependency_list_is_scanned_even_after_a_finding(self):
         scans = [

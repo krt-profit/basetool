@@ -3992,7 +3992,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   `.github/tools/markdownlint/package-lock.json`, dev dependencies included, with the settings of
   the image scans (REQ-OPS-024) with `HIGH,CRITICAL` and `ignore-unfixed`. One job scans all six.
   A finding fails that target's `Scan <target>` step and the other targets are still scanned.
-  Internal and fork pull requests and dispatches off `main` use read-only jobs. Only pushes,
+  Internal and fork pull requests, dispatches off `main` and runs without branch protection
+  keep scanning with read-only jobs. Only protected `main` can retire a category or file a
+  scheduled failure report. Only pushes,
   scheduled runs and dispatches on protected `main` run the jobs with `security-events: write`.
   On those runs each target's SARIF goes to the Security tab under
   the category `trivy-deps-<target>`. A failed scheduled scan opens or comments on the issue
