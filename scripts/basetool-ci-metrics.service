@@ -1,0 +1,27 @@
+[Unit]
+Description=Profit Basetool public CI conclusions
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/opt/basetool/scripts/ci_metrics.py --output /var/lib/basetool/textfile/ci.prom
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=/var/lib/basetool/textfile
+TimeoutStartSec=90
+MemoryMax=96M
+CPUQuota=20%

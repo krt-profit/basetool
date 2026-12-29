@@ -1518,6 +1518,10 @@ transaction per pass) rather than per-scrape.
 
 #### The `basetool_*` names no JVM module emits
 
+[`scripts/ci_metrics.py`](../../scripts/ci_metrics.py) publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` every 30 minutes
+through the textfile collector (REQ-OBS-031).
+
 `basetool_container_*` and `basetool_container_metrics_*` are written by
 [`scripts/cgroup-container-metrics.py`](../../scripts/cgroup-container-metrics.py) into
 node_exporter's textfile directory (`/var/lib/basetool/textfile/containers.prom`), every 30 s
@@ -5612,7 +5616,11 @@ Every label is a fixed enumeration (REQ-OBS-006).
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
 **`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
 conditions of REQ-LOADOUT-054; all in `monitoring/prometheus/alerts/business.yml`.
-`LoadoutCalculatorSlow` judges the calculations that succeeded, from 20 of them in 15 minutes on, and
+`LoadoutCalculatorSlow` evaluates successful calculations once there are at least 20 in 15 minutes.
+It warns after 15 minutes above the 300 ms p95 target. Exactly 95 % within 300 ms meets
+the target (`loadout_calculator_slow_test.yml`). The
+[pre-release measurements](../research/loadout-calculator-latency.md) include both the timed
+operation and the MockMvc request with Spring Security, a test JWT and rate limits disabled.
 `LoadoutCalculatorFailures` counts `failed` alone against all outcomes, since a refusal is the right
 answer to a wrong request. The dashboard „Loadouts" (`monitoring/grafana/dashboards/18-loadouts.json`)
 shows every metric listed here.
@@ -5623,3 +5631,18 @@ shows every metric listed here.
 - [x] The dashboard renders each panel from a metric listed here.
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054
+
+### REQ-OBS-031 — Expose policy drift and evidence gaps independently
+
+The half-hourly public workflow collector publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` by fixed category.
+The Ops automation dashboard shows drift and evidence age. A partial response must not appear
+healthy. A failed write must not refresh the original observation time.
+Only a newer successful category observation clears a confirmed alarm, even during API outages.
+
+- [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
+  and a warning after five minutes with observations older than nine hours.
+- [ ] Route to operations email with grouped notifications and recovery. No host needs a GitHub
+  credential. Verify all categories and recovery with synthetic observations and isolated delivery.
+
+See [policy monitoring](../ci-policy-monitor.md), REQ-OPS-086 and ADR-0518.

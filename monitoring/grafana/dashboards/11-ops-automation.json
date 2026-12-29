@@ -576,6 +576,75 @@
           }
         }
       ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "GitHub policy drift (1 = changed)",
+      "gridPos": {
+        "x": 6,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "basetool_ci_policy_drift",
+          "legendFormat": "{{category}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "GitHub policy evidence age",
+      "gridPos": {
+        "x": 18,
+        "y": 32,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - basetool_ci_policy_observed_timestamp_seconds",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Unavailable",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 32400,
+                "color": "red"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

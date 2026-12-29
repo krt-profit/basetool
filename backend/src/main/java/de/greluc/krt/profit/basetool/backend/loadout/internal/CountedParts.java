@@ -22,17 +22,16 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedItemValues;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftedPartQualities;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValuesReader;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,46 +71,23 @@ class CountedParts {
   @Unmodifiable
   List<List<CountedPart>> ofAll(
       @NotNull List<ResolvedLoadout> resolved, @NotNull Predicate<ResolvedSlot> wanted) {
-    List<List<ResolvedSlot>> slots =
-        resolved.stream().map(loadout -> mounted(loadout, wanted)).toList();
-    List<ResolvedSlot> mounted = slots.stream().flatMap(List::stream).toList();
-    Map<UUID, LoadoutItemValues> values =
-        valuesReader.read(
-            mounted.stream()
-                .map(ResolvedSlot::item)
-                .filter(Objects::nonNull)
-                .map(LoadoutItem::id)
-                .collect(Collectors.toSet()));
-    Map<UUID, LoadoutItemValues> factoryValues =
-        valuesReader.readFactoryParts(
-            mounted.stream()
-                .map(ResolvedSlot::factoryPart)
-                .filter(Objects::nonNull)
-                .map(LoadoutFactoryPart::guid)
-                .collect(Collectors.toSet()));
+    PartKeys keys = new PartKeys();
+    List<List<ResolvedSlot>> slots = new ArrayList<>(resolved.size());
+    for (ResolvedLoadout loadout : resolved) {
+      slots.add(keys.mounted(loadout, wanted));
+    }
+    Map<UUID, LoadoutItemValues> values = valuesReader.read(keys.itemIds);
+    Map<UUID, LoadoutItemValues> factoryValues = valuesReader.readFactoryParts(keys.factoryGuids);
     Map<CraftedPartQualities, QualityEffect> effects =
-        craftedValues.effectsOf(
-            mounted.stream()
-                .map(CountedParts::crafted)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet()));
+        craftedValues.effectsOf(new HashSet<>(keys.qualities.values()));
     return slots.stream()
         .map(loadout ->
             loadout.stream()
-                .map(slot -> counted(slot, stored(slot, values, factoryValues), effects))
+                .map(slot ->
+                    counted(
+                        slot, stored(slot, values, factoryValues), keys.qualitiesOf(slot), effects))
                 .toList())
         .toList();
-  }
-
-  private static @NotNull List<ResolvedSlot> mounted(
-      @NotNull ResolvedLoadout loadout, @NotNull Predicate<ResolvedSlot> wanted) {
-    List<ResolvedSlot> mounted = new ArrayList<>();
-    loadout.walk(slot -> {
-      if ((slot.item() != null || slot.unknownPart()) && wanted.test(slot)) {
-        mounted.add(slot);
-      }
-    });
-    return mounted;
   }
 
   /**
@@ -137,8 +113,8 @@ class CountedParts {
   private static @NotNull CountedPart counted(
       @NotNull ResolvedSlot slot,
       @NotNull LoadoutItemValues values,
+      @Nullable CraftedPartQualities crafted,
       @NotNull Map<CraftedPartQualities, QualityEffect> effects) {
-    CraftedPartQualities crafted = crafted(slot);
     QualityEffect effect = crafted == null ? null : effects.get(crafted);
     return new CountedPart(
         slot,
@@ -147,21 +123,46 @@ class CountedParts {
         crafted != null && effect == null);
   }
 
-  /**
-   * Returns the qualities that count on a slot.
-   *
-   * @param slot the slot
-   * @return the qualities of the member's crafted part, or {@code null} when a factory part or one
-   *     that was not crafted counts
-   */
-  private static @Nullable CraftedPartQualities crafted(@NotNull ResolvedSlot slot) {
-    if (slot.origin() != PartOrigin.ENTRY || slot.entry() == null || slot.item() == null) {
-      return null;
+  /** Collects bulk read keys during the walk, retaining crafted qualities by slot identity. */
+  private static final class PartKeys {
+    private final Set<UUID> itemIds = new HashSet<>();
+    private final Set<UUID> factoryGuids = new HashSet<>();
+    private final IdentityHashMap<ResolvedSlot, CraftedPartQualities> qualities =
+        new IdentityHashMap<>();
+
+    private @NotNull List<ResolvedSlot> mounted(
+        @NotNull ResolvedLoadout loadout, @NotNull Predicate<ResolvedSlot> wanted) {
+      List<ResolvedSlot> mounted = new ArrayList<>();
+      loadout.walk(slot -> {
+        if ((slot.item() != null || slot.unknownPart()) && wanted.test(slot)) {
+          mounted.add(slot);
+          collect(slot);
+        }
+      });
+      return mounted;
     }
-    Provenance provenance = slot.entry().entry().provenance();
-    return provenance == null || !provenance.crafted()
-        ? null
-        : new CraftedPartQualities(
-            slot.item().id(), provenance.blueprintGuid(), provenance.qualities());
+
+    private void collect(@NotNull ResolvedSlot slot) {
+      if (slot.factoryPart() != null) {
+        factoryGuids.add(slot.factoryPart().guid());
+      }
+      if (slot.item() == null) {
+        return;
+      }
+      UUID id = slot.item().id();
+      itemIds.add(id);
+      if (slot.origin() == PartOrigin.ENTRY && slot.entry() != null) {
+        Provenance provenance = slot.entry().entry().provenance();
+        if (provenance != null && provenance.crafted()) {
+          qualities.put(
+              slot,
+              new CraftedPartQualities(id, provenance.blueprintGuid(), provenance.qualities()));
+        }
+      }
+    }
+
+    private @Nullable CraftedPartQualities qualitiesOf(@NotNull ResolvedSlot slot) {
+      return slot.origin() == PartOrigin.ENTRY ? qualities.get(slot) : null;
+    }
   }
 }

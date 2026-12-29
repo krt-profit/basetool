@@ -121,20 +121,57 @@ class ReleaseTag(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, protection == "true")
                 self.assertEqual(f"tag={TAG}" in result.stdout, protection == "true")
 
+    def test_only_the_two_transfer_steps_can_fail_before_planning(self):
+        """Only completed uploads and downloads may supply signing inputs."""
+        collect = self.jobs["collect"]
+        publish = self.jobs["publish"]
+        self.assertEqual(publish["needs"], ["detect", "tag", "collect"])
+        self.assertEqual(
+            publish.get("if"),
+            "${{ !cancelled() && needs.detect.result == 'success' && needs.tag.result == 'success' && needs.collect.result == 'success' }}",
+        )
+        self.assertEqual(collect["outputs"]["staged"], "${{ steps.handoff.outcome == 'success' }}")
+        for job, allowed in ((collect, "handoff"), (publish, "fetch")):
+            self.assertNotIn("continue-on-error", job)
+            self.assertEqual(
+                [step.get("id") for step in job["steps"] if step.get("continue-on-error")],
+                [allowed],
+            )
+        upload = next(step for step in collect["steps"] if step.get("id") == "handoff")
+        download = next(step for step in publish["steps"] if step.get("id") == "fetch")
+        self.assertTrue(upload["uses"].startswith("actions/upload-artifact@"))
+        self.assertTrue(download["uses"].startswith("actions/download-artifact@"))
+        self.assertEqual(upload["if"], "steps.collect.outputs.staged == 'true'")
+        self.assertEqual(download["if"], "needs.collect.outputs.staged == 'true'")
+        plan = next(step for step in publish["steps"] if step.get("id") == "plan")
+        self.assertEqual(plan["env"]["STAGED"], "${{ steps.fetch.outcome == 'success' }}")
+
     def test_attestation_precedes_only_planned_publication(self):
         """The checked tag and inventory must reach the same guarded steps."""
         publish = self.jobs["publish"]
         self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
         self.assertEqual(publish["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
-        plan, attest, write = publish["steps"][-3:]
+        plan, attest, stage, package, write = publish["steps"][-5:]
         self.assertEqual(plan["id"], "plan")
         self.assertEqual(plan["run"], "python3 .github/scripts/publish_release.py plan")
         self.assertTrue(attest["uses"].startswith("actions/attest-build-provenance@"))
         self.assertCountEqual(
-            attest["with"]["subject-path"].split(), publish["env"]["ASSETS"].split()
+            attest["with"]["subject-path"].split(),
+            [*publish["env"]["ASSETS"].split(), "release-evidence.json"],
         )
-        for step in (attest, write):
-            self.assertEqual(step["if"], "steps.plan.outputs.target != 'complete'")
+        self.assertEqual(attest["id"], "provenance")
+        self.assertEqual(attest["if"], "steps.plan.outputs.attest == 'true'")
+        self.assertEqual(stage["if"], attest["if"])
+        self.assertEqual(stage["run"], "python3 .github/scripts/publish_release.py stage")
+        self.assertEqual(stage["env"]["PROVENANCE"], "${{ steps.provenance.outputs.bundle-path }}")
+        self.assertEqual(package["if"], write["if"])
+        self.assertEqual(package["uses"], attest["uses"])
+        self.assertEqual(package["with"]["subject-path"], "${{ runner.temp }}/release-evidence.zip")
+        self.assertEqual(package["id"], "package")
+        self.assertEqual(write["if"], "steps.plan.outputs.target != 'complete'")
+        self.assertEqual(write["env"]["ZIP_PROVENANCE"], "${{ steps.package.outputs.bundle-path }}")
+        self.assertNotIn("PROVENANCE", write["env"])
+        for step in (plan, attest, stage, package, write):
             self.assertNotIn("continue-on-error", step)
         self.assertEqual(write["env"]["DRAFT_TARGET"], "${{ steps.plan.outputs.target }}")
         self.assertEqual(write["run"], "python3 .github/scripts/publish_release.py publish")

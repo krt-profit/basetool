@@ -56,6 +56,18 @@ class ShipLoadoutReader {
           catalogueReader.read(Set.of(), equipment.itemIds()),
           new ResolvedLoadout(List.of(), List.copyOf(equipment.entries().values()), null));
     }
+    return readCarrying(type, equipment);
+  }
+
+  /**
+   * Resolves equipment on a type already checked to carry loadouts in this transaction.
+   *
+   * @param type the ship type
+   * @param equipment the selected parts
+   * @return the resolved slots and catalogue snapshot
+   */
+  @NotNull
+  ShipLoadout readCarrying(@NotNull ShipType type, @NotNull LoadoutEquipment equipment) {
     UUID typeId = type.getId();
     LoadoutCatalogue catalogue = rules.catalogueOf(typeId, equipment);
     return new ShipLoadout(false, catalogue, LoadoutResolver.resolve(typeId, equipment, catalogue));
