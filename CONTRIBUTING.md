@@ -522,12 +522,14 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
   [Vulnerability Scan](.github/workflows/vulnerability-scan.yml) builds the
   four CycloneDX SBOMs and runs Trivy over them and over the npm lockfiles
   (dev dependencies included). A HIGH or CRITICAL finding with a fixed version
-  fails its `Scan <target>` step; outside PRs the SARIF goes to the Security
-  tab under `trivy-deps-<target>`. A failed scheduled scan opens the issue
+  fails its `Scan <target>` step. Both internal and fork PRs and manual runs on
+  other refs use read-only tokens. Only pushes, scheduled runs and dispatches
+  on protected `main` upload SARIF to the Security tab under
+  `trivy-deps-<target>`. A failed scheduled scan opens the issue
   *Scheduled vulnerability scan failed*.
 - **The same workflow scans every digest-pinned image of the Quadlet units**,
   advisory, under `trivy-image-<repository>`. A change that drops an image
-  repository from the units is followed by a run of the workflow with
+  repository from the units is followed by a run on protected `main` with
   `retire_categories` naming its category, which closes the alerts it left
   open (ADR-0460).
 - **Dependabot alerts** report a new advisory against `main` between scans.

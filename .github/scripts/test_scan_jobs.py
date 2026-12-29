@@ -1,0 +1,94 @@
+#
+# Profit Basetool - squadron-management web app.
+# Copyright (C) 2026 Lucas Greuloch
+#
+# SPDX-License-Identifier: GPL-3.0-only
+"""Exercise the Trivy jobs' upload permissions and the stable code-scanning categories."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+import yaml
+
+GITHUB = Path(__file__).resolve().parents[1]
+PUBLISH = (
+    "github.ref == 'refs/heads/main' && github.ref_protected "
+    "&& (github.event_name == 'push' || github.event_name == 'schedule' "
+    "|| github.event_name == 'workflow_dispatch')"
+)
+CHECK = "github.event_name == 'pull_request' || github.ref != 'refs/heads/main'"
+WRITERS = {"scan", "scan-runtime-image"}
+
+
+class ScanJobTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = GITHUB / "workflows/vulnerability-scan.yml"
+        cls.workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        cls.jobs = cls.workflow["jobs"]
+
+    def test_only_protected_main_can_upload_or_retire(self):
+        self.assertEqual(self.workflow["permissions"], {})
+        self.assertEqual(
+            set(self.workflow["on"]), {"pull_request", "workflow_dispatch", "push", "schedule"}
+        )
+        self.assertNotIn("PUBLISH_SARIF", self.workflow["env"])
+        for name, job in self.jobs.items():
+            with self.subTest(job=name):
+                permissions = job["permissions"]
+                if name in WRITERS:
+                    self.assertEqual(job["if"], PUBLISH)
+                    self.assertEqual(permissions["security-events"], "write")
+                    if name == "scan":
+                        self.assertEqual(job["env"]["PUBLISH_SARIF"], "true")
+                elif name == "report":
+                    self.assertIn("github.event_name == 'schedule'", job["if"])
+                    self.assertTrue(WRITERS.issubset(job["needs"]))
+                    self.assertEqual(permissions, {"contents": "read", "issues": "write"})
+                else:
+                    self.assertTrue(all(access == "read" for access in permissions.values()))
+                    self.assertNotIn("PUBLISH_SARIF", job.get("env", {}))
+
+    def test_internal_and_fork_pull_requests_scan_without_writing(self):
+        for scan, validation in (("scan", "check"), ("scan-runtime-image", "check-runtime-image")):
+            with self.subTest(job=validation):
+                reader, writer = self.jobs[validation], self.jobs[scan]
+                self.assertEqual(reader["if"], CHECK)
+                self.assertEqual(reader["needs"], writer["needs"])
+                self.assertEqual(reader.get("strategy"), writer.get("strategy"))
+                self.assertEqual(reader["steps"], writer["steps"][: len(reader["steps"])])
+                self.assertNotIn("upload-sarif", str(reader["steps"]))
+        self.assertEqual(self.jobs["check"]["steps"], self.jobs["scan"]["steps"])
+        self.assertEqual(len(self.jobs["check-runtime-image"]["steps"]), 3)
+
+    def test_every_dependency_list_is_scanned_even_after_a_finding(self):
+        scans = [
+            step
+            for step in self.jobs["scan"]["steps"]
+            if step.get("uses") == "./.github/actions/scan-dependencies"
+        ]
+        self.assertCountEqual(
+            [step["with"]["target"] for step in scans],
+            ["backend", "frontend", "ingest", "keycloak-spi", "frontend-npm", "markdownlint-npm"],
+        )
+        for step in scans:
+            self.assertEqual(step["if"], "${{ !cancelled() }}")
+        action = GITHUB / "actions/scan-dependencies/action.yml"
+        trivy, upload = yaml.load(action.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)[
+            "runs"
+        ]["steps"]
+        self.assertEqual(trivy["with"]["exit-code"], "1")
+        self.assertIn("always() && env.PUBLISH_SARIF == 'true'", upload["if"])
+        self.assertEqual(upload["with"]["category"], "trivy-deps-${{ inputs.target }}")
+
+    def test_runtime_image_and_retirement_share_the_category(self):
+        steps = self.jobs["scan-runtime-image"]["steps"]
+        self.assertIn("matrix.image == ''", steps[-2]["if"])
+        self.assertTrue(steps[-1]["uses"].startswith("github/codeql-action/upload-sarif@"))
+        self.assertEqual(steps[-1]["with"]["category"], "trivy-image-${{ matrix.target }}")
+
+
+if __name__ == "__main__":
+    unittest.main()

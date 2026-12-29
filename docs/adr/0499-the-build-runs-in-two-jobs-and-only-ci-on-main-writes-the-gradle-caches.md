@@ -47,6 +47,8 @@ bump stored the same browsers again.
    still runs it, and a failed nightly run opens an issue.
 6. **The vulnerability scan runs daily, and on a push only when a dependency file changed.** The six
    dependency lists are scanned in one job, and at most five runtime images at a time.
+   Pull requests and dispatches off `main` use read-only jobs. The jobs on protected `main` use
+   the same checks and can also upload results to code scanning.
 7. **The Modulith documentation is written by a weekly run** (`:backend:moduleDocumentation`), not by
    `:backend:test`. `ApplicationModules.verify()` stays in `ModularityTest` and gates every pull
    request.
