@@ -18,7 +18,6 @@ CLI = """
 gh() {
   case "$*" in
     *"git/matching-refs/tags/$TAG"*) echo "$REFS" ;;
-    *"git/ref/tags/$TAG"*) echo "$EXISTING" ;;
     *"git/tags/$ANNOTATION"*) echo "$TAG_DATA" ;;
     *"POST"*"git/refs"*)
       echo "Create $*" >&2
@@ -54,7 +53,6 @@ class ReleaseTag(unittest.TestCase):
                 "MERGE_SHA": MERGE,
                 "TAG": TAG,
                 "ANNOTATION": ANNOTATION,
-                "EXISTING": obj["sha"] or "",
                 "REFS": json.dumps([refs]) if not unavailable else "not JSON",
                 "TAG_DATA": json.dumps({"sha": ANNOTATION, "object": direct}),
                 "CREATED": json.dumps({"ref": ref, "object": {"type": "commit", "sha": MERGE}}),
@@ -126,6 +124,7 @@ class ReleaseTag(unittest.TestCase):
     def test_attestation_precedes_only_planned_publication(self):
         """The checked tag and inventory must reach the same guarded steps."""
         publish = self.jobs["publish"]
+        self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
         self.assertEqual(publish["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
         plan, attest, write = publish["steps"][-3:]
         self.assertEqual(plan["id"], "plan")

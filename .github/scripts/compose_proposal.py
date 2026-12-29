@@ -53,7 +53,7 @@ def completed(commit: dict) -> bool:
 
 
 def discover() -> list[dict]:
-    """Select unfinished Compose pull requests, ignoring completed App commits."""
+    """Select Compose pull requests without resolving any individual commit."""
     items = []
     pulls = subprocess.check_output(
         [
@@ -69,9 +69,7 @@ def discover() -> list[dict]:
         for pr in page:
             if eligible(pr, os.environ["GITHUB_REPOSITORY"]):
                 head = pr["head"]["sha"]
-                commit = api(f"commits/{head}")
-                if completed(commit):
-                    continue
+
                 items.append({"number": pr["number"], "head": head})
     return items
 
@@ -285,6 +283,11 @@ def main(command: str) -> None:
         pack(Path(os.environ["RUNNER_TEMP"]) / "compose.json")
     elif command in {"prepare", "validate"}:
         head = os.environ["EXPECTED_HEAD"]
+        if command == "prepare":
+            pending = not completed(api(f"commits/{head}"))
+            output("pending", "true" if pending else "false")
+            if not pending:
+                return
         base = os.environ["GITHUB_SHA"]
         ref = verify_pr(int(os.environ["PR_NUMBER"]), base, head)
         proposed = read_pins(base, head)
