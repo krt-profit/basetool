@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** @greluc
-- **Related:** REQ-OPS-034, REQ-OPS-059 · [ADR-0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) · [ADR-0507](0507-ci-trust-boundaries.md) · [Tool updates](../dependency-pins.md#verifying-ci-tools)
+- **Amends:** [ADR-0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) for platform coverage and independent release verification.
+- **Related:** REQ-OPS-034, REQ-OPS-059 · [ADR-0507](0507-ci-trust-boundaries.md) · [Tool updates](../dependency-pins.md#verifying-ci-tools)
 
 ## Context
 

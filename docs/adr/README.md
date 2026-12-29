@@ -457,7 +457,7 @@ either end.
 | [0388](0388-the-session-store-gets-a-redis-the-ingest-gateway-cannot-reach.md) | The session store gets a Redis the ingest gateway cannot reach | Accepted |
 | [0389](0389-the-ingest-gateway-runs-no-lua-in-redis.md) | The ingest gateway runs no Lua in Redis | Accepted |
 | [0390](0390-every-formatter-runs-from-spotless-and-a-pre-push-hook-holds-every-agent-to-it.md) | Every formatter runs from `spotlessApply`, and a pre-push hook holds every agent to it | Accepted |
-| [0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) | Native tool versions are proposed weekly from their publishers' digests | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) |
+| [0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) | Native tool versions are proposed weekly from their publishers' digests | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) and [ADR-0515](0515-verify-ci-tool-origins.md) |
 | [0392](0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md) | The P4K import resolves ship identity conflicts itself | Accepted |
 | [0393](0393-p4k-item-cases-open-only-where-an-admin-can-decide.md) | P4K item cases open only where an admin can decide something | Accepted |
 | [0394](0394-the-p4k-import-resolves-manufacturer-families-and-borrowed-names-itself.md) | The P4K import resolves manufacturer families and borrowed names itself | Accepted |
