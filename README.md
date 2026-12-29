@@ -465,6 +465,8 @@ travel-data jobs:
 
 The route tool is off until an admin switches it on under *Handelsrouten*
 (`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
+For maximum profit, a convoy with a cash limit compares short routes using each ship's budget
+before choosing which routes to extend ([REQ-TRADE-038](docs/specs/trade-routes.md#req-trade-038--a-convoy-flies-one-stop-sequence-each-ship-with-its-own-cash)).
 The trade-route module checks these canonical Spring properties at startup and refuses to start on a
 value outside its contract:
 

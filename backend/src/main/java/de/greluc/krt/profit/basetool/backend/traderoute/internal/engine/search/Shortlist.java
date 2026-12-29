@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 import java.util.Comparator;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.function.ToDoubleFunction;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -33,12 +34,13 @@ final class Shortlist {
 
   private static final Comparator<Entry> MOST_PROMISING =
       Comparator.comparing(Entry::busy)
-          .thenComparingDouble(entry -> entry.route().value())
+          .thenComparingDouble(Entry::score)
           .reversed()
           .thenComparingDouble(entry -> entry.route().seconds())
           .thenComparing(entry -> entry.route().order());
 
   private final int width;
+  private final ToDoubleFunction<EvaluatedRoute> score;
   private final TreeSet<Entry> entries = new TreeSet<>(MOST_PROMISING);
 
   /**
@@ -47,14 +49,25 @@ final class Shortlist {
    * @param width how many orders to keep
    */
   Shortlist(int width) {
+    this(width, EvaluatedRoute::value);
+  }
+
+  /**
+   * Ranks orders for extension independently of how they rank as answers.
+   *
+   * @param width how many orders to keep
+   * @param score the value to maximise
+   */
+  Shortlist(int width, @NotNull ToDoubleFunction<EvaluatedRoute> score) {
     this.width = width;
+    this.score = score;
   }
 
   /** Returns the value below which no order is kept. */
   double threshold() {
     return entries.size() < width || !entries.last().busy()
         ? RouteGoal.NO_ANSWER
-        : entries.last().route().value();
+        : entries.last().score();
   }
 
   /**
@@ -64,7 +77,7 @@ final class Shortlist {
    * @param busy whether it does something at every stop
    */
   void offer(@NotNull EvaluatedRoute route, boolean busy) {
-    entries.add(new Entry(route, busy));
+    entries.add(new Entry(route, busy, score.applyAsDouble(route)));
     if (entries.size() > width) {
       entries.pollLast();
     }
@@ -75,5 +88,5 @@ final class Shortlist {
     return entries.stream().map(Entry::route).toList();
   }
 
-  private record Entry(@NotNull EvaluatedRoute route, boolean busy) {}
+  private record Entry(@NotNull EvaluatedRoute route, boolean busy, double score) {}
 }
