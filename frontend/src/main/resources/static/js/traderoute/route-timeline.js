@@ -73,6 +73,8 @@ import {
  *
  * @typedef {object} EditMarkup
  * @property {string} step what the last step did
+ * @property {RouteJob | null} [previousJob] the job before the step, null when forgotten and absent
+ *     for a fixed fleet
  * @property {KrtHtml} bar undo, redo and what works on the whole route
  * @property {KrtHtml} pins how many stops are fixed and the search for the others
  * @property {number} done how many stops at the start are behind the convoy of a flight

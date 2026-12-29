@@ -23,9 +23,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHOICES, job, load, NO_RATINGS, route, SHIPS, stop, trade } from './route-harness.mjs';
 
-const { RouteChoices, RouteEditor, draftOf, stateOf, timeline, workOf } = load(
-    ['route-choices', 'route-editor', 'route-timeline'],
-    ['RouteChoices', 'RouteEditor', 'draftOf', 'stateOf', 'timeline', 'workOf'],
+const { RouteChoices, RouteEditor, changeBlock, draftOf, stateOf, timeline, workOf } = load(
+    ['route-choices', 'route-editor', 'route-timeline', 'route-changes'],
+    ['RouteChoices', 'RouteEditor', 'changeBlock', 'draftOf', 'stateOf', 'timeline', 'workOf'],
 );
 
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED' } };
@@ -81,6 +81,96 @@ const edited = (ids, extra) => ({
 });
 
 const ids = (stops) => stops.map(({ terminalId }) => terminalId).join('');
+
+const hull = { shipTypeId: 'hull', hangarShipId: 'mine' };
+const cutlass = { shipTypeId: 'cutlass' };
+
+/** Re-plans a convoy with the given shares and the profits of its previous plan. */
+function convoy(ships, shares, profitPerShip, cautiousProfitPerShip) {
+    const answer = edited(['a', 'b'], {
+        ships: shares,
+        change: { before: { profitPerShip, cautiousProfitPerShip }, lines: [] },
+    });
+    answer.body.ships = ships;
+    return answer;
+}
+
+/** Renders the comparison at the editor's current step. */
+function comparison(editor) {
+    return String(
+        changeBlock({
+            job: editor.state().job,
+            route: editor.route(),
+            choices: editor.choices,
+            editing: editor.controls(),
+        }),
+    );
+}
+
+test('a smaller fleet keeps the departed ship and names the remaining one with its own profit', async () => {
+    const answer = convoy(
+        [cutlass],
+        [{ profit: 80, cautious: { profit: -5 } }],
+        [100, 50],
+        [60, 50],
+    );
+    const { editor, work } = desk(over(['a', 'b']), [answer]);
+    work.job.ships = [hull, cutlass];
+    editor.act('replan');
+    await settle();
+
+    const text = comparison(editor);
+    assert.match(text, /1 · Rosi \(Hull C\) 100 aUEC .*?cautious&lt;60 aUEC/);
+    assert.match(text, /2 · Cutlass 50 aUEC/);
+    assert.match(text, /Cutlass 80 aUEC .*?class="text-warning">cautious&lt;-5 aUEC/);
+    assert.doesNotMatch(text, /100 aUEC → 80 aUEC/);
+});
+
+test('only an unchanged fleet compares profits by position, including after undo and redo', async () => {
+    const ships = [{ ...hull, hangarShipId: 'other' }, cutlass];
+    const { editor, work } = desk(over(['a', 'b']), [
+        convoy(ships, [{ profit: 90 }, { profit: 60 }], [100, 50]),
+        convoy(ships, [{ profit: 110 }, { profit: 55 }], [90, 60]),
+    ]);
+    editor.choices.ownById.set('other', { ...SHIPS.own[0], id: 'other', name: 'Lili' });
+    work.job.ships = [hull, cutlass];
+    editor.act('replan');
+    await settle();
+    const changed = comparison(editor);
+    assert.match(changed, /1 · Rosi \(Hull C\) 100 aUEC/);
+    assert.match(changed, /1 · Lili \(Hull C\) 90 aUEC/);
+    assert.doesNotMatch(changed, /100 aUEC → 90 aUEC/);
+
+    editor.act('replan');
+    await settle();
+    const same = comparison(editor);
+    assert.match(same, /1 · Lili \(Hull C\) 90 aUEC → 110 aUEC \(\+20 aUEC\)/);
+    assert.match(same, /2 · Cutlass 60 aUEC → 55 aUEC \(−5 aUEC\)/);
+    editor.act('undo');
+    assert.equal(comparison(editor), changed);
+    editor.act('redo');
+    assert.equal(comparison(editor), same);
+});
+
+test('the oldest kept step leaves earlier profits numbered when the previous fleet is gone', async () => {
+    const { editor, work } = desk(over(['a', 'b']), [
+        convoy([cutlass, hull], [{ profit: 30 }, { profit: 120 }], [100, 50]),
+        convoy([cutlass, hull], [{ profit: 60 }, { profit: 90 }], [30, 120]),
+    ]);
+    work.job.ships = [hull, cutlass];
+    editor.history().limit = 1;
+    editor.act('replan');
+    await settle();
+    const reordered = comparison(editor);
+    assert.match(reordered, /1 · Rosi \(Hull C\) 100 aUEC.*?2 · Cutlass 50 aUEC/s);
+    assert.match(reordered, /1 · Cutlass 30 aUEC.*?2 · Rosi \(Hull C\) 120 aUEC/s);
+
+    editor.act('replan');
+    await settle();
+    const text = comparison(editor);
+    assert.match(text, /ship&lt;.*? 1 30 aUEC.*?ship&lt;.*? 2 120 aUEC/s);
+    assert.doesNotMatch(text, /30 aUEC → 60 aUEC/);
+});
 
 test('removing a stop plans the others anew and drops the terminal from the request', async () => {
     const { editor, work, asked, heard } = desk(over(['a', 'b', 'c']), [edited(['a', 'c'])], {

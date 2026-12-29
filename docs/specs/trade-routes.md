@@ -1505,18 +1505,25 @@ need the plan itself, so they wait until the route is planned anew.
 
 #### REQ-TRADE-051 — A re-planned step shows its diff to the plan before it
 
-- Above the key figures, three tiles Gewinn, Dauer and Pro Stunde show the new value, "vorher" and
-  the change absolute and in percent, captioned with the step.
+- Above the key figures, the tiles "Gewinn", "Dauer" and "Pro Stunde" show the new value, "vorher"
+  and the change in absolute terms and in percent where defined. A fourth tile "Vorsichtig" compares
+  the cautious profits when either plan's cautious profit differs from its expected profit
+  (REQ-TRADE-200). The step captions the comparison.
 - A grouped change list: "Nicht wie geplant verkaufbar", "Weggefallen", "Geändert" (n → m SCU),
   "Neu im Plan", each line as commodity · buy place → sell place; the count of unchanged lines as a
   hint; "Frachtplan unverändert" when nothing changed.
 - In the timeline, cargo lines carry "neu" or "geändert" with "vorher n SCU"; a dropped or no longer
   sellable line stays struck through at its stops with its reason.
-- In a convoy a line "Pro Schiff" shows each ship's profit before and now.
+- When either plan is a convoy, "Anteil je Schiff" shows each ship's expected profit and any
+  different cautious profit. With the same ships in the same order, it shows the change per ship.
+  When ships change or move, it lists the two plans separately, each in its own order. If the
+  previous step has dropped out of the history, the earlier profits carry ship numbers alone.
 
 **Acceptance**
 
 - [x] Each change kind lands in its group and marks its timeline line; an unchanged plan says so.
+- [x] A changed fleet keeps the earlier profits with their own ships, even when only one ship
+  remains. Undo and redo compare the shown step with its immediate predecessor.
 
 **Enforced by:** `:frontend:testRouteChangesJs`, `:frontend:testRouteEditorJs`
 
