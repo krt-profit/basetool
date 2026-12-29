@@ -2910,8 +2910,8 @@ that has no entry at all, before it is used.
 - **Strict everywhere a product is built**: CI, the E2E and PIT workflows, the three image builds
   (`docker/app/Dockerfile` copies `gradle/`; verified strict on an empty cache in all three builds
   on 2026-09-23) and the release workflows run in the default strict mode.
-  `dependency-submission.yml` alone runs lenient — it ships nothing, and its action injects an
-  init-script plugin the file does not describe.
+  `dependency-submission.yml` also requires strict verification of the graph plugin injected by
+  the pinned Gradle action. Include the action's init scripts when generating its metadata.
 - **The submitted graph reports what the classpaths resolve.** The submission records every
   resolution, detached ones included, so a plugin probe that resolves without the Boot BOM reports
   versions nothing uses. PIT's `addJUnitPlatformLauncher` probe is switched off for that reason; the
@@ -3989,14 +3989,19 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 [ADR-0324](../adr/0324-the-dependency-scan-reads-a-cached-nvd-feed-refreshed-on-its-own-schedule.md), which used a cached NVD feed.
 
 - **The pull-request gate.** `dependency-submission.yml` runs on every pull request to `main`: the
-  job *Submit the Gradle dependency graph* submits the resolved Gradle graph of the pull request
-  (`gradle/actions/dependency-submission`), then *Dependency review*
+  read-only generation job resolves the Gradle graph. A separate job validates and submits the
+  snapshot. The advisory review
   (`actions/dependency-review-action`) fails when the pull request adds a dependency with a HIGH or
   CRITICAL advisory in the `runtime`, `development` or `unknown` scope. On a push to `main` the
   workflow submits the graph that Dependabot alerts and the next review compare against. A pull
-  request from a fork skips the submission and is reviewed on its manifests. In the merge queue
-  (`merge_group`) both jobs skip, so the required *Dependency review* check reports as passed: the
-  pull request's own review has already judged the dependencies it adds.
+  request from a fork skips generation and submission and is reviewed on its manifests. A final
+  *Dependency review* job requires success from every applicable prerequisite. Validate each
+  resolved Maven package URL including its version, the detector and scan time. Require the
+  Spring Boot runtime coordinate so the build tool alone cannot satisfy resolution. Require the
+  actual advisory comparison to report no blocking changes and, for internal PRs, no snapshot
+  warnings even after a successful preliminary comparison. Unexpected skips,
+  cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
+  without submitting another graph. On pushes and manual runs the graph is required.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
