@@ -1,4 +1,45 @@
 {
-  "current": null,
+  "current": {
+    "revision": "cd31eb550a1f69db8d61b63bb3abb9c0d8ed6f3a",
+    "issued": 1798577073,
+    "run": "52609958359-1",
+    "inputs": "sha256:d09976828e3748e2c898c66b619d76502117a68568ec3e6f2e388531fde643e8",
+    "images": {
+      "app": {
+        "digest": "sha256:4022b59aea206579c0a7010679308eaa75ee5dc10be0b9b15b29c53c29a91ca1",
+        "platforms": {
+          "amd64": {
+            "digest": "sha256:0e4d6e4f79d879373698709f9e4ab09a227c942de75b5edb1d5386284f0f2f6a",
+            "inventory": "sha256:57a79836a5829f29067416ad8a1b9fb0177cb5cb3dce3626a388516d1e82e660",
+            "scan": "sha256:9bd0d1a36a651a47f6274ebf64f51af71b4e43c253ad604576cce8be02017579",
+            "sbom": "sha256:308cc84fd031355d08586d8a6913f942cec6d6ef70332652cb36178c30a96610"
+          },
+          "arm64": {
+            "digest": "sha256:2130050701d3d31620120e3f0af633ce3cac699b41fe065c09d1528de2e87928",
+            "inventory": "sha256:cc71863fa6c8fced5188ef1e824b9ea4cb4c3561b2515268666784ec4e0c8a84",
+            "scan": "sha256:587d937ed589d6feffa9e63cf88c2836b4bad0da115c447c7f1f8182210a487f",
+            "sbom": "sha256:4c1b284141c8feb1351f796604f58e18ab599a5a329ba530768a9c6fb35bc8fa"
+          }
+        }
+      },
+      "keycloak": {
+        "digest": "sha256:d22e14c9b79ed4f1c3d501166082b8b038ec989cd2c2edd0e26554f1dfd59c93",
+        "platforms": {
+          "amd64": {
+            "digest": "sha256:375fd315166a8f875fdd6ef762c049449a24513e5871d7fb242580947d74fddd",
+            "inventory": "sha256:66e89587f8289a534ffb5e258ca8eca9ae558036ed617916d4a0441aedaa09bd",
+            "scan": "sha256:7c55f6364eac557964adeaff20460fd4ca1d7f2e5d11374b04eae6cac42a45aa",
+            "sbom": "sha256:ef3dd38be3695e78e9d705fc177a63107ffeb58f366ddaa9559ac126c638a9eb"
+          },
+          "arm64": {
+            "digest": "sha256:d2c5a65fc118e302f199dc0a32af1c6945523ebcc470f0364e8a6b494332b8ad",
+            "inventory": "sha256:41fb791b341a17d4e1392a3bf79504cc9f3c5635789d09bb52b1b3e08680c329",
+            "scan": "sha256:f180fbefc21fe9b918b9824a5a85cab4e261574d6d204b8ac39099d98c236df8",
+            "sbom": "sha256:23910331176c75007665b29e3a95b0be6aa7bf16a5fc6eaea4c42498f071b6dc"
+          }
+        }
+      }
+    }
+  },
   "previous": null
 }
