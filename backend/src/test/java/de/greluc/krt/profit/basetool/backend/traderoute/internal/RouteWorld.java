@@ -68,6 +68,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -254,6 +255,19 @@ public final class RouteWorld implements TradeCatalogueLabels {
    * @return the request
    */
   public static RouteRequest request(int maxStops, boolean roundTrip) {
+    return request(maxStops, roundTrip, 0);
+  }
+
+  /**
+   * Asks for maximum profit with a safety margin.
+   *
+   * @param maxStops the most stops
+   * @param roundTrip whether to return to the start
+   * @param margin the safety margin in percent
+   * @return the request
+   */
+  @NotNull
+  public static RouteRequest request(int maxStops, boolean roundTrip, int margin) {
     return new RouteRequest(
         List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
         maxStops,
@@ -271,7 +285,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
         RouteAvoidances.DEFAULT,
         null,
         null,
-        0);
+        margin);
   }
 
   /**

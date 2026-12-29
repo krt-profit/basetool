@@ -88,8 +88,7 @@ public record RouteRequest(
     @With @Valid RouteAvoidances avoided,
     @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns,
     @With @Nullable @Valid RouteStopTimes stopTimes,
-    @With
-        @Min(0)
+    @Min(0)
         @Max(RouteRequestLimits.MAX_SAFETY_MARGIN_PERCENT)
         @JsonDeserialize(using = ExactIntegerDeserializer.class)
         Integer safetyMarginPercent) {

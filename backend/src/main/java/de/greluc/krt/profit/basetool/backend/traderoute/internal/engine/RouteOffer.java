@@ -92,8 +92,13 @@ public record RouteOffer(
   public RouteOffer withSafetyMargin(int percent) {
     long cautious =
         switch (side) {
-          case PURCHASE -> Math.ceilDiv(price * (WHOLE_PERCENT + percent), WHOLE_PERCENT);
-          case SALE -> Math.floorDiv(price * (WHOLE_PERCENT - percent), WHOLE_PERCENT);
+          case PURCHASE ->
+              Math.ceilDiv(
+                  Math.multiplyExact(price, Math.addExact(WHOLE_PERCENT, percent)), WHOLE_PERCENT);
+          case SALE ->
+              Math.floorDiv(
+                  Math.multiplyExact(price, Math.subtractExact(WHOLE_PERCENT, percent)),
+                  WHOLE_PERCENT);
         };
     return new RouteOffer(
         terminalId, commodityId, side, price, cautious, lastPrice, scu, age, likely, reportedAt);

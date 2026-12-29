@@ -120,7 +120,7 @@ class FlightsTest {
 
   @Test
   void theSafetyMarginCountsOnlyForWhatIsStillToBeTraded() {
-    MemberFlight flight = world.flying(world.request(null).withSafetyMarginPercent(10), a, c);
+    MemberFlight flight = world.flying(world.request(null, 10), a, c);
 
     assertThat(flight.planned()).isEqualByComparingTo("7000");
     assertThat(flight.cautiousPlanned()).isEqualByComparingTo("4300");
