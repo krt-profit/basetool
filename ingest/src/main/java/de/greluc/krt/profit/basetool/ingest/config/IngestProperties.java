@@ -62,6 +62,17 @@ public record IngestProperties(
     @Min(1024) @DefaultValue("262144") long maxHandoffBytes,
     @DefaultValue("true") boolean verifyBackendHostname) {
 
+  private static final Duration MASS_CHANGE_LIMIT = Duration.ofMinutes(30);
+
+  /**
+   * Bounds a pending confirmation by the staging window (REQ-XCH-021).
+   *
+   * @return the shorter of the configured handoff lifetime and the confirmation window
+   */
+  public Duration massChangeTtl() {
+    return handoffTtl.compareTo(MASS_CHANGE_LIMIT) < 0 ? handoffTtl : MASS_CHANGE_LIMIT;
+  }
+
   /**
    * Normalises an absent public origin to empty, the documented "not configured" value, so {@link
    * de.greluc.krt.profit.basetool.ingest.auth.PublicUriDpopAuthenticationConverter} can test it

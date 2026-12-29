@@ -1851,7 +1851,8 @@ each against its own number (REQ-LXCH-008); a held-back batch is confirmed under
 - [x] A batch is not confirmed after the client or installation was disconnected, or the client
   suspended, since its staging, nor past its 30-minute staging lifetime. After that neither the
   session nor Redis holds its text. *`ExchangeMassChangeControllerTest`,
-  `ConnectedAppsConfirmRelayControllerTest`, `HeldMassChangeIntegrationTest`.*
+  `ConnectedAppsConfirmRelayControllerTest`, `HeldMassChangeStoreTest`, `HeldMassChangeIntegrationTest`,
+  `MassChangeExpiryTest`, `RedisAclIngestIntegrationTest`.*
 - [x] A held batch replaces only the same client's older held batch for that member, never another
   client's or an extractor draft. *`HandoffStagingServiceTest`, `ExchangeChangeRouteTest`.* The
   confirmation page keeps consumed batches by handoff id and the backend confirms each on its own,
@@ -1890,6 +1891,10 @@ Nothing compares a ship with its state when the window opened, so a batch that r
 or clears every name and location, counts no removal. The owner kept that rule on 2026-09-27
 (security review 2 of #2092, L2) and accepted the gap: the journal records every such write and the
 member's undo restores it; the threat model lists it as an accepted risk.
+
+The gateway sets an absolute expiry in shared Redis when it stages a batch. Unopened batches
+expire at `stagedAt` plus the configured handoff lifetime, capped at 30 minutes. A delayed
+write cannot extend that deadline. A resend after expiry is evaluated anew.
 
 When the backend answers `MASS_CHANGE_CONFIRMATION_REQUIRED`, the gateway stages the change set with
 its client, installation, resource and `stagedAt` (the gateway's clock) in the handoff staging

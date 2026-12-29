@@ -19,29 +19,33 @@
 
 package de.greluc.krt.profit.basetool.ingest.handoff;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.Sha256;
 import de.greluc.krt.profit.basetool.ingest.problem.BadRequestException;
+import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Stages single-use browser handoffs in Redis (REQ-INGEST-003).
- *
- * <p>Entries are keyed {@code ingest:handoff:&lt;sub&gt;:&lt;handoffId&gt;}, hold a {@link
- * StagedHandoff} and expire after {@link IngestProperties#handoffTtl()}. The gateway only writes;
- * the frontend consumes them.
+ * Stages single-use browser handoffs in Redis (REQ-INGEST-003). A held change set expires at its
+ * staging deadline (REQ-XCH-021).
  */
 @Slf4j
 @Service
@@ -120,6 +124,7 @@ public class HandoffStagingService {
    * @param maxBytes the largest staged document
    * @return where it is staged and how large it is
    * @throws BadRequestException if the document exceeds {@code maxBytes}
+   * @throws ExchangeUnavailableException if the confirmation window closed during staging
    */
   public @NotNull Staged stageMassChange(
       @NotNull String clientId, @NotNull String sub, @NotNull String changeJson, long maxBytes) {
@@ -174,16 +179,20 @@ public class HandoffStagingService {
         return null;
       }
       HeldMassChange held = objectMapper.readValue(raw, HeldMassChange.class);
-      if (!digest.equals(held.digest())
-          || redisTemplate.opsForValue().get(key(sub, held.handoffId())) == null) {
+      if (!digest.equals(held.digest())) {
         return null;
       }
-      return held;
+      String stored = redisTemplate.opsForValue().get(key(sub, held.handoffId()));
+      if (stored == null) {
+        return null;
+      }
+      StagedHandoff handoff = objectMapper.readValue(stored, StagedHandoff.class);
+      return deadline(handoff.draftJson()).isAfter(Instant.now()) ? held : null;
     } catch (RuntimeException redisProblem) {
       log.warn(
           "Could not read the staged mass change's digest (sub=u-{}): {}",
           mask(sub),
-          redisProblem.toString());
+          redisProblem.getClass().getSimpleName());
       return null;
     }
   }
@@ -206,12 +215,12 @@ public class HandoffStagingService {
           .set(
               MASS_CHANGE_DIGEST_PREFIX + clientId + ":" + sub,
               objectMapper.writeValueAsString(held),
-              ingestProperties.handoffTtl());
+              ingestProperties.massChangeTtl());
     } catch (RuntimeException redisProblem) {
       log.warn(
           "Could not record the staged mass change's digest (sub=u-{}): {}",
           mask(sub),
-          redisProblem.toString());
+          redisProblem.getClass().getSimpleName());
     }
   }
 
@@ -275,17 +284,48 @@ public class HandoffStagingService {
     }
 
     String key = key(sub, handoffId);
-    redisTemplate.opsForValue().set(key, value, ingestProperties.handoffTtl());
-    trimSubjectIndex(sub, handoffId, indexKey, cap);
+    Duration ttl = ingestProperties.handoffTtl();
+    if (kind == HandoffKind.MASS_CHANGE) {
+      Instant expiresAt = deadline(json);
+      requireLive(expiresAt);
+      redisTemplate
+          .opsForValue()
+          .set(
+              key,
+              value,
+              Expiration.unixTimestamp(expiresAt.toEpochMilli(), TimeUnit.MILLISECONDS));
+      ttl = requireLive(expiresAt);
+    } else {
+      redisTemplate.opsForValue().set(key, value, ttl);
+    }
+    trimSubjectIndex(sub, handoffId, indexKey, cap, ttl);
     log.info(
         "Staged {} handoff (sub=u-{}, hid=h-{}, draftLen={}, ttl={})",
         kind,
         mask(sub),
         mask(handoffId),
         json.length(),
-        ingestProperties.handoffTtl());
+        ttl);
     return new Staged(handoffId, key, stagedBytes);
   }
+
+  private @NotNull Instant deadline(@NotNull String document) {
+    var stamp = objectMapper.readValue(document, StagingTime.class);
+    return stamp.stagedAt().plus(ingestProperties.massChangeTtl()).truncatedTo(ChronoUnit.MILLIS);
+  }
+
+  private static @NotNull Duration requireLive(@NotNull Instant expiresAt) {
+    Duration remaining = Duration.between(Instant.now(), expiresAt);
+    if (remaining.toMillis() <= 0) {
+      throw new ExchangeUnavailableException(
+          "The confirmation window expired during staging.", null);
+    }
+    return remaining;
+  }
+
+  /** The gateway's timestamp in the staged document. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  private record StagingTime(@NotNull Instant stagedAt) {}
 
   /**
    * Records the new handoff in the subject's index and evicts the oldest entries beyond the
@@ -297,12 +337,17 @@ public class HandoffStagingService {
    * @param handoffId the id just staged
    * @param indexKey the subject's index
    * @param cap the most live entries in it
+   * @param ttl how long the handoff remains in Redis
    */
   private void trimSubjectIndex(
-      @NotNull String sub, @NotNull String handoffId, @NotNull String indexKey, int cap) {
+      @NotNull String sub,
+      @NotNull String handoffId,
+      @NotNull String indexKey,
+      int cap,
+      @NotNull Duration ttl) {
     try {
       Long size = redisTemplate.opsForList().rightPush(indexKey, handoffId);
-      redisTemplate.expire(indexKey, ingestProperties.handoffTtl());
+      redisTemplate.expire(indexKey, ttl);
       long excess = size == null ? 0L : size - cap;
       for (long i = 0; i < excess; i++) {
         String evicted = redisTemplate.opsForList().leftPop(indexKey);
@@ -322,7 +367,7 @@ public class HandoffStagingService {
       log.warn(
           "Could not maintain the handoff index (sub=u-{}): {}",
           mask(sub),
-          redisProblem.toString());
+          redisProblem.getClass().getSimpleName());
     }
   }
 

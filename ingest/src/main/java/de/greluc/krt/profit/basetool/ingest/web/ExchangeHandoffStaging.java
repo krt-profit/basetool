@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -102,7 +103,12 @@ class ExchangeHandoffStaging {
       @NotNull Function<HandoffStagingService.Staged, ResponseEntity<?>> answer) {
     HandoffStagingService.Staged staged;
     try {
-      staged = withinBudget(context, bytes, stage);
+      Duration ttl =
+          switch (subject) {
+            case DRAFT -> ingestProperties.handoffTtl();
+            case MASS_CHANGE -> ingestProperties.massChangeTtl();
+          };
+      staged = withinBudget(context, bytes, ttl, stage);
       if (staged == null) {
         return budgetExhausted(context, request, bytes);
       }
@@ -121,6 +127,7 @@ class ExchangeHandoffStaging {
    *
    * @param context the admitted request
    * @param bytes the size the handoff will be staged with
+   * @param ttl how long to count the handoff against the budget
    * @param stage stages the handoff
    * @return the staged handoff, or {@code null} when it does not fit the budget
    * @throws ExchangeUnavailableException if the budget cannot be reached
@@ -128,10 +135,10 @@ class ExchangeHandoffStaging {
   private @Nullable HandoffStagingService.Staged withinBudget(
       @NotNull ExchangeRequestContext context,
       long bytes,
+      @NotNull Duration ttl,
       @NotNull Supplier<HandoffStagingService.Staged> stage) {
     String pending = ExchangeBudget.PENDING_PREFIX + UUID.randomUUID();
-    if (!budget.reserve(
-        context.clientId(), context.member(), pending, bytes, ingestProperties.handoffTtl())) {
+    if (!budget.reserve(context.clientId(), context.member(), pending, bytes, ttl)) {
       return null;
     }
     HandoffStagingService.Staged staged;
@@ -142,13 +149,7 @@ class ExchangeHandoffStaging {
       throw e;
     }
     if (!budget.settle(
-        context.clientId(),
-        context.member(),
-        pending,
-        bytes,
-        staged.key(),
-        staged.bytes(),
-        ingestProperties.handoffTtl())) {
+        context.clientId(), context.member(), pending, bytes, staged.key(), staged.bytes(), ttl)) {
       log.warn("A staged handoff stays counted under its reservation");
     }
     return staged;

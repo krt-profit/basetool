@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +113,11 @@ class RedisAclIngestIntegrationTest {
         new HandoffStagingService(
             template(ingest), JsonMapper.builder().build(), TestProperties.ingest());
     HandoffStagingService.Staged staged =
-        service.stageMassChange("versekit", "sub-acl", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange(
+            "versekit",
+            "sub-acl",
+            "{\"resource\":\"stock\",\"stagedAt\":\"" + Instant.now() + "\"}",
+            4096);
 
     service.rememberMassChange(
         "versekit",

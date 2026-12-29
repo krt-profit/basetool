@@ -28,9 +28,12 @@ import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.support.LogCapture;
 import de.greluc.krt.profit.basetool.ingest.support.TestProperties;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -209,9 +212,9 @@ class HandoffStagingServiceTest {
             .stageDraft("versekit", "user-mass", HandoffKind.BLUEPRINT, "{\"total\":1}", 1)
             .handoffId();
     HandoffStagingService.Staged first =
-        service.stageMassChange("versekit", "user-mass", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-mass", change("stock"), 4096);
     HandoffStagingService.Staged second =
-        service.stageMassChange("versekit", "user-mass", "{\"resource\":\"ships\"}", 4096);
+        service.stageMassChange("versekit", "user-mass", change("ships"), 4096);
 
     assertThat(consume("user-mass", first.handoffId())).isEmpty();
     Optional<StagedHandoff> kept = consume("user-mass", second.handoffId());
@@ -251,9 +254,9 @@ class HandoffStagingServiceTest {
   @Test
   void shouldKeepOneMassChangePerClientApartFromOtherClients() {
     HandoffStagingService.Staged mine =
-        service.stageMassChange("versekit", "user-two", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-two", change("stock"), 4096);
     HandoffStagingService.Staged theirs =
-        service.stageMassChange("other-app", "user-two", "{\"resource\":\"ships\"}", 4096);
+        service.stageMassChange("other-app", "user-two", change("ships"), 4096);
 
     assertThat(consume("user-two", mine.handoffId())).isPresent();
     assertThat(consume("user-two", theirs.handoffId())).isPresent();
@@ -264,11 +267,29 @@ class HandoffStagingServiceTest {
         .isEqualTo(1L);
   }
 
+  private static String change(String resource) {
+    return "{\"stagedAt\":\"" + Instant.now() + "\",\"resource\":\"" + resource + "\"}";
+  }
+
+  @Test
+  void aLongDraftLifetimeDoesNotKeepAnUnopenedMassChangePastItsStagingDeadline() {
+    var staging = service(TestProperties.ingest("handoff-ttl", "PT1H"));
+    Instant stagedAt = Instant.now().minus(Duration.ofMinutes(25));
+    String document = "{\"stagedAt\":\"" + stagedAt + "\",\"resource\":\"loadout-notes\"}";
+    var draft = staging.stageDraft(CLIENT, "user-ttl", HandoffKind.BLUEPRINT, "{}", 1);
+    var change = staging.stageMassChange(CLIENT, "user-ttl", document, 4096);
+
+    assertThat(Duration.ofSeconds(redisTemplate.getExpire(draft.key(), TimeUnit.SECONDS)))
+        .isBetween(Duration.ofMinutes(59), Duration.ofHours(1));
+    assertThat(Duration.ofSeconds(redisTemplate.getExpire(change.key(), TimeUnit.SECONDS)))
+        .isBetween(Duration.ofMinutes(4), Duration.ofMinutes(5).plusSeconds(1));
+  }
+
   /** A recorded digest finds its staged mass change while the member has not opened it. */
   @Test
   void shouldFindTheLiveMassChangeOfARecordedDigestUntilItIsConsumed() {
     HandoffStagingService.Staged staged =
-        service.stageMassChange("versekit", "user-repeat", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-repeat", change("stock"), 4096);
     service.rememberMassChange(
         "versekit",
         "user-repeat",
@@ -296,12 +317,12 @@ class HandoffStagingServiceTest {
   @Test
   void shouldNotFindAMassChangeTheNextHeldBatchEvicted() {
     HandoffStagingService.Staged first =
-        service.stageMassChange("versekit", "user-evict", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-evict", change("stock"), 4096);
     service.rememberMassChange(
         "versekit",
         "user-evict",
         new HandoffStagingService.HeldMassChange("digest-1", first.handoffId(), null));
-    service.stageMassChange("versekit", "user-evict", "{\"resource\":\"ships\"}", 4096);
+    service.stageMassChange("versekit", "user-evict", change("ships"), 4096);
 
     assertThat(service.liveMassChange("versekit", "user-evict", "digest-1")).isNull();
   }

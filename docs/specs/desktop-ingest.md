@@ -295,6 +295,11 @@ newer one replaces it. The member confirms or discards it
 on „Verbundene Anwendungen" (`/connected-apps/confirm`), which consumes it with an explicit request
 as above.
 
+Unopened `MASS_CHANGE` documents expire at the gateway's `stagedAt` plus the shorter of
+`APP_INGEST_HANDOFF_TTL` and 30 minutes. Redis receives the absolute deadline. An expired
+handoff cannot be reused when the client sends the same batch again. The gateway evaluates
+the request anew (REQ-XCH-021). Ordinary drafts keep the configured lifetime.
+
 The TTL is deliberately longer than the "picked up within seconds" happy path would suggest:
 staging happens the moment the user clicks Send, but opening the pre-filled page is a **separate
 manual click** in the extractor (plus a possible full browser login) *after* staging, so the
