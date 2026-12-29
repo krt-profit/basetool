@@ -4934,6 +4934,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   push that changes a dependency file (REQ-OPS-054).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
+  Changes under `docker/app/` select all three application sandboxes, and a change to the
+  Keycloak build context selects its sandbox. A combined base pin update checks both sets.
   Both internal and fork pull requests run the shared sandbox checks with a read-only token.
   Package writers require protected `main` or a protected release tag verified against `main`.
 
