@@ -438,7 +438,9 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   `exchange_job_order_fingerprint`; for job orders `job_order.created_by_client_id`,
   `created_by_member_id`, `create_idempotency_key` and `comment_client_id` and
   `job_order_money_target_change.client_id`;
-  `redis-shared`'s `exchange:*` and `ingest:xch:*`; the Keycloak realm.
+  `exchange:*`, `ingest:xch:*`, `ingest:handoff:*` and the handoff indexes and digests in
+  `redis-shared`, opened confirmations in `redis-session` (`basetool:session:mass-change:*`)
+  and the Keycloak realm.
 - **Retention:** a connected installation for as long as it stays connected; a **disconnected
   installation with its label 90 days after the disconnection**, and a **client revocation 90 days
   after the revocation** (owner decision 2026-09-28, `ExchangeConnectionRetentionTask`, REQ-XCH-035;
@@ -559,7 +561,7 @@ The single table every other statement about retention must agree with.
 | Metrics (no personal data)              | 180 days                                                                       | Prometheus TSDB retention                                                  | `--storage.tsdb.retention.time` in `docker-compose.monitoring.yml` (→ `quadlet/systemd/prometheus.container`) |
 | Sessions                                | 30 days idle for an authenticated session                                      | Spring Session / `redis-session` (REQ-SEC-025, REQ-SEC-089)                | `app.session.authenticated-timeout`                     |
 | Unconfirmed order money draft | **1 hour** from initial staging, cleared after resolution | `redis-session` key expiry (REQ-ORDERS-065) | `OrderMoneyDraftStore.LIFETIME` |
-| Exchange: change set waiting for the member's confirmation | At most **30 minutes** from staging, deleted when confirmed or discarded | Absolute expiry in `redis-shared` until opened (a shorter handoff TTL applies), then in `redis-session` at the original 30-minute deadline (REQ-XCH-021) | `IngestProperties.massChangeTtl()`, `HeldMassChangeStore.STAGING_LIFETIME` |
+| Exchange: change set waiting for the member's confirmation | At most **30 minutes** from staging, deleted when confirmed or discarded | Absolute expiry in `redis-shared` until opened (a shorter handoff TTL applies), then in `redis-session` at the original 30-minute deadline (REQ-XCH-021) | `IngestProperties.massChangeTtl()`, `HeldMassChangeStore.STAGING_LIFETIME`, `ExchangeMassChangeService.STAGING_REACH` |
 | Ingest handoff (companion import)       | **30 minutes**, single use                                                     | `redis-shared` key expiry (REQ-INGEST-003)                                 | `app.ingest.handoff-ttl`                                |
 | Exchange: disconnected installation with its label | **90 days** after the disconnection | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
 | Exchange: client revocation | **90 days** after the revocation | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
@@ -577,7 +579,6 @@ The single table every other statement about retention must agree with.
 | Exchange idempotency results (Redis) | **1 hour** | Redis key expiry (REQ-XCH-020) | `app.exchange.store.idempotency-ttl` (ingest) |
 | Exchange catalogue transfer counters with the account id (Redis) | Until the end of the following UTC day, at most **2 days** | Redis key expiry (REQ-CATX-014) | `ExchangeCatalogTransfers` (ingest) |
 | Exchange catalogue read log lines (member pseudonym, A13) | **31 days** | Loki compactor retention, as the platform logs | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` keys the pseudonym |
-| Exchange staged mass change | **30 minutes** | Expiry of the staged change (REQ-XCH-021) | `ExchangeMassChangeService.STAGING_REACH` |
 | Exchange client session, online and offline (Keycloak) | **30 days** idle, **90 days** at most | Keycloak client attributes (REQ-XCH-005) | `EXCHANGE_OFFLINE_SESSION_*` and `EXCHANGE_SESSION_*` in `scripts/provision-keycloak-realm.py` |
 | Backups | Up to ~6 months (120 days after the month's last snapshot, metrics 35 days, plus four weekly copies) | `backup-store-expire.sh` on the store (REQ-OPS-074) | `BACKUP_KEEP_DAYS_CORE` / `_METRICS` in `scripts/lib/backup-months.sh` |
 | Bank booking history and holder register (handle snapshots) | Kept beyond account deletion under Art. 6(1)(f), subject to an Art. 17 request; after the account's deletion the name goes **3 years** after the booking or the holder's last activity | `NameRetentionTask`, area `bank_ledger` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |

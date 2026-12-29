@@ -7387,12 +7387,13 @@ REQ-SEC-068 bound what a compromised **client** reaches, not a fault in the Redi
 service that makes the server run its own code reads every key in the process. The internet-facing
 ingest gateway must therefore not share a process with the sessions (ADR-0388).
 
-**The rule:** Spring Session lives in `redis-session`, which only the frontend reaches; the exchange
-state, the ingest handoff and the three pub/sub channels live in `redis-shared`.
+**The rule:** Only the frontend reaches the application data in `redis-session`. The shared
+exchange state, the ingest handoff and the three pub/sub channels live in `redis-shared`.
 
 - **The frontend holds two connections.** `spring.data.redis.*` is the session store: Spring
   Session, its startup keyspace step (REQ-SEC-068), the active-session gauge, the `redis`
-  readiness contributor and short-lived order money drafts (REQ-ORDERS-065) use it. `app.shared-redis.*` is the shared Redis: live sync's publications
+  readiness contributor, short-lived order money drafts (REQ-ORDERS-065) and opened change sets
+  awaiting confirmation (REQ-XCH-021) use it. `app.shared-redis.*` is the shared Redis. Live sync's publications
   and subscriptions and the handoff pickup use it (`SharedRedis`). The second connection is not a
   `RedisConnectionFactory` bean, so the auto-configuration and every unqualified injection keep the
   session store.
