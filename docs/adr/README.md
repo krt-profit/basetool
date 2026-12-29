@@ -569,3 +569,4 @@ either end.
 | [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |
 | [0508](0508-release-index-identity.md) | Verify the image index before signing and release tagging | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
+| [0516](0516-runner-egress.md) | Review runner egress before enforcing destination limits | Accepted |

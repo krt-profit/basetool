@@ -5065,6 +5065,29 @@ configs must agree on their source revision. New builds must name the current co
 [tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
 See [ADR-0508](../adr/0508-release-index-identity.md).
 
+### REQ-OPS-084 — Limit egress during signing and publication
+
+Use a job-specific destination policy for the image and controller signers, release
+publication and promotion. Fetch pinned tools and inputs before the protected operation.
+Keep raw destinations local. The policy must collect no payloads, arguments or headers
+and must send no telemetry to another service.
+
+**Acceptance**
+
+- [ ] Report by default. A separate per-job operator approval must identify a successful
+      main trial of the same policy with all required matrix legs and no unknown traffic.
+- [ ] Restrict new runner-user connections on both IP families to the reviewed destinations
+      and necessary local services when approved. A missing proof or failed installation
+      then stops the protected operation.
+- [ ] Exercise allowed and unexpected destinations, missing instrumentation, incomplete
+      evidence and rollback offline. Always request cleanup, even after a failed step.
+- [ ] Publish only bounded category counts and status. Record activation and rollback
+      separately from a code change.
+
+**Enforced by** [runner policy](../../.github/scripts/ci_egress.py) and
+[offline fixtures](../../.github/scripts/test_ci_egress.py) in Repo lint.
+See [ADR-0516](../adr/0516-runner-egress.md) and the [runbook](../ci-egress.md).
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not
