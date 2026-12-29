@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import chdir, redirect_stdout
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import patch
 
@@ -340,6 +341,19 @@ class Restoration(unittest.TestCase):
         ):
             prepare_evidence(publication, RELEASE, self.work)
 
+    def test_truncated_release_listing_requires_archive_recovery(self):
+        output = self.work / "collector-output"
+        env = {"VERSION": RELEASE.tag[1:], "GITHUB_OUTPUT": str(output)}
+        with (
+            patch.dict(os.environ, env),
+            patch("collect_evidence.find_release", side_effect=IncompleteRead(b"partial body")),
+            redirect_stdout(io.StringIO()) as log,
+        ):
+            collect()
+        self.assertIn("IncompleteRead", log.getvalue())
+        self.assertNotIn("partial body", log.getvalue())
+        self.assertEqual(output.read_text(encoding="utf-8"), "staged=false\n")
+
     def test_only_the_writer_can_see_a_draft_after_fresh_evidence_expires(self):
         output = self.work / "collector-output"
         env = {
@@ -511,7 +525,9 @@ class Collection(unittest.TestCase):
         self.assertNotIn("actions", jobs["publish"]["permissions"])
         self.assertEqual(images["evidence-scan"]["permissions"], {"contents": "read"})
         self.assertEqual(images["evidence-scan"]["needs"], ["ref-guard", "plan"])
-        self.assertIn("github.event_name == 'push' && github.ref_type == 'tag'", images["evidence-scan"]["if"])
+        self.assertIn(
+            "github.event_name == 'push' && github.ref_type == 'tag'", images["evidence-scan"]["if"]
+        )
         self.assertCountEqual(images["evidence-scan"]["strategy"]["matrix"]["sbom"], MODULES)
         self.assertCountEqual(images["sign"]["strategy"]["matrix"]["module"], IMAGES)
 
