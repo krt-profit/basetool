@@ -15,6 +15,8 @@ permissions: {}
 jobs:
   prepare:
     name: Regenerate files for Compose update
+    outputs:
+      pending: ${{ steps.proposal.outputs.pending }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -29,6 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Read signed Dependabot image pins as data
+        id: proposal
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ inputs.number }}
@@ -36,11 +39,13 @@ jobs:
         run: python3 .github/scripts/compose_proposal.py prepare
 
       - name: Install locked PyYAML
+        if: steps.proposal.outputs.pending == 'true'
         uses: ./.github/actions/setup-python-tools
         with:
           profile: pyyaml
 
       - name: Regenerate and check the units, image constants and documented pins
+        if: steps.proposal.outputs.pending == 'true'
         run: |
           set -euo pipefail
           python3 .github/scripts/dependabot_compose_followup.py sync-test-images
@@ -51,6 +56,7 @@ jobs:
           python3 .github/scripts/compose_proposal.py pack
 
       - name: Upload the generated files as data
+        if: steps.proposal.outputs.pending == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: compose-${{ inputs.number }}-${{ inputs.head }}
@@ -61,6 +67,7 @@ jobs:
   publish:
     name: Validate and commit generated pins
     needs: prepare
+    if: needs.prepare.outputs.pending == 'true'
     runs-on: ubuntu-latest
     environment: maintenance
     timeout-minutes: 10
