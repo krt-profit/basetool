@@ -57,6 +57,10 @@ class ExchangeOpSetTest {
             + "| {'op':'set-quantity','quantity':{'amount':0.0,'unit':'SCU'},LOT},"
             + "{'op':'set-quantity','quantity':{'amount':1,'unit':'SCU'},LOT},"
             + "{'op':'share','quantity':{'amount':0,'unit':'SCU'},LOT} | 1",
+        "ExchangeStockChangeSet"
+            + "| {'op':'set-quantity','quantity':{'amount':0.0004,'unit':'SCU'},LOT} | 1",
+        "ExchangeStockChangeSet"
+            + "| {'op':'set-quantity','quantity':{'amount':0.0005,'unit':'SCU'},LOT} | 0",
         "ExchangeShipChangeSet | {'op':'remove','shipId':'a'},{'op':'upsert'},{'op':'link'} | 1",
         "ExchangeLoanerChangeSet | {'op':'hide','loanerId':'a'},{'op':'show','loanerId':'b'} | 0",
         "ExchangeOrgStockChangeSet"

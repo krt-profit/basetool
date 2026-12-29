@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResource;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
@@ -204,6 +205,37 @@ class ExchangeMassChangeControllerTest {
                 Integer.class,
                 member))
         .isEqualTo(1);
+  }
+
+  @Test
+  void previewAndConfirmationCountOnlyTheLotsThatRoundToZero() throws Exception {
+    UUID material = material("Gold");
+    List<String> initial = new ArrayList<>();
+    List<String> changes = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      String place = locationName(location());
+      initial.add(lot(material, place, "1", "0"));
+      changes.add(lot(material, place, i < 5 ? "0.0004" : "0.0005", "1"));
+    }
+    mockMvc
+        .perform(clientWrite("stock", "{\"ops\":[" + String.join(",", initial) + "]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(6));
+    String changeSet = "{\"ops\":[" + String.join(",", changes) + "]}";
+    mockMvc
+        .perform(clientWrite("stock", changeSet))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("MASS_CHANGE_CONFIRMATION_REQUIRED"));
+
+    massChange("preview", staged("stock", changeSet))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(6))
+        .andExpect(jsonPath("$.removed").value(5));
+    assertThat(total(material)).isEqualTo(6);
+    massChange("confirm", staged("stock", changeSet))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.removed").value(5));
+    assertThat(total(material)).isEqualTo(0.001);
   }
 
   @Test
@@ -474,7 +506,10 @@ class ExchangeMassChangeControllerTest {
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, client)
         .header(
             ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER,
-            "loaners".equals(resource) ? "exchange.hangar.write" : "exchange.blueprints.write")
+            ExchangeResource.fromMassChangeName(resource)
+                .orElseThrow()
+                .writeCapability()
+                .getScope())
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, KEY);
   }
 
@@ -483,13 +518,16 @@ class ExchangeMassChangeControllerTest {
   }
 
   private static @NotNull String lot(
-      @NotNull UUID material, @NotNull String place, @NotNull String quantity) {
+      @NotNull UUID material,
+      @NotNull String place,
+      @NotNull String quantity,
+      @NotNull String expected) {
     return """
-    {"op":"set-quantity","material":{"bt":"%s"},"location":{"name":"%s"},"quality":500,
-     "stolen":false,"quantity":{"amount":%s,"unit":"SCU"},
-     "expectedQuantity":{"amount":0,"unit":"SCU"}}\
+    {"op":"set-quantity","material":{"bt":"%s"},"location":{"name":"%s"},"quality":500,\
+     "stolen":false,"quantity":{"amount":%s,"unit":"SCU"},\
+     "expectedQuantity":{"amount":%s,"unit":"SCU"}}\
     """
-        .formatted(material, place, quantity);
+        .formatted(material, place, quantity, expected);
   }
 
   private @NotNull String product(@NotNull String name) {

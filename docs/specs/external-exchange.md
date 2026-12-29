@@ -1951,7 +1951,8 @@ one data chip per type with the number of the member's loaners of it, in name or
 **The page promises only what the undo keeps.** The summary says „entfernen“ when every applied op takes
 an entry away, and names the number of removals beside other changes (`removed`,
 `ExchangeOpSet.removes`): a blueprint, ship, refinery order, loadout or note that is removed, and a
-lot set to 0. Hidden loaners stand in their own chip line instead. A line below it says what the undo
+lot whose target quantity rounds to zero in its unit (REQ-XCH-016). Hidden loaners stand in
+their own chip line instead. A line below it says what the undo
 (REQ-XCH-022) does not bring back:
 
 | Resource | Not brought back |

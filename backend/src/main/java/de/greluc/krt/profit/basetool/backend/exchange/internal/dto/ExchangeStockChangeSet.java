@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOps.round;
+
 import de.greluc.krt.profit.basetool.backend.kernel.QualityValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -54,7 +56,8 @@ public record ExchangeStockChangeSet(
 
   @Override
   public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
-    return SET_QUANTITY.equals(op.op()) && op.quantity().amount().signum() == 0;
+    return SET_QUANTITY.equals(op.op())
+        && round(op.quantity().amount(), op.quantity().unit()).signum() == 0;
   }
 
   /**
