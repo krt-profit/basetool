@@ -152,6 +152,97 @@ test('only an unchanged fleet compares profits by position, including after undo
     assert.equal(comparison(editor), same);
 });
 
+test('swapping two catalogue ships of one type keeps the profits on their own plans', async () => {
+    const first = { ...cutlass, plannedScu: 6, values: { scu: 46, drive: { itemId: 'a' } } };
+    const second = { ...cutlass, plannedScu: 46, values: { scu: 46, drive: { itemId: 'b' } } };
+    const entries = [
+        { ...cutlass, quantumDriveId: 'a', reservedScu: 40 },
+        { ...cutlass, quantumDriveId: 'b', reservedScu: 0 },
+    ];
+    const answer = convoy([second, first], [{ profit: 500 }, { profit: 70 }], [60, 460]);
+    answer.body.request.ships = entries.toReversed();
+    const { editor, work } = desk(over(['a', 'b']), [answer]);
+    work.job.ships = [first, second];
+    work.job.request.ships = entries;
+    editor.act('replan');
+    await settle();
+
+    const text = comparison(editor);
+    assert.match(text, /1 · Cutlass 60 aUEC .*?2 · Cutlass 460 aUEC/);
+    assert.match(text, /1 · Cutlass 500 aUEC .*?2 · Cutlass 70 aUEC/);
+    assert.doesNotMatch(text, /60 aUEC → 500 aUEC/);
+});
+
+test('swapping only the budgets of two catalogue entries also separates the plans', async () => {
+    const entries = [100, 200].map((startingCapital) => ({
+        ...cutlass,
+        count: 2,
+        startingCapital,
+    }));
+    const ships = Array.from({ length: 4 }, () => ({ ...cutlass }));
+    const answer = convoy(
+        ships,
+        [90, 90, 50, 50].map((profit) => ({ profit })),
+        [40, 40, 80, 80],
+    );
+    answer.body.request.ships = entries.toReversed();
+    const { editor, work } = desk(over(['a', 'b']), [answer]);
+    work.job.ships = ships;
+    work.job.request.ships = entries;
+    editor.act('replan');
+    await settle();
+
+    const text = comparison(editor);
+    assert.match(text, /1 · Cutlass 40 aUEC .*?3 · Cutlass 80 aUEC/);
+    assert.doesNotMatch(text, /40 aUEC → 90 aUEC/);
+});
+
+test('copied ships of one type can differ by box sizes or crafted values of the same drive', async () => {
+    const copied = (containerSizes, driveSpeed) => ({
+        ...cutlass,
+        plannedScu: 46,
+        values: { scu: 46, containerSizes, drive: { itemId: 'a', values: { driveSpeed } } },
+    });
+    const first = copied([1, 2], 10000);
+    for (const other of [copied([1, 4], 10000), copied([1, 2], 15000)]) {
+        const answer = convoy([other, first], [{ profit: 90 }, { profit: 50 }], [40, 80]);
+        const { editor, work } = desk(over(['a', 'b']), [answer]);
+        work.job.ships = [first, other];
+        editor.act('replan');
+        await settle();
+
+        assert.doesNotMatch(comparison(editor), /40 aUEC → 90 aUEC/);
+    }
+});
+
+test('an unchanged count of one catalogue type keeps the comparison for each ship', async () => {
+    const estimated = { ...cutlass, values: { scu: 46, scuEstimated: true } };
+    const known = { ...cutlass, values: { scu: 46, scuEstimated: false } };
+    const answer = convoy([known, known], [{ profit: 90 }, { profit: 50 }], [80, 40]);
+    answer.body.request.ships = [{ ...cutlass, count: 2 }];
+    const { editor, work } = desk(over(['a', 'b']), [answer]);
+    work.job.ships = [estimated, estimated];
+    work.job.request.ships = [{ ...cutlass, count: 2 }];
+    editor.act('replan');
+    await settle();
+
+    const text = comparison(editor);
+    assert.match(text, /1 · Cutlass 80 aUEC → 90 aUEC/);
+    assert.match(text, /2 · Cutlass 40 aUEC → 50 aUEC/);
+});
+
+test('a different loadout keeps the same hangar ship comparable beside another of its type', async () => {
+    const other = { ...hull, hangarShipId: 'other' };
+    const refitted = { ...hull, plannedScu: 80, loadout: { loadoutId: 'cargo' } };
+    const answer = convoy([refitted, other], [{ profit: 110 }, { profit: 50 }], [80, 40]);
+    const { editor, work } = desk(over(['a', 'b']), [answer]);
+    work.job.ships = [{ ...hull, plannedScu: 60, loadout: { loadoutId: 'base' } }, other];
+    editor.act('replan');
+    await settle();
+
+    assert.match(comparison(editor), /1 · Rosi \(Hull C\) 80 aUEC → 110 aUEC/);
+});
+
 test('the oldest kept step leaves earlier profits numbered when the previous fleet is gone', async () => {
     const { editor, work } = desk(over(['a', 'b']), [
         convoy([cutlass, hull], [{ profit: 30 }, { profit: 120 }], [100, 50]),

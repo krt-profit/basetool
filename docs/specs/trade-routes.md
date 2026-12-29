@@ -1518,8 +1518,11 @@ need the plan itself, so they wait until the route is planned anew.
   sellable line stays struck through at its stops with its reason.
 - When either plan is a convoy, "Anteil je Schiff" shows each ship's expected profit and any
   different cautious profit. With the same ships in the same order, it shows the change per ship.
-  When ships change or move, it lists the two plans separately, each in its own order. If the
-  previous step has dropped out of the history, the earlier profits carry ship numbers alone.
+  When ships change or move, it lists the two plans separately, each in its own order.
+  Repeated catalogue types can only be compared by position if the budget, reserve, planned
+  hold, container sizes and drive selection and performance also match. A hangar ship keeps
+  its identity across loadout changes. If the previous step has dropped out of the history,
+  the earlier profits carry ship numbers alone.
 
 **Acceptance**
 

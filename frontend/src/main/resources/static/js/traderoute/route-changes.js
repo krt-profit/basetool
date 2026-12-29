@@ -20,6 +20,7 @@
 /** What an edit step did to the plan before it (REQ-TRADE-051, REQ-TRADE-057). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { flightOf } from '/js/traderoute/mission-plan.js';
 import { besideExpected, isCautious } from '/js/traderoute/route-cautious.js';
 import { comparedFigures } from '/js/traderoute/route-deviations.js';
 import { decimal, money, signed } from '/js/traderoute/route-format.js';
@@ -136,6 +137,31 @@ function shipProfits(before, ship, index) {
 }
 
 /**
+ * Compares the effective hold, box sizes and drive performance of two catalogue ships.
+ *
+ * @param {ApiDto<'RouteJobShip'>} one a ship of the earlier plan
+ * @param {ApiDto<'RouteJobShip'>} other the ship at its position
+ * @returns {boolean} whether they carry and fly the same
+ */
+function sameCapabilities(one, other) {
+    const sizes = one.values?.containerSizes ?? [];
+    const boxes = other.values?.containerSizes ?? [];
+    const first = one.values?.drive?.values;
+    const second = other.values?.drive?.values;
+    return (
+        one.plannedScu === other.plannedScu &&
+        sizes.length === boxes.length &&
+        sizes.every((size, index) => size === boxes[index]) &&
+        first?.driveSpeed === second?.driveSpeed &&
+        first?.engageSpeed === second?.engageSpeed &&
+        first?.stageOneAcceleration === second?.stageOneAcceleration &&
+        first?.stageTwoAcceleration === second?.stageTwoAcceleration &&
+        first?.spoolUpSeconds === second?.spoolUpSeconds &&
+        first?.cooldownSeconds === second?.cooldownSeconds
+    );
+}
+
+/**
  * Whether the same ships fly in the same order.
  *
  * @param {TimelineSource} source the shown plan with its edit step
@@ -145,13 +171,37 @@ function sameFleet({ editing, job }) {
     const previous = editing?.previousJob;
     if (previous === undefined) return true;
     const ships = job.ships ?? [];
-    return (
-        previous?.ships?.length === ships.length &&
-        previous.ships.every(
-            (ship, index) =>
-                ship.shipTypeId === ships[index].shipTypeId &&
-                (ship.hangarShipId ?? null) === (ships[index].hangarShipId ?? null),
+    if (previous?.ships?.length !== ships.length) return false;
+    const earlier = previous.ships;
+    /** @type {number[]} */
+    const repeated = [];
+    for (const [index, ship] of ships.entries()) {
+        const old = earlier[index];
+        if (
+            old.shipTypeId !== ship.shipTypeId ||
+            (old.hangarShipId ?? null) !== (ship.hangarShipId ?? null)
         )
+            return false;
+        if (ship.hangarShipId) continue;
+        if (
+            ships.some(
+                (other, at) =>
+                    at !== index && !other.hangarShipId && other.shipTypeId === ship.shipTypeId,
+            )
+        ) {
+            repeated.push(index);
+        }
+    }
+    if (repeated.length === 0) return true;
+    const before = flightOf(previous).ships;
+    const now = flightOf(job).ships;
+    return repeated.every(
+        (index) =>
+            before[index].startingCapital === now[index].startingCapital &&
+            before[index].reservedScu === now[index].reservedScu &&
+            before[index].chosenDriveId === now[index].chosenDriveId &&
+            before[index].driveId === now[index].driveId &&
+            sameCapabilities(earlier[index], ships[index]),
     );
 }
 
