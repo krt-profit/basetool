@@ -534,6 +534,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/workstation/mint-internal-tls.test.sh
 
+      - name: Check platform and release digest bindings
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_release_index.py
+
       - name: image-reuse-plan / Self-test the release reuse decision
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/image_reuse_plan.py --selftest

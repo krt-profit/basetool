@@ -120,7 +120,7 @@ jobs:
           MODULES="backend frontend ingest keycloak"
 
           decide() {
-            local reused="$1" matrix module
+            local reused="$1" matrix module digest
             matrix=$(jq -cn --argjson r "$reused" --arg all "$MODULES" '
               [($all | split(" "))[] | select(. as $m | $r | index($m) | not)
                | {module: ., platform: "linux/amd64", "runs-on": "ubuntu-latest"},
@@ -139,7 +139,8 @@ jobs:
               echo "|---|---|"
               for module in $MODULES; do
                 if jq -e --arg m "$module" 'index($m)' <<< "$reused" >/dev/null; then
-                  echo "| basetool-${module} | re-tag \`${4:-}\` |"
+                  digest=$(jq -er --arg m "$module" '.[$m]' <<< "$2")
+                  echo "| basetool-${module} | re-tag \`${4:-}\` at \`$digest\` |"
                 else
                   echo "| basetool-${module} | build |"
                 fi
@@ -152,7 +153,7 @@ jobs:
           }
 
           verify_candidate() {
-            local module="$1" tag="$2" max_age="$3" image digest raw want created built age
+            local module="$1" tag="$2" max_age="$3" revision="$4" image digest created built age
             image="${IMAGE_PREFIX}-${module}"
 
             if ! digest=$(docker buildx imagetools inspect "${image}:${tag}" \
@@ -160,17 +161,13 @@ jobs:
               echo "no ${image}:${tag} in the registry" >&2; return 1
             fi
 
-            raw=$(docker buildx imagetools inspect "${image}@${digest}" --raw || true)
-            for want in amd64 arm64; do
-              if ! printf '%s' "$raw" | jq -e --arg a "$want" \
-                   '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $a)] | length > 0' \
-                   >/dev/null 2>&1; then
-                echo "${image}@${digest} has no linux/${want} child" >&2; return 1
-              fi
-            done
+            if ! python3 .github/scripts/release_index.py "$image" "$digest"; then
+              echo "invalid reuse index for ${module}" >&2; return 1
+            fi
 
             if ! cosign verify "${image}@${digest}" \
                  --certificate-identity-regexp "^https://github\\.com/${REPO}/\\.github/workflows/release-images\\.yml@refs/heads/main$" \
+                 --certificate-github-workflow-sha "$revision" \
                  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
                  >/dev/null; then
               echo "no valid main-branch signature on ${image}@${digest}" >&2; return 1
@@ -184,7 +181,7 @@ jobs:
                 echo "cannot read when ${image}@${digest} was built" >&2; return 1
               fi
               age=$(( ($(date -u +%s) - built) / 3600 ))
-              if [ "$age" -gt "$max_age" ]; then
+              if [ "$age" -lt 0 ] || [ "$age" -gt "$max_age" ]; then
                 echo "${image}@${digest} was built ${age}h ago, more than ${max_age}h (OS package freshness)" >&2; return 1
               fi
             fi
@@ -203,7 +200,7 @@ jobs:
           if [ "$REF_TYPE" = "tag" ]; then
             digests='{}'
             for module in $MODULES; do
-              if ! digest=$(verify_candidate "$module" "$SOURCE_TAG" ""); then
+              if ! digest=$(verify_candidate "$module" "$SOURCE_TAG" "" "$SHA"); then
                 decide '[]' '{}' "full build: basetool-${module} failed a reuse gate (see the log)" "$SOURCE_TAG"
               fi
               digests=$(jq -cn --argjson d "$digests" --arg m "$module" --arg v "$digest" '$d + {($m): $v}')
@@ -271,7 +268,7 @@ jobs:
             digests='{}'
             notes=""
             for module in $(jq -r '.reuse[]' <<< "$plan"); do
-              if digest=$(verify_candidate "$module" "$previous" "$MAX_REUSE_AGE_HOURS"); then
+              if digest=$(verify_candidate "$module" "$previous" "$MAX_REUSE_AGE_HOURS" "$base"); then
                 reused=$(jq -c --arg m "$module" '. + [$m]' <<< "$reused")
                 digests=$(jq -cn --argjson d "$digests" --arg m "$module" --arg v "$digest" '$d + {($m): $v}')
                 echo "reuse candidate ok: basetool-${module}:${previous} -> ${digest}"

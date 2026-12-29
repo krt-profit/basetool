@@ -1647,20 +1647,20 @@ passes, and the doubt case is always a full build:
 1. the run is the **push** of a version tag (`workflow_dispatch` always rebuilds — it is the
    documented manual kick for a release whose images are missing or suspect);
 2. the derived source tag has the expected `sha-<hex>` shape;
-3. all three app images resolve under that tag in GHCR;
+3. all four service images resolve under that tag in GHCR;
 4. each resolved index carries **both** `linux/amd64` and `linux/arm64` children;
 5. each digest cosign-verifies against this workflow's identity pinned to `refs/heads/main` and
    anchored (`^…@refs/heads/main$`) —
    deliberately narrower than promote.yml's `(heads/main|tags/vX.Y.Z)`, because the only legitimate
-   producer of a reuse candidate is the main-branch run of that commit.
+   producer of a reuse candidate is the main-branch run of that commit. Its certificate must
+   also name the full source commit for the selected tag.
 
 The digest is **re-signed** by the tag run even though gate 5 already proved it is signed, so the
 invariant "every digest a release tag points at was signed by the run that applied the tag" holds
 independently of the gates. Trivy is **not** re-run: the scan is per digest, and that digest was
 scanned by the main run under the same SARIF categories. The `basetool-config` and
 `basetool-keycloak-spi` bundles are rebuilt on both runs — they are seconds-scale `FROM scratch`
-images off the critical path, and leaving them alone keeps the reuse logic confined to the three
-app images. A rebuilt `basetool-keycloak-spi` bundle therefore has a new digest in every release,
+images off the critical path. Reuse applies to the four service images. A rebuilt `basetool-keycloak-spi` bundle therefore has a new digest in every release,
 while the JAR inside it is byte-identical as long as its inputs are (the live JARs of v1.26.6 and
 v1.26.7 on production share one SHA-256); the host compares the JAR, not the digest, before it
 restarts keycloak (REQ-OPS-007).
@@ -1681,7 +1681,8 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
      module build scripts** (Gradle configures every project for every build, and the frontend jar
      embeds the Licensee reports of the backend, ingest and keycloak-spi classpaths),
      `logging-support/src/main`, the Dockerfile itself (base-image digests), the root `.dockerignore`,
-     `release-images.yml`, `.github/actions/setup-buildx/` and `.github/scripts/app_version.py`.
+     `release-images.yml`, `.github/actions/setup-buildx/`, `.github/scripts/release_index.py`
+     and `.github/scripts/app_version.py`.
 
    The Keycloak image `basetool-keycloak` (REQ-OPS-070) is the fourth image of the plan. Its
    `runtime` target copies nothing from the build context — the self-test walks the target's stage
