@@ -29,6 +29,16 @@ App slug and current main tip. If main or a PR head moves, start a new run at th
 Retry a failed artifact transfer by rerunning **all** jobs together. The writer reads only
 artifacts of the same run and never executes the proposed toolchain.
 
+Compose discovery schedules a separate `compose-maintenance.yml` call for each pull request.
+The caller identity stays `dependabot-compose.yml`. A failed check blocks only that proposal.
+Verified follow-ups by either maintenance or release automation are complete. If an open branch
+contains mixed commits, review it and request a clean Dependabot recreation before retrying.
+
+Version proposals use the dedicated `chore/refresh-versions` branch. The generator records its
+tip or explicit absence before starting Gradle. The writer validates the catalog and uses an
+exact Git lease for publication or removal. Keep manual edits on a separate review branch.
+A concurrent change fails publication and leaves the new tip intact.
+
 ## Cutover and recovery
 
 1. Confirm the installation scope, four policies, branch rule and client ID above. Compare
