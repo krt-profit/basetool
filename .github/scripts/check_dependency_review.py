@@ -177,7 +177,7 @@ class DependencyReview(unittest.TestCase):
             "GITHUB_REPOSITORY": REPOSITORY,
             "EXPECTED_SHA": HEAD,
         }
-        package = {"package_url": "pkg:maven/org.example/library@1.2.3?type=jar"}
+        package = {"package_url": "pkg:maven/org.springframework.boot/spring-boot@1.2.3?type=jar"}
         manifest = {"name": CORRELATOR, "resolved": {"dep": package}}
         snapshot = {
             "version": 0,
@@ -210,7 +210,10 @@ class DependencyReview(unittest.TestCase):
             result = execute(command, env, body)
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("dependency-graph/snapshots", result.stderr)
+        build_tool = {"package_url": "pkg:maven/org.gradle/gradle-core@9.9.4"}
+        unresolved = manifest | {"resolved": {"tool": build_tool}}
         for invalid in (
+            json.dumps(snapshot | {"manifests": {CORRELATOR: unresolved}}),
             json.dumps(snapshot | {"scanned": ""}),
             json.dumps(snapshot | {"detector": snapshot["detector"] | {"version": ""}}),
             "",

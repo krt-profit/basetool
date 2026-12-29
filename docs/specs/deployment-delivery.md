@@ -3989,6 +3989,7 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   request from a fork skips generation and submission and is reviewed on its manifests. A final
   *Dependency review* job requires success from every applicable prerequisite. Validate each
   resolved Maven package URL including its version, the detector and scan time. Require the
+  Spring Boot runtime coordinate so the build tool alone cannot satisfy resolution. Require the
   actual advisory comparison to report no blocking changes and, for internal PRs, no snapshot
   warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate

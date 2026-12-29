@@ -77,6 +77,7 @@ jobs:
               and (.manifests | keys) == [.job.correlator]
               and .manifests[.job.correlator].name == .job.correlator
               and (.manifests[.job.correlator].resolved | type == "object" and length > 0
+                and any(.[]; .package_url | startswith("pkg:maven/org.springframework.boot/spring-boot@"))
                 and all(.[]; .package_url | type == "string"
                   and test("^pkg:maven/[^/@?#[:space:]]+/[^/@?#[:space:]]+@[^/@?#[:space:]]+([?#][^[:space:]]+)?$"))))
           ' "$GRAPH")" || {
