@@ -41,7 +41,7 @@ export function bindMoneyPeer() {
         };
         subscription = order
             ? krtLiveSync.subscribe(`order:${order}`, {
-                  onSubscribed: () => refreshCurrent(false),
+                  onResync: () => refreshCurrent(false),
                   onChanged(sections) {
                       if (sections.includes('money') || sections.includes('header')) {
                           refreshCurrent(true);

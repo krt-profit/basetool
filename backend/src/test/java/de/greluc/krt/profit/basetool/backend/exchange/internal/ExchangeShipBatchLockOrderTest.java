@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
@@ -42,6 +42,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +52,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -235,7 +237,7 @@ class ExchangeShipBatchLockOrderTest {
   }
 
   @Test
-  void anAdministratorsUndo_waitsForAWriteOfTheMember_thatHoldsTheHangarPastAMembersBound()
+  void anAdministratorsUndoBehindALongWriteOfTheMember_givesWay_andUndoesAfterIt()
       throws Exception {
     createdByTheClient();
     ExchangeClient client =
@@ -243,6 +245,10 @@ class ExchangeShipBatchLockOrderTest {
             .getBean(ExchangeClientRepository.class)
             .findWithCapabilitiesByClientId(caller.clientId())
             .orElseThrow();
+    Supplier<ExchangeUndoService.Outcome> undo =
+        () ->
+            transactions.execute(_ ->
+                undoService.undoWithinRun(owner, client, hourAgo(), null, null, UUID.randomUUID()));
     LockRace.Held<Object> write =
         race.hold(
             null,
@@ -251,20 +257,13 @@ class ExchangeShipBatchLockOrderTest {
               return owner;
             });
 
-    Future<ExchangeUndoService.Outcome> undone =
-        race.startWaiting(
-            null,
-            () ->
-                transactions.execute(_ ->
-                    undoService.undoWithinRun(
-                        owner, client, hourAgo(), null, null, UUID.randomUUID())));
-    await("the undo waits longer than a member's own write would")
-        .during(Duration.ofSeconds(2))
-        .atMost(Duration.ofSeconds(4))
-        .until(() -> !undone.isDone());
-    write.commit();
+    Future<ExchangeUndoService.Outcome> refused = race.startWaiting(null, undo::get);
 
-    assertThat(LockRace.finish(undone).restored()).isEqualTo(1);
+    assertThatThrownBy(() -> refused.get(10, TimeUnit.SECONDS))
+        .hasCauseInstanceOf(PessimisticLockingFailureException.class);
+    assertThat(ships(member)).hasSize(2);
+    write.commit();
+    assertThat(undo.get().restored()).isEqualTo(1);
     assertThat(ships(member)).isEmpty();
   }
 

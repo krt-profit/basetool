@@ -57,7 +57,9 @@ A stale revision conflicts and leaves the latest saved template intact. Planning
 reorder controls and keyboard shortcuts (REQ-UI-031).
 
 The list is paginated and updates in place after local writes and committed changes by peers
-authorized for the same unit. List refreshes preserve any open editor's inputs and the revision from which those
+authorized for the same unit. The list removes a deleted template before focus returns from
+the editor, even if the server announces the deletion during the refresh (REQ-FE-010).
+List refreshes preserve any open editor's inputs and the revision from which those
 inputs were derived (REQ-FE-001, REQ-FE-003, REQ-FE-015). Each create, update or delete that
 changes stored state records an event in the Missionen activity audit in the same transaction.
 Failed, stale and unauthorized writes record no lifecycle event (REQ-AUDIT-001, REQ-AUDIT-007).

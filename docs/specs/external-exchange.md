@@ -71,6 +71,12 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
 | `GET /exchange/v1/me/ships` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-017 |
 | `GET /exchange/v1/me/loaners` · `POST …/changes` | `exchange.hangar.read` / `.write` | REQ-XCH-058, REQ-XCH-060 |
+| `GET /exchange/v1/me/loadouts` · `GET …/{id}/resolved` | `exchange.loadouts.read` | REQ-LXCH-003, REQ-LXCH-004 |
+| `POST /exchange/v1/me/loadouts/changes` | `exchange.loadouts.write` | REQ-LXCH-006 |
+| `GET /exchange/v1/me/loadouts/{id}/notes` · `POST …/notes/changes` | `exchange.loadouts.notes` | REQ-LXCH-007 |
+| `POST /exchange/v1/me/loadouts/{id}/share` · `POST …/share/end` | `exchange.loadouts.share` | REQ-LXCH-009 |
+| `POST /exchange/v1/share-codes/open` | `exchange.loadouts.read` or `exchange.traderoutes.plan` | REQ-LXCH-009 |
+| `POST /exchange/v1/me/loadouts/take-over` | `exchange.loadouts.write` | REQ-LXCH-009 |
 | `GET /exchange/v1/me/refinery-orders` · `POST …/changes` | `exchange.refinery.read` / `.write` (+ `exchange.refinery.store` for store lines) | REQ-XCH-051, REQ-XCH-052, REQ-XCH-053 |
 | `GET /exchange/v1/me/store-choices/receivers` · `…/job-orders?material=` | `exchange.refinery.store` | REQ-XCH-054 |
 | `GET /exchange/v1/me/org-demand` | `exchange.demand.read` (+ `exchange.demand.details`) | REQ-XCH-018, REQ-XCH-047 |
@@ -86,9 +92,9 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/job-orders/{id}/target` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-007 ([orders-exchange.md](orders-exchange.md)) |
 | `POST /exchange/v1/job-orders/{id}/comment` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-008 ([orders-exchange.md](orders-exchange.md)) |
 | `GET /exchange/v1/trade-routes/catalog` · `…/settings` | `exchange.traderoutes.plan` | REQ-TXCH-007, REQ-TXCH-008 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
-| `POST /exchange/v1/trade-routes/jobs/search` · `GET …/jobs/{id}` · `POST …/jobs/{id}/stop` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-009…013 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
-| `POST /exchange/v1/trade-routes/jobs/open-saved` · `…/open-shared` | `exchange.traderoutes.plan` (+ `exchange.traderoutes.read` for a saved route, + `exchange.hangar.read` for a hangar ship) | REQ-TXCH-014 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
-| `POST /exchange/v1/trade-routes/jobs/replan` · `…/optimise` · `…/candidates` · `…/alternatives` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-015, REQ-TXCH-016 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/search` · `GET …/jobs/{id}` · `POST …/jobs/{id}/stop` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship, + `exchange.loadouts.read` for a stored loadout) | REQ-TXCH-009…013 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/open-saved` · `…/open-shared` | `exchange.traderoutes.plan` (+ `exchange.traderoutes.read` for a saved route, + `exchange.hangar.read` for a hangar ship, + `exchange.loadouts.read` for a stored loadout) | REQ-TXCH-014 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/replan` · `…/optimise` · `…/candidates` · `…/alternatives` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship, + `exchange.loadouts.read` for a stored loadout) | REQ-TXCH-015, REQ-TXCH-016 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `GET /exchange/v1/trade-routes/saved-routes` · `GET …/{id}` | `exchange.traderoutes.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `POST /exchange/v1/trade-routes/saved-routes` · `POST …/{id}/label` · `…/content` · `…/delete` | `exchange.traderoutes.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 | `GET /exchange/v1/trade-routes/flight` · `GET …/flight/history` · `POST …/flight` · `…/flight/position` · `…/flight/loading-jobs/{id}` · `…/flight/marks` · `…/flight/undo` · `…/flight/redo` · `…/flight/finish` · `…/flight/abandon` · `…/flight/history/{id}/delete` | `exchange.traderoutes.fly` | REQ-TXCH-018 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
@@ -167,12 +173,17 @@ need no new consent (REQ-SEC-028).
   *The template is `.github/ISSUE_TEMPLATE/exchange-client-application.yml`.*
 - [x] In both languages, section 13 of the privacy notice (`privacy.s13.*`) describes the data an
   approved client receives on the member's device, the privacy statement of a third-party provider,
-  and how to disconnect and undo. Section 18 gives the retention periods for disconnected installations
+  and how to disconnect and undo. Consent covers all displayed permissions together. The notice
+  distinguishes ending a share in the hangar from undo under Connected applications and names
+  booking requests and job-order changes among the exclusions from the journal and undo
+  (REQ-XCH-022). Section 18 gives the retention periods for disconnected installations
   and revoked clients. Section 14 (`privacy.s14.b1`) describes the operator's discontinued SC Extractor
   for members who still use an approved installation, including draft review and the optional direct
   blueprint sync. The [approval record](../legal/approved-clients.md) identifies the provider and
-  approved versions. See `PrivacyControllerTest#rendersTheConnectedApplicationsSection` and
-  [processing activities A10 and A11](../privacy/processing-activities.md).
+  approved versions. For loadouts the notice explains access to private notes, opening a code,
+  ending a share and retention of client links. See `PrivacyControllerTest` methods
+  `rendersTheConnectedApplicationsSection` and `namesWhatAConnectedApplicationDoesWithLoadouts`
+  and [processing activities A10 and A11](../privacy/processing-activities.md).
 
 The third-party pages are `docs/exchange/`, published on GitHub Pages at
 `https://krt-profit.github.io/basetool/` for developers only, and entirely in English — no German at
@@ -379,7 +390,7 @@ only by property.
 own (REQ-XCH-054) and is required, beside `.write`, for every change set that holds a `pickup` with
 store lines (REQ-XCH-053).
 
-Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share` (specified, not implemented);
+Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share`;
 `.read` is granted only with `exchange.hangar.read`, the other three only with `.read`
 ([REQ-LXCH-002](loadouts-exchange.md#req-lxch-002--four-scopes-each-with-its-consent-line)).
 
@@ -509,6 +520,9 @@ accepted. The provisioner applied this on production only **after** the legacy s
   on a phone of 360 × 640 px and in a window of 1280 × 720 px, however many permissions the page lists.
   The warning beside the code has the text colour of the box, not a dimmed one. *Every device login of the
   E2E suite, with the permissions of its test client: `ExchangeE2eSupport.approveOnTheDevicePage`.*
+- [x] The code page and the consent page show their heading once. *`KeycloakThemeHeadingTest`.* The
+  phone flow through sign-in, consent and loadout undo runs on Chromium, Firefox and WebKit in
+  pull requests. *`ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`.*
 - [x] The consent page's intro claims only what the page lists („Die Anwendung erhält nur die unten
   aufgeführten Rechte."), never that the application does not learn name, e-mail or roles, which
   the template cannot know for every client (owner decision 2026-09-28, G5-L1 of #2092, ADR-0228
@@ -1049,8 +1063,11 @@ The feeds are `ExchangeFeedResource`, whose constants are the `exchange_change.r
 `ck_exchange_change_resource` allows: `BLUEPRINT`, `STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`
 (REQ-XCH-051) and the read-only `BANK_REQUEST` (REQ-BXCH-003) and `JOB_ORDER` (REQ-OXCH-003). The
 resources a client writes are the separate `ExchangeResource` (REQ-XCH-022), each of which names its
-feed, so a switch over either type covers only the values it applies to. Loadouts will add the feed
-`LOADOUT` (REQ-LXCH-003) (specified, not implemented).
+feed, so a switch over either type covers only the values it applies to. Loadouts add the feed
+`LOADOUT` and, for the clients that may read the private notes, `LOADOUT_NOTE`, both keyed by
+loadout id, read by `GET /exchange/v1/me/loadouts` (REQ-LXCH-003). The feed names each loadout once, whichever of the two changed last. A loadout that
+goes with its ship is announced by a `BEFORE DELETE` trigger on `ship`, because the cascade has
+removed it before an `AFTER` trigger could read it.
 
 `ORG_STOCK` entries name a unit (`exchange_change.org_unit_id`) instead of a member, and a
 `JOB_ORDER` entry names a unit or a member: a changed job-order fingerprint is logged for the
@@ -1072,7 +1089,9 @@ own entries and resolves every key against the member's current set (ADR-0406, R
   and `exchange_job_order_fingerprint` and `job_order_assignees` (a changed job-order fingerprint
   per unit and member, and an assignee's own note; `org_unit_membership` with `DELETE`, `org_unit`
   with its activation, `app_user` and `exchange_name_withholding` announce job orders too,
-  REQ-OXCH-003) — to their
+  REQ-OXCH-003), and `ship_loadout`, `ship_active_loadout`, `ship_loadout_note` and `share_code`
+  (a member's loadouts, which a ship's deletion, new owner or new type announces too,
+  REQ-LXCH-003) — to their
   triggers and runs bulk deletes,
   owner reassignment, a move to another place, a rebooking between personal and shared or between
   pools that keeps the lot's key and changes its split (`V304`), and user deletion through them.
@@ -1726,9 +1745,10 @@ the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1 (#2088)
 Every write carries an `Idempotency-Key` (`400 IDEMPOTENCY_KEY_MISSING`), kept 1 h
 (`app.exchange.store.idempotency-ttl`, owner decision 2026-11-07, ADR-0221 amendment 3) and keyed per
 (client, member, key); a retry under the key after that runs as a new write, except where the
-backend keeps the key itself: org-stock change sets (REQ-XCH-045), bank raises (REQ-BXCH-004) and
-job-order creates (REQ-OXCH-004). Authentication, gates and rate limits run before the lookup; only results
-produced after them are cached — never `401`, `403`, `429`, `503`,
+backend keeps the key itself: org-stock change sets (REQ-XCH-045), bank raises (REQ-BXCH-004),
+job-order creates (REQ-OXCH-004) and take-overs of a shared loadout (REQ-LXCH-009).
+Authentication, gates and rate limits run before the lookup; only results produced after them are
+cached — never `401`, `403`, `429`, `503`,
 `MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK`, `HANGAR_LOANERS_BUSY`,
 `RELOCATION_PENDING` or a `5xx`. A duplicate in flight gets `409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request —
 another method, path or body — `422 IDEMPOTENCY_KEY_REUSED`.
@@ -1736,7 +1756,12 @@ These two and `400 IDEMPOTENCY_KEY_MISSING` are the filter's own answers about t
 before anything is claimed, and are never cached; the cached statuses below are those of the route
 behind the filter (`ExchangeIdempotencyFilter.cacheable`). An answer above
 `app.exchange.store.max-result-bytes` (32 KiB), one the byte budget cannot take or one whose store
-write fails is not cached, and a retry under its key runs again.
+write fails is not cached, and a retry under its key runs again, except where the
+backend keeps the key. The same holds for a write that outlasts the relay's read timeout
+(REQ-XCH-023): it answers `502`, the backend can still commit it, and the repeat
+then meets its own write instead of the lost answer. A repeated org-stock set gets its first
+result (REQ-XCH-045), a refinery `create` is `ALREADY_EXISTS`, a refinery `delete` `ORDER_UNKNOWN`, and any
+other op `unchanged` or `VERSION_CONFLICT`. A client connection that breaks loses nothing: the answer is stored and the repeat gets it.
 
 The key is 8 to 128 characters of `[A-Za-z0-9._~-]` and is stored only as a hash, under
 `ingest:xch:idem:<client>:<member>:<sha256>`; a request's fingerprint is the SHA-256 of method, path
@@ -1749,7 +1774,9 @@ and a pending relocation applied nothing and tell the client to retry the same r
 wait, or once the member
 has chosen the home location — so the retry under its key must reach the backend again. Nor is
 the `400 SCHEMA_INVALID` for a body that is not a JSON document cached: `GlobalExceptionHandler` marks that request `ExchangeIdempotencyFilter.NOT_REPLAYABLE`,
-since a truncated body retried whole under its key must run, not meet `422`. A body of another
+since a truncated body retried whole under its key must run, not meet `422`. The share of a loadout and
+the take-over of a shared one carry the same mark: the first answers with a code, and the backend keeps
+the key of the second with the copy (REQ-LXCH-009). A body of another
 media type is `415
 UNSUPPORTED_MEDIA_TYPE`, which is not cached either. The lock of a key in flight lives two minutes,
 so a crashed request cannot block a key for the day. A store Redis cannot reach is `503
@@ -1812,8 +1839,9 @@ orders only a `delete` is a removal; `cancel` and `good-remove` never count (REQ
 loaners a `hide` is a removal, counted against the member's shown loaners, and an `update` or a
 `show` never is (REQ-XCH-060); a held-back loaner batch is confirmed like a ship batch, under the
 resource name `loaners`. No job-order write counts for the guard: each is a single route on one
-order and none removes it (REQ-OXCH-005). For loadouts and for their notes only a delete will count,
-each against its own number (REQ-LXCH-008) (specified, not implemented).
+order and none removes it (REQ-OXCH-005). For loadouts and for their notes only a delete counts,
+each against its own number (REQ-LXCH-008); a held-back batch is confirmed under the resource name
+`loadouts` or `loadout-notes`.
 
 **Acceptance**
 
@@ -1828,8 +1856,12 @@ each against its own number (REQ-LXCH-008) (specified, not implemented).
   `remove` has no test of its own; it shares `ExchangeShipWriteService.isRemoval` with the name-and-type
   case. Ticked 2026-09-28.*
 - [x] A batch is not confirmed after the client or installation was disconnected, or the client
-  suspended, since its staging, nor past its 30-minute staging lifetime, and a kept session entry
-  expires with it. *`ExchangeMassChangeControllerTest`, `ConnectedAppsConfirmControllerMvcTest`.*
+  suspended, since its staging, nor past its 30-minute staging lifetime. After that neither the
+  session nor Redis holds its text. The expiry in session Redis matches the absolute staging
+  deadline to the millisecond, including after a confirmation refused with `409`.
+  *`ExchangeMassChangeControllerTest`,
+  `ConnectedAppsConfirmRelayControllerTest`, `HeldMassChangeStoreTest`, `HeldMassChangeIntegrationTest`,
+  `MassChangeExpiryTest`, `RedisAclIngestIntegrationTest`.*
 - [x] A held batch replaces only the same client's older held batch for that member, never another
   client's or an extractor draft. *`HandoffStagingServiceTest`, `ExchangeChangeRouteTest`.* The
   confirmation page keeps consumed batches by handoff id and the backend confirms each on its own,
@@ -1840,13 +1872,24 @@ each against its own number (REQ-LXCH-008) (specified, not implemented).
   *`ExchangeChangeRouteTest.aResentHeldMassChangeGetsTheStagedLinkWithoutBeingRelayedOrStagedAgain`,
   `HandoffStagingServiceTest.shouldFindTheLiveMassChangeOfARecordedDigestUntilItIsConsumed`,
   `RedisAclIngestIntegrationTest.theMassChangeDigestRunsUnderTheIngestUser`.*
+- [x] A confirmation the backend refuses with `409` can be repeated and applies once; one whose
+  outcome is open cannot.
+  *`ConnectedAppsConfirmRelayControllerTest.aConfirmationRefusedByAnotherWriteCanBeRepeated`,
+  `….aConfirmationWhoseOutcomeIsOpenIsNotRepeated`, `connected-apps-confirm.test.mjs`.*
+- [x] The confirmation page says for each resource what of the change can be taken back, and says of
+  loadout notes that nothing can; a resource without a text of its own fails the build.
+  *`ConnectedAppsConfirmControllerMvcTest.thePageSaysForEveryResourceWhatCanBeTakenBack`,
+  `….theTextOfAResourcePromisesNoMoreThanItsUndoKeeps`, `connected-apps-confirm.test.mjs`.*
+- [x] The summary names removals as such. *`ExchangeOpSetTest`, `ExchangeMassChangeControllerTest`,
+  `connected-apps-confirm.test.mjs`.*
 
 The counting rule is `ExchangeMassChangeGuard`: over the journal's live removals of the client,
 member and resource in the last 24 hours plus the batch's, a batch trips above 25, or when that total
 is at least 5 and more than a fifth of the current count plus the window's removals. Each resource's
 write service decides what in its batch is a removal.
 
-A stock lot counts as removed when it is set to 0 or cut to at most a tenth of what it held when the
+A stock lot is judged once per batch, by what it held before the batch and what the batch leaves it with. It
+counts as removed when it is set to 0 or cut to at most a tenth of what it held when the
 client's window opened, taken from the lot's first journal entry in the window. A fall is a move and
 does not count when the batch's rises of the same material or item still cover all of it, the falls
 taken in the batch's order — a single piece added elsewhere does not hide an emptied lot (owner
@@ -1857,6 +1900,16 @@ Nothing compares a ship with its state when the window opened, so a batch that r
 or clears every name and location, counts no removal. The owner kept that rule on 2026-09-27
 (security review 2 of #2092, L2) and accepted the gap: the journal records every such write and the
 member's undo restores it; the threat model lists it as an accepted risk.
+
+The gateway sets an absolute expiry in shared Redis when it stages a batch. Unopened batches
+expire at `stagedAt` plus the configured handoff lifetime, capped at 30 minutes. A delayed
+write cannot extend that deadline. If the deadline passes while settling the budget or
+recording the digest, the gateway returns `503 SERVICE_UNAVAILABLE` without a confirmation
+link. This counts as a staging failure. A resend after expiry is evaluated anew.
+
+The shared index for a client and member keeps only handoff IDs. Each push renews the
+index for the full capped lifetime so a delayed update cannot shorten the slot of a newer
+batch. This leaves each document and its digest on their original deadline.
 
 When the backend answers `MASS_CHANGE_CONFIRMATION_REQUIRED`, the gateway stages the change set with
 its client, installation, resource and `stagedAt` (the gateway's clock) in the handoff staging
@@ -1877,25 +1930,32 @@ the handoff is still staged (not yet opened by the member), the answer is the sa
 `confirmationUrl` and `detail`, nothing is relayed or staged, the answer is not cached, and the resend
 counts `basetool_ingest_exchange_mass_changes_repeated_total{client_id}` instead of the backend's
 `outcome="held"`. Any other change set, the same one from another installation, or one sent after the
-member opened the link or it expired, is relayed as before. The digest is read and written with `GET`
-and `SET` only; a failure makes the gateway relay as if nothing were staged.
+member opened the link or it expired, is relayed as before. The gateway skips recording the
+digest if the handoff has expired during budget settlement. It reads the digest with `GET` and sets it
+with `SET` using the handoff's absolute expiry. A failed digest lookup or write leaves the next
+request subject to a fresh evaluation.
 
 The confirmation link opens `/connected-apps/confirm?handoff=…`. As ADR-0110 requires, loading the
 page consumes nothing: its script strips the id from the address bar and consumes the staged batch
-with an explicit request, after which the batch waits in the member's server session and the
-browser names it only by its handoff id, so it cannot alter the batch or its client. The staged
+with an explicit request, after which the batch waits in a key of its own in `redis-session`
+(`basetool:session:mass-change:<sub>:<handoff id>`, `HeldMassChangeStore`) and the browser names it
+only by its handoff id, so it cannot alter the batch or its client. The key ends with what is left of
+the staging lifetime, never with a fresh one, and is deleted on „Bestätigen“ and „Verwerfen“.
+Redis gets the absolute expiry time. A reply received at or after that instant cannot make the
+batch available for preview or confirmation. The member's session holds the handoff id alone,
+and only that session gets at the batch. The staged
 entry is keyed by the member's subject (`ingest:handoff:<sub>:<id>`), so only that member can open
 it; the developer site still tells a client to treat the link like a draft's `frontendUrl`, as a
 secret it never logs or shares (`docs/exchange/sync-guide.md`). The change set, its `stagedAt`
 and the request's `idempotencyKey` (used for the org stock, REQ-XCH-045)
-come only from the gateway's staged entry and travel from the member's server session through the
-frontend to the backend; no browser request field is read for any of them (the endpoints take a handoff id
-alone, `ConnectedAppsConfirmControllerMvcTest.aBrowserSuppliedChangeSetOrStagingTimeIsNeverBelieved`),
+come only from the gateway's staged entry and travel from there through the frontend to the backend;
+no browser request field is read for any of them (the endpoints take a handoff id alone,
+`ConnectedAppsConfirmRelayControllerTest.aBrowserSuppliedChangeSetOrStagingTimeIsNeverBelieved`),
 and the backend's `/api/v1/connected-apps/**` answers only the web client's own token
 (`ConnectedAppsGate`), which the member never holds. The batch
 carries its `stagedAt` through the frontend to the backend, and the staging lifetime of 30 minutes
-counts from it everywhere: the frontend neither loads nor applies a batch older than that (`404`)
-and drops expired session entries, and the backend refuses it (`403`; a `stagedAt` more than a
+counts from it everywhere: the frontend neither loads nor applies a batch older than that (`404`),
+and the backend refuses it (`403`; a `stagedAt` more than a
 minute ahead of its clock is `400`). The backend re-checks what the gateway checked — the global
 switch, the client active with the write capability, the client not suspended since `stagedAt`
 (an `EXCHANGE_CLIENT_SUSPENDED` audit event at or after it refuses even a client active again), the
@@ -1903,10 +1963,32 @@ client not disconnected by the member at or after `stagedAt`, the installation n
 then previews the batch as a dry run and, on „Bestätigen", applies it without asking the guard
 again, in one transaction recorded in the change log as the installation's own write and audited as
 `EXCHANGE_MASS_CHANGE_CONFIRMED` (`POST /api/v1/connected-apps/mass-changes/preview|confirm`,
-member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone. The preview
+member session only). „Verwerfen" drops it; a batch confirmed or dropped once is gone. A `409` of the
+confirmation wrote nothing — another write held a row of the batch or changed one — so the frontend
+keeps the batch for the rest of its staging lifetime and the member can confirm it again: the page keeps its
+preview, and on `OPTIMISTIC_LOCK` loads it anew. After an answer that never came (a timeout, a `5xx`)
+the outcome is open and the batch is gone. The preview
 of a loaner batch lists the loaner types it hides in a chip line „Blendet aus" below its summary,
 one data chip per type with the number of the member's loaners of it, in name order
 (`hiddenLoaners`, REQ-XCH-060).
+
+**The page promises only what the undo keeps.** The summary says „entfernen“ when every applied op takes
+an entry away, and names the number of removals beside other changes (`removed`,
+`ExchangeOpSet.removes`): a blueprint, ship, refinery order, loadout or note that is removed, and a
+lot whose target quantity rounds to zero in its unit (REQ-XCH-016). Hidden loaners stand in
+their own chip line instead. A line below it says what the undo
+(REQ-XCH-022) does not bring back:
+
+| Resource | Not brought back |
+| --- | --- |
+| blueprints | nothing |
+| stock | notes and Materialbörse offers |
+| org-stock | notes, Materialbörse offers and sale proceeds |
+| ships | notes and shares of their loadouts, loadouts on loaners that go, mission assignments |
+| loaners | mission assignments |
+| loadouts | notes, shares and the choice for a mission |
+| refinery-orders | a yield already booked into stock, which the member takes back in the warehouse |
+| loadout-notes | everything: deleted and overwritten notes are gone for good (REQ-LXCH-008) |
 
 The preview and the confirmation run as long as the gateway's relay of the same batch may take:
 the frontend calls both within a 30-second budget (`ExchangeBackendClient.MASS_CHANGE_RESPONSE_BUDGET`,
@@ -1915,8 +1997,8 @@ up to 500 ops is previewed rather than timed out. The page never stays on „Wir
 preview the backend refuses with `404` or `403` shows the expired or refused state, and any other
 failure — a timeout, an unavailable backend, a lost connection — shows a retryable message with
 „Erneut versuchen". A repeated load of a handoff this session already consumed previews the batch
-the session keeps for it, within its staging lifetime; another session gets `404`
-(`ConnectedAppsConfirmControllerMvcTest.aRepeatedLoadPreviewsTheChangeSetThisSessionKeeps`).
+kept for it, within its staging lifetime; another session gets `404`
+(`ConnectedAppsConfirmRelayControllerTest.aRepeatedLoadPreviewsTheChangeSetThisSessionKeeps`).
 
 **Status:** built — WP 3.3 (#2083), WP 4.1 (#2084), WP 4.2 (#2085), WP 4.4 (#2086), WP 3.2 (#2082),
 WP 4.5 (#2087)
@@ -1932,9 +2014,39 @@ journaled and undone section by section (REQ-XCH-056). Bank requests (ADR-0354) 
 writes (REQ-OXCH-005, ADR-0407) are the two exceptions: they are neither journaled nor undone, and a
 wrong job-order write is repaired in the web, found through the audit viewer's client filter.
 Both undo pages say so: the member's names bank requests and job orders as not undone, and the
-admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes will
-be journaled and undone, notes without their text and without an undo, and an undo ends the shares
-the client made (REQ-LXCH-008) (specified, not implemented).
+admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). **The question
+is short on both pages, so that it can be read on a phone:** at most two sentences, the second for
+these two exceptions, and a list of at most four points. They name what others changed since, which
+shares end, what a loaner that goes takes along, and what the undo does not set back: notes,
+Materialbörse offers and sale proceeds. The member sees the period selector before the list.
+At 360 × 780 CSS pixels the last warning is visible without scrolling. On shorter screens the
+member can scroll through the warnings while the actions remain visible.
+When another undo is running and the browser loses focus on the disabled button, the selector
+takes focus in the open dialog. Neither page grows wider than a phone: an application's
+permissions and names without a blank wrap
+(`ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`). Loadout writes
+are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
+ends the shares the client made. **Undos of one member run one after the
+other**, the member's own and an administrator's: the second one finds what the first set back closed, so
+a removed entry comes back once. Each undo takes the member's undo lock before it reads the journal and
+before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
+these locks at a time (REQ-XCH-034). The member's own undo waits for the lock at most 500 ms
+(`ExchangeUndoLock`). It is then refused with `409 EXCHANGE_UNDO_RUNNING` and a message in the member's
+language, and it changes nothing, also not later. An administrator's run waits 1.5 s and tries the
+member again (REQ-XCH-034). An undo that sets stock or refinery orders back or ends shares then waits for the
+Profit hierarchy up to the general lock timeout, 25 s (`APP_DB_LOCK_TIMEOUT_MS`, REQ-DATA-009), and holds
+nothing but its undo lock meanwhile. **For each later lock every undo waits at most 1.5 s**
+(`LockWaitBound#MEMBER_WRITE`), because a patch change waits for the hierarchy it holds. Past that the
+member's own undo answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and
+nothing is undone. The frontend gives the member's undo 80 seconds to return its result
+(`ConnectedAppsPageControllerMvcTest#anUndoIsRelayedAndItsResultComesBack`), inside the edge's
+90-second response limit. A full first sync can take longer to undo than the ordinary five-second budget
+(`ExchangeBackendClientTest`). The backend client does not retry the write. An undo that waits for the hierarchy
+or for several locks in a row can still outlast the page's request and commit. The page then says the outcome
+is open and that the member should check their data once the Basetool answers again (`undoOutcomeUnknown`).
+It offers no reload, which would lose the page while the server does not answer. This notice and the result
+of an undo stand in the same place on the page and get the focus, since the button that opened the dialog is
+gone with the refreshed list.
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -1960,6 +2072,18 @@ action and preserves the existing public skip reasons.
   holds it and nothing changed it since; one changed afterwards is `CHANGED_AFTERWARDS`, one no
   longer held `GONE`; the admin's bulk undo limited to `LOANER` shows a hidden loaner again.
   *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
+- [x] Of two undos of the same span at once a removed ship comes back once: an administrator's run waits
+  for the member's undo and finds nothing left, and the member's own is refused with
+  `409 EXCHANGE_UNDO_RUNNING`. *`ExchangeUndoControllerTest`.*
+- [x] The undo question of the member and of the admin is two sentences and four points, in German and
+  English. *`ConnectedAppsPageControllerMvcTest`, `AdminExchangeClientsPageControllerMvcTest`,
+  `JobOrderConnectedAppsTextsTest`.*
+- [x] The page of an undo without an answer says that the outcome is open, and offers no reload. This
+  notice and the result of an undo have the focus. *`connected-apps-undo-outcome.test.mjs`,
+  `ConnectedAppsPageControllerMvcTest`,
+  `ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`.*
+- [x] Several writes of one change set to one entry are taken back to the state before the first.
+  *`ExchangeLoadoutUndoTest`.*
 - [x] An entry without a change-log entry is skipped, the reach follows the configured retention, a
   removed ship of a member of several units comes back without a unit, and a replaced link is not
   put back on another member's ship. *`ExchangeUndoControllerTest`.*
@@ -1973,15 +2097,18 @@ action and preserves the existing public skip reasons.
 
 The journal is `exchange_journal`: one row per written entry with the client, installation, change
 set, resource, key, action, whether it counts as a removal, the entry before and after as JSON, the
-writing transaction's id and the time. Each resource's state is a typed record that one class per
-resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
+writing transaction's id, the time and a sequence number. An undo walks the entries in the order
+they were written, which the sequence number alone holds. An entry the undo closed also keeps how far
+the undo moved a ship's active mark (REQ-LXCH-008). Each resource's state is a typed
+record that one class per resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
 `ExchangeShipJournal`, `ExchangeOrgStockJournal`, `ExchangeRefineryOrderJournal`,
-`ExchangeLoanerJournal`; ADR-0285), in the same JSON keys for every version
+`ExchangeLoanerJournal`, `ExchangeLoadoutJournal`; ADR-0285), in the same JSON keys for every version
 of the writer. It is written in the write's own transaction, purged with the
 change feed after 90 days by `exchange_change_retention`, exported under Art. 15, stays with the
 source account on a merge, and its states are searched by the Personensuche.
 The journaled resources are `ExchangeResource` — blueprints, stock, ships, org stock, refinery
-orders and loaners — the same ones the mass-change guard and the undo cover; a bank booking request
+orders, loaners, loadouts and loadout notes (REQ-LXCH-008) — the same ones the mass-change guard
+and, but for the notes, the undo cover; a bank booking request
 has a feed but no journal and no undo (ADR-0354).
 
 A loaner (`LOANER`, keyed by its `loanerId`, REQ-XCH-060) journals its type, location, fitted mark,
@@ -2058,8 +2185,9 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 
 The write routes are the seven `…/changes` and `…/drafts/…` routes, the three bank request
 writes of REQ-BXCH-004 and the job-order create of REQ-OXCH-004, one unit each (`ExchangeRoutes`); the org
-stock's change set counts once more for every op after its first (REQ-XCH-045). The five write routes of the loadouts will count one unit each
-(REQ-LXCH-001, REQ-LXCH-006) (specified, not implemented). The refinery-order
+stock's change set counts once more for every op after its first (REQ-XCH-045). The write routes of the loadouts and of
+their notes count one unit each (REQ-LXCH-006, REQ-LXCH-007), as do sharing, ending a share and taking
+one over; opening a code counts none, since it writes nothing (REQ-LXCH-009). The refinery-order
 change set (REQ-XCH-052) counts **once per request**, however many
 ops it holds, as the blueprint, stock and ship sets do (ADR-0351). A request over
 a per-period limit is `429 RATE_LIMITED`, over the quota `429 QUOTA_EXCEEDED`, each with
@@ -2133,6 +2261,10 @@ would overflow, so a full budget stops writes before they reach the backend. A c
 takes the reservation's place in one step, or is not cached when it does not fit; otherwise the
 reservation is freed. A staged draft or mass change reserves its exact staged size under an
 `ingest:xch:pending:<uuid>` name before it is written and is settled on its handoff key afterwards.
+For a held change set, both entries use the absolute expiry of the handoff. If the batch expires
+before settlement, the gateway releases the pending reservation. A late settlement cannot
+charge the member for an additional window. *`ExchangeChangeRouteTest`,
+`ExchangeStoreRedisIntegrationTest`.*
 A quota counter is recorded on every write, before the counter is touched and without a limit check
 — the write still needs its own reservation. Its entry has a fixed name and expiry, so recording it
 again counts it once; the counter itself is created with that expiry in one command (`SET NX EX`)
@@ -2948,13 +3080,15 @@ audited.
 - [x] Undo a client's changes since a chosen span, with the skipped entries listed.
   *`ConnectedAppsPageControllerMvcTest`, `ExchangeUndoControllerTest`.*
 - [x] Confirm or discard a staged mass change. *`ExchangeMassChangeControllerTest`,
-  `ConnectedAppsConfirmControllerMvcTest`; end to end
+  `ConnectedAppsConfirmRelayControllerTest`; end to end
   `ExchangeSyncE2eTest.aHeldMassRemovalAppliesOnlyOnceTheMemberConfirmsIt` — a batch emptying five
   lots is answered `409 MASS_CHANGE_CONFIRMATION_REQUIRED` and writes nothing until the member
   confirms it on the page its `confirmationUrl` opens.*
 - [x] Recent activity: each client's last ten writes to the member's data, newest first, named by
   blueprint, material or item, or ship type, undone ones marked. *`ConnectedAppsControllerTest`,
   `ConnectedAppsPageControllerMvcTest`.*
+- [x] Every action of the change log has a name of its own in both languages, the writes to a unit's
+  shared stock included. *`ExchangeActivityActionMessageCoverageTest`.*
 - [x] The end-to-end run: a client connects through the device grant, syncs a blueprint and a
   stock lot, and the member sees it with its installation, the „Neu" highlight and its activity,
   undoes both writes and disconnects it in place, after which the gateway answers `401
@@ -3016,7 +3150,13 @@ malicious or faulty release — from *Administration → Verbundene Anwendungen*
 suspends the client through the registry's own path, then undoes member by member with the
 member's undo semantics (REQ-XCH-022), lists what it left alone, notifies every member whose data
 it changed, and is audited and instrumented. Re-activating the client stays a separate admin action
-(owner decisions 2026-09-27; ADR-0227).
+(owner decisions 2026-09-27; ADR-0227). The scope preview takes focus after the check.
+The times in the preview and installation selector follow the page language. Editing the
+scope or reopening the dialog invalidates the previous check, including a pending preview
+or confirmation. A late reply cannot replace the current installations or enable a different
+scope. Start sends only the checked client and scope. No second confirmation can open while
+a start is awaiting an answer. *`AdminExchangeClientsE2eTest`,
+`connected-apps-undo-outcome.test.mjs`.*
 
 **Acceptance**
 
@@ -3029,6 +3169,9 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 - [x] A member that cannot be undone rolls back only its own transaction; the run ends `FAILED`, the
   other members stay undone, and `ExchangeBulkUndoFailed` alerts. *`ExchangeBulkUndoControllerTest`,
   `exchange_write_alerts_test.yml`.*
+- [x] A member something of whom stays locked is tried again in a new transaction and undone once, with one
+  audit row and one count; the Profit hierarchy is free between the attempts. Still locked at the last one,
+  the member is listed as `BUSY`, and a later run undoes it. *`ExchangeBulkUndoBusyTest`, `BusyRetryTest`.*
 - [x] One run per client at a time (`409`); a run a restart cut short is marked `FAILED` at the next
   start. *`ExchangeBulkUndoControllerTest`.*
 - [x] A run the executor refuses is ended `FAILED` at once and counted as a failed run, the start
@@ -3036,6 +3179,8 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 - [x] Each member whose data the run changed gets one notification per run; the admin page lists the
   runs, refreshes while one runs and shows a run's skipped entries.
   *`ExchangeBulkUndoControllerTest`, `AdminExchangeClientsPageControllerMvcTest`.*
+- [x] A loadout that came back inactive counts as restored only, and the run lists it apart from the skipped
+  entries. *`ExchangeLoadoutUndoMarkTest`, `AdminExchangeClientsPageControllerMvcTest`.*
 - [x] Another admin's open page follows a start and every registry write through the page's
   `exchange-clients` live-sync room, and then the run's progress and end (REQ-FE-015).
   *`LiveSyncSectionMapParityTest`, `LiveSyncTopicTest`, `LiveSyncTopicRegistryParityTest`.*
@@ -3044,14 +3189,14 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 (`ADMIN`, answers `202` with the run) undoes the client's journal entries recorded at or after
 `since`, clamped to the configured retention (`app.exchange.change-retention.max-age`), that are not
 undone yet, the org-stock writes of every writer included (REQ-XCH-046); `resource` is `BLUEPRINT`,
-`STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER` or `LOANER` (REQ-XCH-060), `installationId` one
-installation of that client. `LOADOUT` joins them (specified, not implemented); entries of loadout
-notes stay out of the preview's counts, the installations and the skipped entries, so that an admin
-does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
+`STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`, `LOANER` (REQ-XCH-060) or `LOADOUT`,
+`installationId` one installation of that client. Entries of loadout notes stay out of the preview's counts, the installations and the skipped entries, so that an
+admin does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
 and whether the client is still active, writing nothing; `…/undo/installations?since=` lists the
 client's installations with writes in the span (member name, last seen, disconnected, count — never
 the member-given label), at most 500, for choosing one. `GET /api/v1/connected-apps/admin/undo-runs` lists
-the last twenty runs, `…/{runId}` one run with its first 200 skipped entries, failed members first.
+the last twenty runs, `…/{runId}` one run with its first 200 skipped entries, failed members first, and its
+first 200 loadouts that came back inactive (REQ-LXCH-008).
 
 **The run.** Starting checks that no run of the client is `RUNNING` (also a partial unique index),
 suspends the client unless it is suspended already, records the run with the members in scope and
@@ -3060,9 +3205,15 @@ on a single-thread executor (`exchangeBulkUndoExecutor`) under the starting admi
 so every write, the change log (`web`) and the audit name that admin. Each member is one
 transaction: `ExchangeUndoService.undoWithinRun` restores the member's entries in scope exactly as
 the member's own undo would, audits `EXCHANGE_CHANGES_UNDONE` for that member with the run id, keeps
-the skipped entries by journal id and reason (no entry name is copied), adds the member's counts to
-the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it restored anything.
-A member whose undo throws is rolled back alone and recorded as `FAILED`. At the end the run is
+the skipped entries by journal id and reason (no entry name is copied) and, beside them, the loadouts that
+came back inactive as `ACTIVE_LOADOUT_CHANGED`, which count as restored only, adds the member's counts to
+the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it changed anything.
+A member whose undo throws is rolled back alone and recorded as `FAILED`. **A member something of whom stays
+locked** past the bounds of REQ-XCH-022 is rolled back as well and tried again in a new transaction, five times
+in all, with pauses of 50 to 400 ms in which the run holds no lock (`BusyRetry`). Only then is the member
+recorded, as `BUSY`: the run's details say that a later run can undo it. Both count as failed members. An
+attempt that was rolled back leaves no audit row, notice or skipped entry and does not count in
+`basetool_exchange_undo_total`. At the end the run is
 `COMPLETED`, or `FAILED` when a member failed, and `EXCHANGE_BULK_UNDO_FINISHED` records the status
 and the totals. A run left `RUNNING` by a restart is marked `FAILED` (`interrupted=true`) at the next
 start; the admin starts it again, which touches only what is not undone yet. A run the executor
@@ -3150,7 +3301,7 @@ succeeding, never succeeded).
 ### REQ-XCH-036 — The frozen exchange is pinned at build time
 
 The exchange contract and the backend surface the gateway relays to keep their behaviour
-byte-identical (D-05 of the domain modularisation plan): the 41 relay operations on 38 backend
+byte-identical (D-05 of the domain modularisation plan): the 107 relay operations on 102 backend
 paths (with the refinery-order feed, change set and store choices of REQ-XCH-051…056, the three
 bank reads of REQ-BXCH-002, the own requests of REQ-BXCH-003, their writes of REQ-BXCH-004,
 the staff queue of REQ-BXCH-005, the job-order snapshot of REQ-OXCH-003, the job-order create
@@ -3229,15 +3380,14 @@ Every identifier the modules exchange on the relay seam is declared once, in
 `test-support`'s `ExchangeSeam`, and each module's parity test asserts its own declarations against
 it, so a rename on one side alone fails that side's build:
 
-- the 41 relay operations with their gateway route, backend path, capability, paging and published
-  schemas — against the backend's twenty exchange controllers and their `@exchangeGate`
-  expressions, `ActingMemberFilter`'s 38 paths (each exact but for a whole `{id}` segment, as in
+- the 107 relay operations with their gateway route, backend path, capability, paging and published
+  schemas — against the backend's twenty-three exchange controllers and their `@exchangeGate`
+  expressions, `ActingMemberFilter`'s 102 paths (each exact but for a whole `{id}` segment, as in
   the bank reads), the gateway's `ExchangeRoutes` and its relay
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
-- the five relay headers, the twenty-five capability scopes (`exchange.orgstock.details` and
-  `exchange.demand.details` the two that gate no route of their own; `exchange.bank.request` the one no
-  route serves yet), the gate codes with their statuses, the
+- the five relay headers, the forty-five capability scopes (`exchange.orgstock.details` and
+  `exchange.demand.details` the two that gate no route of their own), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;
 - the registry mirror document: the backend's writer must produce the seam's sample document, and
@@ -3303,7 +3453,7 @@ never served to a client. The external contract stays the gateway's `exchange-v1
   reach. A component both reach is in both, identical. The runtime `/v3/api-docs` is unchanged: it
   still describes the full model, ADMIN-only, and is switched off in production.
 - **Its own assertions.** Before writing, the generator requires of the relay document exactly the
-  41 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
+  97 relay operations, all of the `exchange` domain, none anonymous, the `bearer-jwt` scheme and
   requirement, and no dangling reference; of `openapi.json` no relay path and no dangling reference
   (REQ-API-018).
 - **Its own staleness check.** Each document is compared with its committed file, line ends
@@ -3583,6 +3733,10 @@ a stale one is refused `VERSION_CONFLICT` for that op (see *Per op* below). Only
   staged with, so neither a second confirmation nor a repeat by the client books again. A repeat
   counts `basetool_exchange_writes_total{resource="org_stock", outcome="replayed"}` once and no op,
   and a second confirmation does not count as confirmed again.
+  - This protection starts with keyed writes on 1.31.0. A confirmation
+    staged on 1.30.4 carries no key, even when opened after the update. Check the bookings and
+    current stock before sending any missing changes. Do not retry an uncertain booking.
+    *`ExchangeOrgStockRepeatTest.aSetWithoutAKeyIsBookedAndNotKept`*
   - The result is the one of the first request, also after an undo, after the entries changed or were
     removed, and after the member lost the unit or the right to write to its pool; what the pool holds
     is read from the entries.
@@ -3690,7 +3844,8 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
 - [x] A held set confirmed in the browser runs under its key: a second confirmation and a repeat by
   the client get its result, the audit holds one `EXCHANGE_MASS_CHANGE_CONFIRMED`, and it counts as
   confirmed once and as replayed twice.
-  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`, `ConnectedAppsConfirmControllerMvcTest`.*
+  *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`,
+  `ConnectedAppsConfirmRelayControllerTest`.*
 - [x] The kept result holds no note, name, amount, op id or id of a pool, holder, material or place,
   and the repeat still gets its op ids. *`ExchangeOrgStockRepeatTest`,
   `ExchangeOrgStockKeptResultTest`.*
@@ -4793,6 +4948,8 @@ decisions #3679, #3681 and #3683
 | Correlating members across clients | the holder `ref` is an HMAC under a per-client salt that never leaves the backend (REQ-XCH-043) |
 | Silent removal of Materialbörse offers by a sync book-out | reported and audited, not undoable — accepted (REQ-XCH-016/-022) |
 | A ship removal through the exchange detaching the ship from its mission units, which are org data | reported (`detachedFromMissions`) and audited (`MISSION_UNIT_UPDATED`), not undoable: undo recreates the ship under a new id without its mission units — accepted (REQ-XCH-017/-022) |
+| A ship change ends a loaner with loadouts of the member's own | The loadouts and their shares are lost even if undo restores the loaner. The confirmation and undo dialogs warn of the loss. No extra confirmation is required (REQ-LXCH-008) — accepted. |
+| A client deletes a loadout selected for a mission | Undo recreates the loadout under a new id. The member must select it again for each mission, independently of the active mark. The confirmation and undo dialogs explain this limitation (REQ-LXCH-008) — accepted. |
 | The version gate bypassed by a manipulated client | cooperative by design — accepted (REQ-XCH-024) |
 | Data poisoning of org-wide views | outside the org stock's writes (REQ-XCH-045) own rows only, validated through the domain services; a client books in only personal rows, so it can add nothing to an org-wide view, and lowers the member's own shared rows only as far as their reservations allow, journaled and undoable (REQ-XCH-009/-016/-021/-022, ADR-0230) |
 | A client booking out shared stock the org counts on | the member's own rows only, as the member may in the web; reserved stock never taken (`STOCK_EARMARKED`); offers lowered and audited; mass-change guard, journal and undo (REQ-XCH-016/-021/-022) — accepted (owner decision 2026-10-02, ADR-0230) |

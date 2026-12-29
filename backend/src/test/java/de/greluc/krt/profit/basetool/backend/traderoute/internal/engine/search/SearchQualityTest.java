@@ -101,6 +101,60 @@ class SearchQualityTest {
     tally.assertGood();
   }
 
+  @ParameterizedTest(name = "{0}, {1} ships, instance {2}")
+  @CsvSource({
+    "MAX_PROFIT, 2, 103",
+    "MAX_PROFIT, 2, 1043",
+    "MAX_PROFIT, 2, 1874",
+    "MAX_PROFIT, 3, 373",
+    "MAX_PROFIT, 3, 808",
+    "MAX_PROFIT, 3, 1043",
+    "MAX_PROFIT, 3, 1741",
+    "PROFIT_PER_HOUR, 2, 1073",
+    "PROFIT_PER_HOUR, 2, 1547",
+    "PROFIT_PER_HOUR, 3, 1974",
+    "FASTEST, 2, 523"
+  })
+  @DisplayName("a convoy short of cash gets the route its common purse rates too low")
+  void aConvoyShortOfCashGetsTheRouteItsCommonPurseRatesTooLow(
+      RouteObjective objective, int ships, int instance) {
+    Tally tally = new Tally();
+    RouteQuery query = RouteInstances.query(fleet(instance, ships, true), 4, false, objective);
+
+    tally.compare("instance " + instance, query, RouteInstances.market(instance, 10, 12));
+
+    tally.assertGood();
+  }
+
+  @ParameterizedTest(name = "{0} ships, instance {1}")
+  @CsvSource({"3, 48", "2, 49", "3, 54", "2, 87", "3, 100", "3, 103"})
+  @DisplayName("a convoy with a time limit can afford its best trades among sixty terminals")
+  void aConvoyWithATimeLimitCanAffordItsBestTrades(int ships, int instance) {
+    Tally tally = new Tally();
+    RouteQuery query =
+        RouteInstances.query(fleet(instance, ships, true), 3, false, RouteObjective.MAX_PROFIT);
+
+    tally.compare(
+        "instance " + instance,
+        RouteInstances.within(query, Duration.ofMinutes(45)),
+        RouteInstances.market(instance, 60, 40));
+
+    tally.assertGood();
+  }
+
+  @ParameterizedTest(name = "{0} ships, instance {1}")
+  @CsvSource({"2, 38", "2, 43", "2, 80", "3, 38", "3, 41"})
+  @DisplayName("a convoy ranks short routes by what its ships can pay among sixty terminals")
+  void aConvoyRanksShortRoutesByWhatItsShipsCanPay(int ships, int instance) {
+    Tally tally = new Tally();
+    RouteQuery query =
+        RouteInstances.query(fleet(instance, ships, true), 3, false, RouteObjective.MAX_PROFIT);
+
+    tally.compare("instance " + instance, query, RouteInstances.market(instance, 60, 40));
+
+    tally.assertGood();
+  }
+
   @ParameterizedTest
   @EnumSource
   @DisplayName("a safety margin finds the routes of a market with the cautious prices")

@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import static de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.HandMadeMarket.id;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
@@ -40,8 +42,10 @@ import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** What every route of a search keeps, whatever its length (REQ-TRADE-020 to REQ-TRADE-037). */
@@ -162,6 +166,189 @@ class RouteSearchTest {
 
     assertThat(stops(improved.getFirst())).isEqualTo(stops);
     assertThat(found.getFirst().profit()).isGreaterThanOrEqualTo(given);
+  }
+
+  @NotNull
+  private static HandMadeMarket convoyMarket() {
+    return new HandMadeMarket()
+        .terminal(1, 11, LoadingMode.AUTO_LOAD)
+        .terminal(2, 12, LoadingMode.AUTO_LOAD)
+        .terminal(3, 13, LoadingMode.AUTO_LOAD)
+        .sells(1, 100, 10_000, 20)
+        .buys(2, 100, 11_000, 20)
+        .buys(3, 100, 20_000, 20);
+  }
+
+  @NotNull
+  private static List<RoutePlan> optimiseConvoy(@NotNull HandMadeMarket market) {
+    List<RouteShip> ships =
+        List.of(RouteInstances.ship(10, 200_000L), RouteInstances.ship(10, 1_000L));
+    RouteQuery query = RouteInstances.query(ships, 3, false, RouteObjective.FASTEST);
+    SearchEffort twoCandidates =
+        new SearchEffort(2, 2, EFFORT.width(), EFFORT.climbs(), EFFORT.pairs());
+
+    return new RouteSearch(
+            query, market.snapshot(), HandMadeMarket.legs(), twoCandidates, () -> false)
+        .startingFrom(List.of(id(1), id(2), id(3)))
+        .run(_ -> {})
+        .routes();
+  }
+
+  @Test
+  void fastestKeepsTheOnlyPayableRouteAfterDroppingAnIdleStopFromTheGivenRoute() {
+    List<RoutePlan> found = optimiseConvoy(convoyMarket());
+
+    assertThat(found)
+        .singleElement()
+        .satisfies(route -> {
+          assertThat(stops(route)).containsExactly(id(1), id(3));
+          assertThat(route.profit()).isEqualTo(10_000_000);
+        });
+  }
+
+  @Test
+  void aDetourThatLeavesTheSamePayableRouteKeepsRoomForAnAlternative() {
+    HandMadeMarket traded =
+        convoyMarket().terminal(4, 14, LoadingMode.AUTO_LOAD).buys(4, 100, 19_000, 20);
+
+    List<RoutePlan> found = optimiseConvoy(traded);
+
+    assertThat(found)
+        .extracting(RouteSearchTest::stops)
+        .containsExactly(List.of(id(1), id(3)), List.of(id(1), id(4)));
+  }
+
+  @NotNull
+  private static List<RoutePlan> hourlyConvoy(@NotNull HandMadeMarket market, int stops) {
+    RouteShip ship = RouteInstances.ship(10, 6_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), stops, false, RouteObjective.PROFIT_PER_HOUR);
+    return new RouteSearch(
+            query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false)
+        .run(_ -> {})
+        .routes();
+  }
+
+  @Test
+  void theOnlyAffordablePairSurvivesMoreProfitableTradesThatNoShipCanPayFor() {
+    HandMadeMarket trades = new HandMadeMarket();
+    int sellers = 7;
+    int affordableBuyer = 2 * sellers + 1;
+    for (int seller = 1; seller <= sellers; seller++) {
+      int buyer = seller + sellers;
+      trades.terminal(seller, seller, LoadingMode.AUTO_LOAD).sells(seller, 100, 10_000, 1);
+      trades.terminal(buyer, buyer, LoadingMode.AUTO_LOAD).buys(buyer, 100, 30_000, 1);
+    }
+    trades
+        .sells(1, 200, 5_000, 1)
+        .terminal(affordableBuyer, affordableBuyer, LoadingMode.AUTO_LOAD)
+        .buys(affordableBuyer, 200, 7_000, 1);
+
+    assertThat(hourlyConvoy(trades, 2))
+        .singleElement()
+        .satisfies(route -> {
+          assertThat(stops(route)).containsExactly(id(1), id(affordableBuyer));
+          assertThat(route.profit()).isEqualTo(200_000);
+        });
+  }
+
+  @Test
+  void idleDetoursAroundAnUnaffordableTradeLeaveRoomForTwoSuccessiveTrades() {
+    HandMadeMarket trades = new HandMadeMarket();
+    for (int stop = 1; stop <= 10; stop++) {
+      trades.terminal(stop, stop, LoadingMode.AUTO_LOAD);
+    }
+    trades.sells(1, 100, 10_000, 20);
+    for (int buyer = 2; buyer <= 4; buyer++) {
+      trades.buys(buyer, 100, 20_000, 20);
+    }
+    trades.sells(5, 200, 500, 20).buys(6, 200, 600, 20).sells(6, 300, 500, 20);
+    for (int buyer = 7; buyer <= 10; buyer++) {
+      trades.buys(buyer, 300, 600, 20);
+    }
+
+    assertThat(hourlyConvoy(trades, 3))
+        .first()
+        .satisfies(route -> {
+          assertThat(stops(route)).startsWith(id(5), id(6)).hasSize(3);
+          assertThat(route.profit()).isEqualTo(400_000);
+        });
+  }
+
+  @Test
+  void tradesNoShipCanStartDoNotFillTheHourlyFinalists() {
+    HandMadeMarket market = new HandMadeMarket();
+    for (int stop = 1; stop <= 15; stop++) {
+      market.terminal(stop, stop, LoadingMode.AUTO_LOAD);
+    }
+    for (int seller = 1; seller <= 4; seller++) {
+      market
+          .sells(seller, 100, 10_000, 1)
+          .buys(seller + 4, 100, 30_000, 1)
+          .sells(seller + 4, 200, 10_000, 1)
+          .buys(seller + 8, 200, 30_000, 1);
+    }
+    market
+        .sells(13, 300, 500, 20)
+        .buys(14, 300, 600, 20)
+        .sells(14, 400, 500, 20)
+        .buys(15, 400, 600, 20);
+
+    RoutePlan best = hourlyConvoy(market, 3).getFirst();
+    assertThat(stops(best)).containsExactly(id(13), id(14), id(15));
+    assertThat(best.profit()).isEqualTo(400_000);
+  }
+
+  @ParameterizedTest(name = "sell at {0}, buy at {1}, finish at {2}, saved pair {4}")
+  @CsvSource({
+    "1000, 10000, 50000, 8800000, false",
+    "1300, 13000, 50000, 8800000, false",
+    "1300, 13000, 50000, 8800000, true",
+    "1000, 10000, 15000, 1800000, false"
+  })
+  void anEarlierSaleCanFundTheBestPairEvenWhenNeitherShipCanPayForItAtTheStart(
+      int sale, int purchase, int lastSale, long profit, boolean savedPair) {
+    HandMadeMarket market = new HandMadeMarket();
+    for (int stop = 1; stop <= 17; stop++) {
+      market.terminal(stop, stop, LoadingMode.AUTO_LOAD);
+    }
+    market.sells(1, 100, 600, 20).buys(2, 100, sale, 20);
+    market.sells(2, 200, purchase, 20).buys(3, 200, lastSale, 20);
+    for (int seller = 4; seller <= 10; seller++) {
+      market.sells(seller, 300, 600, 20).buys(seller + 7, 300, sale + 100, 20);
+    }
+    RouteShip ship = RouteInstances.ship(10, 6_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), 3, false, RouteObjective.MAX_PROFIT);
+
+    RouteSearch search =
+        new RouteSearch(
+            query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false);
+    if (savedPair) {
+      search.startingFrom(List.of(id(2), id(3)));
+    }
+
+    assertThat(search.run(_ -> {}).routes())
+        .first()
+        .satisfies(route -> {
+          assertThat(stops(route)).containsExactly(id(1), id(2), id(3));
+          assertThat(route.profit()).isEqualTo(profit);
+        });
+  }
+
+  @Test
+  void stoppingBeforeTheFinalRoundKeepsAnImprovementAlreadyPlannedByShip() {
+    RouteShip ship = RouteInstances.ship(400, 300_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), 3, false, RouteObjective.MAX_PROFIT);
+    AtomicInteger asked = new AtomicInteger();
+    SearchResult full = stoppedAfter(Integer.MAX_VALUE, query, asked);
+    int beforeTheFinalists = asked.getAndSet(0) - EFFORT.finalists();
+
+    SearchResult cut = stoppedAfter(beforeTheFinalists, query, asked);
+
+    assertThat(cut.complete()).isFalse();
+    assertThat(cut.routes().getFirst()).isEqualTo(full.routes().getFirst());
   }
 
   @Test

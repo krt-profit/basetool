@@ -30,11 +30,14 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,21 +61,13 @@ final class ExchangeHistoricalStockLots {
     Map<UUID, Material> materialFacts =
         materials
             .findAllById(
-                valid.stream()
-                    .map(Key::material)
-                    .filter(java.util.Objects::nonNull)
-                    .distinct()
-                    .toList())
+                valid.stream().map(Key::material).filter(Objects::nonNull).distinct().toList())
             .stream()
             .collect(Collectors.toMap(Material::getId, Function.identity()));
     Map<UUID, GameItem> itemFacts =
         items
             .findAllById(
-                valid.stream()
-                    .map(Key::gameItem)
-                    .filter(java.util.Objects::nonNull)
-                    .distinct()
-                    .toList())
+                valid.stream().map(Key::gameItem).filter(Objects::nonNull).distinct().toList())
             .stream()
             .collect(Collectors.toMap(GameItem::getId, Function.identity()));
     Map<UUID, Location> locationFacts =
@@ -92,6 +87,21 @@ final class ExchangeHistoricalStockLots {
                       new StockLot(material, gameItem, location, value.quality(), value.stolen()));
             })));
     return Map.copyOf(result);
+  }
+
+  /**
+   * Lists the items some lots hold. A material's lot and a key that cannot be read name none.
+   *
+   * @param lotKeys the lots
+   * @return the items' ids
+   */
+  static Set<UUID> itemsOf(@NotNull Stream<String> lotKeys) {
+    return lotKeys
+        .map(ExchangeHistoricalStockLots::parse)
+        .flatMap(Optional::stream)
+        .map(Key::gameItem)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /** Parses only the stored physical identity without inventing missing catalogue references. */

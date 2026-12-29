@@ -72,6 +72,8 @@ export const HTTP_NOT_FOUND = 404;
  * @typedef {{ texts: string[], state: string }} Work
  */
 
+/** @typedef {() => Promise<boolean[]>} RenderEditor */
+
 /**
  * @typedef {object} LoadoutDraft
  * @property {() => boolean} holdsChanges whether something is not saved, edits under way included
@@ -81,8 +83,8 @@ export const HTTP_NOT_FOUND = 404;
  * @property {() => object[]} assignments who fires the assigned mounts, saved or not
  * @property {(edit: DraftEdit, loadoutId?: string) => Promise<boolean>} edit makes one edit of the
  *     named loadout, the one on view when left out; false without an answer
- * @property {(opts?: KrtSectionRefreshOpts) => Promise<boolean>} refresh renders the editor anew and
- *     keeps what is not saved; answers whether the editor was rendered
+ * @property {(opts?: KrtSectionRefreshOpts | RenderEditor) => Promise<boolean>} refresh renders the
+ *     editor anew and keeps what is not saved
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} replace loads another loadout into
  *     the editor, which takes no input meanwhile; for a caller that asked about unsaved changes
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} follow does what `replace` does once
@@ -327,7 +329,7 @@ export function createLoadoutDraft(page) {
     /**
      * Renders the editor anew and puts the unsaved state back, edits under way included.
      *
-     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @param {KrtSectionRefreshOpts | RenderEditor} [opts] local options or the receiver's guarded swap
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     function refresh(opts) {
@@ -338,17 +340,19 @@ export function createLoadoutDraft(page) {
      * Does what {@link refresh} promises, for a task that holds the queue. Work on a loadout that is
      * gone cannot be kept, which is told.
      *
-     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @param {KrtSectionRefreshOpts | RenderEditor} [opts] local options or the receiver's guarded swap
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     async function refreshNow(opts) {
+        const renderEditor =
+            typeof opts === 'function' ? opts : () => sections.refresh('loadouts', opts);
         const loadoutId = loadoutOnView();
         const worked = holdsInput();
         const workspace = showsChanges() ? document.getElementById('loadout-workspace') : null;
         kept = workspace && { loadoutId, workspace };
         const shown = await (kept
-            ? writes.run('edit', () => renderAnew(true, opts))
-            : renderAnew(false, opts));
+            ? writes.run('edit', () => renderAnew(true, renderEditor))
+            : renderAnew(false, renderEditor));
         guard();
         if (worked && loadoutOnView() !== loadoutId) tellGone(loadoutId);
         return shown;
@@ -360,13 +364,13 @@ export function createLoadoutDraft(page) {
      * comes.
      *
      * @param {boolean} unsaved whether there is an unsaved state
-     * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` tells no other page
+     * @param {RenderEditor} renderEditor swaps the editor when the request may still apply
      * @returns {Promise<boolean>} whether the editor was rendered
      */
-    async function renderAnew(unsaved, opts) {
+    async function renderAnew(unsaved, renderEditor) {
         const before = loadoutOnView();
         refreshing = true;
-        const [shown] = await sections.refresh('loadouts', opts).finally(() => {
+        const [shown] = await renderEditor().finally(() => {
             refreshing = false;
             kept = null;
         });

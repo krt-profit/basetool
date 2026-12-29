@@ -422,11 +422,13 @@ catalog-items.schema.json#/$defs/port/properties/itemGuid IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/maxSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/minSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/path IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/port/properties/slotKind FACT_VALUE BASETOOL
 catalog-items.schema.json#/$defs/portDefinition/properties/container IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/maxSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/minSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/name IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/portDefinition/properties/ordinal IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/slotKind FACT_VALUE BASETOOL
 catalog-items.schema.json#/$defs/portDefinitionPublic/properties/container IDENTIFIER UNENCRYPTED
 catalog-items.schema.json#/$defs/portDefinitionPublic/properties/maxSize FACT_VALUE UNENCRYPTED
 catalog-items.schema.json#/$defs/portDefinitionPublic/properties/minSize FACT_VALUE UNENCRYPTED
@@ -600,6 +602,59 @@ change-set.schema.json#/$defs/blueprintOp/oneOf/1/properties/key IDENTIFIER
 change-set.schema.json#/$defs/blueprintOp/oneOf/1/properties/op IDENTIFIER
 change-set.schema.json#/$defs/blueprintOp/oneOf/1/properties/opId IDENTIFIER
 change-set.schema.json#/$defs/jobOrderLine/properties/jobOrder IDENTIFIER
+change-set.schema.json#/$defs/loadoutAssignment/properties/assignment FACT_VALUE
+change-set.schema.json#/$defs/loadoutAssignment/properties/slot IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/0/properties/noteId IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/0/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/0/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/0/properties/slot IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/0/properties/text MEMBER_FREE_TEXT
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/0/properties/version IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/1/properties/noteId IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/1/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/1/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutNoteOp/oneOf/1/properties/version IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/0/properties/externalId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/0/properties/loadoutId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/0/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/0/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/erkulUrl IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/externalId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/loadoutId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/loanerId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/name SHORT_NAME
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/override FACT_VALUE
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/paint/properties/itemBt IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/1/properties/shipId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/2/properties/erkulUrl IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/2/properties/loadoutId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/2/properties/name SHORT_NAME
+change-set.schema.json#/$defs/loadoutOp/oneOf/2/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/2/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/2/properties/version IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/3/properties/loadoutId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/3/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/3/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/3/properties/paint/properties/itemBt IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/3/properties/slotsVersion IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/4/properties/activeVersion IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/4/properties/loadoutId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/4/properties/loanerId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/4/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/4/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/4/properties/shipId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/5/properties/loadoutId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/5/properties/op IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/5/properties/opId IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/5/properties/slotsVersion IDENTIFIER
+change-set.schema.json#/$defs/loadoutOp/oneOf/5/properties/version IDENTIFIER
+change-set.schema.json#/$defs/loadoutSlot/properties/acquisition FACT_VALUE
+change-set.schema.json#/$defs/loadoutSlot/properties/blueprintGuid IDENTIFIER
+change-set.schema.json#/$defs/loadoutSlot/properties/itemBt IDENTIFIER
+change-set.schema.json#/$defs/loadoutSlot/properties/qualities/items/properties/quality FACT_VALUE
+change-set.schema.json#/$defs/loadoutSlot/properties/slot IDENTIFIER
 change-set.schema.json#/$defs/loanerOp/oneOf/0/properties/fitted FACT_VALUE
 change-set.schema.json#/$defs/loanerOp/oneOf/0/properties/loanerId IDENTIFIER
 change-set.schema.json#/$defs/loanerOp/oneOf/0/properties/op IDENTIFIER
@@ -879,6 +934,58 @@ job-order.schema.json#/properties/updatedAt FACT_VALUE
 job-order.schema.json#/properties/versions/properties/comment FACT_VALUE
 job-order.schema.json#/properties/versions/properties/lifecycle FACT_VALUE
 job-order.schema.json#/properties/versions/properties/target FACT_VALUE
+loadout-notes.schema.json#/properties/loadoutId IDENTIFIER
+loadout-notes.schema.json#/properties/notes/items/properties/noteId IDENTIFIER
+loadout-notes.schema.json#/properties/notes/items/properties/slot IDENTIFIER
+loadout-notes.schema.json#/properties/notes/items/properties/slotGone FACT_VALUE
+loadout-notes.schema.json#/properties/notes/items/properties/text MEMBER_FREE_TEXT
+loadout-notes.schema.json#/properties/notes/items/properties/version IDENTIFIER
+loadout-share.schema.json#/$defs/code/properties/code IDENTIFIER
+loadout-share.schema.json#/$defs/opened/properties/kind FACT_VALUE
+loadout-share.schema.json#/$defs/share/properties/loadoutId IDENTIFIER
+loadout-share.schema.json#/$defs/share/properties/shareCode IDENTIFIER
+loadout-share.schema.json#/$defs/sharedLoadout/properties/buildVersion IDENTIFIER
+loadout-share.schema.json#/$defs/sharedLoadout/properties/dormant FACT_VALUE
+loadout-share.schema.json#/$defs/sharedLoadout/properties/entriesWithoutSlot FACT_VALUE
+loadout-share.schema.json#/$defs/sharedLoadout/properties/name SHORT_NAME
+loadout-share.schema.json#/$defs/sharedLoadout/properties/shipTypeBt IDENTIFIER
+loadout-share.schema.json#/$defs/takeOver/properties/code IDENTIFIER
+loadout-share.schema.json#/$defs/takeOver/properties/loanerId IDENTIFIER
+loadout-share.schema.json#/$defs/takeOver/properties/name SHORT_NAME
+loadout-share.schema.json#/$defs/takeOver/properties/shipId IDENTIFIER
+loadout-share.schema.json#/$defs/takenOver/properties/loadoutId IDENTIFIER
+loadout-share.schema.json#/$defs/takenOver/properties/name SHORT_NAME
+loadout-share.schema.json#/$defs/takenOver/properties/slotsVersion IDENTIFIER
+loadout-share.schema.json#/$defs/takenOver/properties/version IDENTIFIER
+loadout.schema.json#/$defs/recipePosition/properties/slotPath/items/properties/index FACT_VALUE
+loadout.schema.json#/$defs/recipePosition/properties/slotPath/items/properties/type FACT_VALUE
+loadout.schema.json#/$defs/recipePosition/properties/tierIndex FACT_VALUE
+loadout.schema.json#/$defs/slot/properties/acquisition FACT_VALUE
+loadout.schema.json#/$defs/slot/properties/blueprintGuid IDENTIFIER
+loadout.schema.json#/$defs/slot/properties/itemBt IDENTIFIER
+loadout.schema.json#/$defs/slot/properties/qualities/items/properties/quality FACT_VALUE
+loadout.schema.json#/$defs/slot/properties/slot IDENTIFIER
+loadout.schema.json#/$defs/slot/properties/status FACT_VALUE
+loadout.schema.json#/properties/active FACT_VALUE
+loadout.schema.json#/properties/activeVersion IDENTIFIER
+loadout.schema.json#/properties/assignments/items/properties/assignment FACT_VALUE
+loadout.schema.json#/properties/assignments/items/properties/slot IDENTIFIER
+loadout.schema.json#/properties/build IDENTIFIER
+loadout.schema.json#/properties/dormant FACT_VALUE
+loadout.schema.json#/properties/erkulUrl IDENTIFIER
+loadout.schema.json#/properties/externalId IDENTIFIER
+loadout.schema.json#/properties/loadoutId IDENTIFIER
+loadout.schema.json#/properties/loanerId IDENTIFIER
+loadout.schema.json#/properties/name SHORT_NAME
+loadout.schema.json#/properties/notes/properties/count FACT_VALUE
+loadout.schema.json#/properties/notes/properties/revision IDENTIFIER
+loadout.schema.json#/properties/paint/properties/itemBt IDENTIFIER
+loadout.schema.json#/properties/paint/properties/status FACT_VALUE
+loadout.schema.json#/properties/shareCode IDENTIFIER
+loadout.schema.json#/properties/shared FACT_VALUE
+loadout.schema.json#/properties/shipId IDENTIFIER
+loadout.schema.json#/properties/slotsVersion IDENTIFIER
+loadout.schema.json#/properties/version IDENTIFIER
 loaner.schema.json#/properties/fitted FACT_VALUE
 loaner.schema.json#/properties/hidden FACT_VALUE
 loaner.schema.json#/properties/loanerId IDENTIFIER
@@ -1064,6 +1171,27 @@ refinery-order.schema.json#/properties/versions/properties/gameData IDENTIFIER
 resolve-request.schema.json#/properties/kind FACT_VALUE
 resolve-response.schema.json#/properties/results/items/properties/index IDENTIFIER
 resolve-response.schema.json#/properties/results/items/properties/status FACT_VALUE
+resolved-loadout.schema.json#/$defs/paint/properties/itemBt IDENTIFIER
+resolved-loadout.schema.json#/$defs/paint/properties/status FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/fixed FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/itemBt IDENTIFIER
+resolved-loadout.schema.json#/$defs/slot/properties/maxSize FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/memberSet FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/minSize FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/number FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/parentSlot IDENTIFIER
+resolved-loadout.schema.json#/$defs/slot/properties/settable FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/slot IDENTIFIER
+resolved-loadout.schema.json#/$defs/slot/properties/slotKind FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/standIn FACT_VALUE
+resolved-loadout.schema.json#/$defs/slot/properties/unknownPart FACT_VALUE
+resolved-loadout.schema.json#/$defs/weaponGroups/items/properties/firedBy FACT_VALUE
+resolved-loadout.schema.json#/properties/activeVersion IDENTIFIER
+resolved-loadout.schema.json#/properties/loadoutId IDENTIFIER
+resolved-loadout.schema.json#/properties/loanerId IDENTIFIER
+resolved-loadout.schema.json#/properties/shipId IDENTIFIER
+resolved-loadout.schema.json#/properties/slotsVersion IDENTIFIER
+resolved-loadout.schema.json#/properties/version IDENTIFIER
 saved-trade-route-list.schema.json#/properties/items/items/properties/contentVersion FACT_VALUE
 saved-trade-route-list.schema.json#/properties/items/items/properties/dataAt FACT_VALUE
 saved-trade-route-list.schema.json#/properties/items/items/properties/dataVersion IDENTIFIER
@@ -1292,6 +1420,9 @@ trade-route-job.schema.json#/$defs/duration/properties/seconds FACT_VALUE
 trade-route-job.schema.json#/$defs/figures/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/figures/properties/profitPerHour FACT_VALUE
 trade-route-job.schema.json#/$defs/figures/properties/seconds FACT_VALUE
+trade-route-job.schema.json#/$defs/jobLoadout/properties/chosenGone FACT_VALUE
+trade-route-job.schema.json#/$defs/jobLoadout/properties/craftedDrive FACT_VALUE
+trade-route-job.schema.json#/$defs/jobLoadout/properties/loadoutId FACT_VALUE
 trade-route-job.schema.json#/$defs/jobShip/properties/hangarShip FACT_VALUE
 trade-route-job.schema.json#/$defs/jobShip/properties/plannedScu FACT_VALUE
 trade-route-job.schema.json#/$defs/jobShip/properties/quantumDriveBt IDENTIFIER
@@ -1342,6 +1473,9 @@ trade-route-job.schema.json#/$defs/shipShare/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/shipShare/properties/profitPerHour FACT_VALUE
 trade-route-job.schema.json#/$defs/shipShare/properties/revenue FACT_VALUE
 trade-route-job.schema.json#/$defs/shipShare/properties/shipTypeBt IDENTIFIER
+trade-route-job.schema.json#/$defs/standIn/properties/reason FACT_VALUE
+trade-route-job.schema.json#/$defs/standIn/properties/slot IDENTIFIER
+trade-route-job.schema.json#/$defs/standIn/properties/slotKind FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/autoLoadFee FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/loadingSeconds FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/locationKind FACT_VALUE

@@ -46,11 +46,13 @@ interface ExchangeEntryRestorer {
    *
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the entry, newest first
-   * @return {@code null} when restored, else {@code CHANGED_AFTERWARDS}, {@code GONE} or, for a
-   *     refinery pickup that booked stock, {@code STOCK_BOOKED}
+   * @return {@code null} when restored, else {@code CHANGED_AFTERWARDS}, {@code GONE}, for a ship
+   *     that holds loadouts of the member's own {@code HOLDS_OWN_LOADOUTS} or, for a refinery
+   *     pickup that booked stock, {@code STOCK_BOOKED}
    */
   @Nullable
-  String restore(@NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group);
+  ExchangeUndoSkipReason restore(
+      @NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group);
 
   /**
    * Whether something other than the client's newest write changed an entry since, judged by the
@@ -80,9 +82,11 @@ interface ExchangeEntryRestorer {
    * @param clientId the client whose writes are undone
    * @param stampableUnits the member's active direct units while they hold KRT Member, loaded on
    *     first use
+   * @param ships the ships the undo locked, which also takes what it does with them
    */
   record UndoScope(
       @NotNull UUID member,
       @NotNull String clientId,
-      @NotNull Supplier<Set<UUID>> stampableUnits) {}
+      @NotNull Supplier<Set<UUID>> stampableUnits,
+      @NotNull ExchangeUndoShips ships) {}
 }

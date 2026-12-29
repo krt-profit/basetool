@@ -89,6 +89,20 @@
         }
       }
     },
+    "loadoutPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        }
+      ],
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "loadout.schema.json"
+          }
+        }
+      }
+    },
     "refineryOrderPage": {
       "allOf": [
         {

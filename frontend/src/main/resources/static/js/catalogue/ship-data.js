@@ -29,12 +29,6 @@ import { krtHooks } from '/js/kernel/krt-hooks.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { bindCatalogueList } from '/js/catalogue/catalogue-list.js';
 
-bindCatalogueList({
-    formSelector: '#ship-types-filter',
-    containerSelector: '#ship-types-results',
-    listUrl: '/ship-data',
-});
-
 /** The ship-type list's container, swapped in place by paging, search and refresh. */
 const RESULTS = '#ship-types-results';
 
@@ -47,44 +41,22 @@ const MANUFACTURER_TABLE = 'manufacturersTable';
 /** The id of the manufacturer table's search field. */
 const MANUFACTURER_SEARCH = 'filterManufacturers';
 
+const CATALOGUE_ROOM = { topicClass: 'CATALOGUE', topic: 'catalogue' };
+const COALESCE_MS = 1500;
+
 /**
- * Tells whether the focus is inside the manufacturer table, so a `catalogue` change waits behind
- * the live-sync pill as it does while the ship-type list holds the focus.
+ * Holds a catalogue change while the other table has focus.
  *
- * @returns {boolean} true while an element inside the table has the focus
+ * @param {string} selector the other table's container
+ * @returns {boolean} whether the focus holds back both tables
  */
-function manufacturersHoldFocus() {
-    const container = document.querySelector(MANUFACTURERS);
-    const active = document.activeElement;
-    return !!container && !!active && container.contains(active);
+function holdsFocus(selector) {
+    return !!document.activeElement?.closest(selector);
 }
 
-/**
- * Re-renders the manufacturer table in place; it lists every manufacturer, so the swap carries
- * neither the ship-type search nor its page.
- */
-function refreshManufacturers() {
-    krtFetch.swap({
-        url: window.location.pathname,
-        container: MANUFACTURERS,
-        fragmentValue: 'manufacturers',
-        history: false,
-        preserveScroll: true,
-    });
-}
-
-/**
- * The ship-type list's seam in the global catalogue room (REQ-FE-010): a concept-ship override,
- * a ship type's or a manufacturer's visibility change, an APPLY or a sync announces `catalogue`,
- * which re-renders the list on its current page and the manufacturer table. A catalogue trigger
- * that can have changed the column „Loaner" announces `loaners`, which re-renders the list with
- * it: a loaner revision applied or rolled back, a mapping, a pair override and a ship-type merge
- * always, a concept-ship override and a P4K write when a grant or a ship type's name, P4K GUID or
- * retirement changed (REQ-ADMIN-001, REQ-HANGAR-040).
- */
-const sections = krtPageSections.create({
-    topicClass: 'CATALOGUE',
-    topic: 'catalogue',
+/** The paginated ship-type list receives both catalogue and loaner changes. */
+const shipTypes = krtPageSections.create({
+    ...CATALOGUE_ROOM,
     sections: {
         catalogue: { container: RESULTS, fragmentValue: 'results' },
         loaners: { container: RESULTS, fragmentValue: 'results' },
@@ -93,15 +65,45 @@ const sections = krtPageSections.create({
         return window.location.pathname + window.location.search;
     },
     receiver: {
-        coalesceMs: 1500,
-        busyTest: (sectionKey) => sectionKey === 'catalogue' && manufacturersHoldFocus(),
-        refresh(sectionKeys, run) {
-            run(sectionKeys);
-            if (sectionKeys.includes('catalogue')) {
-                refreshManufacturers();
-            }
-        },
+        coalesceMs: COALESCE_MS,
+        busyTest: (sectionKey) => sectionKey === 'catalogue' && holdsFocus(MANUFACTURERS),
     },
+});
+
+/** The full manufacturer table tracks catalogue changes independently of ship-type swaps. */
+const manufacturers = krtPageSections.create({
+    ...CATALOGUE_ROOM,
+    sections: {
+        catalogue: { container: MANUFACTURERS, fragmentValue: 'manufacturers' },
+    },
+    pageUrl: () => window.location.pathname,
+    receiver: {
+        coalesceMs: COALESCE_MS,
+        busyTest: () => holdsFocus(RESULTS),
+    },
+});
+
+/**
+ * A local swap can remove the focused control that kept either table waiting.
+ *
+ * @param {KrtPageSections} table the table whose fragment covers all its keys
+ * @param {KrtSectionRefreshOpts} options the local navigation or row refresh
+ * @returns {Promise<boolean>} whether the table was shown
+ */
+async function refreshTable(table, options) {
+    const [shown] = await table.refresh(Object.keys(table.sections), options);
+    if (shown) {
+        shipTypes.receiver?.flushReadyDeferred();
+        manufacturers.receiver?.flushReadyDeferred();
+    }
+    return shown;
+}
+
+const afterShipNavigation = bindCatalogueList({
+    formSelector: '#ship-types-filter',
+    containerSelector: RESULTS,
+    listUrl: '/ship-data',
+    navigate: (url) => refreshTable(shipTypes, { navigateTo: url }),
 });
 
 /** The administrators' banner „Loaner-Matrix wartet", absent for a member. */
@@ -121,7 +123,7 @@ if (document.querySelector(LOANER_BANNER)) {
         pageUrl() {
             return window.location.pathname;
         },
-        receiver: { coalesceMs: 1500 },
+        receiver: { coalesceMs: COALESCE_MS },
     });
 }
 
@@ -188,10 +190,27 @@ document.addEventListener('krt:swapped', (event) => {
 });
 
 /**
- * Sets a ship type's concept-ship override from a press on a segment of its control
- * (REQ-P4K-081): the arrow keys move nothing, so no override on the way is written. The list is
- * re-rendered after a success and carries the override's new counter; a failure leaves the control
- * on the override the page showed, and a stale counter opens the conflict confirm.
+ * Saves a catalogue row and refreshes the table that owns it.
+ *
+ * @param {KrtPageSections} table the table containing the submitted control
+ * @param {KrtWriteOpts} options the row's request
+ * @param {string} confirmation the localized success message
+ */
+async function saveCatalogueRow(table, options, confirmation) {
+    const result = await table.write({
+        ...options,
+        method: 'POST',
+        toast: false,
+        conflict: shipDataConflict,
+    });
+    if (!result.ok) return;
+    showFrontendSuccessToast(confirmation);
+    if (table === shipTypes) await afterShipNavigation?.();
+    await refreshTable(table, { broadcast: false });
+}
+
+/**
+ * Sets the concept-ship override when the administrator presses a different segment (REQ-P4K-081).
  *
  * @param {HTMLElement} segment the segment the administrator pressed
  */
@@ -203,34 +222,22 @@ function changeConceptOverride(segment) {
     const i18n = shipDataI18n;
     const state = segment.dataset.value || '';
     const name = setting.dataset.shipTypeName || '';
-    sections
-        .write({
-            method: 'POST',
+    void saveCatalogueRow(
+        shipTypes,
+        {
             url: `/ship-data/ship-types/${encodeURIComponent(setting.dataset.shipTypeId || '')}/concept-override`,
             payload: { state, version: Number(setting.dataset.version || '0') },
             submitter: segment,
-            toast: false,
             errorMessage: i18n.conceptError,
-            conflict: shipDataConflict,
-        })
-        .then((result) => {
-            if (!result.ok) {
-                return;
-            }
-            showFrontendSuccessToast(
-                (i18n[`conceptSaved.${state}`] || i18n.saved).replace('{0}', () => name),
-            );
-            sections.refresh('catalogue', { broadcast: false });
-        });
+        },
+        (i18n[`conceptSaved.${state}`] || i18n.saved).replace('{0}', () => name),
+    );
 }
 
 krtEvents.on('click', 'shipdata-concept-setting', changeConceptOverride);
 
 /**
- * Hides or shows a ship type or a manufacturer from its toggle (REQ-ADMIN-001). The write goes
- * through the section seam; after a success the manufacturer table or, for a ship type, the list on
- * its page is re-rendered, so the page shows the new state without waiting for the `catalogue`
- * frame the backend announces to the peers. A failure leaves the toggle as the page showed it.
+ * Hides or shows a ship type or a manufacturer from its toggle (REQ-ADMIN-001).
  *
  * @param {HTMLFormElement} form the toggle's form, whose hidden input carries the flag to set
  */
@@ -239,28 +246,16 @@ function toggleVisibility(form) {
         form.querySelector('input[name="hidden"]')
     );
     const desired = hiddenInput ? hiddenInput.value === 'true' : true;
-    const table = document.querySelector(MANUFACTURERS);
-    const inTable = !!table && table.contains(form);
-    sections
-        .write({
-            method: 'POST',
+    const table = form.closest(MANUFACTURERS) ? manufacturers : shipTypes;
+    void saveCatalogueRow(
+        table,
+        {
             url: `${form.getAttribute('action')}?hidden=${desired}`,
             submitter: form.querySelector('button[type="submit"]'),
-            toast: false,
             errorMessage: shipDataI18n.toggleError,
-            conflict: shipDataConflict,
-        })
-        .then((result) => {
-            if (!result.ok) {
-                return;
-            }
-            showFrontendSuccessToast(shipDataI18n.saved);
-            if (inTable) {
-                refreshManufacturers();
-            } else {
-                sections.refresh('catalogue', { broadcast: false });
-            }
-        });
+        },
+        shipDataI18n.saved,
+    );
 }
 
 document.addEventListener('DOMContentLoaded', () => {

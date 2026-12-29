@@ -97,11 +97,14 @@
       "exchange/admin-exchange-clients.js",
       "exchange/connected-apps-confirm.js",
       "exchange/connected-apps-hidden-loaners.js",
+      "exchange/connected-apps-left-out.js",
+      "exchange/connected-apps-undo-outcome.js",
       "exchange/connected-apps.js"
     ],
     "hangar": [
       "hangar/hangar-import.js",
       "hangar/hangar-kind-filter.js",
+      "hangar/hangar-list.js",
       "hangar/hangar-squadron.js",
       "hangar/hangar.js",
       "hangar/loaner-dialog.js",
@@ -221,6 +224,7 @@
       "kernel/krt-list-count.js",
       "kernel/krt-list-filter.js",
       "kernel/krt-location-filter.js",
+      "kernel/krt-live-sync-marks.js",
       "kernel/krt-live-sync.js",
       "kernel/krt-localised-name.js",
       "kernel/krt-maintenance.js",

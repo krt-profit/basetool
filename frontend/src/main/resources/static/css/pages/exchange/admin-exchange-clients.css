@@ -95,6 +95,7 @@
     .xc-undo-skipped {
         margin: 0.5rem 0 0;
         padding-left: 1rem;
+        overflow-wrap: anywhere;
     }
 
     @media (width <= 768px) {

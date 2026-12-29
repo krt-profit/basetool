@@ -50,6 +50,50 @@ const answer = (it, isYes) =>
 
 const notice = (it, name) => it.find(`#loadout-slot-nose [data-note-${name}]`);
 
+/** Starts reading a note changed in another tab, before the member touches the editor. */
+async function startPeerRefresh() {
+    const it = openNoted();
+    it.server.setNote('l1', 'nose', 'fremd');
+    const editor = it.find('#loadout-editor');
+    it.page.window.peerChanged(
+        ['loadouts'],
+        () =>
+            !editor.contains(it.page.document.activeElement) &&
+            !editor.querySelector('form[data-krt-unsaved]'),
+    );
+    await it.page.clock.pass(0);
+    assert.match(it.writes('GET', '')[0].url, /fragment=editor/);
+    return it;
+}
+
+test('a note edited during a peer refresh keeps its version even after losing focus', async () => {
+    const it = await startPeerRefresh();
+    await write(it, 'neu');
+    await it.page.tabTo(it.find('#elsewhere'));
+    await it.idle();
+    await save(it);
+    const [request] = it.writes('PUT', '/notes/n1');
+    assert.deepEqual(request.body, { text: 'neu', version: 1 });
+    assert.equal(request.status, 409);
+    assert.equal(it.server.note('l1', 'nose'), 'fremd');
+    assert.equal(it.note('nose').value, 'neu');
+    assert.equal(notice(it, 'stored-text').textContent, 'fremd');
+});
+
+test('a note focused during a peer refresh stays in place until the next read', async () => {
+    const it = await startPeerRefresh();
+    const note = it.note('nose');
+    await it.page.tabTo(note);
+    await it.idle();
+    assert.ok(it.note('nose') === note);
+    assert.equal(note.value, 'alt');
+    await it.page.tabTo(it.find('#elsewhere'));
+    it.page.window.peerChanged(['loadouts']);
+    await it.idle();
+    assert.equal(it.note('nose').value, 'fremd');
+    assert.deepEqual([...it.page.window.broadcasts], []);
+});
+
 test('what is typed outlives a new rendering and makes leaving ask', async () => {
     const it = openNoted();
     await write(it, 'neu');

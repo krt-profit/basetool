@@ -26,7 +26,9 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Request normalisation and model wiring of the paginated catalogue lists on {@code
@@ -35,8 +37,9 @@ import org.springframework.ui.Model;
  * @param page the zero-based page index, never negative
  * @param size the page size, one of {@link #PAGE_SIZES}
  * @param query the stripped name search, or {@code null} when none was given
+ * @param resultsOnly whether the browser is replacing the displayed list
  */
-record CatalogueListPaging(int page, int size, @Nullable String query) {
+record CatalogueListPaging(int page, int size, @Nullable String query, boolean resultsOnly) {
 
   /** The page sizes the list footer offers. */
   static final @Unmodifiable List<Integer> PAGE_SIZES = List.of(25, 50, 100);
@@ -54,40 +57,35 @@ record CatalogueListPaging(int page, int size, @Nullable String query) {
    * @param page the requested page, may be {@code null}
    * @param size the requested size, may be {@code null}
    * @param query the requested search, may be {@code null}
+   * @param fragment the requested fragment, if any
    * @return the normalised paging
    */
   @Contract(pure = true)
   static @NotNull CatalogueListPaging of(
-      @Nullable Integer page, @Nullable Integer size, @Nullable String query) {
+      @Nullable Integer page,
+      @Nullable Integer size,
+      @Nullable String query,
+      @Nullable String fragment) {
     return new CatalogueListPaging(
         page == null || page < 0 ? 0 : page,
         size != null && PAGE_SIZES.contains(size) ? size : DEFAULT_PAGE_SIZE,
-        query == null || query.isBlank() ? null : query.strip());
+        query == null || query.isBlank() ? null : query.strip(),
+        RESULTS_FRAGMENT.equalsIgnoreCase(fragment));
   }
 
   /**
-   * Tells whether the request asks for the results fragment instead of the full page.
+   * Requires a page with a row list before replacing displayed rows.
    *
-   * @param fragment the {@code fragment} request parameter, may be {@code null}
-   * @return {@code true} for {@code fragment=results}
-   */
-  @Contract(pure = true)
-  static boolean wantsResults(@Nullable String fragment) {
-    return RESULTS_FRAGMENT.equalsIgnoreCase(fragment);
-  }
-
-  /**
-   * Substitutes an empty page for a missing backend body.
-   *
-   * @param response the backend page, may be {@code null}
+   * @param response the requested backend page
    * @param <T> the row type
-   * @return {@code response}, or an empty page at this paging's index and size
+   * @return the page, including a search with no matches
+   * @throws ResponseStatusException if the backend omitted the page or its content
    */
-  @NotNull
-  <T> PageResponse<T> orEmpty(@Nullable PageResponse<T> response) {
-    return response != null
-        ? response
-        : new PageResponse<>(List.of(), page, size, 0L, 0, List.of());
+  static <T> @NotNull PageResponse<T> requirePage(@Nullable PageResponse<T> response) {
+    if (response == null || response.content() == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+    }
+    return response;
   }
 
   /**
@@ -102,23 +100,30 @@ record CatalogueListPaging(int page, int size, @Nullable String query) {
   }
 
   /**
-   * Adds the shared list attributes under the given prefix: {@code <prefix>Page}, {@code query},
-   * {@code pageSize}, {@code pageSizes} and {@code paginationBaseUrl}.
+   * Adds the rows and pagination attributes, allowing an empty fallback on full pages.
    *
    * @param model the page model
    * @param prefix the list's model prefix, e.g. {@code materials}
-   * @param response the page that is rendered
+   * @param response the backend page, or {@code null} for the full-page fallback
    * @param path the page path for the pagination links
+   * @return the page used to render the list
    */
-  void addTo(
+  @NotNull
+  PageResponse<?> addTo(
       @NotNull Model model,
       @NotNull String prefix,
-      @NotNull PageResponse<?> response,
+      @Nullable PageResponse<?> response,
       @NotNull String path) {
-    model.addAttribute(prefix + "Page", response);
+    PageResponse<?> displayed = resultsOnly ? requirePage(response) : response;
+    if (displayed == null) {
+      displayed = new PageResponse<>(List.of(), page, size, 0L, 0, List.of());
+    }
+    model.addAttribute(prefix, displayed.content());
+    model.addAttribute(prefix + "Page", displayed);
     model.addAttribute("query", query);
     model.addAttribute("pageSize", size);
     model.addAttribute("pageSizes", PAGE_SIZES);
     model.addAttribute("paginationBaseUrl", baseUrl(path));
+    return displayed;
   }
 }

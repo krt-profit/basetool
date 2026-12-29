@@ -36,7 +36,7 @@ import {
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
-import { bindListFilter } from '/js/kernel/krt-list-filter.js';
+import { bindHangarList } from '/js/hangar/hangar-list.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 
@@ -209,26 +209,31 @@ function initMemberHangar() {
             return `${baseUrl}${query ? `?${query}` : ''}`;
         },
         topic: memberTopic,
-        receiver: { coalesceMs: 1500, refresh: applyPeerChange },
+        receiver: {
+            coalesceMs: 1500,
+            // A ship can disappear with its loadouts. A resync names only the list.
+            expand: (keys) =>
+                keys.some((key) => key === 'ships' || key === 'loadouts')
+                    ? ['ships', 'loadouts']
+                    : keys,
+            refresh: applyPeerChange,
+        },
     });
     document.addEventListener('krt:loadouts-written', () => {
         memberSections.refresh('ships', { broadcast: false });
     });
 
     /**
-     * Shows a peer's change. One of a loadout shows an open window anew at once and leaves the list
-     * to the rules of its own section.
+     * Refreshes the open window even when a pending search holds back the list.
      *
      * @param {string[]} keys the changed sections
      * @param {(keys: string[]) => void} run re-renders sections
      */
     function applyPeerChange(keys, run) {
-        const listed = keys.filter((key) => key !== 'loadouts');
-        if (listed.length < keys.length) {
+        if (keys.includes('loadouts')) {
             document.dispatchEvent(new CustomEvent('krt:loadouts-changed'));
-            memberSections.receiver?.apply(['ships']);
         }
-        if (listed.length) run(listed);
+        if (keys.includes('ships')) run(['ships']);
     }
 
     /**
@@ -262,7 +267,7 @@ function initMemberHangar() {
         renderSelection();
     });
 
-    bindListFilter({
+    bindHangarList(memberSections, {
         form: /** @type {HTMLFormElement | null} */ (
             document.getElementById('member-hangar-filter-form')
         ),
@@ -664,21 +669,6 @@ function initMemberHangar() {
             afterWrite();
         },
     });
-
-    krtFetch.bindSwap({ container: RESULTS, history: true });
 }
 
 document.addEventListener('DOMContentLoaded', initMemberHangar);
-
-document.addEventListener('DOMContentLoaded', () => {
-    if (!document.querySelector('#member-hangar-results')) return;
-    krtPageSections.create({
-        topicClass: 'CATALOGUE',
-        topic: 'catalogue',
-        sections: { catalogue: { container: '#member-hangar-results' } },
-        pageUrl() {
-            return window.location.pathname + window.location.search;
-        },
-        receiver: { coalesceMs: 1500 },
-    });
-});

@@ -42,12 +42,11 @@ public interface MemberLoadoutReader {
    * @param after the id the page starts after, or {@code null} for the first page
    * @param size the most loadouts to answer, 1 to {@link #MAX_LOADOUTS}
    * @param notes whether the caller may know about the private notes
-   * @return the page, shorter than asked for only at the end
+   * @return the page, and whether another loadout follows it
    * @throws IllegalArgumentException when the size is out of range
    */
   @NotNull
-  @Unmodifiable
-  List<MemberLoadout> page(
+  MemberLoadoutPage page(
       @NotNull UUID memberId, @Nullable UUID after, int size, @NotNull NotesAccess notes);
 
   /**
@@ -63,4 +62,20 @@ public interface MemberLoadoutReader {
   @Unmodifiable
   List<MemberLoadout> byIds(
       @NotNull UUID memberId, @NotNull Collection<UUID> loadoutIds, @NotNull NotesAccess notes);
+
+  /**
+   * Counts a member's loadouts, dormant ones included.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @return the number of loadouts on the member's ships and loaners
+   */
+  long count(@NotNull UUID memberId);
+
+  /**
+   * Counts the private notes on a member's loadouts, for a caller with the right to them.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @return the number of notes, those of dormant loadouts and gone slots included
+   */
+  long countNotes(@NotNull UUID memberId);
 }

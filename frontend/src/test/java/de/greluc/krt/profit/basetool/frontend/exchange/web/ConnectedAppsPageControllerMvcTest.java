@@ -44,8 +44,14 @@ import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedInstallationDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoRequestDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoResultDto;
+import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoResultDto.LeftOutItem;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotName;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotStep;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -59,6 +65,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -107,7 +114,8 @@ class ConnectedAppsPageControllerMvcTest {
                     "BLUEPRINT",
                     "BLUEPRINT_REMOVE",
                     "Arclight <i>Pistol</i>",
-                    true)));
+                    true)),
+            2);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
   }
 
@@ -153,6 +161,113 @@ class ConnectedAppsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
+  void theRunningSharesOfAnApplicationAreNamed_andAskedAboutBeforeItIsDisconnected()
+      throws Exception {
+    stubApps();
+
+    mockMvc
+        .perform(get("/connected-apps").locale(Locale.GERMAN))
+        .andExpect(content().string(containsString("data-shares=\"2\"")))
+        .andExpect(content().string(containsString("Freigaben dieser Anwendung: 2")))
+        .andExpect(content().string(containsString("gestartet hat, laufen weiter: {0}")));
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theUndoPeriodComesBeforeTheWarningsAndTheActionsStayInTheFooter() throws Exception {
+    assertThat(page("de"))
+        .containsSubsequence(
+            "id=\"ca-undo-form\"",
+            "id=\"ca-undo-span\"",
+            "<ul class=\"help-card__list",
+            "class=\"krt-modal-foot\"",
+            "data-testid=\"ca-undo-submit\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theUndoQuestionIsShortAndListsWhatToExpect_inGerman() throws Exception {
+    String html = page("de");
+
+    UndoQuestion question = UndoQuestion.of(html, "ca-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Setzt die Änderungen der App zurück, auch an Raffinerieaufträgen und im gemeinsamen"
+                + " Lager. Ausgenommen sind Bankanträge und Aufträge, die du selbst im Basetool"
+                + " korrigierst.");
+    assertThat(question.points())
+        .containsExactly(
+            "Was du oder andere danach geändert haben, bleibt.",
+            "Freigaben der App aus dieser Zeit enden. Bei zurückgesetztem Schiffstyp enden auch"
+                + " deine.",
+            "Fällt ein Loaner weg, sind alle Loadouts und Freigaben darauf endgültig verloren, auch"
+                + " deine.",
+            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Wähle ein"
+                + " wiederhergestelltes Loadout für den Einsatz erneut aus.");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theUndoQuestionIsShortAndListsWhatToExpect_inEnglish() throws Exception {
+    String html = page("en");
+
+    UndoQuestion question = UndoQuestion.of(html, "ca-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Sets back what this application changed for you during the chosen period,"
+                + " refinery orders and the shared warehouse of your org units included. Bank"
+                + " requests and job orders are not undone; you change those yourself in the"
+                + " Basetool.");
+    assertThat(question.points())
+        .containsExactly(
+            "Whatever you or others changed afterwards stays.",
+            "Shares it started in that time end. On ships whose type is set back, yours"
+                + " end too.",
+            "Losing a loaner deletes all its loadouts and shares, including yours. Undo cannot"
+                + " bring them back.",
+            "Undo does not restore notes, Materialbörse offers or sale proceeds. Select a restored"
+                + " loadout again for its mission.");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theReasonsOfASkippedLoadoutAreNamed_inGerman() throws Exception {
+    assertThat(page("de"))
+        .contains("trägt ein Loadout oder eine Notiz von dir")
+        .contains("oder ein Loadout, das du geteilt oder für")
+        .contains("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")
+        .contains("von dir geteilt oder für einen offenen");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theReasonsOfASkippedLoadoutAreNamed_inEnglish() throws Exception {
+    assertThat(page("en"))
+        .contains("holds a loadout or note of yours")
+        .contains("or a loadout you shared or chose for an")
+        .contains("could not be made active again, none is active now")
+        .contains("shared by you or chosen for an open");
+  }
+
+  /**
+   * Renders the page with the stubbed applications.
+   *
+   * @param language the language of the texts
+   * @return the page
+   * @throws Exception when the request fails
+   */
+  private String page(String language) throws Exception {
+    stubApps();
+    return mockMvc
+        .perform(get("/connected-apps").param("lang", language))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
   void theOrgUnitsCapabilityIsNamedInGermanAndEnglish() throws Exception {
     ConnectedAppDto app =
         new ConnectedAppDto(
@@ -160,7 +275,8 @@ class ConnectedAppsPageControllerMvcTest {
             "VerseKit",
             List.of("exchange.connect", "exchange.orgunits.read"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -188,7 +304,8 @@ class ConnectedAppsPageControllerMvcTest {
                 "exchange.refinery.write",
                 "exchange.refinery.store"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -246,7 +363,8 @@ class ConnectedAppsPageControllerMvcTest {
                         action,
                         "ARC-L1",
                         false))
-                .toList());
+                .toList(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     String german =
@@ -286,7 +404,8 @@ class ConnectedAppsPageControllerMvcTest {
                 "exchange.orgstock.details",
                 "exchange.orgstock.write"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -337,7 +456,8 @@ class ConnectedAppsPageControllerMvcTest {
             "VerseKit",
             List.of("exchange.connect"),
             List.of(new ConnectedInstallationDto(INSTALLATION, "Desktop", null, null, false)),
-            List.of());
+            List.of(),
+            0);
     when(backendApiClient.get(eq("/api/v1/connected-apps"), anyTypeRef())).thenReturn(List.of(app));
 
     mockMvc
@@ -447,7 +567,7 @@ class ConnectedAppsPageControllerMvcTest {
         .contains("class=\"grid-auto ca-apps\"")
         .contains(
             "<section class=\"card ca-app\" data-client-id=\"versekit\""
-                + " data-focus-id=\"versekit\">")
+                + " data-focus-id=\"versekit\" data-shares=\"2\">")
         .contains("class=\"data-table data-table--stack ca-installations\"")
         .contains("class=\"data-table data-table--stack ca-activity\"")
         .contains("class=\"btn btn-quiet-danger btn-xs\" data-ca-disconnect-client")
@@ -488,16 +608,24 @@ class ConnectedAppsPageControllerMvcTest {
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
   void anUndoIsRelayedAndItsResultComesBack() throws Exception {
-    when(backendApiClient.post(
+    when(backendApiClient.postWithin(
             eq("/api/v1/connected-apps/{clientId}/undo"),
             any(ExchangeUndoRequestDto.class),
             eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
             eq("versekit")))
         .thenReturn(
             new ExchangeUndoResultDto(
                 2,
                 List.of(
-                    new ExchangeUndoResultDto.Skipped("STOCK", "Laranite", "CHANGED_AFTERWARDS"))));
+                    new ExchangeUndoResultDto.Skipped("STOCK", "Laranite", "CHANGED_AFTERWARDS")),
+                List.of("Cargo"),
+                1,
+                List.of(),
+                0,
+                List.of(),
+                0,
+                1));
 
     mockMvc
         .perform(
@@ -508,14 +636,98 @@ class ConnectedAppsPageControllerMvcTest {
                 .with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restored").value(2))
-        .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"));
+        .andExpect(jsonPath("$.endedShares").value(1))
+        .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"))
+        .andExpect(jsonPath("$.inactiveLoadouts[0]").value("Cargo"));
 
     verify(backendApiClient)
-        .post(
+        .postWithin(
             eq("/api/v1/connected-apps/{clientId}/undo"),
             eq(new ExchangeUndoRequestDto(Instant.parse("2026-09-27T10:00:00Z"))),
             eq(ExchangeUndoResultDto.class),
+            eq(Duration.ofSeconds(80)),
             eq("versekit"));
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void whatAnUndoLeftOut_isNamedByTheSlotsOfTheLoadoutPage() throws Exception {
+    SlotStep turret =
+        new SlotStep(
+            "hardpoint_remote_top",
+            new SlotName(LoadoutSlotKind.TURRET, List.of(SlotPosition.TOP), null),
+            null);
+    SlotStep gun =
+        new SlotStep(
+            "hardpoint_remote_top/gun_02",
+            new SlotName(LoadoutSlotKind.WEAPON_GUN, List.of(), 2),
+            null);
+    when(backendApiClient.postWithin(
+            eq("/api/v1/connected-apps/{clientId}/undo"),
+            any(ExchangeUndoRequestDto.class),
+            eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
+            eq("versekit")))
+        .thenReturn(
+            new ExchangeUndoResultDto(
+                1,
+                List.of(),
+                List.of(),
+                0,
+                List.of(
+                    new LeftOutItem("Escort", gun.path(), "Badger", null, List.of(turret, gun)),
+                    new LeftOutItem("Escort", "hardpoint_gone", "Badger", null, List.of()),
+                    new LeftOutItem("Escort", null, "Twilight", null, List.of())),
+                3,
+                List.of(),
+                0,
+                0));
+
+    undo("de")
+        .andExpect(
+            jsonPath("$.leftOut[0].slot").value("Ferngesteuerter Turm Oberseite › Waffenplatz 2"))
+        .andExpect(jsonPath("$.leftOut[1].slot").value("hardpoint_gone"))
+        .andExpect(jsonPath("$.leftOut[2].part").value("Twilight"))
+        .andExpect(jsonPath("$.leftOutTotal").value(3));
+    undo("en").andExpect(jsonPath("$.leftOut[0].slot").value("Remote turret top › Weapon mount 2"));
+  }
+
+  private ResultActions undo(String language) throws Exception {
+    return mockMvc
+        .perform(
+            post("/connected-apps/versekit/undo")
+                .param("lang", language)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"since\":\"2026-09-27T10:00:00Z\"}")
+                .with(csrf()))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void anUndoRefusedBesideAnotherOne_reachesTheMemberWithItsOwnText() throws Exception {
+    String text = "Another undo is still running.";
+    when(backendApiClient.postWithin(
+            eq("/api/v1/connected-apps/{clientId}/undo"),
+            any(ExchangeUndoRequestDto.class),
+            eq(ExchangeUndoResultDto.class),
+            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
+            eq("versekit")))
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 409, "EXCHANGE_UNDO_RUNNING", null, List.of(), text));
+
+    mockMvc
+        .perform(
+            post("/connected-apps/versekit/undo")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"since\":\"2026-09-27T10:00:00Z\"}")
+                .with(csrf()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("EXCHANGE_UNDO_RUNNING"))
+        .andExpect(jsonPath("$.detail").value(text));
   }
 
   @Test
@@ -527,6 +739,8 @@ class ConnectedAppsPageControllerMvcTest {
         .perform(get("/connected-apps"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("data-ca-undo")))
+        .andExpect(content().string(containsString("data-inactive-loadouts-title=\"")))
+        .andExpect(content().string(containsString("data-unknown-title=\"")))
         .andExpect(content().string(containsString("id=\"ca-undo-modal\"")))
         .andExpect(content().string(containsString("id=\"ca-undo-result\"")));
   }

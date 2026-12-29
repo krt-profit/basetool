@@ -24,6 +24,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -128,6 +129,25 @@ public interface MissionLoadoutChoiceRepository extends JpaRepository<MissionLoa
           + OPEN_WITH_OWNER)
   List<UUID> findOpenMissionsOfOwner(
       @Param("ownerId") UUID ownerId, @Param("finished") Collection<String> finished);
+
+  /**
+   * Picks the loadouts that an unfinished mission has chosen.
+   *
+   * @param loadoutIds the loadouts
+   * @param finished the statuses of a finished mission
+   * @return those that are chosen, each once
+   */
+  @Query(
+      """
+      SELECT DISTINCT c.loadoutId
+      FROM MissionLoadoutChoice c JOIN MissionUnit u ON u.id = c.id JOIN u.mission m
+        JOIN u.ship s
+      WHERE c.loadoutId IN :loadoutIds AND c.shipId = s.id AND
+      """
+          + OPEN_WITH_OWNER)
+  Set<UUID> findChosenAmong(
+      @Param("loadoutIds") Collection<UUID> loadoutIds,
+      @Param("finished") Collection<String> finished);
 
   /**
    * Names the unfinished missions some loadouts are chosen for.

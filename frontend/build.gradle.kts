@@ -831,6 +831,27 @@ val testLiveSyncJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/joborder/orders-money-preview.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
+  }
+
+val testDashboardWidgetsJs =
+  registerNodeScriptTest(
+    "testDashboardWidgetsJs",
+    "Regression tests for the marks a dashboard joins its live rooms with.",
+    "scripts/dashboard-widgets.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/dashboard/dashboard-widgets.js"),
+    )
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testUnsavedChangesJs =
@@ -915,6 +936,20 @@ val testMissionTemplateDraftJs =
     )
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/mission/mission-draft-rows.js"),
+    )
+  }
+
+val testMissionTemplatesJs =
+  registerNodeScriptTest(
+    "testMissionTemplatesJs",
+    "Regression tests for the live list of the mission templates (REQ-FE-015).",
+    "scripts/mission-templates.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-templates.js"),
     )
   }
 
@@ -1042,8 +1077,7 @@ val testKrtFetchSwapPressJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
-    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-press.js"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testPageSectionsJs =
@@ -1054,10 +1088,7 @@ val testPageSectionsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
-    )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testLockHeldJs =
@@ -1694,8 +1725,8 @@ val testMissionLoadoutsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/mission-loadouts.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-places.js"),
     )
@@ -1968,6 +1999,19 @@ val testHangarPageJs =
     inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar.js"),
+    )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-list.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/member-hangar.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
     )
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/hangar/ship-loadout-loss.js"),
@@ -3284,16 +3328,11 @@ val testShipDataLiveSyncJs =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/catalogue-list.js"),
+    )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
-    )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
-    )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
-    )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
     )
   }
 
@@ -3318,7 +3357,7 @@ val testHiddenLoanersJs =
 val testConnectedAppsConfirmJs =
   registerNodeScriptTest(
     "testConnectedAppsConfirmJs",
-    "Regression tests for the confirmation page of a held change set: what the member reads after each refusal.",
+    "Regression tests for the confirmation page of a held change set: what the member reads before and after confirming.",
     "scripts/connected-apps-confirm.test.mjs",
     "npmSetup",
   ) {
@@ -3339,6 +3378,36 @@ val testConnectedAppsConfirmJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
     )
+  }
+
+val testUndoLeftOutJs =
+  registerNodeScriptTest(
+    "testUndoLeftOutJs",
+    "Regression tests for the items an undo names as lost: one line per slot or paint and the rest of a cut list.",
+    "scripts/connected-apps-left-out.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-left-out.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
+val testUndoOutcomeJs =
+  registerNodeScriptTest(
+    "testUndoOutcomeJs",
+    "Regression tests for the failed answers of an undo: an open outcome is told on the page, a refusal shows its own text.",
+    "scripts/connected-apps-undo-outcome.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/exchange"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testOwnerPickerJs =
@@ -3730,6 +3799,8 @@ tasks.named("check").configure {
     testShipDataConceptJs,
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
+    testUndoLeftOutJs,
+    testUndoOutcomeJs,
     testConnectedAppsConfirmJs,
     testOwnerPickerJs,
     testOrdersDetailInventoryJs,
@@ -3750,11 +3821,13 @@ tasks.named("check").configure {
     typecheckJs,
     testGenApiTypes,
     testLiveSyncJs,
+    testDashboardWidgetsJs,
     testUnsavedChangesJs,
     testDraftsJs,
     testOrderItemDraftsJs,
     testMissionCreateDraftJs,
     testMissionTemplateDraftJs,
+    testMissionTemplatesJs,
     testMissionPlanningRowsDraftJs,
     testRefineryEditDraftJs,
   )

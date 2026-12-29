@@ -191,12 +191,12 @@ groups:
           description: "Within the last 24 hours a P4K APPLY's settlement after its commit failed (source=apply), or the daily loaner repair run had to settle concept marks an APPLY left pending or failed to (source=repair). The committed APPLY stands; until its marks are settled, ships of a type whose concept mark moved keep their old state and members keep loaners the catalogue no longer grants. Check the backend log for the settlement's ERROR line and the CATALOGUE_P4K_LOANERS_SETTLED events; the repair run at 03:30 UTC settles what is still pending."
 
       - alert: LoanerWritesRefused
-        expr: sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[15m]) or increase(basetool_ship_lock_refusals_total[15m])) > 5
+        expr: sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[15m]) or increase(basetool_ship_lock_refusals_total[15m])) > 5.5
         labels:
           severity: warning
         annotations:
           summary: "Ship or loaner writes refused (>5 in 15m)"
-          description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
+          description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. An admin's bulk undo of a connected application tries a locked member five times and so counts up to five for one member. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
 
       - alert: ExternalFetchErrors
         expr: sum by (source) (increase(basetool_external_fetch_errors_total{reason!="census"}[6h])) > 3
@@ -675,6 +675,15 @@ groups:
         annotations:
           summary: "Job-order exchange feed lags behind by over 5 minutes"
           description: "For 5 minutes the oldest job order marked for a fingerprint recomputation has waited more than 5 minutes, so connected applications see job-order changes late. Either the fingerprint worker stopped (JobOrderFingerprintWorkerStale) or it falls behind the marks (JobOrderFingerprintChurn). Check the backlog and the worker runs in the „Job orders“ row of the Exchange dashboard and the backend log of job_order_exchange_fingerprint; if a client's writes cause it, follow „Faulty release on job orders“ in arc42 §6 (REQ-OXCH-003, REQ-OBS-025)."
+
+      - alert: LoadoutStatusRecheckWaiting
+        expr: max(basetool_loadout_status_recheck_oldest_age_seconds) > 1800
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A loadout status recheck has waited for over 30 minutes"
+          description: "For 5 minutes the oldest catalogue change whose loadouts wait to be compared once more has waited more than 30 minutes, although the recheck runs right after the change and again every 5 minutes. Connected applications then miss that a loadout saved while the change was open has another status; nothing else is affected. Either one recheck fails on every run (ScheduledJobFailureStreak for loadout_status_recheck) or the job is not running. Read the backend log for „Loadout status recheck“ and the failing run (REQ-LXCH-003, REQ-OBS-030)."
 
       - alert: JobOrderFingerprintWorkerStale
         expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_fingerprint"} > 0)) > 600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_fingerprint"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_fingerprint"} == 1))

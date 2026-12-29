@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
+import de.greluc.krt.profit.basetool.backend.platform.api.BusyRetry;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -73,7 +74,7 @@ class UexItemTwinMerger {
     for (UexItemTwins.Twin twin : twins) {
       try {
         if (Boolean.TRUE.equals(
-            BusyReconciliationRetry.whileBusy(() ->
+            BusyRetry.whileBusy(() ->
                 chunkWriter.inNewTransaction(
                     () -> reconciliation.mergeUexTwin(twin, census, runId))))) {
           merged++;

@@ -42,6 +42,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.IntFunction;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -107,12 +108,8 @@ public class ShipDataPageController {
   private final FrontendAuthHelperService authHelper;
 
   /**
-   * Renders one page of the ship types, narrowed by a server-side name search, and the complete
-   * manufacturer catalogue, both including hidden entries (REQ-ADMIN-001), and seeds empty forms.
-   *
-   * <p>A backend failure sets an error key; a page walk that hits its safety cap sets {@code
-   * catalogTruncated} so the template warns (REQ-ADMIN-002). The results fragment loads the ship
-   * type page only, the manufacturers fragment the manufacturers only.
+   * Renders the ship catalogues together or one requested fragment (REQ-ADMIN-001). Only a full
+   * page uses the error banner for a failed catalogue read.
    *
    * @param query ship-type name fragment to search for, may be {@code null}
    * @param page zero-based ship-type page index, may be {@code null}
@@ -126,33 +123,27 @@ public class ShipDataPageController {
   @NotNull
   @GetMapping
   @PreAuthorize("isAuthenticated()")
-  @SuppressWarnings("unchecked")
   public String listData(
       @RequestParam(required = false) String query,
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String fragment,
       Model model) {
-    CatalogueListPaging paging = CatalogueListPaging.of(page, size, query);
-    paging.addTo(model, "shipTypes", paging.orEmpty(null), PATH);
-    model.addAttribute("shipTypes", List.of());
-    if (LOANER_BANNER_FRAGMENT.equals(fragment)) {
-      addLoanerBanner(model);
-      return "catalogue/ship-data :: loanerBanner";
-    }
-    if (CatalogueListPaging.wantsResults(fragment)) {
-      if (!SectionFallback.run(log, SECTION, () -> addShipTypePage(model, paging))) {
-        model.addAttribute(ERROR_ATTRIBUTE, LOAD_ERROR);
-      }
+    CatalogueListPaging paging = CatalogueListPaging.of(page, size, query, fragment);
+    if (paging.resultsOnly()) {
+      addShipTypePage(model, paging);
       return "catalogue/ship-data :: shipTypesResults";
     }
     if (MANUFACTURERS_FRAGMENT.equals(fragment)) {
-      if (!SectionFallback.run(log, SECTION, () -> addManufacturers(model))) {
-        model.addAttribute(ERROR_ATTRIBUTE, LOAD_ERROR);
-      }
+      addManufacturers(
+          model, index -> CatalogueListPaging.requirePage(catalogueClient.manufacturerPage(index)));
       return "catalogue/ship-data :: manufacturersResults";
     }
+    paging.addTo(model, "shipTypes", null, PATH);
     addLoanerBanner(model);
+    if (LOANER_BANNER_FRAGMENT.equals(fragment)) {
+      return "catalogue/ship-data :: loanerBanner";
+    }
 
     if (!model.containsAttribute("manufacturerForm")) {
       model.addAttribute("manufacturerForm", new ManufacturerForm("", "", "", "", ""));
@@ -191,10 +182,11 @@ public class ShipDataPageController {
    * @param paging the requested page, size and search
    */
   private void addShipTypePage(@NotNull Model model, @NotNull CatalogueListPaging paging) {
-    PageResponse<ShipTypeDto> shipTypesPage =
-        paging.orEmpty(listClient.shipTypes(paging.query(), paging.page(), paging.size()));
-    paging.addTo(model, "shipTypes", shipTypesPage, PATH);
-    model.addAttribute("shipTypes", shipTypesPage.content());
+    paging.addTo(
+        model,
+        "shipTypes",
+        listClient.shipTypes(paging.query(), paging.page(), paging.size()),
+        PATH);
     model.addAttribute(
         LOANERS,
         SectionFallback.load(
@@ -213,7 +205,7 @@ public class ShipDataPageController {
    */
   private void addCatalogs(@NotNull Model model, @NotNull CatalogueListPaging paging) {
     addShipTypePage(model, paging);
-    boolean manufacturersTruncated = addManufacturers(model);
+    boolean manufacturersTruncated = addManufacturers(model, catalogueClient::manufacturerPage);
 
     CompleteCatalog<ShipTypeDto> shipTypesCatalog =
         CatalogPages.fetchAll(catalogueClient::shipTypePage);
@@ -232,11 +224,12 @@ public class ShipDataPageController {
    * Adds every manufacturer, hidden ones included, sorted by name (REQ-ADMIN-001).
    *
    * @param model the ship-data model
+   * @param pageReader the manufacturer page source
    * @return {@code true} when the page walk hit its safety cap, so the list is incomplete
    */
-  private boolean addManufacturers(@NotNull Model model) {
-    CompleteCatalog<ManufacturerDto> catalog =
-        CatalogPages.fetchAll(catalogueClient::manufacturerPage);
+  private boolean addManufacturers(
+      @NotNull Model model, @NotNull IntFunction<PageResponse<ManufacturerDto>> pageReader) {
+    CompleteCatalog<ManufacturerDto> catalog = CatalogPages.fetchAll(pageReader);
     List<ManufacturerDto> manufacturers = new ArrayList<>(catalog.items());
     manufacturers.sort(Comparator.comparing(ManufacturerDto::name, String.CASE_INSENSITIVE_ORDER));
     model.addAttribute("manufacturers", manufacturers);

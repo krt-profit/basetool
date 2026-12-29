@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerSettlement;
+import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
@@ -83,6 +84,13 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
+  public void settleLoanersAfterUndo(@NotNull UUID member, boolean bulk) {
+    memberLoaners.settle(
+        member, bulk ? LoanerTrigger.EXCHANGE_BULK_UNDO : LoanerTrigger.EXCHANGE_UNDO);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Ship addShipForClient(@NotNull UUID member, @NotNull ShipRequestDto ship) {
     return hangarService.addShipForClient(member, ship);
   }
@@ -123,10 +131,10 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void restoreLoadouts(
+  public @NotNull RestoredLoadouts restoreLoadouts(
       @NotNull UUID member, @NotNull UUID shipId, @NotNull JsonNode captured) {
     requireHeld(member, shipId);
-    shipLoadoutObserver.shipRestored(shipId, captured);
+    return shipLoadoutObserver.shipRestored(shipId, captured);
   }
 
   private void requireHeld(@NotNull UUID member, @NotNull UUID shipId) {

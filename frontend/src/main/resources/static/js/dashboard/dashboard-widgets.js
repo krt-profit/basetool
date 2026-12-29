@@ -241,6 +241,18 @@ async function fillNotifications(content) {
     renderNotifications(content, Array.isArray(items) ? items : []);
 }
 
+/**
+ * Selects the available widget bodies a live section replaces.
+ *
+ * @param {string[]} types the widget types
+ * @returns {string} the section's container selector
+ */
+function widgetBodies(types) {
+    return types
+        .map((type) => `[data-widget-type="${type}"][data-available="true"] [data-widget-body]`)
+        .join(', ');
+}
+
 /** @type {KrtReceiver | null} the receiver of the member's own hangar room, once created */
 let hangarReceiver = null;
 
@@ -262,10 +274,10 @@ function followHangarRoom(topic) {
     }
     hangarReceiver = krtLiveSync.createReceiver({
         topic,
-        sections: { ships: { container: '[data-widget-type="HANGAR_READINESS"]' } },
+        sections: { ships: { container: widgetBodies(['HANGAR_READINESS']) } },
         coalesceMs: 1500,
-        refresh() {
-            reloadType('HANGAR_READINESS');
+        refresh(_keys, canApply) {
+            reloadType('HANGAR_READINESS', () => canApply('ships'));
         },
     });
 }
@@ -291,14 +303,16 @@ function followRoom(type) {
         sections: Object.fromEntries(
             Object.entries(sections).map(([section, types]) => [
                 section,
-                { container: types.map((name) => `[data-widget-type="${name}"]`).join(', ') },
+                { container: widgetBodies(types) },
             ]),
         ),
         coalesceMs: 1500,
-        refresh(keys) {
-            keys.forEach((key) => {
-                (sections[key] ?? []).forEach(reloadType);
-            });
+        refresh(keys, canApply) {
+            const types = new Set(keys.flatMap((key) => sections[key] ?? []));
+            for (const name of types) {
+                const affected = keys.filter((key) => sections[key]?.includes(name));
+                reloadType(name, () => affected.every(canApply));
+            }
         },
     });
 }
@@ -318,31 +332,30 @@ const AFTER_LOAD = {
  * leaves the others alone. An instance the active context does not offer loads nothing.
  *
  * @param {HTMLElement} item the instance
+ * @param {() => boolean} [canApply] the peer refresh guard for this widget
  * @returns {Promise<void>} settles when the body is in place
  */
-export async function loadWidget(item) {
+export async function loadWidget(item, canApply) {
     const body = item.querySelector('[data-widget-body]');
     if (!body || item.dataset.available !== 'true') return;
+    const updated = await krtFetch.swap(
+        {
+            url: widgetUrl(item),
+            container: body,
+            onError: () => showError(item, body),
+        },
+        canApply,
+    );
+    if (!updated || !body.isConnected) return;
+    const type = item.dataset.widgetType ?? '';
+    followRoom(type);
+    const afterLoad = AFTER_LOAD[type];
+    const content = body.querySelector('[data-widget-content]');
+    if (!afterLoad || !(content instanceof HTMLElement)) return;
     try {
-        const response = await krtFetch.get(widgetUrl(item), {
-            accept: 'text/html',
-            key: `dashboard-${item.dataset.id}`,
-        });
-        if (!response) return;
-        if (!response.ok) {
-            showError(item, body);
-            return;
-        }
-        krtFetch.setTrustedHtml(body, await response.text());
-        document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container: body } }));
-        followRoom(item.dataset.widgetType ?? '');
-        const content = body.querySelector('[data-widget-content]');
-        const afterLoad = AFTER_LOAD[item.dataset.widgetType ?? ''];
-        if (afterLoad && content instanceof HTMLElement) {
-            await afterLoad(content);
-        }
+        await afterLoad(content);
     } catch (_error) {
-        showError(item, body);
+        if (body.contains(content)) showError(item, body);
     }
 }
 
@@ -350,12 +363,13 @@ export async function loadWidget(item) {
  * Loads every instance of a widget type again.
  *
  * @param {string} type the widget type name
+ * @param {() => boolean} [canApply] the peer refresh guard for these instances
  */
-function reloadType(type) {
+function reloadType(type, canApply) {
     dashboardItems()
         .filter((item) => item.dataset.widgetType === type)
         .forEach((item) => {
-            loadWidget(item);
+            loadWidget(item, canApply);
         });
 }
 
@@ -421,13 +435,14 @@ export function wireLiveUpdates() {
         topic: 'missions',
         sections: {
             list: {
-                container: '[data-widget-type="UPCOMING_DAYS"], [data-widget-type="NEXT_MISSION"]',
+                container: widgetBodies(['UPCOMING_DAYS', 'NEXT_MISSION']),
             },
         },
         coalesceMs: 1500,
-        refresh() {
-            reloadType('UPCOMING_DAYS');
-            reloadType('NEXT_MISSION');
+        refresh(_keys, canApply) {
+            const ready = () => canApply('list');
+            reloadType('UPCOMING_DAYS', ready);
+            reloadType('NEXT_MISSION', ready);
         },
     });
     document.addEventListener(NOTIFICATION_EVENT, () => {

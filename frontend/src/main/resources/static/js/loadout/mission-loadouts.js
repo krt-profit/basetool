@@ -28,6 +28,8 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
+import { answerMark } from '/js/kernel/krt-live-sync-marks.js';
+import { isHeld, pressSettled } from '/js/kernel/krt-press.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { placeLoadoutLines } from '/js/loadout/loadout-places.js';
 import { initLoadoutWindow } from '/js/loadout/loadout-window.js';
@@ -76,28 +78,33 @@ function initMissionLoadouts(pane) {
     }
 
     /**
-     * Reads the loadouts and shows them, unless a later reading was started meanwhile. While a
-     * choice is under way nothing is read, since its end reads the state of the server.
+     * Reads the loadouts, shows them and follows their changes from that answer on, unless a later
+     * reading was started meanwhile. While a choice is under way nothing is read, since its end
+     * reads the state of the server.
      */
     async function load() {
         if (choosing.size) return;
         latest += 1;
         const turn = latest;
         const response = await krtFetch.get(pane.dataset.url || '').catch(() => null);
-        const html = response?.ok ? await response.text() : '';
+        const html = response?.ok ? await response.text().catch(() => null) : null;
         if (turn !== latest || choosing.size) return;
-        if (response?.ok) clearOthers(placeLoadoutLines(document, html));
-        else if (response && REFUSED.includes(response.status)) close();
-        else showFrontendErrorToast(pane.dataset.loadError || '');
-    }
-
-    /** Shows the loadouts and follows their changes. */
-    function open() {
-        room ??= krtLiveSync.subscribe(pane.dataset.topic || '', {
-            onResync: changed,
-            onChanged: changed,
-        });
-        void load();
+        if (response && REFUSED.includes(response.status)) {
+            close();
+            return;
+        }
+        if (html !== null) {
+            for (const place of document.querySelectorAll('[data-loadout-place]')) {
+                if (isHeld(place)) await pressSettled(place);
+            }
+            if (turn !== latest || choosing.size) return;
+            clearOthers(placeLoadoutLines(document, html));
+        } else showFrontendErrorToast(pane.dataset.loadError || '');
+        room ??= krtLiveSync.subscribe(
+            pane.dataset.topic || '',
+            { onResync: changed, onChanged: changed },
+            { since: (response && html !== null && answerMark(response)) || undefined },
+        );
     }
 
     /** Shows a peer's change, also in an open window. */
@@ -135,10 +142,10 @@ function initMissionLoadouts(pane) {
         await load();
     });
     document.addEventListener('krt:mission-loadouts', (event) => {
-        if (event.detail.readable) open();
+        if (event.detail.readable) void load();
         else close();
     });
-    if (pane.dataset.readable === 'true') open();
+    if (pane.dataset.readable === 'true') void load();
 }
 
 const pane = document.getElementById('pane-loadouts');

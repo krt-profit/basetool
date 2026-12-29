@@ -177,11 +177,17 @@ class ExchangeStoreRedisIntegrationTest {
   void aFullMemberBudgetStopsOnlyThatMember() {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:1", 3000L, Duration.ofHours(1));
 
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:2", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:2", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isFalse();
-    assertThat(budget.reserve("a", "m2", "ingest:xch:idem:a:m2:1", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m2", "ingest:xch:idem:a:m2:1", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isTrue();
-    assertThat(budget.reserve("b", "m1", "ingest:xch:idem:b:m1:1", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "b", "m1", "ingest:xch:idem:b:m1:1", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isTrue();
     assertThat(total(ExchangeBudget.memberScope("a", "m1"))).isEqualTo(3512L);
   }
@@ -191,9 +197,13 @@ class ExchangeStoreRedisIntegrationTest {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:1", 3500L, Duration.ofHours(1));
     budget.record("a", "m2", "ingest:xch:idem:a:m2:1", 3500L, Duration.ofHours(1));
 
-    assertThat(budget.reserve("a", "m3", "ingest:xch:idem:a:m3:1", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m3", "ingest:xch:idem:a:m3:1", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isFalse();
-    assertThat(budget.reserve("b", "m1", "ingest:xch:idem:b:m1:1", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "b", "m1", "ingest:xch:idem:b:m1:1", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isTrue();
     assertThat(total(ExchangeBudget.clientScope("a"))).isEqualTo(8024L);
     assertThat(total(ExchangeBudget.totalScope())).isEqualTo(8636L);
@@ -202,12 +212,16 @@ class ExchangeStoreRedisIntegrationTest {
   @Test
   void expiredEntriesFreeTheirBytes() {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:1", 3000L, Duration.ofMinutes(5));
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:2", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:2", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isFalse();
 
     now.set(now.get().plus(Duration.ofMinutes(6)));
 
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:2", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:2", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isTrue();
     assertThat(total(ExchangeBudget.memberScope("a", "m1"))).isEqualTo(612L);
     assertThat(template.opsForZSet().range(ExchangeBudget.memberScope("a", "m1"), 0, -1))
@@ -215,9 +229,29 @@ class ExchangeStoreRedisIntegrationTest {
   }
 
   @Test
+  void settlingAHeldBatchDoesNotExtendItsBudgetCharge() {
+    var deadline = BudgetExpiry.at(now.get().plusSeconds(5));
+    String pending = ExchangeBudget.PENDING_PREFIX + "1";
+    assertThat(budget.reserve("a", "m1", pending, 3000L, deadline)).isTrue();
+    now.updateAndGet(start -> start.plusSeconds(1));
+    assertThat(budget.settle("a", "m1", pending, 3000L, "ingest:handoff:m1:h", 3000L, deadline))
+        .isTrue();
+    assertThat(budget.reserve("a", "m1", "next", 3000L, BudgetExpiry.after(Duration.ofMinutes(1))))
+        .isFalse();
+    now.updateAndGet(start -> start.plusSeconds(4));
+    assertThat(budget.reserve("a", "m1", "next", 3000L, BudgetExpiry.after(Duration.ofMinutes(1))))
+        .isTrue();
+  }
+
+  @Test
   void aReservationSettlesOnItsValueAndAReleaseFreesIt() {
     assertThat(
-            budget.reserve("a", "m1", "ingest:xch:idem-lock:a:m1:x", 2000L, Duration.ofMinutes(2)))
+            budget.reserve(
+                "a",
+                "m1",
+                "ingest:xch:idem-lock:a:m1:x",
+                2000L,
+                BudgetExpiry.after(Duration.ofMinutes(2))))
         .isTrue();
     assertThat(
             budget.settle(
@@ -227,7 +261,7 @@ class ExchangeStoreRedisIntegrationTest {
                 2000L,
                 "ingest:xch:idem:a:m1:x",
                 1000L,
-                Duration.ofHours(24)))
+                BudgetExpiry.after(Duration.ofHours(24))))
         .isTrue();
 
     assertThat(total(ExchangeBudget.memberScope("a", "m1"))).isEqualTo(1512L);
@@ -243,7 +277,8 @@ class ExchangeStoreRedisIntegrationTest {
 
   @Test
   void aValueThatDoesNotFitLeavesItsReservationInPlace() {
-    budget.reserve("a", "m1", "ingest:xch:pending:1", 1000L, Duration.ofMinutes(30));
+    budget.reserve(
+        "a", "m1", "ingest:xch:pending:1", 1000L, BudgetExpiry.after(Duration.ofMinutes(30)));
 
     assertThat(
             budget.settle(
@@ -253,7 +288,7 @@ class ExchangeStoreRedisIntegrationTest {
                 1000L,
                 "ingest:handoff:m1:h",
                 4000L,
-                Duration.ofMinutes(30)))
+                BudgetExpiry.after(Duration.ofMinutes(30))))
         .isFalse();
     assertThat(total(ExchangeBudget.memberScope("a", "m1"))).isEqualTo(1512L);
     assertThat(template.opsForZSet().range(ExchangeBudget.memberScope("a", "m1"), 0, -1))
@@ -282,7 +317,9 @@ class ExchangeStoreRedisIntegrationTest {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:1", 3000L, Duration.ofHours(1));
     template.delete(ExchangeBudget.sum(ExchangeBudget.memberScope("a", "m1")));
 
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:2", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:2", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .as("the rebuilt total still holds the first entry")
         .isFalse();
     assertThat(total(ExchangeBudget.memberScope("a", "m1"))).isEqualTo(3512L);
@@ -308,7 +345,9 @@ class ExchangeStoreRedisIntegrationTest {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:1", 3000L, Duration.ofHours(1));
     observer.opsForValue().set(ExchangeBudget.sum(ExchangeBudget.memberScope("a", "m1")), "x");
 
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:2", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:2", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isFalse();
     assertThat(total(ExchangeBudget.memberScope("a", "m1"))).isEqualTo(3512L);
   }
@@ -337,7 +376,12 @@ class ExchangeStoreRedisIntegrationTest {
   void parallelReservationsNeverOvershootAMembersBudget() throws Exception {
     List<Boolean> admitted =
         parallel(index ->
-            budget.reserve("a", "m1", "ingest:xch:pending:" + index, 500L, Duration.ofMinutes(5)));
+            budget.reserve(
+                "a",
+                "m1",
+                "ingest:xch:pending:" + index,
+                500L,
+                BudgetExpiry.after(Duration.ofMinutes(5))));
 
     assertThat(admitted.stream().filter(Boolean::booleanValue).count())
         .as("4096 bytes hold four entries of 1012")
@@ -357,7 +401,7 @@ class ExchangeStoreRedisIntegrationTest {
                 "m" + index,
                 "ingest:xch:pending:" + index,
                 1500L,
-                Duration.ofMinutes(5)));
+                BudgetExpiry.after(Duration.ofMinutes(5))));
 
     assertThat(admitted.stream().filter(Boolean::booleanValue).count())
         .as("12288 bytes hold six entries of 2012, at most four per 8192-byte client")
@@ -572,7 +616,9 @@ class ExchangeStoreRedisIntegrationTest {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:2", 1000L, Duration.ofMinutes(10));
     budget.record("a", "m1", "ingest:xch:idem:a:m1:3", 1000L, Duration.ofMinutes(20));
 
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:4", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:4", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isFalse();
     assertThat(budget.retryAfterSeconds("a", "m1", 100L)).isEqualTo(300L);
     assertThat(budget.retryAfterSeconds("a", "m1", 2000L)).isEqualTo(600L);
@@ -588,7 +634,9 @@ class ExchangeStoreRedisIntegrationTest {
   void theWaitIsNotCappedBelowTheLongestEntry() {
     budget.record("a", "m1", "ingest:xch:idem:a:m1:1", 3000L, Duration.ofHours(30));
 
-    assertThat(budget.reserve("a", "m1", "ingest:xch:idem:a:m1:2", 100L, Duration.ofHours(1)))
+    assertThat(
+            budget.reserve(
+                "a", "m1", "ingest:xch:idem:a:m1:2", 100L, BudgetExpiry.after(Duration.ofHours(1))))
         .isFalse();
     assertThat(budget.retryAfterSeconds("a", "m1", 100L))
         .isEqualTo(Duration.ofHours(30).toSeconds());

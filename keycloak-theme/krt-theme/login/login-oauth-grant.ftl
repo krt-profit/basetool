@@ -5,7 +5,6 @@
         ${msg("krtOauthGrantTitle", (client.name?has_content)?then(advancedMsg(client.name), client.clientId))}
     <#elseif section = "form">
         <div class="login-container" id="kc-oauth">
-            <h1>${msg("krtOauthGrantTitle", (client.name?has_content)?then(advancedMsg(client.name), client.clientId))}</h1>
             <#if krtDeviceUserCode??>
                 <div class="krt-warning-box" role="note" id="krt-device-consent-warning">
                     <strong>${msg("krtDeviceConsentWarningTitle")}</strong>

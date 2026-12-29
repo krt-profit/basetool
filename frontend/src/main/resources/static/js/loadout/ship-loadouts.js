@@ -101,7 +101,12 @@ const sections = krtPageSections.create({
     topic: editor?.dataset.liveSyncTopic || null,
     dict: () => ({ refreshError: pageText('loadError') }),
     keys: { refreshErrorKey: 'refreshError' },
-    receiver: { coalesceMs: 1500, refresh: () => void showStoredState() },
+    receiver: {
+        coalesceMs: 1500,
+        refresh(keys, run) {
+            void draft?.refresh(() => run(keys));
+        },
+    },
 });
 
 /**

@@ -1046,10 +1046,28 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   total, brings each ship's profit as close as its budget allows to its share of the effective
   capacity. When every ship can pay for its share of the best cargo of the combined hold, that cargo
   is divided by capacity instead, which loses nothing to rounding.
-- **Search:** a stop order is scored with the combined hold and the summed budgets as one pool;
-  the beam's candidates and the alternatives are then re-planned with the exact per-ship LP and
-  ranked again. With a minimum profit a route becomes a candidate only once each ship's own cash
-  reaches it. Only exact plans are shown.
+- **Search** ([ADR-0506](../adr/0506-rank-short-convoy-routes-by-each-ships-budget.md)). The combined hold
+  and summed budgets give a first estimate. Pairs are ranked by what the ships can pay.
+  To find a three-stop route the search also extends promising pairs whose pooled plan a ship
+  cannot pay at the start. A sale at an earlier stop may fund the purchase. With limited
+  cash, all three-stop orders are ranked by ship for every objective.
+  For maximum profit with at least one limited budget,
+  the search compares orders of up to four stops by what each ship can pay before choosing the
+  orders to extend and the candidates for answers. It extends an extra batch of starting pairs.
+  On a one-way route with no required terminals it joins promising trades at distinct middle
+  stops before either trade can fall out of the selection. This includes purchases the
+  convoy cannot afford even once before its first sale.
+  With a flight time limit, the search also extends pairs that earn the most per second.
+  A short trade may leave time for a second one. A rounded or time-limited pooled plan is
+  never a ceiling on what the ships can earn separately. The selection depends on the order
+  length, regardless of the requested maximum.
+- Other orders use the pooled score for selection. For the fastest route and profit per hour,
+  a stop idle in the pooled plan stays eligible only when planning by ship finds a trade there or
+  the stop is required. With a minimum profit, a route must meet it with each ship paying its own
+  way to qualify.
+  Candidates are ranked again by the exact per-ship plans. Only these plans are shown.
+- A stop order counts once even when several detours reduce to it. Dropping an idle stop leaves
+  the shorter route eligible as an answer.
 - The result shows per ship the shopping list per stop, the capital it needs (peak outlay),
   revenue, profit and aUEC/h (its profit ÷ the convoy duration), and the convoy total.
 - A ship with an unknown leg time makes that leg unknown; an estimated ship makes the route
@@ -1220,7 +1238,8 @@ The decision and the measurements behind it are in
   stored is published with the next second unless a better one came.
 - A job ends at completion, at the **deadline** of 60 s (`traderoute.jobs.deadline`, web and
   exchange alike), or when the member stops it and keeps the best found so far. A route cut by the
-  deadline carries a hint.
+  deadline carries a hint. At a stop or deadline the search keeps a better candidate whose
+  per-ship plan is ready, without running another cargo calculation once it has an answer.
 
 **Acceptance**
 
@@ -1362,7 +1381,8 @@ each ranking are still planned exactly, so the answer holds what was found.
   distribution), single ships and convoys of 2–3 ships; no UEX data in the repository.
 - Up to 4 stops among 10 terminals and 3 stops among 60, with start, end, forced stops, planned runs
   and round trips, trying every order is the reference: the heuristic reaches at least 99 % of the
-  optimum on every instance and the optimum on at least 90 %.
+  optimum on every instance and the optimum on at least 90 %. Convoys short of cash whose best
+  route many orders beat with the common purse are among the instances.
 - A second reference shares no code with the engine: every order with every cargo in whole 32 SCU
   boxes, for one ship and convoys, every loading mode, limited cash and time limits. The heuristic
   reaches at least 99 % of it, and the profit and duration it states are recomputed from its trades.
@@ -1380,8 +1400,11 @@ each ranking are still planned exactly, so the answer holds what was found.
 **Acceptance**
 
 - [x] The quality and monotonicity gates run in `./gradlew check`.
+- [x] The exhaustive comparison covers cash-limited convoys whose best route loses the pooled
+  ranking or whose two-stop trades fall outside the ordinary beam. Linked-trade examples
+  also cover a purchase beyond the whole starting budget and unaffordable hourly finalists.
 
-**Enforced by:** `SearchQualityTest`
+**Enforced by:** `SearchQualityTest`, `RouteSearchTest`, `SearchCeilingTest`
 
 ### Inputs and trading lists
 
@@ -5236,11 +5259,12 @@ All `warning`, each with a promtool rule test that fires and stays silent.
 - **Refusals:** by reason, the long slot's apart.
 - **Data:** snapshot age per replica, price rows by freshness, price ranges by state, the switch.
 - **Stop ratings:** reports by scale and outcome (REQ-TRADE-117).
-- **Flights:** flights by kind and outcome, conflicts by part.
+- **Flights:** flights by kind and outcome, conflicts by part and reports of prices entered
+  by members (REQ-TRADE-199).
 
 **Acceptance**
 
-- [x] Every panel queries a metric of REQ-TRADE-117 or REQ-TRADE-177…180.
+- [x] Every panel queries a metric of REQ-TRADE-117, REQ-TRADE-177…180 or REQ-TRADE-199.
 
 **Enforced by:** `TradeRouteMonitoringTest`
 

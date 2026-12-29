@@ -71,7 +71,12 @@ missing one turns the next edit into a spurious 409.
    as the exchange writes do (REQ-XCH-030).
 3. The frontend relays the frame to the room's local members and onto **`redis-shared` pub/sub**
    (`basetool:livesync:changed`), so every other frontend replica reaches its own members.
-4. Each receiving client re-reads the named sections and swaps them in place.
+4. Each receiving client re-reads the named sections and swaps them in place. If the page is already
+   refreshing a container after its own write, the receiver waits for that result and reads again
+   only for changes it did not cover (REQ-FE-010).
+5. A page that joins a room for the first time names from when its state is, and the relay answers
+   whether it missed a change since. If so, or if the relay cannot tell, the page re-reads its
+   sections ([ADR-0505](../adr/0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md)).
 
 A draft from a readable mission uses the regular mission detail read and saves through the same
 template create request as a blank draft ([REQ-MISSION-036](../specs/mission-templates.md)).
@@ -209,13 +214,16 @@ one resource past the guard's limit, the backend writes nothing and answers
 `MASS_CHANGE_CONFIRMATION_REQUIRED`. The gateway stages the batch in Redis and answers `409` with a
 link to `/connected-apps/confirm`. A client that resends the identical batch while it still waits
 gets the same link from the gateway, and nothing reaches the backend (ADR-0281). That page consumes the staging only by an explicit request
-(ADR-0110) and keeps the batch in the member's server session. The backend checks switch, client,
+(ADR-0110) and keeps the batch in `redis-session` for the rest of its 30 minutes. The backend checks switch, client,
 capability and disconnects again, shows a dry run, and on confirmation applies it without the guard
 as the installation's own write; „Verwerfen" drops it.
 
 **An undo.** On „Verbundene Anwendungen" the member undoes a client's writes since a chosen time,
-at most as far back as the journal is kept (90 days by default). From the journal, each entry goes back to its state before the client's first
-write in that span, through the same domain services; an entry changed afterwards by anything else
+at most as far back as the journal is kept (90 days by default). The backend client waits up to 80 seconds
+for the result, below the edge timeout, without retrying the write. If the answer is lost, the page
+asks the member to check the result (REQ-XCH-022). From the journal, each entry goes back to
+its state before the client's first write in that span, through the same domain services.
+An entry changed afterwards by anything else
 is skipped as `CHANGED_AFTERWARDS`, a vanished one as `GONE`. Materialbörse offers a book-out
 lowered stay lowered, and a removed ship comes back under a new id without the mission units it was
 detached from (§11.7a). The client sees the undo in its feed, like any web edit. A Logistician's
@@ -231,7 +239,8 @@ when, optionally one installation or resource) and shows the members and entries
 on confirmation the backend suspends the client through the registry — mirror first, so the
 gateway refuses it — records the run and answers at once. A single-thread executor then works
 through the members under the admin's authentication, one transaction each, with the member's
-own undo semantics; a failing member rolls back alone. Each member whose data changed gets one
+own undo semantics; a failing member rolls back alone, and one whose data another transaction keeps
+locked is tried again. Each member whose data changed gets one
 notification, the page refreshes the run list while it runs, and the run ends `COMPLETED` or
 `FAILED` (then `ExchangeBulkUndoFailed` alerts). Re-activating the client is a separate admin
 action (REQ-XCH-034, ADR-0227).

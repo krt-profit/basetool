@@ -75,6 +75,15 @@ test('a switched-off tool is not a revoked code', async () => {
     assert.match(page.document.getElementById('route-status').textContent, /off/);
 });
 
+test('the page reads the flight again after a gap', async () => {
+    const read = `GET ${ROUTES}/flight`;
+    const page = await sharedPage({ [read]: () => ({ status: 204 }) });
+    const before = page.asked(read).length;
+    page.did.topics.own.onResync();
+    await settle();
+    assert.equal(page.asked(read).length, before + 1);
+});
+
 test('the result is busy until the page has its choices and a route shows', async () => {
     const [choices, opened, ended] = [later(), later(), later()];
     const page = await sharedPage({

@@ -33,13 +33,15 @@ An id that is unknown or belongs to another member is `404 TRADE_ROUTE_NOT_FOUND
 
 ### Routes with a stored loadout
 
-A hangar ship may count with a loadout the member stored. A client that may not read loadouts gets
-such a route in the list with `figuresWithheld: true` and `null` for profit, duration, profit per
-hour and `cautious`, because they would tell what the loadout does. Its content, and every change to
-it, is `403 SCOPE_MISSING`. The same holds for a route that flies a ship's active loadout, as
-soon as the ship has one, so a route may close and open again without a change to it.
+A hangar ship may count with a loadout the member stored. Without `exchange.loadouts.read`,
+a client sees such a route in the list with `figuresWithheld: true` and `null` for profit, duration,
+profit per hour and `cautious`. These figures would reveal how the loadout performs. Reading the
+content or changing the route returns `403 SCOPE_MISSING`. The same applies once a ship on a route
+using its active loadout has one. Access can therefore change without an edit to the route.
 
-In the request a client reads, every hangar ship carries `"loadout": {"kind": "DEFAULT"}`.
+With the scope, `request` names each hangar ship's choice, and `ships[].loadout` what it meant when
+the route was computed ([the result](trade-routes.md#the-result)). Without it, every hangar ship in
+the request carries `"loadout": {"kind": "DEFAULT"}`.
 
 ### Routes with a hangar ship
 

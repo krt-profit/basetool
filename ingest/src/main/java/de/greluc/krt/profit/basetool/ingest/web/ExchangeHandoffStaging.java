@@ -25,10 +25,12 @@ import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
+import de.greluc.krt.profit.basetool.ingest.store.BudgetExpiry;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -64,20 +66,28 @@ class ExchangeHandoffStaging {
   /** Shapes the refusal of a staging that cannot complete. */
   private final ExchangeRelayResponses responses;
 
-  /** What a handoff holds, which names it in the failure's log line and answer. */
-  @RequiredArgsConstructor
-  enum Subject {
-    /** A draft staged for the member's review in the browser. */
-    DRAFT("draft", "The draft cannot be staged; try again later."),
+  /**
+   * Describes the handoff and the start of its confirmation window.
+   *
+   * @param noun the handoff kind in failure logs
+   * @param unavailableDetail the client's message when staging fails
+   * @param stagedAt the staging time of a held batch, or null for a draft
+   */
+  record Subject(
+      @NotNull String noun, @NotNull String unavailableDetail, @Nullable Instant stagedAt) {
+    static final Subject DRAFT =
+        new Subject("draft", "The draft cannot be staged; try again later.", null);
 
-    /** A change set the mass-change guard held back for the member's confirmation. */
-    MASS_CHANGE("mass change", "The confirmation cannot be prepared; try again later.");
-
-    /** The noun a failed staging is logged with. */
-    private final String noun;
-
-    /** The detail of the {@code 503} a failed staging answers with. */
-    private final String unavailableDetail;
+    /**
+     * Describes a change set that needs the member's confirmation.
+     *
+     * @param stagedAt the original staging time
+     * @return the held batch subject
+     */
+    static @NotNull Subject massChange(@NotNull Instant stagedAt) {
+      return new Subject(
+          "mass change", "The confirmation cannot be prepared; try again later.", stagedAt);
+    }
   }
 
   /**
@@ -100,19 +110,22 @@ class ExchangeHandoffStaging {
       long bytes,
       @NotNull Supplier<HandoffStagingService.Staged> stage,
       @NotNull Function<HandoffStagingService.Staged, ResponseEntity<?>> answer) {
-    HandoffStagingService.Staged staged;
     try {
-      staged = withinBudget(context, bytes, stage);
+      Instant deadline =
+          subject.stagedAt() == null
+              ? null
+              : ingestProperties.massChangeDeadline(subject.stagedAt());
+      var staged = withinBudget(context, bytes, deadline, stage);
       if (staged == null) {
         return budgetExhausted(context, request, bytes);
       }
+      return answer.apply(staged);
     } catch (ExchangeUnavailableException | DataAccessException e) {
       log.warn("A {} could not be staged: {}", subject.noun, e.getClass().getSimpleName());
       countStagingFailure();
       return responses.unavailable(
           ExchangeRefusals.SERVICE_UNAVAILABLE, subject.unavailableDetail, RETRY_AFTER_SECONDS);
     }
-    return answer.apply(staged);
   }
 
   /**
@@ -121,6 +134,7 @@ class ExchangeHandoffStaging {
    *
    * @param context the admitted request
    * @param bytes the size the handoff will be staged with
+   * @param deadline absolute expiry of a held change, or null for a draft
    * @param stage stages the handoff
    * @return the staged handoff, or {@code null} when it does not fit the budget
    * @throws ExchangeUnavailableException if the budget cannot be reached
@@ -128,15 +142,22 @@ class ExchangeHandoffStaging {
   private @Nullable HandoffStagingService.Staged withinBudget(
       @NotNull ExchangeRequestContext context,
       long bytes,
+      @Nullable Instant deadline,
       @NotNull Supplier<HandoffStagingService.Staged> stage) {
+    BudgetExpiry expiry =
+        deadline == null
+            ? BudgetExpiry.after(ingestProperties.handoffTtl())
+            : BudgetExpiry.at(deadline);
     String pending = ExchangeBudget.PENDING_PREFIX + UUID.randomUUID();
-    if (!budget.reserve(
-        context.clientId(), context.member(), pending, bytes, ingestProperties.handoffTtl())) {
+    if (!budget.reserve(context.clientId(), context.member(), pending, bytes, expiry)) {
       return null;
     }
     HandoffStagingService.Staged staged;
     try {
       staged = stage.get();
+      if (deadline != null) {
+        HandoffStagingService.requireLiveMassChange(deadline);
+      }
     } catch (RuntimeException e) {
       budget.release(context.clientId(), context.member(), pending, bytes);
       throw e;
@@ -148,7 +169,7 @@ class ExchangeHandoffStaging {
         bytes,
         staged.key(),
         staged.bytes(),
-        ingestProperties.handoffTtl())) {
+        expiry)) {
       log.warn("A staged handoff stays counted under its reservation");
     }
     return staged;

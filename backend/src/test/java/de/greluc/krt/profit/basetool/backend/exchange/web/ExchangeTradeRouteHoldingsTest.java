@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.LOADOUTS;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
@@ -45,10 +46,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
@@ -93,8 +95,10 @@ import tools.jackson.databind.JsonNode;
 class ExchangeTradeRouteHoldingsTest {
 
   private static final String FLY = ExchangeCapability.TRADE_ROUTES_FLY.getScope();
-  private static final String WITHOUT_HANGAR = String.join(",", PLAN, READ, WRITE, FLY);
-  private static final String WITH_HANGAR = WITHOUT_HANGAR + "," + HANGAR;
+  private static final String FAMILY_SCOPES = String.join(",", PLAN, READ, WRITE, FLY);
+  private static final String WITHOUT_HANGAR = FAMILY_SCOPES + "," + LOADOUTS;
+  private static final String WITHOUT_LOADOUTS = FAMILY_SCOPES + "," + HANGAR;
+  private static final String EVERY_SCOPE = WITHOUT_HANGAR + "," + HANGAR;
   private static final String FAMILY = "/trade-routes";
   private static final String REFUSED = "403 SCOPE_MISSING";
 
@@ -184,16 +188,16 @@ class ExchangeTradeRouteHoldingsTest {
   }
 
   @ParameterizedTest
-  @EnumSource(names = "STORED_LOADOUT", mode = EnumSource.Mode.EXCLUDE)
-  void theHangarScopeOpensIt(Closed closed) throws Exception {
+  @EnumSource
+  void theMissingScopeOpensIt(Closed closed) throws Exception {
     Held held = held(closed);
 
-    assertAnswers(world.read("/jobs/" + held.source().jobId(), WITH_HANGAR), 200);
-    assertAnswers(world.read("/saved-routes/" + held.savedRoute(), WITH_HANGAR), 200);
-    assertAnswers(world.read("/flight", WITH_HANGAR), 200);
+    assertAnswers(world.read("/jobs/" + held.source().jobId(), EVERY_SCOPE), 200);
+    assertAnswers(world.read("/saved-routes/" + held.savedRoute(), EVERY_SCOPE), 200);
+    assertAnswers(world.read("/flight", EVERY_SCOPE), 200);
     for (String list : List.of("/saved-routes", "/flight/history")) {
       assertThat(
-              assertAnswers(world.read(list, WITH_HANGAR), 200)
+              assertAnswers(world.read(list, EVERY_SCOPE), 200)
                   .at("/items/0/figuresWithheld")
                   .asBoolean())
           .as(list)
@@ -209,7 +213,7 @@ class ExchangeTradeRouteHoldingsTest {
             .formatted(held.savedRoute(), held.shipType());
     String job =
         "/jobs/"
-            + assertAnswers(world.send("/jobs/open-saved", body, WITH_HANGAR), 202)
+            + assertAnswers(world.send("/jobs/open-saved", body, EVERY_SCOPE), 202)
                 .path("id")
                 .asString();
 
@@ -220,7 +224,7 @@ class ExchangeTradeRouteHoldingsTest {
               : world.read(path, WITHOUT_HANGAR);
       assertThat(answer(refused)).as(path).isEqualTo(REFUSED);
     }
-    assertAnswers(world.read(job, WITH_HANGAR), 200);
+    assertAnswers(world.read(job, EVERY_SCOPE), 200);
   }
 
   @Test
@@ -529,30 +533,50 @@ class ExchangeTradeRouteHoldingsTest {
     HANGAR_SHIP(WITHOUT_HANGAR),
     /** Only the ships it was computed with name one, which the member no longer has. */
     GONE_HANGAR_SHIP(WITHOUT_HANGAR),
-    /** A stored loadout counts in it, which no scope opens. */
-    STORED_LOADOUT(WITH_HANGAR);
+    /** A stored loadout counts in it. */
+    STORED_LOADOUT(WITHOUT_LOADOUTS),
+    /** Its request names a stored loadout, which is gone and counts in nothing. */
+    GONE_LOADOUT(WITHOUT_LOADOUTS);
 
     private static final RouteRequest HANGAR_REQUEST = hangarRequest();
+    private static final UUID LOADOUT = UUID.randomUUID();
+    private static final RouteRequest LOADOUT_REQUEST =
+        JobsForSaving.REQUEST.withShips(
+            List.of(
+                new RouteShipEntry(
+                    null,
+                    null,
+                    UUID.randomUUID(),
+                    null,
+                    0,
+                    null,
+                    new RouteShipLoadout(RouteLoadoutKind.STORED, LOADOUT),
+                    null)));
 
     /** Every scope of the family but the one that would open it. */
     private final String scopes;
 
     @NotNull
     private RouteRequest request() {
-      return this == HANGAR_SHIP ? HANGAR_REQUEST : JobsForSaving.REQUEST;
+      return switch (this) {
+        case HANGAR_SHIP -> HANGAR_REQUEST;
+        case GONE_LOADOUT -> LOADOUT_REQUEST;
+        case GONE_HANGAR_SHIP, STORED_LOADOUT -> JobsForSaving.REQUEST;
+      };
     }
 
     @NotNull
     private List<RouteJobShip> ships() {
-      return this == STORED_LOADOUT
-          ? List.of(
-              new RouteJobShip(
-                  UUID.randomUUID(),
-                  UUID.randomUUID(),
-                  64,
-                  new RouteShipValues(64, List.of(), false, null),
-                  new RouteJobLoadout(UUID.randomUUID(), false, List.of())))
-          : hangarShips(HANGAR_REQUEST);
+      return switch (this) {
+        case HANGAR_SHIP, GONE_HANGAR_SHIP -> hangarShips(HANGAR_REQUEST);
+        case STORED_LOADOUT -> outfitted(new RouteJobLoadout(LOADOUT, false, List.of()));
+        case GONE_LOADOUT -> outfitted(new RouteJobLoadout(null, true, List.of()));
+      };
+    }
+
+    @NotNull
+    private static List<RouteJobShip> outfitted(@NotNull RouteJobLoadout loadout) {
+      return List.of(hangarShips(LOADOUT_REQUEST).getFirst().withLoadout(loadout));
     }
   }
 }

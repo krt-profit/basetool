@@ -42,8 +42,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Finds the cargo and the time of a stop order and rates them. Serves one thread.
  *
- * <p>The ships of a convoy are first planned with one common hold and purse, which never earns less
- * than they do (REQ-TRADE-038).
+ * <p>A convoy first shares a hold and purse for an estimate. Its answer uses the budget of each
+ * ship (REQ-TRADE-038).
  */
 final class RouteEvaluator {
 
@@ -107,12 +107,21 @@ final class RouteEvaluator {
    */
   @NotNull
   OptionalDouble bound(@NotNull StopOrder order) {
+    Double value = known.get(order);
+    return value == null ? initialBound(order) : OptionalDouble.of(value);
+  }
+
+  /**
+   * Estimates an order before charging its purchases against the initial budgets. A saved pair can
+   * earn more after a sale than when flown on its own.
+   *
+   * @param order the stops
+   * @return the initial estimate, or nothing if the order cannot be flown
+   */
+  @NotNull
+  OptionalDouble initialBound(@NotNull StopOrder order) {
     if (order.size() < StopRules.SMALLEST_ROUTE) {
       return OptionalDouble.of(RouteGoal.NO_ANSWER);
-    }
-    Double value = known.get(order);
-    if (value != null) {
-      return OptionalDouble.of(value);
     }
     double travel = clock.travelSeconds(order);
     if (travel == LegTimes.UNREACHABLE || travel > goal.limitSeconds()) {
@@ -154,6 +163,19 @@ final class RouteEvaluator {
    */
   @NotNull
   Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
+    return evaluate(order, needed, false);
+  }
+
+  /**
+   * Prices the cargo before trimming it to fit the time limit.
+   *
+   * @param order the stops
+   * @param needed the value below which the route is of no use
+   * @param byShip whether to replan an unaffordable split before comparing it to the threshold
+   * @return the route when it can still be useful
+   */
+  @NotNull
+  Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed, boolean byShip) {
     if (order.size() < StopRules.SMALLEST_ROUTE) {
       return Optional.of(new EvaluatedRoute(order, List.of(), 0, 0, RouteGoal.NO_ANSWER, true));
     }
@@ -163,14 +185,23 @@ final class RouteEvaluator {
     }
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
     double travel = clock.travelSeconds(order);
+    boolean payable = eachPays(plans);
+    if (!payable && byShip) {
+      plans = planner.planWithinBudgets(offers, holds);
+      payable = true;
+    }
+    // A rounded or trimmed pooled plan cannot bound a different split of the cargo.
+    if (!payable && order.size() == StopRules.SMALLEST_ROUTE) {
+      return worthwhile(order, plans, travel, false, RouteGoal.NO_ANSWER);
+    }
     long profit = plans.stream().mapToLong(CargoPlan::profit).sum();
     double most = goal.value(profit, travel);
-    if (most < needed) {
-      remember(order, most);
-      return Optional.empty();
+    Optional<EvaluatedRoute> route =
+        most < needed ? Optional.empty() : worthwhile(order, plans, travel, payable, needed);
+    if (payable) {
+      double ceiling = Math.min(most, Math.nextDown(needed));
+      remember(order, route.map(EvaluatedRoute::value).orElse(ceiling));
     }
-    Optional<EvaluatedRoute> route = worthwhile(order, plans, travel, eachPays(plans), needed);
-    remember(order, route.map(EvaluatedRoute::value).orElse(Math.nextDown(needed)));
     return route;
   }
 
@@ -217,13 +248,16 @@ final class RouteEvaluator {
       return route;
     }
     StopOrder order = route.order();
-    return worthwhile(
-            order,
-            planner.planWithinBudgets(offersAlong(order), holds),
-            clock.travelSeconds(order),
-            true,
-            RouteGoal.NO_ANSWER)
-        .orElseThrow();
+    EvaluatedRoute paid =
+        worthwhile(
+                order,
+                planner.planWithinBudgets(offersAlong(order), holds),
+                clock.travelSeconds(order),
+                true,
+                RouteGoal.NO_ANSWER)
+            .orElseThrow();
+    remember(order, paid.value());
+    return paid;
   }
 
   @NotNull

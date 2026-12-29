@@ -97,7 +97,7 @@ either end.
 | [0028](0028-bank-bereich-ol-access-seam.md) | Bereich/OL bank access (AREA/CARTEL) via the OrgUnitBankAccessService seam | Accepted · follow-up [ADR-0043](0043-bank-account-responsibility-and-visibility.md) |
 | [0029](0029-org-chart-visibility-decoupled-from-profit-eligibility.md) | Org chart visibility is decoupled from `is_profit_eligible` | Superseded by [ADR-0331](0331-the-org-chart-is-removed-and-the-leitung-view-becomes-the-leadership-module.md) |
 | [0030](0030-discord-federation-first-login-membership-gate.md) | Discord federation via an owned Keycloak SPI with a fail-closed first-login membership gate | Accepted · partly superseded by [ADR-0036](0036-discord-link-recognised-from-federated-identity.md) |
-| [0031](0031-live-mission-sync-over-presence-websocket.md) | Live multi-user mission sync over the presence WebSocket | Accepted · amended by [ADR-0094](0094-tool-wide-topic-room-live-sync-relay.md) |
+| [0031](0031-live-mission-sync-over-presence-websocket.md) | Live multi-user mission sync over the presence WebSocket | Accepted · amended by [ADR-0094](0094-tool-wide-topic-room-live-sync-relay.md), [ADR-0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) |
 | [0032](0032-frontend-single-resilience-pass-at-webclient-filter.md) | Single frontend resilience pass at the WebClient filter | Accepted |
 | [0033](0033-scmdb-net-export-and-structural-tag-matching.md) | scmdb.net export as a fourth import shape + structural tag matching | Accepted |
 | [0034](0034-anonymous-outsider-mission-visibility.md) | Anonymous outsider view of public missions is operational by design, minus payout and free-text comment | Superseded by [ADR-0159](0159-the-basetool-has-no-anonymous-or-guest-surface.md) |
@@ -160,7 +160,7 @@ either end.
 | [0091](0091-requesting-owner-redacted-limited-edit-job-order-access.md) | Requesting-owner redacted view + limited edit of job orders | Accepted · amended by [ADR-0356](0356-job-orders-use-profit-hierarchy-responsibility-and-participation.md) |
 | [0092](0092-material-claim-pessimistic-aggregate-lock.md) | Material-claim no-overclaim invariant serialized by a pessimistic order-row lock | Accepted · amended by [ADR-0360](0360-material-promises-track-uncovered-demand-and-explicit-provision.md) |
 | [0093](0093-eliminate-inline-style-attributes-csp-style-src-attr-none.md) | Eliminate inline `style=""` attributes so the CSP can pin `style-src-attr 'none'` | Accepted |
-| [0094](0094-tool-wide-topic-room-live-sync-relay.md) | Tool-wide topic-room live sync over one multiplexed WebSocket with Redis pub/sub fan-out | Accepted · amended by [ADR-0407](0407-job-orders-on-the-exchange.md) |
+| [0094](0094-tool-wide-topic-room-live-sync-relay.md) | Tool-wide topic-room live sync over one multiplexed WebSocket with Redis pub/sub fan-out | Accepted · amended by [ADR-0407](0407-job-orders-on-the-exchange.md), [ADR-0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) |
 | [0095](0095-ship-app-container-stdout-to-loki.md) | Ship the JVM apps' container stdout/stderr to Loki under distinct labels to capture native/JVM errors | Accepted |
 | [0096](0096-notification-supersede-on-lifecycle-close.md) | Clear stale "action needed" notifications on lifecycle close via an event-declared supersede hook | Accepted |
 | [0097](0097-inventory-piece-scu-stock-merge.md) | Inventory: write-time stock merge for PIECE (auto) and SCU (per-action opt-in) | Accepted · amended by [ADR-0098](0098-inventory-associations-as-to-many-quantity-splits.md) |
@@ -540,7 +540,7 @@ either end.
 | [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted · amended by [ADR-0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) |
 | [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted |
 | [0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md) | Route computations are Redis-held jobs with a shared result cache | Accepted |
-| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted |
+| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted · amended by [ADR-0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) |
 | [0475](0475-trade-routes-on-the-exchange.md) | Trade routes on the exchange | Accepted |
 | [0476](0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md) | Shared routes are frozen copies behind a member-only share code | Accepted · amended by [ADR-0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) |
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
@@ -566,3 +566,5 @@ either end.
 | [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |
 | [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |
 | [0504](0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md) | Trade routes count with average prices and a margin, and show price ranges as a hint | Accepted |
+| [0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) | A page says from when its state is when it joins a live-sync room | Accepted |
+| [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |

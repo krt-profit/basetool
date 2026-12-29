@@ -62,7 +62,7 @@
     },
     "defaultLoadouts": {
       "type": "boolean",
-      "description": "Whether every hangar ship counts with its default loadout, because the client may not read the member's own."
+      "description": "Whether every hangar ship counts with its default loadout, by the member's or the client's choice or because the client may not read the member's own."
     },
     "frozenShipValues": {
       "type": "boolean",
@@ -138,12 +138,78 @@
           ],
           "format": "uuid",
           "description": "Its quantum drive; null when unknown."
+        },
+        "loadout": {
+          "$ref": "#/$defs/jobLoadout",
+          "description": "What a stored loadout means for the hangar ship; absent when it counts with its default one. Needs `exchange.loadouts.read` too."
         }
       },
       "required": [
         "shipTypeBt",
         "plannedScu",
         "quantumDriveBt"
+      ]
+    },
+    "jobLoadout": {
+      "type": "object",
+      "description": "What a stored loadout of the member means for a ship of a route.",
+      "properties": {
+        "loadoutId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The loadout that counts; absent when the chosen one is gone and the ship has no active one, so its default one counts."
+        },
+        "chosenGone": {
+          "type": "boolean",
+          "description": "Whether the ship does not have the chosen loadout, so its active one counts."
+        },
+        "craftedDrive": {
+          "type": "boolean",
+          "description": "Whether its quantum drive counts with the values it was crafted with."
+        },
+        "standIns": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/standIn"
+          },
+          "description": "The slots the route depends on where the factory part counts instead of what the loadout sets."
+        }
+      },
+      "required": [
+        "chosenGone",
+        "craftedDrive",
+        "standIns"
+      ]
+    },
+    "standIn": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The slot's path: the port names from the ship down, joined with a slash."
+        },
+        "slotKind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "The equipment it takes, as in a resolved loadout; absent when it is no longer a slot. Read a value you do not know as UNKNOWN."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "PART_RETIRED",
+            "PART_DOES_NOT_FIT",
+            "EMPTY_DRIVE_SLOT"
+          ],
+          "description": "Why the factory part counts. Read a value you do not know as UNKNOWN."
+        }
+      },
+      "required": [
+        "slot",
+        "reason"
       ]
     },
     "result": {

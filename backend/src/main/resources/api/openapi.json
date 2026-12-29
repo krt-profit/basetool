@@ -118179,6 +118179,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ConnectedInstallationDto"
             }
+          },
+          "shares" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -118207,7 +118211,7 @@
           "resource" : {
             "type" : "string",
             "minLength" : 1,
-            "pattern" : "^(blueprints|stock|ships|org-stock|refinery-orders|loaners)$"
+            "pattern" : "^(blueprints|stock|ships|org-stock|refinery-orders|loaners|loadout(s|-notes))$"
           },
           "stagedAt" : {
             "type" : "string",
@@ -118236,6 +118240,10 @@
             }
           },
           "notApplied" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "removed" : {
             "type" : "integer",
             "format" : "int32"
           },
@@ -120135,7 +120143,7 @@
           },
           "resource" : {
             "type" : "string",
-            "pattern" : "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER)$"
+            "pattern" : "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER|LOADOUT)$"
           },
           "since" : {
             "type" : "string",
@@ -120147,6 +120155,16 @@
       "ExchangeBulkUndoRunDetailDto" : {
         "type" : "object",
         "properties" : {
+          "inactiveLoadouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InactiveLoadout"
+            }
+          },
+          "inactiveLoadoutsTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "run" : {
             "$ref" : "#/components/schemas/ExchangeBulkUndoRunDto"
           },
@@ -120233,7 +120251,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read", "exchange.catalog.blueprints.read", "exchange.catalog.commodities.read", "exchange.catalog.contracts.read", "exchange.catalog.factions.read", "exchange.catalog.ships.read", "exchange.catalog.loadouts.read", "exchange.catalog.starmap.read", "exchange.catalog.shops.read", "exchange.traderoutes.plan", "exchange.traderoutes.read", "exchange.traderoutes.write", "exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write" ]
+              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.loadouts.read", "exchange.loadouts.write", "exchange.loadouts.notes", "exchange.loadouts.share", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read", "exchange.catalog.blueprints.read", "exchange.catalog.commodities.read", "exchange.catalog.contracts.read", "exchange.catalog.factions.read", "exchange.catalog.ships.read", "exchange.catalog.loadouts.read", "exchange.catalog.starmap.read", "exchange.catalog.shops.read", "exchange.traderoutes.plan", "exchange.traderoutes.read", "exchange.traderoutes.write", "exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write" ]
             },
             "minItems" : 1,
             "uniqueItems" : true
@@ -120299,7 +120317,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read", "exchange.catalog.blueprints.read", "exchange.catalog.commodities.read", "exchange.catalog.contracts.read", "exchange.catalog.factions.read", "exchange.catalog.ships.read", "exchange.catalog.loadouts.read", "exchange.catalog.starmap.read", "exchange.catalog.shops.read", "exchange.traderoutes.plan", "exchange.traderoutes.read", "exchange.traderoutes.write", "exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write" ]
+              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.loadouts.read", "exchange.loadouts.write", "exchange.loadouts.notes", "exchange.loadouts.share", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read", "exchange.catalog.blueprints.read", "exchange.catalog.commodities.read", "exchange.catalog.contracts.read", "exchange.catalog.factions.read", "exchange.catalog.ships.read", "exchange.catalog.loadouts.read", "exchange.catalog.starmap.read", "exchange.catalog.shops.read", "exchange.traderoutes.plan", "exchange.traderoutes.read", "exchange.traderoutes.write", "exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write" ]
             }
           },
           "catalogClientRequestsPerMinute" : {
@@ -120374,7 +120392,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read", "exchange.catalog.blueprints.read", "exchange.catalog.commodities.read", "exchange.catalog.contracts.read", "exchange.catalog.factions.read", "exchange.catalog.ships.read", "exchange.catalog.loadouts.read", "exchange.catalog.starmap.read", "exchange.catalog.shops.read", "exchange.traderoutes.plan", "exchange.traderoutes.read", "exchange.traderoutes.write", "exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write" ]
+              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.loadouts.read", "exchange.loadouts.write", "exchange.loadouts.notes", "exchange.loadouts.share", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read", "exchange.catalog.blueprints.read", "exchange.catalog.commodities.read", "exchange.catalog.contracts.read", "exchange.catalog.factions.read", "exchange.catalog.ships.read", "exchange.catalog.loadouts.read", "exchange.catalog.starmap.read", "exchange.catalog.shops.read", "exchange.traderoutes.plan", "exchange.traderoutes.read", "exchange.traderoutes.write", "exchange.traderoutes.fly", "exchange.stopratings.read", "exchange.stopratings.write" ]
             },
             "minItems" : 1,
             "uniqueItems" : true
@@ -120493,6 +120511,40 @@
       "ExchangeUndoResultDto" : {
         "type" : "object",
         "properties" : {
+          "endedShares" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inactiveLoadouts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "inactiveLoadoutsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "leftOut" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LeftOutItem"
+            }
+          },
+          "leftOutTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lostLoadouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LostLoadout"
+            }
+          },
+          "lostLoadoutsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "restored" : {
             "type" : "integer",
             "format" : "int32"
@@ -121505,6 +121557,17 @@
           "score" : {
             "type" : "number",
             "format" : "double"
+          }
+        }
+      },
+      "InactiveLoadout" : {
+        "type" : "object",
+        "properties" : {
+          "loadout" : {
+            "type" : "string"
+          },
+          "memberName" : {
+            "type" : "string"
           }
         }
       },
@@ -124529,6 +124592,29 @@
           }
         }
       },
+      "LeftOutItem" : {
+        "type" : "object",
+        "properties" : {
+          "loadout" : {
+            "type" : "string"
+          },
+          "part" : {
+            "type" : "string"
+          },
+          "partDe" : {
+            "type" : "string"
+          },
+          "slot" : {
+            "type" : "string"
+          },
+          "trail" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SlotStep"
+            }
+          }
+        }
+      },
       "LeitungMemberDto" : {
         "type" : "object",
         "properties" : {
@@ -126700,6 +126786,17 @@
             "format" : "uuid"
           },
           "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LostLoadout" : {
+        "type" : "object",
+        "properties" : {
+          "loadout" : {
+            "type" : "string"
+          },
+          "shipType" : {
             "type" : "string"
           }
         }
@@ -136274,7 +136371,7 @@
           "code" : {
             "type" : "string",
             "description" : "The stable reason, one of the values in x-problem-codes (the ProblemCode registry, REQ-API-019). The exchange operations under /api/v1/exchange answer the codes of the frozen exchange contract instead (ExchangeProblemException). The list grows; a client treats an unknown code by its status.",
-            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_REPORT_TEXT_NOT_ALLOWED", "LOADOUT_REQUEST_INCOMPLETE", "LOADOUT_SHARE_ALREADY_REPORTED", "LOADOUT_SHARE_OF_OTHER_SHIP_TYPE", "LOADOUT_SHARE_STALE", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VALUE_NOT_STATED", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_FINISHED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SHARING_BANNED", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_FLEET_CHANGED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_FLIGHT_NOT_PLANNABLE", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_FLIGHT_START_USED", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_MISSION_FINISHED", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
+            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXCHANGE_UNDO_RUNNING", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_REPORT_TEXT_NOT_ALLOWED", "LOADOUT_REQUEST_INCOMPLETE", "LOADOUT_SHARE_ALREADY_REPORTED", "LOADOUT_SHARE_OF_OTHER_SHIP_TYPE", "LOADOUT_SHARE_STALE", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VALUE_NOT_STATED", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_FINISHED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SHARING_BANNED", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_FLEET_CHANGED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_FLIGHT_NOT_PLANNABLE", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_FLIGHT_START_USED", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_MISSION_FINISHED", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
           },
           "correlationId" : {
             "type" : "string",
@@ -141040,6 +141137,20 @@
             "format" : "int32"
           },
           "slot" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SlotStep" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "$ref" : "#/components/schemas/SlotName"
+          },
+          "partSubType" : {
+            "type" : "string"
+          },
+          "path" : {
             "type" : "string"
           }
         }
