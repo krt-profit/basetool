@@ -108,6 +108,7 @@ def read_manifest(url):
                     raise ValueError("Unexpected action metadata response")
                 return yaml.safe_load(data)
         except urllib.error.HTTPError as error:
+            error.close()
             if error.code == 404:
                 return None
             if error.code < 500 or attempt == 2:
@@ -166,7 +167,6 @@ def load_with_backoff(load, match, pauses):
                 raise error from None
             if delay > budget:
                 raise
-            error.close()
             time.sleep(delay)
 
 

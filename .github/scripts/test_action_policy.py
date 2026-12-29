@@ -168,6 +168,7 @@ class ActionPolicyTest(unittest.TestCase):
                 with self.assertRaises(HTTPError):
                     policy.inventory([HEAD, CHILD], ALLOWED)
                 request.assert_called_once()
+                self.assertTrue(request.side_effect.closed)
                 sleep.assert_not_called()
 
     @patch("action_policy.time.time", return_value=0)
@@ -189,6 +190,8 @@ class ActionPolicyTest(unittest.TestCase):
                     policy.inventory([HEAD], ALLOWED)
                 sleep.assert_called_once_with(25)
                 self.assertEqual(request.call_count, 3)
+                self.assertTrue(limited.closed)
+                self.assertTrue(missing.closed)
 
     def test_invalid_policy(self):
         for data in (["approved/*"], ["approved/tool", "approved/tool"], []):
