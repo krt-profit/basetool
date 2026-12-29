@@ -18,7 +18,6 @@ CLI = """
 gh() {
   case "$*" in
     *"git/matching-refs/tags/$TAG"*) echo "$REFS" ;;
-    *"git/ref/tags/$TAG"*) echo "$EXISTING" ;;
     *"git/tags/$ANNOTATION"*) echo "$TAG_DATA" ;;
     *"POST"*"git/refs"*)
       echo "Create $*" >&2
@@ -54,7 +53,6 @@ class ReleaseTag(unittest.TestCase):
                 "MERGE_SHA": MERGE,
                 "TAG": TAG,
                 "ANNOTATION": ANNOTATION,
-                "EXISTING": obj["sha"] or "",
                 "REFS": json.dumps([refs]) if not unavailable else "not JSON",
                 "TAG_DATA": json.dumps({"sha": ANNOTATION, "object": direct}),
                 "CREATED": json.dumps({"ref": ref, "object": {"type": "commit", "sha": MERGE}}),
@@ -91,35 +89,6 @@ class ReleaseTag(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Create", result.stderr)
 
-    def test_recheck_before_release_write(self):
-        """A missing or moved tag must stop the checked release before any write."""
-        writer = self.jobs["publish"]["steps"][-1]
-        self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
-        self.assertEqual(writer["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
-        self.assertIn("--verify-tag", writer["run"])
-        for current in (OTHER, ""):
-            with self.subTest(current=current):
-                result = subprocess.run(
-                    [
-                        "/bin/bash",
-                        "-c",
-                        'gh() { if [[ "$1" == api ]]; then echo "$EXISTING"; else echo write >&2; fi; }\n'
-                        + writer["run"],
-                    ],
-                    env={
-                        "GITHUB_REPOSITORY": "owner/project",
-                        "TAG_OBJECT": MERGE,
-                        "TAG": TAG,
-                        "EXISTING": current,
-                        "NOTES": "notes",
-                    },
-                    text=True,
-                    capture_output=True,
-                    check=False,
-                )
-                self.assertNotEqual(result.returncode, 0)
-                self.assertNotIn("write", result.stderr)
-
     def test_release_merge_needs_protected_main(self):
         """Refuse a confirmed release before requesting the tagging environment."""
         step = self.jobs["detect"]["steps"][0]
@@ -151,6 +120,30 @@ class ReleaseTag(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode == 0, protection == "true")
                 self.assertEqual(f"tag={TAG}" in result.stdout, protection == "true")
+
+    def test_attestation_precedes_only_planned_publication(self):
+        """The checked tag and inventory must reach the same guarded steps."""
+        publish = self.jobs["publish"]
+        self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
+        self.assertEqual(publish["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
+        plan, attest, write = publish["steps"][-3:]
+        self.assertEqual(plan["id"], "plan")
+        self.assertEqual(plan["run"], "python3 .github/scripts/publish_release.py plan")
+        self.assertTrue(attest["uses"].startswith("actions/attest-build-provenance@"))
+        self.assertCountEqual(
+            attest["with"]["subject-path"].split(), publish["env"]["ASSETS"].split()
+        )
+        for step in (attest, write):
+            self.assertEqual(step["if"], "steps.plan.outputs.target != 'complete'")
+            self.assertNotIn("continue-on-error", step)
+        self.assertEqual(write["env"]["DRAFT_TARGET"], "${{ steps.plan.outputs.target }}")
+        self.assertEqual(write["run"], "python3 .github/scripts/publish_release.py publish")
+
+    def test_no_published_asset_replacement(self):
+        """The release job cannot overwrite immutable assets or metadata."""
+        publish = self.jobs["publish"]
+        self.assertNotIn("--clobber", str(publish))
+        self.assertNotIn("gh release edit", str(publish))
 
 
 if __name__ == "__main__":

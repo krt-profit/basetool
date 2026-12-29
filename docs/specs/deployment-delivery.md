@@ -2041,8 +2041,9 @@ fail-closed, exactly as REQ-OPS-015 specifies.
   digest** they just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
 - [ ] `release-publish.yml` attests **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
-  not a hardcoded count -- **before** `gh release create/upload`, so no published asset is ever
-  downloadable in an unattested window.
+  not a hardcoded count -- **before** creating a draft or uploading a file, so no published asset is
+  ever downloadable in an unattested window. A verified, complete immutable release needs no new
+  attestation when its workflow is retried.
 - [ ] `push-to-registry` is `false` at every call site.
 - [ ] The attestation runs on a reuse run too (REQ-OPS-021), so every digest a release tag points
   at was attested by the run that applied the tag, not only by the run that built it.
@@ -2225,6 +2226,13 @@ Recorded here rather than left to look like an oversight.
 - [ ] `release-publish.yml` lists every BOM file **twice**: as an attestation subject and as a
   release asset. Attested but unpublished is useless; published but unattested is the gap
   REQ-OPS-023 closed.
+- [ ] Before attestation, check the exact tag object and compare all existing assets against the
+  committed bytes by name, upload state, size and SHA-256. A complete immutable release ends the
+  retry without writing. Reject missing published assets, unexpected or duplicate files, mismatches,
+  ambiguous releases, foreign drafts and unavailable evidence.
+- [ ] Only create a draft or resume the same automation run's draft. Upload missing assets by
+  release ID, verify the full draft and tag again before publishing, then confirm the published
+  release is immutable and still matches. Never replace a release, tag or asset on a retry.
 - [ ] `check_sbom_coverage.py` runs on every pull request via `repo-lint.yml` and fails on any of
   the above.
 - [ ] `cyclonedxDirectBom` and `cyclonedxBom` are untracked, and `release-prepare.yml` regenerates
@@ -2237,7 +2245,9 @@ Recorded here rather than left to look like an oversight.
   fails when `metadata.component.version` is not the project version, and
   `check_sbom_coverage.py` fails if the flag is removed.
 
-**Enforced by:** `.github/scripts/check_sbom_coverage.py` · `.github/workflows/repo-lint.yml`
+**Enforced by:** `.github/scripts/check_sbom_coverage.py` · `.github/scripts/publish_release.py` ·
+`.github/scripts/test_release_tag.py` · `.github/scripts/test_publish_release.py` ·
+`.github/workflows/repo-lint.yml`
 (`sbom-coverage`) · `verifyCyclonedxBom` (`build-logic`, `basetool.sbom-conventions`) · `.github/workflows/ci.yml` ·
 `.github/workflows/release-prepare.yml` · `.github/workflows/release-publish.yml`
 · **Related:** REQ-OPS-023 (their provenance), REQ-OPS-024 (what is scanned), REQ-OPS-029 (the
@@ -5069,6 +5079,8 @@ names is green on the machine of its author and never runs in CI, and nothing sa
    credential, in the main-only release environment after a confirmed release PR merge.
    A confirmed release without branch protection fails before authorization. Publication and
    attestation run separately. Resolve lightweight and annotated tags to the expected merge.
+   Only a successful lookup without the exact version ref permits creation. Keep the verified
+   tag object ID for publication.
    Require the same tag object at publication and refuse implicit tag creation.
 4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
    job checks the permissions boundary and validates proposal inputs.
