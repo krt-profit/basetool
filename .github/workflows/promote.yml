@@ -262,6 +262,7 @@ jobs:
             if [ "${rc}" -ne 0 ]; then
               echo ""
               echo "Run the role from the ansible directory of \`${revision:-the tag of ${VERSION}}\` with the matching signed CONTROLLER_DIGEST."
+              echo "If a collector differs, also run the matching role tag (\`--tags observability\` or \`--tags updates\`) on the same hosts. Repeat the file check before confirming."
               if [ "${TESTING_INACTIVE}" != "true" ]; then
                 echo "If \`:testing\` is ahead, stop and check its target before running the role. Do not downgrade its scripts."
               fi

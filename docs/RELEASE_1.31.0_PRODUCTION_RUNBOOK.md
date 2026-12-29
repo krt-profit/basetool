@@ -37,6 +37,12 @@ host to start or deploy, complete the applicable host steps below. Verify script
 the actual target, provision `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY`, verify the restore of a
 fresh backup and repeat the storage-place check in section 1 until clean.
 
+For the upgrade from 1.30.4 the [host comparison](deployment.md#before-a-promotion-the-host-scripts)
+includes `ci_metrics.py`. In addition to `--tags deploy,scripts`, check and apply
+`--tags observability` on each included host with the same controller and host limit.
+Repeat the comparison and verify `basetool-ci-metrics.timer`. On an excluded host this
+step belongs to its later preparation.
+
 **While deployment must stay blocked**, keep independent startup and deployment controls in place
 throughout the role run. The [role](../ansible/roles/basetool_host/tasks/25-scripts.yml) enables
 `basetool-deploy.timer` for the next boot. [Containers can start independently](backup.md#restoring-disaster-recovery).

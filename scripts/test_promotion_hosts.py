@@ -171,6 +171,8 @@ class PromotionHosts(unittest.TestCase):
         if not needs_role:
             self.assertIn("manual host checks still apply", summary)
         self.assertEqual("changed `deploy.sh`" in summary, target == CHANGED_HASH)
+        self.assertEqual("--tags observability" in summary, needs_role)
+        self.assertEqual("--tags updates" in summary, needs_role)
         self.assertEqual("--limit production" in summary, needs_role)
         self.assertEqual("--limit testing" in summary, needs_role and inactive == "false")
         if blocked:

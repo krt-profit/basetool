@@ -3554,8 +3554,10 @@ after the apps, and the promotion failed.
   host scripts*): every file under `/opt/basetool/scripts` against the tag, byte-exact, and every
   installed companion of `scripts/host-companions.json` through the host's
   `host_companions.py --inspect` (ordering drop-ins normalized as below), and a mismatch blocks the
-  promotion until `--tags deploy,scripts` has been run from that tag (an owner-approved
-  production write).
+  promotion until `--tags deploy,scripts` has been run from that tag. For differing collectors,
+  also run the applicable `--tags observability` or `--tags updates` and repeat the comparison.
+  The summary names both collector tags when it shows the role commands. Production writes
+  require the owner's approval.
 - **The stable promotion stops on a change.** Before the approval, `promote.yml`'s `host-scripts` job
   reads `/config/host-scripts.sha256` from `basetool-config:stable` and from the promoted version and
   runs `scripts/host-scripts-manifest.sh compare`, which prints one `changed|added|removed <path>` line
