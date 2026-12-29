@@ -138,6 +138,7 @@ final class OnwardFlights {
                     ground.market().commodities().get(entry.getKey()).id(), entry.getValue()))
             .toList(),
         hop.profit(),
+        ground.plans().expectedProfit(hop),
         hop.seconds());
   }
 }

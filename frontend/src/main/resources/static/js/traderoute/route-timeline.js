@@ -22,7 +22,8 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { mapName } from '/js/kernel/krt-map-symbols.js';
-import { age, decimal, distance, money, signed } from '/js/traderoute/route-format.js';
+import { decimal, distance, money, signed } from '/js/traderoute/route-format.js';
+import { perScu, priceFacts, tellingChange } from '/js/traderoute/route-prices.js';
 import { availabilityText } from '/js/traderoute/rating-markup.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
 import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
@@ -72,6 +73,8 @@ import {
  *
  * @typedef {object} EditMarkup
  * @property {string} step what the last step did
+ * @property {RouteJob | null} [previousJob] the job before the step, null when forgotten and absent
+ *     for a fixed fleet
  * @property {KrtHtml} bar undo, redo and what works on the whole route
  * @property {KrtHtml} pins how many stops are fixed and the search for the others
  * @property {number} done how many stops at the start are behind the convoy of a flight
@@ -143,13 +146,14 @@ export function goneLoadoutText(source, index) {
  * @param {TradeDeviation} deviation what became of the trade
  * @returns {KrtHtml} the old price with its change, highlighted when it changed much
  */
-function oldPrice({ price = {}, priceHighlighted }) {
+function oldPrice(deviation) {
+    const { change, write } = tellingChange(deviation);
     const percent =
-        typeof price.percent === 'number'
-            ? ` · ${signed(price.percent, (value) => decimal(value, 1))} %`
+        typeof change.percent === 'number'
+            ? ` · ${signed(change.percent, (value) => decimal(value, 1))} %`
             : '';
-    const text = routeText('before', decimal(price.before ?? 0, 2)) + percent;
-    return priceHighlighted
+    const text = routeText('before', write(perScu(change.before))) + percent;
+    return deviation.priceHighlighted
         ? krtHtml`<strong class="text-warning">${text}</strong>`
         : krtHtml`<span class="text-muted">${text}</span>`;
 }
@@ -253,7 +257,7 @@ function lost({ terminalId, trades = [] }, sides, { route, job }) {
  */
 function cargo(trade, { index, terminalId }, deviation, source) {
     const { side, commodityId, commodityName, scu = 0, price = 0, offeredScu } = trade;
-    const { availability, reportedAt, scuPerShip = [] } = trade;
+    const { availability, scuPerShip = [] } = trade;
     const open = offeredScu === null || offeredScu === undefined;
     const planned = deviation?.plannedScu ?? scu;
     const split = scuPerShip
@@ -268,17 +272,15 @@ function cargo(trade, { index, terminalId }, deviation, source) {
         )}${trade.age === 'STALE' ? marker('stale') : ''}${
             side === 'SALE' && open ? marker('demandUnknown') : ''
         }${changeMark(trade, terminalId, source)}</span>
-        <span class="route-cargo__sum"><span>${`${decimal(scu)} SCU`}</span><span>${`${decimal(
-            price,
-            2,
-        )} aUEC/SCU`}</span><strong>${money(scu * price)}</strong>${
+        <span class="route-cargo__sum"><span>${`${decimal(scu)} SCU`}</span><span>${`${perScu(price)} aUEC/SCU`}</span><strong>${money(scu * price)}</strong>${
             deviation?.price ? oldPrice(deviation) : ''
         }${
             planned !== scu
                 ? krtHtml`<span class="text-muted">${routeText('before', `${decimal(planned)} SCU`)}</span>`
                 : ''
         }</span>
-        <span class="route-cargo__trust text-muted"><span>${routeText('price.age', age(reportedAt))}</span><span>${
+        <span class="route-cargo__prices text-muted">${priceFacts(trade)}</span>
+        <span class="route-cargo__trust text-muted"><span>${
             open ? '' : routeText(`offered.${side}`, decimal(offeredScu))
         }</span>${availabilityText(availability)}</span>
         ${scuPerShip.length > 1 ? krtHtml`<span class="route-cargo__split text-muted">${split}</span>` : ''}

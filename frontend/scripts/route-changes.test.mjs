@@ -21,26 +21,35 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, load, route, SHIPS, stop } from './route-harness.mjs';
+import { CHOICES, job, load, route, SHIPS, stop, trade } from './route-harness.mjs';
 
-const { RouteChoices, RouteHistory, changeBlock, changeGroups, comparedFigures, editedStatus } =
-    load(
-        [
-            'route-choices',
-            'route-history',
-            'route-changes',
-            'route-deviations',
-            'route-edit-controls',
-        ],
-        [
-            'RouteChoices',
-            'RouteHistory',
-            'changeBlock',
-            'changeGroups',
-            'comparedFigures',
-            'editedStatus',
-        ],
-    );
+const {
+    RouteChoices,
+    RouteHistory,
+    changeBlock,
+    changeGroups,
+    comparedFigures,
+    editedStatus,
+    renewalDeviations,
+} = load(
+    [
+        'route-choices',
+        'route-history',
+        'route-changes',
+        'route-deviations',
+        'route-edit-controls',
+        'route-renewal',
+    ],
+    [
+        'RouteChoices',
+        'RouteHistory',
+        'changeBlock',
+        'changeGroups',
+        'comparedFigures',
+        'editedStatus',
+        'renewalDeviations',
+    ],
+);
 
 const line = (status, scuBefore = 10, scuAfter = 10) => ({
     status,
@@ -167,6 +176,46 @@ test('a convoy names what each ship earns before and now', () => {
     assert.match(text, /50 aUEC → 50 aUEC \(±0 aUEC\)/);
 });
 
+test('a convoy compares both profits per ship and flags a cautious loss', () => {
+    const text = shown(
+        {
+            before: {
+                profit: 150,
+                cautious: { profit: 110 },
+                profitPerShip: [100, 50],
+                cautiousProfitPerShip: [60, 50],
+            },
+            lines: [],
+        },
+        {
+            profit: 200,
+            cautious: { profit: 45 },
+            ships: [
+                { profit: 150, cautious: { profit: -5 } },
+                { profit: 50, cautious: { profit: 50 } },
+            ],
+        },
+    );
+
+    assert.match(text, /100 aUEC → 150 aUEC \(\+50 aUEC\)/);
+    assert.match(text, /class="text-warning">cautious&lt;60 aUEC → -5 aUEC/);
+    assert.doesNotMatch(text, /cautious&lt;50 aUEC/);
+    assert.match(text, /figure\.cautious.*?45 aUEC.*?before&lt;110 aUEC/s);
+});
+
 test('a route without a plan before it shows nothing', () => {
     assert.equal(shown(null), 'null');
+});
+
+test('a renewed route compares the last price with the last price and highlights either', () => {
+    const at = (price, lastPrice) => route([stop('a', [trade('PURCHASE', { price, lastPrice })])]);
+    const became = (before, after) =>
+        renewalDeviations(at(...before), at(...after)).stops[0].trades[0];
+
+    const jumped = became([100, 100], [102, 130]);
+    assert.equal(jumped.price.percent, 2);
+    assert.equal(jumped.lastPrice.percent, 30);
+    assert.equal(jumped.priceHighlighted, true);
+    assert.equal(became([100, 100], [115, 100]).priceHighlighted, true);
+    assert.equal(became([100, 120], [102, 120]).priceHighlighted, false);
 });

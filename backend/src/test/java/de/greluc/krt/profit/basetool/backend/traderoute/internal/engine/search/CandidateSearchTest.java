@@ -126,6 +126,39 @@ class CandidateSearchTest {
   }
 
   @Test
+  void theOnwardHopTellsWhatItEarnsWithAndWithoutTheSafetyMargin() {
+    HandMadeMarket market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.LOADING_DOCK)
+            .terminal(2, 12, LoadingMode.LOADING_DOCK)
+            .terminal(3, 13, LoadingMode.LOADING_DOCK)
+            .sells(1, 100, 100, 50)
+            .buys(2, 100, 200, 50)
+            .sells(2, 101, 100, 50)
+            .buys(3, 101, 200, 50)
+            .safetyMargin(10);
+    List<UUID> route = List.of(HandMadeMarket.id(1));
+    RouteQuery query =
+        named(
+            RouteInstances.query(
+                List.of(RouteInstances.ship(20, null)), 2, false, RouteObjective.MAX_PROFIT),
+            route);
+
+    StopSuggestion best =
+        candidates(
+                new RouteInstances.Market(market.snapshot(), HandMadeMarket.legs()),
+                query,
+                new CandidateQuestion(route, 1, null, null, true),
+                Set.of())
+            .getFirst();
+
+    assertThat(best.onward())
+        .isNotNull()
+        .returns(20L * (180 - 110) * 100, OnwardHop::profit)
+        .returns(20L * 100 * 100, OnwardHop::expectedProfit);
+  }
+
+  @Test
   void aRouteOverTheTimeLimitComesLastAndSaysSo() {
     HandMadeMarket market =
         new HandMadeMarket()

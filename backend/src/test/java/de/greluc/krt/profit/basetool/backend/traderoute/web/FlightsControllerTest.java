@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -65,6 +66,7 @@ class FlightsControllerTest {
   @Autowired private WebApplicationContext context;
   @Autowired private SystemSettings settings;
   @Autowired private RouteJobs jobs;
+  @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -146,6 +148,59 @@ class FlightsControllerTest {
     perform(post(entry + "/replan"), "").andExpect(status().isAccepted());
     perform(delete(entry), "").andExpect(status().isNoContent());
     perform(delete(entry), "").andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aRunningFlightTellsHowAPriceMoved_andAnEndedOneDoesNot() throws Exception {
+    String started =
+        start("").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+    String trade = "$.route.stops[0].trades[0]";
+    priceMoved(
+        UUID.fromString(JsonPath.read(started, "$.route.stops[0].terminalId")),
+        UUID.fromString(JsonPath.read(started, trade + ".commodityId")));
+
+    perform(get(FLIGHT), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(trade + ".cautiousPrice").exists())
+        .andExpect(jsonPath(trade + ".priceRange.state").value("MOVED"))
+        .andExpect(jsonPath(trade + ".priceRange.beforePatch").value(false));
+
+    String flight = FLIGHT + "/" + JsonPath.<String>read(started, "$.id");
+    String ended =
+        perform(post(flight + "/abandon"), "{\"routeCounter\":0}")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    perform(get(HISTORY + "/" + JsonPath.<String>read(ended, "$.historyEntryId")), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(trade + ".commodityId").exists())
+        .andExpect(jsonPath(trade + ".priceRange").doesNotExist());
+  }
+
+  private void priceMoved(UUID terminal, UUID commodity) {
+    jdbc.update("DELETE FROM external_sync_run WHERE aggregate = 'COMMODITY_PRICE_RANGE'");
+    jdbc.update("INSERT INTO terminal (id, name) VALUES (?, ?)", terminal, "Desk " + terminal);
+    jdbc.update(
+        "INSERT INTO material (id, name, type, quantity_type) VALUES (?, ?, 'RAW', 'SCU')",
+        commodity,
+        "Ore " + commodity);
+    UUID price = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO material_price (id, material_id, terminal_id, price_buy, price_sell,"
+            + " date_modified) VALUES (?, ?, ?, 100, 100, now())",
+        price,
+        commodity,
+        terminal);
+    for (int daysAgo = 1; daysAgo <= 2; daysAgo++) {
+      jdbc.update(
+          "INSERT INTO trade_price_report (material_price_id, reported_at, price_buy, price_sell)"
+              + " VALUES (?, now() - make_interval(days => ?), ?, ?)",
+          price,
+          daysAgo,
+          100 + daysAgo,
+          100 + daysAgo);
+    }
   }
 
   @Test

@@ -55,12 +55,21 @@ public record RoutePlan(
   }
 
   /**
-   * Returns what all ships earn together.
+   * Returns what all ships earn together with the safety margin, by which routes are ranked.
    *
    * @return hundredths of an aUEC
    */
   public long profit() {
-    return ships.stream().mapToLong(ShipResult::profit).sum();
+    return ships.stream().mapToLong(ship -> ship.cautious().profit()).sum();
+  }
+
+  /**
+   * Returns what all ships earn together at the expected prices.
+   *
+   * @return hundredths of an aUEC
+   */
+  public long expectedProfit() {
+    return ships.stream().mapToLong(ship -> ship.expected().profit()).sum();
   }
 
   /**

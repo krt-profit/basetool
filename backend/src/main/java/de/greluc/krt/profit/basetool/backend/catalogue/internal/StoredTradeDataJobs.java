@@ -41,6 +41,7 @@ class StoredTradeDataJobs implements TradeDataJobReader {
 
   private final ExternalSyncRunRepository runs;
   private final CommodityPriceProperties prices;
+  private final PriceRangeProperties ranges;
   private final UexProperties uex;
 
   @NotNull
@@ -58,6 +59,10 @@ class StoredTradeDataJobs implements TradeDataJobReader {
             ScheduledJob.UEX_PRICE_SYNC,
             prices.interval(),
             latest.get(SyncAggregate.COMMODITY_PRICE)),
+        job(
+            ScheduledJob.UEX_PRICE_RANGE_SYNC,
+            ranges.interval(),
+            latest.get(SyncAggregate.COMMODITY_PRICE_RANGE)),
         job(ScheduledJob.UEX_DISTANCE_SYNC, daily, latest.get(SyncAggregate.ORBIT_DISTANCE)),
         job(ScheduledJob.UEX_JUMP_POINT_SYNC, daily, latest.get(SyncAggregate.JUMP_POINT)));
   }

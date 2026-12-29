@@ -17,39 +17,55 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.time.Instant;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.Trigger;
 import org.springframework.scheduling.TriggerContext;
+import org.springframework.transaction.TransactionException;
 
 /**
- * The Spring {@link Trigger} of the weekly loaner matrix read: each time it is asked, it places the
- * next read from the last attempt stored in {@code external_sync_run} (REQ-HANGAR-024).
+ * The Spring {@link Trigger} of a read that follows an {@link AttemptSchedule}: each time it is
+ * asked, it places the next read from the last attempt stored in {@code external_sync_run}.
  */
+@Slf4j
 @RequiredArgsConstructor
-public class LoanerMatrixReadTrigger implements Trigger {
+public class AttemptTrigger implements Trigger {
 
   /** Computes the instant from the last attempt. */
-  private final @NotNull LoanerMatrixSchedule schedule;
+  private final @NotNull AttemptSchedule schedule;
 
-  /** Reads the last attempt. */
-  private final @NotNull LoanerMatrixAttempts attempts;
+  /** Reads the last attempt the schedule counts from. */
+  private final @NotNull Supplier<AttemptSchedule.@Nullable LastAttempt> lastAttempt;
 
   /** Draws the catch-up wait after downtime. */
   private final @NotNull RandomGenerator random;
 
   /**
-   * Places the next read.
+   * Places the next read. When the last attempt cannot be read, the job stays alive: the next
+   * firing follows as if there were none.
    *
    * @param context the scheduler's context, whose clock gives the current instant
    * @return the next read's instant
    */
   @Override
   public @NotNull Instant nextExecution(@NotNull TriggerContext context) {
-    return schedule.nextRead(attempts.lastAttempt(), context.getClock().instant(), random);
+    return schedule.nextRead(readLastAttempt(), context.getClock().instant(), random);
+  }
+
+  private AttemptSchedule.@Nullable LastAttempt readLastAttempt() {
+    try {
+      return lastAttempt.get();
+    } catch (DataAccessException | TransactionException e) {
+      log.warn("The last attempt could not be read; the next firing follows within the hour.", e);
+      return null;
+    }
   }
 }

@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.backend.service;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalService;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.UUID;
@@ -38,6 +40,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -57,8 +60,6 @@ class TerminalServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @BeforeEach
   void seed() {
-    terminalRepository.deleteAll();
-
     alpha = new Terminal();
     alpha.setName("Alpha Terminal");
     terminalRepository.save(alpha);
@@ -87,6 +88,9 @@ class TerminalServiceCachingTest implements CachesEmptiedAroundTransaction {
   }
 
   @Test
+  @Sql(
+      statements =
+          "INSERT INTO terminal (id, name) VALUES (gen_random_uuid(), 'Unversioned terminal')")
   void getAllTerminals_populatesCacheKeyedByPageable() {
     Pageable pageable = PageRequest.of(0, 10, Sort.by("name"));
 
@@ -149,10 +153,7 @@ class TerminalServiceCachingTest implements CachesEmptiedAroundTransaction {
   void cacheMissesOnUnknownIdDoNotPoisonTheCacheWithNullEntries() {
     UUID unknownId = UUID.randomUUID();
 
-    try {
-      terminalService.getTerminal(unknownId);
-    } catch (Exception ignored) {
-    }
+    assertThrows(NotFoundException.class, () -> terminalService.getTerminal(unknownId));
 
     assertNull(
         cache().get(unknownId),

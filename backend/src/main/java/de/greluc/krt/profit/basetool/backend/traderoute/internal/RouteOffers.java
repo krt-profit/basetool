@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -94,10 +96,10 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
 
   @Nullable
   private RouteOffer purchase(@NotNull TradeOfferFacts row, @NotNull TradePriceAge age) {
-    Long price = hundredths(row.purchasePrice());
+    TradePrice price = row.purchasePrice();
     Integer stock = reported(row.stock());
     Integer grade = row.stockGrade();
-    if (price == null || stock == null || (grade != null && grade <= EMPTY)) {
+    if (!isPlausible(price) || stock == null || (grade != null && grade <= EMPTY)) {
       return null;
     }
     boolean likely = rules.isPurchaseLikely(age, grade);
@@ -106,9 +108,10 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
 
   @Nullable
   private RouteOffer sale(@NotNull TradeOfferFacts row, @NotNull TradePriceAge age) {
-    Long price = hundredths(row.salePrice());
+    TradePrice price = row.salePrice();
     Integer grade = row.saleGrade();
-    if (price == null || (grade != null && (grade == PriceRules.NOT_TRADED || grade >= FULL))) {
+    if (!isPlausible(price)
+        || (grade != null && (grade == PriceRules.NOT_TRADED || grade >= FULL))) {
       return null;
     }
     Integer demand = reported(row.demand());
@@ -125,15 +128,18 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
   private static RouteOffer offer(
       @NotNull TradeOfferFacts row,
       @NotNull TradeSide side,
-      long price,
+      @NotNull TradePrice price,
       @Nullable Integer scu,
       @NotNull TradePriceAge age,
       boolean likely) {
+    long expected = hundredths(price.expected());
     return new RouteOffer(
         row.terminalId(),
         row.commodityId(),
         side,
-        price,
+        expected,
+        expected,
+        hundredths(price.last()),
         scu,
         age,
         likely,
@@ -146,11 +152,14 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
     return scu == null || scu <= 0 ? null : (int) Math.min(scu, MAX_SCU);
   }
 
-  @Nullable
-  private static Long hundredths(@Nullable BigDecimal price) {
-    if (price == null || price.signum() <= 0 || price.compareTo(MAX_PRICE) > 0) {
-      return null;
-    }
+  @Contract("null -> false")
+  private static boolean isPlausible(@Nullable TradePrice price) {
+    return price != null
+        && price.expected().compareTo(MAX_PRICE) <= 0
+        && price.last().compareTo(MAX_PRICE) <= 0;
+  }
+
+  private static long hundredths(@NotNull BigDecimal price) {
     return price
         .setScale(PRICE_DECIMALS, RoundingMode.HALF_UP)
         .movePointRight(PRICE_DECIMALS)

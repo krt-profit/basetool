@@ -977,6 +977,8 @@ rolled-back APPLY do neither); `P4kCatalogueChangeTest` (evict, then publish, af
 `MaterialServiceCachingTest` (`getMaterial` populates only the by-id cache, the list reads only the list
 cache, and a write evicts both); `TerminalServiceCachingTest` / `PoiServiceCachingTest` /
 `OutpostServiceCachingTest` (each read populates its cache and every override mutator evicts it).
+The terminal page cache also works alongside unrelated rows without a version. The cache test
+creates its own terminals in a transaction and leaves the rest of the catalogue alone.
 
 **Enforced by:** `MasterDataCacheEvictionService`, `UexScheduler.runAllSyncSteps`,
 `ScWikiScheduler.runAllSyncSteps`, `P4kImportJobRunner.run` (APPLY-committed evict), `P4kCatalogueChange` (APPLY and review resolution),
@@ -1397,7 +1399,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 125 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_pool`, `blueprint_pool_reward_source`, `blueprint_pool_slot`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `cargo_loading_rule`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_contract`, `game_contract_blueprint_reward`, `game_contract_fixed_reward`, `game_contract_offer_place`, `game_contract_pickup_place`, `game_contract_reputation_gain`, `game_contract_scenario`, `game_contract_scenario_tier`, `game_contract_standing_requirement`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_cargo_grid`, `game_item_default_mount`, `game_item_fact`, `game_item_flight_controller`, `game_item_fuel_capacity`, `game_item_loadout_digest`, `game_item_loadout_port`, `game_item_mining_laser`, `game_item_missile`, `game_item_pilot_control`, `game_item_port`, `game_item_price`, `game_item_redirect`, `game_item_resource_output`, `game_item_signature`, `game_item_stat`, `game_item_tags`, `game_item_unstated_draw`, `game_item_weapon_mode`, `job_type`, `jump_point_edge`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loadout_factory_part`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_redirect`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `orbit_distance`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `resource_type`, `resource_type_cargo_container`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_object_redirect`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
+| `catalogue` | 127 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_pool`, `blueprint_pool_reward_source`, `blueprint_pool_slot`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `cargo_loading_rule`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_contract`, `game_contract_blueprint_reward`, `game_contract_fixed_reward`, `game_contract_offer_place`, `game_contract_pickup_place`, `game_contract_reputation_gain`, `game_contract_scenario`, `game_contract_scenario_tier`, `game_contract_standing_requirement`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_cargo_grid`, `game_item_default_mount`, `game_item_fact`, `game_item_flight_controller`, `game_item_fuel_capacity`, `game_item_loadout_digest`, `game_item_loadout_port`, `game_item_mining_laser`, `game_item_missile`, `game_item_pilot_control`, `game_item_port`, `game_item_price`, `game_item_redirect`, `game_item_resource_output`, `game_item_signature`, `game_item_stat`, `game_item_tags`, `game_item_unstated_draw`, `game_item_weapon_mode`, `job_type`, `jump_point_edge`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loadout_factory_part`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_redirect`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `orbit_distance`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `resource_type`, `resource_type_cargo_container`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_object_redirect`, `starmap_storage_proposal_dismissal`, `terminal`, `trade_price_member_day`, `trade_price_report`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |
@@ -1911,6 +1913,11 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   `scu_sell_stock`, since UEX delivers SCU figures beyond the `INTEGER` range; `container_sizes` as
   `INTEGER[]` in UEX order. A blank or partly non-numeric list (`UexValues.parseContainerSizes`) is
   stored as `NULL`, never half-parsed.
+- **`GET /commodities_prices?id_terminal=…` → `material_price`** (REQ-TRADE-198).
+  `price_buy_min_month`, `price_buy_max_month`, `price_sell_min_month` and `price_sell_max_month` as
+  `range_buy_low`, `range_buy_high`, `range_sell_low` and `range_sell_high`, `NUMERIC`; a side is
+  `NULL` when UEX sends 0 or a lowest price above the highest. `game_version` as text and the first
+  report of that version as `game_version_since`.
 - **`GET /vehicles` → `ship_type`.** `container_sizes` as `INTEGER[]`, parsed like the list of a
   price row (REQ-TRADE-018).
 - **`GET /terminals` → `terminal`.** `max_container_size` as `INTEGER`; `is_refinery`, `is_refuel`
@@ -1923,6 +1930,14 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   in its own column; a zero average is UEX's "no data" and is not shown. `TerminalDto` carries the
   terminal fields; the admin UEX terminal tables show the largest container, the services as chips
   and the game version.
+- **Averages of an older game version are not stored.** A price run stores both average prices as
+  `NULL` for a row that counts as last reported before the live game version (REQ-TRADE-199), so every
+  reader falls back to the last reported price without a check of its own. The average is back with the
+  first price run after a new report, or after the price range run has found that the row is of the live
+  version (REQ-TRADE-198). The first price run that knows a live version thus stores no average until the
+  first price range run and the price run after it are through, about two hours at the longest. While no
+  live version is known, every average is stored. The average amounts are stored as UEX sends them; no
+  figure is computed from them.
 - **Expected price.** Whatever compares terminals or values an amount takes a side's *expected
   price*: UEX's average, or the last reported price while the average is missing, zero or negative.
   A side without a positive last reported price is not traded there and has no expected price, even
@@ -1930,7 +1945,8 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   other class repeats it. It serves the material page's figures (REQ-UI-015), the price overview's
   cells, rings and „Spanne" (REQ-UI-014), the material cards (REQ-UI-039), the Lager's sale value
   (REQ-INV-072), the profit calculator (REQ-UI-027) and the commodity filter of the star map with
-  the best prices of its area (REQ-MAP-024, REQ-MAP-019). On a tie the sale value, the profit
+  the best prices of its area (REQ-MAP-024, REQ-MAP-019), and the trade routes (REQ-TRADE-200). On a tie the
+  sale value, the profit
   calculator and the material page take the terminal first by name, ignoring case; the star map takes
   the later report. `MaterialPriceDto` and `MaterialMatrixItemDto` carry it as `expectedPriceBuy`
   and `expectedPriceSell` beside the last reported prices, `StarmapOfferDto` as `price` beside
@@ -1950,14 +1966,18 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   UEX has none.
 - [x] The expected price is the average, else the last reported price, and absent for a side without
   a positive last reported price. *`ExpectedPriceTest`.*
+- [x] After a patch the trade routes, the profit calculator, the sale value, the price overview and the
+  star map count a row with its last reported price, and with the average again once it was reported.
+  *`OutdatedAverageIntegrationTest`.*
 
-**Enforced by:** `ExpectedPriceTest`, `ExternalCatalogueMappingTest`, `UexValuesTest`,
+**Enforced by:** `ExpectedPriceTest`, `OutdatedAverageIntegrationTest`, `ExternalCatalogueMappingTest`,
+`UexValuesTest`,
 `UexCommodityPriceSyncServiceTest`, `UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
 `MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest`,
 `V650MaterialPriceInventoryGradesMigrationTest`, `UexVehicleServiceUuidMatchTest`,
 `V651ShipTypeContainerSizesMigrationTest` · **Code:** `MaterialPrice`, `ShipType`, `Terminal`,
 `UexCommodityPriceSyncService`, `UexVehicleService`, `UexUniverseSyncService`,
-`MaterialTerminalPrices`, `ExpectedPrice`, V335,
+`MaterialTerminalPrices`, `ExpectedPrice`, `TradePrice`, V335,
 V650, V651
 
 ### REQ-DATA-031 — a material's UEX locations are a join to the location tables, replaced on every complete commodity sync

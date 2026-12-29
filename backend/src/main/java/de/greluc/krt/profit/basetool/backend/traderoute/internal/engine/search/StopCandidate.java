@@ -68,14 +68,18 @@ public record StopCandidate(
             .sorted(Map.Entry.comparingByKey())
             .map(row ->
                 new StopOffers.Purchase(
-                    row.getKey(), row.getValue().price(), unitsPerRun(row.getValue(), runs)))
+                    row.getKey(),
+                    row.getValue().cautiousPrice(),
+                    unitsPerRun(row.getValue(), runs)))
             .toList();
     List<StopOffers.Sale> sold =
         sales.entrySet().stream()
             .sorted(Map.Entry.comparingByKey())
             .map(row ->
                 new StopOffers.Sale(
-                    row.getKey(), row.getValue().price(), unitsPerRun(row.getValue(), runs)))
+                    row.getKey(),
+                    row.getValue().cautiousPrice(),
+                    unitsPerRun(row.getValue(), runs)))
             .toList();
     return new StopCandidate(terminal, purchases, sales, new StopOffers(bought, sold));
   }

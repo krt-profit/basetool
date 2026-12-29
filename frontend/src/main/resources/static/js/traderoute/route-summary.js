@@ -20,7 +20,12 @@
 /** Sums up a working request, one line per group and one for all of it (REQ-TRADE-072, REQ-TRADE-073). */
 
 import { decimal, money } from '/js/traderoute/route-format.js';
-import { LOADING_MODES, LOCATION_KINDS, shipCount } from '/js/traderoute/route-request.js';
+import {
+    FRESH_MARGIN,
+    LOADING_MODES,
+    LOCATION_KINDS,
+    shipCount,
+} from '/js/traderoute/route-request.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -101,6 +106,16 @@ function someOf(prefix, chosen, all) {
     );
 }
 
+/**
+ * Names a safety margin that is not the one of a fresh form.
+ *
+ * @param {RouteDraft} draft the draft
+ * @returns {string | false} the margin, or false for the usual one
+ */
+function margin({ safetyMarginPercent }) {
+    return safetyMarginPercent !== FRESH_MARGIN && routeText('summary.margin', safetyMarginPercent);
+}
+
 /** @type {Record<RouteGroup, (draft: RouteDraft, choices: RouteChoices) => string>} */
 const LINES = {
     ships,
@@ -165,9 +180,11 @@ const LINES = {
             ],
             routeText('summary.commodities.all'),
         ),
-    offers: ({ offers, plannedRuns }) =>
-        line(
+    offers: (draft) => {
+        const { offers, plannedRuns } = draft;
+        return line(
             [
+                margin(draft),
                 offers.probablyAvailableOnly && routeText('summary.available'),
                 offers.maxDanger !== null &&
                     routeText('summary.danger', decimal(offers.maxDanger, 1)),
@@ -177,7 +194,8 @@ const LINES = {
                 plannedRuns > 1 && routeText('summary.runs', plannedRuns),
             ],
             routeText('summary.offers.none'),
-        ),
+        );
+    },
 };
 
 /**
@@ -197,12 +215,16 @@ export function groupSummary(group, draft, choices) {
  *
  * @param {RouteDraft} draft the draft
  * @param {RouteChoices} choices the choices
- * @returns {string} ships, stops and objective in one line
+ * @returns {string} ships, stops, objective and an unusual safety margin in one line
  */
 export function requestSummary(draft, choices) {
-    return [
-        LINES.ships(draft, choices),
-        LINES.route(draft, choices),
-        LINES.objective(draft, choices),
-    ].join(SEPARATOR);
+    return line(
+        [
+            LINES.ships(draft, choices),
+            LINES.route(draft, choices),
+            LINES.objective(draft, choices),
+            margin(draft),
+        ],
+        '',
+    );
 }

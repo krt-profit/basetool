@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
@@ -325,7 +326,7 @@ class RouteDataKeeperTest {
             new TradeOfferFacts(
                 new UUID(0, 1),
                 new UUID(0, 2),
-                new BigDecimal(price),
+                TradePrice.of(new BigDecimal(price), null),
                 10L,
                 4,
                 null,

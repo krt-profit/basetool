@@ -43,6 +43,8 @@ class UntimedRouteTest {
         .allMatch(stop -> stop.loadingSeconds() == 0);
     assertThat(untimed.legs()).allMatch(leg -> leg.seconds() == null && leg.detour() == null);
     assertThat(untimed.ships()).allMatch(share -> share.profitPerHour() == null);
+    assertThat(untimed.cautious().profitPerHour()).isNull();
+    assertThat(untimed.ships()).allMatch(share -> share.cautious().profitPerHour() == null);
     assertThat(untimed.marks()).isEqualTo(List.of());
     assertThat(untimed.change()).isNull();
     assertThat(untimed)
@@ -51,6 +53,8 @@ class UntimedRouteTest {
             ".*[sS]econds",
             "profitPerHour",
             "ships.profitPerHour",
+            "cautious.profitPerHour",
+            "ships.cautious.profitPerHour",
             "legs.detour",
             "marks",
             "change")

@@ -46,9 +46,28 @@ public record TradeDataJob(
     long items) {
 
   private static final long SECONDS_PER_MINUTE = 60;
+  private static final long SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
 
   /**
-   * The pause between two runs in whole minutes, the unit of the page.
+   * Whether the page names the pause in hours.
+   *
+   * @return {@code true} for several whole hours
+   */
+  public boolean lastsHours() {
+    return intervalSeconds > SECONDS_PER_HOUR && intervalSeconds % SECONDS_PER_HOUR == 0;
+  }
+
+  /**
+   * The pause between two runs in whole hours.
+   *
+   * @return the hours
+   */
+  public long intervalHours() {
+    return intervalSeconds / SECONDS_PER_HOUR;
+  }
+
+  /**
+   * The pause between two runs in whole minutes.
    *
    * @return the minutes
    */

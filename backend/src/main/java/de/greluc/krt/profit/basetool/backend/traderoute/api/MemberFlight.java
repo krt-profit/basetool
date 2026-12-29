@@ -56,7 +56,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param loadingJobs the loading jobs in flying order
  * @param shipStates how each ship stands, in the order of the ships
  * @param earned the margin of the ticked sales
- * @param planned the margin of the sales still to come
+ * @param planned the expected margin of the sales still to come
+ * @param cautiousPlanned that margin with the safety margin on what is still to be traded
  * @param aboardValue what the cargo aboard cost
  * @param undoSteps how many edits can be undone
  * @param redoSteps how many undone edits can be repeated
@@ -87,6 +88,7 @@ public record MemberFlight(
     @NotNull @Unmodifiable List<FlightShip> shipStates,
     @NotNull BigDecimal earned,
     @NotNull BigDecimal planned,
+    @NotNull BigDecimal cautiousPlanned,
     @NotNull BigDecimal aboardValue,
     int undoSteps,
     int redoSteps,

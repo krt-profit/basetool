@@ -171,6 +171,8 @@ public class MissionRouteViews {
         plan.getProfit(),
         plan.getSeconds(),
         plan.getProfitPerHour(),
+        plan.getCautiousProfit(),
+        plan.getCautiousProfitPerHour(),
         route.getSnapshotAt(),
         Objects.requireNonNull(plan.getRequest().stopTimes()),
         !route.getFleet().isEmpty(),

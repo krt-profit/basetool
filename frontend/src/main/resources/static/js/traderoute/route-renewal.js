@@ -72,8 +72,9 @@ function formerStop(before, after, index) {
  * @param {Trade | undefined} now the renewed trade, left out for one the plan has no more
  * @returns {ApiDto<'TradeRouteTradeDeviation'>} the deviation
  */
-function tradeDeviation({ side, commodityId, commodityName, scu = 0, price }, now) {
-    const difference = compared(price, now?.price ?? price);
+function tradeDeviation({ side, commodityId, commodityName, scu = 0, price, lastPrice }, now) {
+    const expected = compared(price, now?.price ?? price);
+    const last = compared(lastPrice, now?.lastPrice ?? lastPrice);
     const planned = now?.scu ?? 0;
     return {
         side,
@@ -82,8 +83,11 @@ function tradeDeviation({ side, commodityId, commodityName, scu = 0, price }, no
         plannedScu: scu,
         remainingScu: planned,
         kinds: planned < scu ? ['AMOUNT_SHORT'] : [],
-        price: difference,
-        priceHighlighted: Math.abs(difference.percent ?? 0) >= NOTABLE_PERCENT,
+        price: expected,
+        lastPrice: last,
+        priceHighlighted: [expected, last].some(
+            ({ percent }) => Math.abs(percent ?? 0) >= NOTABLE_PERCENT,
+        ),
     };
 }
 

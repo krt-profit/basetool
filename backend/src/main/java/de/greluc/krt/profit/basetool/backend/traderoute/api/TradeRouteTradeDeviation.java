@@ -35,8 +35,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param plannedScu how much all ships were to trade together in one run
  * @param remainingScu how much of the stock or demand one planned run may use, or {@code null} when
  *     unknown
- * @param price the price per SCU
- * @param priceHighlighted whether the price changed enough to be highlighted
+ * @param price the expected price per SCU
+ * @param lastPrice the last reported price per SCU
+ * @param priceHighlighted whether one of the prices changed enough to be highlighted
  */
 public record TradeRouteTradeDeviation(
     @NotNull UUID commodityId,
@@ -46,6 +47,7 @@ public record TradeRouteTradeDeviation(
     int plannedScu,
     @Nullable Integer remainingScu,
     @NotNull TradeRouteDifference price,
+    @NotNull TradeRouteDifference lastPrice,
     boolean priceHighlighted) {
 
   /** Copies the set. */

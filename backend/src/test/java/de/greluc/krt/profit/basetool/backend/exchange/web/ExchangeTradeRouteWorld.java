@@ -97,6 +97,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   private final RouteToolSwitchRow tool;
   private final String client;
   private final UUID member;
+  private final UUID priceSync = UUID.randomUUID();
 
   ExchangeTradeRouteWorld(
       @NotNull WebApplicationContext context, @NotNull CommittedRows committed) {
@@ -118,7 +119,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   public void close() {
     context
         .getBean(JdbcTemplate.class)
-        .update("DELETE FROM external_sync_run WHERE game_version = ?", client);
+        .update("DELETE FROM external_sync_run WHERE id = ?", priceSync);
     tool.restore();
     switchExchange(exchangeWasOn);
   }
@@ -145,13 +146,12 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
         .getBean(JdbcTemplate.class)
         .update(
             "INSERT INTO external_sync_run (id, version, source_system, aggregate, status,"
-                + " started_at, finished_at, game_version, fetched, valid, applied, skipped,"
+                + " started_at, finished_at, fetched, valid, applied, skipped,"
                 + " failed, census_complete, sweep_outcome) VALUES (?, 0, 'UEX',"
-                + " 'COMMODITY_PRICE', 'SUCCESS', ?, ?, ?, 0, 0, 0, 0, 0, true, 'NOT_REQUIRED')",
-            UUID.randomUUID(),
+                + " 'COMMODITY_PRICE', 'SUCCESS', ?, ?, 0, 0, 0, 0, 0, true, 'NOT_REQUIRED')",
+            priceSync,
             Timestamp.from(finished),
-            Timestamp.from(finished),
-            client);
+            Timestamp.from(finished));
     return finished;
   }
 
