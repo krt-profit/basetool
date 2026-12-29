@@ -5599,7 +5599,11 @@ Every label is a fixed enumeration (REQ-OBS-006).
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
 **`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
 conditions of REQ-LOADOUT-054; all in `monitoring/prometheus/alerts/business.yml`.
-`LoadoutCalculatorSlow` judges the calculations that succeeded, from 20 of them in 15 minutes on, and
+`LoadoutCalculatorSlow` evaluates successful calculations once there are at least 20 in 15 minutes.
+It warns after 15 minutes above the 300 ms p95 target. Exactly 95 % within 300 ms meets
+the target (`loadout_calculator_slow_test.yml`). The
+[pre-release measurements](../research/loadout-calculator-latency.md) include both the timed
+operation and the MockMvc request with Spring Security, a test JWT and rate limits disabled.
 `LoadoutCalculatorFailures` counts `failed` alone against all outcomes, since a refusal is the right
 answer to a wrong request. The dashboard „Loadouts" (`monitoring/grafana/dashboards/18-loadouts.json`)
 shows every metric listed here.

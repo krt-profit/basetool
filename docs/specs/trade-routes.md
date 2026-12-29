@@ -8,10 +8,10 @@
 > [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md),
 > [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md),
 > [ADR-0479](../adr/0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md)
-> **Status:** In implementation; a ticked acceptance item is built, everything else is specified only.
-> The decisions come from the wayfinder map
-> [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
-> epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
+> **Status:** Implemented. The tool is off by default (REQ-TRADE-167).
+> [#3450](https://github.com/krt-profit/basetool/issues/3450) records the decisions for
+> [#2824](https://github.com/krt-profit/basetool/issues/2824).
+> [#4313](https://github.com/krt-profit/basetool/issues/4313) tracks activation after release.
 
 # Trade routes
 

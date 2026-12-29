@@ -161,13 +161,15 @@ mission type: `mission` implements `loadout.api.ChosenLoadoutObserver`, `Mission
 modules read a mission's ships with their loadouts through `mission.api.MissionLoadoutReader`
 (REQ-LOADOUT-025, REQ-LOADOUT-033, REQ-MISSION-040).
 
-`loadout.api.ShipOutfitReader` answers for the drive and cargo of up to ten ships and has no reader
-yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
-active loadout without naming a loadout type (REQ-LOADOUT-044).
+`loadout.api.ShipOutfitReader` returns the drive and cargo of up to ten ships per call. In
+`traderoute`, `HangarOutfits` reads the available choices, `RouteShipOutfits` resolves the request
+and `FleetBoards` uses the choices from `mission.api.MissionLoadoutReader`. `LoadoutShipDrives`
+implements `travel.api.StoredShipDrives`, so `travel` uses the active loadout of a stored ship
+without naming a loadout type (REQ-LOADOUT-044).
 
-The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
-missions, and is read by `exchange`, so its rank lies above the former and below the latter. It asks for
-the live time of the latest patch through its own `traderoute.api.LatestPatchChange`, which
+The module `traderoute` (rank 10, REQ-TRADE-032) reads from `hangar`, `loadout` and `mission`.
+The exchange reads routes through `traderoute.api`. The route module gets the live time of the
+latest patch through its own `traderoute.api.LatestPatchChange`, which
 `patchchange` (rank 12) implements. Its `StopRatingPlaceReassignment` implements
 `catalogue.api.StarmapObjectReassignmentParticipant` (`@ObserverSpi`), through which the catalogue
 moves the references of other modules when a storage place moves (REQ-P4K-116).
@@ -176,8 +178,8 @@ The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its 
 sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id
 only: a module whose targets members share implements `sharing.api.ShareKindOwner`, which says whether a
 target opens for a member and ends a member's shares (REQ-TRADE-088 to REQ-TRADE-090,
-REQ-LOADOUT-042). `loadout` implements it; `traderoute` will, and until then a
-route's code is unknown to every lookup.
+REQ-LOADOUT-042). The implementations are `SharedLoadoutOwner` in `loadout` and `SharedRouteOwner`
+in `traderoute`. A route code opens only while the route is shared and the route tool is on.
 
 A violation is reported once per class edge, folded onto source types, as
 `<from-module> -> <to-module>: <FromClass> -> <ToClass>`. Simple names keep a reported edge stable

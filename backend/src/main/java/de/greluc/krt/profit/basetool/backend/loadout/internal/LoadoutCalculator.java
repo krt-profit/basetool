@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.List;
@@ -77,6 +76,6 @@ public class LoadoutCalculator {
    */
   @Nullable
   String build() {
-    return catalogueFreshness.latestApplied().map(CatalogueFreshness::buildVersion).orElse(null);
+    return catalogueFreshness.latestBuildVersion().orElse(null);
   }
 }

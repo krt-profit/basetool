@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -70,8 +69,7 @@ class LoadoutEquipmentWriter {
       @NotNull LoadoutEquipmentChange change) {
     itemHold.holdAll(change.writtenItems(), loadoutId);
     final String shipTypeName = ship.getShipType().getName();
-    String build =
-        catalogueFreshness.latestApplied().map(CatalogueFreshness::buildVersion).orElse(null);
+    String build = catalogueFreshness.latestBuildVersion().orElse(null);
     if (loadouts.changeEquipmentIfVersionMatches(
             loadoutId, change.paintItemId(), build, seen, Instant.now())
         == 0) {
