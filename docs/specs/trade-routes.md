@@ -916,10 +916,14 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - **Search** ([ADR-0506](../adr/0506-rank-short-convoy-routes-by-each-ships-budget.md)). The combined hold
   and summed budgets give a first estimate. Pairs are ranked by what the ships can pay.
   To find a three-stop route the search also extends promising pairs whose pooled plan a ship
-  cannot pay at the start. A sale at an earlier stop may fund the purchase.
+  cannot pay at the start. A sale at an earlier stop may fund the purchase. With limited
+  cash, all three-stop orders are ranked by ship for every objective.
   For maximum profit with at least one limited budget,
   the search compares orders of up to four stops by what each ship can pay before choosing the
   orders to extend and the candidates for answers. It extends an extra batch of starting pairs.
+  On a one-way route with no required terminals it joins promising trades at distinct middle
+  stops before either trade can fall out of the selection. This includes purchases the
+  convoy cannot afford even once before its first sale.
   With a flight time limit, the search also extends pairs that earn the most per second.
   A short trade may leave time for a second one. A rounded or time-limited pooled plan is
   never a ceiling on what the ships can earn separately. The selection depends on the order
@@ -1188,9 +1192,10 @@ each ranking are still planned exactly, so the answer holds what was found.
 
 - [x] The quality and monotonicity gates run in `./gradlew check`.
 - [x] The exhaustive comparison covers cash-limited convoys whose best route loses the pooled
-  ranking or whose two-stop trades fall outside the ordinary beam.
+  ranking or whose two-stop trades fall outside the ordinary beam. Linked-trade examples
+  also cover a purchase beyond the whole starting budget and unaffordable hourly finalists.
 
-**Enforced by:** `SearchQualityTest`
+**Enforced by:** `SearchQualityTest`, `RouteSearchTest`, `SearchCeilingTest`
 
 ### Inputs and trading lists
 

@@ -30,7 +30,17 @@ limit can both cost the pooled plan more than the plans for the individual ships
 a valid bound or the payable score. For short orders beyond pairs, price the split before
 trimming the cargo so a weak pooled score cannot discard a better payable route.
 
-For every objective, rank two-stop orders by what the ships can pay. For the third stop also
+For a one-way maximum-profit search with limited cash and no required stops, use the
+initial pair bounds to join two trades at a common terminal. Keep the highest sum for
+each middle stop, then try at most one batch of these orders. The sum only chooses what
+to try. A sale can raise the later trade's profit above its initial estimate. This step
+scans the sorted pairs twice so a return to the start cannot mask the next best onward
+trade. It uses the original estimates even for a saved route that the convoy can no
+longer afford as its first trade.
+
+For every objective, rank pairs and, for limited convoys, three-stop orders by what
+the ships can pay. Otherwise several trades no ship can start may fill the finalist
+list even when the pooled plan trades at every stop. For the third stop also
 extend a batch of pairs whose pooled plan a ship cannot pay. An earlier sale can fund that
 purchase. A pair enters the answer list only with a payable plan. For profit per hour and
 the fastest route, check detours that leave an optional stop idle in the pooled plan before
@@ -41,8 +51,8 @@ reduce to it. Shortening a candidate leaves the resulting route eligible for pub
 
 ## Consequences
 
-The extra per-ship plans cost CPU time at short lengths. Four stops cover the exhaustive
-quality comparison while bounding the size of these additional linear programs. The search
+The extra per-ship plans cost CPU time at short lengths. Four stops for maximum profit and three
+for `PROFIT_PER_HOUR` and `FASTEST` bound the size of these additional linear programs. The search
 uses the existing deadline, interruption checks and partial results. The wider first step
 also benefits longer requests. The search remains heuristic beyond two stops.
 

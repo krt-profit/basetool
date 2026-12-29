@@ -97,13 +97,22 @@ class SearchCeilingTest {
   }
 
   private static HandMadeMarket competingTrades() {
-    return new HandMadeMarket()
-        .terminal(1, 1, LoadingMode.AUTO_LOAD)
-        .terminal(2, 2, LoadingMode.AUTO_LOAD)
-        .sells(1, 100, 1_000, 2)
-        .buys(2, 100, 2_000, 2)
-        .sells(1, 200, 900, 2)
-        .buys(2, 200, 1_790, 2);
+    return competingTrades(1);
+  }
+
+  private static HandMadeMarket competingTrades(int sellers) {
+    HandMadeMarket market = new HandMadeMarket();
+    for (int seller = 1; seller <= sellers; seller++) {
+      int buyer = seller + sellers;
+      market
+          .terminal(seller, seller, LoadingMode.AUTO_LOAD)
+          .terminal(buyer, buyer, LoadingMode.AUTO_LOAD)
+          .sells(seller, 100, 1_000, 2)
+          .buys(buyer, 100, 2_000, 2)
+          .sells(seller, 200, 900, 2)
+          .buys(buyer, 200, 1_790, 2);
+    }
+    return market;
   }
 
   private static RouteQuery convoy() {
@@ -147,6 +156,40 @@ class SearchCeilingTest {
     assertThat(result.routes())
         .singleElement()
         .satisfies(route -> assertThat(route.profit()).isEqualTo(178_000));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"800, false, 280000", "825, true, 290000"})
+  void aTimedConvoyFindsTwoLinkedTradesBehindMoreProfitableStandalonePairs(
+      int finalPrice, boolean strongerReturn, long profit) {
+    int sellers = 7;
+    int start = 2 * sellers + 1;
+    int middle = start + 1;
+    int end = middle + 1;
+    HandMadeMarket market =
+        competingTrades(sellers)
+            .terminal(start, start, LoadingMode.AUTO_LOAD)
+            .terminal(middle, middle, LoadingMode.AUTO_LOAD)
+            .terminal(end, end, LoadingMode.AUTO_LOAD)
+            .sells(start, 300, 450, 4)
+            .buys(middle, 300, 800, 4)
+            .sells(middle, 400, 450, 4)
+            .buys(end, 400, finalPrice, 4);
+    if (strongerReturn) {
+      market.sells(middle, 500, 450, 4).buys(start, 500, 850, 4);
+    }
+    RouteQuery query = RouteInstances.within(convoy().withMaxStops(3), Duration.ofMinutes(45));
+
+    SearchResult result =
+        new RouteSearch(
+                query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false)
+            .run(_ -> {});
+
+    RoutePlan best = result.routes().getFirst();
+    assertThat(best.profit()).isEqualTo(profit);
+    assertThat(best.stops())
+        .extracting(PlannedStop::terminalId)
+        .containsExactly(id(start), id(middle), id(end));
   }
 
   @Test

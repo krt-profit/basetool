@@ -45,6 +45,7 @@ import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** What every route of a search keeps, whatever its length (REQ-TRADE-020 to REQ-TRADE-037). */
@@ -275,30 +276,63 @@ class RouteSearchTest {
   }
 
   @Test
-  void anEarlierSaleCanFundTheBestPairEvenWhenNeitherShipCanPayForItAtTheStart() {
+  void tradesNoShipCanStartDoNotFillTheHourlyFinalists() {
+    HandMadeMarket market = new HandMadeMarket();
+    for (int stop = 1; stop <= 15; stop++) {
+      market.terminal(stop, stop, LoadingMode.AUTO_LOAD);
+    }
+    for (int seller = 1; seller <= 4; seller++) {
+      market
+          .sells(seller, 100, 10_000, 1)
+          .buys(seller + 4, 100, 30_000, 1)
+          .sells(seller + 4, 200, 10_000, 1)
+          .buys(seller + 8, 200, 30_000, 1);
+    }
+    market
+        .sells(13, 300, 500, 20)
+        .buys(14, 300, 600, 20)
+        .sells(14, 400, 500, 20)
+        .buys(15, 400, 600, 20);
+
+    RoutePlan best = hourlyConvoy(market, 3).getFirst();
+    assertThat(stops(best)).containsExactly(id(13), id(14), id(15));
+    assertThat(best.profit()).isEqualTo(400_000);
+  }
+
+  @ParameterizedTest(name = "sell at {0}, buy at {1}, finish at {2}, saved pair {4}")
+  @CsvSource({
+    "1000, 10000, 50000, 8800000, false",
+    "1300, 13000, 50000, 8800000, false",
+    "1300, 13000, 50000, 8800000, true",
+    "1000, 10000, 15000, 1800000, false"
+  })
+  void anEarlierSaleCanFundTheBestPairEvenWhenNeitherShipCanPayForItAtTheStart(
+      int sale, int purchase, int lastSale, long profit, boolean savedPair) {
     HandMadeMarket market = new HandMadeMarket();
     for (int stop = 1; stop <= 17; stop++) {
       market.terminal(stop, stop, LoadingMode.AUTO_LOAD);
     }
-    market.sells(1, 100, 600, 20).buys(2, 100, 1_000, 20);
-    market.sells(2, 200, 10_000, 20).buys(3, 200, 50_000, 20);
+    market.sells(1, 100, 600, 20).buys(2, 100, sale, 20);
+    market.sells(2, 200, purchase, 20).buys(3, 200, lastSale, 20);
     for (int seller = 4; seller <= 10; seller++) {
-      market.sells(seller, 300, 600, 20).buys(seller + 7, 300, 1_100, 20);
+      market.sells(seller, 300, 600, 20).buys(seller + 7, 300, sale + 100, 20);
     }
     RouteShip ship = RouteInstances.ship(10, 6_000L);
     RouteQuery query =
         RouteInstances.query(List.of(ship, ship), 3, false, RouteObjective.MAX_PROFIT);
 
-    SearchResult result =
+    RouteSearch search =
         new RouteSearch(
-                query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false)
-            .run(_ -> {});
+            query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false);
+    if (savedPair) {
+      search.startingFrom(List.of(id(2), id(3)));
+    }
 
-    assertThat(result.routes())
+    assertThat(search.run(_ -> {}).routes())
         .first()
         .satisfies(route -> {
           assertThat(stops(route)).containsExactly(id(1), id(2), id(3));
-          assertThat(route.profit()).isEqualTo(8_800_000);
+          assertThat(route.profit()).isEqualTo(profit);
         });
   }
 

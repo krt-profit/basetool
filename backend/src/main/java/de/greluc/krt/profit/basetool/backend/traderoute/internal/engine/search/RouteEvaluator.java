@@ -107,12 +107,21 @@ final class RouteEvaluator {
    */
   @NotNull
   OptionalDouble bound(@NotNull StopOrder order) {
+    Double value = known.get(order);
+    return value == null ? initialBound(order) : OptionalDouble.of(value);
+  }
+
+  /**
+   * Estimates an order before charging its purchases against the initial budgets. A saved pair can
+   * earn more after a sale than when flown on its own.
+   *
+   * @param order the stops
+   * @return the initial estimate, or nothing if the order cannot be flown
+   */
+  @NotNull
+  OptionalDouble initialBound(@NotNull StopOrder order) {
     if (order.size() < StopRules.SMALLEST_ROUTE) {
       return OptionalDouble.of(RouteGoal.NO_ANSWER);
-    }
-    Double value = known.get(order);
-    if (value != null) {
-      return OptionalDouble.of(value);
     }
     double travel = clock.travelSeconds(order);
     if (travel == LegTimes.UNREACHABLE || travel > goal.limitSeconds()) {

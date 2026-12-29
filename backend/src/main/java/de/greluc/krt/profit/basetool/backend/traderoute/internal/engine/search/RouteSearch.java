@@ -24,16 +24,17 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -76,7 +77,9 @@ public final class RouteSearch {
   private final TradePairs tradePairs;
   private final Shortlist deferredPairs;
   private final Shortlist quickPairs;
-  private final boolean rankByShip;
+  private final boolean limitedConvoy;
+  private final boolean limitedProfitConvoy;
+  private List<StopOrder> chains = List.of();
   private boolean cut;
 
   /** The trades worth adding with both of their stops at once. */
@@ -112,10 +115,10 @@ public final class RouteSearch {
     RouteGround ground = RouteGround.of(query, snapshot, legTimes);
     this.market = ground.market();
     this.goal = ground.goal();
-    this.rankByShip =
-        goal.objective() == RouteObjective.MAX_PROFIT
-            && query.ships().size() > 1
+    this.limitedConvoy =
+        query.ships().size() > 1
             && query.ships().stream().anyMatch(ship -> ship.startingCapital() != null);
+    this.limitedProfitConvoy = limitedConvoy && goal.objective() == RouteObjective.MAX_PROFIT;
     this.rules = ground.rules();
     this.clock = ground.clock();
     this.evaluator = ground.evaluator();
@@ -264,7 +267,9 @@ public final class RouteSearch {
         new EvaluatedRoute(StopOrder.EMPTY, List.of(), 0, 0, RouteGoal.NO_ANSWER, true), false);
     for (int stop : rules.required()) {
       Shortlist longer = new Shortlist(effort.width());
-      grow(List.of(shortlist), longer, (order, orders) -> rules.insert(order, stop, orders));
+      Set<StopOrder> orders =
+          extensions(List.of(shortlist), (order, added) -> rules.insert(order, stop, added));
+      grow(longer, prospects(orders));
       shortlist = longer;
     }
     return shortlist;
@@ -277,7 +282,18 @@ public final class RouteSearch {
     for (int size = rules.required().size() + 1; size <= StopRules.SMALLEST_ROUTE; size++) {
       int width = size == StopRules.SMALLEST_ROUTE ? pairWidth() : Integer.MAX_VALUE;
       Shortlist longer = new Shortlist(width);
-      grow(List.of(shortlist), longer, rules::insertAny);
+      List<Prospect> options =
+          prospects(extensions(List.of(shortlist), rules::insertAny), evaluator::initialBound);
+      if (size == StopRules.SMALLEST_ROUTE
+          && limitedProfitConvoy
+          && rules.required().isEmpty()
+          && query.maxStops() > size
+          && effort.pairs() > 0
+          && !query.roundTrip()
+          && !isCut()) {
+        chains = Prospect.chains(options, market.stops().size(), effort.pairs());
+      }
+      grow(longer, options);
       shortlist = longer;
     }
     return shortlist;
@@ -285,7 +301,7 @@ public final class RouteSearch {
 
   /** Two modest trades can fund a third stop even when neither stands out on its own. */
   private int pairWidth() {
-    return rankByShip ? effort.width() + effort.pairs() : effort.width();
+    return limitedProfitConvoy ? effort.width() + effort.pairs() : effort.width();
   }
 
   @NotNull
@@ -295,11 +311,16 @@ public final class RouteSearch {
         size == StopRules.SMALLEST_ROUTE + 1
             ? List.of(shorter, deferredPairs, quickPairs)
             : List.of(shorter);
-    grow(seeds, shortlist, rules::insertAny);
-    grow(
-        List.of(twoShorter),
-        shortlist,
-        (order, longer) -> pairs.forEach(pair -> rules.insertPair(order, pair, longer)));
+    Set<StopOrder> extended = extensions(seeds, rules::insertAny);
+    if (size == StopRules.SMALLEST_ROUTE + 1) {
+      extended.addAll(chains);
+    }
+    grow(shortlist, prospects(extended));
+    Set<StopOrder> withPair =
+        extensions(
+            List.of(twoShorter),
+            (order, longer) -> pairs.forEach(pair -> rules.insertPair(order, pair, longer)));
+    grow(shortlist, prospects(withPair));
     shortlist.inOrder().stream()
         .limit(effort.climbs())
         .forEach(route -> climb(route, size, shortlist));
@@ -307,15 +328,14 @@ public final class RouteSearch {
   }
 
   /**
-   * Evaluates every order that grows out of shorter ones.
+   * Lists the distinct orders that grow out of shorter ones.
    *
    * @param shorter the orders to add stops to
-   * @param shortlist takes the longer ones
    * @param growth lists the longer orders of an order
+   * @return the longer orders
    */
-  private void grow(
+  private static @NotNull Set<StopOrder> extensions(
       @NotNull List<Shortlist> shorter,
-      @NotNull Shortlist shortlist,
       @NotNull BiConsumer<StopOrder, Consumer<StopOrder>> growth) {
     Set<StopOrder> longer = new LinkedHashSet<>();
     for (Shortlist source : shorter) {
@@ -323,7 +343,12 @@ public final class RouteSearch {
         growth.accept(route.order(), longer::add);
       }
     }
-    for (Prospect prospect : prospects(longer)) {
+    return longer;
+  }
+
+  /** Selects which orders to extend after evaluating their cargo. */
+  private void grow(@NotNull Shortlist shortlist, @NotNull List<Prospect> options) {
+    for (Prospect prospect : options) {
       double needed = Math.min(shortlist.threshold(), answerThreshold());
       if (isCut()) {
         return;
@@ -351,6 +376,12 @@ public final class RouteSearch {
    */
   @NotNull
   private List<Prospect> prospects(@NotNull Collection<StopOrder> orders) {
+    return prospects(orders, evaluator::bound);
+  }
+
+  private @NotNull List<Prospect> prospects(
+      @NotNull Collection<StopOrder> orders,
+      @NotNull Function<StopOrder, OptionalDouble> estimate) {
     List<Prospect> prospects = new ArrayList<>();
     double longest = goal.longestSeconds(answerThreshold());
     for (StopOrder order : orders) {
@@ -360,10 +391,9 @@ public final class RouteSearch {
       if (clock.travelSeconds(order) > longest) {
         continue;
       }
-      evaluator.bound(order).ifPresent(bound -> prospects.add(new Prospect(order, bound)));
+      estimate.apply(order).ifPresent(bound -> prospects.add(new Prospect(order, bound)));
     }
-    prospects.sort(
-        Comparator.comparingDouble(Prospect::bound).reversed().thenComparing(Prospect::order));
+    prospects.sort(Prospect.BEST_FIRST);
     return prospects;
   }
 
@@ -405,7 +435,7 @@ public final class RouteSearch {
 
   private boolean timedPair(@NotNull StopOrder order) {
     return effort.pairs() > 0
-        && rankByShip
+        && limitedProfitConvoy
         && goal.trims()
         && order.size() == StopRules.SMALLEST_ROUTE;
   }
@@ -414,7 +444,11 @@ public final class RouteSearch {
   @NotNull
   private Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
     boolean pair = order.size() == StopRules.SMALLEST_ROUTE;
-    boolean priceByShip = !pair && rankByShip && order.size() <= EXACT_PROFIT_STOPS;
+    boolean priceByShip =
+        limitedConvoy
+            && !pair
+            && order.size()
+                <= (limitedProfitConvoy ? EXACT_PROFIT_STOPS : StopRules.SMALLEST_ROUTE + 1);
     Optional<EvaluatedRoute> evaluated = evaluator.evaluate(order, needed, priceByShip);
     if (pair) {
       // A sale before this pair can fund a purchase that no ship can afford at the start.
@@ -492,7 +526,4 @@ public final class RouteSearch {
           .ifPresent(candidates::offer);
     }
   }
-
-  /** An order and the value it cannot exceed. */
-  private record Prospect(@NotNull StopOrder order, double bound) {}
 }
