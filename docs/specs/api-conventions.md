@@ -1947,6 +1947,10 @@ never on its exponent. The limit is `DecimalLimits` in `technical-support`. It c
 - **Whole-number JSON fields using `ExactIntegerDeserializer` (frontend and backend):** a decimal
   token must meet the same scale limit before conversion and represent an exact 32-bit integer.
   The safety margin in web and Exchange route requests uses this reader (REQ-TRADE-200).
+- **Safety margin in the ingest gateway:** the route search reads `/safetyMarginPercent` and
+  the four edit steps read `/request/safetyMarginPercent` as exact numbers with the same scale
+  limit. A fractional value cannot round to a whole percentage before schema validation.
+  An invalid margin returns `400 SCHEMA_INVALID` with its path (REQ-TXCH-012, REQ-TXCH-015).
 - **Forms and request parameters (frontend and backend):** every `BigDecimal` bound from text
   (`LimitedBigDecimalEditor` through each application's `GlobalBindingAdvice`). The text also has at
   most 1 000 characters, the length Jackson allows a JSON number.
@@ -1960,8 +1964,7 @@ never on its exponent. The limit is `DecimalLimits` in `technical-support`. It c
 
 It does not cover:
 
-- **The ingest gateway:** it reads every body as a JSON tree, whose decimals are doubles, and relays
-  that tree.
+- **Other decimal fields in the ingest gateway:** the relayed JSON tree uses doubles for them.
 - **Decimal fields in JSON bodies of the frontend:** it relays them unchanged, and the backend
   refuses them.
 - **JSON columns** (`JsonColumnFormatConfig`): they hold what the application wrote from values that
