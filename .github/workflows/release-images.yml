@@ -106,6 +106,7 @@ jobs:
       - name: Decide
         id: decide
         env:
+          SOURCE_TAG: ${{ steps.source-tag.outputs.version }}
           REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}

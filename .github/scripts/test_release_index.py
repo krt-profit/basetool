@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import release_index as release
+import yaml
 
 REVISION = "a" * 40
 IMAGE = "ghcr.io/example/service"
@@ -73,6 +75,28 @@ class ReleaseIndexTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.work = Path(self.directory.name)
+
+    def test_manual_plan_uses_the_source_tag_input(self) -> None:
+        workflow = Path(__file__).resolve().parents[1] / "workflows" / "release-images.yml"
+        steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["plan"]["steps"]
+        decide = next(step for step in steps if step.get("id") == "decide")
+        source = next(step for step in steps if step.get("id") == "source-tag")
+        self.assertIn("type=sha", source["with"]["tags"])
+        output = self.work / "outputs"
+        env = {
+            "PATH": os.environ["PATH"],
+            "GITHUB_OUTPUT": str(output),
+            "GITHUB_STEP_SUMMARY": str(self.work / "summary"),
+            "EVENT_NAME": "workflow_dispatch",
+        }
+        if decide["env"].get("SOURCE_TAG") == "${{ steps.source-tag.outputs.version }}":
+            env["SOURCE_TAG"] = "sha-1234567"
+        result = subprocess.run(
+            ["bash", "-c", decide["run"]], env=env, check=False, capture_output=True, text=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("a manual run always builds", result.stdout)
+        self.assertIn("skip=false", output.read_text(encoding="utf-8"))
 
     def test_requires_exactly_two_distinct_platforms(self) -> None:
         for bad in (index(AMD64), index(AMD64, ARM64, ARM64), index()):
