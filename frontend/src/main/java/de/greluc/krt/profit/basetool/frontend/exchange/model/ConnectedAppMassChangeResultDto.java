@@ -30,11 +30,12 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param clientName the client's registered display name
  * @param resource the staged change set's resource, such as {@code blueprints}, {@code ships} or
- *     {@code loaners}
+ *     {@code loadouts}
  * @param dryRun whether this is the preview, which wrote nothing
  * @param applied the ops that change, or changed, something
  * @param unchanged the ops that find their state already
  * @param notApplied the ops refused or not matched
+ * @param removed how many of the applied ops take, or took, an entry away
  * @param hiddenLoaners the type of each loaner a loaner change set hides, or hid, in name order;
  *     {@code null} for every other resource (REQ-XCH-060)
  */
@@ -46,4 +47,5 @@ public record ConnectedAppMassChangeResultDto(
     int applied,
     int unchanged,
     int notApplied,
+    int removed,
     @Nullable List<ShipTypeNameDto> hiddenLoaners) {}

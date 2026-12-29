@@ -60,6 +60,7 @@ class CatalogueShipReaderService implements CatalogueShipReader {
   private final CatalogueShipFactsRepository ships;
   private final ShipTypeP4kVariantRepository variants;
   private final ShipTypeLoadoutPortRepository ports;
+  private final LoadoutItemRepository loadoutItems;
 
   @NotNull
   @Override
@@ -86,7 +87,12 @@ class CatalogueShipReaderService implements CatalogueShipReader {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public Map<UUID, List<CatalogueLoadoutPortFacts>> defaultLoadouts() {
-    return CatalogueLoadoutPorts.byOwner(ports.findAll(), ShipTypeLoadoutPort::getShipTypeId);
+    List<ShipTypeLoadoutPort> all = ports.findAll();
+    return CatalogueLoadoutPorts.byOwner(
+        all,
+        ShipTypeLoadoutPort::getShipTypeId,
+        LoadoutPortForest::ofShip,
+        loadoutItems.factoryPartTypes(all));
   }
 
   /**

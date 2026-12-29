@@ -19,43 +19,35 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
-import java.util.Map;
-import java.util.Objects;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemSelectabilityObserver;
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Names the loadouts a member saved after an import judged them and before it committed, and
- * refreshes their owners' pages (REQ-LXCH-003). Such a save was read against the catalogue before
- * the import. It runs in a transaction of its own after the commit, so a failure is logged and
- * leaves the import alone.
+ * Announces the loadouts that hold an item the catalogue started or stopped offering outside an
+ * import, and refreshes their owners' pages (REQ-LXCH-003). {@link LoadoutStatusRechecks} follows
+ * up on what members save until that change commits.
  */
 @Component
 @RequiredArgsConstructor
-class LoadoutImportWindow {
+public class LoadoutItemSelectability implements ItemSelectabilityObserver {
 
   private final LoadoutRepository loadouts;
   private final LoadoutStatusAnnouncer announcer;
+  private final LoadoutStatusRechecks rechecks;
 
-  /**
-   * Compares the loadouts with what the import judged.
-   *
-   * @param judged the loadouts the import saw
-   */
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void importCommitted(@NotNull LoadoutsJudged judged) {
-    Map<UUID, Long> seen = judged.equipmentVersions();
-    announcer.announceToOwners(
-        loadouts.findHeaders().stream()
-            .filter(loadout ->
-                !Objects.equals(seen.get(loadout.loadoutId()), loadout.equipmentVersion()))
-            .toList());
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void selectabilityChanged(@NotNull @Unmodifiable Set<UUID> itemIds) {
+    Collection<LoadoutHeader> naming = loadouts.findHeadersNamingAny(itemIds);
+    announcer.announceToOwners(naming);
+    rechecks.note(LoadoutsJudged.naming(itemIds, naming));
   }
 }

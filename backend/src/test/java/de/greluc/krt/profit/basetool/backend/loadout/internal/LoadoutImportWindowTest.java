@@ -37,13 +37,18 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
+import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -70,6 +75,8 @@ class LoadoutImportWindowTest {
   @Autowired private LoadoutImportObserver importObserver;
   @Autowired private LoadoutCommands commands;
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private LoadoutStatusRechecks rechecks;
+  @Autowired private LoadoutStatusRecheckRepository waiting;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ApplicationContext context;
   @Autowired private ApplicationEvents events;
@@ -82,6 +89,11 @@ class LoadoutImportWindowTest {
   private User member;
   private UUID ship;
   private UUID loadout;
+
+  @AfterEach
+  void removeNotes() {
+    jdbc.update("DELETE FROM loadout_status_recheck");
+  }
 
   @BeforeEach
   void seed() {
@@ -156,6 +168,86 @@ class LoadoutImportWindowTest {
                 Boolean.class,
                 parts.gun))
         .isTrue();
+    assertThat(waiting.findWaiting()).hasSize(1);
+  }
+
+  @Test
+  void aRunAfterAFailedAnnouncement_writesTheFeedEntryAndRemovesTheNote() {
+    failOnce();
+    anImport(_ -> saveShield());
+    UUID note = waiting.findWaiting().getFirst();
+    final long before = feedEntries();
+
+    settleWaiting();
+
+    assertThat(feedEntries()).isEqualTo(before + 1);
+    assertThat(waiting.findWaiting()).isEmpty();
+    assertThat(rechecks.settle(note)).as("a settled note is not done twice").isFalse();
+    assertThat(feedEntries()).isEqualTo(before + 1);
+  }
+
+  @Test
+  void aNoteThatFails_staysAndMakesTheRunAFailure_whileTheOthersAreSettled() {
+    failOnce();
+    anImport(_ -> saveShield());
+    UUID broken = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO loadout_status_recheck (id, judged, noted_at) VALUES (?, '{', '2020-01-01Z')",
+        broken);
+    try {
+      SimpleMeterRegistry registry = settleWaiting();
+
+      assertThat(waiting.findWaiting()).containsExactly(broken);
+      assertThat(waiting.findOldestNotedAt()).contains(Instant.parse("2020-01-01T00:00:00Z"));
+      assertThat(
+              registry
+                  .get(MetricNames.SCHEDULED_JOB_EXECUTIONS)
+                  .tag(MetricNames.TAG_JOB, "loadout_status_recheck")
+                  .tag(MetricNames.TAG_OUTCOME, MetricNames.OUTCOME_FAILURE)
+                  .counter()
+                  .count())
+          .isEqualTo(1.0);
+    } finally {
+      jdbc.update("DELETE FROM loadout_status_recheck WHERE id = ?", broken);
+    }
+  }
+
+  @Test
+  void aNoteAnotherInstanceIsAt_isLeftToIt() {
+    failOnce();
+    anImport(_ -> saveShield());
+    UUID note = waiting.findWaiting().getFirst();
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(_ -> {
+          assertThat(waiting.claim(note)).isPresent();
+          assertThat(rechecks.settle(note)).isFalse();
+        });
+
+    assertThat(waiting.findWaiting()).containsExactly(note);
+    settleWaiting();
+  }
+
+  private void failOnce() {
+    doThrow(new IllegalStateException("no announcement"))
+        .doCallRealMethod()
+        .when(publisher)
+        .publishAfterCommit(eq(room()), any());
+  }
+
+  private @NotNull SimpleMeterRegistry settleWaiting() {
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    new LoadoutStatusRecheckTask(waiting, rechecks, new TaskMetrics(registry)).settleWaiting();
+    return registry;
+  }
+
+  private long feedEntries() {
+    Long entries =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM exchange_change WHERE entity_key = ?",
+            Long.class,
+            loadout.toString());
+    return entries == null ? 0 : entries;
   }
 
   /**

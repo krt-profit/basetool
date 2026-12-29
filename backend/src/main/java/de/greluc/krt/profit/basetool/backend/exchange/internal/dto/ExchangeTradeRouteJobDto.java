@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import java.time.Instant;
@@ -72,12 +74,40 @@ public record ExchangeTradeRouteJobDto(
    * @param hangarShip the exchange id of the member's ship, absent for a ship type
    * @param plannedScu the hold it plans with, in SCU
    * @param quantumDriveBt its quantum drive, or {@code null} when unknown
+   * @param loadout what a stored loadout means for it, absent when it counts with the default one
    */
   public record ExchangeTradeJobShipDto(
       @NotNull UUID shipTypeBt,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable UUID hangarShip,
       int plannedScu,
-      @Nullable UUID quantumDriveBt) {}
+      @Nullable UUID quantumDriveBt,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable ExchangeTradeJobLoadoutDto loadout) {}
+
+  /**
+   * What a stored loadout means for a hangar ship of a job.
+   *
+   * @param loadoutId the loadout that counts, absent when the chosen one is gone and none is active
+   * @param chosenGone whether the ship does not have the chosen loadout, so the active one counts
+   * @param craftedDrive whether its quantum drive flies with the values it was crafted with
+   * @param standIns the slots the route depends on where the factory part counts instead
+   */
+  public record ExchangeTradeJobLoadoutDto(
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable UUID loadoutId,
+      boolean chosenGone,
+      boolean craftedDrive,
+      @NotNull List<ExchangeTradeStandInDto> standIns) {}
+
+  /**
+   * A slot where the factory part counts instead of what the loadout sets.
+   *
+   * @param slot the slot's path
+   * @param slotKind the equipment it takes, absent when it is no longer a slot
+   * @param reason why the factory part counts
+   */
+  public record ExchangeTradeStandInDto(
+      @NotNull String slot,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable LoadoutSlotKind slotKind,
+      @NotNull StandInReason reason) {}
 
   /**
    * The result of a job.

@@ -21,6 +21,10 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -63,16 +67,32 @@ public record ExchangeChangeResultDto(
     @Nullable Integer loanersRemoved) {
 
   /**
+   * Picks the ops of a change set that this result reports as applied.
+   *
+   * @param ops the ops the result is about, in the order they were sent
+   * @param <O> the resource's op
+   * @return the applied ops in that order
+   */
+  public <O> @NotNull Stream<O> appliedOf(@NotNull List<O> ops) {
+    Set<Integer> notApplied = results.stream().map(OpResult::index).collect(Collectors.toSet());
+    return IntStream.range(0, ops.size())
+        .filter(index -> !notApplied.contains(index))
+        .mapToObj(ops::get);
+  }
+
+  /**
    * The outcome of one op that was not applied.
    *
    * @param index the op's position in the change set
    * @param opId the client's id for the op, or {@code null}
    * @param result {@code unchanged}, {@code unmatched}, {@code ambiguous} or {@code rejected}
    * @param reason the error-registry code of a refusal, or {@code null}
-   * @param id the existing order an {@code ALREADY_EXISTS} refusal names, or {@code null}
+   * @param id the existing order an {@code ALREADY_EXISTS} refusal names, the loadout a {@code
+   *     NAME_TAKEN} refusal names, or {@code null}
    * @param patchChange the patch change behind the lot, ship or org-stock entry a {@code
    *     REMOVED_ELSEWHERE} or {@code VERSION_CONFLICT} refusal names, or {@code null}
    *     (REQ-PATCH-053, REQ-PATCH-054, REQ-PATCH-057)
+   * @param slots the slots a loadout op was refused for, or {@code null} (REQ-LXCH-011)
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record OpResult(
@@ -81,7 +101,8 @@ public record ExchangeChangeResultDto(
       @NotNull String result,
       @Nullable String reason,
       @Nullable String id,
-      @Nullable ExchangePatchChangeRefDto patchChange) {}
+      @Nullable ExchangePatchChangeRefDto patchChange,
+      @Nullable @Unmodifiable List<String> slots) {}
 
   /**
    * The order one applied refinery-order op wrote (REQ-XCH-052).

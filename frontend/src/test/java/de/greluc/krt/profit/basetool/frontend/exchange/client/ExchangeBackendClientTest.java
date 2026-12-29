@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.exchange.model.ExchangeUndoRequest
 import de.greluc.krt.profit.basetool.frontend.exchange.model.NameWithholdingRequest;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.NameWithholdingResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -185,6 +186,24 @@ class ExchangeBackendClientTest {
     backend.expect(
         "POST", "/api/v1/connected-apps/fleet-tool/undo", "{\"since\":\"2026-09-01T10:15:30Z\"}");
     backend.expect("DELETE", "/api/v1/connected-apps/installations/" + ID, null);
+  }
+
+  @Test
+  void aMemberReceivesTheUndoResultAfterTheOrdinaryCallBudget() {
+    var ordinaryBudget = Duration.ofMillis(200);
+    var delayedAnswer = Duration.ofMillis(800);
+    try (var slowBackend = BackendClientHarness.start(ordinaryBudget)) {
+      var slowClient = new ExchangeBackendClient(slowBackend.backendApiClient());
+      slowBackend.answerJsonAfter(delayedAnswer, "{\"restored\":500,\"endedShares\":2}");
+
+      var result = slowClient.undoClientWrites("fleet-tool", new ExchangeUndoRequestDto(SINCE));
+
+      assertThat(result).isNotNull();
+      assertThat(result.restored()).isEqualTo(500);
+      assertThat(result.endedShares()).isEqualTo(2);
+      slowBackend.expect(
+          "POST", "/api/v1/connected-apps/fleet-tool/undo", "{\"since\":\"2026-09-01T10:15:30Z\"}");
+    }
   }
 
   @Test

@@ -28,11 +28,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Names a refinery order's journal entries by the location its journaled state holds. */
+/** Names the journal entries whose journaled state holds the name itself. */
 class ExchangeEntryLabelsTest {
 
   private final JsonMapper mapper = JsonMapper.builder().build();
@@ -55,6 +56,17 @@ class ExchangeEntryLabelsTest {
     assertThat(labels.label(List.of(update, delete)))
         .containsEntry(update.getId(), "ARC-L1 Wide Forest Station")
         .containsEntry(delete.getId(), "CRU-L1 Ambitious Dream Station");
+  }
+
+  @Test
+  void aLoadoutAndItsNotesAreNamedByTheLoadoutsName() {
+    String state = mapper.writeValueAsString(Map.of("name", "Escort"));
+    ExchangeJournalEntry loadout = entry(ExchangeResource.LOADOUT, state, null);
+    ExchangeJournalEntry note = entry(ExchangeResource.LOADOUT_NOTE, null, state);
+
+    assertThat(labels.label(List.of(loadout, note)))
+        .containsEntry(loadout.getId(), "Escort")
+        .containsEntry(note.getId(), "Escort");
   }
 
   /**
@@ -91,9 +103,14 @@ class ExchangeEntryLabelsTest {
    * @return the entry
    */
   private static ExchangeJournalEntry entry(String before, String after) {
+    return entry(ExchangeResource.REFINERY_ORDER, before, after);
+  }
+
+  private static ExchangeJournalEntry entry(
+      ExchangeResource resource, String before, String after) {
     return ExchangeJournalEntry.builder()
         .id(UUID.randomUUID())
-        .resource(ExchangeResource.REFINERY_ORDER)
+        .resource(resource)
         .entityKey(UUID.randomUUID().toString())
         .beforeState(before)
         .afterState(after)

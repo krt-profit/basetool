@@ -62,10 +62,11 @@ function writeChoice(key, choice) {
  * @param {HTMLElement | null} options.results the list container the filtered page swaps into
  * @param {string} options.searchId the id of the form's search box
  * @param {string} options.listPath the list's path, without a query
+ * @param {(url: string) => void} [options.navigate] routes the read through the live list's sections
  * @param {{ key: string, names: string[] }} [options.remember] the storage key and the names of the
  *     selects this browser remembers
  */
-export function bindListFilter({ form, results, searchId, listPath, remember }) {
+export function bindListFilter({ form, results, searchId, listPath, remember, navigate }) {
     if (!form || !results) return;
     const filterForm = form;
     const list = results;
@@ -94,7 +95,9 @@ export function bindListFilter({ form, results, searchId, listPath, remember }) 
      */
     function apply(url) {
         clearTimeout(pause ?? undefined);
-        krtFetch.swap({ url: url || filterUrl(), container: list, history: true });
+        const target = url || filterUrl();
+        if (navigate) navigate(target);
+        else krtFetch.swap({ url: target, container: list, history: true });
     }
 
     /**

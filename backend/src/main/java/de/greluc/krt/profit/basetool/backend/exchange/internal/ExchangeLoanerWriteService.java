@@ -44,8 +44,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -123,15 +121,9 @@ public class ExchangeLoanerWriteService
       @NotNull UUID member,
       @NotNull ExchangeLoanerChangeSet changeSet,
       @NotNull ExchangeChangeResultDto result) {
-    Set<Integer> notApplied =
-        result.results().stream()
-            .map(ExchangeChangeResultDto.OpResult::index)
-            .collect(Collectors.toSet());
-    List<ExchangeLoanerChangeSet.Op> ops = changeSet.ops();
     List<UUID> hidden =
-        IntStream.range(0, ops.size())
-            .filter(index -> !notApplied.contains(index))
-            .mapToObj(ops::get)
+        result
+            .appliedOf(changeSet.ops())
             .filter(op -> ExchangeLoanerChangeSet.HIDE.equals(op.op()))
             .map(op -> ExchangeIds.parse(op.loanerId()))
             .filter(Objects::nonNull)

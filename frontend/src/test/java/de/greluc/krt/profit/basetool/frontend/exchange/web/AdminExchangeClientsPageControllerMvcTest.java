@@ -170,6 +170,24 @@ class AdminExchangeClientsPageControllerMvcTest {
                     containsString(
                         "mit Namen im gemeinsamen Lagerbestand der Einheiten lesen, in denen du"
                             + " Logistiker bist")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.read\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "Deine Loadouts lesen, auch wie du an die Teile gekommen bist (Pledge"
+                            + " eingeschlossen), und in deinen Handelsrouten und Flügen sehen, mit"
+                            + " welchem Loadout gerechnet ist")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.write\"")))
+        .andExpect(content().string(containsString("Deine Loadouts anlegen, ändern und löschen")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.notes\"")))
+        .andExpect(
+            content().string(containsString("Deine privaten Notizen zu Loadouts lesen und ändern")))
+        .andExpect(content().string(containsString("value=\"exchange.loadouts.share\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString("Deine Loadouts per Freigabecode teilen und Freigaben beenden")))
         .andExpect(content().string(containsString("value=\"exchange.demand.details\"")))
         .andExpect(
             content()
@@ -344,6 +362,70 @@ class AdminExchangeClientsPageControllerMvcTest {
         .contains("data-confirm-on-ok=\"Turn on\"")
         .contains("data-confirm-ok=\"Undo\"")
         .doesNotContain("=\"Delete\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theUndoQuestionIsShortAndListsWhatToExpect_inGerman() throws Exception {
+    String html = page("de");
+
+    UndoQuestion question = UndoQuestion.of(html, "xc-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Setzt bei allen Mitgliedern zurück, was diese Anwendung seit dem gewählten"
+                + " Zeitpunkt geändert hat. Bankanträge und Aufträge nimmt es nicht zurück;"
+                + " was die Anwendung daran geändert hat, findest du in den Audit-Logs mit"
+                + " dem Filter „Client“.");
+    assertThat(question.points())
+        .containsExactly(
+            "Was danach jemand anderes geändert hat, bleibt.",
+            "Freigaben, die sie seitdem gestartet hat, enden. Bei Schiffen mit"
+                + " zurückgesetztem Typ enden auch die des Mitglieds.",
+            "Fällt ein Loaner weg, gehen auch die eigenen Loadouts des Mitglieds darauf und ihre"
+                + " Freigaben verloren. Sie kommen beim Rückgängigmachen nicht zurück.",
+            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Das Mitglied"
+                + " muss ein wiederhergestelltes Loadout für den Einsatz erneut auswählen.");
+    assertThat(html).contains("sich nicht wieder aktiv setzen, jetzt ist keins aktiv");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theUndoQuestionIsShortAndListsWhatToExpect_inEnglish() throws Exception {
+    String html = page("en");
+
+    UndoQuestion question = UndoQuestion.of(html, "xc-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Undoes, for every member, what this application changed since the chosen"
+                + " time. Bank requests and job orders are not undone; you find what the"
+                + " application changed in them in the Audit Logs with the Client filter.");
+    assertThat(question.points())
+        .containsExactly(
+            "Whatever someone else changed afterwards stays.",
+            "Shares it started since then end. On ships whose type is set back, the"
+                + " member's own end too.",
+            "Losing a loaner deletes all its loadouts and shares, including the member's own. Undo"
+                + " cannot bring them back.",
+            "Undo does not restore notes, Materialbörse offers or sale proceeds. The member must"
+                + " select a restored loadout again for its mission.");
+    assertThat(html).contains("could not be made active again, none is active now");
+  }
+
+  /**
+   * Renders the page with the stubbed registry.
+   *
+   * @param language the language of the texts
+   * @return the page
+   * @throws Exception when the request fails
+   */
+  private String page(String language) throws Exception {
+    stubRegistry();
+    return mockMvc
+        .perform(get("/admin/exchange-clients").param("lang", language))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   /**
@@ -818,6 +900,7 @@ class AdminExchangeClientsPageControllerMvcTest {
         .andExpect(content().string(containsString("data-xc-undo")))
         .andExpect(content().string(containsString("id=\"xc-undo-modal\"")))
         .andExpect(content().string(containsString("id=\"xc-undo-run-modal\"")))
+        .andExpect(content().string(containsString("data-reason-busy=\"noch nicht zurückgenommen")))
         .andExpect(content().string(containsString("data-xc-running=\"false\"")))
         .andExpect(content().string(containsString("chip chip--success")))
         .andExpect(content().string(not(containsString("??admin.exchangeClients"))));
@@ -902,6 +985,8 @@ class AdminExchangeClientsPageControllerMvcTest {
                 List.of(
                     new ExchangeBulkUndoRunDetailDto.SkippedEntry(
                         "Member", "SHIP", "Cutlass", "CHANGED_AFTERWARDS")),
+                1L,
+                List.of(new ExchangeBulkUndoRunDetailDto.InactiveLoadout("Member", "Cargo")),
                 1L));
 
     mockMvc
@@ -917,7 +1002,9 @@ class AdminExchangeClientsPageControllerMvcTest {
                 .header("X-Requested-With", "XMLHttpRequest"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"))
-        .andExpect(jsonPath("$.skippedTotal").value(1));
+        .andExpect(jsonPath("$.skippedTotal").value(1))
+        .andExpect(jsonPath("$.inactiveLoadouts[0].loadout").value("Cargo"))
+        .andExpect(jsonPath("$.inactiveLoadoutsTotal").value(1));
   }
 
   @Test

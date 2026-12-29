@@ -1293,7 +1293,8 @@ exchange, the backend's registry mirror, revocations and key deny list under `ex
 gateway's quotas, byte budget and idempotency results under `ingest:xch:*` (ADR-0221,
 REQ-XCH-023) — runs with a durability and memory posture matched to a store whose loss forces users
 to re-login — **not** a throwaway cache (ADR-0074). Two instances carry it since ADR-0388:
-`redis-session` holds only Spring Session, `redis-shared` everything else, and both keep AOF,
+`redis-session` holds Spring Session, short-lived order money drafts and opened confirmations.
+`redis-shared` holds the cross-service data. Both keep AOF,
 RDB and `noeviction` (an evicted revocation re-opens access as surely as an evicted session logs a
 member out):
 

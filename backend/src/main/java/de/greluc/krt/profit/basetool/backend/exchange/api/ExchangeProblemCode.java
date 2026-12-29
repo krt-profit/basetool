@@ -34,7 +34,10 @@ import org.springframework.http.HttpStatus;
 public enum ExchangeProblemCode implements ProblemCode {
 
   /** A relayed on-behalf-of request failed the acting-member checks. */
-  ACTING_MEMBER_REFUSED(HttpStatus.FORBIDDEN);
+  ACTING_MEMBER_REFUSED(HttpStatus.FORBIDDEN),
+
+  /** Another undo of the member's connected applications is running (REQ-XCH-022). */
+  EXCHANGE_UNDO_RUNNING(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

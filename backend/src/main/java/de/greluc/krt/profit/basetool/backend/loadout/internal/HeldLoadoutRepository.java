@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.Query;
@@ -65,4 +66,66 @@ public interface HeldLoadoutRepository extends Repository<Loadout, UUID> {
    */
   @Query(HELD + " l.id IN :ids" + BY_ID)
   List<HeldLoadout> findByIds(@Param("ownerId") UUID ownerId, @Param("ids") Collection<UUID> ids);
+
+  /**
+   * Reads the loadouts of some of a member's ships.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipIds the ships
+   * @return the loadouts of those the member has, by id
+   */
+  @Query(HELD + " s.id IN :shipIds" + BY_ID)
+  List<HeldLoadout> findOnShips(
+      @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Counts a member's loadouts.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @return the number of loadouts
+   */
+  @Query(
+      "SELECT COUNT(l) FROM Loadout l JOIN Ship s ON s.id = l.shipId WHERE s.owner.id = :ownerId")
+  long countHeldBy(@Param("ownerId") UUID ownerId);
+
+  /**
+   * Finds a loadout of one of a member's ships by its name, ignoring case.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipId the ship
+   * @param name the name
+   * @return the loadout's id
+   */
+  @Query(
+      """
+      SELECT l.id FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      WHERE s.owner.id = :ownerId AND s.id = :shipId AND LOWER(l.name) = LOWER(:name)
+      """)
+  Optional<UUID> findIdNamed(
+      @Param("ownerId") UUID ownerId, @Param("shipId") UUID shipId, @Param("name") String name);
+
+  /**
+   * Reads the mark of one of a member's ships.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipId the ship
+   * @return the mark, if the member has the ship and it ever had one
+   */
+  @Query(
+      "SELECT a FROM ActiveLoadout a JOIN Ship s ON s.id = a.id"
+          + " WHERE s.owner.id = :ownerId AND s.id = :shipId")
+  Optional<ActiveLoadout> findMark(@Param("ownerId") UUID ownerId, @Param("shipId") UUID shipId);
+
+  /**
+   * Reads the marks of some of a member's ships.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipIds the ships
+   * @return the marks of those the member has that ever had one
+   */
+  @Query(
+      "SELECT a FROM ActiveLoadout a JOIN Ship s ON s.id = a.id"
+          + " WHERE s.owner.id = :ownerId AND s.id IN :shipIds")
+  List<ActiveLoadout> findMarks(
+      @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
 }

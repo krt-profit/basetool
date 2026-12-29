@@ -76,6 +76,7 @@ public class ConnectedAppsService {
   private final NotificationRepository notificationRepository;
 
   private final ExchangeJournalRepository journalRepository;
+  private final ExchangeShareOriginRepository shareOrigins;
   private final ExchangeEntryLabels entryLabels;
 
   private final Clock clock = Clock.systemUTC();
@@ -123,11 +124,17 @@ public class ConnectedAppsService {
     List<ExchangeJournalEntry> allWrites = new ArrayList<>();
     for (String clientId : byClient.keySet()) {
       List<ExchangeJournalEntry> latest =
-          journalRepository.findTop10ByUserIdAndClientIdOrderByRecordedAtDescIdDesc(
+          journalRepository.findTop10ByUserIdAndClientIdOrderByRecordedAtDescSeqDesc(
               member, clientId);
       writes.put(clientId, latest);
       allWrites.addAll(latest);
     }
+    Map<String, Long> shares =
+        shareOrigins.countByClient(member).stream()
+            .collect(
+                Collectors.toMap(
+                    ExchangeShareOriginRepository.ClientShares::getClientId,
+                    ExchangeShareOriginRepository.ClientShares::getShares));
     Map<UUID, String> labels = entryLabels.label(allWrites);
     List<ConnectedAppDto> apps = new ArrayList<>();
     for (List<ExchangeInstallation> installations : byClient.values()) {
@@ -154,7 +161,8 @@ public class ConnectedAppsService {
                           w.getAction().name(),
                           labels.get(w.getId()),
                           w.getUndoneAt() != null))
-                  .toList()));
+                  .toList(),
+              shares.getOrDefault(client.getClientId(), 0L)));
     }
     apps.sort((a, b) -> a.clientId().compareTo(b.clientId()));
     return apps;
