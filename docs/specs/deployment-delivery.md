@@ -2928,7 +2928,8 @@ that has no entry at all, before it is used.
   SHA-256-locked wheel containing the complete set of pinned collections (ADR-0512).
   Galaxy availability and system collection discovery cannot influence a check. CI and provisioning use
   the same digest-pinned base, hashed wheels and verified collection manifests. Syntax and lint
-  run offline on a synthetic inventory. A provisioner verifies the protected publishing workflow,
+  run offline on a synthetic inventory. Record the input lock before verification, even if a check
+  fails. Promotion and drift instructions use the same verified launcher. A provisioner verifies the protected publishing workflow,
   the digest and the input fingerprint before allowing access to a dedicated SSH agent.
   Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when

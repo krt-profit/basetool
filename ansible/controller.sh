@@ -69,11 +69,18 @@ playbook() {
 }
 
 case "${1:-}" in
+  report)
+    {
+      echo '### Controller input lock (before verification)'
+      echo
+      sed 's/^/    /' ansible/collections.lock.json
+    } >>"${GITHUB_STEP_SUMMARY:?}"
+    ;;
   inputs) controller_inputs ;;
   check | check-desktop) shift && check_controller "$@" ;;
   playbook) shift && playbook "$@" ;;
   *)
-    echo "Usage: $0 check [DIGEST] | check-desktop | playbook DIGEST [OPTIONS] | inputs" >&2
+    echo "Usage: $0 check [DIGEST] | check-desktop | report | playbook DIGEST [OPTIONS] | inputs" >&2
     exit 2
     ;;
 esac

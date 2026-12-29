@@ -414,7 +414,11 @@ jobs:
 
       - name: ansible-lint / Check the playbook and role in the offline controller
         if: ${{ !cancelled() }}
-        run: bash ansible/controller.sh check
+        run: |
+          set -euo pipefail
+          bash ansible/controller.sh report
+          bash ansible/test_controller.sh
+          bash ansible/controller.sh check
 
   self-tests:
     name: Self-tests

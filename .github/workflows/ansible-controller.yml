@@ -45,6 +45,7 @@ jobs:
         id: check
         run: |
           set -euo pipefail
+          bash ansible/controller.sh report
           docker buildx build --platform linux/amd64 --push --no-cache \
             -f ansible/controller.Dockerfile --metadata-file "$RUNNER_TEMP/build.json" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
@@ -52,13 +53,6 @@ jobs:
           digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
           bash ansible/controller.sh check "$digest"
           inputs=$(bash ansible/controller.sh inputs)
-          {
-            echo '### Verified collection lock'
-            echo '```json'
-            cat ansible/collections.lock.json
-            echo
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
           printf 'digest=%s\ninputs=%s\n' "$digest" "$inputs" >> "$GITHUB_OUTPUT"
 
   sign:
