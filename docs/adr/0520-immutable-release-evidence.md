@@ -17,8 +17,11 @@ Keep a single public evidence archive beside the eight release SBOMs for the ent
 lifetime and at least three years. A read-only collector waits for the matching tag run.
 The existing publisher independently verifies the signed OCI subjects and checked-in inputs,
 then attests the inventory and SBOMs together. The archive contains the signed inventory,
-the public bundles and only the selected evidence files. Reuse an existing verified archive
-byte for byte. Require independent trust roots and Git coordinates on restore.
+the public bundles and only the selected evidence files. Attest the final ZIP separately
+in GitHub's store and verify its exact bytes before any release write. This keeps the
+archive's own signature outside its subject. Reuse an existing verified archive byte for
+byte, including drafts hidden from the collector when staging data has expired.
+Require independent trust roots and Git coordinates on restore.
 
 ## Consequences
 

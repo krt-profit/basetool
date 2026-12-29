@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -13,7 +12,7 @@ from dataclasses import dataclass
 from http.client import HTTPSConnection
 from pathlib import Path
 
-from evidence_inputs import ARCHIVE, BASE_LOCK, BOMS, REPO, SOURCE, expected
+from evidence_inputs import ARCHIVE, BASE_LOCK, BOMS, REPO, SOURCE, expected, sha256
 from maintenance_inputs import (
     INVENTORIES,
     MAX_INVENTORY_BYTES,
@@ -22,7 +21,17 @@ from maintenance_inputs import (
     read_files,
     release_version,
 )
-from release_evidence import INDEX, MAX_ARCHIVE, SIGNATURE, Release, archive, verify, verify_images
+from release_evidence import (
+    INDEX,
+    MAX_ARCHIVE,
+    PUBLISH,
+    SIGNATURE,
+    Release,
+    archive,
+    verify,
+    verify_bundle,
+    verify_images,
+)
 
 
 def request(method: str, path: str, *, data=None, asset: bytes | None = None):
@@ -88,7 +97,7 @@ def inventory(version: str) -> dict[str, bytes]:
 
 def verify_asset(asset: dict, expected: bytes) -> None:
     """Require the uploaded bytes to match GitHub's SHA-256 digest."""
-    digest = "sha256:" + hashlib.sha256(expected).hexdigest()
+    digest = "sha256:" + sha256(expected)
     if asset["state"] != "uploaded" or asset["digest"] != digest or asset["size"] != len(expected):
         raise ValueError("Release asset is incomplete or differs from the merge")
 
@@ -259,6 +268,8 @@ def prepare_evidence(publication: Publication, release: Release, root: Path) -> 
     if original is None:
         if target == "complete":
             raise ValueError("A published release lacks signed evidence")
+        if not (root / "proofs").is_dir():
+            raise ValueError("No signed archive or fresh evidence available")
         files = release_files(root, inputs)
         index = release.index(files)
         verify_images(release, files, trust)
@@ -266,18 +277,25 @@ def prepare_evidence(publication: Publication, release: Release, root: Path) -> 
     return target, original is None
 
 
-def signed_archive(release: Release, root: Path) -> bytes:
-    """Require the original evidence or the new multi-subject signature before any write."""
+def stage_archive(release: Release, root: Path) -> None:
+    """Assemble verified evidence once before the separate archive attestation."""
     inputs = public_inputs()
-    bundle = os.environ.get("PROVENANCE")
-    if bundle:
-        files = release_files(root, inputs)
-        data = archive(
-            files | {INDEX: Path(INDEX).read_bytes(), SIGNATURE: Path(bundle).read_bytes()}
-        )
-    else:
-        data = (root / ARCHIVE).read_bytes()
-    return verified_archive(data, release, root / "trusted-root.jsonl", inputs)
+    files = release_files(root, inputs)
+    bundle = Path(os.environ["PROVENANCE"]).read_bytes()
+    data = archive(files | {INDEX: Path(INDEX).read_bytes(), SIGNATURE: bundle})
+    verified_archive(data, release, root / "trusted-root.jsonl", inputs)
+    (root / ARCHIVE).write_bytes(data)
+
+
+def signed_archive(release: Release, root: Path) -> bytes:
+    """Authenticate the exact staged bytes and their inventory before any release write."""
+    data = (root / ARCHIVE).read_bytes()
+    trust = root / "trusted-root.jsonl"
+    proof = Path(os.environ["ZIP_PROVENANCE"]).read_bytes()
+    subjects = verify_bundle(data, proof, trust, release.merge, PUBLISH, "refs/heads/main")
+    if subjects != [{"name": ARCHIVE, "digest": {"sha256": sha256(data)}}]:
+        raise ValueError("Unexpected release archive provenance")
+    return verified_archive(data, release, trust, public_inputs())
 
 
 def main() -> None:
@@ -289,6 +307,9 @@ def main() -> None:
     object_id = os.environ["TAG_OBJECT"]
     release = Release(f"v{version}", merge, object_id)
     root = Path(os.environ["RUNNER_TEMP"])
+    if sys.argv[1:] == ["stage"]:
+        stage_archive(release, root)
+        return
     notes = Path(os.environ["NOTES"]).read_text(encoding="utf-8").rstrip()
     marker = f"<!-- basetool-release {os.environ['GITHUB_RUN_ID']} {merge} -->"
     publication = Publication(
@@ -307,7 +328,7 @@ def main() -> None:
             "Verified existing immutable release" if target == "complete" else "Checked draft plan"
         )
     else:
-        raise ValueError("Expected plan or publish")
+        raise ValueError("Expected plan, stage or publish")
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         print(
             f"{result} for v{version} with {len(INVENTORIES)} SBOMs and verified evidence.",

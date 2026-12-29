@@ -21,22 +21,28 @@ rules during migration.
 1. Confirm the protected tag points to the approved merge. Inspect **Release Images** for
    this tag. All six index signatures, the registry readback and the four dependency scans
    must succeed. The Trivy summaries count fixable HIGH and CRITICAL findings on the four
-   committed CycloneDX JSON files. Inspect nonzero counts in the security review. They do
+   committed CycloneDX JSON files. Each report must identify the exact BOM path and the
+   pinned scanner version. Inspect nonzero counts in the security review. They do
    not redefine the separate vulnerability gate or cover operating-system scans.
 2. **Release · Publish** waits up to 90 minutes for that tag push in a read-only job.
    It takes only fixed artifacts from that run. The temporary handoff lasts 35 days.
    Active reviewed runtime base pins also require the corresponding four inventories,
    CycloneDX documents and matching image and scan hashes from the base run. Its temporary
    artifacts last 90 days. The writer validates the proofs again against the merge.
-3. Check all nine uploaded assets, the immutable flag and the job summary. The archive's
-   signed inventory covers the Git coordinates, workflow and build-tool pins, verified
+3. Check all nine uploaded assets, the immutable flag and the job summary. Verify the
+   ZIP's separate [GitHub provenance](../.github/SECURITY.md#verifying-releases) before
+   storing a copy. The publisher checks this attestation over the final bytes before any
+   draft write. The signed inventory inside covers the Git coordinates, workflow and
+   build-tool pins (including the JDK and Buildx setup actions), verified
    dependency manifests, BOM pairs, scan summaries, six OCI indexes, their BuildKit
    references and GitHub Sigstore bundles. The public release omits raw scan reports,
    logs, CI contexts, identities from operators, credentials and configuration exports.
    Source revision, image manifests and artifact hashes identify the bytes. Keep the Git
    history and any executable artifacts under their own recovery policies.
-4. A missing proof, inconclusive image run, digest mismatch or failed signature stops
-   publication. Pause promotion, inspect the failed job and retain its public identifiers.
+4. When fresh collection fails, the writer checks for a signed archive on the release
+   or a draft hidden from the reader. Without a verified archive, a missing proof or
+   inconclusive image run stops publication. Any digest mismatch or failed signature
+   stops publication. Pause promotion, inspect the failed job and retain its public identifiers.
    Fix the producing workflow or restore the original evidence before [retrying](deployment.md#retrying-immutable-publication).
    A retry verifies any existing archive and reuses its exact signature. Never recreate
    expired historical inputs from today's package indexes. If recovery is impossible, use

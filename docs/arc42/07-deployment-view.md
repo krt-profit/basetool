@@ -333,8 +333,9 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
 The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
 attested SBOMs to the verified tag and publishes only a complete draft. The read-only
-collector waits for the matching image run. The publisher verifies and retains its
-[signed release evidence](../release-evidence.md) for offline recovery.
+collector waits for the matching image run. The publisher separately attests the final
+[release evidence archive](../release-evidence.md), verifies its exact bytes before any
+draft write and retains it for offline recovery.
 
 ```
   git push ──► GitHub Actions ──► GHCR

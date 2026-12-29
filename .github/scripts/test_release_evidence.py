@@ -3,20 +3,23 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import subprocess
 import tempfile
 import unittest
-from contextlib import chdir
+from contextlib import chdir, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 import yaml
+from collect_evidence import main as collect
 from collect_evidence import successful_run
 from evidence_inputs import ARCHIVE, BOMS, IMAGES, REPO, SOURCE, WORKFLOW, check_inputs, sha256
 from maintenance_inputs import MODULES
-from publish_release import Publication, prepare_evidence, public_inputs, signed_archive
+from publish_release import Publication, prepare_evidence, public_inputs, stage_archive
+from publish_release import main as publish
 from release_evidence import INDEX, PUBLISH, SIGNATURE, Release, archive, main, verify
 from test_publish_release import asset
 from test_release_index import AMD64, ARM64, index
@@ -268,10 +271,52 @@ class Restoration(unittest.TestCase):
         ):
             self.assertEqual(prepare_evidence(publication, RELEASE, self.work), ("new", True))
             self.assertEqual(Path(INDEX).read_bytes(), self.package[INDEX])
-            self.assertEqual(signed_archive(RELEASE, self.work), archive(self.package))
+            stage_archive(RELEASE, self.work)
+            self.assertEqual((self.work / ARCHIVE).read_bytes(), archive(self.package))
             (self.work / "proofs" / "scan-backend" / "counts.json").write_bytes(b"{}")
             with self.assertRaises(ValueError):
-                signed_archive(RELEASE, self.work)
+                stage_archive(RELEASE, self.work)
+
+    def test_writer_requires_provenance_of_the_exact_staged_zip(self):
+        data = archive(self.package)
+        path = self.work / ARCHIVE
+        path.write_bytes(data)
+        proof = self.work / "zip.sigstore.json"
+        notes = self.work / "release-notes"
+        notes.write_text("notes", encoding="utf-8")
+        env = {
+            "GITHUB_REPOSITORY": REPO,
+            "GITHUB_SHA": RELEASE.merge,
+            "TAG_OBJECT": RELEASE.object_id,
+            "VERSION": RELEASE.tag[1:],
+            "RUNNER_TEMP": str(self.work),
+            "NOTES": str(notes),
+            "GITHUB_RUN_ID": "42",
+            "GITHUB_STEP_SUMMARY": str(self.work / "summary"),
+            "DRAFT_TARGET": "new",
+            "ZIP_PROVENANCE": str(proof),
+        }
+        with (
+            patch.dict(os.environ, env),
+            patch("sys.argv", ["publish_release.py", "publish"]),
+            patch("publish_release.public_inputs", return_value=self.inputs),
+            patch("publish_release.inventory", return_value={}),
+            patch("publish_release.Publication.publish", autospec=True) as write,
+        ):
+            expected = subject(ARCHIVE, data)
+            for claims in (
+                [subject(ARCHIVE, b"other bytes")],
+                [subject("other.zip", data)],
+                [expected, expected],
+            ):
+                proof.write_bytes(self.sign(PUBLISH, MAIN, claims))
+                with self.assertRaises(ValueError):
+                    publish()
+                write.assert_not_called()
+            proof.write_bytes(self.sign(PUBLISH, MAIN, [expected]))
+            publish()
+            write.assert_called_once()
+            self.assertEqual(write.call_args.args[0].assets[ARCHIVE], data)
 
     def test_published_release_missing_proof_cannot_be_repaired(self):
         publication = Publication(RELEASE.tag, RELEASE.object_id, RELEASE.merge, "notes", {})
@@ -292,6 +337,50 @@ class Restoration(unittest.TestCase):
         ):
             prepare_evidence(publication, RELEASE, self.work)
 
+    def test_only_the_writer_can_see_a_draft_after_fresh_evidence_expires(self):
+        output = self.work / "collector-output"
+        env = {
+            "VERSION": RELEASE.tag[1:],
+            "GITHUB_SHA": RELEASE.merge,
+            "RUNNER_TEMP": str(self.work),
+            "GITHUB_OUTPUT": str(output),
+        }
+        with (
+            patch.dict(os.environ, env),
+            patch("collect_evidence.find_release", return_value=None),
+            patch("collect_evidence.wait_for_images", return_value=42),
+            patch("collect_evidence.collect", side_effect=subprocess.CalledProcessError(1, "gh")),
+            redirect_stdout(io.StringIO()) as log,
+        ):
+            collect()
+        self.assertIn("::warning::", log.getvalue())
+        self.assertEqual(output.read_text(encoding="utf-8"), "staged=false\n")
+        data = archive(self.package)
+        publication = Publication(RELEASE.tag, RELEASE.object_id, RELEASE.merge, "notes", {})
+        draft = {
+            "id": 17,
+            "assets": [asset(ARCHIVE, data) | {"id": 123}],
+            "tag_name": RELEASE.tag,
+            "name": RELEASE.tag,
+            "body": "notes",
+            "author": {"login": "github-actions[bot]"},
+            "prerelease": False,
+            "draft": True,
+        }
+        with (
+            patch("publish_release.public_inputs", return_value=self.inputs),
+            patch("publish_release.find_release", return_value=draft),
+            patch("publish_release.Publication.verify_tag"),
+            patch("publish_release.subprocess", **{"run.return_value.stdout": data}),
+            patch("publish_release.request") as request,
+        ):
+            self.assertEqual(prepare_evidence(publication, RELEASE, self.work), ("17", False))
+            self.assertEqual((self.work / ARCHIVE).read_bytes(), data)
+            draft["assets"].clear()
+            with self.assertRaisesRegex(ValueError, "No signed archive or fresh evidence"):
+                prepare_evidence(publication, RELEASE, self.work)
+            request.assert_not_called()
+
     def test_published_retry_preserves_original_signature(self):
         data = archive(self.package)
         existing = asset(ARCHIVE, data) | {"id": 123}
@@ -310,10 +399,9 @@ class Restoration(unittest.TestCase):
             ),
             patch("publish_release.Publication.verify_tag"),
             patch("publish_release.subprocess", **{"run.return_value.stdout": data}),
-            patch.dict(os.environ, {"PROVENANCE": ""}),
         ):
             self.assertEqual(prepare_evidence(publication, RELEASE, self.work), ("complete", False))
-            self.assertEqual(signed_archive(RELEASE, self.work), data)
+            self.assertEqual((self.work / ARCHIVE).read_bytes(), data)
             existing["digest"] = "sha256:" + "0" * 64
             with self.assertRaises(ValueError):
                 prepare_evidence(publication, RELEASE, self.work)

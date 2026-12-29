@@ -105,16 +105,28 @@ def write_files(directory: Path, files: dict[str, bytes]) -> None:
         (directory / name).write_bytes(body)
 
 
-def main() -> None:
-    """Skip ephemeral sources when the original signed archive can be verified instead."""
-    tag = "v" + release_version(os.environ["VERSION"])
+def stage_if_needed(tag: str) -> bool:
+    """Collect fresh proofs when no published evidence is visible to the reader."""
     release = find_release(tag)
-    needed = not release or not any(asset["name"] == ARCHIVE for asset in release["assets"])
-    if needed:
-        run = wait_for_images(os.environ["GITHUB_SHA"], tag)
-        collect(run, Path(os.environ["RUNNER_TEMP"]) / "proofs")
+    if release and any(asset["name"] == ARCHIVE for asset in release["assets"]):
+        return False
+    run = wait_for_images(os.environ["GITHUB_SHA"], tag)
+    collect(run, Path(os.environ["RUNNER_TEMP"]) / "proofs")
+    return True
+
+
+def main() -> None:
+    """Let the writer check for an existing signed archive even when fresh proofs expire."""
+    tag = "v" + release_version(os.environ["VERSION"])
+    try:
+        staged = stage_if_needed(tag)
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+        print(
+            f"::warning::Collection failed ({type(error).__name__}). A verified release archive is required."
+        )
+        staged = False
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-        print(f"staged={str(needed).lower()}", file=output)
+        print(f"staged={str(staged).lower()}", file=output)
 
 
 if __name__ == "__main__":

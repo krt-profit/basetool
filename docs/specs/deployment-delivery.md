@@ -2007,8 +2007,8 @@ for why the missing-probe half is not redundant.
 
 Every artifact this project publishes carries a **SLSA build provenance attestation in GitHub's
 attestation store**, binding the artifact's digest to the workflow, the run and the source commit:
-the three app images, the `basetool-config` and `basetool-keycloak-spi` bundles, and the CycloneDX
-SBOM files attached to the GitHub Release. This is **in addition to**, never instead of, the
+the four service images, both bundles, every CycloneDX SBOM attached to the GitHub Release
+and the final release evidence ZIP (REQ-OPS-088). This complements the
 in-registry provenance — the buildx `mode=max` attestation manifest and the cosign keyless
 signature — which REQ-OPS-015 continues to gate on.
 
@@ -2045,10 +2045,10 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 - [ ] Each `sign` cell attests the **manifest digest** it just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
-- [ ] `release-publish.yml` attests the evidence inventory (REQ-OPS-088) and **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
-  not a hardcoded count -- **before** creating a draft or uploading a file, so no published asset is
-  ever downloadable in an unattested window. A verified, complete immutable release needs no new
-  attestation when its workflow is retried.
+- [ ] `release-publish.yml` attests the inventory and **every** SBOM (REQ-OPS-025). It packages
+  their signed evidence once, attests the final ZIP separately and verifies that attestation
+  **before** creating or changing any draft. Upload the exact verified bytes. A verified,
+  complete immutable release needs no new attestation when its workflow is retried.
 - [ ] `push-to-registry` is `false` at every call site.
 - [ ] The attestation runs on a reuse run too (REQ-OPS-021), so every digest a release tag points
   at was attested by the run that applied the tag, not only by the run that built it.
@@ -5129,8 +5129,10 @@ after both limits expire and all preservation holds clear. Require explicit owne
 - [ ] Wait for the successful matching release tag push using a separate read-only collector.
       Check each approved base inventory and SBOM against the pins when present. Verify the
       image evidence before attesting the inventory and verify the whole archive before writing.
-- [ ] Verify and reuse any existing signed archive on retry. Reject unexpected files, missing
-      proof, altered bytes, wrong coordinates or untrusted signers. Monitor both workflow results.
+- [ ] Verify and reuse any existing signed archive on retry. If fresh collection fails, the
+      writer must verify an existing archive even when the reader cannot see the draft.
+      Reject unexpected files, missing proof, altered bytes, wrong coordinates or untrusted
+      signers. Monitor both workflow results.
 - [ ] Restore an earlier release offline using independent trusted Git coordinates and trust
       roots. Record the original evidence digest and outcome, distinguishing fixtures from
       actual historical drills.

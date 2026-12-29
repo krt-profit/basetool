@@ -589,7 +589,10 @@ Keep [immutable releases](https://docs.github.com/en/code-security/concepts/supp
 enabled. Re-run the original **Release · Publish** workflow for the merged release PR after a
 transient failure. A retry resolves the same tag and checks all nine file names, sizes, upload
 states and SHA-256 digests. It verifies the original signed archive against the merge and
-independent trust roots. The job summary distinguishes an existing verified
+independent trust roots. A draft can be invisible to the read-only collector. When staging
+artifacts have expired, the writer may proceed only with a verified archive from the draft.
+It attests the same ZIP bytes separately and verifies that proof before changing the draft.
+The job summary distinguishes an existing verified
 release from a newly published one. A complete immutable release requires no writes.
 
 Only a draft created by GitHub Actions for this workflow run with the expected title, generated

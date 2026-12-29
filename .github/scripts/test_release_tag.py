@@ -126,7 +126,7 @@ class ReleaseTag(unittest.TestCase):
         publish = self.jobs["publish"]
         self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
         self.assertEqual(publish["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
-        plan, attest, write = publish["steps"][-3:]
+        plan, attest, stage, package, write = publish["steps"][-5:]
         self.assertEqual(plan["id"], "plan")
         self.assertEqual(plan["run"], "python3 .github/scripts/publish_release.py plan")
         self.assertTrue(attest["uses"].startswith("actions/attest-build-provenance@"))
@@ -136,9 +136,17 @@ class ReleaseTag(unittest.TestCase):
         )
         self.assertEqual(attest["id"], "provenance")
         self.assertEqual(attest["if"], "steps.plan.outputs.attest == 'true'")
+        self.assertEqual(stage["if"], attest["if"])
+        self.assertEqual(stage["run"], "python3 .github/scripts/publish_release.py stage")
+        self.assertEqual(stage["env"]["PROVENANCE"], "${{ steps.provenance.outputs.bundle-path }}")
+        self.assertEqual(package["if"], write["if"])
+        self.assertEqual(package["uses"], attest["uses"])
+        self.assertEqual(package["with"]["subject-path"], "${{ runner.temp }}/release-evidence.zip")
+        self.assertEqual(package["id"], "package")
         self.assertEqual(write["if"], "steps.plan.outputs.target != 'complete'")
-        self.assertEqual(write["env"]["PROVENANCE"], "${{ steps.provenance.outputs.bundle-path }}")
-        for step in (attest, write):
+        self.assertEqual(write["env"]["ZIP_PROVENANCE"], "${{ steps.package.outputs.bundle-path }}")
+        self.assertNotIn("PROVENANCE", write["env"])
+        for step in (plan, attest, stage, package, write):
             self.assertNotIn("continue-on-error", step)
         self.assertEqual(write["env"]["DRAFT_TARGET"], "${{ steps.plan.outputs.target }}")
         self.assertEqual(write["run"], "python3 .github/scripts/publish_release.py publish")

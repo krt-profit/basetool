@@ -252,11 +252,24 @@ jobs:
             keycloak-spi/docs/keycloak-spi-bom.json
             keycloak-spi/docs/keycloak-spi-bom.xml
 
+      - name: Verify the inventory and stage its final archive
+        if: steps.plan.outputs.attest == 'true'
+        env:
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+        run: python3 .github/scripts/publish_release.py stage
+
+      - name: Attest the exact archive for publication
+        id: package
+        if: steps.plan.outputs.target != 'complete'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ runner.temp }}/release-evidence.zip
+
       - name: Publish and verify the complete draft
         if: steps.plan.outputs.target != 'complete'
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
           DRAFT_TARGET: ${{ steps.plan.outputs.target }}
-          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+          ZIP_PROVENANCE: ${{ steps.package.outputs.bundle-path }}
         run: python3 .github/scripts/publish_release.py publish
