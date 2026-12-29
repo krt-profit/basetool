@@ -692,7 +692,7 @@ function createReceiver(cfg) {
         retarget(cfg.topic);
     }
 
-    return { apply, beginRefresh, retarget, isDeferred: (key) => Object.hasOwn(deferred, key) };
+    return { apply, beginRefresh, retarget };
 }
 
 /** @type {KrtLiveSyncApi} */

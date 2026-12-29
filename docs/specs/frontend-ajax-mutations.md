@@ -1782,7 +1782,8 @@ REQ-FE-024): it waits behind the pill and re-renders once that form is saved or 
 section without edits refreshes at once. A peer refresh checks again immediately before the fragment
 is written, including after a held press. An edit begun during the request keeps the old markup and
 its mark until the deferred section can be read again. A deferred read preserves the selected scope
-without reporting a transport error. One updates button releases the ready sections of all receivers
+without reporting a transport error. A failed page change still reports its error and the next
+refresh uses the displayed page. One updates button releases the ready sections of all receivers
 sharing it and stays until the last pending section is clear. A widget affected by multiple keys
 in one update is fetched once.
 

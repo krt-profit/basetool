@@ -83,8 +83,8 @@ function setup(workspace, panel, scope, createButton, list, listError) {
         broadcast() {},
         receiver: {
             retargetable: true,
-            refresh(keys, run) {
-                refreshList(false, () => run(keys));
+            refresh(_keys, _run, canApply) {
+                refreshList(false, canApply);
             },
         },
     });
@@ -103,12 +103,9 @@ function setup(workspace, panel, scope, createButton, list, listError) {
      * Reloads the list and subscribes to the selected owner.
      *
      * @param {boolean} retarget whether the selected owner changed
-     * @param {() => Promise<boolean[]>} [refresh] the receiver's refresh callback
+     * @param {KrtSectionGuard} [canApply] the peer update's check before writing the list
      */
-    async function refreshList(
-        retarget,
-        refresh = () => sections.refresh('list', { broadcast: false }),
-    ) {
+    async function refreshList(retarget, canApply) {
         const sequence = ++listSequence;
         const requestedScope = scope.value;
         if (retarget) {
@@ -116,9 +113,17 @@ function setup(workspace, panel, scope, createButton, list, listError) {
             sections.receiver?.retarget(topic());
         }
         showListError('');
-        const [updated] = await refresh();
-        if (sequence !== listSequence || requestedScope !== scope.value) return;
-        if (!updated && !retarget && sections.receiver?.isDeferred('list')) return;
+        let deferred = false;
+        const [updated] = await sections.refresh(
+            'list',
+            { broadcast: false },
+            canApply &&
+                ((key) => {
+                    deferred = !canApply(key);
+                    return !deferred;
+                }),
+        );
+        if (sequence !== listSequence || requestedScope !== scope.value || deferred) return;
         if (updated) {
             renderedScope = requestedScope;
             renderedPage =

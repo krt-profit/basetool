@@ -382,7 +382,11 @@ interface KrtPageSections {
      * Re-renders one or more sections in place and broadcasts the change to peers. Resolves with
      * one success flag per section, in the order given.
      */
-    refresh(sectionKeys: string | string[], opts?: KrtSectionRefreshOpts): Promise<boolean[]>;
+    refresh(
+        sectionKeys: string | string[],
+        opts?: KrtSectionRefreshOpts,
+        canApply?: KrtSectionGuard,
+    ): Promise<boolean[]>;
     /** Broadcast-only sibling of `refresh` for handlers that already patched the DOM. */
     notify(sectionKeys: string | string[]): void;
     /** The receiver of a peer's change, or null when the page declared none or has no topic. */
@@ -573,8 +577,6 @@ interface KrtReceiver {
      * sections that were re-rendered and drops the changes known at the start.
      */
     beginRefresh(): (refreshed: string[]) => void;
-    /** Whether the updates button holds this section for a later read. */
-    isDeferred(sectionKey: string): boolean;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }

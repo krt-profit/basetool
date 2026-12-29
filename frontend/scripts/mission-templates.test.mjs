@@ -77,6 +77,12 @@ async function open(isRead) {
     }
     class HTMLSelectElement extends HTMLElement {}
     class HTMLButtonElement extends HTMLElement {}
+    class HTMLAnchorElement extends HTMLElement {
+        closest() {
+            return this;
+        }
+    }
+    const pages = [];
     const reads = [];
     const joins = [];
     const timers = [];
@@ -118,7 +124,9 @@ async function open(isRead) {
     const context = vm.createContext({
         __page: {
             async swap({ url }, canApply) {
-                const owner = new URLSearchParams(url.split('?')[1]).get('ownerId');
+                const params = new URLSearchParams(url.split('?')[1]);
+                const owner = params.get('ownerId');
+                pages.push(Number(params.get('page')));
                 reads.push(owner);
                 const ok = await isRead(owner);
                 return ok && (!canApply || canApply());
@@ -128,6 +136,7 @@ async function open(isRead) {
         HTMLElement,
         HTMLSelectElement,
         HTMLButtonElement,
+        HTMLAnchorElement,
         WebSocket,
         URL,
         console: { warn() {}, error: console.error },
@@ -169,6 +178,15 @@ async function open(isRead) {
         joins,
         error,
         scope,
+        pages,
+        async paginate(index) {
+            const link = new HTMLAnchorElement({ href: `https://example.test/?page=${index}` });
+            await byId['mission-template-list'].listeners.click({
+                target: link,
+                preventDefault() {},
+                stopPropagation() {},
+            });
+        },
         focusList() {
             const list = byId['mission-template-list'];
             list.contains = (node) => node === list;
@@ -209,6 +227,22 @@ test('a peer response delayed by focus leaves the owner and error state alone', 
     page.resume();
     await page.settle();
     assert.deepEqual(page.reads, ['alpha', 'alpha', 'alpha']);
+});
+
+test('a pending peer update does not hide a failed page change or retry the wrong page', async () => {
+    let readable = true;
+    const page = await open(() => readable);
+    page.focusList();
+    await page.change('alpha');
+
+    readable = false;
+    await page.paginate(1);
+    assert.equal(page.error.textContent, 'not read');
+
+    readable = true;
+    page.resume();
+    await page.settle();
+    assert.deepEqual(page.pages, [0, 1, 0]);
 });
 
 test('a list that cannot be read is read once per announced change', async () => {
