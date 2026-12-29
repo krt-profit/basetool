@@ -5,7 +5,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
+from urllib.error import HTTPError
 
 import action_policy as policy
 
@@ -115,6 +116,82 @@ class ActionPolicyTest(unittest.TestCase):
         load.side_effect = [None, None]
         with self.assertRaises(ValueError):
             policy.manifest(match)
+
+    @patch("action_policy.time.sleep")
+    @patch("action_policy.urllib.request.urlopen")
+    def test_throttle_pauses_the_audit_before_resuming_nested_checks(self, request, sleep):
+        calls = []
+
+        def fetch(url, timeout):
+            calls.append(url)
+            if len(calls) == 1:
+                raise HTTPError(url, 429, "slow down", {"Retry-After": "9"}, None)
+            response = io.BytesIO(
+                json.dumps(action(CHILD) if len(calls) == 3 else action()).encode()
+            )
+            response.url = url
+            return response
+
+        request.side_effect = fetch
+        sleep.side_effect = lambda seconds: calls.append(seconds)
+        graph = policy.inventory([HEAD], ALLOWED)
+        self.assertEqual(graph, {HEAD: [CHILD], CHILD: []})
+        self.assertEqual(calls, [calls[0], 9, calls[0], calls[-1]])
+        self.assertIn("actions/checkout/", calls[-1])
+
+    @patch("action_policy.time.sleep")
+    @patch("action_policy.urllib.request.urlopen")
+    def test_throttling_budget_is_shared_across_the_graph(self, request, sleep):
+        response = io.BytesIO(json.dumps(action(CHILD)).encode())
+        response.url = f"https://raw.githubusercontent.com/approved/tool/{'a' * 40}/run/action.yml"
+        limited = HTTPError("url", 429, "slow down", {}, None)
+        request.side_effect = [limited, response, limited, limited]
+        with self.assertRaises(HTTPError):
+            policy.inventory([HEAD], ALLOWED)
+        self.assertEqual(request.call_count, 4)
+        self.assertEqual(sleep.call_args_list, [call(60), call(120)])
+
+    @patch("action_policy.time.sleep")
+    @patch("action_policy.urllib.request.urlopen")
+    def test_permanent_or_excessive_throttle_errors_stop_the_audit(self, request, sleep):
+        for status, hint in (
+            (403, "5"),
+            (429, "3600"),
+            (429, "invalid"),
+            (429, "Thu, 01 Jan 1970 00:00:25 GMT garbage"),
+            (429, "Thu, 01 Jan 1970 00:00:25"),
+            (429, "Fri, 01 Jan 1970 00:00:25 GMT"),
+        ):
+            with self.subTest(status=status, hint=hint):
+                request.reset_mock()
+                request.side_effect = HTTPError("url", status, "stop", {"Retry-After": hint}, None)
+                with self.assertRaises(HTTPError):
+                    policy.inventory([HEAD, CHILD], ALLOWED)
+                request.assert_called_once()
+                self.assertTrue(request.side_effect.closed)
+                sleep.assert_not_called()
+
+    @patch("action_policy.time.time", return_value=0)
+    @patch("action_policy.time.sleep")
+    @patch("action_policy.urllib.request.urlopen")
+    def test_retry_date_and_missing_manifest(self, request, sleep, _clock):
+        for date in (
+            "Thu, 01 Jan 1970 00:00:25 GMT",
+            "Thursday, 01-Jan-70 00:00:25 GMT",
+            "Thu Jan  1 00:00:25 1970",
+        ):
+            with self.subTest(date=date):
+                request.reset_mock()
+                sleep.reset_mock()
+                limited = HTTPError("url", 429, "slow down", {"Retry-After": date}, None)
+                missing = HTTPError("url", 404, "absent", {}, None)
+                request.side_effect = [limited, missing, missing]
+                with self.assertRaisesRegex(ValueError, "No manifest"):
+                    policy.inventory([HEAD], ALLOWED)
+                sleep.assert_called_once_with(25)
+                self.assertEqual(request.call_count, 3)
+                self.assertTrue(limited.closed)
+                self.assertTrue(missing.closed)
 
     def test_invalid_policy(self):
         for data in (["approved/*"], ["approved/tool", "approved/tool"], []):

@@ -2907,6 +2907,8 @@ there.
 
 Every direct or nested Actions dependency uses a full commit SHA from a reviewed repository.
 The repository gate rejects unlisted repositories, missing local or remote manifests and mutable references.
+Serialize public manifest reads. On HTTP 429 allow at most two retries across the entire graph.
+Respect Retry-After within the bounded pauses. Fail the audit if a delay cannot be honored.
 Every third-party action path in the resolved graph must have explicit settings coverage.
 Review subpaths in `ACTION_PATHS` alongside repository changes before rendering the settings.
 The repository settings enforce full SHAs and permit third-party repositories individually.
