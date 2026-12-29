@@ -2042,7 +2042,7 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 - [ ] Each `sign` cell attests the **manifest digest** it just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
-- [ ] `release-publish.yml` attests **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
+- [ ] `release-publish.yml` attests the evidence inventory (REQ-OPS-088) and **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
   not a hardcoded count -- **before** creating a draft or uploading a file, so no published asset is
   ever downloadable in an unattested window. A verified, complete immutable release needs no new
   attestation when its workflow is retried.
@@ -5105,6 +5105,34 @@ configs must agree on their source revision. New builds must name the current co
 [release index tests](../../.github/scripts/test_release_index.py) and
 [tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
 See [ADR-0508](../adr/0508-release-index-identity.md).
+
+### REQ-OPS-088 — Retain and restore signed public release evidence
+
+The release owner keeps a public `release-evidence.zip` beside the eight SBOMs on each
+immutable GitHub Release for its entire lifetime and at least three years after publication.
+Only the protected publication workflow writes these assets. Record retirement separately
+after both limits expire and all preservation holds clear. Require explicit owner approval.
+
+**Acceptance**
+
+- [ ] Bind the approved source commit and tag object, workflow and tool revisions, dependency
+      manifests, BOM pairs, scan summaries, six OCI index digests and GitHub signatures to a
+      signed inventory. Export only approved public files. Exclude credentials, private data,
+      raw scan reports and logs.
+- [ ] Wait for the successful matching release tag push using a separate read-only collector.
+      Check each approved base inventory and SBOM against the pins when present. Verify the
+      image evidence before attesting the inventory and verify the whole archive before writing.
+- [ ] Verify and reuse any existing signed archive on retry. Reject unexpected files, missing
+      proof, altered bytes, wrong coordinates or untrusted signers. Monitor both workflow results.
+- [ ] Restore an earlier release offline using independent trusted Git coordinates and trust
+      roots. Record the original evidence digest and outcome, distinguishing fixtures from
+      actual historical drills.
+
+**Enforced by** [Release · Publish](../../.github/workflows/release-publish.yml),
+[Release Images](../../.github/workflows/release-images.yml) and
+[the recovery exercise](../../.github/scripts/test_release_evidence.py).
+See [ADR-0520](../adr/0520-immutable-release-evidence.md),
+[the runbook](../release-evidence.md), REQ-OPS-023, REQ-OPS-025 and REQ-OPS-078.
 
 ## Open questions
 

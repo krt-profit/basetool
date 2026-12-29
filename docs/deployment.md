@@ -554,9 +554,11 @@ Two phases, PR-based; no hand-pushed tag, no tag ever moved.
    component list, and each module's `verifyCyclonedxBom` fails the run unless its BOM lists
    exactly the resolved runtime classpath, project dependencies such as `logging-support` included
    (REQ-OPS-025).
-2. **Merge that PR.** `release-publish.yml` creates the tag once, at the merge commit, publishes the
-   GitHub Release with the eight SBOM files (backend, frontend, ingest, keycloak-spi — REQ-OPS-025),
-   attests them (REQ-OPS-023), and the tag push fires `release-images.yml`.
+2. **Merge that PR.** `release-publish.yml` creates the tag once at the merge commit.
+   The tag push starts `release-images.yml`. After a successful image run, the publisher
+   attests the eight SBOM files (backend, frontend, ingest, keycloak-spi — REQ-OPS-025)
+   and the [release evidence inventory](release-evidence.md) together (REQ-OPS-023, REQ-OPS-088).
+   Check all nine assets and their immutable publication before promotion.
 
 The tag run **does not rebuild**: it cosign-verifies and re-tags the `:sha-<short>` digest `main`
 already built, so `:X.Y.Z` and `:sha-<short>` are the same bytes (REQ-OPS-021, ADR-0137). Any doubt
@@ -585,13 +587,14 @@ Nothing is deployed yet: `:stable` still names the previous release.
 
 Keep [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
 enabled. Re-run the original **Release · Publish** workflow for the merged release PR after a
-transient failure. A retry resolves the same tag and checks all eight file names, sizes, upload
-states and SHA-256 digests against the merge. The job summary distinguishes an existing verified
+transient failure. A retry resolves the same tag and checks all nine file names, sizes, upload
+states and SHA-256 digests. It verifies the original signed archive against the merge and
+independent trust roots. The job summary distinguishes an existing verified
 release from a newly published one. A complete immutable release requires no writes.
 
 Only a draft created by GitHub Actions for this workflow run with the expected title, generated
 notes and run marker may be resumed. The writer addresses the draft by ID, uploads missing
-files only, then reads back all eight and checks the tag again before publishing. It checks the
+files only, then reads back all nine and checks the tag again before publishing. It checks the
 published files and immutable flag once more. A draft can remain after an interrupted upload.
 
 Stop promotion on an unexpected draft, changed tag, incomplete published release, conflicting

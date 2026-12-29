@@ -570,3 +570,4 @@ either end.
 | [0507](0507-ci-trust-boundaries.md) | Separate dependency execution, maintenance and release tagging | Accepted |
 | [0508](0508-release-index-identity.md) | Verify the image index before signing and release tagging | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
+| [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |
