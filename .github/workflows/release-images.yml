@@ -103,6 +103,9 @@ jobs:
         with:
           cosign-release: ${{ env.COSIGN_RELEASE }}
 
+      - name: Verify runtime bases before publication
+        run: python3 .github/scripts/refresh_bases.py publication
+
       - name: Decide
         id: decide
         env:

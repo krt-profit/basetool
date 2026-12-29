@@ -67,7 +67,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout (full history — the tag check is an ancestry question)
-        if: env.PUBLISH == 'true' && github.ref_type == 'tag'
+        if: env.PUBLISH == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
@@ -104,6 +104,16 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Install Cosign for the public base signatures
+        if: env.PUBLISH == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
+      - name: Verify runtime bases before publication
+        if: env.PUBLISH == 'true'
+        run: python3 .github/scripts/refresh_bases.py publication
 
   plan:
     name: Select the images to build
