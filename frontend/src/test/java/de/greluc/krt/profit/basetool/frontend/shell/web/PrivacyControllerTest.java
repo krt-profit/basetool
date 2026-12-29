@@ -87,6 +87,43 @@ class PrivacyControllerTest {
   }
 
   /**
+   * Section 13 distinguishes the joint consent, journal exclusions and the two undo locations.
+   *
+   * @param lang the requested language
+   * @param consent how permissions are granted
+   * @param excluded the changes without a journal
+   * @param location where sharing ends and where undo starts
+   * @param bookings the excluded booking requests
+   * @throws Exception if the request fails
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "de|allen angezeigten Berechtigungen gemeinsam zu|Ausgenommen sind Buchungsanträge,"
+            + " Änderungen an Aufträgen, Handelsrouten, Meldungen zu Stopps und Flüge"
+            + "|die Freigabe beenden Sie im Hangar. Unter „Verbundene Anwendungen“ nehmen Sie"
+            + "|Für Buchungsanträge ist dort keine Rücknahme möglich",
+        "en|approve all the permissions shown together|We keep no such change log for booking"
+            + " requests, changes to job orders, trade routes, reports about stops or flights"
+            + "|you end the share in the hangar. Under \"Connected applications\" you undo"
+            + "|You cannot undo booking requests there"
+      })
+  void describesExchangeConsentAndUndo(
+      String lang, String consent, String excluded, String location, String bookings)
+      throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/privacy").param("lang", lang))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html).contains(consent, excluded, location, bookings);
+  }
+
+  /**
    * The connected-applications section names what job orders on a client disclose and store: the
    * read with its window and the assignee names, the creator kept until the order leaves the
    * client's set, no undo under „Verbundene Anwendungen", the withheld name missing from the

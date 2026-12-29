@@ -173,7 +173,10 @@ need no new consent (REQ-SEC-028).
   *The template is `.github/ISSUE_TEMPLATE/exchange-client-application.yml`.*
 - [x] In both languages, section 13 of the privacy notice (`privacy.s13.*`) describes the data an
   approved client receives on the member's device, the privacy statement of a third-party provider,
-  and how to disconnect and undo. Section 18 gives the retention periods for disconnected installations
+  and how to disconnect and undo. Consent covers all displayed permissions together. The notice
+  distinguishes ending a share in the hangar from undo under Connected applications and names
+  booking requests and job-order changes among the exclusions from the journal and undo
+  (REQ-XCH-022). Section 18 gives the retention periods for disconnected installations
   and revoked clients. Section 14 (`privacy.s14.b1`) describes the operator's discontinued SC Extractor
   for members who still use an approved installation, including draft review and the optional direct
   blueprint sync. The [approval record](../legal/approved-clients.md) identifies the provider and
