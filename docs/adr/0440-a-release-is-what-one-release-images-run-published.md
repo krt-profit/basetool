@@ -1,6 +1,6 @@
 # ADR-0440 — A release is what one release-images run published
 
-- **Status:** Accepted
+- **Status:** Accepted · narrowed for 1.31.0 by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md)
 - **Date:** 2026-12-07
 - **Deciders:** Repository owner (@greluc) — option "the gates ask for the run's signature" and the
   same check in `promote-testing.yml`, chosen 2026-12-07

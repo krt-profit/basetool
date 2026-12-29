@@ -419,8 +419,10 @@ from `scripts/host-companions.json`): every tick compares the host's copies with
 deployed release's, exports `basetool_host_scripts_drift`, and a release whose apply-path scripts
 (`deploy.sh`, `lib/*`, `render-env-d.py`) differ from the host's is refused before anything changes
 (`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
-before the approval and stops on a changed host script until the run confirms the role run
-(ADR-0418). Provider JARs are barred from the config bundle and get their own promotable,
+before the approval and stops on a changed host script until the operator confirms the role ran
+on both hosts. [ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md)
+allows operators to exclude a demonstrably inactive testing host for 1.31.0 only.
+Provider JARs are barred from the config bundle and get their own promotable,
 signed artifact (ADR-0055). The SPI's compile version and the Keycloak distribution it is loaded by
 are pinned in different files — the catalog's `keycloak` and the Keycloak server Dockerfile — and
 `repo-lint.yml` (`keycloak-version`) fails when they name different Keycloak lines or when the

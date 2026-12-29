@@ -3567,8 +3567,18 @@ after the apps, and the promotion failed.
   empty or malformed). On 1 or 2 the job names the files and the role commands for production and
   testing in the run summary and fails, unless the run was dispatched with
   `host_scripts_installed: true`, the operator's confirmation that the role ran from the version's tag
-  on both hosts; with it the job warns and the approval record repeats it. A path that only leaves the
-  release is named and does not stop it. `promote-testing.yml` does not compare (ADR-0418).
+  on both hosts. With confirmation the job warns and the approval record repeats the scope. A path
+  that only leaves the release is named and does not stop it. `promote-testing.yml` does not compare
+  (ADR-0418).
+- **Inactive testing host for 1.31.0 only** (ADR-0522). The separate
+  `testing_inactive_1_31_0` confirmation defaults to false. Before resolving images, reject it
+  unless the exact version is `1.31.0` and `host_scripts_installed` is true. With both confirmations
+  the operator attests that the role ran from the tag on production, its scripts and companions
+  match, and the deployment record contains evidence that testing is inactive. The job summary
+  and approval record state production only and the testing exclusion. List role commands for
+  production only in this case. The comparison and all other gates still run. The testing tags
+  can still advance. Prevent both automatic and manual deployment there until its scripts, key,
+  backup and storage-place check are ready.
 - **Bootstrap.** A host whose `deploy.sh` lacks this check cannot guard itself; its first install comes
   through the role, and the mandatory step is the protection until then (ADR-0247).
 
@@ -3594,14 +3604,18 @@ after the apps, and the promotion failed.
   added path, and 2 for a malformed, unsafe, empty or missing manifest; it names every path once,
   sorted, and reads what `generate` writes. `promote.yml` runs it on both config images and its
   approval needs the `host-scripts` job.
+- [x] `host-scripts-manifest.test.sh` exercises the default two-host confirmation, the exact
+  1.31.0 exception, rejection of other tags and missing production confirmation, and the
+  scope recorded in the summary and approval.
 
 **Enforced by:** `scripts/deploy.sh` (`check_host_scripts_applied`, `assert_host_scripts_current_or_die`) ·
 `scripts/host-scripts-manifest.sh` · `scripts/host-scripts.list` · `docker/config/Dockerfile` ·
 `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`host-scripts`) ·
 `monitoring/prometheus/alerts/ops-automation.yml` ·
-`scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh` · **Decision:**
+`scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh`, `scripts/test_promotion_hosts.py` · **Decision:**
 [ADR-0247](../adr/0247-a-release-carries-the-hashes-of-the-host-scripts-and-the-host-checks-them.md),
-[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) ·
+[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md),
+[ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md) ·
 **Runbook:** `docs/deployment.md` → *Before a promotion: the host scripts* · **Related:** REQ-OPS-001,
 REQ-OPS-007, REQ-OPS-036, REQ-OBS-014
 

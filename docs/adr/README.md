@@ -484,7 +484,7 @@ either end.
 | [0415](0415-the-export-carries-the-members-own-acts-without-the-other-person.md) | The export carries the member's own acts, without the other person | Accepted |
 | [0416](0416-an-erasure-register-keeps-account-deletions-in-force.md) | An erasure register keeps account deletions in force | Accepted |
 | [0417](0417-the-json-columns-are-mapped-by-one-explicit-jackson-3-mapper.md) | The JSON columns are mapped by one explicit Jackson 3 mapper | Accepted |
-| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted |
+| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
 | [0419](0419-the-rsi-loaner-article-is-the-only-loaner-source.md) | The RSI loaner article is the only loaner source | Accepted |
 | [0420](0420-a-concept-ship-may-be-held-but-never-flown.md) | A concept ship may be held but never flown | Accepted · p4kx non-flight-ready dataset pending |
 | [0421](0421-loaners-are-system-managed-ship-rows.md) | Loaners are system-managed ship rows | Accepted |
@@ -506,7 +506,7 @@ either end.
 | [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |
 | [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |
 | [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |
-| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted · amended by [ADR-0509](0509-verify-promotion-provenance.md) |
+| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted · amended by [ADR-0509](0509-verify-promotion-provenance.md) · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
 | [0441](0441-the-public-repository-names-no-private-infrastructure.md) | The public repository names no private infrastructure, and gitleaks rules hold the line | Accepted |
 | [0442](0442-every-internal-tls-handshake-prefers-the-hybrid-post-quantum-key-exchange.md) | Every internal TLS handshake prefers the hybrid post-quantum key exchange X25519MLKEM768 | Accepted |
 | [0443](0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) | Keycloak runs on an image of our own, on the Java 25 LTS | Accepted |
@@ -573,3 +573,4 @@ either end.
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
 | [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |
 | [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |
+| [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |
