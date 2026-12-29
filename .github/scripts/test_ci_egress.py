@@ -1,0 +1,447 @@
+"""Exercise egress rules, approval checks and job wiring without network or privileges."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import ipaddress
+import json
+import os
+import subprocess
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import call, mock_open, patch
+
+import ci_egress as policy
+import yaml
+
+DIGEST = hashlib.sha256(Path(policy.__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+GITHUB = Path(__file__).resolve().parents[1]
+JOB = "release-images/sign"
+MODULES = ("backend", "frontend", "ingest", "keycloak", "config", "keycloak-spi")
+MATRIX_NAMES = {
+    JOB: "Sign and attest ({})",
+    "promote-testing/promote": "Promote {}",
+}
+ENV = {
+    "GITHUB_ACTIONS": "true",
+    "GITHUB_REPOSITORY": policy.REPO,
+    "GITHUB_WORKFLOW_REF": f"{policy.REPO}/.github/workflows/release-images.yml@refs/heads/main",
+    "GITHUB_JOB": "sign",
+    "RUNNER_ENVIRONMENT": "github-hosted",
+    "RUNNER_OS": "Linux",
+    "GITHUB_RUN_ID": "18",
+}
+UID = 1001
+OTHER = "198.51.100.10"
+
+
+def workflow(name):
+    """Read the actual job definitions, resolving YAML step aliases."""
+    return yaml.safe_load((GITHUB / "workflows" / f"{name}.yml").read_text(encoding="utf-8"))
+
+
+def trial_jobs(key, modules):
+    """Produce successful job records with one policy marker per matrix leg."""
+    marker = f"Clean egress trial {key.split('/')[1]} {DIGEST}"
+    return {
+        "total_count": len(modules),
+        "jobs": [
+            {
+                "name": MATRIX_NAMES[key].format(module),
+                "conclusion": "success",
+                "steps": [{"name": marker, "conclusion": "success"}],
+            }
+            for module in modules
+        ],
+    }
+
+
+class TrialTests(unittest.TestCase):
+    """Require a complete and reviewable observation before blocking any packets."""
+
+    def setUp(self):
+        self.approved = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({JOB: f"{DIGEST}/17"}))
+        self.run = {
+            "head_repository": {"full_name": policy.REPO},
+            "head_branch": "main",
+            "path": ".github/workflows/release-images.yml",
+            "status": "completed",
+            "conclusion": "success",
+            "event": "push",
+            "run_attempt": 1,
+        }
+        self.jobs = trial_jobs(JOB, MODULES)
+
+    def test_scoped_hosted_context(self):
+        self.assertEqual(policy.job_key(ENV), JOB)
+        for key in ("GITHUB_REPOSITORY", "RUNNER_ENVIRONMENT", "GITHUB_WORKFLOW_REF", "GITHUB_JOB"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                policy.job_key({**ENV, key: "unrelated"})
+
+    def test_initial_state_and_operator_rollback_require_no_api_call(self):
+        with patch.object(policy, "github") as request:
+            self.assertFalse(policy.enforce(JOB, ENV))
+            self.assertFalse(policy.enforce("promote/promote", self.approved))
+            self.assertFalse(policy.enforce(JOB, dict(self.approved, CI_EGRESS_APPROVALS="{}")))
+            request.assert_not_called()
+
+    def test_review_uses_the_complete_latest_attempt(self):
+        with patch.object(policy, "github", side_effect=[self.run, self.jobs]) as request:
+            self.assertTrue(policy.enforce(JOB, self.approved))
+            self.assertEqual(
+                request.call_args_list, [call("17"), call("17/attempts/1/jobs?per_page=100")]
+            )
+
+        self.jobs["total_count"] += 1
+        with (
+            patch.object(policy, "github", side_effect=[self.run, self.jobs]),
+            self.assertRaises(ValueError),
+        ):
+            policy.enforce(JOB, self.approved)
+
+    def test_only_one_success_per_expected_module_qualifies(self):
+        for key, name in MATRIX_NAMES.items():
+            source, job = key.split("/")
+            matrix = workflow(source)["jobs"][job]
+            self.assertCountEqual(matrix["strategy"]["matrix"]["module"], MODULES)
+            self.assertEqual(matrix["name"], name.format("${{ matrix.module }}"))
+            run = dict(self.run, path=f".github/workflows/{source}.yml")
+            env = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({key: f"{DIGEST}/17"}))
+            with patch.object(policy, "github", side_effect=[run, trial_jobs(key, MODULES[::-1])]):
+                self.assertTrue(policy.enforce(key, env))
+            for modules in (
+                MODULES[:1] * 6,
+                MODULES[:-1],
+                (*MODULES[:-1], MODULES[0]),
+                (*MODULES, MODULES[0]),
+                (*MODULES[:-1], "unexpected"),
+            ):
+                with (
+                    self.subTest(key=key, modules=modules),
+                    patch.object(policy, "github", side_effect=[run, trial_jobs(key, modules)]),
+                    self.assertRaises(ValueError),
+                ):
+                    policy.enforce(key, env)
+
+    def test_skipped_write_cannot_qualify(self):
+        for key in ("promote/sync-testing", "release-publish/tag", "release-publish/publish"):
+            with self.subTest(key=key):
+                source, job = key.split("/")
+                run = dict(self.run, path=f".github/workflows/{source}.yml")
+                env = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({key: f"{DIGEST}/17"}))
+                marker = {"name": f"Clean egress trial {job} {DIGEST}", "conclusion": "skipped"}
+                jobs = {"total_count": 1, "jobs": [{"conclusion": "success", "steps": [marker]}]}
+                with (
+                    patch.object(policy, "github", side_effect=[run, jobs]),
+                    self.assertRaises(ValueError),
+                ):
+                    policy.enforce(key, env)
+                marker["conclusion"] = "success"
+                with patch.object(policy, "github", side_effect=[run, jobs]):
+                    self.assertTrue(policy.enforce(key, env))
+
+    def test_failed_untrusted_or_stale_trials_are_refused(self):
+        for run in (
+            dict(self.run, head_branch="topic"),
+            dict(self.run, conclusion="failure"),
+            dict(self.run, event="pull_request"),
+        ):
+            with patch.object(policy, "github", return_value=run), self.assertRaises(ValueError):
+                policy.enforce(JOB, self.approved)
+        for approval in (f"{DIGEST}/18", f"{DIGEST}/17/extra", "old/17"):
+            with patch.object(policy, "github") as request, self.assertRaises(ValueError):
+                policy.enforce(JOB, dict(ENV, CI_EGRESS_APPROVALS=json.dumps({JOB: approval})))
+            request.assert_not_called()
+        self.jobs["jobs"][0]["steps"][0]["conclusion"] = "skipped"
+        with (
+            patch.object(policy, "github", side_effect=[self.run, self.jobs]),
+            self.assertRaises(ValueError),
+        ):
+            policy.enforce(JOB, self.approved)
+
+
+class NetworkTests(unittest.TestCase):
+    """Replace every network and netfilter interaction with a local fixture."""
+
+    def test_fixed_service_groups_and_control_hosts_only(self):
+        host = "example.actions.githubusercontent.com"
+        env = {"ACTIONS_ID_TOKEN_REQUEST_URL": f"https://{host}/sensitive?value=hidden"}
+        selected = policy.endpoints(JOB, env)
+        self.assertEqual(selected[host], "actions")
+        self.assertNotIn("sensitive", str(selected))
+        self.assertNotIn("registry", policy.endpoints("release-publish/tag", {}).values())
+        self.assertNotIn("sigstore", policy.endpoints("release-images/publish", {}).values())
+        with self.assertRaises(ValueError):
+            policy.endpoints(JOB, {"ACTIONS_RUNTIME_URL": f"https://{host}.example.org/"})
+
+    def test_verifiers_can_refresh_trust_metadata_without_signing_access(self):
+        tuf = "tuf-repo-cdn.sigstore.dev"
+        self.assertIn(tuf, policy.endpoints(JOB, {}))
+        for key in ("promote/promote", "promote-testing/promote", "base-images/propose"):
+            hosts = policy.endpoints(key, {})
+            self.assertIn(tuf, hosts)
+            self.assertNotIn("fulcio.sigstore.dev", hosts)
+            self.assertNotIn("rekor.sigstore.dev", hosts)
+        for key in ("promote/sync-testing", "release-images/publish"):
+            self.assertNotIn(tuf, policy.endpoints(key, {}))
+
+    def test_dns_snapshot_is_dual_stack_isolated_and_fresh(self):
+        resolvers = "nameserver 192.0.2.53\n"
+        with (
+            patch.object(policy.socket, "getaddrinfo", return_value=[(("127.0.0.1", 443),)]),
+            self.assertRaises(ValueError),
+        ):
+            policy.destinations(JOB, ENV, resolvers)
+        with (
+            patch.object(ipaddress.IPv4Address, "is_global", True),
+            patch.object(ipaddress.IPv6Address, "is_global", True),
+        ):
+            for address in ("192.0.2.10", "192.0.2.11"):
+                answers = [((address, 443),), (("2001:db8::1", 443),)]
+                with patch.object(policy.socket, "getaddrinfo", return_value=answers):
+                    targets = policy.destinations(JOB, ENV, resolvers)
+                for version, ip in ((4, address), (6, "2001:db8::1")):
+                    for block, verdict in ((False, "RETURN"), (True, "REJECT")):
+                        rules = policy.rules(version, targets, block, UID)
+                        self.assertIn(f"--uid-owner {UID}", rules[1])
+                        self.assertIn("ESTABLISHED,RELATED", rules[3])
+                        self.assertIn(f"-d {ip} -p tcp --dport 443", "\n".join(rules))
+                        self.assertNotIn(OTHER, "\n".join(rules))
+                        self.assertTrue(rules[-1].endswith(f"dst-other -j {verdict}"))
+                        self.assertEqual(any("-p udp --dport 53" in r for r in rules), version == 4)
+
+    @staticmethod
+    def report(key, counts):
+        """Check report eligibility using only synthetic destination counts."""
+        with (
+            patch.object(policy, "counters", return_value=counts),
+            patch.object(policy, "remove"),
+            patch.object(Path, "open", mock_open()),
+            patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+            redirect_stdout(io.StringIO()),
+        ):
+            return policy.finish(key, "report", UID)
+
+    def test_cached_trust_metadata_is_optional_and_cannot_replace_the_registry(self):
+        self.assertTrue(self.report("promote/promote", {"registry": 1}))
+        self.assertFalse(self.report("promote/promote", {"tuf": 1}))
+
+    def test_base_proposal_can_qualify_without_signing_traffic(self):
+        counts = {"registry": 1, "github": 1}
+        self.assertTrue(self.report("base-images/propose", counts))
+        self.assertFalse(self.report("base-images/sign", counts))
+        self.assertTrue(self.report("base-images/sign", {**counts, "sigstore": 1}))
+
+    def test_invalid_resolver_configuration_cannot_start_a_trial(self):
+        for text in ("", "# no resolver", "search example.org", "nameserver", "nameserver bad"):
+            with (
+                self.subTest(text=text),
+                patch.object(policy, "enforce", side_effect=[False, True]),
+                patch.object(Path, "read_text", return_value=text),
+                patch.object(policy.socket, "getaddrinfo", return_value=[]),
+                patch.object(policy, "kernel") as kernel,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertIn("::warning::", output.getvalue())
+                with self.assertRaises(ValueError):
+                    policy.start(JOB, ENV, UID)
+                kernel.assert_not_called()
+
+    def test_failed_or_malformed_counters_disqualify_the_trial_and_stop_enforcement(self):
+        for result, error in (
+            (OSError, OSError),
+            (subprocess.TimeoutExpired("read", 15), subprocess.SubprocessError),
+            ("1 0 /* dst-registry */", ValueError),
+            ("invalid 0 /* dst-other */", ValueError),
+        ):
+            for mode in ("report", "enforce"):
+                with (
+                    self.subTest(result=result, mode=mode),
+                    patch.object(policy, "kernel", side_effect=[None, result]),
+                    patch.object(policy, "remove") as remove,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    if mode == "report":
+                        self.assertFalse(policy.finish(JOB, mode, UID))
+                        self.assertIn("::warning::", output.getvalue())
+                    else:
+                        with self.assertRaises(error):
+                            policy.finish(JOB, mode, UID)
+                    remove.assert_called_once_with(policy.TOOLS, UID)
+
+    def test_cleanup_errors_are_fatal_even_after_a_counter_failure(self):
+        for mode in ("report", "enforce"):
+            with (
+                self.subTest(mode=mode),
+                patch.object(policy, "counters", side_effect=ValueError),
+                patch.object(policy, "kernel", side_effect=[OSError, None]) as kernel,
+                redirect_stdout(io.StringIO()),
+                self.assertRaisesRegex(RuntimeError, "cleanup failed"),
+            ):
+                policy.finish(JOB, mode, UID)
+            self.assertEqual(
+                [c.args[0] for c in kernel.call_args_list], [f"{t}-restore" for t in policy.TOOLS]
+            )
+
+    def test_family_failure_removes_only_the_guard_and_never_grants_enforcement(self):
+        for block in (False, True):
+            with (
+                patch.object(policy, "enforce", return_value=block),
+                patch.object(policy, "destinations", return_value={}),
+                patch.object(Path, "read_text", return_value=""),
+                patch.object(policy, "kernel", side_effect=[None, OSError, None]) as kernel,
+            ):
+                if block:
+                    with self.assertRaises(OSError):
+                        policy.start(JOB, ENV, UID)
+                else:
+                    with redirect_stdout(io.StringIO()):
+                        self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertEqual(kernel.call_count, 3)
+                for operation in kernel.call_args_list:
+                    self.assertIn("--noflush", operation.args)
+                    self.assertNotIn("-F OUTPUT", operation.kwargs["changes"])
+                self.assertIn(f"-X {policy.CHAIN}", kernel.call_args.kwargs["changes"])
+
+    def test_unknown_traffic_is_reported_or_blocked_without_publishing_addresses(self):
+        for other, mode in ((0, "report"), (3, "report"), (0, "enforce"), (3, "enforce")):
+            output = io.StringIO()
+            snapshot = f"1 0 {OTHER} /* dst-sigstore */\n2 0 /* dst-registry */\n{other} 0 /* dst-other */\n"
+            with (
+                patch.object(policy, "kernel", return_value=snapshot) as kernel,
+                patch.object(Path, "open", mock_open()) as summary,
+                patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+                redirect_stdout(output),
+            ):
+                if other and mode == "enforce":
+                    with self.assertRaises(ValueError):
+                        policy.finish(JOB, mode, UID)
+                else:
+                    self.assertEqual(policy.finish(JOB, mode, UID), not other and mode == "report")
+                status = "".join(entry.args[0] for entry in summary().write.call_args_list)
+                self.assertNotIn(OTHER, output.getvalue() + status)
+                self.assertIn(f"other={2 * other}", status)
+                self.assertEqual(
+                    [x.args[0] for x in kernel.call_args_list[-2:]],
+                    [f"{tool}-restore" for tool in policy.TOOLS],
+                )
+
+
+class WiringTests(unittest.TestCase):
+    """Keep the policy checksummed and active across every privileged operation."""
+
+    def test_retag_does_not_install_tools_inside_the_guard(self):
+        path = GITHUB / "actions/retag-verified-digest/action.yml"
+        nested = yaml.safe_load(path.read_text(encoding="utf-8"))["runs"]["steps"]
+        self.assertTrue(any("cosign verify" in step.get("run", "") for step in nested))
+        self.assertFalse(any("uses" in step for step in nested))
+
+    def test_all_retag_callers_install_pinned_cosign_before_verification_or_guard(self):
+        release = workflow("release-images")["env"]["COSIGN_RELEASE"]
+        for source in ("promote", "promote-testing"):
+            jobs = workflow(source)["jobs"]
+            for job in ("verify", "promote"):
+                with self.subTest(source=source, job=job):
+                    steps = jobs[job]["steps"]
+                    retag = [
+                        i
+                        for i, step in enumerate(steps)
+                        if step.get("uses") == "./.github/actions/retag-verified-digest"
+                    ]
+                    self.assertTrue(retag)
+                    installers = [
+                        i
+                        for i, step in enumerate(steps)
+                        if step.get("uses", "").startswith("sigstore/cosign-installer@")
+                    ]
+                    self.assertEqual(len(installers), 1)
+                    install = steps[installers[0]]
+                    self.assertNotIn("if", install)
+                    self.assertRegex(install["uses"], r"@[a-f0-9]{40}$")
+                    self.assertEqual(install["with"]["cosign-release"], release)
+                    self.assertLess(installers[0], min(retag))
+                    if job == "promote":
+                        start = next(
+                            i for i, step in enumerate(steps) if step.get("id") == "egress"
+                        )
+                        self.assertLess(installers[0], start)
+                    else:
+                        self.assertEqual(steps[retag[0]]["with"]["verify-only"], "true")
+
+    def test_sync_trial_requires_the_conditional_write_to_succeed(self):
+        steps = workflow("promote")["jobs"]["sync-testing"]["steps"]
+        write = next(step for step in steps if "retag.sh" in step.get("run", ""))
+        self.assertEqual(write["if"], "steps.decide.outputs.move == 'true'")
+        self.assertEqual(write.get("id"), "move_testing")
+        self.assertEqual(
+            steps[-1]["if"],
+            "${{ success() && steps.egress_result.outputs.clean == 'true' && steps.move_testing.outcome == 'success' }}",
+        )
+
+    def test_pinned_policy_order_and_cleanup(self):
+        bootstrap = None
+        cleanup = None
+        for key in policy.JOBS:
+            source, name = key.split("/")
+            steps = workflow(source)["jobs"][name]["steps"]
+            by_id = {s["id"]: i for i, s in enumerate(steps) if "id" in s}
+            start = by_id["egress"]
+            finish = by_id["egress_result"]
+            self.assertGreater(finish, start + 1)
+            bootstrap = bootstrap or steps[start]
+            cleanup = cleanup or steps[finish]
+            self.assertEqual(steps[start], bootstrap)
+            self.assertEqual(steps[finish], cleanup)
+            for step in (bootstrap, cleanup):
+                self.assertEqual(step["env"]["POLICY_HASH"], DIGEST)
+                self.assertLess(
+                    step["run"].index("sha256sum --check"), step["run"].index("python3 -I")
+                )
+            self.assertIn("always()", cleanup["if"])
+            self.assertIn("$GITHUB_WORKFLOW_SHA", bootstrap["run"])
+            self.assertEqual(steps[-1]["name"], f"Clean egress trial {name} {DIGEST}")
+            self.assertIn(
+                "success() && steps.egress_result.outputs.clean == 'true'", steps[-1]["if"]
+            )
+            for index, step in enumerate(steps):
+                action = step.get("uses", "")
+                if action.startswith(
+                    (
+                        "actions/checkout@",
+                        "sigstore/cosign-installer@",
+                        "actions/download-artifact@",
+                    )
+                ):
+                    self.assertLess(index, start)
+                if action.startswith("actions/upload-artifact@"):
+                    self.assertGreater(index, finish)
+                if action.startswith(
+                    (
+                        "docker/login-action@",
+                        "actions/create-github-app-token@",
+                        "actions/attest-",
+                        "./.github/actions/",
+                    )
+                ):
+                    self.assertTrue(start < index < finish)
+            if key in {"base-images/sign", "release-images/sign"}:
+                actions = [step.get("uses", "").split("@")[0] for step in steps]
+                login = actions.index("docker/login-action")
+                upload = actions.index("actions/upload-artifact")
+                self.assertTrue(start < login < finish < upload < len(steps) - 1)
+                if source == "base-images":
+                    self.assertLess(actions.index("actions/download-artifact"), start)
+                else:
+                    self.assertTrue(login < by_id["provenance"] < by_id["verified_index"] < finish)
+                    self.assertTrue(finish < by_id["stage_index"] < upload)
+            if name in {"sign", "tag"} and source != "base-images":
+                self.assertFalse(
+                    any(s.get("uses", "").startswith("actions/checkout@") for s in steps)
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

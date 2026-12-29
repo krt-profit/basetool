@@ -331,6 +331,11 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+Signing and publication on disposable hosted runners use the
+[reviewed egress policy](../ci-egress.md). Observation precedes per-job enforcement.
+The job discards raw destination metadata with its VM
+([ADR-0516](../adr/0516-runner-egress.md)).
+
 [ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
 proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
 The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the

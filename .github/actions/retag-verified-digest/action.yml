@@ -3,6 +3,7 @@ name: Re-tag a signature-verified digest
 description: >
   Checks the pinned digest against this repository's release-images.yml keyless identity
   and verifies the registry's response when moving the stable or testing tag.
+  The caller installs the pinned cosign release before verification.
 
 inputs:
   module:
@@ -40,11 +41,6 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install cosign
-      uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
-      with:
-        cosign-release: v3.1.7
-
     - name: Require the pinned source digest
       id: resolve
       shell: bash

@@ -990,9 +990,10 @@ blocking every deploy; it is logged loudly on every skipped verification.
 
 **Version compatibility.** cosign is not backward-compatible across majors: cosign 3.x verifies
 both 2.x and 3.x keyless signatures, but cosign 2.x **cannot** verify 3.x signatures. The CI and
-the host therefore run **one** pinned cosign release: `release-images.yml` and the
-`retag-verified-digest` action pass it to `sigstore/cosign-installer` as `cosign-release`, the host
-role installs the same release by sha256, and a bump moves all three together
+the host therefore run **one** pinned cosign release. Release Images, both promotion workflows,
+the release verification action, controller publisher, runtime bases, sandbox and repository
+checks pass it to `sigstore/cosign-installer` as `cosign-release`. The host role installs the same
+release by SHA-256. Update the pins together
 ([`dependency-pins.md`](../dependency-pins.md)). The host must never run a lower major than the CI
 signs with — otherwise the fail-closed gate blocks every deploy. Since 3.1.6, `cosign verify`
 accepts a new-format bundle only with the predicate type `cosign sign` writes
@@ -1054,7 +1055,8 @@ on a genuinely bad signature, which still aborts fail-closed.
 · `scripts/deploy.test.sh` (signature-gate self-tests, including the anchored identity) ·
 `.github/workflows/promote.yml` (pinned identity) · `scripts/check-cosign-identity.py` (repo-lint:
 every copy anchored and identical) · `.github/workflows/release-images.yml` (`ref-guard`,
-`COSIGN_RELEASE`) · `.github/actions/retag-verified-digest` (`cosign-release`) ·
+`COSIGN_RELEASE`) · `.github/workflows/promote-testing.yml` · `.github/actions/verify-one-release` ·
+`.github/workflows/ansible-controller.yml` · `.github/actions/retag-verified-digest` (verification) ·
 `ansible/roles/basetool_host/tasks/15-cosign.yml` · **Runbook:** `docs/deployment.md` → *Signature verification (cosign)* · **Decision:** ADR-0075
 
 ### REQ-OPS-016 — Deploy host runtime hardening
@@ -5182,6 +5184,43 @@ configs must agree on their source revision. New builds must name the current co
 [release index tests](../../.github/scripts/test_release_index.py) and
 [tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
 See [ADR-0508](../adr/0508-release-index-identity.md).
+
+### REQ-OPS-084 — Limit egress during signing and publication
+
+Use a job-specific destination policy for image and controller signing, runtime base
+signing and proposals, release tagging, publication and promotion.
+Fetch pinned tools and inputs before the protected operation.
+Keep raw destinations local. The policy must collect no payloads, arguments or headers
+and must send no telemetry to another service.
+
+**Acceptance**
+
+- [ ] Report by default. A separate per-job operator approval must identify a successful
+      main trial of the same policy with no unknown traffic. Signing and testing promotion
+      require exactly one successful marker per expected module. Synchronizing testing
+      requires a successful tag move. Creating a release tag and publishing a verified
+      draft each require their own completed write. A skipped write cannot qualify.
+- [ ] Verify the raw index against the attested digest during each protected signing
+      step on `main` and tags. Require a successful read and check for the trial marker.
+      Only release tag pushes stage and upload index evidence after cleanup.
+- [ ] Install the pinned Cosign release once per promotion job, before the guard or
+      verify-only operation. Allow promotion and base proposals to refresh cached TUF
+      metadata without granting either job access to signing services. Base proposals
+      verify signatures and can qualify without signing traffic.
+- [ ] Restrict new runner-user connections on both IP families to the reviewed destinations
+      and necessary local services when approved. A missing proof or failed installation
+      then stops the protected operation.
+- [ ] Exercise allowed and unexpected destinations, missing instrumentation, incomplete
+      evidence and rollback offline. Require a valid resolver and readable counters for
+      both IP families. In report mode, warn on missing observation data and disqualify
+      the trial. In enforcement mode, fail the job. Always request cleanup, even after a
+      failed step. A cleanup error is fatal in either mode.
+- [ ] Publish only bounded category counts and status. Record activation and rollback
+      separately from a code change.
+
+**Enforced by** [runner policy](../../.github/scripts/ci_egress.py) and
+[offline fixtures](../../.github/scripts/test_ci_egress.py) in Repo lint.
+See [ADR-0516](../adr/0516-runner-egress.md) and the [runbook](../ci-egress.md).
 
 ### REQ-OPS-085 — Reviewed, signed runtime bases
 

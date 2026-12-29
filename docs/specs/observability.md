@@ -13,6 +13,12 @@
 
 ## Context & goal
 
+The hosted [signing and publishing jobs](../ci-egress.md) report runner egress separately
+in Actions. Only mode, fixed destination categories, packet counts and status may leave the
+runner. Observation warnings disqualify an incomplete trial. A failed enforcement check
+fails the workflow. No destination labels or events enter the production monitoring plane
+([REQ-OPS-084](deployment-delivery.md#req-ops-084--limit-egress-during-signing-and-publication)).
+
 Every request is traceable end-to-end across all three modules (backend, frontend, ingest)
 via shared MDC fields, with machine-parseable JSON logs in prod — and never any PII in the
 logs. The monitoring stack (Prometheus/Grafana/Loki/Tempo/Alloy, epic

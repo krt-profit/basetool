@@ -80,6 +80,20 @@ jobs:
     permissions: {}
 
     steps:
+      - &egress-start
+        name: Load the pinned runner egress policy
+        id: egress
+        env:
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+          CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          curl -q --proto '=https' -fsS --max-time 25 --retry 2 -o "$policy" \
+            "https://raw.githubusercontent.com/krt-profit/basetool/$GITHUB_WORKFLOW_SHA/.github/scripts/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" start
+
       - name: Refuse to start without the release App's key
         env:
           HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
@@ -115,6 +129,7 @@ jobs:
           ' <<< "$matches")
           if [[ "$target" == '"absent"' ]]; then
             target=$(gh api --method POST "$git_api/refs" -f "ref=$ref" -f "sha=$MERGE_SHA")
+            echo "created=true" >> "$GITHUB_OUTPUT"
           fi
           jq -e --arg ref "$ref" '.ref == $ref' <<< "$target" >/dev/null
           object=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' <<< "$target")
@@ -128,6 +143,23 @@ jobs:
             exit 1
           fi
           echo "object=$object" >> "$GITHUB_OUTPUT"
+
+      - &egress-stop
+        name: Report destination counts and remove the egress policy
+        id: egress_result
+        if: ${{ always() && steps.egress.outputs.mode != '' }}
+        env:
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+          CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" finish
+
+      - name: Clean egress trial tag 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' && steps.tag.outputs.created == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'
 
   collect:
     name: Collect public release evidence
@@ -236,6 +268,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh attestation trusted-root > "$RUNNER_TEMP/trusted-root.jsonl"
 
+      - *egress-start
+
       - name: Verify the tag and release state
         id: plan
         env:
@@ -274,6 +308,7 @@ jobs:
           subject-path: ${{ runner.temp }}/release-evidence.zip
 
       - name: Publish and verify the complete draft
+        id: release_write
         if: steps.plan.outputs.target != 'complete'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -281,3 +316,9 @@ jobs:
           DRAFT_TARGET: ${{ steps.plan.outputs.target }}
           ZIP_PROVENANCE: ${{ steps.package.outputs.bundle-path }}
         run: python3 .github/scripts/publish_release.py publish
+
+      - *egress-stop
+
+      - name: Clean egress trial publish 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' && steps.release_write.outcome == 'success' }}
+        run: echo 'Review this trial before enabling enforcement.'

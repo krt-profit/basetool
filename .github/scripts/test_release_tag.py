@@ -28,6 +28,13 @@ gh() {
 """
 
 
+def guarded_steps(job):
+    """Read the actual operations between policy installation and cleanup."""
+    steps = job["steps"]
+    positions = {step.get("id"): index for index, step in enumerate(steps)}
+    return steps[positions["egress"] + 1 : positions["egress_result"]]
+
+
 class ReleaseTag(unittest.TestCase):
     """Require the exact merge commit without replacing a tag."""
 
@@ -35,7 +42,7 @@ class ReleaseTag(unittest.TestCase):
     def setUpClass(cls):
         """Read the real checkout-free writer."""
         cls.jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
-        cls.step = cls.jobs["tag"]["steps"][-1]
+        cls.step = guarded_steps(cls.jobs["tag"])[-1]
 
     def run_tag(self, target, *, annotated=False, unavailable=False):
         """Simulate matching refs, tag objects and creation responses."""
@@ -69,6 +76,8 @@ class ReleaseTag(unittest.TestCase):
         self.assertIn(f"ref=refs/tags/{TAG}", result.stderr)
         self.assertIn(f"sha={MERGE}", result.stderr)
         self.assertIn(f"object={MERGE}", result.stdout)
+        self.assertIn("created=true", result.stdout)
+        self.assertIn("steps.tag.outputs.created == 'true'", self.jobs["tag"]["steps"][-1]["if"])
 
     def test_existing_tags(self):
         """Preserve both forms and pass the pinned object to publication."""
@@ -77,6 +86,7 @@ class ReleaseTag(unittest.TestCase):
                 result = self.run_tag(MERGE, annotated=annotated)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertNotIn("Create", result.stderr)
+                self.assertNotIn("created=true", result.stdout)
                 self.assertIn(f"object={ANNOTATION if annotated else MERGE}", result.stdout)
 
     def test_conflict_or_lookup_error(self):
@@ -151,8 +161,10 @@ class ReleaseTag(unittest.TestCase):
         publish = self.jobs["publish"]
         self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
         self.assertEqual(publish["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
-        plan, attest, stage, package, write = publish["steps"][-5:]
+        plan, attest, stage, package, write = guarded_steps(publish)
         self.assertEqual(plan["id"], "plan")
+        self.assertEqual(write["id"], "release_write")
+        self.assertIn("steps.release_write.outcome == 'success'", publish["steps"][-1]["if"])
         self.assertEqual(plan["run"], "python3 .github/scripts/publish_release.py plan")
         self.assertTrue(attest["uses"].startswith("actions/attest-build-provenance@"))
         self.assertCountEqual(

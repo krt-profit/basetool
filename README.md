@@ -217,6 +217,9 @@ By default the suite builds the app images, brings up an ephemeral stack with th
 
 ## Deployment
 
+For signing and publication on GitHub Actions, see the
+[runner egress policy, trial procedure and rollback](docs/ci-egress.md).
+
 > [!IMPORTANT]
 > **Never ship placeholder credentials into production.** Generate strong values
 > (`openssl rand -base64 32`) for every secret and rotate them before the first
