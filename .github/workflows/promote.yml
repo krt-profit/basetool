@@ -249,7 +249,7 @@ jobs:
             echo "### Host scripts against \`stable\`"
             echo ""
             case "${rc}" in
-              0) echo "\`${VERSION}\` matches the host scripts on stable. The manual host checks still apply." ;;
+              0) echo "\`${VERSION}\` adds or changes no host scripts compared with stable. The manual host checks still apply." ;;
               1) echo "\`${VERSION}\` changes host scripts against \`stable\`. Each host's \`deploy.sh\` refuses or warns until the role has installed them." ;;
               *) echo "The host-script manifests of \`stable\` and \`${VERSION}\` could not be read or compared, so a needed role run cannot be ruled out." ;;
             esac

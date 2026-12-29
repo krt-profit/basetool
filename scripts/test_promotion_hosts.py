@@ -27,6 +27,9 @@ docker() {
     cp)
       if [[ "$2" = "$IMAGE:stable:/config/host-scripts.sha256" ]]; then
         echo "$STABLE_HASH  deploy.sh" > "$3"
+        if [[ "${REMOVAL:-}" == "true" ]]; then
+          echo "$STABLE_HASH  lib/retired.sh" >> "$3"
+        fi
       elif [[ "$2" = "$IMAGE@$DIGEST:/config/host-scripts.sha256" ]]; then
         echo "$TARGET_HASH  deploy.sh" > "$3"
       else
@@ -174,6 +177,20 @@ class PromotionHosts(unittest.TestCase):
             self.assertIn("::error::", comparison.log)
         if confirmation:
             self.assertIn(confirmation, summary.splitlines())
+
+    def test_removal_only_is_not_an_identical_manifest(self):
+        """A removal changes the manifest without adding a script to install."""
+        result = self.step(
+            self.comparison,
+            VERSION=RELEASE,
+            TESTING_INACTIVE="false",
+            HOST_CONFIRMATION="",
+            TARGET_HASH=STABLE_HASH,
+            REMOVAL="true",
+        )
+        self.assertIn("removed `lib/retired.sh`", result.summary)
+        self.assertIn("adds or changes no host scripts", result.summary)
+        self.assertNotIn("--limit", result.summary)
 
     def test_manifest_gate_and_records(self):
         """Check the confirmation scope for missing, changed and identical manifests."""
