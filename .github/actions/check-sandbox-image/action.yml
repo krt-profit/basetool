@@ -1,0 +1,100 @@
+name: Check one sandbox image
+description: Build the selected platform, test the sandbox guard and fail on embedded secrets.
+
+inputs:
+  image:
+    description: Sandbox component to build.
+    required: true
+  arch:
+    description: Native Linux architecture.
+    required: true
+  trivy-version:
+    description: Pinned scanner version.
+    required: true
+
+outputs:
+  created:
+    description: Build timestamp used in the published image label.
+    value: ${{ steps.build.outputs.created }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Docker Buildx
+      uses: ./.github/actions/setup-buildx
+
+    - name: Build the image for this platform
+      id: build
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -euo pipefail
+        created="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "created=${created}" >> "$GITHUB_OUTPUT"
+        docker buildx bake --file docker-compose.sandbox-build.yml "${IMAGE}-dev" \
+          --set "*.platform=linux/${ARCH}" \
+          --set "${IMAGE}-dev.labels.org.opencontainers.image.revision=${GITHUB_SHA}" \
+          --set "${IMAGE}-dev.labels.org.opencontainers.image.created=${created}" \
+          --set "${IMAGE}-dev.tags=basetool-sandbox-${IMAGE}:check" \
+          --load
+        docker image inspect "basetool-sandbox-${IMAGE}:check" \
+          --format '{{.Os}}/{{.Architecture}} revision={{index .Config.Labels "org.opencontainers.image.revision"}} created={{index .Config.Labels "org.opencontainers.image.created"}}'
+
+    - name: guard / The image refuses the prod profile
+      if: inputs.image != 'keycloak'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -uo pipefail
+        status=0
+        output="$(timeout 120 docker run --rm -e SPRING_PROFILES_ACTIVE=prod \
+          "basetool-sandbox-${IMAGE}:check" 2>&1)" || status=$?
+        if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
+          echo "::error::basetool-sandbox-${IMAGE} (${ARCH}) did not refuse the prod profile (exit ${status})" >&2
+          printf '%s\n' "$output" | tail -40 >&2
+          exit 1
+        fi
+        if ! printf '%s\n' "$output" | grep -q "This is a sandbox image"; then
+          echo "::error::basetool-sandbox-${IMAGE} (${ARCH}) stopped, but not because of the sandbox guard" >&2
+          printf '%s\n' "$output" | tail -40 >&2
+          exit 1
+        fi
+        echo "basetool-sandbox-${IMAGE} (${ARCH}) refuses the prod profile"
+
+    - name: guard / The Keycloak image refuses a non-dev start
+      if: inputs.image == 'keycloak'
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -uo pipefail
+        for command in "start" "start --optimized" "build"; do
+          read -r -a args <<< "$command"
+          status=0
+          output="$(timeout 60 docker run --rm basetool-sandbox-keycloak:check "${args[@]}" 2>&1)" \
+            || status=$?
+          if [ "$status" -ne 64 ]; then
+            echo "::error::basetool-sandbox-keycloak (${ARCH}) did not refuse '${command}' (exit ${status})" >&2
+            printf '%s\n' "$output" | tail -40 >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$output" | grep -q "only runs as 'start-dev'"; then
+            echo "::error::basetool-sandbox-keycloak (${ARCH}) stopped on '${command}', but not because of the sandbox guard" >&2
+            printf '%s\n' "$output" | tail -40 >&2
+            exit 1
+          fi
+        done
+        echo "basetool-sandbox-keycloak (${ARCH}) refuses every command but start-dev"
+
+    - name: secrets / Scan the image for secrets
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+      with:
+        version: ${{ inputs.trivy-version }}
+        image-ref: basetool-sandbox-${{ inputs.image }}:check
+        scanners: secret
+        exit-code: '1'
+        format: table
