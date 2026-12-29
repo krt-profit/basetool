@@ -138,13 +138,16 @@ class HeldMassChanges {
       @NotNull String handoffId,
       @NotNull Instant stagedAt,
       @Nullable String detail) {
+    Instant expiresAt = ingestProperties.massChangeDeadline(stagedAt);
     if (digest != null) {
+      HandoffStagingService.requireLiveMassChange(expiresAt);
       stagingService.rememberMassChange(
           context.clientId(),
           context.member(),
-          new HandoffStagingService.HeldMassChange(digest, handoffId, detail));
+          new HandoffStagingService.HeldMassChange(digest, handoffId, detail),
+          expiresAt);
     }
-    HandoffStagingService.requireLiveMassChange(ingestProperties.massChangeDeadline(stagedAt));
+    HandoffStagingService.requireLiveMassChange(expiresAt);
     meterRegistry
         .counter(
             MetricNames.EXCHANGE_MASS_CHANGES_STAGED, MetricNames.TAG_CLIENT_ID, context.clientId())

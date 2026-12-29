@@ -1919,8 +1919,10 @@ the handoff is still staged (not yet opened by the member), the answer is the sa
 `confirmationUrl` and `detail`, nothing is relayed or staged, the answer is not cached, and the resend
 counts `basetool_ingest_exchange_mass_changes_repeated_total{client_id}` instead of the backend's
 `outcome="held"`. Any other change set, the same one from another installation, or one sent after the
-member opened the link or it expired, is relayed as before. The digest is read and written with `GET`
-and `SET` only; a failure makes the gateway relay as if nothing were staged.
+member opened the link or it expired, is relayed as before. The gateway skips recording the
+digest if the handoff has expired during budget settlement. It reads the digest with `GET` and sets it
+with `SET` using the handoff's absolute expiry. A failed digest lookup or write leaves the next
+request subject to a fresh evaluation.
 
 The confirmation link opens `/connected-apps/confirm?handoff=…`. As ADR-0110 requires, loading the
 page consumes nothing: its script strips the id from the address bar and consumes the staged batch

@@ -197,24 +197,26 @@ public class HandoffStagingService {
   }
 
   /**
-   * Records which handoff holds the change set of a digest, for as long as the handoff lives, so
-   * {@link #liveMassChange} can find it; the client's next held batch overwrites it.
-   *
-   * <p>Best-effort: a failure is logged and swallowed, and a resend is then staged anew.
+   * Records the digest for resends until the staged handoff expires. If storage fails, the gateway
+   * relays a resend to the backend.
    *
    * @param clientId the registry client
    * @param sub the member's subject
    * @param held the digest, the handoff id and the guard's detail
+   * @param expiresAt the handoff's absolute Redis deadline
    */
   public void rememberMassChange(
-      @NotNull String clientId, @NotNull String sub, @NotNull HeldMassChange held) {
+      @NotNull String clientId,
+      @NotNull String sub,
+      @NotNull HeldMassChange held,
+      @NotNull Instant expiresAt) {
     try {
       redisTemplate
           .opsForValue()
           .set(
               MASS_CHANGE_DIGEST_PREFIX + clientId + ":" + sub,
               objectMapper.writeValueAsString(held),
-              ingestProperties.massChangeTtl());
+              expiration(expiresAt));
     } catch (RuntimeException redisProblem) {
       log.warn(
           "Could not record the staged mass change's digest (sub=u-{}): {}",
@@ -287,12 +289,7 @@ public class HandoffStagingService {
     if (kind == HandoffKind.MASS_CHANGE) {
       Instant expiresAt = deadline(json);
       requireLiveMassChange(expiresAt);
-      redisTemplate
-          .opsForValue()
-          .set(
-              key,
-              value,
-              Expiration.unixTimestamp(expiresAt.toEpochMilli(), TimeUnit.MILLISECONDS));
+      redisTemplate.opsForValue().set(key, value, expiration(expiresAt));
       ttl = requireLiveMassChange(expiresAt);
     } else {
       redisTemplate.opsForValue().set(key, value, ttl);
@@ -306,6 +303,10 @@ public class HandoffStagingService {
         json.length(),
         ttl);
     return new Staged(handoffId, key, stagedBytes);
+  }
+
+  private static @NotNull Expiration expiration(@NotNull Instant expiresAt) {
+    return Expiration.unixTimestamp(expiresAt.toEpochMilli(), TimeUnit.MILLISECONDS);
   }
 
   private @NotNull Instant deadline(@NotNull String document) {

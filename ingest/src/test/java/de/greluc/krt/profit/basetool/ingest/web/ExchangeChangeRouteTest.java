@@ -66,6 +66,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -741,8 +742,9 @@ class ExchangeChangeRouteTest {
     when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(321L);
   }
 
-  @Test
-  void aDigestWriteThatFinishesAtExpiryReturnsNoConfirmationLink() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void expiryDuringStagingReturnsNoConfirmationLink(boolean duringSettlement) throws Exception {
     holdBlueprintChange();
     var failures =
         meterRegistry.counter(
@@ -753,13 +755,29 @@ class ExchangeChangeRouteTest {
     double stagedBefore = staged();
     var ttl = context.getBean(IngestProperties.class).handoffTtl();
     var now = new AtomicReference<>(Instant.ofEpochMilli(System.currentTimeMillis()));
-    doAnswer(
-            _ -> {
-              now.updateAndGet(start -> start.plus(ttl));
-              return null;
-            })
-        .when(stagingService)
-        .rememberMassChange(eq("versekit"), eq(member), any());
+    Runnable expire = () -> now.updateAndGet(start -> start.plus(ttl));
+    if (duringSettlement) {
+      when(budget.settle(
+              eq("versekit"),
+              eq(member),
+              startsWith(ExchangeBudget.PENDING_PREFIX),
+              anyLong(),
+              anyString(),
+              anyLong(),
+              any()))
+          .thenAnswer(_ -> {
+            expire.run();
+            return true;
+          });
+    } else {
+      doAnswer(
+              _ -> {
+                expire.run();
+                return null;
+              })
+          .when(stagingService)
+          .rememberMassChange(eq("versekit"), eq(member), any(), any());
+    }
 
     try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
       clock.when(Instant::now).thenAnswer(_ -> now.get());
@@ -770,6 +788,9 @@ class ExchangeChangeRouteTest {
           .andExpect(jsonPath("$.confirmationUrl").doesNotExist());
     }
 
+    if (duringSettlement) {
+      verify(stagingService, never()).rememberMassChange(anyString(), anyString(), any(), any());
+    }
     assertThat(staged() - stagedBefore).isZero();
     assertThat(failures.count() - failuresBefore).isEqualTo(1.0);
     verify(idempotency, never()).store(anyString(), any());
@@ -783,10 +804,12 @@ class ExchangeChangeRouteTest {
 
     verify(stagingService)
         .rememberMassChange(
-            "versekit",
-            member,
-            new HandoffStagingService.HeldMassChange(
-                "digest-1", "hid-1", "40 removals in 24 hours."));
+            eq("versekit"),
+            eq(member),
+            eq(
+                new HandoffStagingService.HeldMassChange(
+                    "digest-1", "hid-1", "40 removals in 24 hours.")),
+            any(Instant.class));
   }
 
   @Test

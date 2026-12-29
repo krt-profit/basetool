@@ -69,6 +69,7 @@ class HandoffStagingServiceTest {
   private static final String CLIENT = "sc-extractor";
 
   private final ObjectMapper objectMapper = JsonMapper.builder().build();
+  private final IngestProperties config = TestProperties.ingest("handoff-ttl", "PT5M");
   private StringRedisTemplate redisTemplate;
   private HandoffStagingService service;
 
@@ -80,7 +81,7 @@ class HandoffStagingServiceTest {
     connectionFactory.start();
     redisTemplate = new StringRedisTemplate(connectionFactory);
     redisTemplate.afterPropertiesSet();
-    service = service(TestProperties.ingest("handoff-ttl", "PT5M"));
+    service = service(config);
   }
 
   /**
@@ -268,14 +269,18 @@ class HandoffStagingServiceTest {
   }
 
   private static String change(String resource) {
-    return "{\"stagedAt\":\"" + Instant.now() + "\",\"resource\":\"" + resource + "\"}";
+    return change(resource, Instant.now());
+  }
+
+  private static String change(String resource, Instant stagedAt) {
+    return "{\"stagedAt\":\"" + stagedAt + "\",\"resource\":\"" + resource + "\"}";
   }
 
   @Test
   void aLongDraftLifetimeDoesNotKeepAnUnopenedMassChangePastItsStagingDeadline() {
     var staging = service(TestProperties.ingest("handoff-ttl", "PT1H"));
     Instant stagedAt = Instant.now().minus(Duration.ofMinutes(25));
-    String document = "{\"stagedAt\":\"" + stagedAt + "\",\"resource\":\"loadout-notes\"}";
+    String document = change("loadout-notes", stagedAt);
     var draft = staging.stageDraft(CLIENT, "user-ttl", HandoffKind.BLUEPRINT, "{}", 1);
     var change = staging.stageMassChange(CLIENT, "user-ttl", document, 4096);
 
@@ -288,12 +293,14 @@ class HandoffStagingServiceTest {
   /** A recorded digest finds its staged mass change while the member has not opened it. */
   @Test
   void shouldFindTheLiveMassChangeOfARecordedDigestUntilItIsConsumed() {
+    Instant stagedAt = Instant.now();
     HandoffStagingService.Staged staged =
-        service.stageMassChange("versekit", "user-repeat", change("stock"), 4096);
+        service.stageMassChange("versekit", "user-repeat", change("stock", stagedAt), 4096);
     service.rememberMassChange(
         "versekit",
         "user-repeat",
-        new HandoffStagingService.HeldMassChange("digest-1", staged.handoffId(), "12 removals."));
+        new HandoffStagingService.HeldMassChange("digest-1", staged.handoffId(), "12 removals."),
+        config.massChangeDeadline(stagedAt));
 
     HandoffStagingService.HeldMassChange held =
         service.liveMassChange("versekit", "user-repeat", "digest-1");
@@ -316,12 +323,14 @@ class HandoffStagingServiceTest {
   /** A digest whose staged mass change was replaced by a newer one finds nothing. */
   @Test
   void shouldNotFindAMassChangeTheNextHeldBatchEvicted() {
+    Instant stagedAt = Instant.now();
     HandoffStagingService.Staged first =
-        service.stageMassChange("versekit", "user-evict", change("stock"), 4096);
+        service.stageMassChange("versekit", "user-evict", change("stock", stagedAt), 4096);
     service.rememberMassChange(
         "versekit",
         "user-evict",
-        new HandoffStagingService.HeldMassChange("digest-1", first.handoffId(), null));
+        new HandoffStagingService.HeldMassChange("digest-1", first.handoffId(), null),
+        config.massChangeDeadline(stagedAt));
     service.stageMassChange("versekit", "user-evict", change("ships"), 4096);
 
     assertThat(service.liveMassChange("versekit", "user-evict", "digest-1")).isNull();
