@@ -63,6 +63,7 @@ public class LiveSyncWebSocketConfig implements WebSocketConfigurer {
   private final ObjectProvider<LiveSyncFanout> fanoutProvider;
   private final LiveSyncSubscriptionAuthorizer subscriptionAuthorizer;
   private final OAuth2AuthorizedClientManager authorizedClientManager;
+  private final LiveSyncClock clock;
   private final List<String> allowedOriginPatterns;
 
   /**
@@ -75,6 +76,7 @@ public class LiveSyncWebSocketConfig implements WebSocketConfigurer {
    * @param subscriptionAuthorizer authorizes a multiplexed {@code /ws/sync} subscribe
    * @param authorizedClientManager single-flight manager that supplies, and refreshes when expired,
    *     the access token captured at the {@code /ws/sync} handshake
+   * @param clock the clock the pages' marks are taken from
    * @param allowedOriginPatterns origin patterns accepted on the WebSocket handshake, from {@code
    *     app.websocket.allowed-origin-patterns}
    */
@@ -84,6 +86,7 @@ public class LiveSyncWebSocketConfig implements WebSocketConfigurer {
       ObjectProvider<LiveSyncFanout> fanoutProvider,
       LiveSyncSubscriptionAuthorizer subscriptionAuthorizer,
       OAuth2AuthorizedClientManager authorizedClientManager,
+      LiveSyncClock clock,
       @Value(
               "${app.websocket.allowed-origin-patterns:https://profit-base.online,https://localhost:18081,http://localhost:18081}")
           List<String> allowedOriginPatterns) {
@@ -92,6 +95,7 @@ public class LiveSyncWebSocketConfig implements WebSocketConfigurer {
     this.fanoutProvider = fanoutProvider;
     this.subscriptionAuthorizer = subscriptionAuthorizer;
     this.authorizedClientManager = authorizedClientManager;
+    this.clock = clock;
     this.allowedOriginPatterns = allowedOriginPatterns;
   }
 
@@ -137,7 +141,8 @@ public class LiveSyncWebSocketConfig implements WebSocketConfigurer {
         JsonMapper.builder().build(),
         meterRegistry,
         subscriptionAuthorizer,
-        liveSyncSubscribeAuthExecutor());
+        liveSyncSubscribeAuthExecutor(),
+        clock);
   }
 
   /**

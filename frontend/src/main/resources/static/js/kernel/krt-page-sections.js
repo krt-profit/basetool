@@ -128,15 +128,16 @@ function create(config) {
      *
      * @param {string | string[]} sectionKeys the sections to re-render
      * @param {KrtSectionRefreshOpts} [opts] `broadcast: false` suppresses the peer broadcast
+     * @param {KrtSectionGuard} [canApply] the receiver's guard for this peer update
      * @returns {Promise<boolean[]>} one success flag per section
      */
-    function refresh(sectionKeys, opts) {
+    function refresh(sectionKeys, opts, canApply) {
         const list = asList(sectionKeys);
         if (!opts || opts.broadcast !== false) {
             broadcast(list);
         }
         const finish = receiver?.beginRefresh();
-        /** @type {Map<string, Promise<boolean>>} */
+        /** @type {Map<string, {keys: string[], swap: Promise<boolean>}>} */
         const swapped = new Map();
         return Promise.all(
             list.map((sectionKey) => {
@@ -148,18 +149,23 @@ function create(config) {
                 const swapKey = `${cfg.container}|${cfg.fragmentValue || ''}`;
                 const pending = swapped.get(swapKey);
                 if (pending) {
-                    return pending;
+                    pending.keys.push(sectionKey);
+                    return pending.swap;
                 }
+                const keys = [sectionKey];
                 const dict = /** @type {KrtI18nDict} */ ((config.dict && config.dict()) || {});
-                const swap = krtFetch.swap({
-                    url,
-                    container: cfg.container,
-                    fragmentValue: cfg.fragmentValue,
-                    history: false,
-                    preserveScroll: true,
-                    errorMessage: dict[(config.keys || {}).refreshErrorKey] || '',
-                });
-                swapped.set(swapKey, swap);
+                const swap = krtFetch.swap(
+                    {
+                        url,
+                        container: cfg.container,
+                        fragmentValue: cfg.fragmentValue,
+                        history: false,
+                        preserveScroll: true,
+                        errorMessage: dict[(config.keys || {}).refreshErrorKey] || '',
+                    },
+                    canApply && (() => keys.every(canApply)),
+                );
+                swapped.set(swapKey, { keys, swap });
                 return swap;
             }),
         ).then((shown) => {
@@ -296,13 +302,16 @@ function create(config) {
             pill: receiverCfg.pill,
             busyTest: receiverCfg.busyTest,
             fallbackFirst: receiverCfg.fallbackFirst,
-            /** @param {string[]} keys the sections a peer changed */
-            refresh(keys) {
+            /**
+             * @param {string[]} keys the sections a peer changed
+             * @param {KrtSectionGuard} canApply rechecks a section at the write
+             */
+            refresh(keys, canApply) {
                 const list = typeof expand === 'function' ? expand(keys) : keys;
                 /** @param {string[]} sectionKeys the sections to re-render without a broadcast */
-                const run = (sectionKeys) => refresh(sectionKeys, { broadcast: false });
+                const run = (sectionKeys) => refresh(sectionKeys, { broadcast: false }, canApply);
                 if (typeof receiverCfg.refresh === 'function') {
-                    receiverCfg.refresh(list, run);
+                    receiverCfg.refresh(list, run, canApply);
                 } else {
                     run(list);
                 }

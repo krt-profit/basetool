@@ -31,15 +31,14 @@ export const MISSION_SECTIONS = ['routes', 'crew', 'flight'];
  * Hears the member's own room and the one of the data.
  *
  * @param {string | undefined} ownTopic the member's room
- * @param {{ onOwn: (sections: string[]) => void, onResync: () => void, onData: () => void,
- *     onJoined?: () => void }} hear what to do with a signal, and once the member's room is joined
+ * @param {{ onOwn: (sections: string[]) => void, onResync: () => void, onData: () => void }} hear
+ *     what to do with a signal
  * @returns {() => void} leaves both rooms
  */
-export function hearRoutes(ownTopic, { onOwn, onResync, onData, onJoined }) {
+export function hearRoutes(ownTopic, { onOwn, onResync, onData }) {
     const rooms = [krtLiveSync.subscribe(DATA_TOPIC, { onChanged: onData, onResync: onData })];
     if (ownTopic) {
-        const own = { onChanged: onOwn, onResync, onSubscribed: onJoined };
-        rooms.push(krtLiveSync.subscribe(ownTopic, own));
+        rooms.push(krtLiveSync.subscribe(ownTopic, { onChanged: onOwn, onResync }));
     }
     return () => rooms.forEach((room) => room.unsubscribe());
 }
@@ -48,8 +47,7 @@ export function hearRoutes(ownTopic, { onOwn, onResync, onData, onJoined }) {
  * Hears when the flight of a mission route may have changed.
  *
  * @param {string} missionId the mission
- * @param {() => void} onChange hears every signal, and that the mission's room is joined or lets the
- *     member go
+ * @param {() => void} onChange hears changes, gaps and loss of access to the mission
  * @returns {() => void} leaves the rooms
  */
 export function hearMissionFlight(missionId, onChange) {
@@ -60,7 +58,6 @@ export function hearMissionFlight(missionId, onChange) {
                 if (sections.some((section) => MISSION_SECTIONS.includes(section))) onChange();
             },
             onResync: onChange,
-            onSubscribed: onChange,
             onDenied: onChange,
         }),
     ];

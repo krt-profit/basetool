@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.connection.SubscriptionListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -49,7 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
  * degrades to single-instance behaviour.
  */
 @Slf4j
-public class RedisLiveSyncFanout implements LiveSyncFanout, MessageListener {
+public class RedisLiveSyncFanout implements LiveSyncFanout, MessageListener, SubscriptionListener {
 
   /** Current payload schema version, so a future format change can be detected on consume. */
   private static final int PAYLOAD_VERSION = 1;
@@ -181,6 +182,20 @@ public class RedisLiveSyncFanout implements LiveSyncFanout, MessageListener {
               MetricNames.OP_PRESENCE_PUBLISH)
           .increment();
       log.debug("Live-sync Redis presence gossip failed for topic {}", canonicalTopic, e);
+    }
+  }
+
+  /**
+   * Lets the relay forget its changes when the {@code changed} channel is subscribed, at the start
+   * and after a lost connection: what peers published before was not heard.
+   *
+   * @param subscribed the channel now subscribed
+   * @param count the channels the connection holds
+   */
+  @Override
+  public void onChannelSubscribed(byte @NotNull [] subscribed, long count) {
+    if (channel.equals(new String(subscribed, StandardCharsets.UTF_8))) {
+      handlerProvider.getObject().forgetChanges();
     }
   }
 

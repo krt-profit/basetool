@@ -296,11 +296,10 @@ interface KrtSwapOpts {
     history?: boolean;
     /** Unless false, the scroll position found at the write is restored after it (REQ-FE-039). */
     preserveScroll?: boolean;
-    /**
-     * Already-localized error toast shown when the response was redirected or not OK; omit to fail
-     * silently. The container is left untouched either way.
-     */
+    /** Already-localized error toast when the response was redirected or not OK. */
     errorMessage?: string;
+    /** Shows a local error for the current swap's HTTP or transport failure, except a session gate or abort. */
+    onError?: () => void;
 }
 
 /** Configuration for {@linkcode KrtPageSectionsApi.create}. */
@@ -357,6 +356,7 @@ interface KrtPageSectionsConfig {
         refresh?: (
             sectionKeys: string[],
             run: (sectionKeys: string[]) => Promise<boolean[]>,
+            canApply: KrtSectionGuard,
         ) => void;
         /** Maps the sections a peer changed to the sections to re-render. */
         expand?: (sectionKeys: string[]) => string[];
@@ -382,7 +382,11 @@ interface KrtPageSections {
      * Re-renders one or more sections in place and broadcasts the change to peers. Resolves with
      * one success flag per section, in the order given.
      */
-    refresh(sectionKeys: string | string[], opts?: KrtSectionRefreshOpts): Promise<boolean[]>;
+    refresh(
+        sectionKeys: string | string[],
+        opts?: KrtSectionRefreshOpts,
+        canApply?: KrtSectionGuard,
+    ): Promise<boolean[]>;
     /** Broadcast-only sibling of `refresh` for handlers that already patched the DOM. */
     notify(sectionKeys: string | string[]): void;
     /** The receiver of a peer's change, or null when the page declared none or has no topic. */
@@ -425,10 +429,10 @@ interface KrtFetchApi {
     /** Submits a form as multipart/form-encoded data through the same pipeline. */
     submitForm(opts: KrtSubmitFormOpts): Promise<KrtWriteResult>;
     /**
-     * Fetches a rendered fragment and replaces the container's content in place. Resolves true
-     * when the swap happened, false otherwise.
+     * Replaces the container's content with a fetched fragment and resolves true if shown.
+     * The optional guard runs after a press settles and applies only to this request.
      */
-    swap(opts: KrtSwapOpts): Promise<boolean>;
+    swap(opts: KrtSwapOpts, canApply?: () => boolean): Promise<boolean>;
     /**
      * Writes a rendered fragment the page already holds into a container the way `swap` writes a
      * fetched one, once no press holds the container.
@@ -499,7 +503,10 @@ interface KrtEventsApi {
 interface KrtLiveSyncHandlers {
     /** Runs when the relay acknowledged the subscription, on every (re)subscribe. */
     onSubscribed?: () => void;
-    /** Runs when a re-subscribe followed a lost connection, so local state must be re-fetched. */
+    /**
+     * Runs when the listener's state may be older than the room's last change, after a lost
+     * connection or a change before the first join, so it must be read again.
+     */
     onResync?: () => void;
     /** Runs with the section keys a peer changed. */
     onChanged?: (sections: string[]) => void;
@@ -525,12 +532,15 @@ interface KrtPageSection {
 type KrtSectionContainer =
     string | { container?: string | null; signal?: boolean; refreshWhileModalOpen?: boolean };
 
+/** Defers a section behind the pill and returns false if it became busy during the read. */
+type KrtSectionGuard = (sectionKey: string) => boolean;
+
 /** The configuration of a receiver built by `krtLiveSync.createReceiver`. */
 interface KrtReceiverConfig {
     /** Section key to the container selector of that section. */
     sections?: Record<string, KrtSectionContainer>;
-    /** Re-renders the given sections. */
-    refresh?: (keys: string[]) => void;
+    /** Re-renders the given sections, checking each at its write. */
+    refresh?: (keys: string[], canApply: KrtSectionGuard) => void;
     /** Base delay in milliseconds used to coalesce inbound changes. */
     coalesceMs?: number;
     /** The stale-data pill shown while sections are deferred. */
@@ -545,13 +555,17 @@ interface KrtReceiverConfig {
     fallbackFirst?: boolean;
 }
 
-/** How the relay authorizes a room `krtLiveSync.subscribe` joins. */
+/** How the relay authorizes a room `krtLiveSync.subscribe` joins, and what its listener shows. */
 interface KrtLiveSyncSubscribeOptions {
     /**
      * Authorize with the topic class's fallback read first, for a page that performs that read
      * itself (the bank staff account page); the verdict is the same either way.
      */
     fallbackFirst?: boolean;
+    /**
+     * The mark of the state the listener shows, null when unknown; the page's without the option.
+     */
+    since?: string | null;
 }
 
 /** The handle `krtLiveSync.createReceiver` returns. */

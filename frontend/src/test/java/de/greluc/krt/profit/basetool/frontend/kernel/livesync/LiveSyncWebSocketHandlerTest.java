@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -48,12 +50,14 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +87,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class LiveSyncWebSocketHandlerTest {
 
+  private final List<LiveSyncWebSocketHandler> handlers = new ArrayList<>();
   private LiveSyncPresenceService service;
   private ObjectMapper objectMapper;
   private LiveSyncWebSocketHandler handler;
@@ -97,6 +102,9 @@ class LiveSyncWebSocketHandlerTest {
    * it explicitly.
    */
   private AtomicLong nanoClock;
+
+  /** The clock on {@link #nanoClock} the handler and the pages' marks share. */
+  private LiveSyncClock clock;
 
   /**
    * Captures the handler's own log events so the tests can assert the <em>level</em> where it is
@@ -120,9 +128,11 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @AfterEach
-  void detachLogAppender() {
+  void tearDown() {
+    handlers.forEach(LiveSyncWebSocketHandler::shutdown);
     Logger logger = (Logger) LoggerFactory.getLogger(LiveSyncWebSocketHandler.class);
     logger.detachAppender(logAppender);
+    logAppender.stop();
     logger.setLevel(previousLogLevel);
   }
 
@@ -136,9 +146,8 @@ class LiveSyncWebSocketHandlerTest {
     nanoClock = new AtomicLong();
     when(authorizer.authorize(any(), any(), any(), any(), any(), any()))
         .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.ALLOW);
-    handler =
-        new LiveSyncWebSocketHandler(
-            service, fanout, objectMapper, registry, authorizer, Runnable::run, nanoClock::get);
+    clock = new LiveSyncClock(nanoClock::get);
+    handler = newHandler(service, registry, authorizer, Runnable::run, clock);
   }
 
   @Test
@@ -593,21 +602,11 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_executorSaturated_failsClosedAndCounts() throws Exception {
-    SimpleMeterRegistry reg2 = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc2 = new LiveSyncPresenceService(reg2);
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     LiveSyncSubscriptionAuthorizer denyAll = mock(LiveSyncSubscriptionAuthorizer.class);
     when(denyAll.authorize(any(), any(), any(), any(), any(), any()))
         .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.DENY);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc2,
-            fanout,
-            objectMapper,
-            reg2,
-            denyAll,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            });
+    LiveSyncWebSocketHandler saturated = saturatedHandler(meters, denyAll);
 
     FakeSession bob = new FakeSession();
     bob.open = true;
@@ -623,7 +622,8 @@ class LiveSyncWebSocketHandlerTest {
 
     assertThat(lastBroadcast(bob).get("type").asString()).isEqualTo("denied");
     var counter =
-        reg2.find(MetricNames.PRESENCE_RELAY_DROPPED)
+        meters
+            .find(MetricNames.PRESENCE_RELAY_DROPPED)
             .tag(MetricNames.TAG_REASON, MetricNames.DROPPED_AUTHORIZE_SATURATED)
             .tag(MetricNames.TAG_TOPIC_CLASS, "operation")
             .counter();
@@ -649,13 +649,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_probeClassAuthorizerThrows_failsClosed() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, throwing, Runnable::run);
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     h.afterConnectionEstablished(bob);
@@ -706,13 +700,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_authenticationOnlyClassAuthorizerThrows_staysOpen() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, throwing, Runnable::run);
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     String topic = "missions";
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -729,13 +717,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_presenceClassAuthorizerThrows_failsClosed() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, throwing, Runnable::run);
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     String topic = missionTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -752,18 +734,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_presenceClassExecutorSaturated_failsClosed() throws Exception {
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc,
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            });
+    LiveSyncWebSocketHandler saturated = saturatedHandler(new SimpleMeterRegistry(), authorizer);
 
     String topic = missionTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -774,12 +745,227 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void firstJoin_changeAfterThePagesMark_isAnsweredAsMissed() throws Exception {
+    String topic = operationTopic();
+    String page = markAfter(Duration.ofSeconds(1));
+    nanoClock.addAndGet(TimeUnit.MILLISECONDS.toNanos(200));
+    handler.publishFromServer(topic, List.of("overview"));
+    nanoClock.addAndGet(TimeUnit.MILLISECONDS.toNanos(200));
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, page));
+
+    assertThat(lastBroadcast(bob).get("type").asString()).isEqualTo("subscribed");
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_CHANGED)).isEqualTo(1.0);
+  }
+
+  @Test
+  void firstJoin_changeBeforeThePagesMark_isNotMissed() throws Exception {
+    String topic = operationTopic();
+    handler.deliverFromFanout(topic, List.of("overview"));
+    String page = markAfter(Duration.ofMillis(1));
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, page));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isFalse();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_CURRENT)).isEqualTo(1.0);
+  }
+
+  @Test
+  void firstJoin_unreadableMark_isAnsweredAsMissed() throws Exception {
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(operationTopic(), "yesterday"));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_UNKNOWN)).isEqualTo(1.0);
+  }
+
+  @Test
+  void firstJoin_withoutAMark_isAnsweredAsMissedAndCountedAsUnknown() throws Exception {
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(
+        bob,
+        new TextMessage(
+            "{\"type\":\"subscribe\",\"topic\":\"" + operationTopic() + "\",\"first\":true}"));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_UNKNOWN)).isEqualTo(1.0);
+  }
+
+  @Test
+  void firstJoin_afterAChangeDroppedByTheRoomsLimit_isAnsweredAsMissed() throws Exception {
+    String topic = operationTopic();
+    changeBeyondTheRoomsLimit(topic);
+    String page = markAfter(Duration.ofNanos(1_000));
+    double dropped = dropCounter(MetricNames.DROPPED_TOPIC_THROTTLED, "operation");
+    FakeSession alice = openMultiplexedSession(oidcUser("user-1", "Alice"));
+    handler.handleTextMessage(alice, changedFrame(topic, "overview"));
+    assertThat(dropCounter(MetricNames.DROPPED_TOPIC_THROTTLED, "operation"))
+        .isEqualTo(dropped + 1);
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, page));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+  }
+
+  @Test
+  void firstJoin_withAMarkFromBeforeTheChangesWereForgotten_isUnknown() throws Exception {
+    String topic = operationTopic();
+    String before = markAfter(Duration.ZERO);
+    handler.forgetChanges();
+    String after = markAfter(Duration.ofNanos(1_000));
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, before));
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_UNKNOWN)).isEqualTo(1.0);
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, after));
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isFalse();
+  }
+
+  @Test
+  void aLaterJoin_isAnsweredAsMissedAndCountsNoFirstJoin() throws Exception {
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(operationTopic()));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(registry.find(MetricNames.LIVESYNC_FIRST_JOIN).counter()).isNull();
+  }
+
+  @Test
+  void firstJoin_denied_learnsNothingAboutTheRoom() throws Exception {
+    String topic = operationTopic();
+    String page = markAfter(Duration.ZERO);
+    handler.publishFromServer(topic, List.of("overview"));
+    when(authorizer.authorize(any(), any(), any(), any(), any(), any()))
+        .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.DENY);
+    FakeSession eve = openMultiplexedSession(oidcUser("user-3", "Eve"));
+
+    handler.handleTextMessage(eve, subscribeFrame(topic, page));
+
+    assertThat(lastBroadcast(eve).propertyNames())
+        .containsExactlyInAnyOrder("type", "topic", "reason");
+    assertThat(registry.find(MetricNames.LIVESYNC_FIRST_JOIN).counter()).isNull();
+  }
+
+  @Test
+  void firstJoin_retryAsDenialReleasesTheSlot_keepsTheRetryMark() throws Exception {
+    List<Runnable> deferred = new ArrayList<>();
+    LiveSyncWebSocketHandler relay = handlerRunning(deferred);
+    String topic = operationTopic();
+    FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
+    relay.afterConnectionEstablished(bob);
+    when(authorizer.authorize(any(), any(), any(), any(), any(), any()))
+        .thenReturn(
+            LiveSyncSubscriptionAuthorizer.Decision.DENY_INDETERMINATE,
+            LiveSyncSubscriptionAuthorizer.Decision.ALLOW);
+    relay.handleTextMessage(bob, subscribeFrame(topic, markAfter(Duration.ZERO)));
+    relay.publishFromServer(topic, List.of("overview"));
+    String refreshed = markAfter(Duration.ofMillis(1));
+
+    Set<String> slots = LiveSyncSessionRegistry.subscriptions(bob);
+    assertThat(slots).contains(topic);
+    Set<String> retryOnRelease = mock(delegatesTo(slots));
+    doAnswer(
+            _ -> {
+              boolean released = slots.remove(topic);
+              if (released) {
+                relay.handleTextMessage(bob, subscribeFrame(topic, refreshed));
+              }
+              return released;
+            })
+        .when(retryOnRelease)
+        .remove(topic);
+    bob.attributes.replaceAll((_, value) -> value == slots ? retryOnRelease : value);
+
+    deferred.removeFirst().run();
+    assertThat(lastBroadcast(bob).get("type").asString()).isEqualTo("denied");
+    assertThat(deferred).hasSize(1);
+    deferred.removeFirst().run();
+
+    assertThat(bob.sent).hasSize(2);
+    JsonNode reply = lastBroadcast(bob);
+    assertThat(reply.get("type").asString()).isEqualTo("subscribed");
+    assertThat(reply.get("missed").asBoolean()).isFalse();
+  }
+
+  @Test
+  void firstJoin_changeWhileTheAccessCheckRuns_isInTheAnswerAndNotRelayed() throws Exception {
+    List<Runnable> deferred = new ArrayList<>();
+    LiveSyncWebSocketHandler h = handlerRunning(deferred);
+    String topic = operationTopic();
+    FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
+    h.afterConnectionEstablished(bob);
+    h.handleTextMessage(bob, subscribeFrame(topic, markAfter(Duration.ZERO)));
+
+    h.publishFromServer(topic, List.of("overview"));
+    deferred.get(0).run();
+
+    assertThat(bob.sent).hasSize(1);
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+  }
+
+  @Test
+  void changedFrame_carriesTheFirstMarkAfterTheChange() throws Exception {
+    String topic = operationTopic();
+    FakeSession bob = openSubscribed(topic, oidcUser("user-2", "Bob"));
+    String before = markAfter(Duration.ofSeconds(1));
+
+    handler.publishFromServer(topic, List.of("overview"));
+
+    LiveSyncMark sent = LiveSyncMark.parse(lastBroadcast(bob).get("mark").asString());
+    assertThat(sent).isNotNull();
+    assertThat(sent.ticks()).isEqualTo(LiveSyncMark.parse(before).ticks() + 1);
+  }
+
+  @Test
+  void reSubscribeOfAHeldRoom_isComparedAnew() throws Exception {
+    String topic = operationTopic();
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+    handler.handleTextMessage(bob, subscribeFrame(topic, markAfter(Duration.ZERO)));
+    String left = markAfter(Duration.ofSeconds(1));
+    handler.publishFromServer(topic, List.of("overview"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, left));
+
+    assertThat(lastBroadcast(bob).get("type").asString()).isEqualTo("subscribed");
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+  }
+
+  @Test
+  void reSubscribeWhileTheAccessCheckRuns_isAnsweredOnceForTheOlderMark() throws Exception {
+    List<Runnable> deferred = new ArrayList<>();
+    LiveSyncWebSocketHandler h = handlerRunning(deferred);
+    String topic = operationTopic();
+    FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
+    h.afterConnectionEstablished(bob);
+    String older = markAfter(Duration.ZERO);
+    h.publishFromServer(topic, List.of("overview"));
+    h.handleTextMessage(bob, subscribeFrame(topic, markAfter(Duration.ofSeconds(1))));
+    h.handleTextMessage(bob, subscribeFrame(topic, older));
+    assertThat(bob.sent).isEmpty();
+
+    deferred.get(0).run();
+
+    assertThat(deferred).hasSize(1);
+    assertThat(bob.sent).hasSize(1);
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+  }
+
+  @Test
   void multiplexedSubscribe_socketClosedDuringProbe_dropsAndDoesNotJoin() throws Exception {
     List<Runnable> deferred = new ArrayList<>();
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, authorizer, deferred::add);
+        newHandler(svc, reg, authorizer, deferred::add, new LiveSyncClock());
 
     String topic = operationTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -803,7 +989,7 @@ class LiveSyncWebSocketHandlerTest {
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, authorizer, deferred::add);
+        newHandler(svc, reg, authorizer, deferred::add, new LiveSyncClock());
 
     String topic = operationTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -1036,15 +1222,7 @@ class LiveSyncWebSocketHandlerTest {
     subscribe(subscriber, topic);
     subscriber.sent.clear();
 
-    int perPublisher = LiveSyncRateLimiter.CHANGED_BURST;
-    int publishers = (LiveSyncRateLimiter.TOPIC_CHANGED_BURST / perPublisher) + 2;
-    for (int p = 0; p < publishers; p++) {
-      FakeSession pub = openMultiplexedSession(oidcUser("pub-" + p, "P" + p));
-      for (int i = 0; i < perPublisher; i++) {
-        handler.handleTextMessage(pub, changedFrame(topic, "overview"));
-      }
-    }
-    int emitted = publishers * perPublisher;
+    int emitted = changeBeyondTheRoomsLimit(topic);
 
     assertThat(emitted).isGreaterThan(LiveSyncRateLimiter.TOPIC_CHANGED_BURST);
     assertThat(subscriber.sent.size()).isEqualTo(LiveSyncRateLimiter.TOPIC_CHANGED_BURST);
@@ -1171,8 +1349,7 @@ class LiveSyncWebSocketHandlerTest {
     when(mockService.reapExpired(any(java.time.Instant.class)))
         .thenReturn(List.of(new LiveSyncPresenceService.TopicSectionRef(topic, "crew")));
     LiveSyncWebSocketHandler reaperHandler =
-        new LiveSyncWebSocketHandler(
-            mockService, fanout, objectMapper, reaperRegistry, authorizer, Runnable::run);
+        newHandler(mockService, reaperRegistry, authorizer, Runnable::run, new LiveSyncClock());
 
     FakeSession session = multiplexedSession(oidcUser("user-1", "Alice"));
     reaperHandler.afterConnectionEstablished(session);
@@ -1332,13 +1509,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_presenceClassAuthorizerThrows_warnsOnce() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, throwing, Runnable::run);
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     h.afterConnectionEstablished(bob);
@@ -1352,13 +1523,7 @@ class LiveSyncWebSocketHandlerTest {
   @Test
   void multiplexedSubscribe_authorizerThrowsOnAuthenticationOnlyClass_staysAtDebug()
       throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, throwing, Runnable::run);
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     h.afterConnectionEstablished(bob);
@@ -1370,18 +1535,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_executorSaturated_warns() throws Exception {
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc,
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            });
+    LiveSyncWebSocketHandler saturated = saturatedHandler(new SimpleMeterRegistry(), authorizer);
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     saturated.afterConnectionEstablished(bob);
@@ -1472,18 +1626,7 @@ class LiveSyncWebSocketHandlerTest {
   @Test
   void multiplexedSubscribe_presenceClassExecutorSaturated_deniedFrameIsRetryable()
       throws Exception {
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc,
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            });
+    LiveSyncWebSocketHandler saturated = saturatedHandler(new SimpleMeterRegistry(), authorizer);
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     saturated.afterConnectionEstablished(bob);
@@ -1862,14 +2005,7 @@ class LiveSyncWebSocketHandlerTest {
     SaturableExecutor executor = new SaturableExecutor();
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            new LiveSyncPresenceService(reg),
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            executor,
-            nanoClock::get);
+        newHandler(new LiveSyncPresenceService(reg), reg, authorizer, executor, clock);
     String topic = operationTopic();
     FakeSession alice = multiplexedSession(oidcUser("user-1", "Alice"));
     h.afterConnectionEstablished(alice);
@@ -1925,7 +2061,7 @@ class LiveSyncWebSocketHandlerTest {
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(svc, fanout, objectMapper, reg, authorizer, deferred::add);
+        newHandler(svc, reg, authorizer, deferred::add, new LiveSyncClock());
     String topic = missionTopic();
     FakeSession alice = multiplexedSession(oidcUser("user-1", "Alice"));
     h.afterConnectionEstablished(alice);
@@ -1975,6 +2111,94 @@ class LiveSyncWebSocketHandlerTest {
 
   private static TextMessage subscribeFrame(String topic) {
     return new TextMessage("{\"type\":\"subscribe\",\"topic\":\"" + topic + "\"}");
+  }
+
+  private static TextMessage subscribeFrame(String topic, String since) {
+    return new TextMessage(
+        "{\"type\":\"subscribe\",\"topic\":\""
+            + topic
+            + "\",\"first\":true,\"since\":\""
+            + since
+            + "\"}");
+  }
+
+  /**
+   * Lets time pass and takes the mark a page rendered then carries.
+   *
+   * @param passed the time to pass
+   * @return the mark
+   */
+  private String markAfter(@NotNull Duration passed) {
+    nanoClock.addAndGet(passed.toNanos());
+    return clock.now().wire();
+  }
+
+  private LiveSyncWebSocketHandler newHandler(
+      @NotNull LiveSyncPresenceService presence,
+      @NotNull SimpleMeterRegistry meters,
+      @NotNull LiveSyncSubscriptionAuthorizer access,
+      @NotNull Executor executor,
+      @NotNull LiveSyncClock source) {
+    LiveSyncWebSocketHandler created =
+        new LiveSyncWebSocketHandler(
+            presence, fanout, objectMapper, meters, access, executor, source);
+    handlers.add(created);
+    return created;
+  }
+
+  private LiveSyncWebSocketHandler handlerWithFailingProbe() {
+    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
+    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
+        .thenThrow(new IllegalStateException("probe blew up"));
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    return newHandler(
+        new LiveSyncPresenceService(meters), meters, throwing, Runnable::run, new LiveSyncClock());
+  }
+
+  private LiveSyncWebSocketHandler saturatedHandler(
+      @NotNull SimpleMeterRegistry meters, @NotNull LiveSyncSubscriptionAuthorizer access) {
+    SaturableExecutor executor = new SaturableExecutor();
+    executor.saturated = true;
+    return newHandler(
+        new LiveSyncPresenceService(meters), meters, access, executor, new LiveSyncClock());
+  }
+
+  /**
+   * Builds a handler on the shared clock whose access checks wait in a list.
+   *
+   * @param deferred receives the checks
+   * @return the handler
+   */
+  private LiveSyncWebSocketHandler handlerRunning(@NotNull List<Runnable> deferred) {
+    SimpleMeterRegistry reg = new SimpleMeterRegistry();
+    return newHandler(new LiveSyncPresenceService(reg), reg, authorizer, deferred::add, clock);
+  }
+
+  /**
+   * Announces more changes of a room than its limit lets through, by as many pages as that takes.
+   *
+   * @param topic an operation's room
+   * @return the number of announcements
+   */
+  private int changeBeyondTheRoomsLimit(String topic) throws Exception {
+    int perPublisher = LiveSyncRateLimiter.CHANGED_BURST;
+    int publishers = (LiveSyncRateLimiter.TOPIC_CHANGED_BURST / perPublisher) + 2;
+    for (int p = 0; p < publishers; p++) {
+      FakeSession pub = openMultiplexedSession(oidcUser("pub-" + p, "P" + p));
+      for (int i = 0; i < perPublisher; i++) {
+        handler.handleTextMessage(pub, changedFrame(topic, "overview"));
+      }
+    }
+    return publishers * perPublisher;
+  }
+
+  private double firstJoins(String topicClass, String outcome) {
+    return registry
+        .get(MetricNames.LIVESYNC_FIRST_JOIN)
+        .tag(MetricNames.TAG_TOPIC_CLASS, topicClass)
+        .tag(MetricNames.TAG_OUTCOME, outcome)
+        .counter()
+        .count();
   }
 
   private static TextMessage subscribeFrame(String topic, boolean fallbackFirst) {
