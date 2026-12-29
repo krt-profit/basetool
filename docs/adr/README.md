@@ -570,3 +570,4 @@ either end.
 | [0509](0509-verify-promotion-provenance.md) | Verify release and origin attestations before approving promotion | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
 | [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
+| [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted |
