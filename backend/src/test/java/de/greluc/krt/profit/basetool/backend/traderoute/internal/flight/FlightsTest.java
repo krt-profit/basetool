@@ -203,10 +203,29 @@ class FlightsTest {
     assertThat(memberReports("counted")).isEqualTo(counted + 1);
 
     MemberFlight arrived = world.on(leg, 1);
-    world.tick(arrived, job(arrived, 1, ore, TradeSide.SALE), 60, "160");
+    MemberFlight sold = world.tick(arrived, job(arrived, 1, ore, TradeSide.SALE), 60, "160");
 
     assertThat(memberPrices()).hasSize(1);
     assertThat(memberReports("counted")).isEqualTo(counted + 1);
+
+    ending.finish(world.owner, sold.id(), sold.routeCounter());
+
+    assertThat(memberPrices())
+        .containsExactlyInAnyOrder(
+            tuple(a, ore, "BUY", "90.5", "90.5"), tuple(c, ore, "SELL", "160", "160"));
+    assertThat(memberReports("counted")).isEqualTo(counted + 2);
+  }
+
+  @Test
+  void abandoningAtTheLastStopDoesNotContributeItsPrices() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight bought = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE));
+    MemberFlight arrived = world.on(bought, 2);
+    MemberFlight sold = world.tick(arrived, job(arrived, 1, ore, TradeSide.SALE), 100, "160");
+
+    ending.abandon(world.owner, sold.id(), sold.routeCounter());
+
+    assertThat(memberPrices()).isEmpty();
   }
 
   @Test

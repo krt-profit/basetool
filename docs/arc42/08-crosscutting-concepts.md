@@ -543,8 +543,8 @@ or security context, and an observer SPI implementation (`@ObserverSpi`) joins t
 transaction as `MANDATORY` (`REQ-AUDIT-007`).
 
 The area Handelsrouten (`TRADE_ROUTE`) of the route tool comes with six documented exceptions
-— route jobs, reading, personal settings, single rating reports, personal flights and prices met on
-flights
+— route jobs, reading, personal settings, single rating reports, personal flights and anonymous
+contributions to the shared price range
 ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175). The area Loadouts (`LOADOUT`) has
 three exceptions: writes of private notes, making a report, and reading
 ([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-045, REQ-LOADOUT-046).

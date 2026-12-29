@@ -99,7 +99,7 @@ public class FlightProgress {
     }
     flights.write(loaded, writer, new FlightEvent.Stepped(from, to));
     if (on && !left.isOnLeg()) {
-      prices.leave(loaded, left.stop());
+      prices.contribute(loaded, left.stop());
     }
     return views.of(loaded, null);
   }

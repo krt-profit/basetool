@@ -139,8 +139,9 @@ requires it and duplicating it into further files spreads personal data for no g
   `trade_route_flight_history` (the flights a member ended, without stop or leg times, no free text; at
   most 100, deleted by the member, after 90 days or with the account; exported, REQ-TRADE-150),
   `trade_price_member_day` (the lowest and highest price members met on their flights per terminal,
-  commodity, side and day, shown to all in the price range; it stores no member and no flight, so it is
-  neither exported nor erased with an account; deleted after 30 days, REQ-TRADE-199),
+  commodity, side and UTC day, collected on departure or when completing the flight at the last
+  stop and shown to all in the price range. The row identifies neither a member nor a flight.
+  It is excluded from account export and erasure and expires after 30 days, REQ-TRADE-199),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the

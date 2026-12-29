@@ -594,7 +594,8 @@ Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
 4. **The end.** The job ends at completion, at the 60-second deadline or on "stop"; the outcome
    counts in the route-job metrics and writes no audit row (REQ-TRADE-175).
 5. **The price ranges.** They are read when an answer is written and enter no computation, so a stored
-   or cached route shows today's (REQ-TRADE-199).
+   or cached route shows today's (REQ-TRADE-199). Leaving a stop or completing the flight at its
+   last stop updates the anonymous daily range in the same transaction.
 6. **New data.** After the next price sync the room `traderoutes-data` makes the open page show "new
    prices – check route"; the route changes only on the member's click (REQ-TRADE-008,
    REQ-TRADE-186).

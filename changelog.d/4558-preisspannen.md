@@ -2,5 +2,6 @@
 - **Handelsrouten: Preisspannen.** Zu jedem Rohstoffpreis liest das Basetool etwa alle sechs Stunden bei UEX, zwischen
   welchen Preisen er im letzten Monat lag, und hält die stündlich gelesenen Preise 30 Tage lang fest. Nach einem Patch
   beginnt beides neu. Neue Einstellungen für den Betrieb: `traderoute.price-ranges.*`.
-- **Handelsrouten: Preise aus dem Flug.** Trägst du im Flug einen anderen Preis als geplant ein, erweitert er beim
-  Verlassen des Stopps die Spanne für alle: bis 25 % Abweichung, ohne deinen Namen und 30 Tage lang.
+- **Handelsrouten.** Ein vom Plan abweichender Preis kann beim Verlassen des Stopps oder beim Abschließen des
+  Flugs am letzten Stopp die gemeinsame Preisspanne erweitern. Er zählt anonym für 30 Tage, wenn er höchstens
+  25 % vom zuletzt gemeldeten Preis abweicht.

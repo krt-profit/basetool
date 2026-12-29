@@ -971,7 +971,9 @@ surcharges — personal settings, like the navigation preferences; **single rati
 report, its same-day replacement, deleting one's own; web and exchange) — a row stores the actor's
 handle, and ratings are anonymous to everyone, admins included; a report's stored origin names a
 client; **personal flights and the flight history** — a member's own working state, where a trail
-would record personal habits.
+would record personal habits. **Anonymous contributions to the shared price range** (REQ-TRADE-199)
+have no separate audit row because that would identify the contributor. All mission flight events,
+including the tick with its price, the departure and completion, retain their audit entries.
 
 The types join the viewer's per-area event-type lists and the DE/EN labels
 (`admin.audit.domain.TRADE_ROUTE`, `admin.audit.event.*`, `pdf.audit.title.TRADE_ROUTE`); both

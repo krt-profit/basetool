@@ -39,12 +39,12 @@ class FlownPrices {
   private final MemberTradePrices prices;
 
   /**
-   * Hands on the prices at a stop the convoy leaves, as far as they are not the planned ones.
+   * Contributes prices that differ from the plan on departure or flight completion.
    *
    * @param loaded the flight
    * @param stop the position of the stop
    */
-  void leave(@NotNull LoadedFlight loaded, int stop) {
+  void contribute(@NotNull LoadedFlight loaded, int stop) {
     List<MemberTradePrice> met =
         loaded.loadings().stream()
             .filter(loading -> loading.getStopIndex() == stop)

@@ -150,12 +150,13 @@ price row, and each range run first deletes those older than 30 days, whether UE
 `trade_price_member_day` keeps the prices members met on their flights: per price row, side and UTC day only
 the lowest and the highest one. It names no member, no flight, no time and no number of prices.
 
-- When the convoy leaves a stop (REQ-TRADE-138), the price of every ticked job there that is not the planned
-  one joins the span of the day, in the transaction of the step. A price as planned tells nothing new, and one
-  that is never left behind, at the last stop or in an abandoned flight, is not taken.
+- When the convoy leaves a stop (REQ-TRADE-138) or finishes the flight at its last stop
+  (REQ-TRADE-149), each ticked job there whose price differs from the plan contributes to the day's
+  range in the same transaction. Abandoning a flight contributes nothing from the current stop.
+  Earlier contributions remain in the range.
 - It counts when it lies at most 25 % below or above the last known price of the row; any other, and one
   without a last known price, is left out and only counted in
-  `basetool_trade_price_member_reports_total{outcome}` (`counted`, `out_of_bounds`), once the step is committed.
+  `basetool_trade_price_member_reports_total{outcome}` (`counted`, `out_of_bounds`), once the step or completion commits.
 - The spans go with their price row and 30 days after their day began, with the kept reports.
 
 `TradePriceRanges` answers for some terminals, per commodity and side, between which prices the side moved:
@@ -200,8 +201,8 @@ the lowest and the highest one. It names no member, no flight, no time and no nu
 
 - [x] The same report is kept once, a later one beside it, and none older than 30 days.
 - [x] UEX's range and the kept reports join to one range.
-- [x] A price met on a flight, at most 25 % off the last known one, widens the range once the convoy leaves the
-  stop; those of a patch day do not count.
+- [x] A price at most 25 % off the last known one can widen the range on departure or completion
+  at the last stop. Abandoning the flight skips that stop. Prices from a patch day do not count.
 - [x] A day of members' prices keeps one lowest and one highest price per side and goes after 30 days.
 - [x] Reports from before the recorded patch, from before the live version and older than 30 days do not count.
 - [x] A version that was named too early and again later counts from the later time.
@@ -4980,7 +4981,7 @@ ceiling of REQ-AUDIT-006.
 **Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`,
 `AdminAuditLogModalRenderMvcTest` (the detail in the viewer's catalogue tab)
 
-#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports, personal flights and met prices are not audited
+#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports, personal flights and anonymous price contributions are not audited
 
 Each is a documented exception of REQ-AUDIT-001:
 
@@ -4996,8 +4997,9 @@ Each is a documented exception of REQ-AUDIT-001:
   included (REQ-TRADE-118). A report's stored origin finds a misbehaving client's reports.
 - **Personal flights and the flight history** (ticks, marks, edits, ends, deletions): a member's own
   working state, where a trail would record personal habits; the metrics count them.
-- **The shared span of prices met on flights** (REQ-TRADE-199): it names nobody, and an audit row would name
-  the member. A tick of a mission flight is audited with its price as before (REQ-TRADE-173).
+- **Only the anonymous contribution to the shared price range** (REQ-TRADE-199) has no separate
+  audit row because that would identify the contributor. Mission flight ticks, including prices,
+  departures and completions remain audited under REQ-TRADE-173.
 
 **Acceptance**
 

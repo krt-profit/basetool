@@ -29,7 +29,9 @@ the first report of the new version. A row nobody reported since keeps the value
 4. **The range is a hint and enters no calculation, ranking or filter.** It joins UEX's month, the reports the
    hourly run saw and the prices members met on their flights, and never spans a patch.
 5. **Members' prices are kept without the member:** per price row, side and day the lowest and highest one, for
-   30 days, only up to 25 % off the last known price.
+   30 days, only up to 25 % off the last known price. Collect contributions on departure and on
+   completion at the last stop. A separate audit event for the contribution would identify the
+   member. Omit only that event and retain the mission flight audit (REQ-TRADE-173 and REQ-TRADE-175).
 6. **Ranges are read when an answer is written.** They are not in the snapshot the engine computes on, so a new
    range starts no search anew, and a stored route shows today's.
 
