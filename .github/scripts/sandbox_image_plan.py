@@ -31,6 +31,7 @@ IMAGES_BY_PATH = (
     ("docker/sandbox/app.Dockerfile", APPS),
 )
 BUILD_DEFINITION = (
+    ".github/actions/check-sandbox-image/action.yml",
     ".github/scripts/sandbox_image_plan.py",
     ".github/workflows/sandbox-images.yml",
     "docker-compose.sandbox-build.yml",
@@ -67,6 +68,11 @@ def selftest() -> int:
     cases = [
         ("no list", None, 8),
         ("workflow", [".github/workflows/sandbox-images.yml", "frontend/build.gradle.kts"], 8),
+        (
+            "checks",
+            [".github/actions/check-sandbox-image/action.yml", "frontend/build.gradle.kts"],
+            8,
+        ),
         ("frontend build", ["frontend/build.gradle.kts", "README.md"], 1),
         ("realm", ["docker/sandbox/keycloak/realm-basetool.json"], 1),
         ("marker file", ["docker/sandbox/SANDBOX"], 3),

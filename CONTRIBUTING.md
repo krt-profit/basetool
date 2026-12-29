@@ -280,7 +280,8 @@ The [CI workflow](.github/workflows/ci.yml) runs `./gradlew build --continue
 three parallel jobs (the backend with its tests in two parts, and everything else) and one that checks
 the parts' completeness and coverage, whose verdict is the check *Build, Test & Lint*; on
 `main` in one job that takes over the merge group's build cache and writes the caches every other run
-reads (REQ-OPS-074). That includes Spotless, Checkstyle,
+reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. See the
+[cache handoff and credential procedure](#gradle-cache-access). The build includes Spotless, Checkstyle,
 SpotBugs, the frontend asset linters and JS type check, the full JUnit
 suite, and the JaCoCo coverage report. Reports are uploaded as workflow
 artefacts so reviewers can download them when investigating a failure.
@@ -452,7 +453,7 @@ are not evicted. It warns in the run when the total is
 still above 8 GiB afterwards. [`dependency-submission.yml`](.github/workflows/dependency-submission.yml)
 submits the resolved Gradle dependency graph on every push to `main`, so
 GitHub's dependency graph and Dependabot alerts see the Java dependencies at
-all, and on every pull request, where *Dependency review* compares against it.
+all. Internal pull requests submit their own graph for comparison. Forks use manifests.
 
 Tools a workflow installs outside Gradle are pinned by hash too: Python
 packages come from `--require-hashes` requirement files in
@@ -513,20 +514,23 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
 
 - **Every PR** runs *Dependency review* in the
   [Dependency Graph workflow](.github/workflows/dependency-submission.yml): it
-  submits the PR's resolved Gradle graph, then fails when the PR adds a
-  dependency with a HIGH or CRITICAL advisory, in any scope. In the merge
-  queue both jobs skip, which reports the required check as passed.
+  rejects new HIGH or CRITICAL advisories in every scope. The required check
+  evaluates the outcomes of resolution, submission and review. Forks require manifest review.
+  The merge queue requires the three workers to be skipped deliberately. See the
+  [dependency review guide](docs/dependency-review.md) for graph verification.
 - **Daily, and on PRs and `main` pushes that touch the build files, the
   catalog or a lockfile**, the
   [Vulnerability Scan](.github/workflows/vulnerability-scan.yml) builds the
   four CycloneDX SBOMs and runs Trivy over them and over the npm lockfiles
   (dev dependencies included). A HIGH or CRITICAL finding with a fixed version
-  fails its `Scan <target>` step; outside PRs the SARIF goes to the Security
-  tab under `trivy-deps-<target>`. A failed scheduled scan opens the issue
+  fails its `Scan <target>` step. Both internal and fork PRs and manual runs on
+  other refs use read-only tokens. Only pushes, scheduled runs and dispatches
+  on protected `main` upload SARIF to the Security tab under
+  `trivy-deps-<target>`. A failed scheduled scan opens the issue
   *Scheduled vulnerability scan failed*.
 - **The same workflow scans every digest-pinned image of the Quadlet units**,
   advisory, under `trivy-image-<repository>`. A change that drops an image
-  repository from the units is followed by a run of the workflow with
+  repository from the units is followed by a run on protected `main` with
   `retire_categories` naming its category, which closes the alerts it left
   open (ADR-0460).
 - **Dependabot alerts** report a new advisory against `main` between scans.
@@ -541,6 +545,24 @@ the finding again. To renew one, re-check the advisory and the version the build
 (`./gradlew :<module>:dependencyInsight --dependency <artifact> --configuration runtimeClasspath`),
 then move `expired_at` and bring the `statement` up to date in one PR that names each advisory. No
 longer applicable: delete the entry and fix the dependency instead.
+
+#### Gradle cache access
+
+Run `python3 .github/scripts/test_gradle_cache.py` and
+`bash .github/scripts/test_take_over_build_cache.sh` after changing any Gradle setup. Repo Lint
+runs both. Internal pull requests, forks and manual runs can restore task outputs without a
+configuration-cache key. The merge queue uploads only the task outputs it added. The protected
+`main` push checks the repository, event, commit and successful conclusion before consuming them.
+Read the takeover count or the full-build notice in that job. A cache miss requires no intervention.
+
+**Moving the key is a separate owner operation.** Removing input references limits normal job use.
+A repository secret remains available to other workflows that request it. To enforce isolation
+at GitHub, create a dedicated environment limited to the `main` branch, with no tag rule. Provision
+a fresh `GRADLE_ENCRYPTION_KEY` there and bind only the `main` job of `ci.yml` to it in a reviewed
+change. Update `check_ci_build_jobs.py` to require that exact environment on that job alone.
+After a successful protected push, check the environment deployment and the Gradle cache summary,
+drain older runs and remove the repository secret. Never print the key. If the new binding fails,
+run without configuration-cache sharing while repairing the environment.
 
 ### Review and merge
 

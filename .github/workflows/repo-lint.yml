@@ -111,6 +111,16 @@ jobs:
           fi
           python3 -c "import yaml; print('PyYAML', yaml.__version__)"
 
+      - name: Check maintenance isolation
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_maintenance.py
+          bash .github/scripts/test-refresh-versions.sh
+          python3 .github/scripts/test_release_tag.py
+          python3 .github/scripts/native_reformat.py --selftest
+          python3 .github/scripts/compose_proposal.py --selftest
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh
@@ -123,6 +133,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/ci-fail-before.py --selftest
 
+      - name: Check dependency review outcomes
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_dependency_review.py
+
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py --selftest
@@ -130,6 +144,15 @@ jobs:
       - name: gradle-input-paths / Check every build-script input path exists
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py
+
+      - name: Check workflow permissions and the merge queue handoff
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_gradle_cache.py
+          bash .github/scripts/test_take_over_build_cache.sh
+          python3 .github/scripts/test_sandbox_jobs.py
+          python3 .github/scripts/test_scan_jobs.py
 
       - name: node-tests / Self-test the Node test checker
         if: ${{ !cancelled() }}
