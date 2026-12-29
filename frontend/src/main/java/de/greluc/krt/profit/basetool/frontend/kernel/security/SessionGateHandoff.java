@@ -19,10 +19,10 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.security;
 
-import static de.greluc.krt.profit.basetool.frontend.kernel.security.ReauthenticationHandoff.isAjax;
 import static de.greluc.krt.profit.basetool.frontend.kernel.security.ReauthenticationHandoff.isEventStream;
 import static de.greluc.krt.profit.basetool.frontend.kernel.security.ReauthenticationHandoff.isWebSocketUpgrade;
 import static de.greluc.krt.profit.basetool.frontend.kernel.security.ReauthenticationHandoff.writeOneShotEvent;
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.RequestHeaders.isAjax;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

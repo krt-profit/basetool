@@ -19,16 +19,31 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 
 /** The request-header conditions that tell a {@code krtFetch} call from a page navigation. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RequestHeaders {
 
+  private static final String REQUESTED_WITH = "X-Requested-With";
+  private static final String XML_HTTP_REQUEST = "XMLHttpRequest";
+
   /** Matches a {@code krtFetch} call, which always sends {@code X-Requested-With}. */
-  public static final String AJAX = "X-Requested-With=XMLHttpRequest";
+  public static final String AJAX = REQUESTED_WITH + "=" + XML_HTTP_REQUEST;
 
   /** Matches a page navigation, which never sends {@code X-Requested-With}. */
-  public static final String PAGE_ONLY = "!X-Requested-With";
+  public static final String PAGE_ONLY = "!" + REQUESTED_WITH;
+
+  /**
+   * Identifies an XHR's explicit background marker.
+   *
+   * @param request the request to inspect
+   * @return whether the browser marked an AJAX request
+   */
+  public static boolean isAjax(@NotNull HttpServletRequest request) {
+    return XML_HTTP_REQUEST.equals(request.getHeader(REQUESTED_WITH));
+  }
 }

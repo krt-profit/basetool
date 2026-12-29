@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.RequestHeaders.isAjax;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,13 +49,17 @@ public class LiveSyncMarkFilter extends OncePerRequestFilter {
   /** The header of a background answer. */
   static final String HEADER = "X-Live-Sync-Mark";
 
-  /** The header and value by which the page's transport marks a background request. */
-  private static final String REQUESTED_WITH = "X-Requested-With";
-
-  private static final String BACKGROUND = "XMLHttpRequest";
-
   private final LiveSyncClock clock;
 
+  /**
+   * Captures the mark before the filter chain reads page data and exposes it on AJAX responses.
+   *
+   * @param request carries the mark for the page template
+   * @param response carries the same mark in the header for background calls
+   * @param filterChain the remaining filters and servlet
+   * @throws ServletException if a downstream filter or servlet fails
+   * @throws IOException if the chain cannot read the request or write the response
+   */
   @Override
   protected void doFilterInternal(
       @NotNull HttpServletRequest request,
@@ -62,7 +68,7 @@ public class LiveSyncMarkFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String mark = clock.now().wire();
     request.setAttribute(REQUEST_ATTRIBUTE, mark);
-    if (BACKGROUND.equals(request.getHeader(REQUESTED_WITH))) {
+    if (isAjax(request)) {
       response.setHeader(HEADER, mark);
     }
     filterChain.doFilter(request, response);

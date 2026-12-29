@@ -35,6 +35,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.WebSocketSession;
@@ -110,17 +111,25 @@ class LiveSyncRoomsJoinTest {
    *
    * @param first the task held in the middle
    * @param second the task that meets it
+   * @throws InterruptedException if interrupted while waiting for the clock read
    */
-  private void letMeet(FutureTask<?> first, FutureTask<?> second) throws InterruptedException {
+  private void letMeet(@NotNull FutureTask<?> first, @NotNull FutureTask<?> second)
+      throws InterruptedException {
     holdsNextReading.set(true);
     Thread.ofPlatform().daemon().start(first);
-    assertThat(held.await(PATIENCE.toSeconds(), TimeUnit.SECONDS)).isTrue();
-    Thread waiting = Thread.ofPlatform().daemon().start(second);
-    await().atMost(PATIENCE).until(() -> waiting.getState() == Thread.State.BLOCKED);
-    released.countDown();
+    try {
+      assertThat(held.await(PATIENCE.toSeconds(), TimeUnit.SECONDS)).isTrue();
+      Thread waiting = Thread.ofPlatform().daemon().start(second);
+      await("second task blocked on the room lock")
+          .pollDelay(Duration.ZERO)
+          .atMost(PATIENCE)
+          .until(() -> waiting.getState() == Thread.State.BLOCKED);
+    } finally {
+      released.countDown();
+    }
   }
 
-  private static <T> T result(FutureTask<T> task) throws Exception {
+  private static <T> T result(@NotNull FutureTask<T> task) throws Exception {
     return task.get(PATIENCE.toSeconds(), TimeUnit.SECONDS);
   }
 
@@ -130,6 +139,7 @@ class LiveSyncRoomsJoinTest {
       try {
         released.await();
       } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
         throw new IllegalStateException(e);
       }
     }

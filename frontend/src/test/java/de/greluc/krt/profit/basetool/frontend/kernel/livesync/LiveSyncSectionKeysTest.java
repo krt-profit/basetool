@@ -32,11 +32,12 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -49,6 +50,8 @@ import org.springframework.web.context.WebApplicationContext;
  * its state (REQ-FE-015); a signed-out visitor's head carries neither.
  */
 @SpringBootTest
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+@RequiredArgsConstructor
 class LiveSyncSectionKeysTest {
 
   private static final Pattern META = Pattern.compile("<meta\\b[^>]*krt-live-sync-sections[^>]*>");
@@ -59,11 +62,11 @@ class LiveSyncSectionKeysTest {
 
   private static final Pattern CONTENT = Pattern.compile("content=\"([^\"]*)\"");
 
-  @Autowired private WebApplicationContext context;
+  private final WebApplicationContext context;
 
-  @Autowired private LiveSyncSectionKeys sectionKeys;
+  private final LiveSyncSectionKeys sectionKeys;
 
-  @Autowired private LiveSyncMarkFilter markFilter;
+  private final LiveSyncMarkFilter markFilter;
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 

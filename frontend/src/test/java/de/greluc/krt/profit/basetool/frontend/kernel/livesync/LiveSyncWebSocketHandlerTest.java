@@ -54,6 +54,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class LiveSyncWebSocketHandlerTest {
 
+  private final List<LiveSyncWebSocketHandler> handlers = new ArrayList<>();
   private LiveSyncPresenceService service;
   private ObjectMapper objectMapper;
   private LiveSyncWebSocketHandler handler;
@@ -123,9 +125,11 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @AfterEach
-  void detachLogAppender() {
+  void tearDown() {
+    handlers.forEach(LiveSyncWebSocketHandler::shutdown);
     Logger logger = (Logger) LoggerFactory.getLogger(LiveSyncWebSocketHandler.class);
     logger.detachAppender(logAppender);
+    logAppender.stop();
     logger.setLevel(previousLogLevel);
   }
 
@@ -140,9 +144,7 @@ class LiveSyncWebSocketHandlerTest {
     when(authorizer.authorize(any(), any(), any(), any(), any(), any()))
         .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.ALLOW);
     clock = new LiveSyncClock(nanoClock::get);
-    handler =
-        new LiveSyncWebSocketHandler(
-            service, fanout, objectMapper, registry, authorizer, Runnable::run, clock);
+    handler = newHandler(service, registry, authorizer, Runnable::run, clock);
   }
 
   @Test
@@ -597,22 +599,11 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_executorSaturated_failsClosedAndCounts() throws Exception {
-    SimpleMeterRegistry reg2 = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc2 = new LiveSyncPresenceService(reg2);
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     LiveSyncSubscriptionAuthorizer denyAll = mock(LiveSyncSubscriptionAuthorizer.class);
     when(denyAll.authorize(any(), any(), any(), any(), any(), any()))
         .thenReturn(LiveSyncSubscriptionAuthorizer.Decision.DENY);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc2,
-            fanout,
-            objectMapper,
-            reg2,
-            denyAll,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            },
-            new LiveSyncClock());
+    LiveSyncWebSocketHandler saturated = saturatedHandler(meters, denyAll);
 
     FakeSession bob = new FakeSession();
     bob.open = true;
@@ -628,7 +619,8 @@ class LiveSyncWebSocketHandlerTest {
 
     assertThat(lastBroadcast(bob).get("type").asString()).isEqualTo("denied");
     var counter =
-        reg2.find(MetricNames.PRESENCE_RELAY_DROPPED)
+        meters
+            .find(MetricNames.PRESENCE_RELAY_DROPPED)
             .tag(MetricNames.TAG_REASON, MetricNames.DROPPED_AUTHORIZE_SATURATED)
             .tag(MetricNames.TAG_TOPIC_CLASS, "operation")
             .counter();
@@ -654,14 +646,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_probeClassAuthorizerThrows_failsClosed() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, throwing, Runnable::run, new LiveSyncClock());
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     h.afterConnectionEstablished(bob);
@@ -712,14 +697,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_authenticationOnlyClassAuthorizerThrows_staysOpen() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, throwing, Runnable::run, new LiveSyncClock());
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     String topic = "missions";
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -736,14 +714,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_presenceClassAuthorizerThrows_failsClosed() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, throwing, Runnable::run, new LiveSyncClock());
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     String topic = missionTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -760,19 +731,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_presenceClassExecutorSaturated_failsClosed() throws Exception {
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc,
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            },
-            new LiveSyncClock());
+    LiveSyncWebSocketHandler saturated = saturatedHandler(new SimpleMeterRegistry(), authorizer);
 
     String topic = missionTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -962,8 +921,7 @@ class LiveSyncWebSocketHandlerTest {
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, authorizer, deferred::add, new LiveSyncClock());
+        newHandler(svc, reg, authorizer, deferred::add, new LiveSyncClock());
 
     String topic = operationTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -987,8 +945,7 @@ class LiveSyncWebSocketHandlerTest {
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, authorizer, deferred::add, new LiveSyncClock());
+        newHandler(svc, reg, authorizer, deferred::add, new LiveSyncClock());
 
     String topic = operationTopic();
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
@@ -1348,14 +1305,7 @@ class LiveSyncWebSocketHandlerTest {
     when(mockService.reapExpired(any(java.time.Instant.class)))
         .thenReturn(List.of(new LiveSyncPresenceService.TopicSectionRef(topic, "crew")));
     LiveSyncWebSocketHandler reaperHandler =
-        new LiveSyncWebSocketHandler(
-            mockService,
-            fanout,
-            objectMapper,
-            reaperRegistry,
-            authorizer,
-            Runnable::run,
-            new LiveSyncClock());
+        newHandler(mockService, reaperRegistry, authorizer, Runnable::run, new LiveSyncClock());
 
     FakeSession session = multiplexedSession(oidcUser("user-1", "Alice"));
     reaperHandler.afterConnectionEstablished(session);
@@ -1515,14 +1465,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_presenceClassAuthorizerThrows_warnsOnce() throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, throwing, Runnable::run, new LiveSyncClock());
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     h.afterConnectionEstablished(bob);
@@ -1536,14 +1479,7 @@ class LiveSyncWebSocketHandlerTest {
   @Test
   void multiplexedSubscribe_authorizerThrowsOnAuthenticationOnlyClass_staysAtDebug()
       throws Exception {
-    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
-    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
-        .thenThrow(new IllegalStateException("probe blew up"));
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, throwing, Runnable::run, new LiveSyncClock());
+    LiveSyncWebSocketHandler h = handlerWithFailingProbe();
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     h.afterConnectionEstablished(bob);
@@ -1555,19 +1491,7 @@ class LiveSyncWebSocketHandlerTest {
 
   @Test
   void multiplexedSubscribe_executorSaturated_warns() throws Exception {
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc,
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            },
-            new LiveSyncClock());
+    LiveSyncWebSocketHandler saturated = saturatedHandler(new SimpleMeterRegistry(), authorizer);
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     saturated.afterConnectionEstablished(bob);
@@ -1658,19 +1582,7 @@ class LiveSyncWebSocketHandlerTest {
   @Test
   void multiplexedSubscribe_presenceClassExecutorSaturated_deniedFrameIsRetryable()
       throws Exception {
-    SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
-    LiveSyncWebSocketHandler saturated =
-        new LiveSyncWebSocketHandler(
-            svc,
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            runnable -> {
-              throw new RejectedExecutionException("auth executor full");
-            },
-            new LiveSyncClock());
+    LiveSyncWebSocketHandler saturated = saturatedHandler(new SimpleMeterRegistry(), authorizer);
 
     FakeSession bob = multiplexedSession(oidcUser("user-2", "Bob"));
     saturated.afterConnectionEstablished(bob);
@@ -2049,14 +1961,7 @@ class LiveSyncWebSocketHandlerTest {
     SaturableExecutor executor = new SaturableExecutor();
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            new LiveSyncPresenceService(reg),
-            fanout,
-            objectMapper,
-            reg,
-            authorizer,
-            executor,
-            new LiveSyncClock(nanoClock::get));
+        newHandler(new LiveSyncPresenceService(reg), reg, authorizer, executor, clock);
     String topic = operationTopic();
     FakeSession alice = multiplexedSession(oidcUser("user-1", "Alice"));
     h.afterConnectionEstablished(alice);
@@ -2112,8 +2017,7 @@ class LiveSyncWebSocketHandlerTest {
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
     LiveSyncPresenceService svc = new LiveSyncPresenceService(reg);
     LiveSyncWebSocketHandler h =
-        new LiveSyncWebSocketHandler(
-            svc, fanout, objectMapper, reg, authorizer, deferred::add, new LiveSyncClock());
+        newHandler(svc, reg, authorizer, deferred::add, new LiveSyncClock());
     String topic = missionTopic();
     FakeSession alice = multiplexedSession(oidcUser("user-1", "Alice"));
     h.afterConnectionEstablished(alice);
@@ -2180,9 +2084,39 @@ class LiveSyncWebSocketHandlerTest {
    * @param passed the time to pass
    * @return the mark
    */
-  private String markAfter(Duration passed) {
+  private String markAfter(@NotNull Duration passed) {
     nanoClock.addAndGet(passed.toNanos());
     return clock.now().wire();
+  }
+
+  private LiveSyncWebSocketHandler newHandler(
+      @NotNull LiveSyncPresenceService presence,
+      @NotNull SimpleMeterRegistry meters,
+      @NotNull LiveSyncSubscriptionAuthorizer access,
+      @NotNull Executor executor,
+      @NotNull LiveSyncClock source) {
+    LiveSyncWebSocketHandler created =
+        new LiveSyncWebSocketHandler(
+            presence, fanout, objectMapper, meters, access, executor, source);
+    handlers.add(created);
+    return created;
+  }
+
+  private LiveSyncWebSocketHandler handlerWithFailingProbe() {
+    LiveSyncSubscriptionAuthorizer throwing = mock(LiveSyncSubscriptionAuthorizer.class);
+    when(throwing.authorize(any(), any(), any(), any(), any(), any()))
+        .thenThrow(new IllegalStateException("probe blew up"));
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    return newHandler(
+        new LiveSyncPresenceService(meters), meters, throwing, Runnable::run, new LiveSyncClock());
+  }
+
+  private LiveSyncWebSocketHandler saturatedHandler(
+      @NotNull SimpleMeterRegistry meters, @NotNull LiveSyncSubscriptionAuthorizer access) {
+    SaturableExecutor executor = new SaturableExecutor();
+    executor.saturated = true;
+    return newHandler(
+        new LiveSyncPresenceService(meters), meters, access, executor, new LiveSyncClock());
   }
 
   /**
@@ -2191,16 +2125,9 @@ class LiveSyncWebSocketHandlerTest {
    * @param deferred receives the checks
    * @return the handler
    */
-  private LiveSyncWebSocketHandler handlerRunning(List<Runnable> deferred) {
+  private LiveSyncWebSocketHandler handlerRunning(@NotNull List<Runnable> deferred) {
     SimpleMeterRegistry reg = new SimpleMeterRegistry();
-    return new LiveSyncWebSocketHandler(
-        new LiveSyncPresenceService(reg),
-        fanout,
-        objectMapper,
-        reg,
-        authorizer,
-        deferred::add,
-        clock);
+    return newHandler(new LiveSyncPresenceService(reg), reg, authorizer, deferred::add, clock);
   }
 
   /**
