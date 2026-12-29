@@ -82,7 +82,7 @@ report_host_scripts() {
     log "host scripts: WARN ${rel} is missing, the manifest of the ${label} lists it"
   done
   no_automatic_run_repeats_this \
-    || log "host scripts: WARN install the scripts of that release with the role (ansible-playbook site.yml --tags deploy,scripts, run from its tag; docs/deployment.md, Before a promotion: the host scripts)"
+    || log "host scripts: WARN install the scripts of that release with the role (bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit <host> --tags deploy,scripts --check --diff, from the ansible directory of its tag; docs/deployment.md, Before a promotion: the host scripts)"
 }
 
 forget_host_scripts_metric() {
