@@ -8,6 +8,8 @@
   [`dependency-submission.yml`](../../.github/workflows/dependency-submission.yml) ·
   [`vulnerability-scan.yml`](../../.github/workflows/vulnerability-scan.yml)
 
+> [ADR-0513](0513-dependency-review-verdict.md) amends graph verification and the required result. See the [dependency review guide](../dependency-review.md).
+
 ## Context
 
 The OWASP Dependency-Check matches dependencies to CVEs through the NVD. It has to hold a local

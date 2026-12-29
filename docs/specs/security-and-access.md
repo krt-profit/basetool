@@ -7698,7 +7698,10 @@ and `ipv6-address` (the address rules over prose, configuration and script files
 hook scans the pushed commits with it before every push and refuses a push of commits without
 gitleaks on `PATH`; the commit gates scan every pull request's and merge group's commits with the
 base commit's configuration (ADR-0315). A deliberate exception carries `gitleaks:allow` on its line
-or a fingerprint in `.gitleaksignore`. Values only a list can find — the owner's own domain, host
+or a fingerprint in `.gitleaksignore`. When a squash changes an approved fixture fingerprint,
+compare the line with the reviewed source and bind the exception to the exact resulting commit,
+path, rule and line number. Keep other files and future changes subject to the same checks.
+Values only a list can find — the owner's own domain, host
 names, network names — go into the clone's `.git/info/gitleaks-denylist.toml`, a configuration with
 only its own rules that the pre-push hook runs as a second scan over the pushed commits of every
 worktree; no commit can carry it.

@@ -111,6 +111,15 @@ jobs:
           fi
           python3 -c "import yaml; print('PyYAML', yaml.__version__)"
 
+      - name: Check maintenance isolation
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_maintenance.py
+          bash .github/scripts/test-refresh-versions.sh
+          python3 .github/scripts/native_reformat.py --selftest
+          python3 .github/scripts/compose_proposal.py --selftest
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh
@@ -122,6 +131,10 @@ jobs:
       - name: fail-before / Self-test the fail-before check
         if: ${{ !cancelled() }}
         run: python3 scripts/ci-fail-before.py --selftest
+
+      - name: Check dependency review outcomes
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_dependency_review.py
 
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
@@ -311,6 +324,13 @@ jobs:
       - name: app-version / Self-test the version resolver
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/app_version.py --selftest
+
+      - name: release-publish / Check release tags and immutable publication
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_release_tag.py
+          python3 .github/scripts/test_publish_release.py
 
       - name: sbom-coverage / Self-test the module classification
         if: ${{ !cancelled() }}
