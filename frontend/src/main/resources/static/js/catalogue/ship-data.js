@@ -83,17 +83,27 @@ const manufacturers = krtPageSections.create({
     },
 });
 
+/**
+ * A local swap can remove the focused control that kept either table waiting.
+ *
+ * @param {KrtPageSections} table the table whose fragment covers all its keys
+ * @param {KrtSectionRefreshOpts} options the local navigation or row refresh
+ * @returns {Promise<boolean>} whether the table was shown
+ */
+async function refreshTable(table, options) {
+    const [shown] = await table.refresh(Object.keys(table.sections), options);
+    if (shown) {
+        shipTypes.receiver?.flushReadyDeferred();
+        manufacturers.receiver?.flushReadyDeferred();
+    }
+    return shown;
+}
+
 const afterShipNavigation = bindCatalogueList({
     formSelector: '#ship-types-filter',
     containerSelector: RESULTS,
     listUrl: '/ship-data',
-    async navigate(url) {
-        const [shown] = await shipTypes.refresh(Object.keys(shipTypes.sections), {
-            navigateTo: url,
-        });
-        if (shown) manufacturers.receiver?.flushReadyDeferred();
-        return shown;
-    },
+    navigate: (url) => refreshTable(shipTypes, { navigateTo: url }),
 });
 
 /** The administrators' banner „Loaner-Matrix wartet", absent for a member. */
@@ -196,10 +206,7 @@ async function saveCatalogueRow(table, options, confirmation) {
     if (!result.ok) return;
     showFrontendSuccessToast(confirmation);
     if (table === shipTypes) await afterShipNavigation?.();
-    const [shown] = await table.refresh(Object.keys(table.sections), { broadcast: false });
-    if (!shown) return;
-    const otherTable = table === shipTypes ? manufacturers : shipTypes;
-    otherTable.receiver?.flushReadyDeferred();
+    await refreshTable(table, { broadcast: false });
 }
 
 /**

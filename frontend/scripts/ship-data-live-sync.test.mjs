@@ -489,6 +489,7 @@ function page(search = '') {
         paginate(url) {
             const anchor = new FakeElement('a', { class: 'page-btn', href: url });
             results.append(anchor);
+            document.activeElement = anchor;
             results.listeners.click({ target: anchor, preventDefault() {}, stopPropagation() {} });
         },
         failing,
@@ -744,6 +745,32 @@ for (const [where, endpoint, id] of [
         assert.equal(p.pill(), null);
     });
 
+    await test(`a late change during the focused local read updates both tables in the ${where}`, async () => {
+        const p = page();
+        const target = endpoint === 'manufacturers' ? p.manufacturers : p.results;
+        const pending = Promise.withResolvers();
+        target.waitFor = pending.promise;
+        p.submit(p.toggle(endpoint, id));
+        await settle();
+        assert.equal(p.reads.length, 1);
+        p.frame(['catalogue']);
+        assert.notEqual(p.pill(), null);
+        pending.resolve();
+        await settle();
+        p.flush();
+        await settle();
+
+        assert.equal(p.pill(), null);
+        assert.equal(p.reads[0].signal.aborted, false);
+        assert.deepEqual(
+            p.swaps
+                .slice(1)
+                .map((swap) => swap.container)
+                .sort(),
+            ['#manufacturers-results', '#ship-types-results'],
+        );
+    });
+
     await test(`the catalogue frame of an own toggle in the ${where} does not wait behind the pill`, async () => {
         const p = page();
         p.submit(p.toggle(endpoint, id));
@@ -760,6 +787,25 @@ for (const [where, endpoint, id] of [
         );
     });
 }
+
+await test('a released catalogue change consumes a queued loaner read of the same list', async () => {
+    const p = page();
+    const pending = Promise.withResolvers();
+    p.results.waitFor = pending.promise;
+    p.submit(p.toggle('manufacturers', 'aegis-id'));
+    p.announce(['loaners', 'catalogue']);
+    await settle();
+    p.flush();
+    pending.resolve();
+    await settle();
+    assert.equal(p.reads.length, 2);
+    assert.equal(p.reads[1].signal.aborted, false);
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.container),
+        ['#manufacturers-results', '#ship-types-results'],
+    );
+    assert.equal(p.pill(), null);
+});
 
 await test('a local ship refresh covers a pending catalogue and loaner update together', async () => {
     const p = page();

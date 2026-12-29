@@ -622,7 +622,8 @@ function createReceiver(cfg) {
         /** @type {Record<string, SectionChange>} */
         const ready = {};
         let nowDeferred = false;
-        keys.forEach((k) => {
+        /** @param {string} k the section to release if it is ready */
+        function take(k) {
             const pending = pendingNow[k];
             delete pendingNow[k];
             const change =
@@ -636,7 +637,15 @@ function createReceiver(cfg) {
                 delete deferred[k];
                 ready[k] = change;
             }
-        });
+        }
+        keys.forEach(take);
+        const waiting = Object.keys(pendingNow);
+        if (waiting.length) {
+            const targets = new Set(Object.keys(ready).map((key) => sectionContainers[key]));
+            for (const key of waiting) {
+                if (targets.has(sectionContainers[key]) && !signalSections.includes(key)) take(key);
+            }
+        }
         refresh(ready);
         if (nowDeferred) {
             showPill();

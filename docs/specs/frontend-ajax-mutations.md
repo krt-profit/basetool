@@ -590,7 +590,9 @@ type's or a manufacturer's visibility change sends too, also re-renders the manu
 through the `GET /ship-data?fragment=manufacturers` swap and applies its client-side search again.
 The two tables share the `catalogue` room and key. Focus in either table holds back the change.
 Each waits independently for its local refresh, so updating the ship types cannot consume a
-change to the manufacturers. **Personal-inventory**
+change to the manufacturers. A successful local swap rechecks both tables for changes that
+arrived after the read started, including those held by focus on the replaced page link or
+toggle. Focus on another control still protects it. **Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe
@@ -1004,7 +1006,8 @@ change when it fails.
 For sections managed by `krtPageSections`, each announcement identifies its dependent sections before
 coalescing. Each affected section keeps its latest change and can resume independently without
 refreshing its siblings again. Releasing a deferred section also consumes its queued changes, so
-the coalescing timer cannot interrupt that read. Other sections keep their original delay.
+the coalescing timer cannot interrupt that read. This includes other queued keys for the same
+container, such as a loaner change on the ship-type list. Other containers keep their original delay.
 Live reads wait for a local read of the same container, including
 targets selected after an asynchronous check. If a local read interrupts a live read, the interrupted
 change waits under the same rules. A failed live read never schedules itself.
