@@ -2031,7 +2031,7 @@ nothing but its undo lock meanwhile. **For each later lock every undo waits at m
 member's own undo answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and
 nothing is undone. The frontend gives the member's undo 80 seconds to return its result, inside the edge's
 90-second response limit. A full first sync can take longer to undo than the ordinary five-second budget
-(`ExchangeBackendClientTest`). The frontend sends the write once. An undo that waits for the hierarchy
+(`ExchangeBackendClientTest`). The backend client does not retry the write. An undo that waits for the hierarchy
 or for several locks in a row can still outlast the page's request and commit. The page then says the outcome
 is open and that the member should check their data once the Basetool answers again (`undoOutcomeUnknown`).
 It offers no reload, which would lose the page while the server does not answer. This notice and the result

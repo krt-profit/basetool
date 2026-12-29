@@ -217,11 +217,11 @@ capability and disconnects again, shows a dry run, and on confirmation applies i
 as the installation's own write; „Verwerfen" drops it.
 
 **An undo.** On „Verbundene Anwendungen" the member undoes a client's writes since a chosen time,
-at most as far back as the journal is kept (90 days by default). The frontend sends the request once
-with the 80-second response budget below the edge timeout. If the answer is lost, the page
+at most as far back as the journal is kept (90 days by default). The backend client waits up to 80 seconds
+for the result, below the edge timeout, without retrying the write. If the answer is lost, the page
 asks the member to check the result (REQ-XCH-022). From the journal, each entry goes back to
-its state before the client's first
-write in that span, through the same domain services; an entry changed afterwards by anything else
+its state before the client's first write in that span, through the same domain services.
+An entry changed afterwards by anything else
 is skipped as `CHANGED_AFTERWARDS`, a vanished one as `GONE`. Materialbörse offers a book-out
 lowered stay lowered, and a removed ship comes back under a new id without the mission units it was
 detached from (§11.7a). The client sees the undo in its feed, like any web edit. A Logistician's
