@@ -56,6 +56,9 @@ public final class RouteSearch {
    */
   private static final int ORDERS_PER_FINALIST = 6;
 
+  /** The longest orders compared with the exhaustive reference (REQ-TRADE-045). */
+  private static final int EXACT_PROFIT_STOPS = 4;
+
   /** The length of stops before any is searched. */
   private static final int NO_LENGTH = 0;
 
@@ -71,6 +74,7 @@ public final class RouteSearch {
   private final BestRoutes candidates;
   private final BestRoutes answers;
   private final TradePairs tradePairs;
+  private final boolean rankByShip;
   private boolean cut;
 
   /** The trades worth adding with both of their stops at once. */
@@ -106,6 +110,10 @@ public final class RouteSearch {
     RouteGround ground = RouteGround.of(query, snapshot, legTimes);
     this.market = ground.market();
     this.goal = ground.goal();
+    this.rankByShip =
+        goal.objective() == RouteObjective.MAX_PROFIT
+            && query.ships().size() > 1
+            && query.ships().stream().anyMatch(ship -> ship.startingCapital() != null);
     this.rules = ground.rules();
     this.clock = ground.clock();
     this.evaluator = ground.evaluator();
@@ -261,12 +269,17 @@ public final class RouteSearch {
   private Shortlist shortest(@NotNull Shortlist required) {
     Shortlist shortlist = required;
     for (int size = rules.required().size() + 1; size <= StopRules.SMALLEST_ROUTE; size++) {
-      int width = size == StopRules.SMALLEST_ROUTE ? effort.width() : Integer.MAX_VALUE;
+      int width = size == StopRules.SMALLEST_ROUTE ? pairWidth() : Integer.MAX_VALUE;
       Shortlist longer = new Shortlist(width);
       grow(shortlist, longer, rules::insertAny);
       shortlist = longer;
     }
     return shortlist;
+  }
+
+  /** Two modest trades can fund a third stop even when neither stands out on its own. */
+  private int pairWidth() {
+    return rankByShip ? effort.width() + effort.pairs() : effort.width();
   }
 
   @NotNull
@@ -372,6 +385,9 @@ public final class RouteSearch {
   @NotNull
   private Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
     Optional<EvaluatedRoute> evaluated = evaluator.evaluate(order, needed);
+    if (rankByShip && order.size() <= EXACT_PROFIT_STOPS) {
+      evaluated = evaluated.map(evaluator::payable);
+    }
     evaluated
         .filter(route -> rules.allows(order) && goal.isMetBy(route.profit(), route.seconds()))
         .ifPresent(this::answerWith);
