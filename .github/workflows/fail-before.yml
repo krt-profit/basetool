@@ -39,8 +39,6 @@ jobs:
       - name: Set up JDK 27 and Gradle
         if: ${{ steps.detect.outputs.fix == 'true' }}
         uses: ./.github/actions/setup-jdk-gradle
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Run the fix's tests at the head and on the code before the fix
         if: ${{ steps.detect.outputs.fix == 'true' }}

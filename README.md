@@ -247,6 +247,9 @@ The optional SMTP channel sends registration notices and decisions. Discord logi
 clients on its configured vhost and forwards requests over the internal network.
 See [Exchange onboarding](docs/exchange/onboarding.md) and [realm configuration](docs/keycloak/README.md).
 
+**CI permissions.** The [CI runbook](docs/ci-trust.md) describes the restricted maintenance
+identity and the separate release tag authority.
+
 **Production runtime.** Production runs on a single Rocky Linux 10 host as **rootless Podman + Quadlet** units: every container is a systemd user unit of an unprivileged service account, generated from the compose files by [`scripts/generate-quadlet.py`](scripts/generate-quadlet.py) into [`quadlet/`](quadlet/) and shipped in the config bundle. The host itself is bootstrapped by the Ansible role under [`ansible/`](ansible/README.md); the internet-facing edge is the nginx container under [`docker/edge/`](docker/edge/). The Compose files stay the source of those units and remain the way local, test and E2E stacks run.
 
 **Provisioning.** [Ansible](ansible/README.md) runs syntax checks offline and requires a

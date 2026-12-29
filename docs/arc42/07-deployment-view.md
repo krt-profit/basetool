@@ -329,6 +329,9 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)
@@ -362,7 +365,8 @@ queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merg
 PR is never behind. Every required check runs on the `merge_group` event — both CodeQL analyses
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
-run that writes the Gradle caches (REQ-OPS-074, ADR-0499). One PR per group keeps one merge commit per push, which the release and
+run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
+ADR-0499). One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
