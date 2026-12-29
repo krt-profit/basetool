@@ -378,6 +378,7 @@ final class TradeRouteMapper {
         secondsOrNull(figures.seconds()),
         auecOrNull(figures.profitPerHour()),
         figures.profitPerShip().stream().map(TradeRouteMapper::auec).toList(),
+        figures.cautiousProfitPerShip().stream().map(TradeRouteMapper::auec).toList(),
         cautious(figures.cautious()));
   }
 

@@ -443,6 +443,9 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
   is valid only when it appends exactly one stop at the end.
 - **Append candidates** carry both keys ("up to here", "with onward flight"), 10 each, the reasons
   as codes and numbers (ids, never names), an estimate flag on the onward hop and the forced block.
+- **Profits per ship.** The current route (`now`), each candidate (`figures`) and the route before an
+  edit (`change.before`) carry `profitPerShip` and `cautiousProfitPerShip` in the ship order of the
+  respective route.
 - **Diff and kept plan.** Each buy-sell path carries `UNCHANGED`, `CHANGED`, `DROPPED`,
   `NOT_SELLABLE_AS_PLANNED` or `NEW` with its quantity before and after; profit, duration and aUEC/h
   before and after, per route and per ship; stop markers `INSERTED`, `PINNED`, `FAILS_FILTER`. A

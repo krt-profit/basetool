@@ -115,6 +115,10 @@
           44000,
           44000
         ],
+        "cautiousProfitPerShip": [
+          19800,
+          19800
+        ],
         "cautious": {
           "profit": 39600,
           "revenue": 501600,
@@ -194,6 +198,10 @@
             "profitPerShip": [
               44000,
               44000
+            ],
+            "cautiousProfitPerShip": [
+              19800,
+              19800
             ],
             "cautious": {
               "profit": 39600,
@@ -331,6 +339,10 @@
             "profitPerShip": [
               44000,
               44000
+            ],
+            "cautiousProfitPerShip": [
+              19800,
+              19800
             ],
             "cautious": {
               "profit": 39600,

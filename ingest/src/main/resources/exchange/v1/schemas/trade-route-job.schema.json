@@ -1077,6 +1077,13 @@
         "lines"
       ]
     },
+    "profitsByShip": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "integer"
+      }
+    },
     "figures": {
       "type": "object",
       "properties": {
@@ -1100,12 +1107,12 @@
           "description": "The profit per hour; null without a duration."
         },
         "profitPerShip": {
-          "type": "array",
-          "maxItems": 10,
-          "items": {
-            "type": "integer"
-          },
-          "description": "The profit of each ship."
+          "$ref": "#/$defs/profitsByShip",
+          "description": "The expected profit in aUEC of each ship, in request order."
+        },
+        "cautiousProfitPerShip": {
+          "$ref": "#/$defs/profitsByShip",
+          "description": "The profit in aUEC of each ship with the safety margin, in the same order."
         },
         "cautious": {
           "$ref": "#/$defs/cautious",
@@ -1117,6 +1124,7 @@
         "seconds",
         "profitPerHour",
         "profitPerShip",
+        "cautiousProfitPerShip",
         "cautious"
       ]
     },

@@ -30,6 +30,7 @@ import java.util.List;
  * @param seconds the duration, or {@code null} when it is unknown
  * @param profitPerHour the profit per hour, or {@code null} without a duration
  * @param profitPerShip the expected profit of each ship, in the order of the ships
+ * @param cautiousProfitPerShip each ship's profit with the safety margin, in the same order
  * @param cautious what the route earns with the safety margin
  */
 @DtoMirror
@@ -38,4 +39,5 @@ public record TradeRouteFigures(
     Double seconds,
     BigDecimal profitPerHour,
     List<BigDecimal> profitPerShip,
+    List<BigDecimal> cautiousProfitPerShip,
     CautiousEarnings cautious) {}

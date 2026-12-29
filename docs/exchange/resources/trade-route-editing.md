@@ -93,6 +93,9 @@ terminals that buy one commodity, and `priorCargo` works as above when the stop 
   it, both by the [cautious figures](trade-routes.md#the-result); `onward` describes that flight and
   is always an estimate. `forced` holds the forced terminals
   the route does not visit yet.
+- `now`, each candidate's `figures` and an edit's `change.before` give both the expected profit per
+  ship (`profitPerShip`) and the profit with the safety margin (`cautiousProfitPerShip`). Both lists
+  follow the order of the ships on the route they describe.
 - `movedSales`, `addedPurchases` and `changedLines` tell what the stop changes before it.
 - Take a candidate with `replan` and the longer `stops`.
 - **Building a route by hand** starts without a base: a `request` with a `startTerminal`, `stops`

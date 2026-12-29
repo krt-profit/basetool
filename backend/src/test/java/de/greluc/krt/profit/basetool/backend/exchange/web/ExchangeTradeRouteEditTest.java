@@ -151,6 +151,33 @@ class ExchangeTradeRouteEditTest {
   }
 
   @Test
+  void candidatesAndThePlanBeforeAnEditShowBothProfitsInShipOrder() throws Exception {
+    String convoy =
+        "\"request\":{\"ships\":[%s,{\"shipType\":{\"bt\":\"%s\"},\"reservedScu\":50}],"
+                .formatted(ship(), hauler)
+            + "\"objective\":\"MAX_PROFIT\"}";
+    JsonNode planned = step("replan", convoy + stops(market.a, market.b));
+
+    JsonNode candidates =
+        step("candidates", base(planned) + ",\"position\":2").at("/result/candidates");
+    JsonNode best = candidates.at("/upToHere/0");
+    assertThat(best.at("/stop/terminal/bt").asString()).isEqualTo(market.c.toString());
+    assertThat(best.at("/figures/profitPerShip").valueStream().map(JsonNode::asLong))
+        .containsExactly(8_000L, 4_000L);
+    assertThat(best.at("/figures/cautiousProfitPerShip").valueStream().map(JsonNode::asLong))
+        .containsExactly(6_100L, 3_050L);
+    assertThat(candidates.at("/now/cautiousProfitPerShip").valueStream().map(JsonNode::asLong))
+        .containsExactly(3_750L, 1_875L);
+
+    JsonNode changed = step("replan", base(planned) + stops(market.a, market.c));
+    JsonNode before = route(changed).at("/change/before");
+    assertThat(before.path("profitPerShip").valueStream().map(JsonNode::asLong))
+        .containsExactly(5_000L, 2_500L);
+    assertThat(before.path("cautiousProfitPerShip").valueStream().map(JsonNode::asLong))
+        .containsExactly(3_750L, 1_875L);
+  }
+
+  @Test
   void candidatesCarryBothKeysAndAreNoBase() throws Exception {
     market.buyAt(market.d, market.gas, "40");
     JsonNode planned = planned(market.a, market.b);

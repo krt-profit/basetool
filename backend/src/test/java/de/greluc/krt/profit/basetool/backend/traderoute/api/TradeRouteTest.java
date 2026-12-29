@@ -42,8 +42,11 @@ class TradeRouteTest {
 
   @Test
   void aRouteStoredWithoutASafetyMarginEarnsAsMuchWithIt() {
-    assertThat(route(false, Set.of()).cautious())
+    TradeRoute stored = route(false, Set.of());
+    assertThat(stored.cautious())
         .isEqualTo(new CautiousEarnings(BigDecimal.ONE, BigDecimal.TWO, BigDecimal.ONE));
+    TradeRouteFigures figures = TradeRouteFigures.of(stored);
+    assertThat(figures.cautiousProfitPerShip()).containsExactly(BigDecimal.ONE);
   }
 
   @Test
@@ -122,7 +125,14 @@ class TradeRouteTest {
         List.of(),
         List.of(new TradeRouteLeg(60.0, 1.0, null, onLeg, List.of(), List.of(), null)),
         List.of(),
-        List.of(),
+        List.of(
+            new TradeRouteShare(
+                OPEN.shipTypeId(),
+                BigDecimal.ONE,
+                BigDecimal.TWO,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                null)),
         List.of(),
         Set.of(),
         Set.of(),

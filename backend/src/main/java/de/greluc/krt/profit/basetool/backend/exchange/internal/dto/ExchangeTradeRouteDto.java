@@ -316,6 +316,7 @@ public record ExchangeTradeRouteDto(
    * @param seconds how long it takes, or {@code null} when unknown
    * @param profitPerHour the profit per hour, or {@code null} without a duration
    * @param profitPerShip the profit of each ship
+   * @param cautiousProfitPerShip each ship's profit with the safety margin, in the same order
    * @param cautious what the route earns with the safety margin
    */
   public record ExchangeTradeFiguresDto(
@@ -323,6 +324,7 @@ public record ExchangeTradeRouteDto(
       @Nullable Long seconds,
       @Nullable Long profitPerHour,
       @NotNull List<Long> profitPerShip,
+      @NotNull List<Long> cautiousProfitPerShip,
       @NotNull ExchangeTradeCautiousDto cautious) {}
 
   /**

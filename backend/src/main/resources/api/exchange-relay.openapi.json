@@ -19505,6 +19505,13 @@
           "cautious" : {
             "$ref" : "#/components/schemas/ExchangeTradeCautiousDto"
           },
+          "cautiousProfitPerShip" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
           "profit" : {
             "type" : "integer",
             "format" : "int64"

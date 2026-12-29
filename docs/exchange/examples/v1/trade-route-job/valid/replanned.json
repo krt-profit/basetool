@@ -340,10 +340,14 @@
           "before": {
             "profit": 80000,
             "seconds": 2460,
-            "profitPerHour": 128780,
+            "profitPerHour": 117073,
             "profitPerShip": [
-              44000,
-              44000
+              40000,
+              40000
+            ],
+            "cautiousProfitPerShip": [
+              18000,
+              18000
             ],
             "cautious": {
               "profit": 36000,

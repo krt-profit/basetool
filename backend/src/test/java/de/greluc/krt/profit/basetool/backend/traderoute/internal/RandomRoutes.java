@@ -191,7 +191,13 @@ public final class RandomRoutes {
   }
 
   private TradeRouteFigures figures() {
-    return new TradeRouteFigures(amount(), 1.5, amount(), listed(SHIPS, _ -> amount()), cautious());
+    return new TradeRouteFigures(
+        amount(),
+        1.5,
+        amount(),
+        listed(SHIPS, _ -> amount()),
+        listed(SHIPS, _ -> amount()),
+        cautious());
   }
 
   private CautiousEarnings cautious() {

@@ -143443,6 +143443,12 @@
           "cautious" : {
             "$ref" : "#/components/schemas/CautiousEarnings"
           },
+          "cautiousProfitPerShip" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
           "profit" : {
             "type" : "number"
           },
