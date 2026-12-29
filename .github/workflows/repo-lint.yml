@@ -291,6 +291,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_test_parts.py --selftest
 
+      - name: Audit direct and nested action dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_action_policy.py
+          python3 .github/scripts/action_policy.py
+
       - name: jdk-pin / Self-test the JDK pin check
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_setup_java_pin.py --selftest
