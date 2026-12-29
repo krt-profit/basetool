@@ -27,6 +27,8 @@ the registry grants it to the client.
 | `exchange.blueprints.read` / `.write` | reading and changing the member's blueprints |
 | `exchange.stock.read` / `.write` | reading and setting the member's stock lots, personal and shared |
 | `exchange.hangar.read` / `.write` | reading and changing the member's own ships and loaners; reading the loaner matrix |
+| `exchange.loadouts.read` | reading the member's own loadouts, and choosing and seeing the loadout a trade route or flight counts with; only with `exchange.hangar.read` |
+| `exchange.loadouts.write` / `.notes` / `.share` | changing the member's own loadouts, reading and changing their private notes, and sharing them by code; each only with `exchange.loadouts.read` |
 | `exchange.demand.read` | the anonymous open demand of the member's units |
 | `exchange.demand.details` | with `.read`, the single orders of units where the member is a Logistician |
 | `exchange.orgunits.read` | the org units the member directly belongs to |
@@ -42,7 +44,7 @@ the registry grants it to the client.
 | `exchange.joborders.read` | reading orders the member relates to through their units or as an assignee |
 | `exchange.joborders.write` | reading create options and creating, cancelling, retargeting or commenting on aUEC orders within the member's authority |
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
-| `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them |
+| `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them; also tells what kind of thing a share code opens |
 | `exchange.traderoutes.read` / `.write` | reading the member's saved trade routes, and saving, renaming, replacing and deleting them; `.write` only with `.read` |
 | `exchange.traderoutes.fly` | reading, starting, changing and ending the trade route the member flies, and reading and deleting from their flight history |
 | `exchange.stopratings.read` / `.write` | reading the stop ratings and the member's own reports, and reporting and deleting one's own; `.write` only with `.read` |
@@ -80,6 +82,9 @@ any exchange scope still passes.
 - [Ships](resources/ships.md) — the ship feed, links, upserts and removals.
 - [Loaners](resources/loaners.md) — the feed of the loaners the Basetool keeps from the member's
   ships, and the loaner matrix.
+- [Loadouts](resources/loadouts.md) — the feed of the member's loadouts: slots, paint, weapon
+  assignment and how each entry stands against the current Build, the change sets for
+  them, and the private notes.
 - [Org demand](resources/org-demand.md) — the anonymous open demand of the member's units.
 - [Org units](resources/org-units.md) — the org units the member directly belongs to.
 - [Org stock](resources/org-stock.md) — the shared warehouse stock of the member's units, and

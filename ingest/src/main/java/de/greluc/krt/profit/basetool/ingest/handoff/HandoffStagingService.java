@@ -19,29 +19,32 @@
 
 package de.greluc.krt.profit.basetool.ingest.handoff;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.Sha256;
 import de.greluc.krt.profit.basetool.ingest.problem.BadRequestException;
+import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Stages single-use browser handoffs in Redis (REQ-INGEST-003).
- *
- * <p>Entries are keyed {@code ingest:handoff:&lt;sub&gt;:&lt;handoffId&gt;}, hold a {@link
- * StagedHandoff} and expire after {@link IngestProperties#handoffTtl()}. The gateway only writes;
- * the frontend consumes them.
+ * Stages single-use browser handoffs in Redis (REQ-INGEST-003). A held change set expires at its
+ * staging deadline (REQ-XCH-021).
  */
 @Slf4j
 @Service
@@ -120,6 +123,7 @@ public class HandoffStagingService {
    * @param maxBytes the largest staged document
    * @return where it is staged and how large it is
    * @throws BadRequestException if the document exceeds {@code maxBytes}
+   * @throws ExchangeUnavailableException if the confirmation window closed during staging
    */
   public @NotNull Staged stageMassChange(
       @NotNull String clientId, @NotNull String sub, @NotNull String changeJson, long maxBytes) {
@@ -174,44 +178,50 @@ public class HandoffStagingService {
         return null;
       }
       HeldMassChange held = objectMapper.readValue(raw, HeldMassChange.class);
-      if (!digest.equals(held.digest())
-          || redisTemplate.opsForValue().get(key(sub, held.handoffId())) == null) {
+      if (!digest.equals(held.digest())) {
         return null;
       }
-      return held;
+      String stored = redisTemplate.opsForValue().get(key(sub, held.handoffId()));
+      if (stored == null) {
+        return null;
+      }
+      StagedHandoff handoff = objectMapper.readValue(stored, StagedHandoff.class);
+      return deadline(handoff.draftJson()).isAfter(Instant.now()) ? held : null;
     } catch (RuntimeException redisProblem) {
       log.warn(
           "Could not read the staged mass change's digest (sub=u-{}): {}",
           mask(sub),
-          redisProblem.toString());
+          redisProblem.getClass().getSimpleName());
       return null;
     }
   }
 
   /**
-   * Records which handoff holds the change set of a digest, for as long as the handoff lives, so
-   * {@link #liveMassChange} can find it; the client's next held batch overwrites it.
-   *
-   * <p>Best-effort: a failure is logged and swallowed, and a resend is then staged anew.
+   * Records the digest for resends until the staged handoff expires. If storage fails, the gateway
+   * relays a resend to the backend.
    *
    * @param clientId the registry client
    * @param sub the member's subject
    * @param held the digest, the handoff id and the guard's detail
+   * @param expiresAt the handoff's absolute Redis deadline
    */
   public void rememberMassChange(
-      @NotNull String clientId, @NotNull String sub, @NotNull HeldMassChange held) {
+      @NotNull String clientId,
+      @NotNull String sub,
+      @NotNull HeldMassChange held,
+      @NotNull Instant expiresAt) {
     try {
       redisTemplate
           .opsForValue()
           .set(
               MASS_CHANGE_DIGEST_PREFIX + clientId + ":" + sub,
               objectMapper.writeValueAsString(held),
-              ingestProperties.handoffTtl());
+              expiration(expiresAt));
     } catch (RuntimeException redisProblem) {
       log.warn(
           "Could not record the staged mass change's digest (sub=u-{}): {}",
           mask(sub),
-          redisProblem.toString());
+          redisProblem.getClass().getSimpleName());
     }
   }
 
@@ -275,17 +285,58 @@ public class HandoffStagingService {
     }
 
     String key = key(sub, handoffId);
-    redisTemplate.opsForValue().set(key, value, ingestProperties.handoffTtl());
-    trimSubjectIndex(sub, handoffId, indexKey, cap);
+    Duration payloadTtl;
+    Duration indexTtl;
+    if (kind == HandoffKind.MASS_CHANGE) {
+      Instant expiresAt = deadline(json);
+      requireLiveMassChange(expiresAt);
+      redisTemplate.opsForValue().set(key, value, expiration(expiresAt));
+      payloadTtl = requireLiveMassChange(expiresAt);
+      indexTtl = ingestProperties.massChangeTtl();
+    } else {
+      payloadTtl = ingestProperties.handoffTtl();
+      indexTtl = payloadTtl;
+      redisTemplate.opsForValue().set(key, value, payloadTtl);
+    }
+    trimSubjectIndex(sub, handoffId, indexKey, cap, indexTtl);
     log.info(
         "Staged {} handoff (sub=u-{}, hid=h-{}, draftLen={}, ttl={})",
         kind,
         mask(sub),
         mask(handoffId),
         json.length(),
-        ingestProperties.handoffTtl());
+        payloadTtl);
     return new Staged(handoffId, key, stagedBytes);
   }
+
+  private static @NotNull Expiration expiration(@NotNull Instant expiresAt) {
+    return Expiration.unixTimestamp(expiresAt.toEpochMilli(), TimeUnit.MILLISECONDS);
+  }
+
+  private @NotNull Instant deadline(@NotNull String document) {
+    var stamp = objectMapper.readValue(document, StagingTime.class);
+    return ingestProperties.massChangeDeadline(stamp.stagedAt());
+  }
+
+  /**
+   * Checks that the confirmation link is still live after a staging step.
+   *
+   * @param expiresAt the absolute deadline of the held change set
+   * @return the time remaining for the handoff
+   * @throws ExchangeUnavailableException if less than one millisecond remains
+   */
+  public static @NotNull Duration requireLiveMassChange(@NotNull Instant expiresAt) {
+    Duration remaining = Duration.between(Instant.now(), expiresAt);
+    if (remaining.toMillis() <= 0) {
+      throw new ExchangeUnavailableException(
+          "The confirmation window expired during staging.", null);
+    }
+    return remaining;
+  }
+
+  /** The gateway's timestamp in the staged document. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  private record StagingTime(@NotNull Instant stagedAt) {}
 
   /**
    * Records the new handoff in the subject's index and evicts the oldest entries beyond the
@@ -297,12 +348,18 @@ public class HandoffStagingService {
    * @param handoffId the id just staged
    * @param indexKey the subject's index
    * @param cap the most live entries in it
+   * @param indexTtl the full lifetime of a new handoff that can enter the index before expiry is
+   *     set
    */
   private void trimSubjectIndex(
-      @NotNull String sub, @NotNull String handoffId, @NotNull String indexKey, int cap) {
+      @NotNull String sub,
+      @NotNull String handoffId,
+      @NotNull String indexKey,
+      int cap,
+      @NotNull Duration indexTtl) {
     try {
       Long size = redisTemplate.opsForList().rightPush(indexKey, handoffId);
-      redisTemplate.expire(indexKey, ingestProperties.handoffTtl());
+      redisTemplate.expire(indexKey, indexTtl);
       long excess = size == null ? 0L : size - cap;
       for (long i = 0; i < excess; i++) {
         String evicted = redisTemplate.opsForList().leftPop(indexKey);
@@ -322,7 +379,7 @@ public class HandoffStagingService {
       log.warn(
           "Could not maintain the handoff index (sub=u-{}): {}",
           mask(sub),
-          redisProblem.toString());
+          redisProblem.getClass().getSimpleName());
     }
   }
 

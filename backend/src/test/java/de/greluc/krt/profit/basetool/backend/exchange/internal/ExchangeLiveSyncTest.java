@@ -56,6 +56,15 @@ class ExchangeLiveSyncTest {
   }
 
   @Test
+  void aLoadoutWriteRefreshesTheMembersOwnLoadouts() {
+    liveSync.loadoutsChanged(MEMBER);
+
+    verify(publisher)
+        .publishAfterCommit(
+            eq(LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, MEMBER)), eq(List.of("loadouts")));
+  }
+
+  @Test
   void aStockWriteRefreshesTheLagerAndTheBoardOnlyWhenOffersChanged() {
     liveSync.stockChanged(false);
     verify(publisher)

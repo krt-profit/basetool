@@ -37,6 +37,14 @@ import tools.jackson.databind.JsonNode;
 public interface ShipLoadoutObserver {
 
   /**
+   * Locks the active marks of several ships until the transaction ends, all in one order, before
+   * the ships are changed or deleted one after the other.
+   *
+   * @param shipIds the ships, locked by the caller; never empty
+   */
+  void holdMarks(@NotNull Collection<UUID> shipIds);
+
+  /**
    * A ship has another type. It is called once the change has reached the database.
    *
    * @param shipId the ship
@@ -81,6 +89,8 @@ public interface ShipLoadoutObserver {
    *
    * @param shipId the new ship
    * @param captured what {@link #capture(UUID)} returned for the deleted ship
+   * @return what came back and what the catalogue no longer holds
    */
-  void shipRestored(@NotNull UUID shipId, @NotNull JsonNode captured);
+  @NotNull
+  RestoredLoadouts shipRestored(@NotNull UUID shipId, @NotNull JsonNode captured);
 }

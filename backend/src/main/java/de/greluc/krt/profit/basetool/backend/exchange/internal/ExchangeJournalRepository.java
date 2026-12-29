@@ -34,6 +34,26 @@ import org.springframework.data.repository.query.Param;
 public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournalEntry, UUID> {
 
   /**
+   * The first key of the two-key advisory locks on a member's undos, {@code XUND}; theirs alone.
+   */
+  int UNDO_LOCK_SPACE = 0x58554E44;
+
+  /**
+   * Waits for a running undo of the member's entries and holds the next one off until the
+   * transaction ends.
+   *
+   * @param userId the member
+   * @return {@code 1}
+   */
+  @Query(
+      value =
+          "SELECT 1 FROM pg_advisory_xact_lock("
+              + UNDO_LOCK_SPACE
+              + ", hashtext(CAST(:userId AS text)))",
+      nativeQuery = true)
+  int lockUndo(@Param("userId") UUID userId);
+
+  /**
    * Counts a client's removals of a member's entries of one resource since a point in time, leaving
    * out the ones the member undid.
    *
@@ -82,7 +102,8 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
 
   /**
    * Lists a client's writes to a member's entries since a point in time that are not undone, newest
-   * first, the order an undo walks them.
+   * first, the order an undo walks them. Writes of loadout notes are left out, since no undo covers
+   * them (REQ-LXCH-008).
    *
    * @param userId the member
    * @param clientId the client
@@ -94,12 +115,31 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       SELECT j FROM ExchangeJournalEntry j
       WHERE j.userId = :userId AND j.clientId = :clientId AND j.undoneAt IS NULL
         AND j.recordedAt >= :since
-      ORDER BY j.tx DESC, j.recordedAt DESC, j.id DESC
+        AND j.resource <> ExchangeResource.LOADOUT_NOTE
+      ORDER BY j.seq DESC
       """)
   List<ExchangeJournalEntry> findUndoable(
       @Param("userId") UUID userId,
       @Param("clientId") String clientId,
       @Param("since") Instant since);
+
+  /**
+   * Lists a client's writes to a member's loadouts, active marks and loadout notes that are not
+   * undone.
+   *
+   * @param userId the member
+   * @param clientId the client
+   * @return the writes, newest first
+   */
+  @Query(
+      """
+      SELECT j FROM ExchangeJournalEntry j
+      WHERE j.userId = :userId AND j.clientId = :clientId AND j.undoneAt IS NULL
+        AND j.resource IN (ExchangeResource.LOADOUT, ExchangeResource.LOADOUT_NOTE)
+      ORDER BY j.seq DESC
+      """)
+  List<ExchangeJournalEntry> findLoadoutWrites(
+      @Param("userId") UUID userId, @Param("clientId") String clientId);
 
   /**
    * Sets {@code undoneAt} on the listed entries in one statement, so an undo can mark them even
@@ -113,6 +153,69 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
   @Modifying
   @Query("UPDATE ExchangeJournalEntry j SET j.undoneAt = :undoneAt WHERE j.id IN :ids")
   int markUndone(@Param("ids") Collection<UUID> ids, @Param("undoneAt") Instant undoneAt);
+
+  /**
+   * Keeps on an undone entry how far its undo moved a ship's active mark (REQ-LXCH-008).
+   *
+   * @param id the journal entry
+   * @param shipId the ship
+   * @param found the mark's counter before the first move the undo took back
+   * @param left its counter after the undo
+   * @return how many rows were updated
+   */
+  @Modifying
+  @Query(
+      """
+      UPDATE ExchangeJournalEntry j
+      SET j.undoMarkShipId = :shipId, j.undoMarkFound = :found, j.undoMarkLeft = :left
+      WHERE j.id = :id
+      """)
+  int keepUndoneMark(
+      @Param("id") UUID id,
+      @Param("shipId") UUID shipId,
+      @Param("found") long found,
+      @Param("left") long left);
+
+  /**
+   * Lists how the undos of any client's writes moved the active marks of some of a member's ships.
+   *
+   * @param userId the member
+   * @param shipIds the ships
+   * @return one row per undo and ship
+   */
+  @Query(
+      """
+      SELECT j.undoMarkShipId AS shipId, j.undoMarkFound AS found, j.undoMarkLeft AS left
+      FROM ExchangeJournalEntry j
+      WHERE j.userId = :userId AND j.undoMarkShipId IN :shipIds
+      """)
+  List<UndoneMark> findUndoneMarks(
+      @Param("userId") UUID userId, @Param("shipIds") Collection<UUID> shipIds);
+
+  /** How one undo moved the active mark of a ship. */
+  interface UndoneMark {
+
+    /**
+     * Returns the ship.
+     *
+     * @return the ship's id
+     */
+    UUID getShipId();
+
+    /**
+     * Returns the mark's counter before the first move the undo took back.
+     *
+     * @return the counter
+     */
+    long getFound();
+
+    /**
+     * Returns the mark's counter after the undo.
+     *
+     * @return the counter
+     */
+    long getLeft();
+  }
 
   /**
    * Deletes every entry recorded before a cutoff.
@@ -139,7 +242,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
    * @param clientId the client
    * @return at most ten writes, newest first
    */
-  List<ExchangeJournalEntry> findTop10ByUserIdAndClientIdOrderByRecordedAtDescIdDesc(
+  List<ExchangeJournalEntry> findTop10ByUserIdAndClientIdOrderByRecordedAtDescSeqDesc(
       UUID userId, String clientId);
 
   /**
@@ -152,21 +255,37 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
    * @param since the point in time
    * @return the first write, or empty
    */
-  Optional<ExchangeJournalEntry>
-      findFirstByUserIdAndClientIdAndResourceAndEntityKeyAndRecordedAtAfterOrderByRecordedAtAsc(
-          UUID userId, String clientId, ExchangeResource resource, String entityKey, Instant since);
+  @Query(
+      "SELECT e FROM ExchangeJournalEntry e WHERE e.userId = :userId AND e.clientId = :clientId"
+          + " AND e.resource = :resource AND e.entityKey = :entityKey AND e.recordedAt > :since"
+          + " ORDER BY e.recordedAt ASC, e.seq ASC LIMIT 1")
+  Optional<ExchangeJournalEntry> findFirstWriteAfter(
+      @Param("userId") UUID userId,
+      @Param("clientId") String clientId,
+      @Param("resource") ExchangeResource resource,
+      @Param("entityKey") String entityKey,
+      @Param("since") Instant since);
 
-  /** The scope filter the bulk undo queries share; a {@code null} parameter matches everything. */
+  /**
+   * What the bulk undo queries count: the writes that are not undone and the running shares the
+   * client started. A {@code null} parameter matches everything but the loadout notes, which an
+   * admin does not learn of (REQ-LXCH-008).
+   */
   String BULK_SCOPE =
       """
-      FROM exchange_journal
-      WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
-        AND (CAST(:installationKey AS VARCHAR) IS NULL OR installation_key = :installationKey)
+      FROM (
+        SELECT user_id, installation_key, resource FROM exchange_journal
+        WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+          AND resource <> 'LOADOUT_NOTE'
+        UNION ALL
+        SELECT user_id, installation_key, 'LOADOUT' FROM exchange_share_origin
+        WHERE client_id = :clientId AND created_at >= :since) undoable
+      WHERE (CAST(:installationKey AS VARCHAR) IS NULL OR installation_key = :installationKey)
         AND (CAST(:resource AS VARCHAR) IS NULL OR resource = :resource)
       """;
 
   /**
-   * Lists the members with writes of a client in a bulk undo's scope that are not undone.
+   * Lists the members with something of a client in a bulk undo's scope.
    *
    * @param clientId the client
    * @param since the start of the span
@@ -182,7 +301,7 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       @Param("resource") @Nullable String resource);
 
   /**
-   * Counts a client's writes in a bulk undo's scope that are not undone.
+   * Counts what a bulk undo's scope holds of a client.
    *
    * @param clientId the client
    * @param since the start of the span
@@ -198,8 +317,8 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       @Param("resource") @Nullable String resource);
 
   /**
-   * Counts a client's writes that are not undone since a point in time per member and installation,
-   * for choosing one installation to undo.
+   * Counts what a client did since a point in time and an undo would take back, per member and
+   * installation, for choosing one installation to undo.
    *
    * @param clientId the client
    * @param since the start of the span
@@ -209,8 +328,13 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       value =
           """
           SELECT user_id AS userId, installation_key AS installationKey, COUNT(*) AS entries
-          FROM exchange_journal
-          WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+          FROM (
+            SELECT user_id, installation_key FROM exchange_journal
+            WHERE client_id = :clientId AND undone_at IS NULL AND recorded_at >= :since
+              AND resource <> 'LOADOUT_NOTE'
+            UNION ALL
+            SELECT user_id, installation_key FROM exchange_share_origin
+            WHERE client_id = :clientId AND created_at >= :since) undoable
           GROUP BY user_id, installation_key
           ORDER BY COUNT(*) DESC, user_id, installation_key
           LIMIT 500

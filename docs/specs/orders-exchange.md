@@ -542,9 +542,9 @@ REQ-SEC-058, REQ-OBS-025, REQ-OXCH-001, REQ-OXCH-005, REQ-OXCH-009 · ADR-0408, 
   refusal by a job-order switch counts none (REQ-OXCH-009).
 - **No journal, no undo and no mass-change guard** (REQ-XCH-021, REQ-XCH-022, ADR-0407 point 7): a
   wrong write is repaired in the web, found through the audit viewer's client filter.
-  - The member's undo page under „Verbundene Anwendungen" (`connectedApps.undo.body`) says that job
-    orders are not undone and that a cancel is reopened, and target and comment are set back, in
-    the Basetool.
+  - The member's undo page under „Verbundene Anwendungen" (`connectedApps.undo.body`) says that bank
+    requests and job orders are not undone and that the member changes them in the Basetool. There
+    a cancel is reopened, and target and comment are set back.
   - The admin's bulk-undo page (`admin.exchangeClients.undo.body`) says that bank requests and job
     orders are not undone and that a client's changes to them are found in the audit viewer with
     the client filter.

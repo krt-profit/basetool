@@ -66,6 +66,11 @@ class ExchangeRoutesContractTest {
           assertThat(route.capability())
               .as(method + " " + path.getKey())
               .isEqualTo(scopes.getFirst());
+          assertThat(route.otherCapability()).as(method + " " + path.getKey()).isNull();
+        } else if (route.otherCapability() != null) {
+          assertThat(scopes)
+              .as(method + " " + path.getKey())
+              .containsExactly(route.capability(), route.otherCapability());
         } else {
           assertThat(route.capability())
               .as(method + " " + path.getKey())
@@ -217,6 +222,20 @@ class ExchangeRoutesContractTest {
   }
 
   @Test
+  void aShareCodeOpensWithEitherOfTwoScopes_andNoOtherRouteHasASecondOne() {
+    ExchangeRoutes.Route open =
+        ExchangeRoutes.find("POST", "/exchange/v1/share-codes/open").orElseThrow();
+
+    assertThat(open.capability()).isEqualTo("exchange.loadouts.read");
+    assertThat(open.otherCapability()).isEqualTo("exchange.traderoutes.plan");
+    assertThat(open.admits(Set.of("exchange.loadouts.read"))).isTrue();
+    assertThat(open.admits(Set.of("exchange.traderoutes.plan"))).isTrue();
+    assertThat(open.admits(Set.of("exchange.connect", "exchange.loadouts.write"))).isFalse();
+    assertThat(ExchangeRoutes.ROUTES.stream().filter(route -> route.otherCapability() != null))
+        .containsExactly(open);
+  }
+
+  @Test
   void theChangeDraftBankRequestHomeLocationAndJobOrderRoutesAreTheWrites() {
     Set<String> writes = new TreeSet<>();
     for (ExchangeRoutes.Route route : ExchangeRoutes.ROUTES) {
@@ -236,6 +255,11 @@ class ExchangeRoutesContractTest {
             "/exchange/v1/me/blueprints/changes",
             "/exchange/v1/me/drafts/blueprints",
             "/exchange/v1/me/drafts/refinery-orders",
+            "/exchange/v1/me/loadouts/changes",
+            "/exchange/v1/me/loadouts/take-over",
+            "/exchange/v1/me/loadouts/{id}/notes/changes",
+            "/exchange/v1/me/loadouts/{id}/share",
+            "/exchange/v1/me/loadouts/{id}/share/end",
             "/exchange/v1/me/loaners/changes",
             "/exchange/v1/me/patch-change/home-location",
             "/exchange/v1/me/refinery-orders/changes",

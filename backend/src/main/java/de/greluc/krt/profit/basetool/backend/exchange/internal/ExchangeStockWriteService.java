@@ -45,6 +45,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -180,10 +181,7 @@ public class ExchangeStockWriteService
       @NotNull ExchangeStockChangeSet changeSet,
       @NotNull List<Planned<StockWrite>> plan) {
     return guard.requiresConfirmation(
-        caller,
-        ExchangeResource.STOCK,
-        lotCount(caller.member()),
-        removals(caller, plan, moves(plan)));
+        caller, ExchangeResource.STOCK, lotCount(caller.member()), removals(caller, plan).size());
   }
 
   /**
@@ -202,7 +200,7 @@ public class ExchangeStockWriteService
       @NotNull UUID batch,
       @NotNull List<Planned<StockWrite>> plan,
       boolean dryRun) {
-    Set<Change> moves = moves(plan);
+    Set<Change> removals = dryRun ? Set.of() : removals(caller, plan);
     OfferEffects offers = new OfferEffects();
     Set<String> touched = new HashSet<>();
     Set<String> refused = new HashSet<>();
@@ -219,7 +217,7 @@ public class ExchangeStockWriteService
             offers.reduced += outcome.offers().reduced();
             offers.removed += outcome.offers().removed();
             if (!dryRun) {
-              journal(caller, batch, change, moves, Objects.requireNonNull(outcome.quantity()));
+              journal(caller, batch, change, removals, Objects.requireNonNull(outcome.quantity()));
             }
             touched.add(change.lot().key());
             yield Outcome.APPLIED;
@@ -621,80 +619,52 @@ public class ExchangeStockWriteService
   }
 
   /**
-   * Finds the falling lots that are moves: a fall is a move when the rises of the same material or
-   * item elsewhere in the batch still cover all of it, taken in the batch's order; a fall they do
-   * not cover counts by the removal rules.
-   *
-   * @param plan the plan
-   * @return the falling lots whose whole fall is covered
-   */
-  private static @NotNull Set<Change> moves(@NotNull List<Planned<StockWrite>> plan) {
-    Map<UUID, BigDecimal> rises = new HashMap<>();
-    for (Planned<StockWrite> planned : plan) {
-      if (planned instanceof Write<StockWrite>(Change change)
-          && change.target().compareTo(change.current()) > 0) {
-        rises.merge(
-            change.lot().catalogueId(),
-            change.target().subtract(change.current()),
-            BigDecimal::add);
-      }
-    }
-    Set<Change> moves = Collections.newSetFromMap(new IdentityHashMap<>());
-    for (Planned<StockWrite> planned : plan) {
-      if (planned instanceof Write<StockWrite>(Change change)
-          && change.target().compareTo(change.current()) < 0) {
-        BigDecimal fall = change.current().subtract(change.target());
-        BigDecimal left = rises.getOrDefault(change.lot().catalogueId(), BigDecimal.ZERO);
-        if (left.compareTo(fall) >= 0) {
-          moves.add(change);
-          rises.put(change.lot().catalogueId(), left.subtract(fall));
-        }
-      }
-    }
-    return moves;
-  }
-
-  /**
-   * Counts the batch's removals by the stock rules: a lot set to 0, or cut to at most a tenth of
-   * what it held when the window opened, unless another lot of the same material rises in the same
-   * batch, which makes it a move.
+   * Finds the batch's removals by the stock rules, each lot judged once by what it held before the
+   * batch and what the batch leaves it with: a lot set to 0, or cut to at most a tenth of what it
+   * held when the window opened. A fall the rises of the same material or item in other lots of the
+   * batch cover in whole, taken in the batch's order, is a move and no removal.
    *
    * @param caller the caller
    * @param plan the plan
-   * @param moves the falling lots that are moves
-   * @return the removals
+   * @return the last change of every lot that is removed
    */
-  private long removals(
-      @NotNull ExchangeCaller caller,
-      @NotNull List<Planned<StockWrite>> plan,
-      @NotNull Set<Change> moves) {
-    long removals = 0;
+  private @NotNull Set<Change> removals(
+      @NotNull ExchangeCaller caller, @NotNull List<Planned<StockWrite>> plan) {
+    Map<String, LotFall> lots = new LinkedHashMap<>();
     for (Planned<StockWrite> planned : plan) {
-      if (planned instanceof Write<StockWrite>(Change change) && isRemoval(caller, change, moves)) {
-        removals++;
+      if (planned instanceof Write<StockWrite>(Change change)) {
+        lots.merge(
+            change.lot().key(),
+            new LotFall(change.current(), change),
+            (first, next) -> new LotFall(first.held(), next.last()));
+      }
+    }
+    Map<UUID, BigDecimal> rises = new HashMap<>();
+    lots.values().stream()
+        .filter(lot -> lot.fall().signum() < 0)
+        .forEach(lot -> rises.merge(lot.catalogueId(), lot.fall().negate(), BigDecimal::add));
+    Set<Change> removals = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (LotFall lot : lots.values()) {
+      if (lot.fall().signum() <= 0) {
+        continue;
+      }
+      BigDecimal left = rises.getOrDefault(lot.catalogueId(), BigDecimal.ZERO);
+      if (left.compareTo(lot.fall()) >= 0) {
+        rises.put(lot.catalogueId(), left.subtract(lot.fall()));
+      } else if (isRemoval(caller, lot)) {
+        removals.add(lot.last());
       }
     }
     return removals;
   }
 
-  /**
-   * Whether one change counts as a removal for the mass-change guard.
-   *
-   * @param caller the caller
-   * @param change the change
-   * @param moves the falling lots that are moves
-   * @return {@code true} for a removal
-   */
-  private boolean isRemoval(
-      @NotNull ExchangeCaller caller, @NotNull Change change, @NotNull Set<Change> moves) {
-    if (change.target().compareTo(change.current()) >= 0 || moves.contains(change)) {
-      return false;
-    }
-    if (change.target().signum() == 0) {
+  private boolean isRemoval(@NotNull ExchangeCaller caller, @NotNull LotFall lot) {
+    BigDecimal target = lot.last().target();
+    if (target.signum() == 0) {
       return true;
     }
-    BigDecimal start = windowStart(caller, change.lot().key()).orElse(change.current());
-    return start.signum() > 0 && change.target().compareTo(start.multiply(REMOVAL_SHARE)) <= 0;
+    BigDecimal start = windowStart(caller, lot.last().lot().key()).orElse(lot.held());
+    return start.signum() > 0 && target.compareTo(start.multiply(REMOVAL_SHARE)) <= 0;
   }
 
   /**
@@ -707,7 +677,7 @@ public class ExchangeStockWriteService
   private @NotNull Optional<BigDecimal> windowStart(
       @NotNull ExchangeCaller caller, @NotNull String lotKey) {
     return journalRepository
-        .findFirstByUserIdAndClientIdAndResourceAndEntityKeyAndRecordedAtAfterOrderByRecordedAtAsc(
+        .findFirstWriteAfter(
             caller.member(),
             caller.clientId(),
             ExchangeResource.STOCK,
@@ -723,14 +693,14 @@ public class ExchangeStockWriteService
       ExchangeCaller caller,
       UUID batch,
       Change change,
-      Set<Change> moves,
+      Set<Change> removals,
       StockLotWritePlans.QuantityChange quantity) {
     journalService.record(
         caller,
         batch,
         ExchangeJournalAction.STOCK_SET_QUANTITY,
         change.lot().key(),
-        isRemoval(caller, change, moves),
+        removals.contains(change),
         ExchangeStockJournal.State.of(
                 change.current(), change.lot().unit(), quantity.before(), change.step())
             .toJournal(),
@@ -879,4 +849,21 @@ public class ExchangeStockWriteService
       @NotNull List<StockRow> rows,
       @Nullable StockLotWritePlans.Confirmed confirmed)
       implements StockWrite {}
+
+  /**
+   * What a batch does to one lot in all.
+   *
+   * @param held what the lot held before the batch
+   * @param last the batch's last change of the lot
+   */
+  private record LotFall(@NotNull BigDecimal held, @NotNull Change last) {
+
+    private @NotNull UUID catalogueId() {
+      return last.lot().catalogueId();
+    }
+
+    private @NotNull BigDecimal fall() {
+      return held.subtract(last.target());
+    }
+  }
 }

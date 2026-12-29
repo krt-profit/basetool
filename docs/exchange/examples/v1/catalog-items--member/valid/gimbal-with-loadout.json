@@ -31,7 +31,8 @@
         "uneditable"
       ],
       "itemBt": "9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b",
-      "itemGuid": "4f5e6d7c-8b9a-4a0b-9c1d-2e3f4a5b6c7d"
+      "itemGuid": "4f5e6d7c-8b9a-4a0b-9c1d-2e3f4a5b6c7d",
+      "slotKind": "WEAPON_GUN"
     },
     {
       "path": "hardpoint_class_2/magazine_attach",
@@ -58,7 +59,8 @@
         "uneditable"
       ],
       "portTags": [],
-      "requiredTags": []
+      "requiredTags": [],
+      "slotKind": "WEAPON_GUN"
     }
   ],
   "tags": [],

@@ -84,6 +84,7 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   static final String READ = "exchange.traderoutes.read";
   static final String WRITE = "exchange.traderoutes.write";
   static final String HANGAR = "exchange.hangar.read";
+  static final String LOADOUTS = "exchange.loadouts.read";
 
   private static final String GATEWAY = "55555555-5555-5555-5555-555555555555";
   private static final String INSTALLATION = "Kx9_" + "t".repeat(39);

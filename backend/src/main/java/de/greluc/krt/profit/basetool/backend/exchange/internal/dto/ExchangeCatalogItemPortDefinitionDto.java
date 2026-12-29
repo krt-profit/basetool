@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param flags the port's flags without a leading {@code $}
  * @param portTags the tags the port offers
  * @param requiredTags the tags an item must carry to fit the port
+ * @param slotKind the kind of loadout slot the port is, absent when a loadout does not offer it
  */
 public record ExchangeCatalogItemPortDefinitionDto(
     int container,
@@ -47,7 +50,8 @@ public record ExchangeCatalogItemPortDefinitionDto(
     @NotNull @Unmodifiable List<String> types,
     @NotNull @Unmodifiable List<String> flags,
     @NotNull @Unmodifiable List<String> portTags,
-    @NotNull @Unmodifiable List<String> requiredTags) {
+    @NotNull @Unmodifiable List<String> requiredTags,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable LoadoutSlotKind slotKind) {
 
   /** Copies the lists. */
   public ExchangeCatalogItemPortDefinitionDto {

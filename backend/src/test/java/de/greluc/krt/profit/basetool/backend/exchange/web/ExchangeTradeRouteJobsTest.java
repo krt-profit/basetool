@@ -276,9 +276,8 @@ class ExchangeTradeRouteJobsTest {
   }
 
   @Test
-  void aHangarShipNeedsTheHangarScopeAndCountsWithItsDefaultLoadout() throws Exception {
-    String hangarShip = "{\"ships\":[{\"hangarShip\":\"%s\"%s}]}";
-    String unknown = hangarShip.formatted(new UUID(7, 9), "");
+  void aHangarShipNeedsTheHangarScope() throws Exception {
+    String unknown = "{\"ships\":[{\"hangarShip\":\"%s\"}]}".formatted(new UUID(7, 9));
     assertRefused(search(unknown), 403, "SCOPE_MISSING");
 
     assertThat(
@@ -287,17 +286,6 @@ class ExchangeTradeRouteJobsTest {
                 .path("pointer")
                 .asString())
         .isEqualTo("/ships/0/hangarShip");
-    for (String loadout :
-        new String[] {
-          "{\"kind\":\"ACTIVE\"}",
-          "{\"kind\":\"STORED\",\"loadoutId\":\"%s\"}".formatted(new UUID(7, 10))
-        }) {
-      assertRefused(
-          world.send(
-              SEARCH, hangarShip.formatted(new UUID(7, 9), ",\"loadout\":" + loadout), WITH_HANGAR),
-          403,
-          "SCOPE_MISSING");
-    }
   }
 
   @Test

@@ -38,8 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022),
  * their open pages about every loadout whose condition it changed, and other modules which loadouts
- * have a changed status (REQ-LXCH-003). {@link LoadoutImportWindow} follows up on what members save
- * until the import commits. It writes no loadout.
+ * have a changed status (REQ-LXCH-003). {@link LoadoutStatusRechecks} follows up on what members
+ * save until the import commits. It writes no loadout.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,6 +50,7 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
   private final ApplicationEventPublisher eventPublisher;
   private final LoadoutLiveSync liveSync;
   private final LoadoutStatusAnnouncer announcer;
+  private final LoadoutStatusRechecks rechecks;
 
   @Override
   public @NotNull CatalogueApplied beforeApply() {
@@ -59,7 +60,7 @@ public class LoadoutImportObserver implements CatalogueApplyObserver {
       notifyOwners(before, after);
       refreshPages(before, after);
       announceStatuses(before, after);
-      eventPublisher.publishEvent(LoadoutsJudged.of(after));
+      rechecks.note(LoadoutsJudged.all(after));
     };
   }
 

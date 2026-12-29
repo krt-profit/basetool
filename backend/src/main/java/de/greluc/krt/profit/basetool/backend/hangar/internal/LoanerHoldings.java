@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.NewLoaner;
@@ -90,6 +91,7 @@ class LoanerHoldings {
   private final LoanerRowRepository rows;
   private final ShipRepository shipRepository;
   private final HangarShipRemoval shipRemoval;
+  private final ShipLoadoutObserver shipLoadoutObserver;
   private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   private final HomeLocationPreference homeLocations;
   private final UserRepository userRepository;
@@ -229,10 +231,10 @@ class LoanerHoldings {
   }
 
   /**
-   * Applies a plan. It locks every loaner row it writes at once, in ascending id order, rewrites
-   * the granting types of the kept loaners whose types changed, which brings each into the
-   * exchange's loaner feed (REQ-XCH-058), then removes and adds loaners; every member whose loaners
-   * it touched has their hangar pages refreshed after the commit.
+   * Applies a plan. It locks every loaner row it writes and then their active marks, each at once
+   * and in ascending id order, rewrites the granting types of the kept loaners whose types changed,
+   * which brings each into the exchange's loaner feed (REQ-XCH-058), then removes and adds loaners;
+   * every member whose loaners it touched has their hangar pages refreshed after the commit.
    *
    * @param plan what to rewrite, add and remove
    * @param trigger what made the members reconcile
@@ -248,6 +250,7 @@ class LoanerHoldings {
     Set<UUID> written = plan.writtenRows();
     if (!written.isEmpty()) {
       shipRepository.lockIds(written);
+      shipLoadoutObserver.holdMarks(written);
     }
     Set<UUID> regranted = new TreeSet<>();
     for (RegrantedLoaner loaner : plan.regranted()) {

@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOp
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Mark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeShipJournal.State;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRef;
@@ -38,6 +39,9 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -64,7 +68,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExchangeShipWriteService
     implements ExchangeChangeSetAdapter<ExchangeShipChangeSet, ExchangeShipWriteService.Change> {
 
-  private static final String CLIENT_CHANNEL = "client";
   private static final String LTI = "LTI";
 
   /** The reason of a ship the member does not own or the server does not know. */
@@ -75,9 +78,6 @@ public class ExchangeShipWriteService
 
   /** The refusal of a version the ship no longer has, or of a linked id sent without its ship. */
   static final String VERSION_CONFLICT = ExchangeReasons.VERSION_CONFLICT;
-
-  /** The refusal of linking a ship the installation already links to another id. */
-  static final String LINK_TARGET_TAKEN = "LINK_TARGET_TAKEN";
 
   /** The refusal of bringing back a ship removed by another channel or installation. */
   static final String REMOVED_ELSEWHERE = ExchangeReasons.REMOVED_ELSEWHERE;
@@ -94,17 +94,13 @@ public class ExchangeShipWriteService
    */
   static final String ORIGIN_LOCKED = "ORIGIN_LOCKED";
 
-  /**
-   * The refusal of a {@code link}, an {@code upsert} with {@code shipId} or a {@code remove} that
-   * names one of the member's loaners, which no ship op locks, changes or counts (REQ-XCH-017).
-   */
-  static final String IS_LOANER = "IS_LOANER";
-
   private final ExchangeLocationResolver locationResolver;
   private final ShipRepository shipRepository;
   private final ExchangeShipTypeResolution shipTypeResolution;
   private final ExchangeShipLinks shipLinks;
   private final ShipCommands shipCommands;
+  private final LoadoutStateReader states;
+  private final LoadoutBatch loadouts;
   private final ExchangeChangeRepository changeRepository;
   private final ExchangePatchRemovals patchRemovals;
   private final ExchangeJournalService journalService;
@@ -185,8 +181,8 @@ public class ExchangeShipWriteService
    * Writes the planned links, creates, updates and removals, then brings the member's loaners in
    * line once, counting the loaners it added and removed and the mission units the removals, the
    * retypes to a concept type and the removed loaners detach, and refreshes the member's hangar
-   * afterwards; a dry run counts none. The mission units of the ships the batch removes or retypes
-   * are locked together before the first op writes.
+   * afterwards; a dry run counts none. When the batch removes or retypes a ship, the mission units
+   * and then the active marks of the member's ships are locked together before the first op writes.
    *
    * @param caller the caller
    * @param batch the change set's id
@@ -203,7 +199,9 @@ public class ExchangeShipWriteService
     if (!dryRun
         && plan.stream()
             .anyMatch(p -> p instanceof Write<Change>(Change change) && takesShipAway(change))) {
-      shipCommands.lockMissionUnits(shipRepository.lockIdsOwnedBy(List.of(caller.member())));
+      List<UUID> held = shipRepository.lockIdsOwnedBy(List.of(caller.member()));
+      shipCommands.lockMissionUnits(held);
+      loadouts.holdMarks(held);
     }
     return new Execution<>() {
       private int detached;
@@ -294,7 +292,7 @@ public class ExchangeShipWriteService
     Optional<Ship> ship = ownShip(caller, rawId, touched);
     if (ship.isEmpty()) {
       return isLoaner(caller, ExchangeIds.parse(rawId))
-          ? ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER)
+          ? ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_LOANER)
           : ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
     }
     UUID shipId = ship.get().getId();
@@ -303,7 +301,7 @@ public class ExchangeShipWriteService
       return ExchangeChangeSetAdapter.skip(UNCHANGED, null);
     }
     if (linked != null) {
-      return ExchangeChangeSetAdapter.skip(REJECTED, LINK_TARGET_TAKEN);
+      return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.LINK_TARGET_TAKEN);
     }
     links.link(externalId, shipId);
     return ExchangeChangeSetAdapter.write(new Link(externalId, shipId));
@@ -372,7 +370,7 @@ public class ExchangeShipWriteService
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
       if (isLoaner(caller, shipId)) {
-        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+        return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_LOANER);
       }
       return shipId != null && shipRepository.existsById(shipId)
           ? ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON)
@@ -396,7 +394,7 @@ public class ExchangeShipWriteService
     }
     String linked = links.externalOf(ownedId);
     if (linked != null && !linked.equals(externalId)) {
-      return ExchangeChangeSetAdapter.skip(REJECTED, LINK_TARGET_TAKEN);
+      return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.LINK_TARGET_TAKEN);
     }
     UnitMove move =
         unit == null || Objects.equals(unit.orgUnitId(), ship.owningOrgUnitId())
@@ -470,7 +468,7 @@ public class ExchangeShipWriteService
     if (tombstone.isEmpty()) {
       return ExchangeChangeSetAdapter.skip(UNMATCHED, UNMATCHED_REASON);
     }
-    if (!Boolean.TRUE.equals(op.override()) && !writtenBy(caller, tombstone.get())) {
+    if (!Boolean.TRUE.equals(op.override()) && !tombstone.get().isWrittenBy(caller)) {
       ExchangePatchChangeRefDto patchChange = patchRemovals.patchChangeOf(tombstone.get());
       return patchChange == null
           ? ExchangeChangeSetAdapter.skip(REJECTED, REMOVED_ELSEWHERE)
@@ -523,7 +521,7 @@ public class ExchangeShipWriteService
     Optional<Ship> locked = lockOwn(caller, shipId);
     if (locked.isEmpty()) {
       if (isLoaner(caller, shipId)) {
-        return ExchangeChangeSetAdapter.skip(REJECTED, IS_LOANER);
+        return ExchangeChangeSetAdapter.skip(REJECTED, ExchangeReasons.IS_LOANER);
       }
       boolean known =
           shipId != null
@@ -596,6 +594,7 @@ public class ExchangeShipWriteService
         yield 0;
       }
       case Update update -> {
+        final Mark active = update.retypes() ? activeMark(caller, update.shipId()) : null;
         State after = update.before();
         int detached = 0;
         if (update.changes()) {
@@ -620,8 +619,12 @@ public class ExchangeShipWriteService
             ExchangeJournalAction.SHIP_UPSERT,
             update.shipId().toString(),
             update.removal(),
-            update.before().toJournal(),
-            after.toJournal());
+            ExchangeShipJournal.writtenState(update.before(), active),
+            ExchangeShipJournal.writtenState(
+                after,
+                active == null
+                    ? null
+                    : Mark.of(states.activeOf(caller.member(), update.shipId()))));
         yield detached;
       }
       case Remove remove -> {
@@ -640,6 +643,18 @@ public class ExchangeShipWriteService
         yield detached;
       }
     };
+  }
+
+  /**
+   * Reads the active mark a retype is about to clear.
+   *
+   * @param caller the caller
+   * @param shipId the ship
+   * @return the mark, or {@code null} while no loadout is active
+   */
+  private @Nullable Mark activeMark(@NotNull ExchangeCaller caller, @NotNull UUID shipId) {
+    ActiveLoadoutDto active = states.activeOf(caller.member(), shipId);
+    return active.loadoutId() == null ? null : Mark.of(active);
   }
 
   /**
@@ -703,19 +718,6 @@ public class ExchangeShipWriteService
     return shipId == null
         ? Optional.empty()
         : shipRepository.lockOwnedById(shipId, caller.member());
-  }
-
-  /**
-   * Whether the latest change of an entry came from this installation.
-   *
-   * @param caller the caller
-   * @param change the latest change
-   * @return whether the caller's installation wrote it
-   */
-  private static boolean writtenBy(@NotNull ExchangeCaller caller, @NotNull ExchangeChange change) {
-    return CLIENT_CHANNEL.equals(change.getSourceChannel())
-        && caller.clientId().equals(change.getSourceClient())
-        && caller.installationKey().equals(change.getSourceKey());
   }
 
   /**
@@ -824,7 +826,12 @@ public class ExchangeShipWriteService
       boolean changes,
       boolean removal,
       @Nullable UnitMove move)
-      implements Change {}
+      implements Change {
+
+    private boolean retypes() {
+      return !Objects.equals(before.shipType(), dto.shipTypeId());
+    }
+  }
 
   /**
    * A change of a ship's org unit behind its unit counter.

@@ -64,6 +64,10 @@ class ExchangeChangeFeedTriggerIntegrationTest {
           "ship",
           "ship_type",
           "hangar_loaner_hidden",
+          "ship_loadout",
+          "ship_active_loadout",
+          "ship_loadout_note",
+          "share_code",
           "refinery_order",
           "refinery_good",
           "org_unit",
@@ -101,7 +105,7 @@ class ExchangeChangeFeedTriggerIntegrationTest {
     List<String> triggered =
         jdbc.queryForList(
             """
-            SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+            SELECT DISTINCT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
             WHERE NOT t.tgisinternal AND t.tgname LIKE 'trg_%_exchange_change'
             """,
             String.class);

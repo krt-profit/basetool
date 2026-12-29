@@ -40,6 +40,7 @@ public class ExchangeTradeRouteJobService {
   private final TradeRouteReferenceReader references;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteJobAnswers answers;
+  private final TradeRouteLoadouts loadouts;
 
   /**
    * Starts a search.
@@ -55,11 +56,13 @@ public class ExchangeTradeRouteJobService {
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
     requests.requireShips(asked.ships(), authentication);
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
     TradeRouteReferenceReader.Resolved<RouteRequest> request =
-        references.resolve(known -> requests.request(asked, "", known));
+        references.resolve(known -> requests.request(asked, "", known, access));
     return answers.job(
         request.calling(
-            () -> planning.search(caller.member(), TradeRouteChannel.of(caller), request.value())));
+            () -> planning.search(caller.member(), TradeRouteChannel.of(caller), request.value())),
+        access);
   }
 
   /**
@@ -73,7 +76,7 @@ public class ExchangeTradeRouteJobService {
   @NotNull
   public ExchangeTradeRouteJobDto read(
       @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
-    return answers.job(holdings.job(jobId, caller, authentication));
+    return answers.job(holdings.job(jobId, caller, authentication), loadouts.of(authentication));
   }
 
   /**
@@ -88,6 +91,8 @@ public class ExchangeTradeRouteJobService {
   public ExchangeTradeRouteJobDto stop(
       @NotNull UUID jobId, @NotNull ExchangeCaller caller, @NotNull Authentication authentication) {
     RouteJob job = holdings.job(jobId, caller, authentication);
-    return answers.job(planning.stop(caller.member(), TradeRouteChannel.of(caller), job.id()));
+    return answers.job(
+        planning.stop(caller.member(), TradeRouteChannel.of(caller), job.id()),
+        loadouts.of(authentication));
   }
 }

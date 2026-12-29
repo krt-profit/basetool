@@ -79,6 +79,8 @@ app:
   loadouts:
     report-retention:
       enabled: false
+    status-recheck:
+      enabled: false
   notifications:
     retention:
       enabled: false
