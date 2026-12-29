@@ -853,6 +853,19 @@ test('the focus on the cleared form’s own button does not hold its section bac
     assert.deepEqual(r.refreshed, [['order']]);
 });
 
+test('a receiver recheck respects focus until the control disappears', () => {
+    const r = signalReceiver();
+    r.h.document.activeElement = r.fake.saveButton;
+    r.change('order');
+    r.receiver.flushReadyDeferred(r.fake.orderForm);
+    assert.deepEqual(r.refreshed, []);
+    assert.equal(r.fake.pills.length, 1);
+    r.h.document.activeElement = null;
+    r.receiver.flushReadyDeferred();
+    assert.deepEqual(r.refreshed, [['order']]);
+    assert.equal(r.fake.pills[0].removed, true);
+});
+
 test('the focus elsewhere in the section still holds it back once the form is cleared', () => {
     const r = signalReceiver();
     r.h.marks.mark(r.fake.orderForm);

@@ -996,10 +996,14 @@ reset, and focus inside that form, such as on its save or discard button, no lon
 A re-render the page starts by itself drops the changes of that section known when it started, so no
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every
 change when it fails.
-For sections managed by `krtPageSections`, a live update waits for the page's own read of the same
-container to finish before starting a new read. This also applies when the updates button or a
-settled form releases the change. Other containers can refresh independently. The receiver checks
-focus and unsaved edits again for any remaining change. A failed live read never schedules itself.
+For sections managed by `krtPageSections`, each announcement identifies its dependent sections before
+coalescing. Each affected section keeps its latest change and can resume independently without
+refreshing its siblings again. Live reads wait for a local read of the same container, including
+targets selected after an asynchronous check. If a local read interrupts a live read, the interrupted
+change waits under the same rules. A failed live read never schedules itself.
+The updates button, a settled form and an explicit receiver recheck all respect local reads. Only
+the change released by saving or resetting a form may ignore focus on the control that was focused
+at release. The receiver checks again for a different focused control or new edits before writing.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
 `--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
 button, also where the bar rests at the end of the page.

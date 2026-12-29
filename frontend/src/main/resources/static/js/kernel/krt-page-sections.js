@@ -131,7 +131,10 @@ function create(config) {
      * @returns {Promise<boolean>} whether the fragment was shown
      */
     async function swapSection(section, url, keys, canApply) {
-        const finish = receiver?.beginRefresh(canApply ? undefined : section.container);
+        const finish = receiver?.beginRefresh(
+            section.container,
+            canApply && (() => keys.forEach(canApply)),
+        );
         let shown = false;
         try {
             const dict = /** @type {KrtI18nDict} */ ((config.dict && config.dict()) || {});
@@ -173,7 +176,12 @@ function create(config) {
             list.map((sectionKey) => {
                 const cfg = sections[sectionKey];
                 const url = cfg && config.pageUrl ? config.pageUrl() : null;
-                if (!cfg || !url || !document.querySelector(cfg.container)) {
+                if (
+                    !cfg ||
+                    !url ||
+                    !document.querySelector(cfg.container) ||
+                    canApply?.(sectionKey) === false
+                ) {
                     return Promise.resolve(false);
                 }
                 const swapKey = `${cfg.container}|${cfg.fragmentValue || ''}`;

@@ -532,7 +532,7 @@ interface KrtPageSection {
 type KrtSectionContainer =
     string | { container?: string | null; signal?: boolean; refreshWhileModalOpen?: boolean };
 
-/** Defers a section behind the pill and returns false if it became busy during the read. */
+/** Keeps a live change pending while a local read owns the section or an edit holds it back. */
 type KrtSectionGuard = (sectionKey: string) => boolean;
 
 /** The configuration of a receiver built by `krtLiveSync.createReceiver`. */
@@ -575,10 +575,12 @@ interface KrtReceiver {
     /** Applies the changed sections, or every section when the list is empty or absent. */
     apply(incomingSections: string[] | null | undefined): void;
     /**
-     * Pass the container selector for a local read so live updates wait for its result.
+     * Pass a callback for a live read to keep its changes if a local read interrupts it.
      * Finish each read with the keys it displayed, or an empty list on failure.
      */
-    beginRefresh(container?: string): (refreshed: string[]) => void;
+    beginRefresh(container?: string, onInterrupted?: () => void): (refreshed: string[]) => void;
+    /** Rechecks deferred changes against current focus, edits and local reads. */
+    flushReadyDeferred(): void;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }
