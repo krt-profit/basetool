@@ -32,6 +32,8 @@ class PlatformManifests(NamedTuple):
 
     runtime: str
     evidence: str
+    runtime_size: int
+    evidence_size: int
 
 
 def digest(value: str) -> str:
@@ -47,16 +49,19 @@ def children(index: dict[str, Any], platforms: tuple[str, ...]) -> dict[str, Pla
         raise ValueError("Expected an OCI image index")
     images: dict[str, str] = {}
     subjects: dict[str, str] = {}
-    seen: set[str] = set()
+    sizes: dict[str, int] = {}
     for entry in index["manifests"]:
         if entry["mediaType"] != MANIFEST_MEDIA:
             raise ValueError("Expected a manifest descriptor")
         platform = entry["platform"]
         name = f"{platform['os']}/{platform['architecture']}"
         child = digest(entry["digest"])
-        if child in seen:
+        size = entry.get("size")
+        if type(size) is not int or size <= 0:
+            raise ValueError("Missing or invalid manifest size")
+        if child in sizes:
             raise ValueError("Repeated manifest digest")
-        seen.add(child)
+        sizes[child] = size
         if name == "unknown/unknown":
             annotations = entry["annotations"]
             if annotations.get("vnd.docker.reference.type") != "attestation-manifest":
@@ -73,7 +78,10 @@ def children(index: dict[str, Any], platforms: tuple[str, ...]) -> dict[str, Pla
         raise ValueError("Missing runtime platform")
     if sorted(subjects) != sorted(images.values()):
         raise ValueError("Incorrect BuildKit attestation subjects")
-    return {name: PlatformManifests(child, subjects[child]) for name, child in images.items()}
+    return {
+        name: PlatformManifests(child, subjects[child], sizes[child], sizes[subjects[child]])
+        for name, child in images.items()
+    }
 
 
 def inspect(ref: str, *options: str) -> dict[str, Any]:
@@ -143,7 +151,7 @@ def assemble(
     selected = create_index(image, sources, work / f"{module}.json")
     actual = checked_index(f"{image}@{selected}", revision)
     if actual != expected:
-        raise ValueError(f"{module} merged an unexpected platform digest")
+        raise ValueError(f"{module} merged an unexpected platform descriptor")
     return selected, actual
 
 

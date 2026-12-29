@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import release_index as release
+import yaml
 
 REVISION = "a" * 40
 IMAGE = "ghcr.io/example/service"
@@ -38,11 +40,13 @@ def index(*platforms: str) -> dict:
                 {
                     "mediaType": release.MANIFEST_MEDIA,
                     "digest": sha(i),
+                    "size": 512,
                     "platform": {"os": "linux", "architecture": name.split("/")[1]},
                 },
                 {
                     "mediaType": release.MANIFEST_MEDIA,
                     "digest": sha(10 + i),
+                    "size": 256,
                     "platform": {"os": "unknown", "architecture": "unknown"},
                     "annotations": {
                         "vnd.docker.reference.type": "attestation-manifest",
@@ -72,6 +76,28 @@ class ReleaseIndexTest(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.work = Path(self.directory.name)
 
+    def test_manual_plan_uses_the_source_tag_input(self) -> None:
+        workflow = Path(__file__).resolve().parents[1] / "workflows" / "release-images.yml"
+        steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["plan"]["steps"]
+        decide = next(step for step in steps if step.get("id") == "decide")
+        source = next(step for step in steps if step.get("id") == "source-tag")
+        self.assertIn("type=sha", source["with"]["tags"])
+        output = self.work / "outputs"
+        env = {
+            "PATH": os.environ["PATH"],
+            "GITHUB_OUTPUT": str(output),
+            "GITHUB_STEP_SUMMARY": str(self.work / "summary"),
+            "EVENT_NAME": "workflow_dispatch",
+        }
+        if decide["env"].get("SOURCE_TAG") == "${{ steps.source-tag.outputs.version }}":
+            env["SOURCE_TAG"] = "sha-1234567"
+        result = subprocess.run(
+            ["bash", "-c", decide["run"]], env=env, check=False, capture_output=True, text=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("a manual run always builds", result.stdout)
+        self.assertIn("skip=false", output.read_text(encoding="utf-8"))
+
     def test_requires_exactly_two_distinct_platforms(self) -> None:
         for bad in (index(AMD64), index(AMD64, ARM64, ARM64), index()):
             with self.assertRaises(ValueError):
@@ -80,6 +106,19 @@ class ReleaseIndexTest(unittest.TestCase):
         repeated["manifests"][2]["digest"] = sha(0)
         with self.assertRaises(ValueError):
             release.children(repeated, release.PLATFORMS)
+
+    def test_requires_positive_integer_sizes_for_runtime_and_evidence(self) -> None:
+        for position in (0, 1):
+            for size in (None, False, True, 0, -1, 1.5, "512"):
+                with self.subTest(position=position, size=size):
+                    bad = index(AMD64, ARM64)
+                    descriptor = bad["manifests"][position]
+                    if size is None:
+                        del descriptor["size"]
+                    else:
+                        descriptor["size"] = size
+                    with self.assertRaisesRegex(ValueError, "manifest size"):
+                        release.children(bad, release.PLATFORMS)
 
     def test_requires_complete_attestation_coverage(self) -> None:
         bad = index(AMD64, ARM64)
@@ -125,8 +164,8 @@ class ReleaseIndexTest(unittest.TestCase):
                 (
                     sha(4),
                     {
-                        AMD64: release.PlatformManifests(sha(0), sha(10)),
-                        ARM64: release.PlatformManifests(sha(1), sha(11)),
+                        AMD64: release.PlatformManifests(sha(0), sha(10), 512, 256),
+                        ARM64: release.PlatformManifests(sha(1), sha(11), 512, 256),
                     },
                 ),
             )
@@ -135,8 +174,10 @@ class ReleaseIndexTest(unittest.TestCase):
             )
             self.assertEqual(lookup.call_args.args[0], f"{IMAGE}@{sha(4)}")
         for changed in (
-            release.PlatformManifests(sha(5), sha(10)),
-            release.PlatformManifests(sha(0), sha(15)),
+            release.PlatformManifests(sha(0), sha(10), 513, 256),
+            release.PlatformManifests(sha(0), sha(10), 512, 257),
+            release.PlatformManifests(sha(5), sha(10), 512, 256),
+            release.PlatformManifests(sha(0), sha(15), 512, 256),
         ):
             with (
                 patch.object(release, "create_index", return_value=sha(4)),
