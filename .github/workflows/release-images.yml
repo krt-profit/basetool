@@ -113,7 +113,6 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           SHA: ${{ github.sha }}
           BEFORE: ${{ github.event.before }}
-          SOURCE_TAG: ${{ steps.source-tag.outputs.version }}
           IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool
           MAX_REUSE_AGE_HOURS: '168'
         run: |
