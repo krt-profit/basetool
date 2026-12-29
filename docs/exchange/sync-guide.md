@@ -247,6 +247,12 @@ a refusal included: a retry under the key runs again and tells the present state
 
 ### When the answer was lost
 
+**Shared stock across the 1.31.0 update.** If the request might have reached 1.30.4, check
+bookings and current stock first. A confirmation link issued there carries no durable key,
+even when opened after the update. A retry can book twice. Stop if the outcome is uncertain.
+Request only changes known to be missing. Use a fresh key for a changed request.
+The retry instructions below assume the original shared stock request reached 1.31.0 or later.
+
 After a `502` a change set may have been applied: the gateway stopped waiting, the answer is lost, and
 a retry under the same key runs the set again, except for org stock. When only your own connection
 broke, the gateway normally keeps the answer and the retry gets it. Without any answer you cannot

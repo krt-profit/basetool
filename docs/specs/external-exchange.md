@@ -3721,6 +3721,10 @@ a stale one is refused `VERSION_CONFLICT` for that op (see *Per op* below). Only
   staged with, so neither a second confirmation nor a repeat by the client books again. A repeat
   counts `basetool_exchange_writes_total{resource="org_stock", outcome="replayed"}` once and no op,
   and a second confirmation does not count as confirmed again.
+  - This protection starts with keyed writes on 1.31.0. A confirmation
+    staged on 1.30.4 carries no key, even when opened after the update. Check the bookings and
+    current stock before sending any missing changes. Do not retry an uncertain booking.
+    *`ExchangeOrgStockRepeatTest.aSetWithoutAKeyIsBookedAndNotKept`*
   - The result is the one of the first request, also after an undo, after the entries changed or were
     removed, and after the member lost the unit or the right to write to its pool; what the pool holds
     is read from the entries.
