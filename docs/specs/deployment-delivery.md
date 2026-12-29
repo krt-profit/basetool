@@ -5165,6 +5165,9 @@ and must send no telemetry to another service.
       require exactly one successful marker per expected module. Synchronizing testing
       requires a successful tag move. Creating a release tag and publishing a verified
       draft each require their own completed write. A skipped write cannot qualify.
+- [ ] Verify the raw index against the attested digest during each protected signing
+      step on `main` and tags. Require a successful read and check for the trial marker.
+      Only release tag pushes stage and upload index evidence after cleanup.
 - [ ] Install the pinned Cosign release once per promotion job, before the guard or
       verify-only operation. Allow promotion and base proposals to refresh cached TUF
       metadata without granting either job access to signing services. Base proposals

@@ -53,7 +53,10 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
    operation. Do not cut a release or move a tag solely to test this policy. Check each
    required job and matrix leg. Confirm that all expected steps actually ran, that no
    `other` packets appeared and that the final **Clean egress trial** step succeeded.
-   A skipped publication or a read-only retry cannot establish write-path coverage.
+   All six release signers must fetch the raw index with Buildx and verify the attested
+   digest inside the guard on `main` and on release tags. Only a tag push stages and uploads
+   the proof after cleanup. A skipped publication or a read-only retry cannot establish
+   write-path coverage.
    Tagging requires creation of the tag. Publication requires a completed write of the
    verified draft. Existing tags and already complete releases do not qualify.
    The testing synchronization marker requires a successful tag move. If testing stays

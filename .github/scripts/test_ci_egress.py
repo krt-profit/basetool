@@ -435,7 +435,8 @@ class WiringTests(unittest.TestCase):
                 if source == "base-images":
                     self.assertLess(actions.index("actions/download-artifact"), start)
                 else:
-                    self.assertTrue(login < by_id["provenance"] < finish)
+                    self.assertTrue(login < by_id["provenance"] < by_id["verified_index"] < finish)
+                    self.assertTrue(finish < by_id["stage_index"] < upload)
             if name in {"sign", "tag"} and source != "base-images":
                 self.assertFalse(
                     any(s.get("uses", "").startswith("actions/checkout@") for s in steps)
