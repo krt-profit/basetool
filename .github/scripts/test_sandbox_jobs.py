@@ -10,6 +10,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+import sandbox_image_plan
 import yaml
 
 GITHUB = Path(__file__).resolve().parents[1]
@@ -44,6 +45,19 @@ class SandboxJobTest(unittest.TestCase):
                     self.assertTrue(all(access == "read" for access in permissions.values()))
         self.assertEqual(self.jobs["build"]["needs"], ["ref-guard", "plan"])
         self.assertEqual(self.jobs["publish"]["needs"], ["ref-guard", "build"])
+
+    def test_base_proposal_exercises_each_affected_sandbox(self):
+        apps = ["backend", "frontend", "ingest"]
+        dockerfile = "docker/app/Dockerfile"
+        proposal = ["docker/base-images.json", dockerfile, "docker/keycloak-server/Dockerfile"]
+        for changed, images in (([dockerfile], apps), (proposal, [*apps, "keycloak"])):
+            with self.subTest(files=changed):
+                rows = sandbox_image_plan.plan(changed)
+                self.assertEqual(
+                    [(row["image"], row["arch"]) for row in rows],
+                    [(name, "amd64") for name in images],
+                )
+        self.assertIn("docker/app/**", self.workflow["on"]["pull_request"]["paths"])
 
     def test_internal_and_fork_pull_requests_run_the_same_checks_without_login(self):
         check = self.jobs["check"]

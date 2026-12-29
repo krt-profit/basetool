@@ -25,6 +25,7 @@ WIRE_RECORDS = (
 IMAGES_BY_PATH = (
     ("frontend/build.gradle.kts", ("frontend",)),
     (WIRE_RECORDS, ("frontend",)),
+    ("docker/app/", APPS),
     ("docker/keycloak-server/", ("keycloak",)),
     ("docker/sandbox/keycloak/", ("keycloak",)),
     ("docker/sandbox/SANDBOX", APPS),
