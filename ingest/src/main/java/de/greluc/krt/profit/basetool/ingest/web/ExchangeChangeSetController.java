@@ -354,7 +354,7 @@ public class ExchangeChangeSetController {
           "The change set is too large to hold for confirmation; send smaller batches.");
     }
     return staging.stage(
-        ExchangeHandoffStaging.Subject.MASS_CHANGE,
+        ExchangeHandoffStaging.Subject.massChange(stagedAt),
         context,
         request,
         bytes,

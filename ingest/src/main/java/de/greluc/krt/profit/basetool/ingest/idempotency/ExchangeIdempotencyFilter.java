@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.problem.ProblemResponseWriter;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
+import de.greluc.krt.profit.basetool.ingest.store.BudgetExpiry;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
@@ -243,7 +244,11 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
         return;
       }
       if (!budget.reserve(
-          context.clientId(), context.member(), reservation, reserved, properties.lockTtl())) {
+          context.clientId(),
+          context.member(),
+          reservation,
+          reserved,
+          BudgetExpiry.after(properties.lockTtl()))) {
         quotas.refundCounted(request);
         wrapper.setHeader(
             HttpHeaders.RETRY_AFTER,
@@ -314,7 +319,7 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
           reserved,
           key,
           size,
-          properties.idempotencyTtl())) {
+          BudgetExpiry.after(properties.idempotencyTtl()))) {
         logger.warn("An exchange answer does not fit the budget and is not cached for replay");
         return false;
       }

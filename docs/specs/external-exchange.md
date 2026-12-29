@@ -2247,6 +2247,10 @@ would overflow, so a full budget stops writes before they reach the backend. A c
 takes the reservation's place in one step, or is not cached when it does not fit; otherwise the
 reservation is freed. A staged draft or mass change reserves its exact staged size under an
 `ingest:xch:pending:<uuid>` name before it is written and is settled on its handoff key afterwards.
+For a held change set, both entries use the absolute expiry of the handoff. If the batch expires
+before settlement, the gateway releases the pending reservation. A late settlement cannot
+charge the member for an additional window. *`ExchangeChangeRouteTest`,
+`ExchangeStoreRedisIntegrationTest`.*
 A quota counter is recorded on every write, before the counter is touched and without a limit check
 — the write still needs its own reservation. Its entry has a fixed name and expiry, so recording it
 again counts it once; the counter itself is created with that expiry in one command (`SET NX EX`)

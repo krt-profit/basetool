@@ -50,6 +50,7 @@ import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.store.BudgetExpiry;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
@@ -66,7 +67,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -713,11 +714,18 @@ class ExchangeChangeRouteTest {
         .isEqualTo("blueprints");
     assertThat(MAPPER.readTree(staged.getValue()).at("/changeSet/ops/0/op").stringValue())
         .isEqualTo("add");
-    assertThat(Instant.parse(MAPPER.readTree(staged.getValue()).get("stagedAt").stringValue()))
-        .isBetween(start, Instant.now());
+    Instant stagedAt =
+        Instant.parse(MAPPER.readTree(staged.getValue()).get("stagedAt").stringValue());
+    assertThat(stagedAt).isBetween(start, Instant.now());
+    Instant deadline = context.getBean(IngestProperties.class).massChangeDeadline(stagedAt);
+    var expiry = ArgumentCaptor.forClass(BudgetExpiry.class);
     verify(budget)
         .reserve(
-            eq("versekit"), eq(member), startsWith(ExchangeBudget.PENDING_PREFIX), eq(321L), any());
+            eq("versekit"),
+            eq(member),
+            startsWith(ExchangeBudget.PENDING_PREFIX),
+            eq(321L),
+            expiry.capture());
     verify(budget)
         .settle(
             eq("versekit"),
@@ -726,7 +734,9 @@ class ExchangeChangeRouteTest {
             eq(321L),
             eq("ingest:handoff:x:hid-1"),
             eq(321L),
-            any());
+            expiry.capture());
+    assertThat(expiry.getAllValues())
+        .allSatisfy(value -> assertThat(value.from(stagedAt.plusSeconds(5))).isEqualTo(deadline));
     assertThat(staged() - before).isEqualTo(1.0);
   }
 
@@ -742,9 +752,15 @@ class ExchangeChangeRouteTest {
     when(stagingService.stagedBytes(eq(HandoffKind.MASS_CHANGE), anyString())).thenReturn(321L);
   }
 
+  private enum ExpiryStep {
+    HANDOFF,
+    SETTLEMENT,
+    DIGEST
+  }
+
   @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void expiryDuringStagingReturnsNoConfirmationLink(boolean duringSettlement) throws Exception {
+  @EnumSource(ExpiryStep.class)
+  void expiryDuringStagingReturnsNoConfirmationLink(ExpiryStep step) throws Exception {
     holdBlueprintChange();
     var failures =
         meterRegistry.counter(
@@ -753,30 +769,37 @@ class ExchangeChangeRouteTest {
             MetricNames.REASON_STAGING_UNAVAILABLE);
     double failuresBefore = failures.count();
     double stagedBefore = staged();
-    var ttl = context.getBean(IngestProperties.class).handoffTtl();
+    var ttl = context.getBean(IngestProperties.class).massChangeTtl();
     var now = new AtomicReference<>(Instant.ofEpochMilli(System.currentTimeMillis()));
     Runnable expire = () -> now.updateAndGet(start -> start.plus(ttl));
-    if (duringSettlement) {
-      when(budget.settle(
-              eq("versekit"),
-              eq(member),
-              startsWith(ExchangeBudget.PENDING_PREFIX),
-              anyLong(),
-              anyString(),
-              anyLong(),
-              any()))
-          .thenAnswer(_ -> {
-            expire.run();
-            return true;
-          });
-    } else {
-      doAnswer(
-              _ -> {
+    switch (step) {
+      case HANDOFF ->
+          when(stagingService.stageMassChange(eq("versekit"), eq(member), anyString(), anyLong()))
+              .thenAnswer(_ -> {
                 expire.run();
-                return null;
-              })
-          .when(stagingService)
-          .rememberMassChange(eq("versekit"), eq(member), any(), any());
+                return new HandoffStagingService.Staged("hid-1", "ingest:handoff:x:hid-1", 321L);
+              });
+      case SETTLEMENT ->
+          when(budget.settle(
+                  eq("versekit"),
+                  eq(member),
+                  startsWith(ExchangeBudget.PENDING_PREFIX),
+                  anyLong(),
+                  anyString(),
+                  anyLong(),
+                  any()))
+              .thenAnswer(_ -> {
+                expire.run();
+                return true;
+              });
+      case DIGEST ->
+          doAnswer(
+                  _ -> {
+                    expire.run();
+                    return null;
+                  })
+              .when(stagingService)
+              .rememberMassChange(eq("versekit"), eq(member), any(), any());
     }
 
     try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
@@ -788,7 +811,20 @@ class ExchangeChangeRouteTest {
           .andExpect(jsonPath("$.confirmationUrl").doesNotExist());
     }
 
-    if (duringSettlement) {
+    if (step == ExpiryStep.HANDOFF) {
+      verify(budget)
+          .release(eq("versekit"), eq(member), startsWith(ExchangeBudget.PENDING_PREFIX), eq(321L));
+      verify(budget, never())
+          .settle(
+              anyString(),
+              anyString(),
+              startsWith(ExchangeBudget.PENDING_PREFIX),
+              anyLong(),
+              anyString(),
+              anyLong(),
+              any());
+    }
+    if (step != ExpiryStep.DIGEST) {
       verify(stagingService, never()).rememberMassChange(anyString(), anyString(), any(), any());
     }
     assertThat(staged() - stagedBefore).isZero();
