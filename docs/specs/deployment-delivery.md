@@ -5027,6 +5027,21 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
 
+### REQ-OPS-086 — Observe the repository security policy
+
+Run a protected, read-only policy comparison every six hours and on owner dispatch. Bind the
+App to the approved repository, workflow, main branch and environment. Review baseline updates
+by PR and control settings separately. Keep exceptions time limited. Never auto-accept drift.
+
+- [ ] Compare rulesets, hidden bypass revisions, tag protections, Actions settings, App
+  installations, environment access and release immutability. Require administrator proof of
+  hidden actors when approving a baseline.
+- [ ] Publish status and category only. Fail the workflow on changes or missing observations.
+  Exercise each signal, partial responses, notification grouping and recovery offline.
+
+**Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not

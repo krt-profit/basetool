@@ -459,3 +459,9 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Repository policy observations
+
+A dedicated protected workflow compares GitHub settings using a read-only App. The host timer
+consumes only public conclusions through the node exporter textfile collector. See
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).
