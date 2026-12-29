@@ -21,11 +21,15 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeJobStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeRouteResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeStandInDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteAlternative;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
@@ -36,6 +40,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
@@ -51,10 +56,11 @@ class TradeRouteJobAnswers {
    * Maps a job.
    *
    * @param job the job
+   * @param loadouts what the client may do with the member's loadouts
    * @return the job for its client
    */
   @NotNull
-  ExchangeTradeRouteJobDto job(@NotNull RouteJob job) {
+  ExchangeTradeRouteJobDto job(@NotNull RouteJob job, @NotNull TradeRouteLoadoutAccess loadouts) {
     TradeRouteResult found = job.result();
     boolean flightChanged =
         found != null && found.refusal() == TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED;
@@ -67,9 +73,9 @@ class TradeRouteJobAnswers {
         job.startedAt(),
         job.endedAt(),
         job.deadlineSeconds(),
-        requests.shown(job.request()),
+        requests.shown(job.request(), loadouts),
         ships(job.ships()),
-        TradeRouteLoadouts.isDefaultsOnly(job),
+        job.ships().stream().allMatch(TradeRouteJobAnswers::isWithoutStoredLoadout),
         TradeRouteRequestMapper.hasFrozenShips(job.request()),
         job.vanished(),
         job.ahead(),
@@ -89,8 +95,33 @@ class TradeRouteJobAnswers {
     return ships.stream()
         .map(ship ->
             new ExchangeTradeJobShipDto(
-                ship.shipTypeId(), ship.hangarShipId(), ship.plannedScu(), ship.driveItemId()))
+                ship.shipTypeId(),
+                ship.hangarShipId(),
+                ship.plannedScu(),
+                ship.driveItemId(),
+                loadout(ship)))
         .toList();
+  }
+
+  private static boolean isWithoutStoredLoadout(@NotNull RouteJobShip ship) {
+    return ship.loadout() == null || ship.loadout().loadoutId() == null;
+  }
+
+  /** Tells what a stored loadout means for a ship; the default one leaves no mark. */
+  @Nullable
+  private static ExchangeTradeJobLoadoutDto loadout(@NotNull RouteJobShip ship) {
+    RouteJobLoadout loadout = ship.loadout();
+    if (loadout == null || (isWithoutStoredLoadout(ship) && !loadout.chosenGone())) {
+      return null;
+    }
+    RouteShipDrive drive = ship.values().drive();
+    return new ExchangeTradeJobLoadoutDto(
+        loadout.loadoutId(),
+        loadout.chosenGone(),
+        drive != null && drive.crafted(),
+        loadout.standIns().stream()
+            .map(part -> new ExchangeTradeStandInDto(part.slot(), part.kind(), part.reason()))
+            .toList());
   }
 
   @NotNull

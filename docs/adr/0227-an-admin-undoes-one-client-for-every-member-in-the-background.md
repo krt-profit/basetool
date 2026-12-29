@@ -63,3 +63,24 @@ cannot be a request. And while the client keeps writing, anything undone can be 
   incident action predictable, and the members' undo does not need to be fast.
 - Keeping the run's skipped entries with their names was rejected: names are member data (a ship
   name is free text), and the journal still holds them for as long as the run is kept.
+
+## Amendment 1 (2026-12-27) — a busy member is tried again instead of waited for
+
+**Context.** An undo that ends shares or sets stock or refinery orders back holds the Profit hierarchy in
+shared mode from its start (REQ-LXCH-008). While it waited up to 25 s for a row a P4K import held, a patch
+change would have waited for the hierarchy, and every order write of the organisation behind the patch change.
+
+**Decision.**
+
+1. **Every undo waits at most 1.5 s for each lock after the hierarchy** (`LockWaitBound#MEMBER_WRITE`). The
+   member's own undo is then refused with nothing undone.
+2. **A run tries a busy member again,** five times in all, each time in a new transaction, with pauses in which
+   it holds no lock. ADR-0421 Amendment 1a let the run wait up to 25 s for a member's loaner lock, so that an
+   administrator need not repeat the action for one short write; the further attempts serve the same end.
+3. **A member still busy at the last attempt is recorded as `BUSY`,** apart from `FAILED`, so the administrator
+   sees that a later run can undo it.
+
+**Consequences.** A run gives up a member after about 8 s when one row stays locked. Behind a held Profit
+hierarchy one member takes up to about two minutes, five waits of 25 s, and the run holds only its undo lock
+meanwhile. A run beside a long import can end `FAILED` with several busy members and has to be started again,
+which undoes nothing twice.

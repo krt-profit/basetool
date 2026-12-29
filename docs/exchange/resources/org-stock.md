@@ -185,8 +185,12 @@ and changes nothing. Use the entries' `id` and `version` from the [entries](#ent
 
 ### A repeated change set
 
-When the answer to a change set is lost, send the same set again under the same `Idempotency-Key`,
-for up to 7 days:
+**The seven-day protection starts with requests made on 1.31.0.** If the request or its
+confirmation link may predate the update, [check the outcome first](../sync-guide.md#when-the-answer-was-lost).
+The same key can book twice across that boundary.
+
+If an answer is lost on 1.31.0 or later, you can retry a set first sent on that version
+under the same `Idempotency-Key` for up to 7 days.
 
 - When the first request applied at least one op, you get its result, and nothing is booked again. The
   gateway adds `Idempotency-Replayed: true` only while it still holds the answer itself, for 1 hour.

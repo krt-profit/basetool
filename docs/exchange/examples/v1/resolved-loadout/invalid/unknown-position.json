@@ -1,0 +1,74 @@
+{
+  "loadoutId": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01",
+  "shipId": "4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2c",
+  "version": 1,
+  "slotsVersion": 4,
+  "activeVersion": 2,
+  "paint": {
+    "itemBt": "6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a",
+    "status": "FITS"
+  },
+  "slots": [
+    {
+      "slot": "hardpoint_turret_left",
+      "slotKind": "TURRET",
+      "positions": [
+        "ABOVE"
+      ],
+      "minSize": 3,
+      "maxSize": 3,
+      "fixed": false,
+      "settable": true,
+      "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      "unknownPart": false,
+      "memberSet": false
+    },
+    {
+      "slot": "hardpoint_turret_left/hardpoint_weapon",
+      "parentSlot": "hardpoint_turret_left",
+      "slotKind": "WEAPON_GUN",
+      "positions": [],
+      "minSize": 3,
+      "maxSize": 3,
+      "fixed": false,
+      "settable": true,
+      "itemBt": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "unknownPart": false,
+      "memberSet": true
+    },
+    {
+      "slot": "hardpoint_cooler_1",
+      "slotKind": "COOLER",
+      "positions": [],
+      "number": 1,
+      "minSize": 1,
+      "maxSize": 1,
+      "fixed": false,
+      "settable": true,
+      "itemBt": "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d",
+      "unknownPart": false,
+      "memberSet": false,
+      "standIn": "PART_RETIRED"
+    },
+    {
+      "slot": "hardpoint_cooler_2",
+      "slotKind": "COOLER",
+      "positions": [],
+      "number": 2,
+      "minSize": 1,
+      "maxSize": 1,
+      "fixed": false,
+      "settable": true,
+      "unknownPart": false,
+      "memberSet": true
+    }
+  ],
+  "weaponGroups": [
+    {
+      "firedBy": "PILOT",
+      "slots": [
+        "hardpoint_turret_left"
+      ]
+    }
+  ]
+}

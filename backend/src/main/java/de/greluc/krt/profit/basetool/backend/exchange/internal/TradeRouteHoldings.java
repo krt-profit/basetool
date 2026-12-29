@@ -32,7 +32,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -91,12 +90,13 @@ class TradeRouteHoldings {
    * @param authentication the caller with its capabilities
    */
   void requireFigures(@NotNull MemberHoldings held, @NotNull Authentication authentication) {
-    loadouts.requireShowable(held);
+    loadouts.of(authentication).requireShowable(held);
     requireShips(held, authentication);
   }
 
   /**
-   * Reads what a route of one of the client's jobs was computed for.
+   * Reads what a route of one of the client's jobs was computed for. A job the client may not read
+   * is refused before anything else is told of it.
    *
    * @param base the job's route
    * @param caller the acting member and client
@@ -108,9 +108,10 @@ class TradeRouteHoldings {
       @NotNull RouteBase base,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
-    RouteRequest request = planning.requestOf(caller.member(), TradeRouteChannel.of(caller), base);
-    RouteJob _ = job(Objects.requireNonNull(base.jobId()), caller, authentication);
-    return request;
+    if (base.jobId() != null) {
+      RouteJob _ = job(base.jobId(), caller, authentication);
+    }
+    return planning.requestOf(caller.member(), TradeRouteChannel.of(caller), base);
   }
 
   /**
@@ -161,6 +162,7 @@ class TradeRouteHoldings {
     boolean hangar = readsHangar(authentication);
     return listed(
         savedRoutes.list(caller.member()),
+        loadouts.of(authentication),
         route -> hangar || !MemberHoldings.of(route.request(), route.ships()).hangarShip());
   }
 
@@ -233,6 +235,7 @@ class TradeRouteHoldings {
     boolean hangar = readsHangar(authentication);
     return listed(
         flights.history(caller.member()),
+        loadouts.of(authentication),
         ended ->
             hangar
                 || !MemberHoldings.of(ended.flight().request(), ended.flight().ships())
@@ -251,7 +254,7 @@ class TradeRouteHoldings {
       @NotNull RouteRequest request,
       @NotNull List<RouteJobShip> ships,
       @NotNull Authentication authentication) {
-    loadouts.requireShowable(held);
+    loadouts.of(authentication).requireShowable(held);
     requireShips(MemberHoldings.of(request, ships), authentication);
     return held;
   }
@@ -269,9 +272,11 @@ class TradeRouteHoldings {
   @NotNull
   @Unmodifiable
   private <T extends LoadoutCounting> List<Listed<T>> listed(
-      @NotNull List<T> held, @NotNull Predicate<T> shipsReadable) {
+      @NotNull List<T> held,
+      @NotNull TradeRouteLoadoutAccess access,
+      @NotNull Predicate<T> shipsReadable) {
     return held.stream()
-        .map(one -> new Listed<>(one, loadouts.isShowable(one) && shipsReadable.test(one)))
+        .map(one -> new Listed<>(one, access.isShowable(one) && shipsReadable.test(one)))
         .toList();
   }
 

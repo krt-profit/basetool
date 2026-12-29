@@ -2864,6 +2864,8 @@ this rule is what notices.
 
 - [x] A fixture calling a retired path and one calling an existing path with the wrong verb are
   both reported; an `execute(…)` fixture declaring `GET` while sending `POST` is reported.
+- [x] The scanner checks `postWithin(…)` as `POST` for literal paths and URI templates. It reports
+  a call to a path that serves only `GET`.
 - [x] A probe template that is no `GET` of the document is reported.
 - [x] The guard found the admin update and delete of a member's personal-inventory item calling
   `PUT`/`DELETE /api/v1/personal-inventory/admin/{id}`, which the backend never served (it serves
@@ -2879,7 +2881,11 @@ this rule is what notices.
 Its concurrency permit stays held until the caller's operation completes, fails or is cancelled.
 The `backendApi` time-limiter/circuit/retry metrics cover that lifetime. HTTP 4xx refusals retain their
 status, are not retried and do not count as circuit failures. Safe reads alone may retry; writes do
-not. Explicit identity-export response budgets cover body completion as well as headers.
+not. Explicit response budgets cover body completion as well as headers. A budgeted call uses
+`Mono.timeout` for that lifetime and reports a timeout through `basetool_backend_client_errors_total`.
+For `HTTP11`, ordinary requests use the shorter of the configured read and response timeouts.
+An explicit budget replaces that limit for its request alone (`WebClientHttp11FallbackTest`).
+The separate OAuth token transport keeps its own phase limits.
 
 Bank and audit downloads use `BackendBinaryTransfer`: bounded prefetch, blocking output on bounded
 workers, one total configured export budget and no transfer retry. Authorization/status validation

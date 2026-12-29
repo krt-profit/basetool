@@ -208,7 +208,8 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
 
 - **One key per logical write.** Reuse a key only to retry the identical request after a timeout, a
   dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK`,
-  `409 HANGAR_LOANERS_BUSY` or `409 RELOCATION_PENDING`.
+  `409 HANGAR_LOANERS_BUSY` or `409 RELOCATION_PENDING`. After a `502` or no answer, read
+  [when the answer was lost](#when-the-answer-was-lost) first.
 - For 1 hour the server answers the same request under the same key with its first answer and
   `Idempotency-Replayed: true`. That includes `2xx`, `400`, `404`, `409`, `410` and `422` answers, so
   a request you changed — after a conflict, after a merge — needs a new key. A retry sent later than
@@ -224,9 +225,10 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
   nothing, also after the hour, after a `5xx`, after a timeout and after the member confirmed the
   set in the browser. The result is the one of the first request, whatever happened to its entries
   since.
-- A [bank raise](resources/bank.md) and a [job-order create](resources/job-orders.md#the-create)
-  keep their key with what they created, so a retry under the key answers the first request or order
-  even after the hour and after a `5xx`. A write on an existing job order keeps none: after the
+- A [bank raise](resources/bank.md), a [job-order create](resources/job-orders.md#the-create) and the
+  [take-over of a shared loadout](resources/loadouts.md#sharing-by-code) keep their key with what they
+  created, so a retry under the key answers the first request, order or copy even after the hour and
+  after a `5xx`, for as long as it exists. A write on an existing job order keeps none: after the
   hour its moved version answers `409 VERSION_CONFLICT`
   ([writes on an existing order](resources/job-orders.md#writes-on-an-existing-order)).
 
@@ -239,6 +241,34 @@ request's answer once it is stored, and a retry after `PESSIMISTIC_LOCK`, `HANGA
 `RELOCATION_PENDING` runs the request again. An answer the server could not store — its store
 failed, or the answer exceeded 32 KiB — is not replayed either: a retry under the key runs the
 request again, except on the routes that keep their key longer.
+
+No answer to [sharing a loadout or taking one over](resources/loadouts.md#sharing-by-code) is cached,
+a refusal included: a retry under the key runs again and tells the present state.
+
+### When the answer was lost
+
+**Shared stock across the 1.31.0 update.** If the request might have reached 1.30.4, check
+bookings and current stock first. A confirmation link issued there carries no durable key,
+even when opened after the update. A retry can book twice. Stop if the outcome is uncertain.
+Request only changes known to be missing. Use a fresh key for a changed request.
+The retry instructions below assume the original shared stock request reached 1.31.0 or later.
+
+After a `502` a change set may have been applied: the gateway stopped waiting, the answer is lost, and
+a retry under the same key runs the set again, except for org stock. When only your own connection
+broke, the gateway normally keeps the answer and the retry gets it. Without any answer you cannot
+tell which of the two happened.
+
+Retry the set under the same key. An [org-stock](resources/org-stock.md#a-repeated-change-set) set
+that was applied answers its first result for 7 days. An op of any other set that was applied then
+answers:
+
+| Op | Answer to the retry |
+| --- | --- |
+| A refinery-order `create` | `ALREADY_EXISTS` with the order's `id` |
+| A refinery-order `delete` | `ORDER_UNKNOWN` |
+| Any other | `unchanged`, or `VERSION_CONFLICT` on your own write |
+
+Pull before you treat such an answer as somebody else's change.
 
 ## Batches
 
@@ -270,7 +300,9 @@ What counts as a removal:
 | Blueprints | an applied `remove` |
 | Ships | a `remove`, and an `upsert` that changes both the name and the ship type; a loaner that ends because of the batch never counts |
 | Loaners | a `hide`, against the member's shown loaners; an `update` and a `show` never count |
-| Stock | a lot set to 0, or cut to at most a tenth of what it held before your client's first change to it within the 24 hours — unless the batch's rises of the same material or item cover the fall (a move) |
+| Loadouts | a `delete` that names a stored loadout, once per loadout and whatever counters it sends; emptying or resetting slots never counts |
+| Loadout notes | a `delete` that names a stored note, once per note and whatever `version` it sends, against the member's notes on all loadouts; a changed text never counts |
+| Stock | a lot set to 0, or cut to at most a tenth of what it held before your client's first change to it within the 24 hours — judged once per lot, by what the batch leaves it with — unless the batch's rises of the same material or item cover the fall (a move) |
 | Org stock | a `book-out`, `sell`, `move-pool` or `move-holder` into another pool, counted per pool instead of per resource, against the pool's entries ([org stock](resources/org-stock.md#the-mass-change-guard)) |
 | Refinery orders | a `delete` of an order of the member that exists and is not stored, once per order; a `delete` that names no such order, a `cancel`, a `good-remove` and a `pickup` never count |
 
@@ -360,7 +392,8 @@ retries included.
   all members together hold the gateway's cap of live DPoP proofs. Wait at least that long and
   retry the same request under the same key; read the header rather than these numbers.
 - `502 BACKEND_RELAY_FAILED`, a `503` without `Retry-After` and a network error: back off as below
-  and retry under the same key.
+  and retry under the same key. After a `502` or a network error the write may have been applied
+  ([when the answer was lost](#when-the-answer-was-lost)).
 
 ### Back-off and sync cadence
 

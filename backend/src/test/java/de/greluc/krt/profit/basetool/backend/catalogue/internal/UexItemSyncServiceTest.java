@@ -47,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -79,6 +81,7 @@ class UexItemSyncServiceTest {
   @Mock private ObjectProvider<UexItemSyncService> self;
   @Mock private GameItemRedirectRepository redirects;
   @Mock private UexItemTwinMerger twinMerger;
+  @Mock private ItemSelectabilityAnnouncer selectability;
 
   /** A real chunk writer, so the rows are actually written through its callbacks (BE-PERF-09). */
   @Spy
@@ -476,6 +479,27 @@ class UexItemSyncServiceTest {
 
     verify(gameItemRepository).markUexDeletedExcept(any(), any());
     assertEquals(1, upserted, "one processed item must report one upsert");
+  }
+
+  @Test
+  void syncItems_announcesWhatTheOrphanSweepChanged() {
+    Set<UUID> before = Set.of(UUID.randomUUID());
+    UexItemDto helmet =
+        helmetDto(11, "Venture Helmet", UUID.randomUUID().toString(), helmetsCategory);
+    when(categoryRefService.syncCategoriesResult())
+        .thenReturn(new UexCategoryRefService.CategorySyncResult(List.of(helmetsCategory), true));
+    when(uexClient.getItemsForCategory(3)).thenReturn(fetched(helmet));
+    when(gameItemRepository.findByUexItemId(anyInt())).thenReturn(Optional.empty());
+    when(gameItemRepository.findByExternalUuid(any())).thenReturn(Optional.empty());
+    when(gameItemRepository.save(any(GameItem.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(selectability.unselectable()).thenReturn(before);
+
+    service.syncItems();
+
+    InOrder sweep = inOrder(selectability, gameItemRepository);
+    sweep.verify(selectability).unselectable();
+    sweep.verify(gameItemRepository).markUexDeletedExcept(any(), any());
+    sweep.verify(selectability).announceChangesSince(before);
   }
 
   @Test

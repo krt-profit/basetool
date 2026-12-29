@@ -33,7 +33,8 @@ same `HIGH,CRITICAL` findings: five `MEDIUM`/`LOW` alerts on the Keycloak image 
    or digest bump uploads into the same configuration. Two pins of one repository would share a
    category, so the listing job fails on them.
 2. **A category no unit pins any more is retired by an empty upload.** `workflow_dispatch` of
-   `vulnerability-scan.yml` takes `retire_categories`, a space-separated list. Each listed category
+   `vulnerability-scan.yml` takes `retire_categories`, a space-separated list, on protected `main`.
+   Every other ref runs read-only scans and refuses retirement. Each listed category
    becomes a matrix leg of the same `scan-runtime-image` job that uploads a Trivy SARIF with no
    results, so the upload lands in the stale configuration itself and closes its alerts as fixed,
    history kept. A name outside `trivy-image-*` or the category of a pinned image is refused.

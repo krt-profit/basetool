@@ -15,3 +15,5 @@ d149011c59605cf1991b10d22cfec41ebe1c74a5:ingest/src/test/resources/exchange/gold
 8a7aad9b35052a13a668f8183bbe734032f69252:backend/src/main/java/de/greluc/krt/profit/basetool/backend/catalogue/internal/ScWikiVehicleSyncService.java:generic-api-key:222
 093448aae5eabd66ca86d982d1e3f755aff25067:backend/src/test/java/de/greluc/krt/profit/basetool/backend/catalogue/internal/P4kShopTerminalLinkTest.java:generic-api-key:319
 a15d685bbd345416bea60461aa88eb164e5667d5:scripts/check-monitoring-configs.sh:curl-auth-user:143
+0d24954dd1b3bfd7df4210a93ba6d580b62cd700:docs/exchange/examples/v1/page--loadoutPage/valid/feed.json:generic-api-key:93
+28bbb6d8975863c2c4092c1358544b708264c4e0:ingest/src/test/resources/exchange/golden/route-get-loadouts.golden:generic-api-key:29

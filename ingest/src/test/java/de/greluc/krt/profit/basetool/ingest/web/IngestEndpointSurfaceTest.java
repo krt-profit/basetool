@@ -87,6 +87,10 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.GET, "/exchange/v1/me/stock"),
           new Call(HttpMethod.GET, "/exchange/v1/me/ships"),
           new Call(HttpMethod.GET, "/exchange/v1/me/loaners"),
+          new Call(HttpMethod.GET, "/exchange/v1/me/loadouts"),
+          new Call(
+              HttpMethod.GET,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/resolved"),
           new Call(HttpMethod.GET, "/exchange/v1/me/refinery-orders"),
           new Call(HttpMethod.GET, "/exchange/v1/me/org-demand"),
           new Call(HttpMethod.GET, "/exchange/v1/me/org-units"),
@@ -129,6 +133,21 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.POST, "/exchange/v1/me/stock/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/ships/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/loaners/changes"),
+          new Call(HttpMethod.POST, "/exchange/v1/me/loadouts/changes"),
+          new Call(
+              HttpMethod.GET,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/notes"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/notes/changes"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/share"),
+          new Call(
+              HttpMethod.POST,
+              "/exchange/v1/me/loadouts/00000000-0000-4000-8000-000000000000/share/end"),
+          new Call(HttpMethod.POST, "/exchange/v1/me/loadouts/take-over"),
+          new Call(HttpMethod.POST, "/exchange/v1/share-codes/open"),
           new Call(HttpMethod.POST, "/exchange/v1/me/refinery-orders/changes"),
           new Call(HttpMethod.POST, "/exchange/v1/me/patch-change/home-location"),
           new Call(HttpMethod.POST, "/exchange/v1/me/drafts/blueprints"),

@@ -42,8 +42,6 @@ class ChangesElsewhere {
   /** The most slots the notice names. */
   private static final int MAX_NAMED = 5;
 
-  private static final String LEVEL_SEPARATOR = " › ";
-
   private final SlotNames names;
 
   /**
@@ -89,7 +87,7 @@ class ChangesElsewhere {
       bySlot.putIfAbsent(
           EquipmentChanges.key(slot.path()),
           new ChangedElsewhere.Slot(
-              above == null ? name : above.name() + LEVEL_SEPARATOR + name,
+              above == null ? name : above.name() + SlotTrails.BELOW + name,
               slot.part() == null ? null : slot.part().displayName(locale)));
     }
     return bySlot;

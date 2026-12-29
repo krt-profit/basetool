@@ -23,10 +23,12 @@ import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.CHANG
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.GATEWAY;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_BLUEPRINTS;
+import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOADOUTS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_LOANERS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_REFINERY_ORDERS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_SHIPS;
 import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBER_STOCK;
+import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.NOTES;
 
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeLimitProperties;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeStoreProperties;
@@ -43,6 +45,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +57,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -93,10 +97,8 @@ public class ExchangeChangeSetController {
           MEMBER_STOCK, "stockChangeSet",
           MEMBER_SHIPS, "shipChangeSet",
           MEMBER_LOANERS, "loanerChangeSet",
+          MEMBER_LOADOUTS, LoadoutChangeSetLimits.DEFINITION,
           MEMBER_REFINERY_ORDERS, "refineryOrderChangeSet");
-
-  /** The resource of the org stock's writes, which lie outside {@code /me}. */
-  private static final String ORG_STOCK = "org-stock";
 
   /** Seconds a client waits when the daily write quota cannot be counted. */
   private static final long QUOTA_UNAVAILABLE_RETRY_AFTER_SECONDS = 30;
@@ -119,8 +121,8 @@ public class ExchangeChangeSetController {
 
   /**
    * Applies a change set to one of the member's own resources — the blueprints, the stock lots, the
-   * ships, the loaners (REQ-XCH-060) or the refinery orders (REQ-XCH-052); each set counts once
-   * against the daily write quota, whatever its op count.
+   * ships, the loaners (REQ-XCH-060), the loadouts (REQ-LXCH-006) or the refinery orders
+   * (REQ-XCH-052); each set counts once against the daily write quota, whatever its op count.
    *
    * @param body the change set
    * @param request the admitted request
@@ -133,6 +135,7 @@ public class ExchangeChangeSetController {
         MEMBER_STOCK + CHANGES,
         MEMBER_SHIPS + CHANGES,
         MEMBER_LOANERS + CHANGES,
+        MEMBER_LOADOUTS + CHANGES,
         MEMBER_REFINERY_ORDERS + CHANGES
       },
       consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -144,8 +147,8 @@ public class ExchangeChangeSetController {
           String acceptLanguage) {
     String feed = ExchangeController.matchedFeed(request);
     return changes(
-        feed.substring(MEMBER.length()),
-        Objects.requireNonNull(MEMBER_CHANGE_SETS.get(feed)),
+        ChangeSetTarget.of(
+            feed.substring(MEMBER.length()), Objects.requireNonNull(MEMBER_CHANGE_SETS.get(feed))),
         false,
         body,
         request,
@@ -169,16 +172,45 @@ public class ExchangeChangeSetController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return changes(ORG_STOCK, "orgStockChangeSet", true, body, request, acceptLanguage);
+    return changes(ChangeSetTarget.ofOrgStock(), true, body, request, acceptLanguage);
+  }
+
+  /**
+   * Sets and deletes the member's private notes on one loadout (REQ-LXCH-007); a set counts once
+   * against the daily write quota.
+   *
+   * @param id the loadout's id
+   * @param body the change set
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the change result or a problem
+   */
+  @PostMapping(
+      value = MEMBER_LOADOUTS + "/{id}" + NOTES + CHANGES,
+      consumes = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> loadoutNoteChanges(
+      @NotNull @PathVariable String id,
+      @NotNull @RequestBody JsonNode body,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    if (!ExchangeController.UUID_SHAPE.matcher(id).matches()) {
+      return responses.schemaInvalid(ExchangeLoadoutController.NO_LOADOUT_ID);
+    }
+    return changes(
+        ChangeSetTarget.ofLoadoutNotes(id.toLowerCase(Locale.ROOT)),
+        false,
+        body,
+        request,
+        acceptLanguage);
   }
 
   /**
    * Sanitizes and relays a change set, stages required confirmations, and validates the response.
    * Large sets use their dedicated bulkhead; rejected writes refund their counted quota.
    *
-   * @param resource the resource: {@code org-stock}, or the segment below {@code /me} of a member
-   *     resource
-   * @param definition the change set's schema definition
+   * @param target the resource, its schema definition and its backend path
    * @param everyOpCounts whether every op counts against the daily write quota
    * @param body the change set
    * @param request the admitted request
@@ -186,8 +218,7 @@ public class ExchangeChangeSetController {
    * @return the change result or a problem
    */
   private @NotNull ResponseEntity<?> changes(
-      @NotNull String resource,
-      @NotNull String definition,
+      @NotNull ChangeSetTarget target,
       boolean everyOpCounts,
       @NotNull JsonNode body,
       @NotNull HttpServletRequest request,
@@ -202,7 +233,14 @@ public class ExchangeChangeSetController {
           BATCH_TOO_LARGE,
           "A change set holds at most " + ExchangeController.BATCH_MAX_OPS + " ops.");
     }
-    String schema = "change-set.schema.json#/$defs/" + definition;
+    String exceeded =
+        LoadoutChangeSetLimits.appliesTo(target.definition())
+            ? LoadoutChangeSetLimits.exceededBy(body)
+            : null;
+    if (exceeded != null) {
+      return responses.problem(HttpStatus.CONTENT_TOO_LARGE.value(), BATCH_TOO_LARGE, exceeded);
+    }
+    String schema = "change-set.schema.json#/$defs/" + target.definition();
     List<ExchangeSchemas.Violation> violations = schemas.validate(schema, body);
     if (!violations.isEmpty()) {
       return responses.schemaInvalid(violations);
@@ -213,6 +251,7 @@ public class ExchangeChangeSetController {
       return unreportable;
     }
     JsonNode relayed = sanitized.body();
+    JsonNode stageable = target.stageable(relayed);
     if (everyOpCounts
         && !body.path("dryRun").asBoolean(false)
         && body.get("ops") instanceof ArrayNode ops
@@ -222,29 +261,23 @@ public class ExchangeChangeSetController {
         return overQuota;
       }
     }
-    String digest = heldMassChanges.digest(context, resource, relayed);
+    String digest = heldMassChanges.digest(context, target.resource(), stageable);
     ResponseEntity<?> resent = heldMassChanges.resent(context, digest);
     if (resent != null) {
       return resent;
     }
-    String target =
-        ExchangeController.BACKEND
-            + (ORG_STOCK.equals(resource) ? "/" : "/me/")
-            + resource
-            + "/changes";
+    String path = ExchangeController.BACKEND + target.path();
     String keptKey =
-        ORG_STOCK.equals(resource)
-            ? request.getHeader(ExchangeIdempotencyFilter.IDEMPOTENCY_KEY)
-            : null;
+        target.keyKept() ? request.getHeader(ExchangeIdempotencyFilter.IDEMPOTENCY_KEY) : null;
     ExchangeRelay.Result result =
         relayed.get("ops") instanceof ArrayNode ops && ops.size() > LARGE_CHANGE_SET_OPS
-            ? relay.forwardLarge(HttpMethod.POST, target, relayed, context, acceptLanguage, keptKey)
-            : relay.forward(HttpMethod.POST, target, relayed, context, acceptLanguage, keptKey);
+            ? relay.forwardLarge(HttpMethod.POST, path, relayed, context, acceptLanguage, keptKey)
+            : relay.forward(HttpMethod.POST, path, relayed, context, acceptLanguage, keptKey);
     if (ExchangeRefusals.RELAY_BUSY.equals(result.code())) {
       quotas.refundCounted(request);
     }
     if (!result.isOk() && HeldMassChanges.MASS_CHANGE_CONFIRMATION_REQUIRED.equals(result.code())) {
-      return staged(context, request, resource, relayed, result, digest);
+      return staged(context, request, target.resource(), stageable, result, digest);
     }
     return responses.relayed(
         result, "change-result.schema.json", sanitized.warnings(), context, request);
@@ -307,7 +340,8 @@ public class ExchangeChangeSetController {
     document.put("clientId", context.clientId());
     document.put("installationKey", context.keyThumbprint());
     document.put("resource", resource);
-    document.put("stagedAt", Instant.now().toString());
+    Instant stagedAt = Instant.now();
+    document.put("stagedAt", stagedAt.toString());
     document.put("idempotencyKey", request.getHeader(ExchangeIdempotencyFilter.IDEMPOTENCY_KEY));
     document.set("changeSet", body);
     String json = objectMapper.writeValueAsString(document);
@@ -320,13 +354,14 @@ public class ExchangeChangeSetController {
           "The change set is too large to hold for confirmation; send smaller batches.");
     }
     return staging.stage(
-        ExchangeHandoffStaging.Subject.MASS_CHANGE,
+        ExchangeHandoffStaging.Subject.massChange(stagedAt),
         context,
         request,
         bytes,
         () ->
             stagingService.stageMassChange(
                 context.clientId(), context.member(), json, storeProperties.maxMassChangeBytes()),
-        staged -> heldMassChanges.staged(context, digest, staged.handoffId(), result.detail()));
+        staged ->
+            heldMassChanges.staged(context, digest, staged.handoffId(), stagedAt, result.detail()));
   }
 }

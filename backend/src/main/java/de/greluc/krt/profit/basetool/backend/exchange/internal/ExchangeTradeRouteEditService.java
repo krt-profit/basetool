@@ -74,10 +74,12 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeTradeRouteReplanDto step,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
-    RouteRequest inherited = inherited(step, caller, authentication);
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
+    RouteRequest inherited = inherited(step, caller, authentication, access);
     return started(
         caller,
-        references.resolve(known -> steps.replan(step, inherited, known)),
+        access,
+        references.resolve(known -> steps.replan(step, inherited, known, access)),
         planning::replan);
   }
 
@@ -94,10 +96,13 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeTradeRouteOptimiseDto step,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
-    RouteRequest inherited = inherited(step, caller, authentication);
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
+    RouteRequest inherited = inherited(step, caller, authentication, access);
     return started(
         caller,
-        references.resolve(known -> new RouteOptimiseRequest(steps.edit(step, inherited, known))),
+        access,
+        references.resolve(
+            known -> new RouteOptimiseRequest(steps.edit(step, inherited, known, access))),
         planning::optimise);
   }
 
@@ -114,10 +119,12 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeTradeRouteCandidatesDto step,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
-    RouteRequest inherited = inherited(step, caller, authentication);
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
+    RouteRequest inherited = inherited(step, caller, authentication, access);
     return started(
         caller,
-        references.resolve(known -> steps.candidates(step, inherited, known)),
+        access,
+        references.resolve(known -> steps.candidates(step, inherited, known, access)),
         planning::candidates);
   }
 
@@ -134,11 +141,13 @@ public class ExchangeTradeRouteEditService {
       @NotNull ExchangeTradeRouteAlternativesDto step,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
-    RouteRequest inherited = inherited(step, caller, authentication);
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
+    RouteRequest inherited = inherited(step, caller, authentication, access);
     return started(
         caller,
-        references.resolve(
-            known -> new RouteAlternativesRequest(steps.edit(step, inherited, known), step.stop())),
+        access,
+        references.resolve(known ->
+            new RouteAlternativesRequest(steps.edit(step, inherited, known, access), step.stop())),
         planning::alternatives);
   }
 
@@ -149,13 +158,15 @@ public class ExchangeTradeRouteEditService {
    * @param step the step
    * @param caller the acting member and client
    * @param authentication the same caller with its capabilities
+   * @param access what the client may do with the member's loadouts
    * @return the base's request, or {@code null} when the step brings one or has no base
    */
   @Nullable
   private RouteRequest inherited(
       @NotNull ExchangeTradeRouteStepDto step,
       @NotNull ExchangeCaller caller,
-      @NotNull Authentication authentication) {
+      @NotNull Authentication authentication,
+      @NotNull TradeRouteLoadoutAccess access) {
     ExchangeTradeRouteBaseDto base = step.base();
     RouteRequest taken = base == null ? null : requestOf(base, caller, authentication);
     ExchangeTradeRouteRequestDto own = step.request();
@@ -163,7 +174,7 @@ public class ExchangeTradeRouteEditService {
       requests.requireShips(own.ships(), authentication);
       return null;
     }
-    return taken == null ? null : loadouts.pinned(taken);
+    return taken == null ? null : access.inherited(taken);
   }
 
   @Nullable
@@ -195,11 +206,13 @@ public class ExchangeTradeRouteEditService {
   @NotNull
   private <T> ExchangeTradeRouteJobDto started(
       @NotNull ExchangeCaller caller,
+      @NotNull TradeRouteLoadoutAccess access,
       @NotNull TradeRouteReferenceReader.Resolved<T> request,
       @NotNull Start<T> start) {
     return answers.job(
         request.calling(
-            () -> start.with(caller.member(), TradeRouteChannel.of(caller), request.value())));
+            () -> start.with(caller.member(), TradeRouteChannel.of(caller), request.value())),
+        access);
   }
 
   /**

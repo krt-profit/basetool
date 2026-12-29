@@ -1,0 +1,24 @@
+{
+  "dryRun": false,
+  "applied": 1,
+  "unchanged": 0,
+  "notApplied": 2,
+  "results": [
+    {
+      "index": 1,
+      "opId": "2",
+      "result": "rejected",
+      "reason": "ITEM_DOES_NOT_FIT",
+      "slots": [
+        "hardpoint_shield_generator"
+      ]
+    },
+    {
+      "index": 2,
+      "opId": "3",
+      "result": "rejected",
+      "reason": "NAME_TAKEN",
+      "id": "9b1d6a52-0c3e-4f7a-8d21-5e6f7a8b9c01"
+    }
+  ]
+}

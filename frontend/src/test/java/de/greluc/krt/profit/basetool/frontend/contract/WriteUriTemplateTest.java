@@ -37,7 +37,7 @@ class WriteUriTemplateTest {
   /** The write-verb call sites when the guard was introduced; fewer means the scan broke. */
   private static final int MIN_WRITE_SITES = 289;
 
-  /** A source with one templated and one concatenating write per verb shape. */
+  /** A source with templated and concatenating writes. */
   private static final String FIXTURE_SOURCE =
       """
       package fixture;
@@ -54,6 +54,14 @@ class WriteUriTemplateTest {
 
         void concatenated(UUID id) {
           backendApiClient.patch(BASE + "/" + id + "/core", null, Void.class);
+        }
+
+        void budgetedTemplate(UUID id, Object body, Duration budget) {
+          backendApiClient.postWithin(BASE + "/{id}/report", body, Void.class, budget, id);
+        }
+
+        void budgetedConcatenation(UUID id, Object body, Duration budget) {
+          backendApiClient.postWithin(BASE + "/" + id + "/report", body, Void.class, budget);
         }
 
         void helper(UUID id) {
@@ -85,9 +93,10 @@ class WriteUriTemplateTest {
     BackendCallScanner.Result scan =
         BackendCallScanner.scanSources(Map.of("Fixture.java", FIXTURE_SOURCE));
 
-    assertThat(scan.writeSites()).isEqualTo(5);
+    assertThat(scan.writeSites()).isEqualTo(7);
     assertThat(scan.concatenatedWrites())
-        .containsExactlyInAnyOrder("Fixture#concatenated", "Fixture#send");
+        .containsExactlyInAnyOrder(
+            "Fixture#concatenated", "Fixture#budgetedConcatenation", "Fixture#send");
   }
 
   /**

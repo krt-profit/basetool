@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNull;
  * The results an exchange write op ends with and the rounding of stock amounts (REQ-XCH-015,
  * REQ-XCH-016).
  */
-final class ExchangeOps {
+public final class ExchangeOps {
 
   /** The result of an op that found the state it asked for. */
   static final String UNCHANGED = "unchanged";
@@ -55,13 +55,13 @@ final class ExchangeOps {
   private ExchangeOps() {}
 
   /**
-   * Rounds an amount to its unit: three decimals for SCU, whole pieces otherwise.
+   * Rounds an amount half up to three decimals for SCU or to whole pieces.
    *
    * @param amount the amount
    * @param unit the unit
    * @return the rounded amount
    */
-  static @NotNull BigDecimal round(@NotNull BigDecimal amount, @NotNull String unit) {
+  public static @NotNull BigDecimal round(@NotNull BigDecimal amount, @NotNull String unit) {
     return amount.setScale(QuantityType.SCU.name().equals(unit) ? 3 : 0, RoundingMode.HALF_UP);
   }
 }

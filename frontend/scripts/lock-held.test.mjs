@@ -469,6 +469,7 @@ await test('a held entry leaves the P4K review case open and its action can be p
 
 /** The scripts that may read a 409 or a lock code themselves: how often, and why. */
 const OWN_READERS = {
+    'exchange/connected-apps-confirm.js': { reads: 1, reason: 'answers OPTIMISTIC_LOCK alone' },
     'kernel/krt-conflict.js': { reads: 2, reason: 'tells the two refusals apart' },
     'kernel/krt-fetch.js': { reads: 2, reason: 'answers both' },
     'identity/member-roles.js': { reads: 1, reason: 'reverts for OPTIMISTIC_LOCK alone' },

@@ -269,23 +269,17 @@ entry, or an unknown id all return "not found" with no draft. No screenshots and
 image bytes are ever staged — only the already-matched draft DTO (ADR-0007/0008: images
 never leave the machine).
 
-Staging MUST be **quota-bounded per subject**, in both count and size
-(`app.ingest.max-handoffs-per-subject`, default 10; `app.ingest.max-handoff-bytes`, default 256 KiB;
-the oldest entries are evicted, an oversized draft is refused with `400`). The rate limiter bounds
-requests per minute, not live entries: at 30 requests/minute against the 30-minute TTL one caller
-could hold **900** entries of up to the 2 MiB *ingress* cap each. That ingress cap is a guard on what
-the gateway will forward and was never a staging policy — and the store shares the Redis instance
-that holds the frontend's Spring Session data, run with `--maxmemory-policy noeviction`, where
-reaching the ceiling **refuses writes** rather than evicting. The failure mode was therefore not a
-slow import but a login outage for everybody. The single-use consume is triggered off an explicit `POST`, never the
-navigational pre-fill GET, so a browser prefetch or a duplicate page load cannot burn the token
-before the real pickup (REQ-INGEST-004, ADR-0110).
+Staging MUST bound the count and size of live handoffs per client and member. The draft cap
+is `app.ingest.max-handoff-bytes` (default 256 KiB). If the draft or its wrapped handoff exceeds
+this cap the Exchange gateway answers `413 PAYLOAD_TOO_LARGE` (`ExchangeDraftRouteTest`).
+Every staged entry counts towards the exchange's Redis byte budget (REQ-XCH-023). At 30
+requests per minute with a 30-minute TTL, a request rate limit alone would allow 900 live
+entries per caller. Staging uses `redis-shared`, which refuses writes at its memory limit
+(`noeviction`). Spring Session is isolated in `redis-session` (REQ-SEC-089). Only an explicit
+`POST` consumes the handoff so a browser prefetch or a duplicate page load cannot burn the
+token before pickup (REQ-INGEST-004, ADR-0110).
 
-> Every staged entry sits in a slot per client and member (below), under
-> `app.ingest.max-handoff-bytes` and the exchange's Redis byte budget (REQ-XCH-023); there is no
-> per-subject index and no `app.ingest.max-handoffs-per-subject`.
-
-The same staging serves the exchange. Its drafts (`HandoffKind.BLUEPRINT` / `REFINERY`,
+Exchange drafts (`HandoffKind.BLUEPRINT` / `REFINERY`,
 REQ-XCH-019) land in slots of their own per client and member (`app.exchange.store.max-drafts-per-client-member`,
 default 10, the oldest evicted), so a client's drafts never evict another client's drafts. A change set the mass-change guard holds back
 is staged as `HandoffKind.MASS_CHANGE` (REQ-XCH-021) under its own size cap
@@ -294,6 +288,11 @@ never evicts a pending draft or another client's held change set, and the same c
 newer one replaces it. The member confirms or discards it
 on „Verbundene Anwendungen" (`/connected-apps/confirm`), which consumes it with an explicit request
 as above.
+
+Unopened `MASS_CHANGE` documents expire at the gateway's `stagedAt` plus the shorter of
+`APP_INGEST_HANDOFF_TTL` and 30 minutes. Redis receives the absolute deadline. An expired
+handoff cannot be reused when the client sends the same batch again. The gateway evaluates
+the request anew (REQ-XCH-021). Ordinary drafts keep the configured lifetime.
 
 The TTL is deliberately longer than the "picked up within seconds" happy path would suggest:
 staging happens the moment the user clicks Send, but opening the pre-filled page is a **separate

@@ -181,12 +181,14 @@ interface ExchangeChangeSetAdapter<S, C> {
    *     null} for resources whose result names no entry
    * @param patchChange the patch change behind the change a {@code REMOVED_ELSEWHERE} or {@code
    *     VERSION_CONFLICT} refusal names, or {@code null}
+   * @param slots the slots a loadout op was refused for, or {@code null}
    */
   record Outcome(
       @NotNull String result,
       @Nullable String reason,
       @Nullable Written written,
-      @Nullable ExchangePatchChangeRefDto patchChange) {
+      @Nullable ExchangePatchChangeRefDto patchChange,
+      @Nullable @Unmodifiable List<String> slots) {
 
     /**
      * The outcome of an op that names no patch change.
@@ -197,7 +199,7 @@ interface ExchangeChangeSetAdapter<S, C> {
      *     {@code null}
      */
     Outcome(@NotNull String result, @Nullable String reason, @Nullable Written written) {
-      this(result, reason, written, null);
+      this(result, reason, written, null, null);
     }
 
     /**
@@ -207,7 +209,7 @@ interface ExchangeChangeSetAdapter<S, C> {
      * @param reason the error-registry code of a refusal, or {@code null}
      */
     Outcome(@NotNull String result, @Nullable String reason) {
-      this(result, reason, null, null);
+      this(result, reason, null, null, null);
     }
 
     /** The outcome of an op that changed something, or would have in a dry run. */
@@ -227,6 +229,30 @@ interface ExchangeChangeSetAdapter<S, C> {
     }
 
     /**
+     * The outcome of an op refused because another entry has what it asked for.
+     *
+     * @param reason the refusal's code
+     * @param id the other entry's id, or {@code null} when it is not known
+     * @return the outcome
+     */
+    static @NotNull Outcome taken(@NotNull String reason, @Nullable String id) {
+      return new Outcome(
+          ExchangeOps.REJECTED, reason, id == null ? null : new Written(id, null, null));
+    }
+
+    /**
+     * The outcome of a loadout op refused for some of its slots (REQ-LXCH-011).
+     *
+     * @param reason the refusal's code
+     * @param slots the slots it names; empty when it names none
+     * @return the outcome
+     */
+    static @NotNull Outcome rejectedSlots(@NotNull String reason, @NotNull List<String> slots) {
+      return new Outcome(
+          ExchangeOps.REJECTED, reason, null, null, slots.isEmpty() ? null : List.copyOf(slots));
+    }
+
+    /**
      * The refusal of an op against an entry a patch change removed, naming the patch change
      * (REQ-PATCH-053, REQ-PATCH-057).
      *
@@ -235,7 +261,7 @@ interface ExchangeChangeSetAdapter<S, C> {
      */
     static @NotNull Outcome removedByPatch(@NotNull ExchangePatchChangeRefDto patchChange) {
       return new Outcome(
-          ExchangeOps.REJECTED, ExchangeReasons.REMOVED_ELSEWHERE, null, patchChange);
+          ExchangeOps.REJECTED, ExchangeReasons.REMOVED_ELSEWHERE, null, patchChange, null);
     }
 
     /**
@@ -247,13 +273,15 @@ interface ExchangeChangeSetAdapter<S, C> {
      * @return the outcome
      */
     static @NotNull Outcome versionConflict(@Nullable ExchangePatchChangeRefDto patchChange) {
-      return new Outcome(ExchangeOps.REJECTED, ExchangeReasons.VERSION_CONFLICT, null, patchChange);
+      return new Outcome(
+          ExchangeOps.REJECTED, ExchangeReasons.VERSION_CONFLICT, null, patchChange, null);
     }
   }
 
   /**
-   * The entry an op names in the result: the order an applied refinery-order op wrote, or the
-   * existing order an {@code ALREADY_EXISTS} refusal names (REQ-XCH-052).
+   * The entry an op names in the result: the order an applied refinery-order op wrote, the existing
+   * order an {@code ALREADY_EXISTS} refusal names (REQ-XCH-052) or the loadout a {@code NAME_TAKEN}
+   * refusal names (REQ-LXCH-006).
    *
    * @param id the entry's id
    * @param goods the ids of the goods rows the op created, or {@code null} when it created none

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ResolvedSlotDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotStep;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -79,6 +80,19 @@ class SlotNames {
    */
   @NotNull
   Wording of(@NotNull ResolvedSlotDto slot, @NotNull Locale locale) {
+    LoadoutPartDto part = slot.part();
+    return of(new SlotStep(slot.path(), slot.name(), part == null ? null : part.subType()), locale);
+  }
+
+  /**
+   * Words the name of a slot from its building blocks alone.
+   *
+   * @param slot the slot
+   * @param locale the page's language
+   * @return the name
+   */
+  @NotNull
+  Wording of(@NotNull SlotStep slot, @NotNull Locale locale) {
     StringBuilder words = new StringBuilder(slotWord(slot, locale));
     for (SlotPosition position : slot.name().positions()) {
       words.append(' ').append(word(POSITION + position.name().toLowerCase(Locale.ROOT), locale));
@@ -106,12 +120,11 @@ class SlotNames {
    * @param locale the page's language
    * @return the word
    */
-  private @NotNull String slotWord(@NotNull ResolvedSlotDto slot, @NotNull Locale locale) {
+  private @NotNull String slotWord(@NotNull SlotStep slot, @NotNull Locale locale) {
     LoadoutSlotKind kind = slot.name().kind();
-    LoadoutPartDto part = slot.part();
     return switch (kind) {
       case TURRET -> {
-        if (part != null && POINT_DEFENCE_TURRET.equals(part.subType())) {
+        if (POINT_DEFENCE_TURRET.equals(slot.partSubType())) {
           yield word(KIND + "pointDefence", locale);
         }
         yield portSays(slot, REMOTE) ? word(KIND + "remoteTurret", locale) : kind(kind, locale);
@@ -145,7 +158,7 @@ class SlotNames {
     };
   }
 
-  private static boolean portSays(@NotNull ResolvedSlotDto slot, @NotNull String word) {
+  private static boolean portSays(@NotNull SlotStep slot, @NotNull String word) {
     String port = slot.path().substring(slot.path().lastIndexOf(PATH_SEPARATOR) + 1);
     return WORD_BREAK.splitAsStream(port).anyMatch(word::equalsIgnoreCase);
   }

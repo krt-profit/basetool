@@ -1,0 +1,11 @@
+{
+  "ops": [
+    {
+      "op": "create",
+      "externalId": "vk-1",
+      "shipId": "4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2c",
+      "loanerId": "4e2a9c7b-1d3f-4a5e-8b6c-7d8e9f0a1b2c",
+      "name": "Two places"
+    }
+  ]
+}

@@ -351,7 +351,8 @@ web, naming its client (REQ-AUDIT-005):
   flag; count and whether all units were in scope), a member's home location for every ship
   (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
   loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
-  `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
+  `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `EXCHANGE_UNDO`,
+  `EXCHANGE_BULK_UNDO`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
   `MAPPING`, `PAIR_OVERRIDE`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE`, `PATCH_CHANGE` (a patch change's
   wipe of in-game ships) or `REPAIR` (the daily repair run) — and `added` / `removed` as ship-type
   ids and `detachedUnits`; the actor is whoever
@@ -987,7 +988,9 @@ exhaustive domain switches carry the new case.
 > **Status: in progress** ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-045,
 > REQ-LOADOUT-046). Recorded today: `LOADOUT_CREATED`, `LOADOUT_DELETED`, `LOADOUT_LABEL_CHANGED`,
 > `LOADOUT_EQUIPMENT_CHANGED`, `LOADOUT_ACTIVE_CHANGED`, `LOADOUT_ACTIVE_CLEARED_BY_PATCH` (`ships`, `members`, `patchChange`),
-> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER`, `ADMIN` or `BAN`), `LOADOUT_REPORTS_CLOSED` (`kind`, `outcome`, `reports`, and `value` for a value of the calculator), `LOADOUT_REPORT_CLEANUP_FINISHED` (`reports`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. Every other event joins with the
+> `LOADOUT_SHARED`, `LOADOUT_SHARE_ENDED` (`endedBy`: `OWNER`, `ADMIN`, `BAN` or `UNDO`), `LOADOUT_REPORTS_CLOSED` (`kind`, `outcome`, `reports`, and `value` for a value of the calculator), `LOADOUT_REPORT_CLEANUP_FINISHED` (`reports`), `SHARING_BAN_SET` (`loadoutShares`, `routeShares`), `SHARING_BAN_LIFTED`, `LOADOUTS_PURGED_ON_USER_DELETION` and the area's export and purge. A connected
+> application's change set records the same events, each naming the client, and an undo those of the
+> writes it makes; what it writes to private notes records none (REQ-LXCH-006 to REQ-LXCH-008). Every other event joins with the
 > write it records.
 
 The coverage list gains the **Loadouts** area and entries in three existing areas:

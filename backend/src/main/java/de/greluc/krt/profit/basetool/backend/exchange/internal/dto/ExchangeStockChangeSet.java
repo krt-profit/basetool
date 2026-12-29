@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOps.round;
+
 import de.greluc.krt.profit.basetool.backend.kernel.QualityValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -40,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * @param dryRun whether to report what would happen without writing
  */
 public record ExchangeStockChangeSet(
-    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun) {
+    @NotNull @Size(min = 1, max = 500) List<@NotNull @Valid Op> ops, boolean dryRun)
+    implements ExchangeOpSet<ExchangeStockChangeSet.Op> {
 
   /** The op that sets a lot to a quantity. */
   public static final String SET_QUANTITY = "set-quantity";
@@ -50,6 +53,12 @@ public record ExchangeStockChangeSet(
 
   /** The op that moves part of the member's own stock in a unit's pool back to personal. */
   public static final String UNSHARE = "unshare";
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return SET_QUANTITY.equals(op.op())
+        && round(op.quantity().amount(), op.quantity().unit()).signum() == 0;
+  }
 
   /**
    * One op on a lot: a {@code set-quantity} sets it to a quantity, a {@code share} moves part of

@@ -23,10 +23,11 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeBulkUndoAppliedEvent;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService.Skipped;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.time.Clock;
-import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,9 +43,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ExchangeBulkUndoStep {
 
-  /** The reason recorded for a member the run could not process. */
-  static final String FAILED = "FAILED";
-
   private final ExchangeUndoService undoService;
   private final ExchangeBulkUndoRunRepository runRepository;
   private final ExchangeBulkUndoSkipRepository skipRepository;
@@ -53,8 +51,9 @@ public class ExchangeBulkUndoStep {
   private final Clock clock = Clock.systemUTC();
 
   /**
-   * Undoes the run's scope for one member, keeps what it left alone, adds the outcome to the run
-   * and announces a restore to the member after the commit.
+   * Undoes the run's scope for one member, keeps what it left alone and which loadouts are not
+   * active again, adds the outcome to the run and tells the member after the commit when it changed
+   * anything.
    *
    * @param run the run
    * @param client the client
@@ -71,8 +70,15 @@ public class ExchangeBulkUndoStep {
             run.getInstallationKey(),
             run.getResource(),
             run.getId());
-    List<ExchangeBulkUndoSkip> skips =
-        outcome.skipped().stream()
+    Stream<Skipped> inactive =
+        outcome.inactive().stream()
+            .map(entry ->
+                new Skipped(
+                    entry.getId(),
+                    entry.getResource(),
+                    ExchangeUndoSkipReason.ACTIVE_LOADOUT_CHANGED));
+    skipRepository.saveAll(
+        Stream.concat(outcome.skipped().stream(), inactive)
             .map(skipped ->
                 ExchangeBulkUndoSkip.builder()
                     .id(UUID.randomUUID())
@@ -82,13 +88,12 @@ public class ExchangeBulkUndoStep {
                     .resource(skipped.resource())
                     .reason(skipped.reason())
                     .build())
-            .toList();
-    skipRepository.saveAll(skips);
-    runRepository.addProgress(run.getId(), outcome.restored(), skips.size(), 0);
-    if (outcome.restored() > 0) {
+            .toList());
+    runRepository.addProgress(run.getId(), outcome.restored(), outcome.skipped().size(), 0);
+    if (outcome.changed() > 0) {
       eventPublisher.publishEvent(
           new ExchangeBulkUndoAppliedEvent(
-              member, run.getId(), client.getDisplayName(), outcome.restored()));
+              member, run.getId(), client.getDisplayName(), outcome.changed()));
     }
   }
 
@@ -97,15 +102,17 @@ public class ExchangeBulkUndoStep {
    *
    * @param runId the run
    * @param member the member
+   * @param reason {@code BUSY} when a later run can undo the member, else {@code FAILED}
    */
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void recordFailure(@NotNull UUID runId, @NotNull UUID member) {
+  public void recordFailure(
+      @NotNull UUID runId, @NotNull UUID member, @NotNull ExchangeUndoSkipReason reason) {
     skipRepository.save(
         ExchangeBulkUndoSkip.builder()
             .id(UUID.randomUUID())
             .runId(runId)
             .userId(member)
-            .reason(FAILED)
+            .reason(reason)
             .build());
     runRepository.addProgress(runId, 0, 0, 1);
   }

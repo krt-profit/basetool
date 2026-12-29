@@ -21,6 +21,10 @@ package de.greluc.krt.profit.basetool.ingest.handoff;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -28,11 +32,17 @@ import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.support.LogCapture;
 import de.greluc.krt.profit.basetool.ingest.support.TestProperties;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
@@ -66,6 +76,7 @@ class HandoffStagingServiceTest {
   private static final String CLIENT = "sc-extractor";
 
   private final ObjectMapper objectMapper = JsonMapper.builder().build();
+  private final IngestProperties config = TestProperties.ingest("handoff-ttl", "PT5M");
   private StringRedisTemplate redisTemplate;
   private HandoffStagingService service;
 
@@ -77,7 +88,7 @@ class HandoffStagingServiceTest {
     connectionFactory.start();
     redisTemplate = new StringRedisTemplate(connectionFactory);
     redisTemplate.afterPropertiesSet();
-    service = service(TestProperties.ingest("handoff-ttl", "PT5M"));
+    service = service(config);
   }
 
   /**
@@ -209,9 +220,9 @@ class HandoffStagingServiceTest {
             .stageDraft("versekit", "user-mass", HandoffKind.BLUEPRINT, "{\"total\":1}", 1)
             .handoffId();
     HandoffStagingService.Staged first =
-        service.stageMassChange("versekit", "user-mass", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-mass", change("stock"), 4096);
     HandoffStagingService.Staged second =
-        service.stageMassChange("versekit", "user-mass", "{\"resource\":\"ships\"}", 4096);
+        service.stageMassChange("versekit", "user-mass", change("ships"), 4096);
 
     assertThat(consume("user-mass", first.handoffId())).isEmpty();
     Optional<StagedHandoff> kept = consume("user-mass", second.handoffId());
@@ -251,9 +262,9 @@ class HandoffStagingServiceTest {
   @Test
   void shouldKeepOneMassChangePerClientApartFromOtherClients() {
     HandoffStagingService.Staged mine =
-        service.stageMassChange("versekit", "user-two", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-two", change("stock"), 4096);
     HandoffStagingService.Staged theirs =
-        service.stageMassChange("other-app", "user-two", "{\"resource\":\"ships\"}", 4096);
+        service.stageMassChange("other-app", "user-two", change("ships"), 4096);
 
     assertThat(consume("user-two", mine.handoffId())).isPresent();
     assertThat(consume("user-two", theirs.handoffId())).isPresent();
@@ -264,15 +275,71 @@ class HandoffStagingServiceTest {
         .isEqualTo(1L);
   }
 
+  private static String change(String resource) {
+    return change(resource, Instant.now());
+  }
+
+  private static String change(String resource, Instant stagedAt) {
+    return "{\"stagedAt\":\"" + stagedAt + "\",\"resource\":\"" + resource + "\"}";
+  }
+
+  @Test
+  void aLongDraftLifetimeDoesNotKeepAnUnopenedMassChangePastItsStagingDeadline() {
+    var staging = service(TestProperties.ingest("handoff-ttl", "PT1H"));
+    Instant stagedAt = Instant.now().minus(Duration.ofMinutes(25));
+    String document = change("loadout-notes", stagedAt);
+    var draft = staging.stageDraft(CLIENT, "user-ttl", HandoffKind.BLUEPRINT, "{}", 1);
+    var change = staging.stageMassChange(CLIENT, "user-ttl", document, 4096);
+
+    assertThat(Duration.ofSeconds(redisTemplate.getExpire(draft.key(), TimeUnit.SECONDS)))
+        .isBetween(Duration.ofMinutes(59), Duration.ofHours(1));
+    assertThat(Duration.ofSeconds(redisTemplate.getExpire(change.key(), TimeUnit.SECONDS)))
+        .isBetween(Duration.ofMinutes(4), Duration.ofMinutes(5).plusSeconds(1));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"PT5M,5", "PT1H,30"})
+  void aDelayedIndexExpiryCannotShortenTheNewerHandoffsSlot(String ttl, int minutes) {
+    var properties = TestProperties.ingest("handoff-ttl", ttl);
+    var staging = service(properties);
+    var delayedRedis = spy(redisTemplate);
+    var delayed = new HandoffStagingService(delayedRedis, objectMapper, properties);
+    String member = "user-delayed-" + ttl;
+    String index = HandoffStagingService.MASS_CHANGE_INDEX_PREFIX + CLIENT + ":" + member;
+    var replacement = new AtomicReference<HandoffStagingService.Staged>();
+    doAnswer(
+            call -> {
+              replacement.set(staging.stageMassChange(CLIENT, member, change("ships"), 4096));
+              return call.callRealMethod();
+            })
+        .when(delayedRedis)
+        .expire(eq(index), any(Duration.class));
+
+    Duration lifetime = Duration.ofMinutes(minutes);
+    Instant nearlyExpired = Instant.now().minus(lifetime).plusSeconds(30);
+    var first = delayed.stageMassChange(CLIENT, member, change("stock", nearlyExpired), 4096);
+
+    assertThat(redisTemplate.hasKey(first.key())).isFalse();
+    assertThat(redisTemplate.opsForList().range(index, 0, -1))
+        .containsExactly(replacement.get().handoffId());
+    assertThat(Duration.ofSeconds(redisTemplate.getExpire(index, TimeUnit.SECONDS)))
+        .isBetween(lifetime.minusSeconds(30), lifetime);
+
+    staging.stageMassChange(CLIENT, member, change("blueprints"), 4096);
+    assertThat(redisTemplate.hasKey(replacement.get().key())).isFalse();
+  }
+
   /** A recorded digest finds its staged mass change while the member has not opened it. */
   @Test
   void shouldFindTheLiveMassChangeOfARecordedDigestUntilItIsConsumed() {
+    Instant stagedAt = Instant.now();
     HandoffStagingService.Staged staged =
-        service.stageMassChange("versekit", "user-repeat", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-repeat", change("stock", stagedAt), 4096);
     service.rememberMassChange(
         "versekit",
         "user-repeat",
-        new HandoffStagingService.HeldMassChange("digest-1", staged.handoffId(), "12 removals."));
+        new HandoffStagingService.HeldMassChange("digest-1", staged.handoffId(), "12 removals."),
+        config.massChangeDeadline(stagedAt));
 
     HandoffStagingService.HeldMassChange held =
         service.liveMassChange("versekit", "user-repeat", "digest-1");
@@ -295,13 +362,15 @@ class HandoffStagingServiceTest {
   /** A digest whose staged mass change was replaced by a newer one finds nothing. */
   @Test
   void shouldNotFindAMassChangeTheNextHeldBatchEvicted() {
+    Instant stagedAt = Instant.now();
     HandoffStagingService.Staged first =
-        service.stageMassChange("versekit", "user-evict", "{\"resource\":\"stock\"}", 4096);
+        service.stageMassChange("versekit", "user-evict", change("stock", stagedAt), 4096);
     service.rememberMassChange(
         "versekit",
         "user-evict",
-        new HandoffStagingService.HeldMassChange("digest-1", first.handoffId(), null));
-    service.stageMassChange("versekit", "user-evict", "{\"resource\":\"ships\"}", 4096);
+        new HandoffStagingService.HeldMassChange("digest-1", first.handoffId(), null),
+        config.massChangeDeadline(stagedAt));
+    service.stageMassChange("versekit", "user-evict", change("ships"), 4096);
 
     assertThat(service.liveMassChange("versekit", "user-evict", "digest-1")).isNull();
   }

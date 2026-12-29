@@ -157,6 +157,38 @@ class ShipLockOrderAcrossTypesAndMembersTest {
   }
 
   @Test
+  void endingTheLoanersOfTwoMembersAndAResetOfTheirMarks_doNotDeadlock() throws Exception {
+    List<User> members =
+        Stream.of(hangar.user("one"), hangar.user("two"))
+            .sorted(Comparator.comparing(User::getId))
+            .toList();
+    UUID high =
+        hangar
+            .ship(members.getFirst(), hangar.shipType("Polaris", true), HangarFixtures.LOANER)
+            .getId();
+    UUID low =
+        hangar
+            .ship(members.getLast(), hangar.shipType("Mole", true), HangarFixtures.LOANER)
+            .getId();
+    StoredHighFirst loaners = storedHighFirst(high, low);
+    List.of(loaners.high(), loaners.low())
+        .forEach(
+            loaner -> jdbc.update("INSERT INTO ship_active_loadout (ship_id) VALUES (?)", loaner));
+    List<UUID> owners = members.stream().map(User::getId).toList();
+
+    LoanerReconcile ended =
+        race.whileLockIsAwaited(
+            () -> lockMark(loaners.low()),
+            null,
+            () -> lockMark(loaners.high()),
+            null,
+            () ->
+                transactions.execute(_ -> loanerHoldings.reconcile(owners, LoanerTrigger.REPAIR)));
+
+    assertThat(ended.byMember()).containsOnlyKeys(owners);
+  }
+
+  @Test
   void rewritingTwoKeptLoanersAndAWriterOfBoth_doNotDeadlock() throws Exception {
     Loaners loaners = loanersOnBothSides();
     HangarFixtures.grantLoaner(jdbc, loaners.granting(), loaners.lowType());
@@ -285,6 +317,11 @@ class ShipLockOrderAcrossTypesAndMembersTest {
 
   private List<UUID> shipsOf(User member) {
     return jdbc.queryForList("SELECT id FROM ship WHERE owner_id = ?", UUID.class, member.getId());
+  }
+
+  private List<UUID> lockMark(UUID ship) {
+    return jdbc.queryForList(
+        "SELECT ship_id FROM ship_active_loadout WHERE ship_id = ? FOR UPDATE", UUID.class, ship);
   }
 
   /** Gives two ships new ids so that a scan of the table meets the higher one first. */

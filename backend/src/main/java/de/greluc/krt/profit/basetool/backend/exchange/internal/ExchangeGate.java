@@ -29,6 +29,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -199,11 +200,32 @@ public class ExchangeGate {
    */
   @Transactional(readOnly = true)
   public boolean allows(@NotNull String scope, @Nullable Authentication authentication) {
+    return allowsAnyOf(Set.of(scope), authentication);
+  }
+
+  /**
+   * Allows a request that one of two capabilities admits; the service then answers by the one held.
+   *
+   * @param scope one capability's scope
+   * @param otherScope the other capability's scope
+   * @param authentication the caller, or {@code null}
+   * @return {@code false} when the caller is no relayed acting member
+   * @throws ExchangeProblemException with the gateway's code when the switches, the client, the
+   *     revocations or the grants refuse
+   */
+  @Transactional(readOnly = true)
+  public boolean allowsEither(
+      @NotNull String scope, @NotNull String otherScope, @Nullable Authentication authentication) {
+    return allowsAnyOf(Set.of(scope, otherScope), authentication);
+  }
+
+  private boolean allowsAnyOf(
+      @NotNull Set<String> scopes, @Nullable Authentication authentication) {
     Optional<Set<String>> usable = usableScopes(authentication);
     if (usable.isEmpty()) {
       return false;
     }
-    if (!usable.get().contains(scope)) {
+    if (Collections.disjoint(usable.get(), scopes)) {
       throw refuse(REASON_SCOPE_MISSING, ExchangeProblemException.scopeMissing());
     }
     return admitsTradeRoute(Objects.requireNonNull(authentication));

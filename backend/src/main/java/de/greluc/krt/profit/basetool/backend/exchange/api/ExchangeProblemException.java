@@ -133,6 +133,18 @@ public final class ExchangeProblemException extends DomainProblem {
   /** A catalogue domain whose first snapshot is not built yet (REQ-CATX-004). */
   public static final String CATALOG_NOT_READY = "CATALOG_NOT_READY";
 
+  /** A loadout on a ship whose type carries none at present (REQ-LXCH-004, REQ-LXCH-011). */
+  public static final String LOADOUT_DORMANT = "LOADOUT_DORMANT";
+
+  /** A code that opens nothing: unknown, malformed and ended alike (REQ-LXCH-011). */
+  public static final String SHARE_NOT_FOUND = "SHARE_NOT_FOUND";
+
+  /** A take-over onto a ship of another type than the shared loadout's (REQ-LXCH-011). */
+  public static final String SHIP_TYPE_MISMATCH = "SHIP_TYPE_MISMATCH";
+
+  /** A take-over of a loadout with a stale entry or paint (REQ-LXCH-011). */
+  public static final String SHARE_NOT_COPYABLE = "SHARE_NOT_COPYABLE";
+
   /** The seconds a client waits before asking again for a domain that is not ready. */
   static final long CATALOG_RETRY_AFTER_SECONDS = 900;
 
@@ -533,6 +545,48 @@ public final class ExchangeProblemException extends DomainProblem {
         "A reference of the request names no known row.",
         Map.of(),
         Map.of(POINTER, pointer));
+  }
+
+  /**
+   * Refuses the resolved view of a dormant loadout.
+   *
+   * @return the {@code 409 LOADOUT_DORMANT} refusal
+   */
+  public static @NotNull ExchangeProblemException loadoutDormant() {
+    return new ExchangeProblemException(
+        HttpStatus.CONFLICT, LOADOUT_DORMANT, "The loadout's ship type carries no loadouts.");
+  }
+
+  /**
+   * Refuses a code that opens nothing.
+   *
+   * @return the {@code 404 SHARE_NOT_FOUND} refusal
+   */
+  public static @NotNull ExchangeProblemException shareNotFound() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND, SHARE_NOT_FOUND, "The share code opens nothing.");
+  }
+
+  /**
+   * Refuses a take-over onto a ship of another type.
+   *
+   * @param cause the refusal of the loadout module
+   * @return the {@code 409 SHIP_TYPE_MISMATCH} refusal
+   */
+  public static @NotNull ExchangeProblemException shipTypeMismatch(@NotNull Throwable cause) {
+    return new ExchangeProblemException(
+        HttpStatus.CONFLICT, SHIP_TYPE_MISMATCH, "The ship is of another type.", cause);
+  }
+
+  /**
+   * Refuses a take-over of a loadout that no longer holds as a whole.
+   *
+   * @param cause the refusal of the loadout module
+   * @return the {@code 409 SHARE_NOT_COPYABLE} refusal
+   */
+  public static @NotNull ExchangeProblemException shareNotCopyable(@NotNull Throwable cause) {
+    return new ExchangeProblemException(
+        HttpStatus.CONFLICT, SHARE_NOT_COPYABLE, "The shared loadout has a stale part.", cause);
   }
 
   @Override
