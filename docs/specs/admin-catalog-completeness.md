@@ -76,10 +76,11 @@ name, P4K GUID or retirement changed since the trigger's start (REQ-HANGAR-040).
 a manufacturer's visibility change announces `catalogue` in the same room after its commit, on
 which every open `/ship-data` page re-renders the list on its page and the manufacturer table
 (`GET /ship-data?fragment=manufacturers`) in place, with the manufacturer search applied again;
-while the focus is in either, the change waits behind the live-sync pill. The administrator who
-toggles re-renders the list on its page or the table in place after the write's success, so the
-own page shows the new state without the frame and the pressed toggle no longer holds the focus
-that would keep the frame behind the pill.
+while the focus is in either, the change waits behind the live-sync pill. Both tables listen to
+the same `catalogue` room and track their pending updates separately. A successful visibility
+toggle or concept override refreshes its own table immediately. Once that refresh replaces the
+focused control, the other table applies its pending update if focus and edits permit. A failed
+local refresh leaves both updates pending (REQ-FE-010, REQ-FE-015).
 
 **Acceptance**
 
@@ -100,6 +101,9 @@ that would keep the frame behind the pill.
 - [x] After a successful visibility toggle the administrator's own `/ship-data` re-renders the list
   or the manufacturer table at once, and the `catalogue` frame that follows does not wait behind
   the pill; a peer's page follows the frame.
+- [x] A `catalogue` change arriving before the toggle completes reaches both tables once, preserving
+  the ship-type page and manufacturer search. New focus in the other table keeps its update behind
+  the pill (`:frontend:testShipDataLiveSyncJs`).
 
 **Enforced by:** `CatalogPagesTest`, `AdminMaterialsPageControllerTest`,
 `AdminLocationsPageControllerTest`, `AdminMissionDataPageControllerTest`,
@@ -200,8 +204,21 @@ matches names case-insensitively as a substring, treats `%` and `_` literally, h
 `includeHidden`, and is not cached. The search is kept in every page link.
 
 Every page, page-size and search change MUST swap the list's `?fragment=results` fragment in place
-through `krtFetch` and keep the address bar in step (REQ-FE-005); the row edits stay in-place
-writes. The page-head count (and the ship-type section count on `/ship-data`) MUST show the
+through `krtFetch` and keep the address bar in step (REQ-FE-005). Row edits remain in place.
+While typing, the input can differ from the query in the address bar. Only a successful
+navigation changes the displayed query and page size. A failed search allows an immediate
+retry with the same text. If a list read fails, the results fragment and the manufacturer
+fragment preserve the backend error status through the central handler (REQ-FE-036). A missing
+page or missing row list returns HTTP 502. A material fragment with rows also returns HTTP 502
+if a page of refined material options or the category list is missing. An empty category list
+is valid. A search with no matches returns HTTP 200 and shows the empty state without fetching
+dropdown options. Full pages keep their error banners. A location fragment skips the full
+page's search suggestions. A failed loaner read keeps the warning of REQ-ADMIN-002.
+
+On `/ship-data`, a live update waits for the selected page or search to load, as does a refresh
+after a successful ship-type edit. Each local read of the list covers earlier `catalogue` and
+`loaners` changes together. Later changes apply to the page actually shown (REQ-FE-010).
+The page-head count (and the ship-type section count on `/ship-data`) MUST show the
 backend-reported `totalElements` and follow a swap through `data-list-total` /
 `krt-list-count.js`. The manufacturer list on `/ship-data` stays complete and client-filtered
 (REQ-ADMIN-001, ADR-0293).
@@ -211,6 +228,10 @@ backend-reported `totalElements` and follow a swap through `data-list-total` /
 - [x] With more rows than one page, the page shows one page, the footer range and page links, and
   the count shows the total.
 - [x] A search reaches the backend as `query`, survives paging, and an unknown size snaps to 25.
+- [x] A live update during typing or a manufacturer update during a search or page change keeps
+  the selected ship list. Failed searches can be submitted again (`:frontend:testShipDataLiveSyncJs`).
+- [x] Failed catalogue fragments leave the current rows and URL intact. Valid empty results still
+  replace the rows (`CatalogueListFragmentTest`, `:frontend:testShipDataLiveSyncJs`).
 - [x] `?fragment=results` renders the list without the page chrome; searching swaps it in place
   without a reload.
 - [x] A name containing `%` or `_` matches only literally; `includeHidden=false` excludes hidden
@@ -218,7 +239,7 @@ backend-reported `totalElements` and follow a swap through `data-list-total` /
 
 **Enforced by:** `AdminMaterialsPageControllerTest`, `AdminLocationsPageControllerTest`,
 `ShipDataPageControllerTest`, the three `…PageControllerMvcTest`s, `CatalogueListBackendClientTest`,
-`MaterialControllerTest`, `LocationControllerTest`, `ShipTypeControllerTest`,
+`CatalogueListFragmentTest`, `MaterialControllerTest`, `LocationControllerTest`, `ShipTypeControllerTest`,
 `LikeEscapeCatalogRepositoriesDataTest`, `CatalogueListSearchInPlaceE2eTest`,
 `AdminMaterialCreateInPlaceE2eTest` · **Code:** `frontend catalogue.web.CatalogueListPaging`, `catalogue.client.CatalogueListBackendClient`, the
 three page controllers, `static/js/catalogue/catalogue-list.js`, the backend `MaterialController`,

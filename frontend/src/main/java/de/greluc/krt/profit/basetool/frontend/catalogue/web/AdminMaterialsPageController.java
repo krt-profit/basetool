@@ -44,6 +44,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -56,6 +57,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Controller for the admin material catalog ({@code /admin/materials}): renders the full material
@@ -101,15 +103,16 @@ public class AdminMaterialsPageController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String fragment,
       Model model) {
-    CatalogueListPaging paging = CatalogueListPaging.of(page, size, query);
-    paging.addTo(model, "materials", paging.orEmpty(null), PATH);
-    model.addAttribute("materials", List.of());
+    CatalogueListPaging paging = CatalogueListPaging.of(page, size, query, fragment);
+    if (paging.resultsOnly()) {
+      addMaterials(model, paging);
+      return "catalogue/admin/materials :: materialsResults";
+    }
+    paging.addTo(model, "materials", null, PATH);
     if (!SectionFallback.run(log, "admin-materials", () -> addMaterials(model, paging))) {
       model.addAttribute("error", "error.admin.materials.load");
     }
-    return CatalogueListPaging.wantsResults(fragment)
-        ? "catalogue/admin/materials :: materialsResults"
-        : "catalogue/admin/materials";
+    return "catalogue/admin/materials";
   }
 
   /**
@@ -120,13 +123,21 @@ public class AdminMaterialsPageController {
    * @param paging the requested page, size and search
    */
   private void addMaterials(@NotNull Model model, @NotNull CatalogueListPaging paging) {
-    PageResponse<MaterialDto> materialsPage =
-        paging.orEmpty(listClient.materials(paging.query(), paging.page(), paging.size()));
-    paging.addTo(model, "materials", materialsPage, PATH);
-    model.addAttribute("materials", materialsPage.content());
+    PageResponse<?> materialsPage =
+        paging.addTo(
+            model,
+            "materials",
+            listClient.materials(paging.query(), paging.page(), paging.size()),
+            PATH);
+    if (paging.resultsOnly() && materialsPage.content().isEmpty()) {
+      return;
+    }
 
     CompleteCatalog<MaterialDto> materialsCatalog =
-        CatalogPages.fetchAll(catalogueClient::materialPage);
+        CatalogPages.fetchAll(
+            paging.resultsOnly()
+                ? index -> CatalogueListPaging.requirePage(catalogueClient.materialPage(index))
+                : catalogueClient::materialPage);
     model.addAttribute("catalogTruncated", materialsCatalog.truncated());
     List<MaterialDto> refinedMaterials =
         materialsCatalog.items().stream()
@@ -137,6 +148,9 @@ public class AdminMaterialsPageController {
     model.addAttribute("refinedMaterials", refinedMaterials);
 
     List<MaterialCategoryDto> categories = catalogueClient.materialCategories();
+    if (paging.resultsOnly() && categories == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+    }
     model.addAttribute("categories", categories);
   }
 

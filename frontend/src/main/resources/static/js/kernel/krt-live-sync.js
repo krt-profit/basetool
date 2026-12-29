@@ -8,6 +8,40 @@ const DEFAULT_COALESCE_MS = 400;
 /** @type {WeakMap<Element, Set<() => void>>} receivers with pending changes behind each button */
 const pendingRefreshes = new WeakMap();
 
+/** @type {WeakMap<Element, Set<() => void>>} receivers waiting for a container's local swap */
+const localReads = new WeakMap();
+
+/** @type {WeakMap<Element, () => void>} latest live swap a local read would displace */
+const liveReads = new WeakMap();
+
+/** @typedef {{generation: number, releasedFocus: Element | null}} SectionChange */
+
+/**
+ * Tracks the latest swap on a container and carries interrupted live changes over to a local read.
+ *
+ * @param {Element} container the swap target
+ * @param {() => void} [onInterrupted] rechecks a live read's keys when a local read takes over
+ * @returns {() => void} releases the current claim
+ */
+function beginRead(container, onInterrupted) {
+    if (onInterrupted) {
+        liveReads.set(container, onInterrupted);
+        return () => {
+            if (liveReads.get(container) === onInterrupted) liveReads.delete(container);
+        };
+    }
+    const waiting = new Set(localReads.get(container));
+    localReads.set(container, waiting);
+    const interrupted = liveReads.get(container);
+    liveReads.delete(container);
+    interrupted?.();
+    return () => {
+        if (localReads.get(container) !== waiting) return;
+        localReads.delete(container);
+        waiting.forEach((resume) => resume());
+    };
+}
+
 /**
  * @typedef {KrtLiveSyncHandlers & { since: string | null, missedBeforeJoin: boolean }} RoomListener
  * A listener, its state and whether it joined after a change that overtook the acknowledgement.
@@ -434,23 +468,21 @@ function createReceiver(cfg) {
 
     /** The number of the latest change; a waiting section holds the number of its own latest one. */
     let latestChange = 0;
+    /** @type {Record<string, SectionChange>} */
+    let pendingNow = {};
     /** @type {Record<string, number>} */
-    const pendingNow = {};
-    /** @type {Record<string, number>} */
-    const deferred = {};
+    let deferred = {};
     /** @type {number | null} */
     let timer = null;
 
     /**
-     * Tells whether a section must not be re-rendered now: a modal is open, the focus is inside it,
-     * it holds an unsaved form, or the page's own busy test says so. Focus inside the form whose
-     * edits were just saved or discarded does not count, because that form is done.
+     * Checks modals, focus, unsaved edits and the page's own busy test.
      *
      * @param {string} sectionKey the section to test
-     * @param {Element | null} [settledForm] the form whose unsaved mark was just cleared
+     * @param {Element | null} [releasedFocus] the control focused when this change was released
      * @returns {boolean} whether the section must not be re-rendered now
      */
-    function sectionBusy(sectionKey, settledForm = null) {
+    function sectionBusy(sectionKey, releasedFocus = null) {
         if (signalSections.indexOf(sectionKey) >= 0) {
             return false;
         }
@@ -462,11 +494,10 @@ function createReceiver(cfg) {
         }
         const sel = sectionContainers[sectionKey];
         const active = document.activeElement;
-        const focusSettled = !!settledForm && !!active && settledForm.contains(active);
         const containers = sel ? document.querySelectorAll(sel) : [];
         for (const container of containers) {
             if (
-                (active && !focusSettled && container.contains(active)) ||
+                (active && active !== releasedFocus && container.contains(active)) ||
                 holdsUnsaved(container)
             ) {
                 return true;
@@ -476,18 +507,46 @@ function createReceiver(cfg) {
     }
 
     /**
-     * @param {string[]} keys the sections to hand to the configured refresh callback
-     * @param {Element | null} [settledForm] the form whose unsaved mark was just cleared
+     * @param {string} key the live swap's actual target section
+     * @param {SectionChange} change the announcement that triggered this read
+     * @returns {boolean} whether a local read must finish before this change can run
      */
-    function refresh(keys, settledForm = null) {
-        if (keys.length && typeof refreshFn === 'function') {
-            refreshFn(keys, (sectionKey) => {
-                if (!sectionBusy(sectionKey, settledForm)) return true;
-                deferred[sectionKey] = ++latestChange;
-                showPill();
-                return false;
-            });
+    function waitForLocal(key, change) {
+        const selector = sectionContainers[key];
+        const container = selector && document.querySelector(selector);
+        const waiting = container && localReads.get(container);
+        if (!waiting || signalSections.includes(key)) return false;
+        waiting.add(scheduleFlush);
+        if (!pendingNow[key] || pendingNow[key].generation < change.generation) {
+            pendingNow[key] = change;
         }
+        return true;
+    }
+
+    /** @param {Record<string, SectionChange>} changes ready sections and the latest change to each */
+    function refresh(changes) {
+        const keys = Object.keys(changes);
+        if (!keys.length || !refreshFn) return;
+        // A view change can narrow the pending set, but must not add completed dependencies again.
+        const current = cfg.expand?.(keys);
+        const ready = keys.filter(
+            (key) => (!current || current.includes(key)) && !waitForLocal(key, changes[key]),
+        );
+        if (!ready.length) return;
+        const source = subscription;
+        const additional = {
+            generation: Math.max(...ready.map((key) => changes[key].generation)),
+            releasedFocus: null,
+        };
+        refreshFn(ready, (sectionKey) => {
+            if (source !== subscription) return false;
+            const change = ready.includes(sectionKey) ? changes[sectionKey] : additional;
+            if (waitForLocal(sectionKey, change)) return false;
+            if (!sectionBusy(sectionKey, change.releasedFocus)) return true;
+            deferred[sectionKey] = Math.max(deferred[sectionKey] ?? 0, change.generation);
+            showPill();
+            return false;
+        });
     }
 
     function hidePillIfEmpty() {
@@ -504,17 +563,9 @@ function createReceiver(cfg) {
      * @param {Element | null} [settledForm] the form whose unsaved mark was just cleared
      */
     function flushReadyDeferred(settledForm = null) {
-        /** @type {string[]} */
-        const ready = [];
-        Object.keys(deferred).forEach((k) => {
-            if (sectionBusy(k, settledForm)) {
-                return;
-            }
-            delete deferred[k];
-            ready.push(k);
-        });
-        refresh(ready, settledForm);
-        hidePillIfEmpty();
+        const active = document.activeElement;
+        const releasedFocus = active && settledForm?.contains(active) ? active : null;
+        flushChanges(Object.keys(deferred), releasedFocus);
     }
 
     function showPill() {
@@ -543,7 +594,7 @@ function createReceiver(cfg) {
     function deferAllVisibleSections() {
         latestChange += 1;
         let anyVisible = false;
-        allSections.forEach((sectionKey) => {
+        (cfg.expand?.(allSections) ?? allSections).forEach((sectionKey) => {
             const sel = sectionContainers[sectionKey];
             if (!sel || !document.querySelector(sel)) {
                 return;
@@ -558,22 +609,43 @@ function createReceiver(cfg) {
 
     function flushTimer() {
         timer = null;
-        const due = Object.entries(pendingNow);
-        due.forEach(([k]) => {
-            delete pendingNow[k];
-        });
-        /** @type {string[]} */
-        const ready = [];
+        flushChanges(Object.keys(pendingNow));
+    }
+
+    /**
+     * Takes the latest change per section from both the timer and the updates button.
+     *
+     * @param {string[]} keys the sections released together
+     * @param {Element | null} [releasedFocus] the focused control of the settled form
+     */
+    function flushChanges(keys, releasedFocus = null) {
+        /** @type {Record<string, SectionChange>} */
+        const ready = {};
         let nowDeferred = false;
-        due.forEach(([k, change]) => {
-            if (sectionBusy(k)) {
-                deferred[k] = change;
+        /** @param {string} k the section to release if it is ready */
+        function take(k) {
+            const pending = pendingNow[k];
+            delete pendingNow[k];
+            const change =
+                !pending || deferred[k] > pending.generation
+                    ? { generation: deferred[k], releasedFocus }
+                    : pending;
+            if (sectionBusy(k, change.releasedFocus)) {
+                deferred[k] = change.generation;
                 nowDeferred = true;
             } else {
                 delete deferred[k];
-                ready.push(k);
+                ready[k] = change;
             }
-        });
+        }
+        keys.forEach(take);
+        const waiting = Object.keys(pendingNow);
+        if (waiting.length) {
+            const targets = new Set(Object.keys(ready).map((key) => sectionContainers[key]));
+            for (const key of waiting) {
+                if (targets.has(sectionContainers[key]) && !signalSections.includes(key)) take(key);
+            }
+        }
         refresh(ready);
         if (nowDeferred) {
             showPill();
@@ -583,8 +655,13 @@ function createReceiver(cfg) {
 
     /** @param {string} sectionKey the section to re-render after the coalescing delay */
     function schedule(sectionKey) {
-        pendingNow[sectionKey] = latestChange;
-        if (!timer) {
+        pendingNow[sectionKey] = { generation: latestChange, releasedFocus: null };
+        scheduleFlush();
+    }
+
+    /** Starts one coalescing window while this receiver has changes left. */
+    function scheduleFlush() {
+        if (!timer && Object.keys(pendingNow).length) {
             timer = setTimeout(flushTimer, coalesceMs + Math.random() * coalesceMs);
         }
     }
@@ -597,7 +674,7 @@ function createReceiver(cfg) {
                 : allSections;
         latestChange += 1;
         let anyDeferred = false;
-        keys.forEach((sectionKey) => {
+        (cfg.expand?.(keys) ?? keys).forEach((sectionKey) => {
             const sel = sectionContainers[sectionKey];
             if (!sel || !document.querySelector(sel)) {
                 return;
@@ -615,19 +692,23 @@ function createReceiver(cfg) {
     }
 
     /**
-     * Notes which changes a re-render the page starts by itself covers: those known when it starts.
+     * Tracks the changes a swap covers and keeps a live read from cancelling the page's own swap.
      *
+     * @param {string} [container] the swap target's selector
+     * @param {() => void} [onInterrupted] rechecks the keys of a displaced live read
      * @returns {(refreshed: string[]) => void} drops the covered changes of the sections that were
      *     re-rendered; a change that arrived meanwhile stays
      */
-    function beginRefresh() {
+    function beginRefresh(container, onInterrupted) {
         const covered = latestChange;
+        const target = container && document.querySelector(container);
+        const release = target ? beginRead(target, onInterrupted) : null;
         return (refreshed) => {
             refreshed.forEach((sectionKey) => {
-                for (const waiting of [pendingNow, deferred]) {
-                    if (waiting[sectionKey] <= covered) delete waiting[sectionKey];
-                }
+                if (pendingNow[sectionKey]?.generation <= covered) delete pendingNow[sectionKey];
+                if (deferred[sectionKey] <= covered) delete deferred[sectionKey];
             });
+            release?.();
             hidePillIfEmpty();
         };
     }
@@ -664,6 +745,13 @@ function createReceiver(cfg) {
     function retarget(topic) {
         const wanted = topic || null;
         if (wanted === room) return;
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+        pendingNow = {};
+        if (Object.keys(deferred).length) {
+            deferred = {};
+            hidePillIfEmpty();
+        }
         room = wanted;
         subscription?.unsubscribe();
         subscription = null;
@@ -692,7 +780,7 @@ function createReceiver(cfg) {
         retarget(cfg.topic);
     }
 
-    return { apply, beginRefresh, retarget };
+    return { apply, beginRefresh, flushReadyDeferred: () => flushReadyDeferred(), retarget };
 }
 
 /** @type {KrtLiveSyncApi} */

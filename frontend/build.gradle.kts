@@ -3315,19 +3315,11 @@ val testShipDataLiveSyncJs =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/catalogue-list.js"),
     )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
-    )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
-    )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
-    )
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
     )
   }
 
