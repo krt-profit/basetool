@@ -53,6 +53,13 @@ incomplete. Recheck the App installation, endpoints and API availability before 
    evidence and a new observation. At expiry remove temporary access, repeat the comparison
    and confirm recovery. Pause affected publication while a discrepancy remains unexplained.
 
+For a release App permission change, check the selected repository and the active tag job
+against the [identity runbook](ci-trust.md). Require Contents write and Metadata read only.
+Compare the existing installation fingerprint before modelling the new permission set. Keep
+the other installations and every unrelated fingerprint unchanged. After the setting and
+reviewed baseline agree, verify all seven categories on protected main. If access returns,
+investigate the grant and restore the approved permissions before confirming recovery.
+
 ## Alerts and recovery
 
 The deployment role installs `basetool-ci-metrics.timer`. It reads only public GitHub workflow

@@ -5183,7 +5183,8 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
 
 - [ ] Compare rulesets, hidden bypass revisions, tag protections, Actions settings, App
   installations, environment access and release immutability. Require administrator proof of
-  hidden actors when approving a baseline.
+  hidden actors when approving a baseline. The release App needs only Contents write and
+  Metadata read. Report any added pull request access as installation drift.
 - [ ] Publish status and category only. Fail the workflow on changes or missing observations.
   Exercise each signal, partial responses, notification grouping and recovery offline.
 

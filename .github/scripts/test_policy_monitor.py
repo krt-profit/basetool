@@ -78,6 +78,33 @@ class PolicyTest(unittest.TestCase):
             ],
         )
 
+    def test_release_pull_request_access_and_recovery(self):
+        permissions = {"metadata": "read", "contents": "write"}
+        installation = {
+            "id": 42,
+            "repository_selection": "selected",
+            "suspended_at": None,
+            "permissions": permissions,
+        }
+
+        def observe_installation():
+            rows = monitor.installations(
+                lambda _: {"total_count": 1, "installations": [installation]}
+            )
+            return {"installations": monitor.fingerprint(rows)}
+
+        expected = observe_installation()
+        for access in ("read", "write"):
+            with self.subTest(access=access):
+                permissions["pull_requests"] = access
+                self.assertEqual(
+                    monitor.compare(expected, observe_installation())["installations"], "drift"
+                )
+                del permissions["pull_requests"]
+                self.assertEqual(
+                    monitor.compare(expected, observe_installation())["installations"], "ok"
+                )
+
     def test_each_signal_and_recovery(self):
         baseline = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))
         self.assertEqual(set(baseline), set(monitor.CATEGORIES) | {"actors"})
