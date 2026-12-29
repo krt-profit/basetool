@@ -868,6 +868,8 @@ starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows
 **Acceptance**
 
 - [x] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
+  A live change to a ship or loadout waits for an in-flight filter or page change and reads
+  the resulting list address.
   *`ShipRepositoryPersonalHangarTest`, `HangarLocationFilterMvcTest`,
   `krt-location-filter.test.mjs`, `hangar-page.test.mjs`.*
 - [x] A link with a `locationId` beats the remembered choice. *`krt-list-filter.test.mjs`.*

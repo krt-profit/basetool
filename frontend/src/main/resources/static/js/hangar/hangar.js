@@ -923,16 +923,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     syncConceptShip();
 
+    /**
+     * Keeps a pending filter or page ahead of a live reload of the same rows.
+     *
+     * @param {string} url the list address selected by the member
+     */
+    function navigate(url) {
+        void hangarSections.refresh(['ships', 'loadouts'], { navigateTo: url });
+    }
+
     bindLocationFilter(filterForm, hangarResults);
     bindListFilter({
         form: filterForm,
         results: hangarResults,
         searchId: 'hangar-ship-filter',
         listPath: '/hangar',
+        navigate,
         remember: { key: FILTER_PREF_KEY, names: ['locationId'] },
     });
 
-    krtFetch.bindSwap({ container: '#hangar-results', history: true });
+    krtFetch.bindSwap({ container: '#hangar-results', history: true }, navigate);
 });
 
 document.addEventListener('DOMContentLoaded', () => {

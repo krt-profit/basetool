@@ -32,7 +32,7 @@ const SOURCE = flattenModule('hangar/hangar.js', {
     ...UI_STUBS,
     '/js/kernel/krt-fetch.js': `const krtFetch = {
         swap(opts) { __ui.swaps.push(opts.url); return Promise.resolve(true); },
-        bindSwap() {},
+        bindSwap(opts, navigate) { __ui.page = navigate ?? ((url) => krtFetch.swap({ ...opts, url })); },
         getJson(url) {
             __ui.reads.push(url);
             return __ui.counts ? Promise.resolve(__ui.counts) : Promise.reject(new Error('down'));
@@ -45,7 +45,15 @@ const SOURCE = flattenModule('hangar/hangar.js', {
         __ui.asked.push(message);
         return Promise.resolve(__ui.confirmed);
     }`,
-    '/js/kernel/krt-live-sync.js': 'const krtLiveSync = { createReceiver() {} };',
+    '/js/kernel/krt-live-sync.js': `const krtLiveSync = {
+        createReceiver() {
+            return { beginRefresh(container) {
+                __ui.readsStarted.push(container);
+                return (keys) => __ui.readsFinished.push([...keys].sort().join(','));
+            } };
+        },
+        sendChanged(topic) { __ui.sent.push(topic); },
+    };`,
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, fn) { __ui.handlers[name] = fn; } };',
     '/js/kernel/safe-url.js':
@@ -54,7 +62,8 @@ const SOURCE = flattenModule('hangar/hangar.js', {
         'function releaseUnsavedChanges() {}\nfunction resetUnsavedChanges() {}',
     '/js/kernel/krt-drafts.js': 'function setDraftKey() {}',
     '/js/kernel/krt-form-hint.js': 'function showFormHint() {}',
-    '/js/kernel/krt-list-filter.js': 'function bindListFilter() {}',
+    '/js/kernel/krt-list-filter.js':
+        'function bindListFilter(opts) { __ui.filter = opts.navigate ?? ((url) => krtFetch.swap({ url, container: opts.results, history: true })); }',
     '/js/kernel/krt-location-filter.js': 'function bindLocationFilter() {}',
     '/js/hangar/ship-type-picker.js': 'function bindShipTypePicker() { return () => {}; }',
     '/js/hangar/ship-unit-change.js': `const createShipSelection = () => ({
@@ -103,7 +112,11 @@ function open(search = '') {
             '[data-trigger="hangar-open-home"]': 'set-home-location-btn',
         },
     });
+    page.element('hangar-results').dataset.liveSyncTopic = 'hangar';
     const ui = {
+        readsStarted: [],
+        readsFinished: [],
+        sent: [],
         swaps: [],
         writes: [],
         reads: [],
@@ -145,6 +158,20 @@ function open(search = '') {
             return page.element('home-location-body').textContent;
         },
     };
+}
+
+for (const action of ['filter', 'page']) {
+    await test(`a hangar ${action} waits for the local read before applying loadout changes`, async () => {
+        const { ui } = open();
+        const url = '/hangar?search=Cutlass&page=2';
+        ui[action](url);
+        assert.deepEqual(ui.readsStarted, ['#hangar-results']);
+        assert.deepEqual(ui.readsFinished, []);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(ui.swaps, [url]);
+        assert.deepEqual(ui.readsFinished, ['loadouts,ships']);
+        assert.deepEqual(ui.sent, []);
+    });
 }
 
 const FLEET_ACTIONS = ['set-home-location-btn', 'delete-all-ships-btn'];
