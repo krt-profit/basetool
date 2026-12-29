@@ -53,6 +53,9 @@ only list of allowed keys (ADR-0289 amendment, #2762):
 - `refresh` re-renders sections in place via `krtFetch.swap`; sections that share a container and
   fragment are fetched once and broadcasts to the topic first
   (`alsoBroadcast` keys are appended) unless it applies a peer signal, `{broadcast: false}`.
+  A list can pass `{navigateTo: url}` for a local search or page change. This reads the requested
+  URL without broadcasting and updates the address bar on success. The optional second argument
+  of `krtFetch.bindSwap` routes pagination links through the same list navigation.
 - `notify` is the broadcast-only sibling for handlers that patch their own DOM.
 - `receiver` is the `krtLiveSync` receiver of the page, built from the same declaration: a peer
   frame re-renders only the named sections, without an echo.
@@ -584,8 +587,12 @@ catalogue trigger that can have changed the column „Loaner" announces `loaners
 after its commit, on which every open `/ship-data` page re-renders the list with that column
 (REQ-ADMIN-001, REQ-HANGAR-040); the frontend's caches stay. A `catalogue` frame, which a ship
 type's or a manufacturer's visibility change sends too, also re-renders the manufacturer table
-through the `GET /ship-data?fragment=manufacturers` swap and applies its client-side search again;
-the focus inside it holds the frame back like the focus inside the list. **Personal-inventory**
+through the `GET /ship-data?fragment=manufacturers` swap and applies its client-side search again.
+The two tables share the `catalogue` room and key. Focus in either table holds back the change.
+Each waits independently for its local refresh, so updating the ship types cannot consume a
+change to the manufacturers. A successful local swap rechecks both tables for changes that
+arrived after the read started, including those held by focus on the replaced page link or
+toggle. Focus on another control still protects it. **Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe
@@ -996,6 +1003,17 @@ reset, and focus inside that form, such as on its save or discard button, no lon
 A re-render the page starts by itself drops the changes of that section known when it started, so no
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every
 change when it fails.
+For sections managed by `krtPageSections`, each announcement identifies its dependent sections before
+coalescing. Each affected section keeps its latest change and can resume independently without
+refreshing its siblings again. Releasing a deferred section also consumes its queued changes, so
+the coalescing timer cannot interrupt that read. This includes other queued keys for the same
+container, such as a loaner change on the ship-type list. Other containers keep their original delay.
+Live reads wait for a local read of the same container, including
+targets selected after an asynchronous check. If a local read interrupts a live read, the interrupted
+change waits under the same rules. A failed live read never schedules itself.
+The updates button, a settled form and an explicit receiver recheck all respect local reads. Only
+the change released by saving or resetting a form may ignore focus on the control that was focused
+at release. The receiver checks again for a different focused control or new edits before writing.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
 `--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
 button, also where the bar rests at the end of the page.
@@ -1039,6 +1057,9 @@ notification SSE registry carries the same two fixes (#1157 / #1156, see REQ-NOT
   destroy their in-progress edit; it is deferred behind the "updates available" pill.
 - [x] The page's own re-render of a section takes the held-back change and the pill away, and keeps a
   change that arrived while it ran (`krt-live-sync.test.mjs`, `krt-page-sections.test.mjs`).
+- [x] A server echo cannot cancel the local refresh after a money provision or a mission template
+  deletion, even when closing the editor returns focus to the list
+  (`krt-page-sections.test.mjs`, `mission-templates.test.mjs`).
 - [ ] Applying a pushed change does not re-broadcast it (no echo loop), and the originating session
   does not refresh twice.
 - [ ] An authenticated user cannot open the presence socket for a mission the backend forbids
@@ -1807,7 +1828,9 @@ then resyncs as after a reconnect, also when the answer lacks `missed`. A change
 drops is noted on the receiving instance. The limit suppresses the broadcast to other replicas. A
 change rejected by the socket limit is discarded before it can create a room entry. A receiver
 sent to the room it holds stays in it, so a page whose reads fail
-reads once per announced change. A change that meets the join is either in
+reads once per announced change. When it changes rooms, it discards pending updates and late
+answers for the room it left. Two rooms targeting the same container both wait for a local
+refresh there, but each tracks its own changes (REQ-FE-010). A change that meets the join is either in
 the answer or relayed, never both. The comparison comes after the access check, and `denied` carries
 neither `missed` nor a mark. A second `subscribe` for a room whose check still runs gets the one
 answer of that check, for the older of the two marks. `subscribed` and `changed` carry the relay's

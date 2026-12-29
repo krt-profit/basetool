@@ -365,6 +365,8 @@ interface KrtPageSectionsConfig {
 
 /** Options for {@linkcode KrtPageSections.refresh}. */
 interface KrtSectionRefreshOpts {
+    /** Loads this local list URL and replaces the address on success without broadcasting. */
+    navigateTo?: string;
     /**
      * `false` suppresses the peer broadcast; required when applying a peer's inbound signal, to
      * avoid an echo loop. Defaults to broadcasting.
@@ -439,7 +441,7 @@ interface KrtFetchApi {
      */
     place(container: Element, html: string): Promise<void>;
     /** Binds in-container pagination/sort anchor interception without an initial fetch. */
-    bindSwap(opts: KrtSwapOpts): void;
+    bindSwap(opts: KrtSwapOpts, navigate?: (url: string) => void): void;
     /**
      * Replaces `el`'s content with a same-origin Thymeleaf fragment response — the one sanctioned
      * innerHTML sink for unescaped markup; never for markup assembled in script. No-op when `el`
@@ -532,13 +534,15 @@ interface KrtPageSection {
 type KrtSectionContainer =
     string | { container?: string | null; signal?: boolean; refreshWhileModalOpen?: boolean };
 
-/** Defers a section behind the pill and returns false if it became busy during the read. */
+/** Keeps a live change pending while a local read owns the section or an edit holds it back. */
 type KrtSectionGuard = (sectionKey: string) => boolean;
 
 /** The configuration of a receiver built by `krtLiveSync.createReceiver`. */
 interface KrtReceiverConfig {
     /** Section key to the container selector of that section. */
     sections?: Record<string, KrtSectionContainer>;
+    /** Maps changed sections to the sections their refresh affects. */
+    expand?: (sectionKeys: string[]) => string[];
     /** Re-renders the given sections, checking each at its write. */
     refresh?: (keys: string[], canApply: KrtSectionGuard) => void;
     /** Base delay in milliseconds used to coalesce inbound changes. */
@@ -573,10 +577,12 @@ interface KrtReceiver {
     /** Applies the changed sections, or every section when the list is empty or absent. */
     apply(incomingSections: string[] | null | undefined): void;
     /**
-     * Call when the page starts to re-render sections by itself; the returned function takes the
-     * sections that were re-rendered and drops the changes known at the start.
+     * Pass a callback for a live read to keep its changes if a local read interrupts it.
+     * Finish each read with the keys it displayed, or an empty list on failure.
      */
-    beginRefresh(): (refreshed: string[]) => void;
+    beginRefresh(container?: string, onInterrupted?: () => void): (refreshed: string[]) => void;
+    /** Rechecks deferred changes against current focus, edits and local reads. */
+    flushReadyDeferred(): void;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }

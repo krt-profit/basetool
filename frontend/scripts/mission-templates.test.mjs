@@ -31,11 +31,11 @@ import { bundleModule } from './flatten-module.mjs';
 const STUBS = {
     '/js/kernel/krt-drafts.js': 'export function registerDraftAdapter() {}',
     '/js/kernel/krt-fetch.js': [
-        'export const krtFetch = { swap: __page.swap };',
+        'export const krtFetch = __page;',
         'export const krtSessionGate = {};',
     ].join('\n'),
     '/js/kernel/krt-maintenance.js': 'export const krtMaintenance = {};',
-    '/js/kernel/toast.js': 'export function showKrtConfirm() {}',
+    '/js/kernel/toast.js': 'export function showKrtConfirm() { return true; }',
     '/js/kernel/unsaved-changes.js': 'export function hasUnsavedChanges() { return false; }',
     '/js/mission/mission-template-draft.js': 'export const TEMPLATE_DRAFT_KEY = "draft";',
     '/js/mission/mission-template-editor.js':
@@ -48,7 +48,7 @@ const SOURCE = bundleModule('mission/mission-templates.js', STUBS);
 /**
  * Opens the page on the templates of the owner alpha.
  *
- * @param {(owner: string) => boolean} isRead whether the list of an owner can be read
+ * @param {(owner: string) => boolean | Promise<boolean>} isRead whether the list of an owner can be read
  * @returns {Promise<object>} the reads and joins by owner, the error line, and the page's controls
  */
 async function open(isRead) {
@@ -107,31 +107,64 @@ async function open(isRead) {
     }
     const scope = new HTMLSelectElement({ value: 'alpha' });
     const error = new HTMLElement();
+    const remove = new HTMLButtonElement();
+    const edit = new HTMLButtonElement({
+        dataset: { templateId: 'one' },
+        closest() {
+            return this;
+        },
+        focus() {
+            context.document.activeElement = this;
+        },
+    });
+    const create = new HTMLButtonElement({
+        focus() {
+            context.document.activeElement = this;
+        },
+    });
+    let deleted = false;
     let pill = null;
     const byId = {
         'mission-template-workspace': new HTMLElement({
             dataset: { listUrl: '/missions/templates/list', listError: 'not read' },
         }),
         'mission-template-editor': new HTMLElement(),
-        'mission-template-list': new HTMLElement(),
+        'mission-template-list': new HTMLElement({ contains: (node) => node === edit }),
         'mission-template-list-error': error,
     };
     const bySelector = {
         '#mission-template-scope': scope,
-        '[data-testid="mission-template-create"]': new HTMLButtonElement(),
+        '[data-testid="mission-template-create"]': create,
         '#mission-template-list': byId['mission-template-list'],
     };
     const context = vm.createContext({
         __page: {
+            getJson: () => ({ id: 'one', owningOrgUnitId: scope.value, version: 1 }),
+            async write({ method, onSuccess }) {
+                assert.equal(method, 'DELETE');
+                deleted = true;
+                announce(scope.value);
+                await onSuccess();
+            },
             async swap({ url }, canApply) {
                 const params = new URLSearchParams(url.split('?')[1]);
                 const owner = params.get('ownerId');
                 pages.push(Number(params.get('page')));
                 reads.push(owner);
+                const sequence = reads.length;
                 const ok = await isRead(owner);
-                return ok && (!canApply || canApply());
+                if (!ok || sequence !== reads.length || (canApply && !canApply())) return false;
+                edit.isConnected = !deleted;
+                return true;
             },
-            editor: { form: new HTMLElement(), draftAdapter: {} },
+            editor: {
+                form: new HTMLElement({
+                    querySelector: (sel) => (sel === '[data-template-delete]' ? remove : null),
+                }),
+                draftAdapter: {},
+                open() {},
+                close() {},
+            },
         },
         HTMLElement,
         HTMLSelectElement,
@@ -161,6 +194,12 @@ async function open(isRead) {
     context.window = context;
     vm.runInContext(SOURCE, context);
     const [socket] = sockets;
+    const announce = (owner) =>
+        socket.hear({
+            type: 'changed',
+            topic: `mission-templates:${owner}`,
+            sections: ['list'],
+        });
     let answered = 0;
     const settle = async () => {
         for (let round = 0; round < 10; round += 1) {
@@ -179,6 +218,13 @@ async function open(isRead) {
         error,
         scope,
         pages,
+        async deleteTemplate() {
+            await byId['mission-template-workspace'].listeners.click({ target: edit });
+            await remove.listeners.click();
+        },
+        edit,
+        create,
+        document: context.document,
         async paginate(index) {
             const link = new HTMLAnchorElement({ href: `https://example.test/?page=${index}` });
             await byId['mission-template-list'].listeners.click({
@@ -203,15 +249,36 @@ async function open(isRead) {
             await settle();
         },
         change: async (owner) => {
-            socket.hear({
-                type: 'changed',
-                topic: `mission-templates:${owner}`,
-                sections: ['list'],
-            });
+            announce(owner);
             await settle();
         },
     };
 }
+
+test('a delete removes the template before returning focus even when its echo is due', async () => {
+    const started = Promise.withResolvers();
+    const local = Promise.withResolvers();
+    const echo = Promise.withResolvers();
+    let deleting = false;
+    const page = await open(() => {
+        if (!deleting) return true;
+        if (page.reads.length > 2) return echo.promise;
+        started.resolve();
+        return local.promise;
+    });
+    deleting = true;
+    const done = page.deleteTemplate();
+    await started.promise;
+    await page.settle();
+    local.resolve(true);
+    await done;
+    echo.resolve(true);
+    await page.settle();
+    assert.equal(page.edit.isConnected, false);
+    assert.equal(page.document.activeElement, page.create);
+    assert.equal(page.error.hidden, true);
+    assert.deepEqual(page.reads, ['alpha', 'alpha']);
+});
 
 test('a peer response delayed by focus leaves the owner and error state alone', async () => {
     let focus = false;
@@ -264,17 +331,19 @@ test('an owner whose list cannot be read leaves the page with the one before, in
 
     assert.equal(page.scope.value, 'alpha');
     assert.deepEqual(page.joins, ['alpha', 'bravo', 'alpha']);
-    assert.deepEqual(page.reads, ['bravo', 'bravo', 'alpha']);
+    assert.deepEqual(page.reads, ['bravo', 'alpha']);
     await page.change('alpha');
-    assert.deepEqual(page.reads, ['bravo', 'bravo', 'alpha', 'alpha']);
+    assert.deepEqual(page.reads, ['bravo', 'alpha', 'alpha']);
 });
 
-test('without any readable list a choice reads once itself and once after each join', async () => {
+test('when both lists fail the choice reads each owner once and stops', async () => {
     const page = await open(() => false);
     page.reads.length = 0;
 
     await page.choose('bravo');
 
-    assert.deepEqual(page.reads, ['bravo', 'bravo', 'alpha']);
+    assert.deepEqual(page.reads, ['bravo', 'alpha']);
     assert.deepEqual(page.joins, ['alpha', 'bravo', 'alpha']);
+    assert.equal(page.scope.value, 'alpha');
+    assert.equal(page.error.textContent, 'not read');
 });
