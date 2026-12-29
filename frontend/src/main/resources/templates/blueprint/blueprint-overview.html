@@ -10,7 +10,7 @@
 <th:block th:fragment="pageContent">
 <main>
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='blueprints.availability', eyebrowKey='nav.group.logistics', titleText=#{blueprintOverview.title},
-        count=${overviewPage != null ? overviewPage.totalElements() : null}, countId='bp-overview-count', countFor='bp-overview-results')}"></th:block>
+        count=${overviewPage != null ? overviewPage.totalElements() : ''}, countId='bp-overview-count', countFor='bp-overview-results')}"></th:block>
 
     <div th:if="${isAllSquadronsMode}" class="alert alert-info" data-testid="bp-overview-all-units"
          th:text="#{blueprintOverview.all_orgunits_notice}">Aggregation across all org units.</div>
@@ -18,12 +18,11 @@
          th:text="#{blueprintOverview.overseen_orgunits_notice}">You are seeing the blueprints of the members of every org unit you oversee.</div>
 
     <section class="list-panel">
-    <form id="bp-overview-filter-form" class="bpo-filter-form no-track" method="get" th:action="@{/blueprint-overview}"
-          th:if="${overviewPage != null and (overviewPage.totalElements() > 0 or search != null)}">
+    <form id="bp-overview-filter-form" class="bpo-filter-form no-track" method="get" th:action="@{/blueprint-overview}">
         <div class="toolbar">
             <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('bp-overview-filter', 'search', ${search}, 'blueprintOverview.filter.placeholderPeople')}"></th:block>
         </div>
-        <input type="hidden" name="size" th:value="${overviewPage.size()}">
+        <input type="hidden" name="size" th:value="${pageSize}">
     </form>
 
     <div id="bp-overview-results" class="card card--flush">
@@ -67,12 +66,14 @@
             </table>
         </div>
 
-        <th:block th:if="${error == null and #lists.isEmpty(overview) and search == null}">
-            <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.empty.title', textKey='blueprintOverview.empty')}"></th:block>
-        </th:block>
-        <th:block th:if="${error == null and #lists.isEmpty(overview) and search != null}">
-            <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.filter.no_results.title', textKey='blueprintOverview.filter.no_results')}"></th:block>
-        </th:block>
+        <div th:if="${overviewPage != null and #lists.isEmpty(overview)}" th:data-list-total="${overviewPage.totalElements()}">
+            <th:block th:if="${search == null}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.empty.title', textKey='blueprintOverview.empty')}"></th:block>
+            </th:block>
+            <th:block th:if="${search != null}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.filter.no_results.title', textKey='blueprintOverview.filter.no_results')}"></th:block>
+            </th:block>
+        </div>
 
         <th:block th:if="${overviewPage != null}"
                   th:with="bpBase=${search != null ? '/blueprint-overview?search=' + #uris.escapeQueryParam(search) : '/blueprint-overview'}">

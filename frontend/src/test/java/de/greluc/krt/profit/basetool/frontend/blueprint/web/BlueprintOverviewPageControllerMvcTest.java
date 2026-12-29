@@ -184,6 +184,33 @@ class BlueprintOverviewPageControllerMvcTest {
         .andExpect(content().string(not(containsString("data-testid=\"empty-state\""))));
   }
 
+  @ParameterizedTest
+  @ValueSource(ints = {0, 2})
+  @WithMockUser
+  void aLiveRefreshCanRecoverTheOverviewWithoutLosingSearchOrCount(int total) throws Exception {
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenThrow(new IllegalStateException("Overview unavailable"))
+        .thenReturn(page(0, 50, total));
+
+    mockMvc
+        .perform(get("/blueprint-overview").param("size", "50").param("lang", "en"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(containsString("Could not load the blueprint availability overview.")))
+        .andExpect(content().string(containsString("data-list-count-for=\"bp-overview-results\"")))
+        .andExpect(content().string(containsString("id=\"bp-overview-filter-form\"")))
+        .andExpect(content().string(containsString("name=\"size\" value=\"50\"")));
+
+    mockMvc
+        .perform(get("/blueprint-overview").param("fragment", "results").param("size", "50"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-list-total=\"" + total + "\"")))
+        .andExpect(
+            content()
+                .string(containsString(total == 0 ? "data-testid=\"empty-state\"" : "Product 1")))
+        .andExpect(content().string(not(containsString("id=\"bp-overview-filter-form\""))));
+  }
+
   @Test
   @WithMockUser
   void markerFailureKeepsThePageAndShowsOneWarning() throws Exception {

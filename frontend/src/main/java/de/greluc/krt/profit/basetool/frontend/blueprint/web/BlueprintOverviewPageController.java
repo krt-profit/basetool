@@ -110,6 +110,7 @@ public class BlueprintOverviewPageController {
     }
     model.addAttribute("search", trimmedSearch);
     model.addAttribute("pageSizes", PAGE_SIZES);
+    model.addAttribute("pageSize", effectiveSize);
     return "results".equals(fragment)
         ? "blueprint/blueprint-overview :: results"
         : "blueprint/blueprint-overview";

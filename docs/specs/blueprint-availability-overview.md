@@ -102,6 +102,8 @@ chooses between 10, 50 and 100 entries per page.
   caller's oversight scope, and without a search term no owner name is read.
 - [ ] Paging and re-sizing never drop an active search: every generated page-nav and
   size-picker link carries the `search` parameter along.
+- [x] After a failed initial read the search form keeps its page size. A successful catalogue
+  refresh restores the rows and total without reloading the page. A failed read shows no total.
 
 **Enforced by:** `PersonalBlueprintOverviewServiceTest`,
 `BlueprintOverviewPageControllerTest`, `BlueprintOverviewPageControllerMvcTest` ·
