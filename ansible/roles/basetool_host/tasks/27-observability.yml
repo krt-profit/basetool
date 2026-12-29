@@ -401,6 +401,15 @@
     - src: textfile_metrics.py
       dest: "{{ basetool_host_release_dir }}/scripts/textfile_metrics.py"
       mode: "0644"
+    - src: ci_metrics.py
+      dest: "{{ basetool_host_release_dir }}/scripts/ci_metrics.py"
+      mode: "0755"
+    - src: basetool-ci-metrics.service
+      dest: /etc/systemd/system/basetool-ci-metrics.service
+      mode: "0644"
+    - src: basetool-ci-metrics.timer
+      dest: /etc/systemd/system/basetool-ci-metrics.timer
+      mode: "0644"
     - src: edge-firewall-metrics.py
       dest: "{{ basetool_host_release_dir }}/scripts/edge-firewall-metrics.py"
       mode: "0755"
@@ -424,6 +433,7 @@
   loop:
     - basetool-container-metrics.service
     - basetool-cert-expiry.service
+    - basetool-ci-metrics.service
     - basetool-edge-firewall-metrics.service
   when: not ansible_check_mode
 
@@ -436,6 +446,7 @@
   loop:
     - basetool-container-metrics.timer
     - basetool-cert-expiry.timer
+    - basetool-ci-metrics.timer
     - basetool-edge-firewall-metrics.timer
   when: not ansible_check_mode
 
