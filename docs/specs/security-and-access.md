@@ -6389,6 +6389,9 @@ keep the contract of the Keycloak base template it overrides:
   member ticked it on a previous attempt of the same login (`login.rememberMe`), exactly as the base
   theme does. A pre-ticked box made the long remember-me session (30 days idle, 180 days max in the
   realm) the default for every login, including one on a shared or borrowed machine.
+- **The language switch** has a target of at least 44 × 44 CSS pixels on the sign-in and
+  consent pages (REQ-UI-009). The sign-in page offers alternative sign-in methods only when
+  at least one provider is visible. *`ExchangeE2eSupport` checks both controls on a phone.*
 - **The buttons stay in view in a low window.** Below a height of 800 px the page takes less space around
   its headings, so that „Anmelden" and the button of the Discord login are in view without scrolling at
   1280 × 720 and 1366 × 650 px, as long as the page shows neither a message nor a known username. With

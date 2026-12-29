@@ -101,6 +101,9 @@ final class ExchangeE2eSupport {
    */
   private static final int LOW_WINDOW_HEIGHT = 540;
 
+  /** The minimum touch target in CSS pixels (REQ-UI-009). */
+  private static final int TOUCH_FLOOR = 44;
+
   /**
    * Tells whether a member can bring the first match of a selector into view: it starts below the
    * page's top edge, and nothing clips or covers its centre once the window is scrolled to it.
@@ -260,6 +263,7 @@ final class ExchangeE2eSupport {
             assertThat(page.locator("#krt-device-consent-warning")).isVisible();
             assertThat(page.locator("#krt-device-user-code")).hasText(login.userCode());
             assertConsentReadable(page);
+            assertLanguageSwitch(page);
             page.setViewportSize(DESKTOP_WIDTH, DESKTOP_HEIGHT);
             assertConsentReadable(page);
             consentPageSeen = true;
@@ -302,6 +306,9 @@ final class ExchangeE2eSupport {
    */
   private static void assertSignInInView(Page page) {
     assertReachable(page, "#kc-page-title");
+    assertAll(
+        () -> assertThat(page.locator("#kc-social-providers:not(:has(a))")).hasCount(0),
+        () -> assertLanguageSwitch(page));
     page.setViewportSize(DESKTOP_WIDTH, LOW_WINDOW_HEIGHT);
     assertAll(
         () -> assertReachable(page, "#kc-page-title"),
@@ -346,6 +353,15 @@ final class ExchangeE2eSupport {
                 Boolean.TRUE,
                 page.evaluate(LONG_HEADING_FITS),
                 "a very long application name wraps"));
+  }
+
+  private static void assertLanguageSwitch(Page page) {
+    var toggle = page.locator("#kc-locale :is(button, a)").first();
+    assertThat(toggle).isVisible();
+    var box = toggle.boundingBox();
+    assertTrue(
+        box.width >= TOUCH_FLOOR && box.height >= TOUCH_FLOOR,
+        "the language switch is large enough to tap");
   }
 
   private static void assertReachable(Page page, String selector) {
