@@ -87,6 +87,18 @@ class ActionPolicyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             policy.check_coverage(["gradle/actions/unknown@" + "c" * 40], allowed)
 
+    def test_maintenance_does_not_authorize_an_external_pr_writer(self):
+        allowed = policy.repositories()
+        writer = "peter-evans/create-pull-request"
+        with self.assertRaises(ValueError):
+            policy.validate(writer + "@" + "a" * 40, allowed)
+        stale = policy.selected_actions(allowed | {writer})
+        with self.assertRaises(ValueError):
+            policy.check_settings(
+                allowed,
+                dict(stale, enabled=True, allowed_actions="selected", sha_pinning_required=True),
+            )
+
     def test_drift(self):
         expected = policy.selected_actions(ALLOWED)
         self.assertEqual(["approved/tool@*"], expected["patterns_allowed"])

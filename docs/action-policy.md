@@ -12,16 +12,21 @@ action arguments do not add dependencies. An incomplete lookup fails the gate.
    every direct and nested reference. Compare the selected upstream source and publisher with
    the intended operation. A new SHA inside an approved repository needs a normal PR. Review
    its nested changes too. Remove unused approvals after checking main and recovery workflows.
+   Confirm the protected main workflow opens proposal branches through the dedicated App.
+   Exclude the separate PR creation action from the inventory.
 2. A new repository requires an explicit addition to the sorted list, a reviewed justification
    and an inventory check before any workflow starts using it. Land that change separately.
-3. Save the current selected-actions response outside the checkout. The repository owner checks
-   that `allowed_actions` is `selected` and `sha_pinning_required` is true in
-   `gh api repos/krt-profit/basetool/actions/permissions`. Inspect the proposal from
+3. Save both GET responses shown below separately outside the checkout. Merge copies of
+   the two JSON objects and check them against the pre-change inventory with `--check-settings`.
+   Keep the original `selected-actions` response for rollback. Review the proposed Actions
+   fingerprint with the [monitor baseline](ci-policy-monitor.md#review-and-expiry).
+4. Check that `allowed_actions` is `selected` and `sha_pinning_required` is true. Inspect the proposal from
    `python3 .github/scripts/action_policy.py --selected-actions`. Only the owner or an authorized
    operator applies it at the repository selected-actions endpoint. Leave organization policy,
    SHA enforcement and token defaults untouched.
-4. Merge the two GitHub GET responses as JSON and pipe to the checker under an authorized
-   read-only session. Never grant repository administration to a pull request.
+5. Fetch both responses again under an authorized read-only session. Check them against the
+   updated inventory and confirm the protected monitor reports the approved fingerprint.
+   Never grant repository administration to a pull request.
 
 ```sh
 {
@@ -39,6 +44,8 @@ Marketplace publishers have no blanket exception.
 
 Check Dependabot, Pages, maintenance and release paths in the inventory before enforcement.
 Verify normal PR gates after the change. If a previously permitted flow stops, the owner can
-restore the saved selected-actions response and rerun the blocked check. Keep SHA enforcement
+restore only the saved `selected-actions` response and rerun the blocked check. Fetch both
+responses again and compare them against the prior inventory. Reconcile the approved monitor
+fingerprint through the same review procedure and check the next run. Keep SHA enforcement
 active. Review the exact dependency and fix the list before applying it again. A new dependency
 without review stays blocked. Use a signed local PR with the existing checks for recovery.

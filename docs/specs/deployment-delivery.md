@@ -2910,6 +2910,8 @@ The repository gate rejects unlisted repositories, missing local or remote manif
 Every third-party action path in the resolved graph must have explicit settings coverage.
 Review subpaths in `ACTION_PATHS` alongside repository changes before rendering the settings.
 The repository settings enforce full SHAs and permit third-party repositories individually.
+Maintenance proposals use the dedicated App. The inventory and the monitored settings exclude
+an external pull-request writer. Confirm the rollback configuration before retiring an approval.
 Keep GitHub-owned platform features available. Check the [inventory](../action-policy.md)
 and compare the selected-actions settings before and after a policy change (ADR-0514).
 
