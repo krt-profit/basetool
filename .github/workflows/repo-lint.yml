@@ -534,6 +534,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/workstation/mint-internal-tls.test.sh
 
+      - name: Check the hosted egress policy without changing the network
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_ci_egress.py
+
       - name: Check platform and release digest bindings
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/test_release_index.py

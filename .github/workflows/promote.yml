@@ -358,18 +358,32 @@ jobs:
       packages: write
 
     steps:
+      - name: Checkout the shared promotion action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - &egress-start
+        name: Load the pinned runner egress policy
+        id: egress
+        env:
+          POLICY_HASH: 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+          CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          curl -q --proto '=https' -fsS --max-time 25 --retry 2 -o "$policy" \
+            "https://raw.githubusercontent.com/krt-profit/basetool/$GITHUB_WORKFLOW_SHA/.github/scripts/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" start
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Checkout the shared promotion action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          sparse-checkout: .github/actions
-          persist-credentials: false
 
       - name: Re-tag basetool-config as :stable
         uses: ./.github/actions/retag-verified-digest
@@ -419,6 +433,23 @@ jobs:
           source-digest: ${{ fromJSON(needs.resolve.outputs.digests).frontend }}
           target-tag: stable
 
+      - &egress-stop
+        name: Report destination counts and remove the egress policy
+        id: egress_result
+        if: ${{ always() && steps.egress.outputs.mode != '' }}
+        env:
+          POLICY_HASH: 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+          CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" finish
+
+      - name: Clean egress trial promote 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'
+
   sync-testing:
     name: Keep testing at or ahead of stable
     needs: [promote, resolve]
@@ -438,6 +469,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - *egress-start
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
@@ -534,3 +567,9 @@ jobs:
             echo ""
             echo "${REASON}."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - *egress-stop
+
+      - name: Clean egress trial sync-testing 9edd3a165153285ddbeb5066edf437207c3fedc396ce4d9f0840017dba723df7
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'
