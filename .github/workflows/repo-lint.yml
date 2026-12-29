@@ -318,6 +318,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/test_release_tag.py
           python3 .github/scripts/test_publish_release.py
+          python3 .github/scripts/test_release_evidence.py
 
       - name: sbom-coverage / Self-test the module classification
         if: ${{ !cancelled() }}

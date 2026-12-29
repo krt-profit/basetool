@@ -31,6 +31,7 @@ class PublicationTest(unittest.TestCase):
     def setUp(self):
         """Use synthetic bytes for every released SBOM."""
         self.files = {path.name: path.name.encode() for path in sorted(INVENTORIES)}
+        self.files["release-evidence.zip"] = b"signed release evidence"
         self.assets = [asset(name, body) for name, body in self.files.items()]
         self.publication = Publication(TAG, OBJECT, MERGE, "Notes and run marker", self.files)
         self.object_id = OBJECT

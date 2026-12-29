@@ -217,6 +217,18 @@ jobs:
             --version "${VERSION}" --registry "${REGISTRY}" --owner "${IMAGE_OWNER}" > "$body"
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch this run's staged release evidence
+        if: needs.collect.outputs.staged == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-proofs
+          path: ${{ runner.temp }}/proofs
+
+      - name: Obtain the independent Sigstore trust roots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation trusted-root > "$RUNNER_TEMP/trusted-root.jsonl"
+
       - name: Verify the tag and release state
         id: plan
         env:
@@ -225,10 +237,12 @@ jobs:
         run: python3 .github/scripts/publish_release.py plan
 
       - name: Attest the release assets
-        if: steps.plan.outputs.target != 'complete'
+        id: provenance
+        if: steps.plan.outputs.attest == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: |
+            release-evidence.json
             backend/docs/backend-bom.json
             backend/docs/backend-bom.xml
             frontend/docs/frontend-bom.json
@@ -244,4 +258,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
           DRAFT_TARGET: ${{ steps.plan.outputs.target }}
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
         run: python3 .github/scripts/publish_release.py publish

@@ -132,10 +132,14 @@ class ReleaseTag(unittest.TestCase):
         self.assertEqual(plan["run"], "python3 .github/scripts/publish_release.py plan")
         self.assertTrue(attest["uses"].startswith("actions/attest-build-provenance@"))
         self.assertCountEqual(
-            attest["with"]["subject-path"].split(), publish["env"]["ASSETS"].split()
+            attest["with"]["subject-path"].split(),
+            [*publish["env"]["ASSETS"].split(), "release-evidence.json"],
         )
+        self.assertEqual(attest["id"], "provenance")
+        self.assertEqual(attest["if"], "steps.plan.outputs.attest == 'true'")
+        self.assertEqual(write["if"], "steps.plan.outputs.target != 'complete'")
+        self.assertEqual(write["env"]["PROVENANCE"], "${{ steps.provenance.outputs.bundle-path }}")
         for step in (attest, write):
-            self.assertEqual(step["if"], "steps.plan.outputs.target != 'complete'")
             self.assertNotIn("continue-on-error", step)
         self.assertEqual(write["env"]["DRAFT_TARGET"], "${{ steps.plan.outputs.target }}")
         self.assertEqual(write["run"], "python3 .github/scripts/publish_release.py publish")
