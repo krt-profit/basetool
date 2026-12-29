@@ -1,0 +1,24 @@
+name: Install locked CI Python tools
+description: Use a new CPython 3.14 environment for each hash-checked tool set (REQ-OPS-034).
+
+inputs:
+  profile:
+    description: The pyyaml or zizmor requirement set.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Select CPython for the universal locks
+      id: runtime
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: '3.14'
+        update-environment: 'false'
+
+    - name: Install and verify the locked wheels
+      shell: bash
+      env:
+        INTERPRETER: ${{ steps.runtime.outputs.python-path }}
+        PROFILE: ${{ inputs.profile }}
+      run: '"$INTERPRETER" -I "$GITHUB_ACTION_PATH/install.py" -- "$PROFILE"'
