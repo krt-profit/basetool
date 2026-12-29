@@ -30,10 +30,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogPages.CompleteCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
-import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -79,10 +77,7 @@ public class AdminLocationsPageController {
   private final CatalogueListBackendClient listClient;
 
   /**
-   * Renders one page of the locations, hidden ones included, narrowed by a server-side name search,
-   * plus every location name for the search suggestions (REQ-ADMIN-001). A backend failure sets an
-   * error key; hitting the suggestions' page-walk cap sets {@code catalogTruncated} for a warning
-   * banner (REQ-ADMIN-002).
+   * Renders the location list with search suggestions on the full page only (REQ-ADMIN-004).
    *
    * @param query name fragment to search for, may be {@code null}
    * @param page zero-based page index, may be {@code null}
@@ -99,29 +94,33 @@ public class AdminLocationsPageController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String fragment,
       Model model) {
-    CatalogueListPaging paging = CatalogueListPaging.of(page, size, query);
-    paging.addTo(model, "locations", paging.orEmpty(null), PATH);
-    model.addAttribute("locations", List.of());
+    CatalogueListPaging paging = CatalogueListPaging.of(page, size, query, fragment);
+    if (paging.resultsOnly()) {
+      addLocations(model, paging);
+      return "catalogue/admin/locations :: locationsResults";
+    }
+    paging.addTo(model, "locations", null, PATH);
     if (!SectionFallback.run(log, "admin-locations", () -> addLocations(model, paging))) {
       model.addAttribute("error", "error.admin.locations.load");
     }
-    return CatalogueListPaging.wantsResults(fragment)
-        ? "catalogue/admin/locations :: locationsResults"
-        : "catalogue/admin/locations";
+    return "catalogue/admin/locations";
   }
 
   /**
-   * Adds the displayed location page, every location name sorted for the suggestions and whether
-   * the suggestions' page walk hit its cap.
+   * Adds the displayed location page and, on a full page, the sorted suggestions and cap flag.
    *
    * @param model the admin locations model
    * @param paging the requested page, size and search
    */
   private void addLocations(@NotNull Model model, @NotNull CatalogueListPaging paging) {
-    PageResponse<LocationDto> locationsPage =
-        paging.orEmpty(listClient.locations(paging.query(), paging.page(), paging.size()));
-    paging.addTo(model, "locations", locationsPage, PATH);
-    model.addAttribute("locations", locationsPage.content());
+    paging.addTo(
+        model,
+        "locations",
+        listClient.locations(paging.query(), paging.page(), paging.size()),
+        PATH);
+    if (paging.resultsOnly()) {
+      return;
+    }
 
     CompleteCatalog<LocationDto> locationsCatalog =
         CatalogPages.fetchAll(catalogueClient::locationPage);

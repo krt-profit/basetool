@@ -28,34 +28,47 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
  * @param {string} cfg.formSelector the selector of the search form
  * @param {string} cfg.containerSelector the selector of the results container
  * @param {string} cfg.listUrl the path of the list page
+ * @param {(url: string) => Promise<boolean>} [cfg.navigate] navigates a live list through its sections
+ * @returns {(() => Promise<void>) | undefined} waits for navigation before refreshing a saved row
  */
 export function bindCatalogueList(cfg) {
-    const container = document.querySelector(cfg.containerSelector);
-    if (!container) return;
-    krtFetch.bindSwap({
-        container: cfg.containerSelector,
-        fragmentValue: 'results',
-        history: true,
-    });
-
+    if (!document.querySelector(cfg.containerSelector)) return;
+    const options = { container: cfg.containerSelector, fragmentValue: 'results', history: true };
     const form = /** @type {HTMLFormElement | null} */ (document.querySelector(cfg.formSelector));
+    const size = /** @type {HTMLInputElement | null | undefined} */ (
+        form?.querySelector('input[name="size"]')
+    );
+    /** @type {{params: URLSearchParams, result: Promise<boolean>} | null} */
+    let pending = null;
+
+    /** @param {string} url the page, page size or search selected by the user */
+    async function navigate(url) {
+        const requested = {
+            params: new URL(url, window.location.origin).searchParams,
+            result: cfg.navigate?.(url) ?? krtFetch.swap({ ...options, url }),
+        };
+        pending = requested;
+        try {
+            const shown = await requested.result;
+            const pageSize = requested.params.get('size');
+            if (shown && pageSize && size) size.value = pageSize;
+        } finally {
+            if (pending === requested) pending = null;
+        }
+    }
+
+    krtFetch.bindSwap(options, navigate);
     if (!form) return;
     /** @type {number | undefined} */
     let timer;
-    let applied = currentQuery(form);
 
-    /** Swaps the results for the current search, unless it is the one already shown. */
+    /** Compares the typed search with the pending or displayed URL. */
     const apply = () => {
         clearTimeout(timer);
-        const query = currentQuery(/** @type {HTMLFormElement} */ (form));
-        if (query === applied) return;
-        applied = query;
-        krtFetch.swap({
-            url: `${cfg.listUrl}${query ? `?${query}` : ''}`,
-            container: cfg.containerSelector,
-            fragmentValue: 'results',
-            history: true,
-        });
+        const params = currentQuery(form);
+        const displayed = pending?.params ?? new URLSearchParams(window.location.search);
+        if (params.get('query') === (displayed.get('query')?.trim() || null)) return;
+        void navigate(`${cfg.listUrl}?${params}`);
     };
 
     form.addEventListener('submit', (event) => {
@@ -67,25 +80,17 @@ export function bindCatalogueList(cfg) {
         clearTimeout(timer);
         timer = setTimeout(apply, 300);
     });
-    document.addEventListener('krt:swapped', (event) => {
-        const detail = /** @type {CustomEvent<{ container?: Element }>} */ (event).detail;
-        if (!detail || detail.container !== container) return;
-        queueMicrotask(() => {
-            const size = new URLSearchParams(window.location.search).get('size');
-            const sizeInput = /** @type {HTMLInputElement | null} */ (
-                form.querySelector('input[name="size"]')
-            );
-            if (size && sizeInput) sizeInput.value = size;
-            applied = currentQuery(/** @type {HTMLFormElement} */ (form));
-        });
-    });
+
+    return async () => {
+        while (pending) await pending.result;
+    };
 }
 
 /**
  * Serialises the non-empty fields of the search form, trimmed, as a query string.
  *
  * @param {HTMLFormElement} form the search form
- * @returns {string} the query string without a leading question mark
+ * @returns {URLSearchParams} the search parameters
  */
 function currentQuery(form) {
     const params = new URLSearchParams();
@@ -93,5 +98,5 @@ function currentQuery(form) {
         const text = String(value).trim();
         if (text !== '') params.append(key, text);
     }
-    return params.toString();
+    return params;
 }
