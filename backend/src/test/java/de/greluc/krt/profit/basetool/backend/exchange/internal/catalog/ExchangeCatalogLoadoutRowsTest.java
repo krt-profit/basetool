@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortF
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueShipFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueShipReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortPublicDto;
@@ -92,7 +93,8 @@ class ExchangeCatalogLoadoutRowsTest {
                 List.of("WeaponGun"),
                 List.of("uneditable"),
                 HELD_ITEM,
-                HELD_GUID),
+                HELD_GUID,
+                LoadoutSlotKind.WEAPON_GUN),
             new ExchangeCatalogLoadoutPortDto(
                 "hardpoint_weapon",
                 1,
@@ -100,7 +102,8 @@ class ExchangeCatalogLoadoutRowsTest {
                 List.of("WeaponGun"),
                 List.of("uneditable"),
                 HELD_ITEM,
-                HELD_GUID));
+                HELD_GUID,
+                LoadoutSlotKind.WEAPON_GUN));
     assertThat(member.corrections()).isEmpty();
   }
 
@@ -209,7 +212,15 @@ class ExchangeCatalogLoadoutRowsTest {
 
   private static CatalogueLoadoutPortFacts port(String path, P4kValueOrigin origin) {
     return new CatalogueLoadoutPortFacts(
-        path, 1, 2, List.of("WeaponGun"), List.of("uneditable"), HELD_ITEM, HELD_GUID, origin);
+        path,
+        1,
+        2,
+        List.of("WeaponGun"),
+        List.of("uneditable"),
+        HELD_ITEM,
+        HELD_GUID,
+        LoadoutSlotKind.WEAPON_GUN,
+        origin);
   }
 
   private static <T> CatalogueAttested<T> encrypted(@Nullable T value) {

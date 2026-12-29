@@ -111,8 +111,9 @@ public class ExchangeRelay {
 
   /**
    * The header carrying the client's {@code Idempotency-Key} of a bank raise, a job-order create or
-   * an org-stock change set, which the idempotency filter admitted, so the backend can answer a
-   * retry with what it wrote first (REQ-BXCH-004, REQ-OXCH-004, REQ-XCH-045).
+   * an org-stock change set or a take-over of a shared loadout, which the idempotency filter
+   * admitted, so the backend can answer a retry with what it wrote first (REQ-BXCH-004,
+   * REQ-OXCH-004, REQ-XCH-045, REQ-LXCH-009).
    */
   public static final String IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 
@@ -322,6 +323,28 @@ public class ExchangeRelay {
                   "JOB_ORDER_MONEY_STARTED",
                   "Money was accepted for the order already, so it is cancelled only in the"
                       + " Basetool; nothing was written."),
+              Map.entry(
+                  "LOADOUT_DORMANT",
+                  "The ship's type carries no loadouts at present, so none of its loadouts can be"
+                      + " shown, shared or copied."),
+              Map.entry(
+                  "LOADOUT_LIMIT",
+                  "The ship has as many loadouts as it can hold; nothing was created."),
+              Map.entry(
+                  "NAME_NOT_ALLOWED", "The loadout's name is not allowed; nothing was created."),
+              Map.entry(
+                  "SHARING_BANNED", "The member may not share; what they share already is closed."),
+              Map.entry(
+                  "SHARE_NOT_FOUND",
+                  "The code opens nothing; an unknown, a mistyped and an ended one answer"
+                      + " alike."),
+              Map.entry(
+                  "SHIP_TYPE_MISMATCH",
+                  "The shared loadout is for another ship type; nothing was created."),
+              Map.entry(
+                  "SHARE_NOT_COPYABLE",
+                  "A part of the shared loadout no longer holds, so it cannot be copied as a"
+                      + " whole; nothing was created."),
               Map.entry(
                   CATALOG_VERSION_EXPIRED,
                   "The catalogue version expired; fetch the entry point again."),

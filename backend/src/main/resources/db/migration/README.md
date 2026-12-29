@@ -358,6 +358,15 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V777** — kept free and given up with V751.
 - **V778** — kept free and given up with V751.
 - **V779** — kept free and given up with V751.
+- **V781** — kept free for the Exchange loadout migrations of #2821, which start at V790.
+- **V782** — kept free and given up with V781.
+- **V783** — kept free and given up with V781.
+- **V784** — kept free and given up with V781.
+- **V785** — kept free and given up with V781.
+- **V786** — kept free and given up with V781.
+- **V787** — kept free and given up with V781.
+- **V788** — kept free and given up with V781.
+- **V789** — kept free and given up with V781.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

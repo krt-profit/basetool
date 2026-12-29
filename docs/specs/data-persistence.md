@@ -662,11 +662,13 @@ Concrete handling, in order:
   not a user id at all.
 - **Purged by the database** (the exchange's member data, REQ-XCH-007/-008/-013/-017/-022/-034):
   the installations (a revoked one is the deny-list entry for its key), the client revocations, the
-  change sequence, the write journal, the ship links, the writes kept under their idempotency key
-  (REQ-XCH-045) and an admin bulk undo's per-member skips —
+  change sequence, the write journal, the ship and loadout links, which client started a share, the
+  keys of its loadout take-overs, the writes kept under their idempotency key (REQ-XCH-045) and an
+  admin bulk undo's per-member skips —
   `exchange_installation`, `exchange_client_revocation`, `exchange_change`, `exchange_journal`,
-  `exchange_ship_link`, `exchange_refinery_order_link`, `exchange_keyed_write`,
-  `exchange_bulk_undo_skip` (`V249`, `V252`–`V254`, `V256`, `V370`, `V593`) — each reference
+  `exchange_ship_link`, `exchange_loadout_link`, `exchange_share_origin`, `exchange_loadout_take_over`,
+  `exchange_refinery_order_link`, `exchange_keyed_write`,
+  `exchange_bulk_undo_skip` (`V249`, `V252`–`V254`, `V256`, `V370`, `V593`, `V792`, `V798`) — each reference
   `app_user(id)` with `ON DELETE CASCADE` and go with the account; `UserIdentityColumnForeignKeyTest`
   holds them to it like every other `user_id` column. The bulk-undo run itself stays and keeps its
   counts; its `requested_by` is `ON DELETE SET NULL` (`V256`).
@@ -1405,7 +1407,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `hangar` | 2 | `hangar_loaner_hidden`, `ship` |
 | `blueprint` | 4 | `blueprint_external_alias`, `default_blueprint`, `member_blueprint_sharing`, `personal_blueprint` |
 | `reputation` | 2 | `member_reputation`, `member_reputation_sharing` |
-| `loadout` | 8 | `loadout_disputed_value`, `loadout_share_report`, `loadout_value_report`, `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
+| `loadout` | 9 | `loadout_disputed_value`, `loadout_share_report`, `loadout_status_recheck`, `loadout_value_report`, `ship_active_loadout`, `ship_loadout`, `ship_loadout_entry`, `ship_loadout_note`, `ship_loadout_weapon_assignment` |
 | `sharing` | 3 | `issued_share_code`, `share_code`, `sharing_ban` |
 | `inventory` | 6 | `inventory_item`, `inventory_item_donation_allocation`, `inventory_item_job_order_allocation`, `inventory_item_mission_allocation`, `inventory_stock_level`, `member_sale_value_setting` |
 | `mission` | 19 | `member_payout_setting`, `mission`, `mission_crew`, `mission_crew_job_types`, `mission_finance_entry`, `mission_frequency`, `mission_managers`, `mission_objective`, `mission_ownership`, `mission_participant`, `mission_participant_org_unit`, `mission_step`, `mission_template`, `mission_template_frequency`, `mission_template_objective`, `mission_template_step`, `mission_template_unit`, `mission_unit`, `mission_unit_loadout_choice` |
@@ -1416,7 +1418,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `bank` | 12 | `bank_account`, `bank_account_approval_limit`, `bank_account_grant`, `bank_account_view_grant`, `bank_audit_event`, `bank_authorisation`, `bank_booking_request`, `bank_holder`, `bank_holder_posting`, `bank_linked_attempt`, `bank_posting`, `bank_transaction` |
 | `supply` | 3 | `supply_donation`, `supply_need`, `supply_unit_setting` |
 | `purchasing` | 11 | `purchasing_deal`, `purchasing_deal_delivery`, `purchasing_deal_settlement`, `purchasing_deal_tranche`, `purchasing_delegate`, `purchasing_partner`, `purchasing_risk_class`, `purchasing_setting`, `purchasing_setting_allowed_tier`, `purchasing_setting_governing_area`, `purchasing_unit_pause` |
-| `exchange` | 18 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_catalog_page`, `exchange_catalog_version`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_keyed_write`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_ship_link` |
+| `exchange` | 21 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_catalog_page`, `exchange_catalog_version`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_keyed_write`, `exchange_loadout_link`, `exchange_loadout_take_over`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_share_origin`, `exchange_ship_link` |
 | `patchchange` | 5 | `patch_change`, `patch_change_effect_count`, `patch_change_relocation`, `patch_change_wipe_exception`, `patch_change_wipe_group` |
 | `traderoute` | 11 | `trade_route_data_job`, `trade_route_flight`, `trade_route_flight_history`, `trade_route_flight_loading`, `trade_route_flight_plan`, `trade_route_mission`, `trade_route_saved`, `trade_route_shared`, `trade_route_stop_overheads`, `trade_route_stop_rating`, `trade_route_unit` |
 
@@ -1428,6 +1430,7 @@ The listed crossings:
 | The V293 change-feed trigger `trg_org_unit_exchange_change` on `org_unit` | `exchange_change` (write), `app_user`, `ship`, `inventory_item` (read) | A renamed unit re-announces its ships and, since V296, the lots of its pool in the exchange's key log (REQ-XCH-017, REQ-XCH-042, ADR-0261) |
 | The V296 org-stock triggers on `inventory_item` (extended), both allocation tables and `org_unit_membership` | `exchange_change` (write), `org_unit`, `inventory_item` (read) | A change of a pool's shared rows, an earmark or a join is written to the org-stock feed keyed by unit (REQ-XCH-042, ADR-0257) |
 | The V297 org-stock triggers on `app_user`, `exchange_name_withholding` and `mission` | `exchange_change` (write), `inventory_item`, `inventory_item_mission_allocation`, `org_unit` (read) | A holder's rename or name withholding, or the rename of an earmarked mission, re-announces the lots whose entries show it (REQ-XCH-043, REQ-XCH-044) |
+| The V791 loadout feed triggers on `ship`, `ship_loadout`, `ship_active_loadout`, `ship_loadout_note` and `share_code`, and its function `exchange_record_loadouts` | `exchange_change` (write), `app_user`, `ship`, `ship_loadout` (read) | Every write of a loadout, its ship, active mark, share or notes is sequenced for the ship's owner. An import, and an item that starts or stops being offered, change how loadouts stand without writing them, so the backend announces those by their ids (REQ-LXCH-003) |
 | The V462 change-feed trigger `trg_ship_type_exchange_change` on `ship_type` | `exchange_change` (write), `app_user`, `ship` (read) | A ship type gaining or losing its P4K GUID changes its `typeStatus`, so every ship of the type is re-announced to its owner through `exchange_record_ship_type_ships`, which the exchange's `ShipTypeStatusObserver` calls for a concept mark too; V462 runs it once for every type, so every ship is in the feed once (REQ-XCH-017) |
 | The V359 change-feed triggers on `location`, `city`, `space_station` and `starmap_object` | `exchange_change` (write), `app_user`, `ship`, `inventory_item`, `org_unit`, since V367 `refinery_order` (read) | A change of what a place's location reference serialises to re-announces the ships, stock lots, refinery orders and org-stock lots at that place (REQ-XCH-018, REQ-XCH-051) |
 | The V445 dirty-mark triggers `trg_<table>_exchange_dirty` on `job_order`, its material and item lines, assignees, support, claims and order-money tables, on `inventory_item_job_order_allocation` and `inventory_item`, and on `org_unit` | `exchange_job_order_dirty` (write), `job_order`, `exchange_job_order_fingerprint` (read) | A source write marks its job order for the exchange fingerprint worker; a Profit hierarchy change marks every order of the client set (REQ-OXCH-003, ADR-0406) |
@@ -2078,7 +2081,7 @@ UEX-first and Wiki-first arrivals produce the same verified source link. Repairi
 persisted equivalent rows runs atomically, locks both catalogue identities in deterministic
 order, and delegates reference changes to each owning module through its catalogue SPI.
 The catalogue row locks fence concurrent FK inserts. Reconciliation acquires stock advisory
-locks without waiting while holding that fence. A merge gives way to a write it has to wait for: it
+locks and the rows of the loadouts that name a retired item without waiting while holding that fence. A merge gives way to a write it has to wait for: it
 waits at most 500 ms for one lock, from its first statement to the end of its transaction, so a write
 that holds a row the merge needs and names one of its items goes on instead of ending as a deadlock
 victim, but for a narrow case. A write that holds nothing the merge needs waits for the merge. Where
@@ -2087,12 +2090,13 @@ checks as the chosen one, and an item order is refused as changed; elsewhere the
 with `409 DATA_INTEGRITY_VIOLATION` and nothing is stored. A new Lager, stock level, supply,
 purchasing or Materialbörse entry, an item order and a write of a loadout wait for a held item, also
 behind a P4K APPLY, at most as long as a member's write waits for a lock
-(`LockWaitBound#MEMBER_WRITE`; a loadout write's wait for its ship counts towards it), which is
+(`LockWaitBound#MEMBER_WRITE`; a loadout write's wait for its ship counts towards it, except in a
+change set of a connected application, REQ-LXCH-006), which is
 shorter than the frontend waits for the answer; past it the answer is `409 PESSIMISTIC_LOCK` and
 nothing is stored, so the member can safely repeat the write (`SupplyDonationBusyItemTest`). The
 concurrency guide names the narrow case and the writers of each kind
-(`docs/agents/backend-concurrency.md`). A busy lot, a lock not granted in time or a deadlock rolls
-the whole merge back. The two item syncs
+(`docs/agents/backend-concurrency.md`). A busy lot or loadout, a lock not granted in time or a
+deadlock rolls the whole merge back. The two item syncs
 then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion counts as a
 failed item of that sync and leaves the pair to its next run; the SC Wiki sync then also skips its
 cleanup, while the UEX sync still runs its own, which goes by the listings UEX sent. A merge an administrator confirms in the P4K review is

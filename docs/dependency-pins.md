@@ -93,7 +93,9 @@ The [controller](../ansible/README.md#checking-the-role-and-obtaining-a-controll
 the [Ansible 15.1.0 wheel on PyPI](https://pypi.org/project/ansible/15.1.0/#files)
 as a source archive. Only the locked collections' runtime files, manifests and licenses
 enter the image. Its other collections and Python dependencies are excluded. The separate
-`ansible-lint.txt` lock supplies core, lint and their dependencies.
+[`ansible-lint.txt` lock](../.github/requirements/ansible-lint.txt) supplies the Python
+dependencies. The supported Linux/amd64 controller uses Python 3.14, ansible-core 2.22.1
+and ansible-lint 26.11.1. Update this combination with the lock and the pinned base.
 
 1. In a review branch, select an independently verified wheel and record its SHA-256 and
    version in `ansible/collections.lock.json`. Review the upstream source changes and the

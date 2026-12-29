@@ -106,8 +106,14 @@ the value of a fresh form in the Basetool, never of the member's last one.
 - `ships` stands for at most ten ships. An entry names a `shipType` with a `count`, or one
   `hangarShip` of the member. A hangar ship also needs scope `exchange.hangar.read`, otherwise
   `403 SCOPE_MISSING`.
-- A hangar ship counts with its **default loadout**, and `defaultLoadouts` in the job says so.
-  Asking for `ACTIVE` or a stored loadout is `403 SCOPE_MISSING`.
+- With scope `exchange.loadouts.read` a hangar ship counts with the loadout its `loadout` names: the
+  `ACTIVE` one, also when `loadout` is left out, the `DEFAULT` one or a `STORED` one by its
+  `loadoutId`. **Without that scope** it always counts with its default loadout, whether the ship has
+  another or not, and naming one is `403 SCOPE_MISSING`. `defaultLoadouts` in the job is `true` when
+  every hangar ship counts with its default loadout, also by choice.
+- A stored loadout the ship no longer has, an unknown one and one of another member count alike: the
+  ship flies its active loadout, and the job says so ([the result](#the-result)). One of another ship
+  of the member is `400 TRADE_ROUTE_UNKNOWN_REFERENCE` at `/ships/0/loadout/loadoutId`.
 - `stopTimes` computes this route with other minutes than the member's own, 0 to 120 per kind of
   place. It replaces **all** of the member's own: what it leaves out has the Basetool's default, so
   start from the [member's times](#the-members-times) to change a single one. It is stored with a
@@ -141,11 +147,15 @@ that says why, and `unknownReferenceBt` the id that names nothing any more, if t
   keep it, [save](saved-trade-routes.md#writing) the job's route.
 - An unknown or foreign saved route is `404 TRADE_ROUTE_NOT_FOUND`, a code that is unknown, revoked
   or no trade route's `404 TRADE_ROUTE_SHARE_NOT_FOUND`.
-- A saved route in which one of the member's stored loadouts counts is `403 SCOPE_MISSING`, with
-  other ships as well. One that flies a hangar ship needs scope `exchange.hangar.read` too, also
-  when `ships` replaces its ships, since the job shows the stored figures beside the new ones. A
-  refused opening leaves no job and the route as it was. What is computed from such a route stays
-  under the same scopes, whatever ships a later step names.
+- A saved route that flies a hangar ship needs scope `exchange.hangar.read` too, and one in which a
+  stored loadout of the member counts also `exchange.loadouts.read`; otherwise it is
+  `403 SCOPE_MISSING`. That holds when `ships` replaces its ships as well, since the job shows the
+  stored figures beside the new ones. A refused opening leaves no job and the route as it was. What
+  is computed from such a route stays under the same scopes, whatever ships a later step names.
+- `result.deviations.ships` marks a chosen loadout that is gone (`CHOSEN_LOADOUT_GONE`) and a loadout
+  that changes the drive (`LOADOUT_CHANGED`). The latter can name the same drive before and now: then
+  only the values it was crafted with differ. A deleted loadout that an undo brings back has a new id,
+  so a route that named it still counts it as gone.
 - When the saved route is replaced while it is opened: `409 VERSION_CONFLICT`, with no
   job. Send the opening again.
 - The ships of a shared route are its owner's: they keep the hold, drive and box sizes they were
@@ -177,7 +187,9 @@ it found. Stopping an ended job answers it as it stands.
 
 A job is readable for 30 minutes after it ended. After that, and for an unknown or foreign id:
 `404 TRADE_ROUTE_JOB_EXPIRED`; start it again. Reading or stopping a job whose ship list holds a
-hangar ship needs scope `exchange.hangar.read`, otherwise `403 SCOPE_MISSING`.
+hangar ship needs scope `exchange.hangar.read`, and one that names a stored loadout or counts with
+one also `exchange.loadouts.read`, otherwise `403 SCOPE_MISSING`. The refusal is the same whether the
+ship still has the named loadout or not.
 
 ### The result
 
@@ -187,6 +199,14 @@ with, and `request` names only its type and, where known, the drive it flies wit
 it, otherwise the one it was shared with. Sent again, that request would be computed with the type's
 own values, so go on with an [edit step](trade-route-editing.md) that names the job as its `base` and
 sends no `request`; it keeps the values.
+
+`ships[].loadout` tells what a stored loadout means for a hangar ship, and is absent when the ship
+counts with its default one. `loadoutId` names the loadout that counts. `chosenGone` says that the
+ship does not have the chosen one, so its active one counts; without an active one `loadoutId` is
+absent and the default one counts. `craftedDrive` says that the quantum drive counts with the values
+it was crafted with. `standIns` lists the slots the route depends on where the factory part counts,
+with the `reason` (`PART_RETIRED`, `PART_DOES_NOT_FIT`, `EMPTY_DRIVE_SLOT`). A saved route and a
+flight carry the same marks.
 
 `result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the

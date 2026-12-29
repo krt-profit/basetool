@@ -81,6 +81,10 @@ class ExchangeRelaySeamParityTest {
   private static final Pattern ALLOWS =
       Pattern.compile("^@exchangeGate\\.allows\\('([a-z.]+)', authentication\\)$");
 
+  private static final String ALLOWS_SHARE_CODE =
+      "@exchangeGate.allowsEither('%s', '%s', authentication)"
+          .formatted(ExchangeSeam.SHARE_CODE_CAPABILITY, ExchangeSeam.SHARE_CODE_OTHER_CAPABILITY);
+
   private static final Pattern ALLOWS_IN_TRANSITION =
       Pattern.compile("^@exchangeGate\\.allowsInTransition\\('([a-z.]+)', authentication\\)$");
 
@@ -251,7 +255,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> expected = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> expected.put(operation.relayed(), operation.capability()));
-    assertThat(expected).as("the seam lists 98 relay operations").hasSize(98);
+    assertThat(expected).as("the seam lists 107 relay operations").hasSize(107);
     return expected;
   }
 
@@ -301,7 +305,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(28);
+    assertThat(owners).as("the exchange controllers").hasSize(30);
     assertThat(served).isEqualTo(expected);
   }
 
@@ -315,6 +319,9 @@ class ExchangeRelaySeamParityTest {
     String gate = gate(handler);
     if (ALLOWS_RESOLVE.equals(gate)) {
       return ExchangeSeam.PER_KIND_CAPABILITY;
+    }
+    if (ALLOWS_SHARE_CODE.equals(gate)) {
+      return ExchangeSeam.SHARE_CODE_CAPABILITY;
     }
     Matcher transition = ALLOWS_IN_TRANSITION.matcher(gate);
     if (transition.matches()) {
@@ -397,7 +404,7 @@ class ExchangeRelaySeamParityTest {
   private static void assertActingMemberPaths(@NotNull Set<String> expected) {
     List<?> patterns = (List<?>) staticField(ActingMemberFilter.class, "EXCHANGE_PATHS");
     List<String> listed = patterns.stream().map(p -> ((PathPattern) p).getPatternString()).toList();
-    assertThat(listed).as("93 paths").hasSize(93).doesNotHaveDuplicates();
+    assertThat(listed).as("102 paths").hasSize(102).doesNotHaveDuplicates();
     assertThat(listed)
         .allSatisfy(path ->
             assertThat(path.replaceAll("/\\{[a-z]+}(?=/|$)", "/")).doesNotContain("*", "{"));
@@ -430,7 +437,7 @@ class ExchangeRelaySeamParityTest {
         Arrays.stream(ExchangeCapability.values())
             .map(ExchangeCapability::getScope)
             .collect(Collectors.toCollection(TreeSet::new));
-    assertThat(scopes).hasSize(41).isEqualTo(new TreeSet<>(expected));
+    assertThat(scopes).hasSize(45).isEqualTo(new TreeSet<>(expected));
   }
 
   /**

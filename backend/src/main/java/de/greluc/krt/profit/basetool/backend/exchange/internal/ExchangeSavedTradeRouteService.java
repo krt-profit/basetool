@@ -53,6 +53,7 @@ public class ExchangeSavedTradeRouteService {
 
   private final MemberSavedRoutes routes;
   private final TradeRouteHoldings holdings;
+  private final TradeRouteLoadouts loadouts;
   private final TradeRouteRequestMapper requests;
   private final TradeRouteNameReader names;
   private final PriceSyncReader syncs;
@@ -91,6 +92,7 @@ public class ExchangeSavedTradeRouteService {
       @NotNull UUID routeId,
       @NotNull Authentication authentication) {
     SavedRouteView route = holdings.saved(routeId, caller, authentication);
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
     PriceSync sync = syncs.current();
     return names.named(known ->
         new ExchangeSavedTradeRouteDto(
@@ -102,7 +104,7 @@ public class ExchangeSavedTradeRouteService {
             route.lastOpenedAt(),
             route.dataVersion(),
             sync.of(route.dataVersion()),
-            requests.shown(route.request()),
+            requests.shown(route.request(), access),
             TradeRouteJobAnswers.ships(route.ships()),
             TradeRouteRequestMapper.hasFrozenShips(route.request()),
             new TradeRouteMapper(known).route(0, route.route(), route.ships())));

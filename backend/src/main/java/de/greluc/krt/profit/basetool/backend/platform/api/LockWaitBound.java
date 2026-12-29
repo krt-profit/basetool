@@ -39,8 +39,8 @@ public class LockWaitBound {
 
   /**
    * How long a member's own write waits for the loaner locks, for each ship it locks, for the items
-   * it newly names and for the patch-change history. It stays well under the frontend's 3 s socket
-   * read timeout.
+   * it newly names and for the patch-change history, and an undo for each lock after the Profit
+   * hierarchy. It stays well under the frontend's 3 s socket read timeout.
    */
   public static final Duration MEMBER_WRITE = Duration.ofMillis(1500);
 

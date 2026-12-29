@@ -27,7 +27,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOpSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
@@ -84,6 +87,8 @@ public class ExchangeMassChangeService {
   private final ExchangeOrgStockWriteService orgStockWriteService;
   private final ExchangeRefineryOrderWriteService refineryOrderWriteService;
   private final ExchangeLoanerWriteService loanerWriteService;
+  private final ExchangeLoadoutWriteService loadoutWriteService;
+  private final ExchangeLoadoutNoteService loadoutNoteService;
   private final AuditRecorder auditRecorder;
   private final ExchangeActingMemberScope actingMemberScope;
   private final MeterRegistry meterRegistry;
@@ -111,13 +116,15 @@ public class ExchangeMassChangeService {
     ExchangeCaller caller =
         new ExchangeCaller(member, request.clientId(), request.installationKey());
     ExchangeChangeResultDto result = run(caller, client, request, true);
-    return toDto(client, request, result, hiddenLoaners(member, request, result));
+    return toDto(
+        client, request, result, removed(request, result), hiddenLoaners(member, request, result));
   }
 
   /**
    * Applies a staged change set the member confirmed in one transaction, recorded as the client's
-   * own write and audited with it. An org-stock set confirmed again under its key gets the first
-   * result and is neither booked, audited nor counted as confirmed again (REQ-XCH-045).
+   * own write and audited with it, except for loadout notes, of which no audit row tells
+   * (REQ-LXCH-007). An org-stock set confirmed again under its key gets the first result and is
+   * neither booked, audited nor counted as confirmed again (REQ-XCH-045).
    *
    * @param member the member
    * @param request the staged change set
@@ -149,7 +156,8 @@ public class ExchangeMassChangeService {
       counter(client.getClientId(), resourceOf(request)).increment();
     }
     ExchangeChangeResultDto result = outcome.result();
-    return toDto(client, request, result, hiddenLoaners(member, request, result));
+    return toDto(
+        client, request, result, removed(request, result), hiddenLoaners(member, request, result));
   }
 
   /**
@@ -173,7 +181,7 @@ public class ExchangeMassChangeService {
   }
 
   /**
-   * Applies a confirmed change set and audits it in the same transaction.
+   * Applies a confirmed change set and audits it in the same transaction, loadout notes excepted.
    *
    * @param caller the client, installation and member
    * @param client the client, with its capabilities
@@ -185,12 +193,14 @@ public class ExchangeMassChangeService {
       @NotNull ExchangeClient client,
       @NotNull ConnectedAppMassChangeRequestDto request) {
     ExchangeChangeResultDto applied = run(caller, client, request, false);
-    auditRecorder.record(
-        ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
-        client.getId(),
-        client.getClientId(),
-        caller.member(),
-        AuditDetails.of("resource", request.resource()).with("applied", applied.applied()));
+    if (resourceOf(request) != ExchangeResource.LOADOUT_NOTE) {
+      auditRecorder.record(
+          ConnectedAppsAuditEventType.EXCHANGE_MASS_CHANGE_CONFIRMED,
+          client.getId(),
+          client.getClientId(),
+          caller.member(),
+          AuditDetails.of("resource", request.resource()).with("applied", applied.applied()));
+    }
     return applied;
   }
 
@@ -330,6 +340,21 @@ public class ExchangeMassChangeService {
             ? loanerWriteService.apply(caller, changeSet)
             : loanerWriteService.applyConfirmed(caller, changeSet);
       }
+      case LOADOUT -> {
+        ExchangeLoadoutChangeSet read = read(request, ExchangeLoadoutChangeSet.class);
+        ExchangeLoadoutChangeSet changeSet = new ExchangeLoadoutChangeSet(read.ops(), dryRun);
+        yield dryRun
+            ? loadoutWriteService.apply(caller, changeSet)
+            : loadoutWriteService.applyConfirmed(caller, changeSet);
+      }
+      case LOADOUT_NOTE -> {
+        ExchangeLoadoutNotesChange read = read(request, ExchangeLoadoutNotesChange.class);
+        ExchangeLoadoutNotesChange changes =
+            new ExchangeLoadoutNotesChange(read.loadoutId(), read.ops(), dryRun);
+        yield dryRun
+            ? loadoutNoteService.apply(caller, changes)
+            : loadoutNoteService.applyConfirmed(caller, changes);
+      }
     };
   }
 
@@ -354,6 +379,32 @@ public class ExchangeMassChangeService {
       throw new BadRequestException("The staged change set is not valid");
     }
     return changeSet;
+  }
+
+  /**
+   * Counts the entries a staged change set takes away, for the member's preview and confirmation.
+   *
+   * @param request the staged change set
+   * @param result what it does, or did
+   * @return how many of its applied ops remove an entry
+   */
+  private int removed(
+      @NotNull ConnectedAppMassChangeRequestDto request, @NotNull ExchangeChangeResultDto result) {
+    return read(request, changeSetType(resourceOf(request))).removed(result);
+  }
+
+  private static @NotNull Class<? extends ExchangeOpSet<?>> changeSetType(
+      @NotNull ExchangeResource resource) {
+    return switch (resource) {
+      case BLUEPRINT -> ExchangeBlueprintChangeSet.class;
+      case STOCK -> ExchangeStockChangeSet.class;
+      case SHIP -> ExchangeShipChangeSet.class;
+      case ORG_STOCK -> ExchangeOrgStockChangeSet.class;
+      case REFINERY_ORDER -> ExchangeRefineryOrderChangeSet.class;
+      case LOANER -> ExchangeLoanerChangeSet.class;
+      case LOADOUT -> ExchangeLoadoutChangeSet.class;
+      case LOADOUT_NOTE -> ExchangeLoadoutNotesChange.class;
+    };
   }
 
   /**
@@ -395,6 +446,7 @@ public class ExchangeMassChangeService {
    * @param client the client
    * @param request the staged change set
    * @param result the result
+   * @param removed how many entries the change set takes away
    * @param hiddenLoaners the loaner types a loaner change set hides, or {@code null}
    * @return the page's result
    */
@@ -402,6 +454,7 @@ public class ExchangeMassChangeService {
       @NotNull ExchangeClient client,
       @NotNull ConnectedAppMassChangeRequestDto request,
       @NotNull ExchangeChangeResultDto result,
+      int removed,
       @Nullable List<ShipTypeNameDto> hiddenLoaners) {
     return new ConnectedAppMassChangeResultDto(
         client.getDisplayName(),
@@ -410,6 +463,7 @@ public class ExchangeMassChangeService {
         result.applied(),
         result.unchanged(),
         result.notApplied(),
+        removed,
         hiddenLoaners);
   }
 

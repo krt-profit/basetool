@@ -64,7 +64,8 @@ success over a snapshot missing the certificates, the ACL and the keystore.
 **Excluded by design:**
 
 - **Redis data** (`appendonlydir`, `dump.rdb`) of both instances. Restoring drops frontend sessions
-  and unconfirmed order-money drafts from `redis-session`. Members sign in again and check the
+  and, from `redis-session`, unconfirmed order-money drafts and change sets a member had opened but
+  not confirmed; the application sends such a set again. Members sign in again and check the
   order's recorded outcome before resuming an interrupted money operation
   ([order-money workflow](specs/orders-auec.md)). Exchange and ingest Redis state is rebuilt from
   PostgreSQL where applicable or expires. Each instance's ACL file is backed up.

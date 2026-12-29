@@ -382,10 +382,11 @@ public class BackendApiClient {
    * the client's response timeout and the {@code backendApi} time limiter for this request, for an
    * operation known to outlast them.
    *
-   * @param uri the backend path, sent as-is
+   * @param uri the backend path or URI template
    * @param body the payload
    * @param responseType the decoded response class
    * @param responseBudget how long the response, its body included, may take
+   * @param uriVariables values to expand in the URI template
    * @param <T> the request-body type
    * @param <R> the response body type
    * @return the decoded response body, or {@code null} when the backend returned none
@@ -394,11 +395,12 @@ public class BackendApiClient {
       @NotNull String uri,
       @NotNull T body,
       @NotNull Class<R> responseType,
-      @NotNull Duration responseBudget) {
+      @NotNull Duration responseBudget,
+      Object... uriVariables) {
     return execute(
         HttpMethod.POST,
         uri,
-        client -> client.post().uri(uri).bodyValue(body),
+        client -> client.post().uri(uri, uriVariables).bodyValue(body),
         spec -> spec.bodyToMono(responseType),
         responseBudget);
   }

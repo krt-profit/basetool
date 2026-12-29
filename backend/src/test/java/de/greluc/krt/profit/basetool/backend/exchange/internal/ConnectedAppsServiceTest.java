@@ -69,6 +69,7 @@ class ConnectedAppsServiceTest {
           new SimpleMeterRegistry(),
           mock(NotificationRepository.class),
           mock(ExchangeJournalRepository.class),
+          mock(ExchangeShareOriginRepository.class),
           mock(ExchangeEntryLabels.class));
 
   private final ExchangeClient client = new ExchangeClient();

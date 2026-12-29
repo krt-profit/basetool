@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -55,6 +56,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -97,7 +99,8 @@ class ExchangeJournalStateTest {
   }
 
   private ExchangeEntryRestorer.UndoScope scope(Set<UUID> memberships) {
-    return new ExchangeEntryRestorer.UndoScope(MEMBER, CLIENT, () -> memberships);
+    return new ExchangeEntryRestorer.UndoScope(
+        MEMBER, CLIENT, () -> memberships, ExchangeUndoShips.none());
   }
 
   @Nested
@@ -145,7 +148,7 @@ class ExchangeJournalStateTest {
       when(repository.findByOwnerUserIdAndProductKey(MEMBER, "arrow")).thenReturn(Optional.empty());
       String before = "{\"productKey\":\"arrow\",\"productName\":\"Arrow\"}";
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.BLUEPRINT_REMOVE, "arrow", before, null)));
@@ -182,12 +185,12 @@ class ExchangeJournalStateTest {
       latestChangeIsTheClients(ExchangeResource.BLUEPRINT);
       String before = "{\"productKey\":\"arrow\",\"productName\":\"Arrow\",\"acquiredAt\":\"x\"}";
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.BLUEPRINT_REMOVE, "arrow", before, null)));
 
-      assertThat(reason).isEqualTo(ExchangeUndoService.GONE);
+      assertThat(reason).isEqualTo(ExchangeUndoSkipReason.GONE);
       verify(commands, never()).add(any(), any());
     }
 
@@ -195,12 +198,12 @@ class ExchangeJournalStateTest {
     void aBlueprintChangedSinceIsLeftAlone() {
       when(changeRepository.findLatestForKey(any(), any(), any())).thenReturn(Optional.empty());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.BLUEPRINT_ADD, "arrow", null, "{}")));
 
-      assertThat(reason).isEqualTo(ExchangeUndoService.CHANGED_AFTERWARDS);
+      assertThat(reason).isEqualTo(ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
       verify(commands, never()).delete(any(), any());
     }
   }
@@ -219,6 +222,7 @@ class ExchangeJournalStateTest {
             types,
             new ExchangeRestorablePlaces(locations),
             commands,
+            mock(ExchangeLoadoutMarks.class),
             links,
             changeRepository,
             mapper);
@@ -226,6 +230,14 @@ class ExchangeJournalStateTest {
     private final UUID typeId = UUID.randomUUID();
     private final UUID locationId = UUID.randomUUID();
     private final UUID unitId = UUID.randomUUID();
+
+    @BeforeEach
+    void theHangarAddsShips() {
+      Ship added = new Ship();
+      added.setId(UUID.randomUUID());
+      lenient().when(commands.addShipForClient(any(), any())).thenReturn(added);
+      lenient().when(commands.addShipForClientInOrgUnit(any(), any(), any())).thenReturn(added);
+    }
 
     private Ship ship(UUID unit) {
       ShipType type = mock(ShipType.class);
@@ -294,7 +306,7 @@ class ExchangeJournalStateTest {
           .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.offeredPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(unitId)).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of(unitId)),
               List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
@@ -319,12 +331,12 @@ class ExchangeJournalStateTest {
           .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.hiddenPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
 
-      assertThat(reason).isEqualTo(ExchangeUndoService.GONE);
+      assertThat(reason).isEqualTo(ExchangeUndoSkipReason.GONE);
       verify(commands, never()).addShipForClient(any(), any());
     }
 
@@ -336,7 +348,7 @@ class ExchangeJournalStateTest {
       when(ships.lockOwnedById(shipId, MEMBER)).thenReturn(Optional.of(current));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_UPSERT, shipId.toString(), before, "{}")));
@@ -382,12 +394,12 @@ class ExchangeJournalStateTest {
       when(types.findById(typeId)).thenReturn(Optional.of(shipType(false)));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
 
-      assertThat(reason).isEqualTo(ExchangeUndoService.GONE);
+      assertThat(reason).isEqualTo(ExchangeUndoSkipReason.GONE);
       verify(commands, never()).addShipForClient(any(), any());
     }
 
@@ -405,7 +417,7 @@ class ExchangeJournalStateTest {
       earlier.setOrigin(ShipOrigin.IN_GAME);
       String before = json(ExchangeShipJournal.State.of(earlier).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_UPSERT, shipId.toString(), before, "{}")));
@@ -430,7 +442,7 @@ class ExchangeJournalStateTest {
           .thenReturn(Optional.of(atJournalPlace(PlaceFixtures.offeredPlace())));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
@@ -453,12 +465,12 @@ class ExchangeJournalStateTest {
       when(types.findById(typeId)).thenReturn(Optional.of(conceptType(true)));
       String before = json(ExchangeShipJournal.State.of(ship(null)).toJournal());
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), before, null)));
 
-      assertThat(reason).isEqualTo(ExchangeUndoService.GONE);
+      assertThat(reason).isEqualTo(ExchangeUndoSkipReason.GONE);
       verify(commands, never()).addShipForClient(any(), any());
     }
 
@@ -528,12 +540,12 @@ class ExchangeJournalStateTest {
               + typeId
               + "\",\"name\":\"Old\",\"insurance\":\"LTI\",\"location\":\"nope\",\"fitted\":false}";
 
-      String reason =
+      ExchangeUndoSkipReason reason =
           journal.restore(
               scope(Set.of()),
               List.of(entry(ExchangeJournalAction.SHIP_REMOVE, shipId.toString(), broken, null)));
 
-      assertThat(reason).isEqualTo(ExchangeUndoService.GONE);
+      assertThat(reason).isEqualTo(ExchangeUndoSkipReason.GONE);
       verify(commands, never()).addShipForClient(any(), any());
     }
 

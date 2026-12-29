@@ -280,31 +280,18 @@ public class WebClientConfig {
       if (http2) {
         httpClient = httpClient.protocol(HttpProtocol.H2, HttpProtocol.HTTP11);
       }
-      if (streaming) {
-        httpClient =
-            httpClient.doOnConnected(conn ->
-                conn.addHandlerLast(
-                    new WriteTimeoutHandler(
-                        httpProperties.writeTimeout().toMillis(), TimeUnit.MILLISECONDS)));
-      } else {
-        httpClient = httpClient.responseTimeout(httpProperties.responseTimeout());
-        if (http2) {
-          httpClient =
-              httpClient.doOnConnected(conn ->
-                  conn.addHandlerLast(
-                      new WriteTimeoutHandler(
-                          httpProperties.writeTimeout().toMillis(), TimeUnit.MILLISECONDS)));
-        } else {
-          httpClient =
-              httpClient.doOnConnected(conn ->
-                  conn.addHandlerLast(
-                          new ReadTimeoutHandler(
-                              httpProperties.readTimeout().toMillis(), TimeUnit.MILLISECONDS))
-                      .addHandlerLast(
-                          new WriteTimeoutHandler(
-                              httpProperties.writeTimeout().toMillis(), TimeUnit.MILLISECONDS)));
+      if (!streaming) {
+        Duration limit = httpProperties.responseTimeout();
+        if (!http2 && httpProperties.readTimeout().compareTo(limit) < 0) {
+          limit = httpProperties.readTimeout();
         }
+        httpClient = httpClient.responseTimeout(limit);
       }
+      httpClient =
+          httpClient.doOnConnected(conn ->
+              conn.addHandlerLast(
+                  new WriteTimeoutHandler(
+                      httpProperties.writeTimeout().toMillis(), TimeUnit.MILLISECONDS)));
       return new ReactorClientHttpConnector(httpClient);
     } catch (Exception e) {
       throw new RuntimeException("Failed to initialize SSL context", e);
