@@ -478,3 +478,9 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Runtime base refresh
+
+The [base-image runbook](../runtime-bases.md) describes the two signed OS bases, the
+automated pin PR, age policy and rollback. [ADR-0517](../adr/0517-reviewed-runtime-bases.md)
+defines their boundary with the release pipeline.

@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: dependency-submission-${{ github.ref }}
-  cancel-in-progress: true
+  group: dependency-submission-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 

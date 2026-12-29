@@ -55,11 +55,13 @@ RUN if [ "$MODULE" = backend ]; then \
     fi
 RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
-FROM eclipse-temurin:27-jre-alpine@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 AS runtime
+FROM eclipse-temurin:27-jre-alpine@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 AS runtime-base
+RUN apk upgrade --no-cache
+
+FROM runtime-base AS runtime
 WORKDIR /app
 
-RUN apk upgrade --no-cache \
-    && addgroup -S -g 10001 app \
+RUN addgroup -S -g 10001 app \
     && adduser  -S -u 10001 -G app -H -h /nonexistent -s /sbin/nologin app \
     && mkdir -p /app/logs \
     && chown -R 10001:10001 /app
@@ -165,4 +167,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s -
     CMD ["/app/healthcheck", "https://localhost:11262/actuator/health/readiness"]
 
 # hadolint ignore=DL3006
-FROM runtime-${MODULE}
+FROM runtime-${MODULE:-backend}

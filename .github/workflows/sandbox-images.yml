@@ -38,6 +38,7 @@ on:
     paths:
       - build-logic/src/main/kotlin/de/greluc/krt/profit/basetool/conventions/GenerateWireRecords.kt
       - frontend/build.gradle.kts
+      - docker/app/**
       - docker/keycloak-server/**
       - docker/sandbox/SANDBOX
       - docker/sandbox/app.Dockerfile
@@ -63,13 +64,15 @@ env:
 jobs:
   ref-guard:
     name: Check the ref may publish the public images
+    outputs:
+      base_deadline: ${{ steps.bases.outputs.base_deadline }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - name: Checkout (full history — the tag check is an ancestry question)
-        if: env.PUBLISH == 'true' && github.ref_type == 'tag'
+        if: env.PUBLISH == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
@@ -110,6 +113,17 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Install Cosign for the public base signatures
+        if: env.PUBLISH == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
+      - name: Verify runtime bases before publication
+        id: bases
+        if: env.PUBLISH == 'true'
+        run: python3 .github/scripts/refresh_bases.py publication
 
   plan:
     name: Select the images to build
@@ -203,6 +217,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - &fresh-bases
+        name: Require a valid runtime base deadline
+        if: env.PUBLISH == 'true'
+        env:
+          BASE_DEADLINE: ${{ needs.ref-guard.outputs.base_deadline }}
+        shell: python
+        run: |
+          import os
+          import time
+
+          deadline = os.environ["BASE_DEADLINE"]
+          if deadline != "bootstrap" and (not deadline.isdecimal() or int(time.time()) > int(deadline)):
+              raise SystemExit("::error::Missing or expired runtime base deadline")
+
       - name: Push the checked image by digest
         env:
           CREATED: ${{ steps.verify.outputs.created }}
@@ -238,7 +266,7 @@ jobs:
   publish:
     name: Publish basetool-sandbox-${{ matrix.image }}
     if: *can-publish
-    needs: build
+    needs: [ref-guard, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -274,6 +302,8 @@ jobs:
             type=edge,branch=main
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+
+      - *fresh-bases
 
       - name: Tag the multi-platform image
         env:

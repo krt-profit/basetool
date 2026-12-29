@@ -1702,9 +1702,9 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
    a full build; the diff of steps 1–2 is taken against that base; no base within the bound is a full
    build — carry both architectures, cosign-verify against this workflow's identity pinned to
    `refs/heads/main` (the tag path's gates 3–5), and have been **built within the last 7 days**
-   (`org.opencontainers.image.created` — the runtime stage's `apk upgrade` makes an image only as
-   patched as its build day). An image that fails any of these is built instead; the others stay
-   re-tagged.
+   (`org.opencontainers.image.created`). Rebuild an image that fails a gate and re-tag the others.
+   This seven-day limit governs image reuse. After adoption, the approved signed base determines
+   OS patch freshness. Rebuilding an application leaves the base and its age unchanged (REQ-OPS-085).
 
 **A superseded `main`-push run skips entirely** (ADR-0137 amendment, 2026-09-23). The concurrency
 group stays per commit, so every push to `main` queues a run; when `plan` starts and the pushed commit
@@ -2095,14 +2095,10 @@ still carried 5 of the 8. Eclipse Temurin rebuilds on its own cadence, so betwee
 rebuilds the image lags Alpine's security updates, and **a faster Dependabot cannot close that
 window — the newest tag is the thing that lags.**
 
-So the three runtime stages now run `apk upgrade --no-cache`, folded into the `RUN` that creates the
-non-root user rather than added as a layer of its own. Measured against this gate's own threshold:
-the pinned digest **8**, the newest upstream digest **5**, the newest digest with the upgrade **0**.
-
-It does not reintroduce drift. The base pins its own `/etc/apk/repositories` to `v3.24`, so the
-upgrade stays **within** that Alpine release and never walks onto the next one; the digest still
-fixes the starting point and the upgrade patches it. This is also why the `apk` note in those
-Dockerfiles still holds: nothing is *installed*; the HEALTHCHECK runs the image's own JVM.
+The dedicated application base target upgrades packages within the pinned Alpine release
+(`apk upgrade --no-cache`). The pinned digest alone had 8 findings, the newest upstream digest
+still had 5 and the upgraded base had none. The three runtimes share that approved, signed base
+by digest (REQ-OPS-085). The health check runs the image's own JVM.
 
 **Break-glass.** The `allow_vulnerable` workflow input flips the scan back to non-blocking. The scan
 still runs and still prints every finding; only the failure is withheld. The bypass is written into
@@ -2119,9 +2115,9 @@ that is not production — gating it would make the bypass routine and wear it o
 
 **Acceptance**
 
-- [ ] The three app images' runtime stages carry `apk upgrade --no-cache`, and the Keycloak image's
-  root is brought up with `dnf upgrade` before its packages are added, because pinning a current
-  base digest is measurably not enough to pass this gate.
+- [ ] The dedicated app and Keycloak base targets run `apk upgrade --no-cache` and `dnf upgrade`
+  respectively. The release builds consume the reviewed base pair by digest after bootstrap
+  (REQ-OPS-085). The final promotion scan remains mandatory subject to the recorded bypass above.
 - [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
   `needs: [validate-inputs, resolve, same-revision, scan, host-scripts]`, so a reviewer is only asked about the
@@ -4040,6 +4036,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
   without submitting another graph. On pushes and manual runs the graph is required.
+  Each distinct `main` tip produced by a push keeps its own submission, even when a newer
+  commit arrives before the upload. A PR can still supersede its own earlier checks. Manual and
+  merge-group runs cannot displace the push for the same commit.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
@@ -4095,6 +4094,8 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
+- [x] `check_dependency_review.py` checks separate groups for three successive main commits,
+  dispatch and merge group isolation, supersession within one PR and the exact comparison SHAs.
 - [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
@@ -4722,7 +4723,9 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 - **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
   only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
   from the pinned UBI 10 image into the micro root after that root is upgraded to the UBI 10
-  repositories' current packages. The image carries no package manager and no download tool
+  repositories' current packages. The dedicated base pipeline signs the resulting micro root
+  for both architectures. Once bootstrapped, the server and sandbox take that root by approved
+  digest (REQ-OPS-085). The image carries no package manager and no download tool
   (`microdnf`, `dnf`, `yum`, `rpm`, `curl`, `wget`, `openssl`).
 - **It runs like the official image**: user `1000` with group `0`, `/opt/keycloak` with upstream's
   owners and modes, `LANG=en_US.UTF-8`, `KC_RUN_IN_CONTAINER=true` (so `kc.sh` sizes the heap from
@@ -4948,8 +4951,14 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
+- **The frontend license test reads the actual boot archive.** Its archive input to the test
+  cache is the sorted list of packaged `BOOT-INF/lib/*.jar` names, retaining duplicates. Build
+  timestamps and archive paths do not change that list. Normal test classes, classpath and
+  resource inputs still participate in the cache key (ADR-0423).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
+  Changes under `docker/app/` select all three application sandboxes, and a change to the
+  Keycloak build context selects its sandbox. A combined base pin update checks both sets.
   Both internal and fork pull requests run the shared sandbox checks with a read-only token.
   Package writers require protected `main` or a protected release tag verified against `main`.
 
@@ -4963,6 +4972,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   results or no execution data.
 - [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
   count together.
+- [x] `scripts/check-frontend-test-cache.py` reuses the license test across archive metadata
+  changes and detects both unexpected and missing libraries in rebuilt archives.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
@@ -5105,7 +5116,9 @@ names is green on the machine of its author and never runs in CI, and nothing sa
    only the expected data from this run and validates the proposed change before writing. It
    executes no candidate script or tool. Recheck the main tip and any PR head before committing.
 2. **Maintenance.** Only the maintenance jobs of `dependabot-compose.yml`, `refresh-versions.yml`,
-   `native-tool-updates.yml` and `release-prepare.yml` can authenticate as `basetool-maintenance`.
+   `native-tool-updates.yml`, `base-images.yml` and `release-prepare.yml` can authenticate as
+   `basetool-maintenance`. Only the base proposal job may use the maintenance environment in
+   `base-images.yml`. Build and signing jobs use separate package permissions (REQ-OPS-085).
    Require the protected main branch, the maintenance environment and a matching workflow and
    event policy. Scope the App to this repository, with no tag bypass. Commit with a matching
    sign-off and a GitHub signature. Reject missing configuration or unexpected identities.
@@ -5162,6 +5175,40 @@ configs must agree on their source revision. New builds must name the current co
 [release index tests](../../.github/scripts/test_release_index.py) and
 [tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
 See [ADR-0508](../adr/0508-release-index-identity.md).
+
+### REQ-OPS-085 — Reviewed, signed runtime bases
+
+**Status:** Accepted
+
+Build the Alpine JRE and UBI Micro root independently from pinned upstream stages
+([ADR-0517](../adr/0517-reviewed-runtime-bases.md)). Only the dedicated refresh targets may
+update OS packages. During bootstrap the application and Keycloak builds use the same local
+targets until both public base packages are available and the first signed pin PR is merged.
+After adoption, require the exact pair in `docker/base-images.json` in the Dockerfiles and
+reject a return to bootstrap. Retain the previous verified pair for review-based rollback.
+
+- GitHub Actions probes both architectures of both bases daily. Rebuild on fixed HIGH or
+  CRITICAL findings, upstream input changes, explicit urgent dispatch, bootstrap or weekly
+  renewal. Target a review PR within 24 hours of a critical fix becoming available. Require
+  owner review and the usual merge checks. No autonomous merge, release or deployment.
+- Verify nonempty package inventories, CycloneDX SBOMs and clean fixed HIGH/CRITICAL scans
+  per platform. Bind their checksums, both image indexes, the four exact platform digests,
+  build revision and issue time in the signed record. Verify the protected main workflow
+  identity before proposing or trusting the pins.
+- Require a newly selected pair to match the package recipes of the merged checkout. An unchanged
+  pair permits a recipe update, and an explicit rollback can restore the previous verified pair.
+- Warn at seven days. After fourteen days block new image publication with stale bases. Decide
+  superseded runs first (REQ-OPS-021). Check the original deadline again before each publishing
+  step, including re-tagging and partial reruns. Age must never bar a PR, merge, refresh or
+  recovery. Report age, proposal and failure on GitHub. See the [runbook](../runtime-bases.md)
+  for recovery, signal ownership and the drill.
+
+**Acceptance**
+
+- [ ] Verify deterministic consumption, complete platform coverage, the first pin, refresh,
+  rollback, stale evidence, tampering and an urgent patch drill with synthetic inputs.
+- [ ] On protected main publish only the two runtime bases, verify public pull access and
+  review the first generated pin PR before calling bootstrap complete.
 
 ## Open questions
 

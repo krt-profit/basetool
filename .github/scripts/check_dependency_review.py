@@ -40,7 +40,35 @@ class DependencyReview(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """Parse Actions expressions and booleans as strings."""
-        cls.jobs = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["jobs"]
+        workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        cls.jobs = workflow["jobs"]
+        cls.concurrency = workflow["concurrency"]
+
+    def test_snapshot_concurrency(self):
+        """Keep exact base snapshots independent and supersede only the same pull request."""
+
+        def group(event, sha, pull_request=None):
+            ref = f"refs/pull/{pull_request}/merge" if pull_request else "refs/heads/main"
+            key = self.concurrency["group"].replace("${{ github.event_name }}", event)
+            key = key.replace("${{ github.ref }}", ref)
+            key = key.replace(
+                "${{ github.event.pull_request.number || github.sha }}", pull_request or sha
+            )
+            self.assertNotIn("${{", key)
+            return key
+
+        commits = [digit * 40 for digit in "abc"]
+        groups = {group("push", sha) for sha in commits}
+        self.assertEqual(len(groups), len(commits))
+        for event in ("workflow_dispatch", "merge_group"):
+            self.assertNotIn(group(event, HEAD), groups)
+        first = group("pull_request", HEAD, "42")
+        self.assertEqual(first, group("pull_request", commits[1], "42"))
+        self.assertNotEqual(first, group("pull_request", HEAD, "43"))
+        self.assertNotIn(first, groups)
+        self.assertEqual(
+            self.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}"
+        )
 
     def test_isolation(self):
         """Only the job handling the fixed artifact can write."""
@@ -109,7 +137,10 @@ class DependencyReview(unittest.TestCase):
 
     def test_comparison(self):
         """Missing responses or persistent snapshot warnings block the internal review."""
-        wait = self.jobs["review"]["steps"][0]["run"]
+        step = self.jobs["review"]["steps"][0]
+        self.assertEqual(step["env"]["BASE"], "${{ github.event.pull_request.base.sha }}")
+        self.assertEqual(step["env"]["HEAD"], "${{ github.event.pull_request.head.sha }}")
+        wait = step["run"]
         env = {
             "BASE": "b" * 40,
             "HEAD": HEAD,

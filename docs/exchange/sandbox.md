@@ -804,9 +804,11 @@ key — opening the bare `verification_uri`, typing the code and checking that t
 consent pages carry the phishing warning and the consent page the code — reads every resource,
 resolves one entry per kind, syncs one blueprint, stock lot and ship, reads the store choices,
 creates a refinery order of Sandbox Ore (Raw) at Sandbox Station Storage and picks it up with a store
-line onto the member, and checks that a default blueprint cannot be removed. With `--conformance`
-it also sends every change-set fixture of the [conformance examples](examples/README.md): valid
-ones as dry runs, which must be accepted, and invalid ones, which must be refused. With
+line onto the member, and checks that a default blueprint cannot be removed.
+Run `--conformance` as the default `sandbox-member`, who owns the Sandbox Escort loadout used
+by the note examples. This sends every change-set fixture in the
+[conformance examples](examples/README.md). Valid fixtures must pass as dry runs and invalid
+fixtures must be refused. With
 `--proof-limit` it finally floods the gateway until [the proof cap](#the-members-proof-cap)
 answers; the member is then refused for about 30 seconds.
 It needs only Python 3 and runs again on the same data; `--user` and `--password` pick another
