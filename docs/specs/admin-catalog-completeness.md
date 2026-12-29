@@ -207,7 +207,14 @@ Every page, page-size and search change MUST swap the list's `?fragment=results`
 through `krtFetch` and keep the address bar in step (REQ-FE-005). Row edits remain in place.
 While typing, the input can differ from the query in the address bar. Only a successful
 navigation changes the displayed query and page size. A failed search allows an immediate
-retry with the same text.
+retry with the same text. If a list read fails, the results fragment and the manufacturer
+fragment preserve the backend error status through the central handler (REQ-FE-036). A missing
+page or missing row list returns HTTP 502. A material fragment with rows also returns HTTP 502
+if a page of refined material options or the category list is missing. An empty category list
+is valid. A search with no matches returns HTTP 200 and shows the empty state without fetching
+dropdown options. Full pages keep their error banners. A location fragment skips the full
+page's search suggestions. A failed loaner read keeps the warning of REQ-ADMIN-002.
+
 On `/ship-data`, a live update waits for the selected page or search to load, as does a refresh
 after a successful ship-type edit. Each local read of the list covers earlier `catalogue` and
 `loaners` changes together. Later changes apply to the page actually shown (REQ-FE-010).
@@ -223,6 +230,8 @@ backend-reported `totalElements` and follow a swap through `data-list-total` /
 - [x] A search reaches the backend as `query`, survives paging, and an unknown size snaps to 25.
 - [x] A live update during typing or a manufacturer update during a search or page change keeps
   the selected ship list. Failed searches can be submitted again (`:frontend:testShipDataLiveSyncJs`).
+- [x] Failed catalogue fragments leave the current rows and URL intact. Valid empty results still
+  replace the rows (`CatalogueListFragmentTest`, `:frontend:testShipDataLiveSyncJs`).
 - [x] `?fragment=results` renders the list without the page chrome; searching swaps it in place
   without a reload.
 - [x] A name containing `%` or `_` matches only literally; `includeHidden=false` excludes hidden
@@ -230,7 +239,7 @@ backend-reported `totalElements` and follow a swap through `data-list-total` /
 
 **Enforced by:** `AdminMaterialsPageControllerTest`, `AdminLocationsPageControllerTest`,
 `ShipDataPageControllerTest`, the three `…PageControllerMvcTest`s, `CatalogueListBackendClientTest`,
-`MaterialControllerTest`, `LocationControllerTest`, `ShipTypeControllerTest`,
+`CatalogueListFragmentTest`, `MaterialControllerTest`, `LocationControllerTest`, `ShipTypeControllerTest`,
 `LikeEscapeCatalogRepositoriesDataTest`, `CatalogueListSearchInPlaceE2eTest`,
 `AdminMaterialCreateInPlaceE2eTest` · **Code:** `frontend catalogue.web.CatalogueListPaging`, `catalogue.client.CatalogueListBackendClient`, the
 three page controllers, `static/js/catalogue/catalogue-list.js`, the backend `MaterialController`,
