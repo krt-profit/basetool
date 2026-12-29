@@ -2922,6 +2922,10 @@ configurations (Checkstyle, SpotBugs, PIT, JaCoCo, Spotless) and the Node.js
 archive the frontend's linters run on — and Gradle refuses an artifact whose bytes do not match, or
 that has no entry at all, before it is used.
 
+- Review refreshVersions proposals on a separate branch. Change the selected catalog entries,
+  regenerate their verification metadata and record deferrals in the
+  [dependency pins](../dependency-pins.md). Keep MapStruct annotations and the processor on the
+  same version and verify that generated mappers still populate the intended DTO fields.
 - **Strict everywhere a product is built**: CI, the E2E and PIT workflows, the three image builds
   (`docker/app/Dockerfile` copies `gradle/`; verified strict on an empty cache in all three builds
   on 2026-09-23) and the release workflows run in the default strict mode.
