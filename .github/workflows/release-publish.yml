@@ -74,6 +74,8 @@ jobs:
     if: needs.detect.outputs.tag != '' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment: release
+    outputs:
+      object: ${{ steps.tag.outputs.object }}
     timeout-minutes: 5
     permissions: {}
 
@@ -191,8 +193,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.ver.outputs.tag }}
           NOTES: ${{ steps.notes.outputs.path }}
+          TAG_OBJECT: ${{ needs.tag.outputs.object }}
         run: |
           set -euo pipefail
+          [[ "$TAG_OBJECT" =~ ^[0-9a-f]{40}$ ]]
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
+          [[ "$current" == "$TAG_OBJECT" ]] || { echo "::error::Release tag moved"; exit 1; }
           assets=(
             backend/docs/backend-bom.json backend/docs/backend-bom.xml
             frontend/docs/frontend-bom.json frontend/docs/frontend-bom.xml
@@ -203,5 +209,5 @@ jobs:
             gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES}"
             gh release upload "${TAG}" "${assets[@]}" --clobber
           else
-            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES}" "${assets[@]}"
+            gh release create "${TAG}" --verify-tag --title "${TAG}" --notes-file "${NOTES}" "${assets[@]}"
           fi

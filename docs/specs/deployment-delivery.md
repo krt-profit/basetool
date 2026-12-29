@@ -5047,6 +5047,7 @@ names is green on the machine of its author and never runs in CI, and nothing sa
    credential, in the main-only release environment after a confirmed release PR merge.
    A confirmed release without branch protection fails before authorization. Publication and
    attestation run separately. Resolve lightweight and annotated tags to the expected merge.
+   Require the same tag object at publication and refuse implicit tag creation.
 4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
    job checks the permissions boundary and validates proposal inputs.
 

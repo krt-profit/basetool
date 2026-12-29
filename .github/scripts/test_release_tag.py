@@ -91,6 +91,35 @@ class ReleaseTag(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Create", result.stderr)
 
+    def test_recheck_before_release_write(self):
+        """A missing or moved tag must stop the checked release before any write."""
+        writer = self.jobs["publish"]["steps"][-1]
+        self.assertEqual(self.jobs["tag"]["outputs"]["object"], "${{ steps.tag.outputs.object }}")
+        self.assertEqual(writer["env"]["TAG_OBJECT"], "${{ needs.tag.outputs.object }}")
+        self.assertIn("--verify-tag", writer["run"])
+        for current in (OTHER, ""):
+            with self.subTest(current=current):
+                result = subprocess.run(
+                    [
+                        "/bin/bash",
+                        "-c",
+                        'gh() { if [[ "$1" == api ]]; then echo "$EXISTING"; else echo write >&2; fi; }\n'
+                        + writer["run"],
+                    ],
+                    env={
+                        "GITHUB_REPOSITORY": "owner/project",
+                        "TAG_OBJECT": MERGE,
+                        "TAG": TAG,
+                        "EXISTING": current,
+                        "NOTES": "notes",
+                    },
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("write", result.stderr)
+
     def test_release_merge_needs_protected_main(self):
         """Refuse a confirmed release before requesting the tagging environment."""
         step = self.jobs["detect"]["steps"][0]
