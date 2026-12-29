@@ -10,7 +10,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | [Gradle wrapper](../gradle/wrapper/gradle-wrapper.properties) and [root settings](../settings.gradle.kts) | Gradle distribution and opt-in refreshVersions plugin |
 | [Application Compose](../docker-compose.yml), [monitoring Compose](../docker-compose.monitoring.yml) and [sandbox Compose](../docker-compose.sandbox.yml) | Image tags and digests, including Keycloak and PostgreSQL. [Generated Quadlet units](../quadlet/systemd/) follow Compose. |
 | [Frontend npm manifest](../frontend/package.json) and [Markdown lint tooling](../.github/tools/markdownlint/package.json) | npm overrides and the lockfile in each directory |
-| [GitHub workflows](../.github/workflows/), [CI requirements](../.github/requirements/) and [Ansible collections](../ansible/requirements.yml) | CI release assets, Python tools and host provisioning |
+| [GitHub workflows](../.github/workflows/), [CI requirements](../.github/requirements/) and [Ansible collections](../ansible/collections.lock.json) | CI release assets, Python tools and host provisioning |
 
 [Dependabot](../.github/dependabot.yml) covers Actions, Docker/Compose images, npm and the locked Python requirements (uv compiles each adjacent `.in` using the flags in the lockfile). Keycloak's library and image move together. refreshVersions proposes Gradle updates; [native tool updates](../.github/workflows/native-tool-updates.yml) handle `ruff`, `shfmt` and `node`. Verify the catalog against Maven Central and the plugin portal on a full sweep because refreshVersions can miss plugin, BOM and catalog entries.
 
@@ -85,7 +85,30 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `LOKITOOL_VERSION`, `LOKITOOL_SHA256` | [Loki rule checker](../scripts/check-loki-rules.sh), [monitoring Compose](../docker-compose.monitoring.yml) | The `lokitool-linux-amd64.zip` asset of the grafana/loki release and its SHA-256 from the release's `SHA256SUMS`. Keep the version equal to the `grafana/loki` image in `docker-compose.monitoring.yml`, so the rules are linted with the LogQL parser the server runs. lokitool replaced the archived cortex-tools; `grafana/mimirtool` lints Mimir rules only. |
 | `RUNNER_IMAGE` | [Loki rule checker](../scripts/check-loki-rules.sh) | The sealed container (`--network none`) lokitool runs in. Re-resolve the `alpine:3` index digest with `docker buildx imagetools inspect`. |
 | `TEMURIN_VERSION`, `TEMURIN_LINUX_X64_SHA256` | [Setup action](../.github/actions/setup-jdk/action.yml) | The `OpenJDK27U-jdk_x64_linux_hotspot_<version>.tar.gz` asset of the adoptium/temurin27-binaries release. Moves by hand with the `eclipse-temurin:27-*-alpine` digests: [moving the JDK of CI](#moving-the-jdk-of-ci) (REQ-OPS-034, ADR-0208 Amendment 3). |
-| Ansible collections | [Galaxy requirements](../ansible/requirements.yml) | Exact versions; Galaxy publishes no hash a requirements file could pin, and Dependabot has no Galaxy ecosystem. |
+| Ansible controller | [Collection lock](../ansible/collections.lock.json), [Python base](../ansible/controller.Dockerfile), [tools](../.github/requirements/ansible-lint.txt) | Follow the [controller procedure](#ansible-controller) for every update. |
+
+### Ansible controller
+
+The [controller](../ansible/README.md#checking-the-role-and-obtaining-a-controller) uses
+the [Ansible 15.1.0 wheel on PyPI](https://pypi.org/project/ansible/15.1.0/#files)
+as a source archive. Only the locked collections' runtime files, manifests and licenses
+enter the image. Its other collections and Python dependencies are excluded. The separate
+`ansible-lint.txt` lock supplies core, lint and their dependencies.
+
+1. In a review branch, select an independently verified wheel and record its SHA-256 and
+   version in `ansible/collections.lock.json`. Review the upstream source changes and the
+   release commit for every direct and transitive collection. Keep the immutable source
+   link, version and SHA-256 of the wheel's `MANIFEST.json` together.
+2. Compare **every** installed `plugins/` and `meta/` file to the corresponding Git tree
+   at those commits. The initial comparison covered 867 files. Record results in the pull
+   request. A mismatch or a missing file blocks the update. Verify licenses too, resolving
+   upstream license symlinks to `COPYING`. Never regenerate pins automatically from a registry.
+3. Check core compatibility in each `meta/runtime.yml`. Review the Python base digest and
+   tool lock. Keep the Cosign release in [the publisher](../.github/workflows/ansible-controller.yml)
+   aligned with the release workflows. Run `bash ansible/controller.sh check` on a fresh builder.
+4. After merge, check the signed image digest and the build attestation in the publisher run.
+   Use the digest with the same controller input files. For rollback, select the reviewed
+   earlier checkout with its corresponding signed digest.
 
 ### Verifying CI tools
 

@@ -582,6 +582,9 @@ Nothing is deployed yet: `:stable` still names the previous release.
 
 ### Before a promotion: the host scripts
 
+Run playbook examples from `ansible/` using the [verified controller](../ansible/README.md#checking-the-role-and-obtaining-a-controller).
+Set `CONTROLLER_DIGEST` from the signed controller workflow summary.
+
 > [!danger] Mandatory, and a mismatch blocks the promotion
 > The scripts under `/opt/basetool/scripts` reach a host **only** through the Ansible role, never the
 > config bundle, so "released" does not mean "installed". On 2026-10-10 the v1.14.0 promotion took
@@ -651,8 +654,8 @@ PowerShell here, and the comparison strips the carriage returns.
    hashes must be the tag's), as an owner-approved production write:
 
    ```bash
-   ansible-playbook site.yml --limit production --tags deploy,scripts --check --diff
-   ansible-playbook site.yml --limit production --tags deploy,scripts
+   bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags deploy,scripts --check --diff
+   bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags deploy,scripts
    ```
 
    then repeat steps 1 to 4 until `diff` prints nothing. `--tags observability` and `--tags updates`
@@ -1235,8 +1238,7 @@ sudo -u deploy /opt/basetool/scripts/render-env-d.py \
 
 Dependabot edits `docker-compose*.yml` only. `.github/workflows/dependabot-compose.yml` completes each
 compose bump on its branch (ADR-0215, REQ-OPS-035): it re-resolves the digests the bump pins, moves
-the `TestImages` digest constants (Redis, PostgreSQL) and the sandbox Keycloak Dockerfile's `FROM`
-line to the pins in `docker-compose.yml`, runs
+the `TestImages` digest constants (Redis, PostgreSQL) to the pins in `docker-compose.yml`, runs
 `generate-quadlet.py` and `check-monitoring-image-pins.sh --fix`, and commits the changed files as
 `basetool-maintenance[bot]`. The required checks then run again on that head and should be green.
 
@@ -2123,11 +2125,11 @@ that replaces itself mid-run is a self-update hazard. They change only through t
 deliberate host change:
 
 ```bash
-ansible-playbook site.yml --limit production --tags deploy,scripts --check --diff
-ansible-playbook site.yml --limit production --tags deploy,scripts
-ansible-playbook site.yml --limit production --tags observability   # the two collectors and their timers
-ansible-playbook site.yml --limit production --tags updates         # dnf-automatic (REQ-OPS-032)
-ansible-playbook site.yml --limit production --tags epel            # EPEL's branch (REQ-OPS-062)
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags deploy,scripts --check --diff
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags deploy,scripts
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags observability   # the two collectors and their timers
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags updates         # dnf-automatic (REQ-OPS-032)
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags epel            # EPEL's branch (REQ-OPS-062)
 ```
 
 **Host patching** is `dnf-automatic`, set up by the same role: security advisories daily at 07:00
@@ -2292,7 +2294,7 @@ In the window:
    new files with the owners, modes and ACLs of the table. Delete from `basetool.env` the variables
    nothing reads any more (`RETIRED_ENV` in `scripts/check-conformance.py`).
 6. Run the role from a checkout of the tag, everything but the redirect:
-   `ansible-playbook site.yml --limit <host> --tags deploy,scripts,observability,firewall --check --diff`,
+   `bash controller.sh playbook "$CONTROLLER_DIGEST" --limit <host> --tags deploy,scripts,observability,firewall --check --diff`,
    then without `--check`. Alloy and node_exporter speak TLS from here on, so their pushes and
    scrapes fail until step 9; expect the alerts that follow.
 7. Promote: `promote-testing.yml -f version=sha-…` for testing, or
@@ -2515,7 +2517,7 @@ the same release the CI signs and verifies with (`COSIGN_RELEASE`, see
 [`dependency-pins.md`](dependency-pins.md)), and must never be an older major: cosign 2.x cannot
 verify 3.x signatures, and the fail-closed gate would stop every deploy. To upgrade: change the CI
 pins, the version and the checksum in `defaults/main.yml` in one reviewed commit, then
-`ansible-playbook site.yml --limit production --tags cosign`, then
+`bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags cosign`, then
 `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --check-only` as the proof.
 
 ---

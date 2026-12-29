@@ -2924,9 +2924,14 @@ that has no entry at all, before it is used.
   [`dependency-pins.md`](../dependency-pins.md#moving-the-jdk-of-ci) says how the pin moves.
 - **The CI tools outside Gradle are pinned the same way** (CI-SEC-12): pip installs read
   `--require-hashes` requirement files under `.github/requirements/`, markdownlint-cli is installed
-  with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and the Ansible collections are
-  exact versions. Galaxy publishes no hash a requirements file could pin, so the collections are
-  version-pinned only. Each requirement file is compiled from the `<name>.in` beside it and keeps
+  with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and Ansible consumes a reviewed,
+  SHA-256-locked wheel containing the complete set of pinned collections (ADR-0512).
+  Galaxy availability and system collection discovery cannot influence a check. CI and provisioning use
+  the same digest-pinned base, hashed wheels and verified collection manifests. Syntax and lint
+  run offline on a synthetic inventory. Record the input lock before verification, even if a check
+  fails. Promotion and drift instructions use the same verified launcher. A provisioner verifies the protected publishing workflow,
+  the digest and the input fingerprint before allowing access to a dedicated SSH agent.
+  Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when
   it recompiles the file; Dependabot's npm entry covers the markdownlint lockfile. The pins it
   cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
@@ -5058,9 +5063,12 @@ names is green on the machine of its author and never runs in CI, and nothing sa
    Require the protected main branch, the maintenance environment and a matching workflow and
    event policy. Scope the App to this repository, with no tag bypass. Commit with a matching
    sign-off and a GitHub signature. Reject missing configuration or unexpected identities.
+   Isolate each Compose proposal from other PRs. Record the version proposal branch before
+   resolution and condition its update or deletion on that same head.
 3. **Tagging.** Only the checkout-free tag job of `release-publish.yml` may use the release App
    credential, in the main-only release environment after a confirmed release PR merge.
-   Publication and attestation run separately. An existing tag must point to the expected merge.
+   A confirmed release without branch protection fails before authorization. Publication and
+   attestation run separately. Resolve lightweight and annotated tags to the expected merge.
 4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
    job checks the permissions boundary and validates proposal inputs.
 
