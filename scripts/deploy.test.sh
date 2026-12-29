@@ -4158,7 +4158,7 @@ scenario_host_scripts_drift_between_promotions_warns_and_is_exported() {
   assert_exit 0 "$rc" "drift between promotions does not fail the tick"
   assert_contains "host scripts: WARN deploy.sh differs from the manifest of the deployed release" "the differing file is named"
   assert_contains "host scripts: WARN lib/common.sh is missing" "the missing file is named"
-  assert_contains "ansible-playbook site.yml --tags deploy,scripts" "the log says how to fix it"
+  assert_contains "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit <host> --tags deploy,scripts --check --diff" "the log says how to fix it"
   assert_host_scripts_metric 'basetool_host_scripts_drift{file="deploy.sh",kind="differs"} 1' "the differing file is exported"
   assert_host_scripts_metric 'basetool_host_scripts_drift{file="lib/common.sh",kind="missing"} 1' "the missing file is exported"
   assert_no_host_scripts_metric 'file="restore-drill.sh"' "a file that matches is not exported"
