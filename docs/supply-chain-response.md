@@ -26,7 +26,10 @@ status publicly.
    independent of suspect credentials. Record collector, time and transfer hashes privately. Never
    copy secrets, session material, personal data or raw logs into the case or public artifacts. Keep
    signed public release evidence as immutable release assets throughout the release lifetime and for
-   at least three years under [the retention procedure](https://github.com/krt-profit/basetool/issues/4585).
+   at least three years under the release evidence policy.
+   Follow `docs/release-evidence.md` → *Restore offline* in a revision containing the retention
+   workflow. With an earlier release, reconstruct the verification chain from preserved signed
+   assets. Keep the release excluded if the evidence cannot be restored.
    Suspend expiry of relevant evidence while the case is open.
 
 **Production remains subject to [per-action approval](agents/production-host-access.md).** For
@@ -47,10 +50,8 @@ including reused images built at earlier commits. If the boundary is unclear, wi
 | Missing evidence or required result | Check the exact release, six subjects, workflow attempt and required checks. Distinguish a skipped check or stale collector from a successful verdict. | Restore retained evidence offline and verify its signatures and digest links. If any link remains unknown, exclude that release and select another verified version or rebuild. |
 
 Use [incident response notes](../monitoring/incident-response.md) for deploy failures, drift and
-alert delivery. Follow [policy monitoring](https://github.com/krt-profit/basetool/issues/4583)
-for rulesets, Actions, Apps and environment drift and
-[verification monitoring](https://github.com/krt-profit/basetool/issues/4584) for dependencies,
-checks and provenance. Until each monitor is commissioned, or if its observation is absent or
+alert delivery. Use `docs/ci-policy-monitor.md` for rulesets, Actions, Apps and environment drift
+and `docs/ci-verification.md` for dependencies, checks and provenance. Until each monitor is commissioned, or if its observation is absent or
 stale, compare the live configuration and run results directly with the reviewed baseline. Record
 the gap. A quiet dashboard cannot clear it.
 
@@ -72,7 +73,9 @@ the gap. A quiet dashboard cannot clear it.
    host manifest and keep deploy and backup timers disabled through recovery. Never boot a suspect
    image to extract configuration. Follow [disaster recovery](backup.md#restoring-disaster-recovery)
    for a trusted snapshot predating exposure, the stopped installation, data restore, erasure
-   register and health checks. Follow [secret rotation](backup.md#rotate-secrets-after-a-compromise-driven-restore)
+   register and health checks. Defer the timer restart in step 8 until the owner has separately
+   cleared deployment and reconciled all six `:stable` digests with the approved release.
+   Follow [secret rotation](backup.md#rotate-secrets-after-a-compromise-driven-restore)
    before reopening access. Keep the affected machine isolated for evidence preservation.
 
 ### Emergency rollback

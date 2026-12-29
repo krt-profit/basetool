@@ -5353,7 +5353,8 @@ scenario_supply_chain_rebuild() {
   assert_pin_binds keycloak "${KDIG_A}" "new host: the Keycloak digest is pinned"
   for subject in "backend@${DIG_BACKEND_NEXT}" "frontend@${DIG_FRONTEND}" "ingest@${DIG_INGEST}" \
     "config@${DIG_CONFIG_NEXT}" "keycloak-spi@${DIG_KCSPI}" "keycloak@${KDIG_A}"; do
-    assert_docker "cosign verify ghcr.io/krt-profit/basetool-${subject}" "new host: verified ${subject%%@*} by digest"
+    assert_before "cosign verify ghcr.io/krt-profit/basetool-${subject}" "podman create" \
+      "new host: verified ${subject%%@*} by digest before staging"
   done
   rm -rf "${tmp}"
 }
