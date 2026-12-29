@@ -65,7 +65,7 @@ class DependencyReview(unittest.TestCase):
         self.assertEqual(publish["env"]["GRAPH"], f"dependency-graph-reports/{CORRELATOR}.json")
         review = self.jobs["review"]
         self.assertIn("submit", review["needs"])
-        policy = review["steps"][-1]
+        policy = review["steps"][-2]
         self.assertTrue(policy["uses"].startswith("actions/dependency-review-action@"))
         self.assertEqual(policy["with"]["fail-on-severity"], "high")
         self.assertEqual(policy["with"]["fail-on-scopes"], "runtime, development, unknown")
@@ -130,6 +130,42 @@ class DependencyReview(unittest.TestCase):
         fork = env | {"SOURCE": "fork/project"}
         self.assertEqual(execute("gh() { return 1; }\n" + wait, fork).returncode, 0)
 
+    def test_actual_comparison(self):
+        """A clean preflight cannot substitute for evidence from the advisory action."""
+        wait, action, confirm = self.jobs["review"]["steps"]
+        self.assertEqual(action["id"], "advisories")
+        self.assertEqual(
+            confirm["env"],
+            {
+                "SOURCE": "${{ github.event.pull_request.head.repo.full_name }}",
+                "CLEAN": "${{ steps.advisories.outputs.vulnerable-changes == '[]' }}",
+                "REPORTED": "${{ steps.advisories.outputs.comment-content != '' }}",
+                "WARNINGS": "${{ contains(steps.advisories.outputs.comment-content, 'Snapshot Warnings') }}",
+            },
+        )
+        for source, clean, reported, warnings in itertools.product(
+            (REPOSITORY, "fork/project"),
+            ("true", "false", ""),
+            ("true", "false"),
+            ("true", "false"),
+        ):
+            env = {
+                "GITHUB_REPOSITORY": REPOSITORY,
+                "SOURCE": source,
+                "BASE": "b" * 40,
+                "HEAD": HEAD,
+                "CLEAN": clean,
+                "REPORTED": reported,
+                "WARNINGS": warnings,
+            }
+            with self.subTest(**env):
+                preflight = "gh() { echo 'HTTP/2.0 200 OK'; }\n" + wait["run"]
+                self.assertEqual(execute(preflight, env).returncode, 0)
+                expected = clean == reported == "true" and (
+                    source != REPOSITORY or warnings == "false"
+                )
+                self.assertEqual(execute(confirm["run"], env).returncode == 0, expected)
+
     def test_submission(self):
         """Send exactly one correctly attributed, nonempty snapshot to the local API stub."""
         publish = self.jobs["submit"]["steps"][-1]
@@ -141,13 +177,19 @@ class DependencyReview(unittest.TestCase):
             "GITHUB_REPOSITORY": REPOSITORY,
             "EXPECTED_SHA": HEAD,
         }
-        manifest = {"name": CORRELATOR, "resolved": {"dep": {}}}
+        package = {"package_url": "pkg:maven/org.example/library@1.2.3?type=jar"}
+        manifest = {"name": CORRELATOR, "resolved": {"dep": package}}
         snapshot = {
             "version": 0,
             "job": {"id": RUN, "correlator": CORRELATOR},
             "ref": REF,
             "sha": HEAD,
-            "detector": {"name": "GitHub Dependency Graph Gradle Plugin"},
+            "scanned": "2026-01-01T00:00:00Z",
+            "detector": {
+                "name": "GitHub Dependency Graph Gradle Plugin",
+                "version": "1.5.1",
+                "url": "https://github.com/gradle/github-dependency-graph-gradle-plugin",
+            },
             "manifests": {CORRELATOR: manifest},
         }
         stub = """gh() {
@@ -162,7 +204,15 @@ class DependencyReview(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"repos/{REPOSITORY}/dependency-graph/snapshots", result.stderr)
         self.assertEqual(json.loads(result.stderr.splitlines()[-1]), snapshot)
+        for record in ({}, {"package_url": ""}, {"package_url": "pkg:maven/group/artifact"}):
+            malformed = manifest | {"resolved": {"dep": package, "missing": record}}
+            body = json.dumps(snapshot | {"manifests": {CORRELATOR: malformed}})
+            result = execute(command, env, body)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("dependency-graph/snapshots", result.stderr)
         for invalid in (
+            json.dumps(snapshot | {"scanned": ""}),
+            json.dumps(snapshot | {"detector": snapshot["detector"] | {"version": ""}}),
             "",
             "{",
             valid + valid,

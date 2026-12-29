@@ -3982,7 +3982,10 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   CRITICAL advisory in the `runtime`, `development` or `unknown` scope. On a push to `main` the
   workflow submits the graph that Dependabot alerts and the next review compare against. A pull
   request from a fork skips generation and submission and is reviewed on its manifests. A final
-  *Dependency review* job requires success from every applicable prerequisite. Unexpected skips,
+  *Dependency review* job requires success from every applicable prerequisite. Validate each
+  resolved Maven package URL including its version, the detector and scan time. Require the
+  actual advisory comparison to report no blocking changes and, for internal PRs, no snapshot
+  warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
   without submitting another graph. On pushes and manual runs the graph is required.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to

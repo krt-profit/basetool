@@ -71,9 +71,14 @@ jobs:
             select(.version == 0 and .sha == $sha and .ref == $ref and .job.id == $run
               and .job.correlator == "dependency_graph-submit"
               and .detector.name == "GitHub Dependency Graph Gradle Plugin"
+              and (.detector.version | type == "string" and length > 0)
+              and .detector.url == "https://github.com/gradle/github-dependency-graph-gradle-plugin"
+              and (.scanned | sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 > 0)
               and (.manifests | keys) == [.job.correlator]
               and .manifests[.job.correlator].name == .job.correlator
-              and (.manifests[.job.correlator].resolved | type == "object" and length > 0))
+              and (.manifests[.job.correlator].resolved | type == "object" and length > 0
+                and all(.[]; .package_url | type == "string"
+                  and test("^pkg:maven/[^/@?#[:space:]]+/[^/@?#[:space:]]+@[^/@?#[:space:]]+([?#][^[:space:]]+)?$"))))
           ' "$GRAPH")" || {
             echo "::error::Missing, empty or mismatched Gradle dependency graph"
             exit 1
@@ -119,12 +124,31 @@ jobs:
           exit 1
 
       - name: Review the dependency changes against the GitHub Advisory Database
+        id: advisories
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
           retry-on-snapshot-warnings: true
           license-check: false
+
+      - name: Require a complete advisory result from the evaluated comparison
+        env:
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+          CLEAN: ${{ steps.advisories.outputs.vulnerable-changes == '[]' }}
+          REPORTED: ${{ steps.advisories.outputs.comment-content != '' }}
+          WARNINGS: ${{ contains(steps.advisories.outputs.comment-content, 'Snapshot Warnings') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CLEAN" == true && "$REPORTED" == true && -n "$SOURCE" ]] || {
+            echo "::error::Missing or adverse dependency review result"
+            exit 1
+          }
+          if [[ "$SOURCE" == "$GITHUB_REPOSITORY" && "$WARNINGS" != false ]]; then
+            echo "::error::The reviewed comparison lacks complete dependency snapshots"
+            exit 1
+          fi
 
   gate:
     name: Dependency review
