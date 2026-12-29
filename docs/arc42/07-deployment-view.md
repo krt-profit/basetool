@@ -357,6 +357,9 @@ same anchored signer identity (REQ-OPS-015). Both promotion workflows additional
 GitHub build provenance for every origin and release commit before approval (ADR-0509).
 The host needs no GitHub credentials for this check.
 
+The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
+references, to reviewed repositories at immutable revisions (ADR-0514).
+
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
 (merge commit) per group after building `main` plus the pull request, so the strict up-to-date policy is off and a
