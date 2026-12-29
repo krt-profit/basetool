@@ -2091,14 +2091,10 @@ still carried 5 of the 8. Eclipse Temurin rebuilds on its own cadence, so betwee
 rebuilds the image lags Alpine's security updates, and **a faster Dependabot cannot close that
 window — the newest tag is the thing that lags.**
 
-So the three runtime stages now run `apk upgrade --no-cache`, folded into the `RUN` that creates the
-non-root user rather than added as a layer of its own. Measured against this gate's own threshold:
-the pinned digest **8**, the newest upstream digest **5**, the newest digest with the upgrade **0**.
-
-It does not reintroduce drift. The base pins its own `/etc/apk/repositories` to `v3.24`, so the
-upgrade stays **within** that Alpine release and never walks onto the next one; the digest still
-fixes the starting point and the upgrade patches it. This is also why the `apk` note in those
-Dockerfiles still holds: nothing is *installed*; the HEALTHCHECK runs the image's own JVM.
+The dedicated application base target upgrades packages within the pinned Alpine release
+(`apk upgrade --no-cache`). The pinned digest alone had 8 findings, the newest upstream digest
+still had 5 and the upgraded base had none. The three runtimes share that approved, signed base
+by digest (REQ-OPS-085). The health check runs the image's own JVM.
 
 **Break-glass.** The `allow_vulnerable` workflow input flips the scan back to non-blocking. The scan
 still runs and still prints every finding; only the failure is withheld. The bypass is written into
@@ -2115,9 +2111,9 @@ that is not production — gating it would make the bypass routine and wear it o
 
 **Acceptance**
 
-- [ ] The three app images' runtime stages carry `apk upgrade --no-cache`, and the Keycloak image's
-  root is brought up with `dnf upgrade` before its packages are added, because pinning a current
-  base digest is measurably not enough to pass this gate.
+- [ ] The dedicated app and Keycloak base targets run `apk upgrade --no-cache` and `dnf upgrade`
+  respectively. The release builds consume the reviewed base pair by digest after bootstrap
+  (REQ-OPS-085). The final promotion scan remains mandatory subject to the recorded bypass above.
 - [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
   `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
@@ -4660,7 +4656,9 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 - **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
   only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
   from the pinned UBI 10 image into the micro root after that root is upgraded to the UBI 10
-  repositories' current packages. The image carries no package manager and no download tool
+  repositories' current packages. The dedicated base pipeline signs the resulting micro root
+  for both architectures. Once bootstrapped, the server and sandbox take that root by approved
+  digest (REQ-OPS-085). The image carries no package manager and no download tool
   (`microdnf`, `dnf`, `yum`, `rpm`, `curl`, `wget`, `openssl`).
 - **It runs like the official image**: user `1000` with group `0`, `/opt/keycloak` with upstream's
   owners and modes, `LANG=en_US.UTF-8`, `KC_RUN_IN_CONTAINER=true` (so `kc.sh` sizes the heap from
@@ -5026,6 +5024,36 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
+### REQ-OPS-085 — Reviewed, signed runtime bases
+
+**Status:** Accepted
+
+Build the Alpine JRE and UBI Micro root independently from pinned upstream stages
+([ADR-0517](../adr/0517-reviewed-runtime-bases.md)). Only the dedicated refresh targets may
+update OS packages. During bootstrap the application and Keycloak builds use the same local
+targets until both public base packages are available and the first signed pin PR is merged.
+After adoption, require the exact pair in `docker/base-images.json` in the Dockerfiles and
+reject a return to bootstrap. Retain the previous verified pair for review-based rollback.
+
+- GitHub Actions probes both architectures of both bases daily. Rebuild on fixed HIGH or
+  CRITICAL findings, upstream input changes, explicit urgent dispatch, bootstrap or weekly
+  renewal. Target a review PR within 24 hours of a critical fix becoming available. Require
+  owner review and the usual merge checks. No autonomous merge, release or deployment.
+- Verify nonempty package inventories, CycloneDX SBOMs and clean fixed HIGH/CRITICAL scans
+  per platform. Bind their checksums, both image indexes, the four exact platform digests,
+  build revision and issue time in the signed record. Verify the protected main workflow
+  identity before proposing or trusting the pins.
+- Warn after seven days. After fourteen days block new image publication with stale bases.
+  Age must never bar a PR, merge, refresh or recovery. Report age, proposal and failure on
+  GitHub. See the [runbook](../runtime-bases.md) for recovery, signal ownership and the drill.
+
+**Acceptance**
+
+- [ ] Verify deterministic consumption, complete platform coverage, the first pin, refresh,
+  rollback, stale evidence, tampering and an urgent patch drill with synthetic inputs.
+- [ ] On protected main publish only the two runtime bases, verify public pull access and
+  review the first generated pin PR before calling bootstrap complete.
 
 ## Open questions
 
