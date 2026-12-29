@@ -2034,7 +2034,8 @@ Profit hierarchy up to the general lock timeout, 25 s (`APP_DB_LOCK_TIMEOUT_MS`,
 nothing but its undo lock meanwhile. **For each later lock every undo waits at most 1.5 s**
 (`LockWaitBound#MEMBER_WRITE`), because a patch change waits for the hierarchy it holds. Past that the
 member's own undo answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and
-nothing is undone. The frontend gives the member's undo 80 seconds to return its result, inside the edge's
+nothing is undone. The frontend gives the member's undo 80 seconds to return its result
+(`ConnectedAppsPageControllerMvcTest#anUndoIsRelayedAndItsResultComesBack`), inside the edge's
 90-second response limit. A full first sync can take longer to undo than the ordinary five-second budget
 (`ExchangeBackendClientTest`). The backend client does not retry the write. An undo that waits for the hierarchy
 or for several locks in a row can still outlast the page's request and commit. The page then says the outcome

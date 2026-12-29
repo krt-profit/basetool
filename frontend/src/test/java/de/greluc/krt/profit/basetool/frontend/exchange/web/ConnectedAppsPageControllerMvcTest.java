@@ -51,6 +51,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotName;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPosition;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotStep;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -191,13 +192,16 @@ class ConnectedAppsPageControllerMvcTest {
     UndoQuestion question = UndoQuestion.of(html, "ca-undo-modal");
     assertThat(question.lead())
         .isEqualTo(
-            "Setzt die Änderungen der App zurück, auch an Raffinerieaufträgen und im gemeinsamen Lager."
-                + " Ausgenommen sind Bankanträge und Aufträge, die du selbst im Basetool korrigierst.");
+            "Setzt die Änderungen der App zurück, auch an Raffinerieaufträgen und im gemeinsamen"
+                + " Lager. Ausgenommen sind Bankanträge und Aufträge, die du selbst im Basetool"
+                + " korrigierst.");
     assertThat(question.points())
         .containsExactly(
             "Was du oder andere danach geändert haben, bleibt.",
-            "Freigaben der App aus dieser Zeit enden. Bei zurückgesetztem Schiffstyp enden auch deine.",
-            "Fällt ein Loaner weg, sind alle Loadouts und Freigaben darauf endgültig verloren, auch deine.",
+            "Freigaben der App aus dieser Zeit enden. Bei zurückgesetztem Schiffstyp enden auch"
+                + " deine.",
+            "Fällt ein Loaner weg, sind alle Loadouts und Freigaben darauf endgültig verloren, auch"
+                + " deine.",
             "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Wähle ein"
                 + " wiederhergestelltes Loadout für den Einsatz erneut aus.");
   }
@@ -641,7 +645,7 @@ class ConnectedAppsPageControllerMvcTest {
             eq("/api/v1/connected-apps/{clientId}/undo"),
             eq(new ExchangeUndoRequestDto(Instant.parse("2026-09-27T10:00:00Z"))),
             eq(ExchangeUndoResultDto.class),
-            eq(BackendApiClient.EDGE_RESPONSE_BUDGET),
+            eq(Duration.ofSeconds(80)),
             eq("versekit"));
   }
 

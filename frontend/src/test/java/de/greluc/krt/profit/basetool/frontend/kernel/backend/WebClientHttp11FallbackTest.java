@@ -64,9 +64,10 @@ class WebClientHttp11FallbackTest {
             .handle((request, response) -> {
               request.withConnection(connection ->
                   negotiated.set(WebClientTestSupport.applicationProtocol(connection.channel())));
-              Mono<String> answer = "/slow".equals(request.uri())
-                  ? Mono.delay(Duration.ofMillis(800)).thenReturn("ok")
-                  : Mono.just("ok");
+              Mono<String> answer =
+                  "/slow".equals(request.uri())
+                      ? Mono.delay(Duration.ofMillis(800)).thenReturn("ok")
+                      : Mono.just("ok");
               return response.header("Content-Type", "text/plain").sendString(answer);
             })
             .bindNow();
