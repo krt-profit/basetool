@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import native_release_evidence as evidence
 import native_tool_updates as updates
@@ -53,7 +53,11 @@ class NativeEvidenceTest(unittest.TestCase):
         for repo, archive in ((evidence.RUFF, b"changed"), ("example/other", b"asset")):
             with self.subTest(repo=repo), self.assertRaises(updates.UpdateError):
                 evidence.github_asset(
-                    lambda _: archive, repo, "1.2.3", "asset", hashlib.sha256(b"asset").hexdigest()
+                    Mock(return_value=archive),
+                    repo,
+                    "1.2.3",
+                    "asset",
+                    hashlib.sha256(b"asset").hexdigest(),
                 )
 
     def test_node_requires_reviewed_keys_and_identical_authenticated_contents(self):
