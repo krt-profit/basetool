@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
  * @param shipStates how each ship stands, in the order of the ships
  * @param earned the margin of the ticked sales
  * @param planned the margin of the sales still to come
+ * @param cautiousPlanned that margin with the safety margin of the request
  * @param aboardValue what the cargo aboard cost
  * @param undoSteps how many edits can be undone
  * @param redoSteps how many undone edits can be repeated
@@ -74,6 +75,7 @@ public record ExchangeTradeFlightDto(
     @NotNull List<ExchangeTradeShipStateDto> shipStates,
     long earned,
     long planned,
+    long cautiousPlanned,
     long aboardValue,
     int undoSteps,
     int redoSteps,

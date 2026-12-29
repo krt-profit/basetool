@@ -67,6 +67,7 @@ public class FlightEnding {
   private final TradeRouteLiveSync liveSync;
   private final MissionFlightDesk missions;
   private final Clock clock;
+  private final FlownPrices prices;
 
   /**
    * Completes a flight at its last stop.
@@ -88,6 +89,7 @@ public class FlightEnding {
           TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID,
           "error.traderoute.flight.notLastStop");
     }
+    prices.contribute(loaded, loaded.position().stop());
     return end(loaded, FlightEnd.FINISHED, owner.memberId());
   }
 

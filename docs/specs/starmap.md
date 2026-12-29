@@ -4,9 +4,9 @@
 > [ADR-0482](../adr/0482-the-starmap-draws-three-views-from-one-scene.md),
 > [ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md),
 > [ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)
-> **Status:** Implemented; an open acceptance item still lacks its proof. The decisions come from the wayfinder map
-> [#4338](https://github.com/krt-profit/basetool/issues/4338); the roadmap item is
-> [#2827](https://github.com/krt-profit/basetool/issues/2827).
+> **Status:** Implemented. [#4338](https://github.com/krt-profit/basetool/issues/4338) records the
+> decisions for [#2827](https://github.com/krt-profit/basetool/issues/2827).
+> [#4385](https://github.com/krt-profit/basetool/issues/4385) tracks the shared storage-place id rollout.
 
 # Starmap
 

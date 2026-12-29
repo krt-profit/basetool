@@ -4022,6 +4022,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
   without submitting another graph. On pushes and manual runs the graph is required.
+  Each distinct `main` tip produced by a push keeps its own submission, even when a newer
+  commit arrives before the upload. A PR can still supersede its own earlier checks. Manual and
+  merge-group runs cannot displace the push for the same commit.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
@@ -4077,6 +4080,8 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
+- [x] `check_dependency_review.py` checks separate groups for three successive main commits,
+  dispatch and merge group isolation, supersession within one PR and the exact comparison SHAs.
 - [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
@@ -4932,6 +4937,10 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
+- **The frontend license test reads the actual boot archive.** Its archive input to the test
+  cache is the sorted list of packaged `BOOT-INF/lib/*.jar` names, retaining duplicates. Build
+  timestamps and archive paths do not change that list. Normal test classes, classpath and
+  resource inputs still participate in the cache key (ADR-0423).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
   Changes under `docker/app/` select all three application sandboxes, and a change to the
@@ -4949,6 +4958,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   results or no execution data.
 - [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
   count together.
+- [x] `scripts/check-frontend-test-cache.py` reuses the license test across archive metadata
+  changes and detects both unexpected and missing libraries in rebuilt archives.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.

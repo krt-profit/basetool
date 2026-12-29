@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
@@ -27,7 +28,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteCatalogue;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
@@ -150,7 +150,7 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
     };
   }
 
-  private static boolean isTraded(@Nullable BigDecimal price, @Nullable Integer grade) {
-    return price != null && price.signum() > 0 && (grade == null || grade != PriceRules.NOT_TRADED);
+  private static boolean isTraded(@Nullable TradePrice price, @Nullable Integer grade) {
+    return price != null && (grade == null || grade != PriceRules.NOT_TRADED);
   }
 }

@@ -1702,9 +1702,9 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-seven wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_price_range_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
   `stop_rating_cleanup`, `traderoute_flight_cleanup`,
   `loaner_matrix_sync`,
   `loaner_reconcile`, `loadout_status_recheck`, `business_metrics`,
@@ -1730,7 +1730,8 @@ reports.
   annotation marks the cutover). The last-success gauge is the source of the
   staleness alerts — `UserSyncStale` (`user_sync`, > 26h — daily 05:00 cadence, see
   `app.keycloak.sync.cron`), `ExternalSyncStale` (the UEX and SC Wiki catalogue syncs, more than
-  48 h; the hourly commodity prices have `TradeRoutePriceSyncStale`, more than 3 h, REQ-OBS-028; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
+  48 h; the hourly commodity prices have `TradeRoutePriceSyncStale`, more than 3 h, and their ranges
+  `TradeRoutePriceRangeSyncStale`, more than 15 h, REQ-OBS-028; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
   `LoanerMatrixReadStale` bullet below),
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
@@ -5337,8 +5338,9 @@ writes panel counts the target changes.
   (`job_order_exchange_not_found_alerts_test.yml`).
 - [x] Both fingerprint outcomes exist at zero and a committed recomputation counts its changed and
   unchanged orders (`ExchangeJobOrderMetricsTest`, `JobOrderFingerprintWorkerIntegrationTest`).
-- [x] The backlog gauges report the marked orders and the age of the oldest mark, and a second mark
-  never resets that age (`ExchangeJobOrderBusinessGaugesTest`,
+- [x] The backlog gauges report the number of marked orders and the oldest mark's age in seconds.
+  A second mark preserves the first timestamp. The age check uses the collector's clock for both
+  the first timestamp and the sample (`ExchangeJobOrderBusinessGaugesTest`,
   `JobOrderFingerprintWorkerIntegrationTest`).
 - [x] `JobOrderExchangeFeedLagging`, `JobOrderFingerprintWorkerStale` and `JobOrderFingerprintChurn`
   each have a promtool rule test that fires and one that stays silent.
@@ -5487,6 +5489,7 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 ### REQ-OBS-028 — The route tool is measured and alerted
 
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
+> `uex_price_range_sync` with `TradeRoutePriceRangeSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
 > `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the `TRADE_ROUTE` exclusion
 > of the audit silence alert, the gauges, the route-job metrics, the counters of the stop reports and
@@ -5498,7 +5501,8 @@ The route tool ([`trade-routes.md`](trade-routes.md)) is a lean metric core on t
 (`application="basetool-backend"`). Every label is a fixed enumeration; no member, unit, mission,
 route, flight or job id is a label (REQ-OBS-006).
 
-- **Scheduled jobs** (REQ-TRADE-177). `uex_price_sync` (hourly), `uex_distance_sync`,
+- **Scheduled jobs** (REQ-TRADE-177). `uex_price_sync` (hourly), `uex_price_range_sync` (about every
+  six hours), `uex_distance_sync`,
   `uex_jump_point_sync`, `stop_rating_cleanup` and `traderoute_flight_cleanup` (daily) report through
   `TaskMetrics` like the wrapped jobs of REQ-OBS-011 and run whatever the tool switch. The price step
   leaves `uex_sync`.
@@ -5508,10 +5512,12 @@ route, flight or job id is a label (REQ-OBS-006).
   also count in the per-client counters of REQ-XCH-028.
 - **Gauges** (REQ-TRADE-179). `basetool_traderoute_enabled` (the tool switch, the guard of the engine
   alerts), `basetool_traderoute_snapshot_age_seconds` per replica while the switch is on, and
-  `basetool_uex_price_rows{freshness}`.
+  `basetool_uex_price_rows{freshness}` and `basetool_uex_price_ranges{side,state}`.
 - **Stop ratings** (REQ-TRADE-117). `basetool_traderoute_stop_reports_total{scale,outcome}`; no alert.
 - **Flights** (REQ-TRADE-180). `basetool_traderoute_flights_total{kind,outcome}` and
   `basetool_traderoute_flight_conflicts_total{part}`.
+- **Members' prices** (REQ-TRADE-199). `basetool_trade_price_member_reports_total{outcome}`, `counted` or
+  `out_of_bounds`; no alert.
 - **Audit.** The `TRADE_ROUTE` domain counts in `basetool_audit_events_total{domain}` and is excluded
   from `AuditDomainSilenceAnomaly` (REQ-TRADE-170).
 
@@ -5521,6 +5527,8 @@ Alerts, all `warning`, each with a promtool rule test that fires and stays silen
 - **`TradeRoutePriceSyncStale`**: no successful `uex_price_sync` for 3 hours, guarded by the job's own
   `basetool_scheduled_job_enabled`, whatever the tool switch. `ExternalSyncStale` no longer covers
   prices.
+- **`TradeRoutePriceRangeSyncStale`**: no complete `uex_price_range_sync` for 15 hours, with the same
+  guard.
 - `ScheduledJobStale` gains `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
   `traderoute_flight_cleanup`.
 - Only while `basetool_traderoute_enabled == 1`: **`TradeRouteSnapshotStale`** (a replica's snapshot
@@ -5540,7 +5548,7 @@ and the flights
 
 - [x] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
   silent while the switch is off.
-- [x] The five jobs appear in the scheduled-job panels and their staleness alerts.
+- [x] The six jobs appear in the scheduled-job panels and their staleness alerts.
   *`TradeRouteMonitoringTest`.*
 - [x] The dashboard renders each panel from a metric listed here.
   *`TradeRouteMonitoringTest`.*
@@ -5608,7 +5616,11 @@ Every label is a fixed enumeration (REQ-OBS-006).
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
 **`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
 conditions of REQ-LOADOUT-054; all in `monitoring/prometheus/alerts/business.yml`.
-`LoadoutCalculatorSlow` judges the calculations that succeeded, from 20 of them in 15 minutes on, and
+`LoadoutCalculatorSlow` evaluates successful calculations once there are at least 20 in 15 minutes.
+It warns after 15 minutes above the 300 ms p95 target. Exactly 95 % within 300 ms meets
+the target (`loadout_calculator_slow_test.yml`). The
+[pre-release measurements](../research/loadout-calculator-latency.md) include both the timed
+operation and the MockMvc request with Spring Security, a test JWT and rate limits disabled.
 `LoadoutCalculatorFailures` counts `failed` alone against all outcomes, since a refusal is the right
 answer to a wrong request. The dashboard „Loadouts" (`monitoring/grafana/dashboards/18-loadouts.json`)
 shows every metric listed here.

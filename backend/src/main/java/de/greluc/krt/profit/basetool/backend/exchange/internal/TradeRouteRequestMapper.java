@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilter
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
@@ -138,7 +139,9 @@ class TradeRouteRequestMapper {
         offers(asked.offers()),
         avoided(asked.avoided(), at + "/avoided", references),
         Objects.requireNonNullElse(asked.plannedRuns(), 1),
-        stopTimes(asked.stopTimes()));
+        stopTimes(asked.stopTimes()),
+        Objects.requireNonNullElse(
+            asked.safetyMarginPercent(), RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT));
   }
 
   /**
@@ -361,7 +364,8 @@ class TradeRouteRequestMapper {
             connections(request.avoided().connections()),
             references(request.avoided().starSystemIds())),
         request.plannedRuns(),
-        shown(request.stopTimes()));
+        shown(request.stopTimes()),
+        request.safetyMarginPercent());
   }
 
   @Nullable

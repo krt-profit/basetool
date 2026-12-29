@@ -80,6 +80,40 @@ public interface ExternalSyncRunRepository extends JpaRepository<ExternalSyncRun
       SyncSourceSystem sourceSystem, SyncAggregate aggregate, List<SyncRunStatus> statuses);
 
   /**
+   * Reads the game version the last price and price range runs named, with the start of their
+   * unbroken row. An incomplete run counts as well, one that did not get the version does not.
+   *
+   * @return the version, or empty before the first run that named one
+   */
+  @Query(
+      value =
+          """
+          WITH named AS NOT MATERIALIZED (
+            SELECT game_version, started_at
+            FROM external_sync_run
+            WHERE source_system = 'UEX'
+              AND aggregate IN ('COMMODITY_PRICE', 'COMMODITY_PRICE_RANGE')
+              AND game_version IS NOT NULL
+          ),
+          live AS (
+            SELECT game_version FROM named ORDER BY started_at DESC LIMIT 1
+          ),
+          earlier AS (
+            SELECT n.started_at
+            FROM named n, live
+            WHERE n.game_version <> live.game_version
+            ORDER BY n.started_at DESC
+            LIMIT 1
+          )
+          SELECT live.game_version AS "name", MIN(n.started_at) AS "seenAt"
+          FROM live, named n
+          WHERE n.started_at > COALESCE((SELECT started_at FROM earlier), '-infinity')
+          GROUP BY live.game_version
+          """,
+      nativeQuery = true)
+  Optional<LiveGameVersionRow> findLiveGameVersion();
+
+  /**
    * Reads one latest attempt per bounded source and slice for startup metric restoration.
    *
    * @return latest attempts ordered by source and slice

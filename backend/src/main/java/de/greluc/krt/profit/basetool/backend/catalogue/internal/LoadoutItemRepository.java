@@ -129,6 +129,29 @@ public interface LoadoutItemRepository extends Repository<GameItem, UUID> {
   @Query(ITEM + "WHERE gi.id IN :itemIds")
   List<LoadoutItemRow> findItems(@Param("itemIds") Collection<UUID> itemIds);
 
+  /**
+   * Reads the optional components of the loadout's items together (REQ-LCALC-003).
+   *
+   * @param itemIds the items, never empty
+   * @return one row per item found, even for an item without components
+   */
+  @Query(
+      """
+          SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.LoadoutComponentRow(
+              i.id, g.values, m.values, r.values, s.values, f.values, d.values, p.values
+          )
+          FROM GameItem i
+          LEFT JOIN GameItemCargoGrid g ON g.gameItemId = i.id
+          LEFT JOIN GameItemMissile m ON m.gameItemId = i.id
+          LEFT JOIN GameItemResourceOutput r ON r.gameItemId = i.id
+          LEFT JOIN GameItemSignature s ON s.gameItemId = i.id
+          LEFT JOIN GameItemFlightController f ON f.gameItemId = i.id
+          LEFT JOIN GameItemUnstatedDraw d ON d.gameItemId = i.id
+          LEFT JOIN GameItemPilotControl p ON p.gameItemId = i.id
+          WHERE i.id IN :itemIds
+      """)
+  List<LoadoutComponentRow> findComponents(@Param("itemIds") Collection<UUID> itemIds);
+
   /** The item type of a catalogue item as {@link #findItemTypes} reads it. */
   interface ItemType {
 

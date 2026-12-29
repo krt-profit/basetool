@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
@@ -42,6 +43,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -108,6 +110,16 @@ class RouteDataVersionTest {
   }
 
   @Test
+  void anotherAverageAndAnotherLastPriceAreNewVersions() {
+    when(catalogue.offers()).thenReturn(List.of(price(TERMINAL, "10", "12")));
+    String before = versionAfter(Duration.ofDays(1));
+    when(catalogue.offers()).thenReturn(List.of(price(TERMINAL, "10", "13")));
+    assertThat(versionAfter(Duration.ofDays(1))).isNotEqualTo(before);
+    when(catalogue.offers()).thenReturn(List.of(price(TERMINAL, "11", "12")));
+    assertThat(versionAfter(Duration.ofDays(1))).isNotEqualTo(before);
+  }
+
+  @Test
   void otherAgeLimitsAreANewVersion() {
     assertThat(versionAfter(Duration.ofDays(1), new TradePriceLimits(6, 15)))
         .isNotEqualTo(versionAfter(Duration.ofDays(1)));
@@ -136,7 +148,20 @@ class RouteDataVersionTest {
   }
 
   private static TradeOfferFacts price(UUID terminal, String price) {
+    return price(terminal, price, null);
+  }
+
+  private static TradeOfferFacts price(UUID terminal, String price, @Nullable String average) {
     return new TradeOfferFacts(
-        terminal, COMMODITY, new BigDecimal(price), 5L, 4, null, null, null, null, REPORTED);
+        terminal,
+        COMMODITY,
+        TradePrice.of(new BigDecimal(price), average == null ? null : new BigDecimal(average)),
+        5L,
+        4,
+        null,
+        null,
+        null,
+        null,
+        REPORTED);
   }
 }

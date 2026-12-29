@@ -361,6 +361,22 @@ test('a tile marks the duration and the rate as estimates', () => {
     assert.match(String(routeTile(shown, place)), /<span>duration\.unknown&lt;.*<span>–/s);
 });
 
+test('a tile and an operation tell the cautious profit beside the expected one', () => {
+    const shown = { id: 'r1', name: 'Gold run', title: 'a → b', profit: 1000, ...FLOWN };
+    const place = { index: 0, count: 1, manageable: false, open: false };
+    const inBoth = (route) => [
+        String(routeTile(route, place)),
+        String(operationRoutes([{ missionId: 'm1', missionName: 'Haul', routes: [route] }])),
+    ];
+
+    for (const markup of inBoth({ ...shown, cautiousProfit: 740 })) {
+        assert.match(markup, /1\.000 aUEC.*cautious&lt;740 aUEC/s);
+    }
+    for (const markup of inBoth({ ...shown, cautiousProfit: 1000 })) {
+        assert.doesNotMatch(markup, /cautious/);
+    }
+});
+
 test('an operation links each route to its mission and offers no write', () => {
     const markup = String(
         operationRoutes([

@@ -87,7 +87,8 @@ final class TestTasks {
         null,
         null,
         null,
-        null);
+        null,
+        0);
   }
 
   static TradeRouteResult result(String dataVersion) {

@@ -409,6 +409,8 @@ public class SavedRouteService implements MemberRoutes {
         content.getProfit(),
         content.getSeconds(),
         content.getProfitPerHour(),
+        content.getCautiousProfit(),
+        content.getCautiousProfitPerHour(),
         route.getLabelVersion(),
         route.getContentVersion(),
         route.getCreatedAt(),

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -360,6 +361,7 @@ class StoredTradeCatalogueIntegrationTest {
         traded,
         row -> {
           row.setPriceBuy(new BigDecimal("12.50"));
+          row.setPriceBuyAvg(new BigDecimal("11.75"));
           row.setScuBuy(40L);
           row.setInventoryGradeBuy(4);
           row.setPriceSell(new BigDecimal("20.00"));
@@ -380,10 +382,10 @@ class StoredTradeCatalogueIntegrationTest {
             new TradeOfferFacts(
                 terminal,
                 traded,
-                new BigDecimal("12.50"),
+                new TradePrice(new BigDecimal("11.75"), new BigDecimal("12.50")),
                 40L,
                 4,
-                new BigDecimal("20.00"),
+                new TradePrice(new BigDecimal("20.00"), new BigDecimal("20.00")),
                 90L,
                 70L,
                 2,

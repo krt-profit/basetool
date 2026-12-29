@@ -32,11 +32,12 @@ import java.util.UUID;
  * seconds.
  *
  * @param title its stops as one line of text (REQ-TRADE-079)
- * @param profit what all ships earn together
+ * @param profit what all ships are expected to earn together
  * @param seconds the duration, or {@code null} with a leg of unknown time
  * @param profitPerHour the profit per hour, or {@code null} without a duration
- * @param capital the cash all ships need at the start together
- * @param revenue what all ships sell for
+ * @param capital the cash all ships need at the start together, at the cautious prices
+ * @param revenue what all ships are expected to sell for
+ * @param cautious what they earn with the safety margin
  * @param runsCovered how often today's stock and known demand cover the route, or {@code null}
  *     without data (REQ-TRADE-036)
  * @param oldestPriceAt when the oldest price it uses was reported, or {@code null} without cargo
@@ -60,6 +61,7 @@ public record TradeRoute(
     BigDecimal profitPerHour,
     BigDecimal capital,
     BigDecimal revenue,
+    CautiousEarnings cautious,
     Integer runsCovered,
     Instant oldestPriceAt,
     boolean estimated,

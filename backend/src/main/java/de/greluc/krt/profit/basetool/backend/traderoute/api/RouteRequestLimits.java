@@ -49,6 +49,12 @@ public final class RouteRequestLimits {
   /** The most runs a route can be planned for (REQ-TRADE-036). */
   public static final int MAX_RUNS = 100;
 
+  /** The safety margin in percent of a request that names none (REQ-TRADE-200). */
+  public static final int DEFAULT_SAFETY_MARGIN_PERCENT = 5;
+
+  /** The highest safety margin in percent (REQ-TRADE-200). */
+  public static final int MAX_SAFETY_MARGIN_PERCENT = 25;
+
   /** The highest amount of a request in whole aUEC. */
   public static final long MAX_AUEC = 1_000_000_000_000L;
 

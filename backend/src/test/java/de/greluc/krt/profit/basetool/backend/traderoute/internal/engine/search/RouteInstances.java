@@ -111,6 +111,33 @@ final class RouteInstances {
           legs);
     }
 
+    /** The same market with a safety margin in percent. */
+    Market withSafetyMargin(int percent) {
+      return new Market(
+          snapshot.withOffers(
+              snapshot.offers().stream().map(offer -> offer.withSafetyMargin(percent)).toList()),
+          legs);
+    }
+
+    /** The market where the cautious prices of this one are the expected ones. */
+    Market atCautiousPrices() {
+      return new Market(
+          snapshot.withOffers(
+              snapshot.offers().stream()
+                  .map(offer ->
+                      new RouteOffer(
+                          offer.terminalId(),
+                          offer.commodityId(),
+                          offer.side(),
+                          offer.cautiousPrice(),
+                          offer.scu(),
+                          offer.age(),
+                          offer.likely(),
+                          offer.reportedAt()))
+                  .toList()),
+          legs);
+    }
+
     /** The terminals in the order of their ids. */
     List<UUID> terminalIds() {
       return snapshot.terminals().keySet().stream().sorted().toList();

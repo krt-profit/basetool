@@ -72,22 +72,29 @@ class SearchQualityTest {
     }
   }
 
-  @ParameterizedTest(name = "{0}, {1} ships, limited cash {2}, round trip {3}, instances from {4}")
+  @ParameterizedTest(
+      name = "{0}, {1} ships, limited cash {2}, round trip {3}, instances from {4}, margin {5}")
   @CsvSource({
-    "MAX_PROFIT, 1, true, false, 0",
-    "MAX_PROFIT, 1, false, true, 0",
-    "MAX_PROFIT, 3, true, false, 20",
-    "PROFIT_PER_HOUR, 1, true, true, 0",
-    "PROFIT_PER_HOUR, 2, false, false, 0",
-    "PROFIT_PER_HOUR, 2, true, false, 10",
-    "FASTEST, 2, true, false, 30"
+    "MAX_PROFIT, 1, true, false, 0, 0",
+    "MAX_PROFIT, 1, false, true, 0, 0",
+    "MAX_PROFIT, 3, true, false, 20, 0",
+    "PROFIT_PER_HOUR, 1, true, true, 0, 0",
+    "PROFIT_PER_HOUR, 2, false, false, 0, 0",
+    "PROFIT_PER_HOUR, 2, true, false, 10, 0",
+    "FASTEST, 2, true, false, 30, 0",
+    "MAX_PROFIT, 2, true, false, 0, 5"
   })
   @DisplayName("up to four stops the search comes close to trying every order")
   void theSearchComesCloseToTryingEveryOrder(
-      RouteObjective objective, int ships, boolean limited, boolean roundTrip, int first) {
+      RouteObjective objective,
+      int ships,
+      boolean limited,
+      boolean roundTrip,
+      int first,
+      int margin) {
     Tally tally = new Tally();
     for (int i = first; i < first + INSTANCES; i++) {
-      RouteInstances.Market market = RouteInstances.market(i, 10, 12);
+      RouteInstances.Market market = RouteInstances.market(i, 10, 12).withSafetyMargin(margin);
       RouteQuery query = RouteInstances.query(fleet(i, ships, limited), 4, roundTrip, objective);
       tally.compare("instance " + i, query, market);
     }
@@ -150,6 +157,20 @@ class SearchQualityTest {
 
   @ParameterizedTest
   @EnumSource
+  @DisplayName("a safety margin finds the routes of a market with the cautious prices")
+  void aSafetyMarginFindsTheRoutesOfAMarketWithTheCautiousPrices(RouteObjective objective) {
+    for (int i = 0; i < 2 * INSTANCES; i++) {
+      RouteInstances.Market market = RouteInstances.market(i, 10, 12).withSafetyMargin(5);
+      RouteQuery query = RouteInstances.query(fleet(i, 2, true), 4, false, objective);
+
+      assertThat(search(query, market).answers((_, _) -> {}))
+          .as("instance %d", i)
+          .isEqualTo(search(query, market.atCautiousPrices()).answers((_, _) -> {}));
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource
   @DisplayName("among sixty terminals three stops come close to trying every order")
   void amongManyTerminalsTheSearchComesCloseToTryingEveryOrder(RouteObjective objective) {
     Tally tally = new Tally();
@@ -177,15 +198,18 @@ class SearchQualityTest {
     tally.assertGood();
   }
 
-  @ParameterizedTest(name = "{0}, {1} ships, limited cash {2}, round trip {3}, within {4} min")
+  @ParameterizedTest(
+      name = "{0}, {1} ships, limited cash {2}, round trip {3}, within {4} min, margin {5}")
   @CsvSource({
-    "MAX_PROFIT, 1, false, false, ",
-    "MAX_PROFIT, 2, true, false, ",
-    "MAX_PROFIT, 1, false, false, 45",
-    "MAX_PROFIT, 2, false, true, 60",
-    "PROFIT_PER_HOUR, 1, true, false, ",
-    "PROFIT_PER_HOUR, 2, true, true, ",
-    "FASTEST, 1, false, false, "
+    "MAX_PROFIT, 1, false, false, , 0",
+    "MAX_PROFIT, 2, true, false, , 0",
+    "MAX_PROFIT, 1, false, false, 45, 0",
+    "MAX_PROFIT, 2, false, true, 60, 0",
+    "PROFIT_PER_HOUR, 1, true, false, , 0",
+    "PROFIT_PER_HOUR, 2, true, true, , 0",
+    "FASTEST, 1, false, false, , 0",
+    "MAX_PROFIT, 2, true, false, , 5",
+    "PROFIT_PER_HOUR, 1, true, false, , 5"
   })
   @DisplayName("no route in whole boxes worked out beside the engine is clearly better")
   void noRouteWorkedOutBesideTheEngineIsClearlyBetter(
@@ -193,10 +217,12 @@ class SearchQualityTest {
       int ships,
       boolean limited,
       boolean roundTrip,
-      @Nullable Integer minutes) {
+      @Nullable Integer minutes,
+      int margin) {
     int answered = 0;
     for (int i = 0; i < 12; i++) {
-      RouteInstances.Market market = RouteInstances.wholeBoxes(400 + i, 6, 4);
+      RouteInstances.Market market =
+          RouteInstances.wholeBoxes(400 + i, 6, 4).withSafetyMargin(margin);
       RouteQuery query = wholeBoxQuery(i, objective, ships, limited, roundTrip);
       query = minutes == null ? query : RouteInstances.within(query, Duration.ofMinutes(minutes));
 

@@ -228,6 +228,8 @@ public class SharedRouteService implements MemberRoutes {
         content.getProfit(),
         content.getSeconds(),
         content.getProfitPerHour(),
+        content.getCautiousProfit(),
+        content.getCautiousProfitPerHour(),
         route.getCreatedAt());
   }
 

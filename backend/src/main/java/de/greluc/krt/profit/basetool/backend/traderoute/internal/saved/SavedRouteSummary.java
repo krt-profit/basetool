@@ -39,6 +39,8 @@ import org.jetbrains.annotations.Nullable;
  * @param profit its profit in aUEC when it was last computed
  * @param seconds its duration then; {@code null} when unknown
  * @param profitPerHour its profit per hour then; {@code null} when unknown
+ * @param cautiousProfit its cautious profit then in aUEC (REQ-TRADE-200)
+ * @param cautiousProfitPerHour its cautious profit per hour then; {@code null} when unknown
  * @param labelVersion the counter of name and note
  * @param contentVersion the counter of request and stops
  * @param createdAt when it was saved
@@ -56,6 +58,8 @@ public record SavedRouteSummary(
     @NotNull BigDecimal profit,
     @Nullable Double seconds,
     @Nullable BigDecimal profitPerHour,
+    @NotNull BigDecimal cautiousProfit,
+    @Nullable BigDecimal cautiousProfitPerHour,
     long labelVersion,
     @With long contentVersion,
     @NotNull Instant createdAt,

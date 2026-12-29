@@ -39,6 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param profit the aUEC the plan earns
  * @param seconds how long the plan takes, or {@code null} when unknown
  * @param profitPerHour the plan's profit per hour, or {@code null} without a duration
+ * @param cautiousProfit the plan's cautious profit in aUEC (REQ-TRADE-200)
+ * @param cautiousProfitPerHour the plan's cautious profit per hour; {@code null} when unknown
  * @param snapshotAt when the plan was stored
  * @param stopTimes the stop times the route is computed with, a value for every kind
  * @param fleetSelected whether a fleet flies it; without one the ships of its source count
@@ -61,6 +63,8 @@ public record MissionRouteSummary(
     @NotNull BigDecimal profit,
     @Nullable Double seconds,
     @Nullable BigDecimal profitPerHour,
+    @NotNull BigDecimal cautiousProfit,
+    @Nullable BigDecimal cautiousProfitPerHour,
     @NotNull Instant snapshotAt,
     @NotNull RouteStopTimes stopTimes,
     boolean fleetSelected,

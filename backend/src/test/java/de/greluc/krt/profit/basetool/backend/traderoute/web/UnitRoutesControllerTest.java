@@ -187,9 +187,9 @@ class UnitRoutesControllerTest {
     String first = id(add(contributor, unit).andExpect(status().isCreated()));
     jdbc.update(
         "INSERT INTO trade_route_unit (id, owning_org_unit_id, name, snapshot_at, request, ships,"
-            + " route, data_version, title, stop_count, ship_count, profit)"
+            + " route, data_version, title, stop_count, ship_count, profit, cautious_profit)"
             + " SELECT gen_random_uuid(), owning_org_unit_id, name, snapshot_at, request, ships,"
-            + " route, data_version, title, stop_count, ship_count, profit"
+            + " route, data_version, title, stop_count, ship_count, profit, cautious_profit"
             + " FROM trade_route_unit CROSS JOIN generate_series(2, ?) WHERE id = ?",
         UnitRouteService.MAX_PER_UNIT,
         UUID.fromString(first));

@@ -216,7 +216,8 @@ final class FlightCut {
         asked.offers(),
         asked.avoided(),
         asked.plannedRuns(),
-        asked.stopTimes());
+        asked.stopTimes(),
+        asked.safetyMarginPercent());
   }
 
   @Nullable

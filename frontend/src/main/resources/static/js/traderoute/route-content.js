@@ -51,6 +51,7 @@ import { flightOf } from '/js/traderoute/mission-plan.js';
  * @property {number} [stops] how many stops it has
  * @property {number | unknown[]} [ships] its ships, or how many it has
  * @property {number} [profit] the aUEC it earns
+ * @property {number | null} [cautiousProfit] the profit with the safety margin
  * @property {number | null} [seconds] how long it takes
  */
 
@@ -60,12 +61,13 @@ import { flightOf } from '/js/traderoute/mission-plan.js';
  * @param {ListedContent} line the route
  * @returns {string} the figures
  */
-export function figuresOf({ title, stops, ships, profit, seconds = null }) {
+export function figuresOf({ title, stops, ships, profit, cautiousProfit, seconds = null }) {
     return JSON.stringify([
         title,
         stops,
         Array.isArray(ships) ? ships.length : ships,
         profit,
+        cautiousProfit ?? profit,
         seconds,
     ]);
 }
@@ -102,6 +104,7 @@ export function contentOf(job, index) {
     return {
         figures: figuresOf({
             ...route,
+            cautiousProfit: route.cautious?.profit,
             stops: roundTrip ? stops.length - 1 : stops.length,
             ships,
         }),

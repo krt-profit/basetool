@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { candidateList } from '/js/traderoute/route-candidates.js';
+import { cautiousFirst, isCautious } from '/js/traderoute/route-cautious.js';
 import {
     duration,
     estimatedDuration,
@@ -233,18 +234,25 @@ export class CandidatePanel {
      */
     objectiveLine() {
         const { objective, timeLimitMinutes, minimumProfit } = this.asked?.request ?? {};
-        const { profit = 0, seconds } = this.found?.now ?? {};
+        const { now = {} } = this.found ?? {};
+        const profit = now.cautious?.profit ?? now.profit ?? 0;
         if (objective === 'MAX_PROFIT' && typeof timeLimitMinutes === 'number') {
             return routeText(
                 'candidate.limit',
                 duration(timeLimitMinutes * SECONDS_PER_MINUTE),
-                estimatedDuration(seconds),
+                estimatedDuration(now.seconds),
             );
         }
         if (objective === 'FASTEST' && typeof minimumProfit === 'number') {
             return profit >= minimumProfit
                 ? routeText('candidate.minimum.reached')
-                : routeText('candidate.minimum', money(profit), money(minimumProfit));
+                : routeText(
+                      'candidate.minimum',
+                      isCautious(now.profit, profit)
+                          ? routeText('cautious', money(profit))
+                          : money(profit),
+                      money(minimumProfit),
+                  );
         }
         return null;
     }
@@ -275,9 +283,14 @@ export class CandidatePanel {
             this.root,
             krtHtml`${
                 now
-                    ? krtHtml`<p>${routeText('candidate.now')}: <strong>${money(now.profit)}</strong> · ${estimatedDuration(
-                          now.seconds,
-                      )} · ${estimatedRate(now.profitPerHour)} · ${countText('stops', asked.stops)}</p>`
+                    ? krtHtml`<p>${routeText('candidate.now')}: <strong>${cautiousFirst(
+                          now.profit,
+                          now.cautious?.profit,
+                      )}</strong> · ${estimatedDuration(now.seconds)} · ${cautiousFirst(
+                          now.profitPerHour,
+                          now.cautious?.profitPerHour,
+                          estimatedRate,
+                      )} · ${countText('stops', asked.stops)}</p>`
                     : ''
             }${
                 twoKeys
