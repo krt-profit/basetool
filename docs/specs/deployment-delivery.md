@@ -4905,8 +4905,9 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
-  off. Playwright browsers are saved on `main` only. No composite action sets up Gradle for a
-  workflow, because the post step would then save the caches (`repo-lint.yml`).
+  off. Playwright browsers are saved on `main` only. Workflows invoke `setup-jdk-gradle` or
+  `gradle/actions/setup-gradle` directly. Nesting either in another composite action can lose
+  the read-only setting in the cache post step (`repo-lint.yml`).
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
