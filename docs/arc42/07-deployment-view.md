@@ -350,7 +350,10 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 Only `main` and a `vMAJOR.MINOR.PATCH` tag on a commit already on `main` may sign (the `ref-guard`
 job in `release-images.yml`), and only the jobs that sign hold the OIDC token that signing needs;
 the jobs that run the build do not. `promote.yml`, `promote-testing.yml` and `deploy.sh` trust the
-same anchored signer identity (REQ-OPS-015).
+same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-index-identity.md)
+binds the two platform manifests to each index before the checkout-free signing job.
+[Publication](../deployment.md#release-index-verification) checks the selected digest
+against each destination after all six signatures and attestations succeed.
 
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request

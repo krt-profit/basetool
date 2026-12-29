@@ -18,7 +18,7 @@ docker() {
   [[ "$1 $2" == 'buildx imagetools' ]] || return 1
   case "$3" in
     create)
-      [[ "$4" == --metadata-file && "${!#}" == "$image@$expected" ]] || return 1
+      [[ "$4" == --metadata-file && "${!#}" == "${7%:*}@$expected" ]] || return 1
       printf '{"containerimage.descriptor":{"digest":"%s"}}\n' "${published:-$expected}" >"$5"
       ;;
     inspect)
@@ -52,6 +52,25 @@ if publish "" 2>/dev/null; then
 fi
 if bash retag.sh "$image" "$expected" 'ghcr.io/example/other:edge'; then
   echo "accepted another image" >&2
+  exit 1
+fi
+export IMAGE_PREFIX="$image"
+export GITHUB_STEP_SUMMARY=/dev/null
+export TAGS="sha-1234567"
+export DIGESTS PLANNED
+DIGESTS=$(jq -cn --arg d "$expected" '{backend:$d, config:$d, frontend:$d, ingest:$d, keycloak:$d, "keycloak-spi":$d}')
+PLANNED=$(jq -cn --arg d "$expected" '{backend:$d}')
+bash publish.sh
+if PLANNED=$(jq -cn --arg d "$other" '{backend:$d}') bash publish.sh 2>/dev/null; then
+  echo "accepted a changed reuse digest" >&2
+  exit 1
+fi
+if TAGS=stable bash publish.sh; then
+  echo "accepted a protected promotion tag in release publication" >&2
+  exit 1
+fi
+if DIGESTS='{}' bash publish.sh 2>/dev/null; then
+  echo "accepted an incomplete release" >&2
   exit 1
 fi
 echo "Retag checks passed"

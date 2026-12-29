@@ -1706,15 +1706,16 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
 **A superseded `main`-push run skips entirely** (ADR-0137 amendment, 2026-09-23). The concurrency
 group stays per commit, so every push to `main` queues a run; when `plan` starts and the pushed commit
 is already a strict ancestor of `origin/main`'s tip, `plan` sets `skip=true` and every later job
-(`build`, `merge`, `build-config`, `keycloak-spi-jar`, `build-keycloak-spi`) is skipped, the run
+(`build`, `merge`, `build-config`, `keycloak-spi-jar`, `build-keycloak-spi`, `sign` and `publish`)
+is skipped, the run
 green, with the reason in the job summary. Never for a range containing a release commit, a tag push or
 `workflow_dispatch`, and never when the tip cannot be read or is not a descendant (force push).
 Decided by `image_reuse_plan.py --skip-check`.
 
 `plan` emits the re-tagged modules, their verified digests and a `build` matrix of only the images to
-build; each `build` cell scans the image it pushed; `merge` assembles the built ones, re-tags the others and signs
-all four. A failed build cell stops `merge` for **all four**, so a commit's `:sha-<short>` exists for
-every image or for none — which the next push's lookup relies on.
+build. Each `build` cell scans the image it pushed. `merge` assembles new indexes and verifies
+the entire selection (REQ-OPS-078). A failed build cell stops `merge` for **all four**. Only
+after `sign` succeeds for every index does `publish` apply the release tags.
 
 **The four images of one `main` tag need not share a build.** A re-tagged image's
 `org.opencontainers.image.revision` label, buildx provenance and — for the frontend — version chip name
@@ -1731,7 +1732,7 @@ What reads that, and why it stays correct:
   deliberately-ahead testing back.)
 - **The one-release gates** of `promote.yml`, `promote-testing.yml` and `deploy.sh` (REQ-OPS-036)
   do not require five equal labels. A re-tagged digest carries the main-branch signature of the run
-  that built it and of the run that re-tagged it, and `merge` signs every digest it tags; an artifact
+  that built it and of the run that re-tagged it. The `sign` job covers every index. An artifact
   therefore belongs to the release of commit C when it is built from C or carries a signature of C's
   run. The `:sha-<short>` set of a `main` commit that rebuilt only some images is one release and
   can be promoted to testing and production.
@@ -1756,9 +1757,8 @@ produced artifact.
   re-tags `basetool-keycloak` (subject to step 3), whatever application input it changes;
   `image_reuse_plan.py --selftest` asserts that the `runtime` target of the Keycloak Dockerfile
   copies nothing from the build context.
-- [ ] A re-tagged image's `merge` cell re-tags the digest `plan` **verified** (no second resolution
-  between check and use) and signs it; `build`, and with it the scan, runs only for the images being
-  built.
+- [ ] Reuse signs and re-tags the digest `plan` **verified** without another source lookup.
+  `build` and its scan run only for rebuilt images.
 - [ ] A `workflow_dispatch` run always builds — on `main` or a release tag on `main`; any other ref
   is refused by `ref-guard` before anything is built (REQ-OPS-015, since 2026-09-22).
 - [ ] The BuildKit image the builds boot is pinned **by digest** in
@@ -1773,8 +1773,8 @@ produced artifact.
   limit — at the quota, a new cache consumer only degrades every existing one.
 - [ ] Trivy runs as the last steps of each `build` cell, against the digest that cell pushed, with
   `exit-code: 0` and the SARIF category `trivy-<module>-<platform>`. A failure of the scan action or
-  of the SARIF upload fails that cell and therefore stops `merge` for all three images; the run is
-  re-run (ADR-0316).
+  of the SARIF upload fails that cell and therefore stops `merge` for all four images.
+  Retry the run (ADR-0316).
 - [x] A `main` push rebuilds exactly the images whose own or shared inputs its range changed (all
   three on a shared input or a release commit), and re-tags each other image whose predecessor
   verifies and is at most 7 days old; an image that fails a gate is built. `image_reuse_plan.py
@@ -1797,7 +1797,7 @@ produced artifact.
   is a step of `ci.yml`'s `gradle-checks` action, after the build that leaves the daemon and the Gradle caches
   warm — 28 s for all four, measured locally.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`plan`, `build`, `merge`) ·
+**Enforced by:** `.github/workflows/release-images.yml` (`plan`, `build`, `merge`, `sign`, `publish`) ·
 `.github/scripts/image_reuse_plan.py` · `.github/workflows/promote.yml` (`sync-testing`) ·
 `frontend/build.gradle.kts` (`resolvedAppVersion`) · `scripts/check-gitless-config-cache.sh`
 (`.github/actions/gradle-checks`) · **Decision:** [ADR-0137](../adr/0137-one-image-build-per-commit-and-no-buildkit-layer-cache.md),
@@ -2039,8 +2039,7 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 **Acceptance**
 
-- [ ] `merge` (per module), `build-config` and `build-keycloak-spi` each attest the **manifest
-  digest** they just signed — the subject is a digest, never a tag, so every tag pointing at that
+- [ ] Each `sign` cell attests the **manifest digest** it just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
 - [ ] `release-publish.yml` attests **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
   not a hardcoded count -- **before** `gh release create/upload`, so no published asset is ever
@@ -2050,9 +2049,8 @@ fail-closed, exactly as REQ-OPS-015 specifies.
   at was attested by the run that applied the tag, not only by the run that built it.
 - [ ] Both workflows declare `id-token: write` **and** `attestations: write`; `release-publish.yml`
   additionally keeps `contents: write` for the release itself. In `release-images.yml` both are
-  declared **per job, on the signing jobs only** (`merge`, `build-config`, `build-keycloak-spi`);
-  the jobs that run the project's build (`build`, `keycloak-spi-jar`) hold neither, so no build step
-  can mint a certificate under the release identity (audit item CI-SEC-04, 2026-09-22). In
+  declared **only on the `sign` matrix**. All builds, assembly and publication hold neither,
+  so no build step can mint a certificate under the release identity (audit item CI-SEC-04, 2026-09-22). In
   `release-publish.yml` they sit on the `publish` job, which runs in the `main`-only `release`
   environment; its `detect` job holds only `contents: read` and `pull-requests: read` (ADR-0201).
 - [ ] A published artifact verifies with `gh attestation verify` alone — no cosign, and no copy of
@@ -2060,8 +2058,7 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 - [ ] `deploy.sh` is **unchanged**: the host-side gate remains the cosign verification of
   REQ-OPS-015, and the host acquires no GitHub credential.
 
-**Enforced by:** `.github/workflows/release-images.yml` (`merge`, `build-config`,
-`build-keycloak-spi`) · `.github/workflows/release-publish.yml` · **Runbook:**
+**Enforced by:** `.github/workflows/release-images.yml` (`merge`, `sign`, `publish`) · `.github/workflows/release-publish.yml` · **Runbook:**
 `.github/SECURITY.md` → *Verifying Releases* · **Decision:** ADR-0145
 
 ### REQ-OPS-024 — A promotion is gated on the promoted digest's vulnerability scan
@@ -2478,8 +2475,9 @@ release does not have.
 **The footer's two lists are therefore derived from the pipeline and asserted against it**, not kept
 by hand beside it:
 
-- `SERVICE_IMAGES` must equal the `module:` build matrix in `release-images.yml` — the modules whose
-  image is actually built, scanned, signed and pushed.
+- `SERVICE_IMAGES` must equal the service entries of the `module:` signing matrix in
+  `release-images.yml` and the four services of the reuse plan. The two bundles are mandatory
+  entries in the signing matrix and have separate delivery instructions.
 - `SBOM_MODULES` must equal the shipped-module set of REQ-OPS-025 — the modules whose BOM is
   attached and committed under `<module>/docs/`.
 
@@ -2499,8 +2497,8 @@ generated one is a silent-drift machine — did not stop at the artifacts themse
 
 - [ ] `extract_release_notes.py` builds the image and SBOM lists from `SERVICE_IMAGES` /
   `SBOM_MODULES` rather than from literal lines, so the two sections cannot disagree with each other.
-- [ ] `check_sbom_coverage.py` reads `release-images.yml`'s build matrix and fails when it and
-  `SERVICE_IMAGES` differ in either direction.
+- [ ] `check_sbom_coverage.py` fails if either bundle is absent from the signing matrix or its
+  service entries differ from the reuse plan or `SERVICE_IMAGES` in either direction.
 - [ ] The same check fails when `SBOM_MODULES` and the REQ-OPS-025 shipped set differ in either
   direction.
 - [ ] Both run on every pull request through `repo-lint.yml` (`sbom-coverage`).
@@ -5033,6 +5031,38 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
+
+### REQ-OPS-078 — Sign and publish exactly the selected release indexes
+
+Each new service build uploads its per-platform Buildx digest. Trivy scans that immutable
+reference on its intended platform (REQ-OPS-021). The assembly job checks the single-platform
+indexes and takes the merged index digest from the Buildx result descriptor. It verifies
+that the selected index contains exactly those two runtime manifests and their matching
+BuildKit evidence digests. The `:assembly` tag
+is a write target only. No job reads it to select an index.
+
+Both bundle jobs push by digest and inspect the contents of both platforms at that build
+output. Reuse requires the exact digest selected by the verified plan, including a main
+signature from the selected source commit. All six indexes must contain one runtime
+manifest and matching BuildKit evidence for each of Linux amd64 and arm64. The platform
+configs must agree on their source revision. New builds must name the current commit.
+
+**Acceptance**
+
+- [ ] Missing, duplicate, malformed or changed platform descriptors, evidence subjects,
+      inconsistent revisions and an incomplete build or reuse matrix prevent signing.
+- [ ] Only the checkout-free `sign` job has signing and attestation rights. It receives
+      the validated digest map after all applicable build, scan and assembly steps pass.
+- [ ] Publication starts only after all six signatures and GitHub attestations succeed.
+      Every release and promotion tag operation checks the Buildx result and reads the
+      destination back against the selected digest. A mismatch fails the run.
+- [ ] Review the selected indexes and scanned platform digests in the assembly summary.
+      Follow the [release checks](../deployment.md#release-index-verification) for retries.
+
+**Enforced by** [Release Images](../../.github/workflows/release-images.yml),
+[release index tests](../../.github/scripts/test_release_index.py) and
+[tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
+See [ADR-0508](../adr/0508-release-index-identity.md).
 
 ## Open questions
 
