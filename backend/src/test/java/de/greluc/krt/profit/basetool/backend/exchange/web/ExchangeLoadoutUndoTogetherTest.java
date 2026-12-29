@@ -263,6 +263,36 @@ class ExchangeLoadoutUndoTogetherTest {
     assertThat(names()).containsExactly("Mine");
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void anAbsentCapturedVersion_preservesTheMembersRenameOnTheRestoredShip(boolean explicitNull)
+      throws Exception {
+    applied(create("New"), 1);
+    commands.changeLabel(member, named("New"), new LoadoutLabelRequest("Mine", null, 0L));
+    removeShip();
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE exchange_journal
+                   SET before_state = (CASE WHEN ?
+                     THEN jsonb_set(before_state::jsonb, '{loadouts,loadouts,0,counters,label}', 'null')
+                     ELSE before_state::jsonb #- '{loadouts,loadouts,0,counters,label}' END)::text
+                 WHERE user_id = ? AND action = 'SHIP_REMOVE'
+                """,
+                explicitNull,
+                member))
+        .isOne();
+
+    ExchangeUndoResultDto result = undo();
+
+    assertThat(result.restored()).isOne();
+    assertThat(result.skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly(CHANGED);
+    ship = onlyShip();
+    assertThat(names()).containsExactly("Mine");
+  }
+
   @Test
   void aShipJournaledWithoutTheIdsOfItsLoadouts_returnsWithThemAsTheClientLeftThem()
       throws Exception {
@@ -325,6 +355,24 @@ class ExchangeLoadoutUndoTogetherTest {
         .containsExactly(GONE);
 
     assertThat(names()).containsExactly("Old");
+  }
+
+  @Test
+  void aRenameWithoutItsAfterState_cannotBringBackASecondLoadout() throws Exception {
+    UUID cargo = stored("Cargo", true);
+    applied(rename(cargo, 0, "Renamed"), 1);
+    assertThat(
+            jdbc.update(
+                "UPDATE exchange_journal SET after_state = NULL WHERE user_id = ? AND action ="
+                    + " 'LOADOUT_UPDATE'",
+                member))
+        .isOne();
+
+    assertThat(undo().skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly(GONE);
+
+    assertThat(names()).containsExactly("Renamed");
   }
 
   @Test

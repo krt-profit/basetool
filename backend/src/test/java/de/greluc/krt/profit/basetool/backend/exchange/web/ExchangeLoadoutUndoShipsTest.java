@@ -368,6 +368,46 @@ class ExchangeLoadoutUndoShipsTest {
     assertThat(stage.guns(created)).containsExactly(stage.gun);
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void anEditWithoutItsBeforeState_doesNotMakeTheMembersLoadoutTheClientsOwn(boolean slots)
+      throws Exception {
+    UUID created = createShip();
+    UUID loadout = commands.create(member, created, new LoadoutCreateRequest("Mine", null)).id();
+    applied(slots ? stage.noseOp(loadout, stage.gun) : rename(loadout, "Renamed"));
+    removeBeforeState(loadout);
+
+    assertUnreadableLoadout(undo());
+
+    assertThat(names(created)).containsExactly(slots ? "Mine" : "Renamed");
+  }
+
+  @Test
+  void aNoteEditWithoutItsBeforeState_preservesTheMembersNoteAndShip() throws Exception {
+    UUID created = createShip();
+    applied(create(created, "New"));
+    UUID loadout = linked();
+    UUID written = note(loadout);
+    editClientNote(loadout, written, 0);
+    removeBeforeState(written);
+
+    assertSkipped(undo(), "LOADOUT", "SHIP");
+
+    assertThat(noteTexts(created)).containsExactly("Again");
+  }
+
+  private void removeBeforeState(@NotNull UUID id) {
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE exchange_journal SET before_state = NULL
+                 WHERE user_id = ? AND entity_key = ? AND before_state IS NOT NULL
+                """,
+                member,
+                id.toString()))
+        .isOne();
+  }
+
   @Test
   void aMissingLabelCounter_cannotHideTheMembersInterveningRename() throws Exception {
     UUID created = shipWithInterveningRename();
@@ -648,8 +688,10 @@ class ExchangeLoadoutUndoShipsTest {
         .formatted(loadout, version);
   }
 
-  private void note(@NotNull UUID loadout) {
-    notes.create(member, loadout, new LoadoutNoteCreateRequest(ExchangeLoadoutStage.NOSE, "Mine"));
+  private @NotNull UUID note(@NotNull UUID loadout) {
+    return notes
+        .create(member, loadout, new LoadoutNoteCreateRequest(ExchangeLoadoutStage.NOSE, "Mine"))
+        .id();
   }
 
   private UUID clientNote(@NotNull UUID loadout) throws Exception {

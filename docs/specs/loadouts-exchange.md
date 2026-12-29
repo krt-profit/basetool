@@ -249,7 +249,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   link, slots, paint or assignment changed since, whose name or place on the ship is taken, and a mark set
   since; as `GONE` one whose ship is gone or whose state the journal cannot read. A missing
   or null version is unreadable. It cannot stand in for version zero or establish that a
-  loadout or note belongs to the client.
+  loadout or note belongs to the client. A missing previous loadout is valid only on creation,
+  a missing result only on deletion. A note creation must begin at version zero.
 - **Ships are set back first, then their loadouts, then the active marks.** An undo locks the ships of the
   loadouts it sets back at its start, in the ascending order of REQ-LXCH-006. When it sets a ship or a
   loaner back, it locks every ship of the member and then their mission units, since the end of the undo can
@@ -309,7 +310,7 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   stays as well. A share is the member's own when this client did not start it.
 - A loadout or mark on a ship the client both created and deleted counts as set back.
 - **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
-  ship's journal state keeps the id and the counters of each loadout. A row without them brings the
+  ship's journal state keeps the id and the counters of each loadout. A row without an id or a complete set of counters brings the
   loadouts back as they were when the ship went, and skips each other write to them. The ship has a new id,
   so a second undo that reaches further back does not find it and skips its earlier loadout writes as `GONE`.
 - **A deleted loadout returns under a new id as well.** The member must select it again for each

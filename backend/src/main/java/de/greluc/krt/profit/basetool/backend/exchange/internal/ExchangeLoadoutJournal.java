@@ -27,14 +27,14 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.BiPredicate;
-import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Owns the journal states of the member's loadouts, of their ships' active marks and of the
@@ -52,16 +52,12 @@ class ExchangeLoadoutJournal {
 
   private static final String MARK_KEY = "/ship/";
 
-  private final ObjectMapper states;
+  private static final long INITIAL_NOTE_VERSION = 0L;
+
+  private final ObjectReader states;
 
   ExchangeLoadoutJournal(@NotNull ObjectMapper objectMapper) {
-    // Zero is a valid initial version and must never stand in for an absent counter.
-    states =
-        objectMapper
-            .rebuild()
-            .addMixIn(LoadoutCounters.class, RequiredCounters.class)
-            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-            .build();
+    states = objectMapper.reader().with(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
   }
 
   /**
@@ -107,30 +103,24 @@ class ExchangeLoadoutJournal {
       Mark after = state(last, Mark.class);
       return before == null || after == null ? null : new Marked(group, marked, before, after);
     }
-    LoadoutState before = loadout(first);
-    LoadoutState after = loadout(last);
-    LoadoutState deleted = last == null ? loadout(writes.getFirst().getBeforeState()) : null;
+    boolean created = writes.getLast().getAction() == ExchangeJournalAction.LOADOUT_CREATE;
+    boolean removed = writes.getFirst().getAction() == ExchangeJournalAction.LOADOUT_DELETE;
+    if ((first == null) != created || (last == null) != removed) {
+      return null;
+    }
+    LoadoutState before = state(first, LoadoutState.class);
+    LoadoutState after = state(last, LoadoutState.class);
+    LoadoutState deleted =
+        removed ? state(writes.getFirst().getBeforeState(), LoadoutState.class) : null;
     LoadoutState known = after == null ? deleted : after;
     if (known == null || (first != null && before == null)) {
       return null;
     }
-    Continuity edits =
-        after == null
-            ? Continuity.UNBROKEN
-            : continuity(
-                writes,
-                this::counters,
-                (left, found) ->
-                    left.label() == found.label() && left.equipment() == found.equipment());
+    Continuity edits = removed ? Continuity.UNBROKEN : continuity(writes);
     return edits == Continuity.UNREADABLE
         ? null
         : new Changed(
             group, known.shipId(), before, after, deleted, edits == Continuity.INTERRUPTED);
-  }
-
-  private @Nullable LoadoutState loadout(@Nullable String json) {
-    LoadoutState state = state(json, LoadoutState.class);
-    return state == null || state.counters() == null ? null : state;
   }
 
   private @Nullable LoadoutCounters counters(@Nullable String json) {
@@ -180,17 +170,25 @@ class ExchangeLoadoutJournal {
    * @return whether it is
    */
   boolean isOwnNote(@NotNull List<ExchangeJournalEntry> group, long version) {
-    if (group.isEmpty() || group.getLast().getBeforeState() != null) {
-      return false;
+    long expected = version;
+    for (int i = 0; i < group.size(); i++) {
+      ExchangeJournalEntry entry = group.get(i);
+      Note after = state(entry.getAfterState(), Note.class);
+      if (entry.getAction() != ExchangeJournalAction.LOADOUT_NOTE_SET
+          || after == null
+          || after.version() != expected) {
+        return false;
+      }
+      if (entry.getBeforeState() == null) {
+        return i == group.size() - 1 && after.version() == INITIAL_NOTE_VERSION;
+      }
+      Note before = state(entry.getBeforeState(), Note.class);
+      if (before == null) {
+        return false;
+      }
+      expected = before.version();
     }
-    Note last = state(group.getFirst().getAfterState(), Note.class);
-    return last != null
-        && last.version() == version
-        && continuity(
-                group,
-                json -> state(json, Note.class),
-                (left, found) -> left.version() == found.version())
-            == Continuity.UNBROKEN;
+    return false;
   }
 
   /** Whether each write found the counters the preceding write left. */
@@ -200,17 +198,14 @@ class ExchangeLoadoutJournal {
     UNREADABLE
   }
 
-  private static <T> @NotNull Continuity continuity(
-      @NotNull List<ExchangeJournalEntry> writes,
-      @NotNull Function<@Nullable String, @Nullable T> read,
-      @NotNull BiPredicate<T, T> same) {
+  private @NotNull Continuity continuity(@NotNull List<ExchangeJournalEntry> writes) {
     for (int i = 1; i < writes.size(); i++) {
-      T left = read.apply(writes.get(i).getAfterState());
-      T found = read.apply(writes.get(i - 1).getBeforeState());
+      LoadoutCounters left = counters(writes.get(i).getAfterState());
+      LoadoutCounters found = counters(writes.get(i - 1).getBeforeState());
       if (left == null || found == null) {
         return Continuity.UNREADABLE;
       }
-      if (!same.test(left, found)) {
+      if (left.label() != found.label() || left.equipment() != found.equipment()) {
         return Continuity.INTERRUPTED;
       }
     }
@@ -243,17 +238,11 @@ class ExchangeLoadoutJournal {
       return null;
     }
     try {
-      return states.readValue(json, type);
+      return states.forType(type).readValue(json);
     } catch (JacksonException _) {
       return null;
     }
   }
-
-  /** Requires every counter when Jackson reads a loadout or its revision from the journal. */
-  private record RequiredCounters(
-      @JsonProperty(isRequired = OptBoolean.TRUE) long label,
-      @JsonProperty(isRequired = OptBoolean.TRUE) long equipment,
-      @JsonProperty(isRequired = OptBoolean.TRUE) long activeMark) {}
 
   /** The client's writes to one loadout or one ship's active mark. */
   sealed interface Writes {
@@ -279,7 +268,9 @@ class ExchangeLoadoutJournal {
    *
    * @param counters the counters, or {@code null} if missing
    */
-  private record Revision(@Nullable LoadoutCounters counters) {}
+  private record Revision(
+      @Nullable @JsonDeserialize(using = LoadoutState.CounterReader.class)
+          LoadoutCounters counters) {}
 
   /**
    * A loadout the client wrote.

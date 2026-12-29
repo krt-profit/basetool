@@ -28,6 +28,10 @@ import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Everything a write of a loadout can change, as it is stored (REQ-LXCH-008). It holds neither the
@@ -52,7 +56,7 @@ public record LoadoutState(
     @Nullable String erkulUrl,
     @Nullable UUID paintItemId,
     @Nullable String buildVersion,
-    @NotNull LoadoutCounters counters,
+    @NotNull @JsonDeserialize(using = LoadoutState.CounterReader.class) LoadoutCounters counters,
     @With @Nullable Instant activeSince,
     @NotNull @Unmodifiable List<SlotEntryDto> entries,
     @NotNull @Unmodifiable List<SlotAssignmentDto> assignments,
@@ -74,8 +78,33 @@ public record LoadoutState(
    * @param itemNames the names of the items
    */
   public LoadoutState {
+    Objects.requireNonNull(counters);
     entries = List.copyOf(entries);
     assignments = List.copyOf(assignments);
     itemNames = List.copyOf(Objects.requireNonNullElse(itemNames, List.of()));
+  }
+
+  /** Reads the journal counters of a loadout, including one captured with its ship. */
+  public static final class CounterReader extends ValueDeserializer<LoadoutCounters> {
+
+    /** A missing counter provides no evidence of an initial version of zero. */
+    private record JournalVersions(
+        @Nullable Long label, @Nullable Long equipment, @Nullable Long activeMark) {}
+
+    /**
+     * Reads all three versions together.
+     *
+     * @param parser the journal entry's counters
+     * @param context the journal's deserialization context
+     * @return the counters, or {@code null} if any version is absent
+     */
+    @Override
+    public @Nullable LoadoutCounters deserialize(
+        @NotNull JsonParser parser, @NotNull DeserializationContext context) {
+      JournalVersions fields = context.readValue(parser, JournalVersions.class);
+      return fields.label() == null || fields.equipment() == null || fields.activeMark() == null
+          ? null
+          : new LoadoutCounters(fields.label(), fields.equipment(), fields.activeMark());
+    }
   }
 }
