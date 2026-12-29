@@ -31,8 +31,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPorts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogItemRows;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVariant;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Comparator;
@@ -191,12 +189,7 @@ class P4kItemPortImportTest {
 
     runs.apply(P4kTestCatalogues.bytes(changed), true);
 
-    var item =
-        exchange.rows(ExchangeCatalogVariant.MEMBER).stream()
-            .map(ExchangeCatalogItemDto.class::cast)
-            .filter(candidate -> LASER.equals(candidate.guid()))
-            .findFirst()
-            .orElseThrow();
+    var item = P4kTestMemberRows.item(exchange, LASER);
     assertThat(item.ports())
         .extracting(port -> port.ordinal(), port -> port.maxSize())
         .containsExactly(tuple(0, 3), tuple(1, 4));
@@ -288,9 +281,7 @@ class P4kItemPortImportTest {
     assertThat(ports).hasSize(remove ? 1 : 2);
     assertThat(ports.getFirst().getMaxSize()).isEqualTo(4);
     var markers =
-        exchange.rows(ExchangeCatalogVariant.MEMBER).stream()
-            .map(ExchangeCatalogItemDto.class::cast)
-            .flatMap(item -> item.corrections().stream())
+        P4kTestMemberRows.item(exchange, LASER).corrections().stream()
             .filter(marker -> marker.exportPath().equals(path))
             .toList();
     assertThat(markers)

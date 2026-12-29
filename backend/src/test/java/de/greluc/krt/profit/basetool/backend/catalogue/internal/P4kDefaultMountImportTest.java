@@ -32,8 +32,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogItemRows;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVariant;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.HashMap;
 import java.util.List;
@@ -291,12 +289,7 @@ class P4kDefaultMountImportTest {
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
 
-    var item =
-        exchange.rows(ExchangeCatalogVariant.MEMBER).stream()
-            .map(ExchangeCatalogItemDto.class::cast)
-            .filter(row -> LASER.equals(row.guid()))
-            .findFirst()
-            .orElseThrow();
+    var item = P4kTestMemberRows.item(exchange, LASER);
     assertThat(item.defaultMounts())
         .singleElement()
         .satisfies(mount -> {

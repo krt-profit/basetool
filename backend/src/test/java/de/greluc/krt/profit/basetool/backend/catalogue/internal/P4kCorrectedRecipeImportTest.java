@@ -31,8 +31,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogBlueprintRows;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVariant;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintDto;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -427,12 +425,7 @@ class P4kCorrectedRecipeImportTest {
     apply();
 
     assertThat(quantities()).containsExactly(0.09, 0.02);
-    var row =
-        exchange.rows(ExchangeCatalogVariant.MEMBER).stream()
-            .map(ExchangeCatalogBlueprintDto.class::cast)
-            .filter(recipe -> ARMS.equals(recipe.guid()))
-            .findFirst()
-            .orElseThrow();
+    var row = P4kTestMemberRows.blueprint(exchange, ARMS);
     assertThat(row.recipe()).isNotNull();
     assertThat(row.corrections())
         .singleElement()
