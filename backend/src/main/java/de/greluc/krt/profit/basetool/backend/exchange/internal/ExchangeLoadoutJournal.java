@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
@@ -27,11 +29,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -40,7 +42,6 @@ import tools.jackson.databind.ObjectMapper;
  * a private note and a share are in no state, so an undo brings neither back.
  */
 @Component
-@RequiredArgsConstructor
 class ExchangeLoadoutJournal {
 
   /** The field of a loadout's and a link's state that holds the loadout's name. */
@@ -51,7 +52,17 @@ class ExchangeLoadoutJournal {
 
   private static final String MARK_KEY = "/ship/";
 
-  private final ObjectMapper objectMapper;
+  private final ObjectMapper states;
+
+  ExchangeLoadoutJournal(@NotNull ObjectMapper objectMapper) {
+    // Zero is a valid initial version and must never stand in for an absent counter.
+    states =
+        objectMapper
+            .rebuild()
+            .addMixIn(LoadoutCounters.class, RequiredCounters.class)
+            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .build();
+  }
 
   /**
    * Builds the journal key of a ship's active mark.
@@ -96,10 +107,9 @@ class ExchangeLoadoutJournal {
       Mark after = state(last, Mark.class);
       return before == null || after == null ? null : new Marked(group, marked, before, after);
     }
-    LoadoutState before = state(first, LoadoutState.class);
-    LoadoutState after = state(last, LoadoutState.class);
-    LoadoutState deleted =
-        last == null ? state(writes.getFirst().getBeforeState(), LoadoutState.class) : null;
+    LoadoutState before = loadout(first);
+    LoadoutState after = loadout(last);
+    LoadoutState deleted = last == null ? loadout(writes.getFirst().getBeforeState()) : null;
     LoadoutState known = after == null ? deleted : after;
     if (known == null || (first != null && before == null)) {
       return null;
@@ -116,6 +126,11 @@ class ExchangeLoadoutJournal {
         ? null
         : new Changed(
             group, known.shipId(), before, after, deleted, edits == Continuity.INTERRUPTED);
+  }
+
+  private @Nullable LoadoutState loadout(@Nullable String json) {
+    LoadoutState state = state(json, LoadoutState.class);
+    return state == null || state.counters() == null ? null : state;
   }
 
   private @Nullable LoadoutCounters counters(@Nullable String json) {
@@ -228,11 +243,17 @@ class ExchangeLoadoutJournal {
       return null;
     }
     try {
-      return objectMapper.readValue(json, type);
+      return states.readValue(json, type);
     } catch (JacksonException _) {
       return null;
     }
   }
+
+  /** Requires every counter when Jackson reads a loadout or its revision from the journal. */
+  private record RequiredCounters(
+      @JsonProperty(isRequired = OptBoolean.TRUE) long label,
+      @JsonProperty(isRequired = OptBoolean.TRUE) long equipment,
+      @JsonProperty(isRequired = OptBoolean.TRUE) long activeMark) {}
 
   /** The client's writes to one loadout or one ship's active mark. */
   sealed interface Writes {
@@ -354,7 +375,10 @@ class ExchangeLoadoutJournal {
    * @param name the loadout's name, which names the entry on the member's pages
    * @param version the note's counter
    */
-  record Note(@NotNull UUID loadoutId, @NotNull String name, long version) {}
+  record Note(
+      @NotNull UUID loadoutId,
+      @NotNull String name,
+      @JsonProperty(isRequired = OptBoolean.TRUE) long version) {}
 
   /**
    * The part of a ship's journal state that tells its active mark.

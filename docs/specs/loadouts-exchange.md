@@ -247,7 +247,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - An undo puts a loadout back as it was, stale entries included and without an item the catalogue lost,
   which the member's answer names (REQ-LOADOUT-019). It skips as `CHANGED_AFTERWARDS` a loadout whose name,
   link, slots, paint or assignment changed since, whose name or place on the ship is taken, and a mark set
-  since; as `GONE` one whose ship is gone or whose state the journal cannot read.
+  since; as `GONE` one whose ship is gone or whose state the journal cannot read. A missing
+  or null version is unreadable. It cannot stand in for version zero or establish that a
+  loadout or note belongs to the client.
 - **Ships are set back first, then their loadouts, then the active marks.** An undo locks the ships of the
   loadouts it sets back at its start, in the ascending order of REQ-LXCH-006. When it sets a ship or a
   loaner back, it locks every ship of the member and then their mission units, since the end of the undo can

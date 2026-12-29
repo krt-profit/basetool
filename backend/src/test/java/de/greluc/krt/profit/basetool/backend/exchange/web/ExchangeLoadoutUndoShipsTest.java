@@ -44,6 +44,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -358,16 +360,68 @@ class ExchangeLoadoutUndoShipsTest {
 
   @Test
   void aCreatedShipAndLoadout_keepTheMembersNameBetweenClientWrites() throws Exception {
-    UUID created = createShip();
-    applied(create(created, "New"));
-    UUID loadout = linked();
-    commands.changeLabel(member, loadout, new LoadoutLabelRequest("Mine", null, 0L));
-    applied(stage.noseOp(loadout, stage.gun));
+    UUID created = shipWithInterveningRename();
 
     assertSkipped(undo(), "LOADOUT", "SHIP");
 
     assertThat(names(created)).containsExactly("Mine");
     assertThat(stage.guns(created)).containsExactly(stage.gun);
+  }
+
+  @Test
+  void aMissingLabelCounter_cannotHideTheMembersInterveningRename() throws Exception {
+    UUID created = shipWithInterveningRename();
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE exchange_journal
+                   SET before_state = (before_state::jsonb #- '{counters,label}')::text
+                 WHERE user_id = ? AND action = 'LOADOUT_SLOTS'
+                """,
+                member))
+        .isOne();
+
+    assertUnreadableLoadout(undo());
+
+    assertThat(names(created)).containsExactly("Mine");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{counters}", "{counters,label}", "{counters,equipment}"})
+  void aMissingFinalCounter_isNotProofTheClientOwnsTheLoadout(@NotNull String path)
+      throws Exception {
+    UUID created = createShip();
+    applied(create(created, "New"));
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE exchange_journal
+                   SET after_state = (after_state::jsonb #- ?::text[])::text
+                 WHERE user_id = ? AND action = 'LOADOUT_CREATE'
+                """,
+                path,
+                member))
+        .isOne();
+
+    assertUnreadableLoadout(undo());
+
+    assertThat(names(created)).containsExactly("New");
+  }
+
+  private static void assertUnreadableLoadout(@NotNull ExchangeUndoResultDto result) {
+    assertThat(result.restored()).isZero();
+    assertThat(result.skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly("GONE", HOLDS_OWN);
+  }
+
+  private @NotNull UUID shipWithInterveningRename() throws Exception {
+    UUID created = createShip();
+    applied(create(created, "New"));
+    UUID loadout = linked();
+    commands.changeLabel(member, loadout, new LoadoutLabelRequest("Mine", null, 0L));
+    applied(stage.noseOp(loadout, stage.gun));
+    return created;
   }
 
   @Test
@@ -396,16 +450,43 @@ class ExchangeLoadoutUndoShipsTest {
 
   @Test
   void aCreatedShipAndLoadout_stayAfterAMemberEditBetweenClientNoteWrites() throws Exception {
+    UUID created = shipWithInterveningNoteEdit();
+
+    assertSkipped(undo(), "LOADOUT", "SHIP");
+
+    assertThat(noteTexts(created)).containsExactly("Again");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void anAbsentNoteVersion_cannotHideTheMembersInterveningEdit(boolean explicitNull)
+      throws Exception {
+    UUID created = shipWithInterveningNoteEdit();
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE exchange_journal
+                   SET before_state = (CASE WHEN ? THEN jsonb_set(before_state::jsonb, '{version}', 'null')
+                                            ELSE before_state::jsonb - 'version' END)::text
+                 WHERE user_id = ? AND action = 'LOADOUT_NOTE_SET' AND before_state IS NOT NULL
+                """,
+                explicitNull,
+                member))
+        .isOne();
+
+    assertSkipped(undo(), "LOADOUT", "SHIP");
+
+    assertThat(noteTexts(created)).containsExactly("Again");
+  }
+
+  private @NotNull UUID shipWithInterveningNoteEdit() throws Exception {
     UUID created = createShip();
     applied(create(created, "New"));
     UUID loadout = linked();
     UUID written = clientNote(loadout);
     notes.change(member, loadout, written, new LoadoutNoteRequest("Mine", 0L));
     editClientNote(loadout, written, 1);
-
-    assertSkipped(undo(), "LOADOUT", "SHIP");
-
-    assertThat(noteTexts(created)).containsExactly("Again");
+    return created;
   }
 
   @Test
