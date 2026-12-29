@@ -5182,6 +5182,21 @@ reject a return to bootstrap. Retain the previous verified pair for review-based
 - [ ] On protected main publish only the two runtime bases, verify public pull access and
   review the first generated pin PR before calling bootstrap complete.
 
+### REQ-OPS-086 — Observe the repository security policy
+
+Run a protected, read-only policy comparison every six hours and on owner dispatch. Bind the
+App to the approved repository, workflow, main branch and environment. Review baseline updates
+by PR and control settings separately. Keep exceptions time limited. Never auto-accept drift.
+
+- [ ] Compare rulesets, hidden bypass revisions, tag protections, Actions settings, App
+  installations, environment access and release immutability. Require administrator proof of
+  hidden actors when approving a baseline.
+- [ ] Publish status and category only. Fail the workflow on changes or missing observations.
+  Exercise each signal, partial responses, notification grouping and recovery offline.
+
+**Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
+
 ### REQ-OPS-088 — Retain and restore signed public release evidence
 
 The release owner keeps a public `release-evidence.zip` beside the eight SBOMs on each

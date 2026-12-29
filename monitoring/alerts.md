@@ -206,6 +206,14 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`UserSyncZeroItems`](prometheus/alerts/business.yml#L749) | User sync succeeding but syncing zero users | [Notes](incident-response.md#usersynczeroitems) |
 | [`WeaponWithSeveralFireModes`](prometheus/alerts/business.yml#L299) | Ship guns with several fire modes ({{ $value }}) | [Notes](incident-response.md#weaponwithseveralfiremodes) |
 
+## [prometheus/alerts/ci-policy.yml](prometheus/alerts/ci-policy.yml)
+
+| Alert | Summary | Recovery |
+| --- | --- | --- |
+| [`CiPolicyDrift`](prometheus/alerts/ci-policy.yml#L5) | GitHub policy changed in {{ $labels.category }} | [Notes](incident-response.md#cipolicydrift--cipolicyevidencemissing--cipolicyevidencestale) |
+| [`CiPolicyEvidenceMissing`](prometheus/alerts/ci-policy.yml#L13) | GitHub policy evidence is unavailable | [Notes](incident-response.md#cipolicydrift--cipolicyevidencemissing--cipolicyevidencestale) |
+| [`CiPolicyEvidenceStale`](prometheus/alerts/ci-policy.yml#L24) | GitHub policy evidence is over nine hours old | [Notes](incident-response.md#cipolicydrift--cipolicyevidencemissing--cipolicyevidencestale) |
+
 ## [prometheus/alerts/containers-runtime.yml](prometheus/alerts/containers-runtime.yml)
 
 | Alert | Summary | Recovery |
