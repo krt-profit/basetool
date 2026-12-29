@@ -72,6 +72,9 @@ missing one turns the next edit into a spurious 409.
 3. The frontend relays the frame to the room's local members and onto **`redis-shared` pub/sub**
    (`basetool:livesync:changed`), so every other frontend replica reaches its own members.
 4. Each receiving client re-reads the named sections and swaps them in place.
+5. A page that joins a room for the first time names from when its state is, and the relay answers
+   whether it missed a change since. If so, or if the relay cannot tell, the page re-reads its
+   sections ([ADR-0505](../adr/0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md)).
 
 A draft from a readable mission uses the regular mission detail read and saves through the same
 template create request as a blank draft ([REQ-MISSION-036](../specs/mission-templates.md)).

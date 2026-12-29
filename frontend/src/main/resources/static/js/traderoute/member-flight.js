@@ -49,7 +49,6 @@ export function followMemberFlight(topic) {
             },
             onResync: read,
             onData: read,
-            onJoined: read,
         });
     /** @type {(() => void) | null} */
     let leave = null;

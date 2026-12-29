@@ -208,6 +208,7 @@ async function start() {
         onResync: () => {
             view.jobs.signalled();
             view.ratings.refresh();
+            void memberFlight.read();
         },
         onData: () => view.showNews(),
     });

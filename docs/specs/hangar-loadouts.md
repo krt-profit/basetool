@@ -213,6 +213,8 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 **Acceptance**
 
 - [x] A note stays through a swap of the part and through a Build that removes the slot.
+- [x] A note edited while a peer refresh is in flight keeps the version the member saw. A concurrent
+  edit still gives a conflict (`ship-loadout-notes.test.mjs`, REQ-FE-015).
 - [x] No read for anyone but the owner and the owner's applications returns a note.
 - [x] A note over 2000 characters is refused.
 - [x] Without the right to notes, a copy and a move take them along and say nothing of them.
