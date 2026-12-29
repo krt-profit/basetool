@@ -56,6 +56,14 @@ public final class MetricNames {
   public static final String LIVESYNC_SUBSCRIBE = "basetool.livesync.subscribe";
 
   /**
+   * Counter {@code basetool_livesync_first_join_total}, tags {@code topic_class} and {@code
+   * outcome} ({@link #FIRST_JOIN_CURRENT} / {@link #FIRST_JOIN_CHANGED} / {@link
+   * #FIRST_JOIN_UNKNOWN}): whether a page missed a change between reading its state and joining a
+   * room for the first time (REQ-FE-015).
+   */
+  public static final String LIVESYNC_FIRST_JOIN = "basetool.livesync.first.join";
+
+  /**
    * Counter {@code basetool_livesync_reauthorize_total}, tags {@code topic_class} and {@code
    * outcome} ({@link #OUTCOME_ALLOWED} / {@link #REAUTHORIZE_EVICTED} / {@link
    * #REAUTHORIZE_INDETERMINATE} / {@link #REAUTHORIZE_TOKEN_EXPIRED}): the re-check of one room a
@@ -476,6 +484,18 @@ public final class MetricNames {
    * permission verdict.
    */
   public static final String SUBSCRIBE_DENY_INDETERMINATE = "indeterminate";
+
+  /** First-join outcome on {@link #LIVESYNC_FIRST_JOIN}: the page's state is still current. */
+  public static final String FIRST_JOIN_CURRENT = "current";
+
+  /** First-join outcome on {@link #LIVESYNC_FIRST_JOIN}: the page missed a change. */
+  public static final String FIRST_JOIN_CHANGED = "changed";
+
+  /**
+   * First-join outcome on {@link #LIVESYNC_FIRST_JOIN}: the relay cannot tell, as for a page of
+   * another instance or one older than its memory reaches, so the page reads again.
+   */
+  public static final String FIRST_JOIN_UNKNOWN = "unknown";
 
   /**
    * Re-check outcome on {@link #LIVESYNC_REAUTHORIZE}: an explicit denial took the socket out of

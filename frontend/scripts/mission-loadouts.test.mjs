@@ -94,7 +94,7 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
         name,
         children: [],
         getAttribute: () => name,
-        contains: () => false,
+        contains: (node) => node === page.pressed && name === 'alpha',
         replaceChildren(...nodes) {
             this.children = nodes;
         },
@@ -108,7 +108,8 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
         AbortController,
         AbortSignal,
         URL,
-        addEventListener() {},
+        Node: class {},
+        addEventListener: (type, fn) => (listeners[type] = fn),
         setTimeout,
         console,
         DOMParser: class {
@@ -132,8 +133,8 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
             }
         },
         krtLiveSync: {
-            subscribe(topic, callbacks) {
-                const room = { topic, callbacks, open: true };
+            subscribe(topic, callbacks, { since }) {
+                const room = { topic, callbacks, since, open: true };
                 page.rooms.push(room);
                 return { unsubscribe: () => (room.open = false) };
             },
@@ -156,13 +157,42 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
         await settle();
     };
     const shown = () => places.map((place) => place.children.join());
-    return { page, tell, shown };
+    const press = () => {
+        let finish;
+        context.setTimeout = (fn) => {
+            finish = fn;
+            return 1;
+        };
+        context.clearTimeout = () => {
+            finish = null;
+        };
+        page.pressed = Object.assign(new context.Node(), { isConnected: true });
+        listeners.pointerdown({ isPrimary: true, button: 0, target: page.pressed });
+        return () => {
+            listeners.pointerup({ isPrimary: true });
+            listeners.click({});
+            finish();
+        };
+    };
+    return { page, tell, shown, press };
 }
 
 /** The select of the unit, as its choice of a loadout finds it. */
 const field = (value, version) => ({ value, dataset: { url: '/choice', version } });
 
 const cases = {
+    async 'a peer refresh keeps a pressed loadout control until its click'() {
+        const { page, shown, press } = await open({
+            answers: [lines('alpha=1'), lines('alpha=2')],
+        });
+        const release = press();
+        page.rooms[0].callbacks.onChanged();
+        await settle();
+        assert.equal(shown()[1], 'alpha=1');
+        release();
+        await settle();
+        assert.equal(shown()[1], 'alpha=2');
+    },
     async 'one request fills the table and the units'() {
         const { page, shown } = await open({ answers: [lines('table=1 alpha=1')] });
         assert.deepEqual(page.reads, ['/lines']);
@@ -186,6 +216,37 @@ const cases = {
         await tell(true);
         assert.deepEqual(shown(), ['table=1', '', 'bravo=1']);
         assert.equal(page.rooms.length, 1);
+    },
+    async 'the room is joined with the mark of the answer that is shown'() {
+        const headers = { 'X-Live-Sync-Mark': '0123456789abcdef.7' };
+        const marked = () => Promise.resolve(new Response('table=1', { headers }));
+        const { page, tell } = await open({ readable: 'false', answers: [marked] });
+        await tell(true);
+        assert.deepEqual(
+            page.rooms.map((room) => room.since),
+            ['0123456789abcdef.7'],
+        );
+    },
+    async 'a refused reader joins no room, a failed reading does'() {
+        const outside = await open({ answers: [refused(403)] });
+        assert.equal(outside.page.rooms.length, 0);
+        const failed = await open({ answers: [refused(500)] });
+        assert.equal(failed.page.rooms.length, 1);
+    },
+    async 'a broken response body leaves the loadouts listening for a later change'() {
+        const broken = new Response('', { headers: { 'X-Live-Sync-Mark': 'unread.42' } });
+        broken.text = async () => {
+            throw new TypeError('connection closed');
+        };
+        const { page, shown } = await open({
+            answers: [async () => broken, lines('table=2 alpha=2')],
+        });
+        assert.deepEqual(page.errors, ['failed']);
+        assert.equal(page.rooms.length, 1);
+        assert.equal(page.rooms[0].since, undefined);
+        page.rooms[0].callbacks.onChanged();
+        await settle();
+        assert.deepEqual(shown(), ['table=2', 'alpha=2', '']);
     },
     async 'a peer change shows the loadouts and an open window anew'() {
         const { page, shown } = await open({
@@ -224,7 +285,11 @@ const cases = {
     async 'an older answer never replaces a newer one'() {
         let late = () => {};
         const slow = () => new Promise((resolve) => (late = resolve));
-        const { page, shown } = await open({ answers: [slow, lines('table=2')] });
+        const { page, shown } = await open({
+            answers: [lines('table=0'), slow, lines('table=2')],
+        });
+        page.rooms[0].callbacks.onChanged();
+        await settle();
         page.rooms[0].callbacks.onChanged();
         await settle();
         late(await lines('table=1')());

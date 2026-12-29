@@ -32,11 +32,12 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -45,21 +46,27 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * Pins the server-rendered section keys (REQ-FE-010, ADR-0289): a signed-in caller's head carries
  * one meta element per {@link LiveSyncTopicClass} with exactly its {@link
- * LiveSyncTopicClass#allowedSections()}, the single source the page modules read, and a signed-out
- * visitor's head carries none.
+ * LiveSyncTopicClass#allowedSections()}, the single source the page modules read, and the mark of
+ * its state (REQ-FE-015); a signed-out visitor's head carries neither.
  */
 @SpringBootTest
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+@RequiredArgsConstructor
 class LiveSyncSectionKeysTest {
 
   private static final Pattern META = Pattern.compile("<meta\\b[^>]*krt-live-sync-sections[^>]*>");
+
+  private static final Pattern MARK_META = Pattern.compile("<meta\\b[^>]*krt-live-sync-mark[^>]*>");
 
   private static final Pattern TOPIC_CLASS = Pattern.compile("data-topic-class=\"([A-Z_]+)\"");
 
   private static final Pattern CONTENT = Pattern.compile("content=\"([^\"]*)\"");
 
-  @Autowired private WebApplicationContext context;
+  private final WebApplicationContext context;
 
-  @Autowired private LiveSyncSectionKeys sectionKeys;
+  private final LiveSyncSectionKeys sectionKeys;
+
+  private final LiveSyncMarkFilter markFilter;
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
@@ -81,10 +88,9 @@ class LiveSyncSectionKeysTest {
   }
 
   @Test
-  void aSignedOutVisitorsHeadCarriesNoSectionKeys() throws Exception {
-    MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+  void aSignedOutVisitorsHeadCarriesNeitherSectionKeysNorAMark() throws Exception {
     String html =
-        mockMvc
+        mockMvc()
             .perform(get("/impressum"))
             .andExpect(status().isOk())
             .andReturn()
@@ -92,20 +98,22 @@ class LiveSyncSectionKeysTest {
             .getContentAsString();
 
     assertThat(META.matcher(html).find()).as("section keys in a signed-out head").isFalse();
+    assertThat(MARK_META.matcher(html).find()).as("mark in a signed-out head").isFalse();
+  }
+
+  @Test
+  void aSignedInCallersHeadCarriesAReadableMark() throws Exception {
+    Matcher meta = MARK_META.matcher(signedInPage());
+    assertThat(meta.find()).as("mark in a signed-in head").isTrue();
+    Matcher content = CONTENT.matcher(meta.group());
+    assertThat(content.find()).as(meta.group()).isTrue();
+
+    assertThat(LiveSyncMark.parse(content.group(1))).as(meta.group()).isNotNull();
   }
 
   @Test
   void theHeadRendersOneMetaPerTopicClassWithItsWhitelist() throws Exception {
-    MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    String html =
-        mockMvc
-            .perform(
-                get("/impressum")
-                    .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+    String html = signedInPage();
 
     Matcher matcher = META.matcher(html);
     Map<String, Set<String>> rendered = new HashMap<>();
@@ -126,5 +134,23 @@ class LiveSyncSectionKeysTest {
           .as("rendered keys of %s", topicClass)
           .containsExactlyInAnyOrderElementsOf(topicClass.allowedSections());
     }
+  }
+
+  private String signedInPage() throws Exception {
+    return mockMvc()
+        .perform(
+            get("/impressum")
+                .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  private MockMvc mockMvc() {
+    return MockMvcBuilders.webAppContextSetup(context)
+        .addFilters(markFilter)
+        .apply(springSecurity())
+        .build();
   }
 }

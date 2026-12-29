@@ -184,10 +184,13 @@ test('a signal of the mission is followed at once', async () => {
     assert.match(page.toasts().join(), /mission\.flight\.foreign/);
 });
 
-test('a change from before the room was joined is not missed', async () => {
+test('a mission flight reads again only if it missed a change before joining', async () => {
     const page = await openMission();
+    for (const room of page.rooms.get(ROOM)) room.onSubscribed?.();
+    await settle();
+    assert.deepEqual(page.urls, [`GET ${HOME}/flight`]);
     page.backend.state = later(page.backend.state, { step: 1 });
-    for (const { onSubscribed } of page.rooms.get(ROOM)) onSubscribed();
+    for (const { onResync } of page.rooms.get(ROOM)) onResync();
     await settle();
     assert.match(page.list(), /data-map-flight-step="1"/);
 });

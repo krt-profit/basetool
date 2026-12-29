@@ -55,6 +55,7 @@ const STUBS = {
 };
 
 const SOURCE = `${flattenModule('kernel/krt-page-sections.js', STUBS)}\nwindow.krtPageSections = krtPageSections;`;
+const WITH_RECEIVER = `${flattenModule('kernel/krt-page-sections.js', UI_STUBS)}\nwindow.krtPageSections = krtPageSections;`;
 
 let failures = 0;
 
@@ -99,6 +100,10 @@ function fakeElement(id, children = 0) {
             attrs.set(k, v);
         },
         getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        hasAttribute: (k) => attrs.has(k),
+        removeAttribute: (k) => attrs.delete(k),
+        matches: () => false,
+        querySelector: () => null,
         querySelectorAll: (sel) => (sel === '[data-version]' ? versioned : []),
         addEventListener() {},
         contains: () => false,
@@ -114,8 +119,9 @@ function fakeElement(id, children = 0) {
  * @param {Record<string, string>} serverKeys the rendered section keys by topic class, as the head's
  *     meta elements carry them
  * @param {string[]} failing the fragments the server cannot render
+ * @param {string} source the page sections with a recording or real live-sync receiver
  */
-function harness(writes = [], serverKeys = {}, failing = []) {
+function harness(writes = [], serverKeys = {}, failing = [], source = SOURCE) {
     const calls = [];
     const elements = {
         '#a': fakeElement('a', 2),
@@ -157,7 +163,7 @@ function harness(writes = [], serverKeys = {}, failing = []) {
                 }
                 return elements[sel] || null;
             },
-            querySelectorAll: () => [],
+            querySelectorAll: (sel) => (elements[sel] ? [elements[sel]] : []),
             addEventListener() {},
             dispatchEvent() {},
             createElement: () => ({ setAttribute() {} }),
@@ -179,9 +185,17 @@ function harness(writes = [], serverKeys = {}, failing = []) {
     context.window.scrollY = 0;
     context.window.scrollTo = () => {};
     vm.createContext(context);
-    vm.runInContext(SOURCE, context);
+    vm.runInContext(source, context);
     context.window.krtI18nText = (v, k) => v || k;
-    return { krtPageSections: context.krtPageSections, calls, elements, ui, live, reports };
+    return {
+        krtPageSections: context.krtPageSections,
+        calls,
+        elements,
+        ui,
+        live,
+        reports,
+        context,
+    };
 }
 
 /** The declaration every case starts from. */
@@ -315,6 +329,68 @@ await test('a peer frame re-renders only the named section and does not echo', a
     assert.equal(h.elements['#a'].innerHTML, 'old a');
     assert.equal(h.elements['#b'].innerHTML, 'fresh frag-b');
     assert.equal(h.live.sent.length, 0);
+});
+
+await test('a resync waits for edits made while its fragment was loading', async () => {
+    const h = harness([], {}, [], WITH_RECEIVER);
+    const { context, elements } = h;
+    const events = new EventTarget();
+    const timers = [];
+    const reads = [];
+    const form = fakeElement('edit');
+    const save = {};
+    form.contains = (node) => node === save;
+    elements['#a'].contains = form.contains;
+    elements['#a'].querySelector = (selector) =>
+        selector === 'form[data-krt-unsaved]' && form.hasAttribute('data-krt-unsaved')
+            ? form
+            : null;
+    context.CustomEvent = CustomEvent;
+    context.setTimeout = (fn) => timers.push(fn);
+    let pill = null;
+    Object.assign(context.document, {
+        addEventListener: events.addEventListener.bind(events),
+        dispatchEvent: events.dispatchEvent.bind(events),
+        getElementById: (id) => (pill?.id === id ? pill : null),
+        createElement: () =>
+            Object.assign(new EventTarget(), {
+                remove() {
+                    pill = null;
+                },
+            }),
+        body: {
+            appendChild(button) {
+                pill = button;
+            },
+        },
+    });
+    const sections = h.krtPageSections.create(
+        declaration({
+            topic: null,
+            receiver: {
+                retargetable: true,
+                refresh(keys, run) {
+                    reads.push(run(keys));
+                },
+            },
+        }),
+    );
+    sections.receiver.apply(null);
+    timers.shift()();
+    assert.equal(fragmentCalls(h).length, 2);
+    context.markUnsaved(form);
+    assert.deepEqual(plain(await reads[0]), [false, true]);
+    assert.equal(elements['#a'].innerHTML, 'old a');
+    assert.equal(elements['#b'].innerHTML, 'fresh frag-b');
+    assert.ok(pill);
+    pill.dispatchEvent(new Event('click'));
+    assert.equal(fragmentCalls(h).length, 2);
+    context.document.activeElement = save;
+    context.clearUnsaved(form);
+    assert.deepEqual(plain(await reads[1]), [true]);
+    assert.equal(fragmentCalls(h).length, 3);
+    assert.equal(elements['#a'].innerHTML, 'fresh frag-a');
+    assert.equal(pill, null);
 });
 
 await test('a refresh tells the receiver which sections are current once they are', async () => {

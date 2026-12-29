@@ -1,6 +1,6 @@
 # ADR-0094 — Tool-wide topic-room live sync over one multiplexed WebSocket with Redis pub/sub fan-out
 
-- **Status:** Accepted (amended 2026-10-01, 2026-11-14, 2026-11-23 — the job-order create publishes from the backend, [ADR-0407](0407-job-orders-on-the-exchange.md))
+- **Status:** Accepted (amended 2026-10-01, 2026-11-14, 2026-11-23 — the job-order create publishes from the backend, [ADR-0407](0407-job-orders-on-the-exchange.md); 2026-12-27 — the first join, [ADR-0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md))
 - **Date:** 2026-07-10
 - **Deciders:** @greluc
 - **Related:** REQ-FE-015 · REQ-FE-010 · REQ-NOTIF-006/-010 · REQ-OBS-011 · ADR-0031 (mission relay — generalized here) · ADR-0016 (notification SSE — its Redis deferral is discharged here) · ADR-0079 (Redis AOF/noeviction) · ADR-0084 (readiness excludes optional externals) · ADR-0085 (5000-account capacity) · #1102 · #1115 · #1120 · #1241 · #1243 (publish-amplification bounds) · #1236 (legacy-alias removal) · #1307/#1309 (Lager) · #1235 (Phase-3 completion)
@@ -201,7 +201,8 @@ concurrent) on both apps so a socket surge can never hit "too many open files".
   notification SSE rides the same pattern on the backend.
 - **Multi-instance correctness for change propagation and SSE** the moment a second replica
   ships; a Redis outage degrades to single-instance behaviour with polling as the SSE
-  fallback. Delivery stays best-effort (reconnect resync recovers; no ordering guarantees).
+  fallback. Delivery stays best-effort (reconnect resync recovers; no ordering guarantees). A change
+  between loading a page and its first join is recovered as [ADR-0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) says.
 - **Peers stop 409ing on stale versions** on every covered surface: a peer's fragment
   re-render ships fresh `data-version`/`data-field-version` attributes (the ADR-0031 benefit,
   now tool-wide — the #1120 party-lead stale-version defect class disappears structurally).

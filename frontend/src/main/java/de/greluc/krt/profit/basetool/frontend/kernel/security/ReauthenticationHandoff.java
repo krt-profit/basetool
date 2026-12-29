@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.security;
 
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.RequestHeaders.isAjax;
+
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -71,16 +73,6 @@ final class ReauthenticationHandoff {
     } else {
       response.sendRedirect(path);
     }
-  }
-
-  /**
-   * Identifies an XHR's explicit background marker.
-   *
-   * @param request the request to inspect
-   * @return whether the browser marked an AJAX request
-   */
-  static boolean isAjax(@NotNull HttpServletRequest request) {
-    return "XMLHttpRequest".equals(request.getHeader("X-Requested-With"));
   }
 
   /**

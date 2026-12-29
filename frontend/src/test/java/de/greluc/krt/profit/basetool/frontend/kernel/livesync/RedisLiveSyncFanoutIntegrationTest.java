@@ -20,11 +20,14 @@
 package de.greluc.krt.profit.basetool.frontend.kernel.livesync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
@@ -54,7 +57,8 @@ import org.testcontainers.utility.DockerImageName;
  * End-to-end integration test for {@link RedisLiveSyncFanout} against a real Redis in
  * Testcontainers (ADR-0094, ADR-0126): a {@code changed} signal and an editor-presence snapshot
  * published by one instance each reach a peer instance's handler on their own channel, while the
- * publisher skips its own looped-back message.
+ * publisher skips its own looped-back message. A lost subscription lets the handler forget what it
+ * noted (REQ-FE-015).
  */
 @Testcontainers
 class RedisLiveSyncFanoutIntegrationTest {
@@ -169,6 +173,22 @@ class RedisLiveSyncFanoutIntegrationTest {
         .isFalse();
   }
 
+  @Test
+  void aSubscriptionThatWasLost_letsTheHandlerForgetItsChangesWhenItIsBack() throws Exception {
+    StringRedisTemplate template = new StringRedisTemplate(connectionFactory);
+    template.afterPropertiesSet();
+    LiveSyncWebSocketHandler handler = mock(LiveSyncWebSocketHandler.class);
+    RedisLiveSyncFanout fanout = newFanout(template, "instance-A", handler);
+    listenerContainer.addMessageListener(fanout, new ChannelTopic(CHANNEL));
+    listenerContainer.addMessageListener(fanout, new ChannelTopic(PRESENCE_CHANNEL));
+    awaitSubscriber(PRESENCE_CHANNEL);
+    await().untilAsserted(() -> verify(handler).forgetChanges());
+
+    REDIS.execInContainer("redis-cli", "CLIENT", "KILL", "TYPE", "pubsub");
+
+    await().untilAsserted(() -> verify(handler, times(2)).forgetChanges());
+  }
+
   /**
    * Waits until the server counts a subscriber on the channel, and fails the test when that takes
    * longer than five seconds.
@@ -180,7 +200,6 @@ class RedisLiveSyncFanoutIntegrationTest {
         RedisURI.create(REDIS.getHost(), REDIS.getMappedPort(6379)), List.of(channel), 0);
   }
 
-  @SuppressWarnings("unchecked")
   private RedisLiveSyncFanout newFanout(
       StringRedisTemplate template,
       String instanceId,
@@ -197,16 +216,7 @@ class RedisLiveSyncFanoutIntegrationTest {
             })
         .when(handler)
         .deliverFromFanout(anyString(), anyList());
-    ObjectProvider<LiveSyncWebSocketHandler> provider = mock(ObjectProvider.class);
-    when(provider.getObject()).thenReturn(handler);
-    return new RedisLiveSyncFanout(
-        template,
-        provider,
-        new SimpleMeterRegistry(),
-        mock(CatalogueCacheEviction.class),
-        CHANNEL,
-        PRESENCE_CHANNEL,
-        instanceId);
+    return newFanout(template, instanceId, handler);
   }
 
   /**
@@ -221,7 +231,6 @@ class RedisLiveSyncFanoutIntegrationTest {
    * @param latch counted down on each mirrored snapshot
    * @return the fan-out, not yet subscribed
    */
-  @SuppressWarnings("unchecked")
   private RedisLiveSyncFanout newPresenceFanout(
       StringRedisTemplate template,
       String instanceId,
@@ -240,6 +249,20 @@ class RedisLiveSyncFanoutIntegrationTest {
             })
         .when(handler)
         .deliverPresenceFromFanout(anyString(), anyString(), anyMap());
+    return newFanout(template, instanceId, handler);
+  }
+
+  /**
+   * Builds a fan-out in front of a handler.
+   *
+   * @param template the Redis template it publishes through
+   * @param instanceId the instance id it publishes under and skips on consume
+   * @param handler the handler it delivers to
+   * @return the fan-out, not yet subscribed
+   */
+  @SuppressWarnings("unchecked")
+  private static RedisLiveSyncFanout newFanout(
+      StringRedisTemplate template, String instanceId, LiveSyncWebSocketHandler handler) {
     ObjectProvider<LiveSyncWebSocketHandler> provider = mock(ObjectProvider.class);
     when(provider.getObject()).thenReturn(handler);
     return new RedisLiveSyncFanout(

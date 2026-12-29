@@ -5552,6 +5552,55 @@
         }
       ],
       "description": "Members who show their faction standings to every org unit (REQ-REP-008). Follows what members choose on their profile; not an alert."
+    },
+    {
+      "id": 117,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 392
+      },
+      "type": "timeseries",
+      "title": "Live-sync first joins/hour by answer",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (job, topic_class, outcome) (rate(basetool_livesync_first_join_total[1h])) * 3600",
+          "refId": "A",
+          "legendFormat": "{{job}} · {{topic_class}} · {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "What the relay answered a page that joins a room for the first time (REQ-FE-015, ADR-0505): `current` nothing missed, `changed` a change was missed and the page reads again, `unknown` the relay cannot tell and the page reads again. `unknown` rises after a restart; a steady high share means pages are joined at another replica than the one that rendered them, or that the mark no longer reaches the page. Not an alert."
     }
   ]
 }

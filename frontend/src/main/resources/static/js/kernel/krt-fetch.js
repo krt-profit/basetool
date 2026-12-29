@@ -6,6 +6,7 @@ import {
 import { wasJustDisabled } from '/js/kernel/just-disabled.js';
 import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { answerMark, markPart } from '/js/kernel/krt-live-sync-marks.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { pressSettled } from '/js/kernel/krt-press.js';
 import { clearUnsaved } from '/js/kernel/krt-unsaved-marks.js';
@@ -1141,22 +1142,23 @@ function withoutFragmentParam(url, paramName) {
  *                    history.replaceState
  *  - preserveScroll  unless false, the window scroll position found at the write is restored
  *                    after it
- *  - errorMessage    optional localized error toast when the response is redirected or not OK;
- *                    the container is then left untouched
+ *  - errorMessage    optional localized error toast when the response is redirected or not OK
+ *  - onError         optional local error state for a failed HTTP response or transport error
  *
  * Only a non-redirected 2xx body is injected, and not before a press that began inside the
  * container has ended (REQ-FE-038). Afterwards, contained a.page-btn[href] and a[data-swap][href]
  * anchors re-swap in place. Resolves to true when the container was updated.
  *
  * @param {KrtSwapOpts} opts the swap options
+ * @param {() => boolean} [canApply] checks this request just before writing its fragment or error
  * @returns {Promise<boolean>} true when the container was updated
  */
-function swap(opts) {
+async function swap(opts, canApply) {
     const container = /** @type {SwapContainer | null} */ (
         typeof opts.container === 'string' ? document.querySelector(opts.container) : opts.container
     );
     if (!container) {
-        return Promise.resolve(false);
+        return false;
     }
     const indicator = /** @type {HTMLElement | null | undefined} */ (
         typeof opts.indicator === 'string' ? document.querySelector(opts.indicator) : opts.indicator
@@ -1171,73 +1173,55 @@ function swap(opts) {
     }
     const aborter = typeof AbortController === 'function' ? new AbortController() : null;
     container._krtSwapAbort = aborter;
-    function isCurrent() {
-        return /** @type {SwapContainer} */ (container)._krtSwapSeq === seq;
-    }
-    function hideIndicatorIfCurrent() {
-        if (indicator && isCurrent()) {
-            indicator.hidden = true;
-        }
-    }
-    function releaseAborter() {
-        const owner = /** @type {SwapContainer} */ (container);
-        if (owner._krtSwapAbort === aborter) {
-            owner._krtSwapAbort = null;
-        }
-    }
+    const isCurrent = () => container._krtSwapSeq === seq;
 
     if (indicator) {
         indicator.hidden = false;
     }
-    return get(url, { signal: aborter ? aborter.signal : undefined })
-        .then((res) => {
-            if (!res) {
-                return null;
-            }
-            if (!res.ok) {
-                devWarn('krtFetch.swap bailed: response is not a fragment', {
-                    url,
-                    status: res.status,
-                    redirected: res.redirected,
-                });
-                return null;
-            }
-            return res.text();
-        })
-        .then((html) => {
-            if (!isCurrent()) {
-                return false;
-            }
-            hideIndicatorIfCurrent();
-            releaseAborter();
-            if (html === null) {
-                if (opts.errorMessage) {
-                    errorToast(opts.errorMessage);
-                }
-                devWarn('krtFetch.swap did not update the container', {
-                    url,
-                    container: opts.container,
-                    toasted: !!opts.errorMessage,
-                });
-                return false;
-            }
-            return pressSettled(container).then(() => {
-                if (!isCurrent()) {
-                    return false;
-                }
-                writeFragment(container, html, opts, paramName);
-                return true;
+    /** @type {string | null} */
+    let mark = null;
+    /** @type {string | null} */
+    let html = null;
+    try {
+        const res = await get(url, { signal: aborter?.signal });
+        if (!isCurrent()) return false;
+        if (res?.ok) {
+            mark = answerMark(res);
+            html = await res.text();
+        } else {
+            if (opts.errorMessage) errorToast(opts.errorMessage);
+            devWarn('krtFetch.swap did not update the container', {
+                url,
+                status: res?.status,
+                container: opts.container,
+                toasted: !!opts.errorMessage,
             });
-        })
-        .catch((error) => {
-            hideIndicatorIfCurrent();
-            releaseAborter();
-            const superseded = (error && error.name === 'AbortError') || !isCurrent();
-            if (!superseded) {
-                devWarn('krtFetch.swap transport failure', { url, error });
-            }
+            if (!res) return false;
+        }
+    } catch (error) {
+        if (isAbort(error) || !isCurrent()) return false;
+        devWarn('krtFetch.swap transport failure', { url, error });
+    } finally {
+        if (indicator && isCurrent()) indicator.hidden = true;
+        if (container._krtSwapAbort === aborter) container._krtSwapAbort = null;
+    }
+
+    if (!isCurrent() || (html === null && !opts.onError)) return false;
+    await pressSettled(container);
+    if (!isCurrent()) return false;
+    try {
+        if (canApply?.() === false) return false;
+        if (html === null) {
+            await opts.onError?.();
             return false;
-        });
+        }
+        markPart(container, mark);
+        writeFragment(container, html, opts, paramName);
+        return true;
+    } catch (error) {
+        reportCallbackFailure(error);
+        return false;
+    }
 }
 
 /**

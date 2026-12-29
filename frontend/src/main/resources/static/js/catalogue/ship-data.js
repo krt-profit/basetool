@@ -62,15 +62,20 @@ function manufacturersHoldFocus() {
 /**
  * Re-renders the manufacturer table in place; it lists every manufacturer, so the swap carries
  * neither the ship-type search nor its page.
+ *
+ * @param {KrtSectionGuard} [canApply] the peer refresh guard for both catalogue tables
  */
-function refreshManufacturers() {
-    krtFetch.swap({
-        url: window.location.pathname,
-        container: MANUFACTURERS,
-        fragmentValue: 'manufacturers',
-        history: false,
-        preserveScroll: true,
-    });
+function refreshManufacturers(canApply) {
+    krtFetch.swap(
+        {
+            url: window.location.pathname,
+            container: MANUFACTURERS,
+            fragmentValue: 'manufacturers',
+            history: false,
+            preserveScroll: true,
+        },
+        canApply && (() => canApply('catalogue')),
+    );
 }
 
 /**
@@ -95,10 +100,10 @@ const sections = krtPageSections.create({
     receiver: {
         coalesceMs: 1500,
         busyTest: (sectionKey) => sectionKey === 'catalogue' && manufacturersHoldFocus(),
-        refresh(sectionKeys, run) {
+        refresh(sectionKeys, run, canApply) {
             run(sectionKeys);
             if (sectionKeys.includes('catalogue')) {
-                refreshManufacturers();
+                refreshManufacturers(canApply);
             }
         },
     },
