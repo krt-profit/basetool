@@ -541,6 +541,9 @@ monitoring units are derived from the unit directory rather than listed.
 
 ## Releases and promotion
 
+For disputed inputs, signing identities, outages or incomplete evidence, follow the
+[supply chain incident runbook](supply-chain-response.md) before publishing, retrying or promoting.
+
 ### Cutting a release
 
 Two phases, PR-based; no hand-pushed tag, no tag ever moved.

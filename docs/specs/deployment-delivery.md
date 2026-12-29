@@ -5027,6 +5027,31 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 **Enforced by:** `scripts/check-node-tests.py` (`repo-lint.yml`, `Repository gates` →
 `node-tests / …`) · **Related:** REQ-OPS-037, REQ-OPS-038
 
+### REQ-OPS-089 — Rehearse a supply chain incident and stopped rebuild
+
+**Status:** Accepted
+
+The repository owner follows the [incident runbook](../supply-chain-response.md) for a registry
+outage, suspect dependency, signing identity concern or missing release evidence. Pause affected
+publication, preserve sanitised evidence, trace consumers, review access, rebuild from verified
+inputs and check rollback compatibility. Require recorded decisions for a controlled candidate,
+publication and deployment. Missing evidence keeps the affected operation on hold. The
+[production approval rules](../agents/production-host-access.md) apply to every write.
+
+**Acceptance**
+
+- [x] Exercise the four cases with synthetic evidence at least quarterly and after material changes
+  to signing, deployment or retention. Record decisions, outcomes, gaps, owners and next due date
+  in the [exercise record](../supply-chain-rehearsal.md).
+- [x] On a simulated provisioned host without an installed release, each failed check prevents
+  recording a release or starting services. A recovered set requires signature verification of all
+  six digests before stopped installation. The deployment hold remains until recovery.
+- [x] Include an interrupted pull and verify restoration of the previous pins and configuration.
+  Keep the live restore drill and the production authorisation boundary separate.
+
+**Enforced by:** `scripts/deploy.test.sh` in `deploy-script.yml` and the operator exercise record.
+**Related:** REQ-OPS-015, REQ-OPS-045, REQ-OPS-075.
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not
