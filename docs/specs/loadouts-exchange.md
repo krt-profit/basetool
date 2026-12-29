@@ -285,13 +285,16 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   is active then, and the answer names the mark as `ACTIVE_LOADOUT_GONE`. That is a change like any other: the
   member's pages refresh, an administrator's undo sends its notice, and a later undo does not find the mark
   again.
-- **An undo never deletes the member's own work.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
+- **Undo protects the member's work on retained ships.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
   the client created stays as `CHANGED_AFTERWARDS` while it has such a note.
 - **The loaners are brought in line once, after the loadouts and marks,** so a loaner another ship of the
   undo grants stays. One the member no longer holds takes its loadouts along (REQ-LOADOUT-019). The answer
   to the member's undo names them with the loaner's type, 100 at most and always the total; an
   administrator's undo sends the member the notice of REQ-LOADOUT-055 instead.
+- If a client's ship change ends a loaner, undo cannot recover that loaner's loadouts or shares,
+  including the member's own, even if the loaner returns. This loss is disclosed without another
+  confirmation step. Both the member and administrator undo dialogs warn about the loss.
 - **A loadout the client created stays when the member shared it or chose it for an unfinished mission.** It
   is skipped as `CHANGED_AFTERWARDS`, the page tells the member why, and the ship the client created for it
   stays as well. A share is the member's own when this client did not start it.
@@ -300,7 +303,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   ship's journal state keeps the id and the counters of each loadout. A row without them brings the
   loadouts back as they were when the ship went, and skips each other write to them. The ship has a new id,
   so a second undo that reaches further back does not find it and skips its earlier loadout writes as `GONE`.
-- **A deleted loadout returns under a new id as well.** A second undo that reaches further back does not
+- **A deleted loadout returns under a new id as well.** The member must select it again for each
+  mission that used it. Undo never reattaches the choice, even when it restores the active mark.
+  Both undo dialogs tell the user to select it again. A second undo that reaches further back does not
   recognise it: it skips the client's earlier writes to it as `CHANGED_AFTERWARDS`, and a mark that would go
   back to it is cleared as `ACTIVE_LOADOUT_GONE`, although a loadout of that name is there.
 - **An undo counts as a change by someone else for the next one.** Setting a name, link or slots back

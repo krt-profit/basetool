@@ -216,7 +216,10 @@ per stored loadout it names, whatever counters it sends; emptying or resetting s
 
 **Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
 comes back under a new `loadoutId` with its slots, without its notes and its share. It is active again
-when it was active, unless somebody else moved the ship's active mark since.
+when it was active, unless somebody else moved the ship's active mark since. The member must
+select it again for each mission that used it. Restoring the active mark leaves mission choices
+untouched. If a change to a ship ends a loaner, all loadouts on that loaner and their shares
+are lost, including the member's own. Undo cannot restore them even if the loaner returns.
 Loadouts you created go, unless the member shared one or chose it for an open mission, and names you
 gave from one loadout to another go back. **The shares you started in that span end**, so their codes
 stop working; a share the member started stays. Only when the undo sets a ship back to its earlier
