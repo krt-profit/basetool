@@ -540,7 +540,7 @@ either end.
 | [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted · amended by [ADR-0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) |
 | [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted |
 | [0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md) | Route computations are Redis-held jobs with a shared result cache | Accepted |
-| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted |
+| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted · amended by [ADR-0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) |
 | [0475](0475-trade-routes-on-the-exchange.md) | Trade routes on the exchange | Accepted |
 | [0476](0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md) | Shared routes are frozen copies behind a member-only share code | Accepted · amended by [ADR-0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) |
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
@@ -565,3 +565,4 @@ either end.
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
 | [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |
 | [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |
+| [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |

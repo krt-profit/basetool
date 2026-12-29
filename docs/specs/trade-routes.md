@@ -913,13 +913,17 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   total, brings each ship's profit as close as its budget allows to its share of the effective
   capacity. When every ship can pay for its share of the best cargo of the combined hold, that cargo
   is divided by capacity instead, which loses nothing to rounding.
-- **Search:** a stop order is scored with the combined hold and the summed budgets as one pool;
-  the beam's candidates and the alternatives are then re-planned with the exact per-ship LP and
-  ranked again. A stop order is a candidate once, however often the search meets it. An order with a
-  stop at which the pool finds nothing to do is one as well while some ship cannot pay its share, as
-  a ship may trade there with its own cash; not under maximum profit, where every such detour would
-  tie with the order without it. With a minimum profit a route becomes a candidate only once each
-  ship's own cash reaches it. Only exact plans are shown.
+- **Search** ([ADR-0506](../adr/0506-rank-short-convoy-routes-by-each-ships-budget.md)). The combined hold
+  and summed budgets give a first estimate. For maximum profit with at least one limited budget,
+  the search compares orders of up to four stops by what each ship can pay before choosing the
+  orders to extend and the candidates for answers. It extends an extra batch of starting pairs.
+  Both decisions depend on the order length, regardless of the requested maximum.
+- Other orders use the pooled score for selection. For the fastest route and profit per hour,
+  a stop idle in the pooled plan stays eligible while a ship cannot pay its share and might trade
+  there. With a minimum profit, a route must meet it with each ship paying its own way to qualify.
+  Candidates are ranked again by the exact per-ship plans. Only these plans are shown.
+- A stop order counts once even when several detours reduce to it. Dropping an idle stop leaves
+  the shorter route eligible as an answer.
 - The result shows per ship the shopping list per stop, the capital it needs (peak outlay),
   revenue, profit and aUEC/h (its profit ÷ the convoy duration), and the convoy total.
 - A ship with an unknown leg time makes that leg unknown; an estimated ship makes the route
@@ -1175,6 +1179,8 @@ each ranking are still planned exactly, so the answer holds what was found.
 **Acceptance**
 
 - [x] The quality and monotonicity gates run in `./gradlew check`.
+- [x] The exhaustive comparison covers cash-limited convoys whose best route loses the pooled
+  ranking or whose two-stop trades fall outside the ordinary beam.
 
 **Enforced by:** `SearchQualityTest`
 

@@ -1,0 +1,40 @@
+# ADR-0506 — Rank short convoy routes by each ship's budget
+
+- **Status:** Accepted
+- **Date:** 2026-12-29
+- **Deciders:** Repository owner (@greluc)
+- **Related:** [REQ-TRADE-033, REQ-TRADE-038 and REQ-TRADE-045](../specs/trade-routes.md) · amends [ADR-0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md), decision 5
+
+## Context
+
+A convoy can have cash on a ship with a small hold and space on another that cannot pay for
+the cargo. Ranking orders by the pooled profit can discard the best route before a ship has to
+pay. A separate loss occurs when every pair in a profitable three-stop route ranks below the
+pairs the search grows. In one seeded market even the strongest pair ranked 35th or 36th,
+depending on the fleet. The search grew 24.
+
+## Decision
+
+When a convoy has at least one limited budget and asks for maximum profit, keep the pooled
+estimate for pruning. For orders of up to four stops that survive it, plan by ship before
+ranking both the orders to extend and the candidates for answers. Reuse the split of the pooled
+cargo when each ship can already pay. Grow an extra batch of starting pairs, the size of one
+batch of trade pairs. The default width for these pairs is 48. Later lengths keep the normal
+width. Choose by the length of the order being scored, regardless of the requested maximum.
+
+For longer orders and the other objectives the search keeps the pooled scoring of ADR-0474.
+All answers still use each ship's budget. A candidate counts once even when several detours
+reduce to it. Shortening a candidate leaves the resulting route eligible for publication.
+
+## Consequences
+
+The extra per-ship plans cost CPU time at short lengths. Four stops cover the exhaustive
+quality comparison while bounding the size of these additional linear programs. The search
+uses the existing deadline, interruption checks and partial results. The wider first step
+also benefits longer requests. The search remains heuristic beyond two stops.
+
+## Alternatives considered
+
+- Raising only the finalist count cannot recover an order whose pairs were never extended.
+- Solving every long order ship by ship would spend the time available for exploring further
+  stops on increasingly large linear programs.

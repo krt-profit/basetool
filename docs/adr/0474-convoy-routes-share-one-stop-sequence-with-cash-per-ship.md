@@ -1,6 +1,6 @@
 # ADR-0474 — Convoy routes share one stop sequence with cash per ship
 
-- **Status:** Accepted
+- **Status:** Accepted · decision 5 amended by [ADR-0506](0506-rank-short-convoy-routes-by-each-ships-budget.md)
 - **Date:** 2026-12-21
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`trade-routes.md`](../specs/trade-routes.md) (REQ-TRADE-017, REQ-TRADE-022,

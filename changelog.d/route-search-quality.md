@@ -1,4 +1,4 @@
 ### Fixed
 
-- **Handelsrouten: Verband mit knappem Startkapital.** Fliegen mehrere Schiffe mit begrenztem Startkapital, übersieht
-  die Suche seltener die beste Route.
+- **Handelsrouten.** Bei knappem Startkapital findet die Suche häufiger die gewinnstärkste
+  Route für den Konvoi. Beim Optimieren bleibt auch die schnellste Route ohne unnötigen Zwischenstopp verfügbar.
