@@ -101,6 +101,7 @@ async function open(isRead) {
     }
     const scope = new HTMLSelectElement({ value: 'alpha' });
     const error = new HTMLElement();
+    let pill = null;
     const byId = {
         'mission-template-workspace': new HTMLElement({
             dataset: { listUrl: '/missions/templates/list', listError: 'not read' },
@@ -116,10 +117,11 @@ async function open(isRead) {
     };
     const context = vm.createContext({
         __page: {
-            async swap({ url }) {
+            async swap({ url }, canApply) {
                 const owner = new URLSearchParams(url.split('?')[1]).get('ownerId');
                 reads.push(owner);
-                return isRead(owner);
+                const ok = await isRead(owner);
+                return ok && (!canApply || canApply());
             },
             editor: { form: new HTMLElement(), draftAdapter: {} },
         },
@@ -135,9 +137,16 @@ async function open(isRead) {
         document: {
             activeElement: null,
             addEventListener() {},
-            getElementById: (id) => byId[id] ?? null,
+            body: { appendChild: (element) => (pill = element) },
+            createElement: () =>
+                new HTMLElement({
+                    remove() {
+                        pill = null;
+                    },
+                }),
+            getElementById: (id) => byId[id] ?? (pill?.id === id ? pill : null),
             querySelector: (selector) => bySelector[selector] ?? null,
-            querySelectorAll: () => [],
+            querySelectorAll: (sel) => (bySelector[sel] ? [bySelector[sel]] : []),
         },
     });
     context.window = context;
@@ -160,6 +169,15 @@ async function open(isRead) {
         joins,
         error,
         scope,
+        focusList() {
+            const list = byId['mission-template-list'];
+            list.contains = (node) => node === list;
+            context.document.activeElement = list;
+        },
+        resume() {
+            context.document.activeElement = null;
+            pill.listeners.click();
+        },
         settle,
         choose: async (owner) => {
             scope.value = owner;
@@ -176,6 +194,22 @@ async function open(isRead) {
         },
     };
 }
+
+test('a peer response delayed by focus leaves the owner and error state alone', async () => {
+    let focus = false;
+    const page = await open(() => {
+        if (focus) page.focusList();
+        return true;
+    });
+    focus = true;
+    await page.change('alpha');
+    assert.equal(page.error.hidden, true);
+    assert.deepEqual(page.joins, ['alpha']);
+    focus = false;
+    page.resume();
+    await page.settle();
+    assert.deepEqual(page.reads, ['alpha', 'alpha', 'alpha']);
+});
 
 test('a list that cannot be read is read once per announced change', async () => {
     const page = await open(() => false);

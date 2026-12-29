@@ -1781,7 +1781,10 @@ section whose container holds an edited, unsaved form counts as busy like a focu
 REQ-FE-024): it waits behind the pill and re-renders once that form is saved or reset, while every
 section without edits refreshes at once. A peer refresh checks again immediately before the fragment
 is written, including after a held press. An edit begun during the request keeps the old markup and
-its mark until the deferred section can be read again.
+its mark until the deferred section can be read again. A deferred read preserves the selected scope
+without reporting a transport error. One updates button releases the ready sections of all receivers
+sharing it and stays until the last pending section is clear. A widget affected by multiple keys
+in one update is fetched once.
 
 **A page misses no change before its first join** ([ADR-0505](../adr/0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md)).
 Every state a page shows has a mark, `<instance>.<ticks>` of the frontend's monotonic clock counted from a random number, which

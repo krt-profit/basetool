@@ -29,6 +29,7 @@ import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { answerMark } from '/js/kernel/krt-live-sync-marks.js';
+import { isHeld, pressSettled } from '/js/kernel/krt-press.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { placeLoadoutLines } from '/js/loadout/loadout-places.js';
 import { initLoadoutWindow } from '/js/loadout/loadout-window.js';
@@ -92,8 +93,13 @@ function initMissionLoadouts(pane) {
             close();
             return;
         }
-        if (html !== null) clearOthers(placeLoadoutLines(document, html));
-        else showFrontendErrorToast(pane.dataset.loadError || '');
+        if (html !== null) {
+            for (const place of document.querySelectorAll('[data-loadout-place]')) {
+                if (isHeld(place)) await pressSettled(place);
+            }
+            if (turn !== latest || choosing.size) return;
+            clearOthers(placeLoadoutLines(document, html));
+        } else showFrontendErrorToast(pane.dataset.loadError || '');
         room ??= krtLiveSync.subscribe(
             pane.dataset.topic || '',
             { onResync: changed, onChanged: changed },

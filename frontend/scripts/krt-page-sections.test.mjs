@@ -163,7 +163,7 @@ function harness(writes = [], serverKeys = {}, failing = [], source = SOURCE) {
                 }
                 return elements[sel] || null;
             },
-            querySelectorAll: () => [],
+            querySelectorAll: (sel) => (elements[sel] ? [elements[sel]] : []),
             addEventListener() {},
             dispatchEvent() {},
             createElement: () => ({ setAttribute() {} }),

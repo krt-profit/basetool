@@ -68,7 +68,7 @@ const STUBS = {
     '/js/kernel/unsaved-changes.js': 'function resetUnsavedChanges() {}',
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
-        '  swap(opts) { return __page.swap(opts); },',
+        '  swap(opts, canApply) { return __page.swap(opts, canApply); },',
         '  write(opts) { return __page.write(opts); },',
         '};',
         'const krtSessionGate = { redirect() {} };',
@@ -399,7 +399,9 @@ function page(search = '') {
              * @param {{ url: string, container: string, fragmentValue: string }} opts the swap
              * @returns {Promise<boolean>} true
              */
-            swap(opts) {
+            swap(opts, canApply) {
+                if (opts.fragmentValue === 'manufacturers') document.beforeManufacturers?.();
+                if (canApply && !canApply()) return Promise.resolve(false);
                 swaps.push({
                     url: opts.url,
                     container: opts.container,
@@ -508,6 +510,19 @@ await test('a loaners frame re-renders the ship-type list alone', async () => {
     assert.deepEqual(p.swaps, [
         { url: '/ship-data', container: '#ship-types-results', fragmentValue: 'results' },
     ]);
+});
+
+await test('focus acquired during a manufacturer read defers its response', async () => {
+    const p = page();
+    p.document.beforeManufacturers = () => {
+        p.document.activeElement = p.manufacturers.querySelector('button');
+    };
+    p.frame(['catalogue']);
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.container),
+        ['#ship-types-results'],
+    );
+    assert.notEqual(p.pill(), null);
 });
 
 await test('a catalogue frame waits behind the pill while the manufacturer table holds the focus', async () => {

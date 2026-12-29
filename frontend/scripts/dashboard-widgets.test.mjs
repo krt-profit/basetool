@@ -44,6 +44,8 @@ function dashboard(...answers) {
     const body = item.querySelector('[data-widget-body]');
     const joined = [];
     const swapped = [];
+    const timers = [];
+    const socket = {};
     const urls = [];
     document.addEventListener('krt:swapped', (event) => swapped.push(event.detail.container));
     const context = {
@@ -58,7 +60,10 @@ function dashboard(...answers) {
         location: { origin: 'https://example.test', protocol: 'https:', host: 'example.test' },
         scrollTo() {},
         addEventListener: document.addEventListener,
-        setTimeout,
+        setTimeout(callback, delay) {
+            if (delay >= 1500 && delay < 3000) return timers.push(callback);
+            return setTimeout(callback, delay);
+        },
         clearTimeout,
         async fetch(url) {
             urls.push(new URL(url, context.location.origin));
@@ -67,7 +72,9 @@ function dashboard(...answers) {
         WebSocket: class {
             static OPEN = 1;
             readyState = 1;
-            addEventListener() {}
+            addEventListener(type, receive) {
+                socket[type] = receive;
+            }
             send(frame) {
                 joined.push(JSON.parse(frame));
             }
@@ -75,7 +82,14 @@ function dashboard(...answers) {
     };
     context.window = context;
     vm.runInNewContext(SOURCE, context);
-    return { body, document, joined, swapped, urls, load: () => context.loadWidget(item) };
+    const change = () => {
+        const send = (frame) =>
+            socket.message({ data: JSON.stringify({ topic: 'inventory', ...frame }) });
+        send({ type: 'subscribed', missed: false, mark: MARK });
+        send({ type: 'changed', sections: ['stock', 'stock-levels'], mark: '0123456789abcdef.9' });
+        timers.shift()();
+    };
+    return { body, document, joined, swapped, urls, change, load: () => context.loadWidget(item) };
 }
 
 /** A marked stock fragment. */
@@ -131,6 +145,18 @@ test('a press inside the widget holds the swap until the click', async () => {
     page.document.dispatchEvent({ type: 'click' });
     await load;
     assert.equal(page.body.textContent, 'stock');
+});
+
+test('one inventory change reads each widget once and respects focus acquired during the read', async () => {
+    const page = dashboard(new Response('<button>stock</button>'), stock(), stock());
+    await page.load();
+    const button = page.body.querySelector('button');
+    page.change();
+    button.focus();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.urls.length, 2);
+    assert.equal(button.isConnected, true);
+    assert.ok(page.document.getElementById('krt-livesync-pill'));
 });
 
 test('a failed widget offers a retry without joining the room', async () => {

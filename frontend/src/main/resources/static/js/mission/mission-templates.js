@@ -118,6 +118,7 @@ function setup(workspace, panel, scope, createButton, list, listError) {
         showListError('');
         const [updated] = await refresh();
         if (sequence !== listSequence || requestedScope !== scope.value) return;
+        if (!updated && !retarget && sections.receiver?.isDeferred('list')) return;
         if (updated) {
             renderedScope = requestedScope;
             renderedPage =

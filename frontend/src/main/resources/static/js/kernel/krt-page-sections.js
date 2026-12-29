@@ -311,7 +311,7 @@ function create(config) {
                 /** @param {string[]} sectionKeys the sections to re-render without a broadcast */
                 const run = (sectionKeys) => refresh(sectionKeys, { broadcast: false }, canApply);
                 if (typeof receiverCfg.refresh === 'function') {
-                    receiverCfg.refresh(list, run);
+                    receiverCfg.refresh(list, run, canApply);
                 } else {
                     run(list);
                 }

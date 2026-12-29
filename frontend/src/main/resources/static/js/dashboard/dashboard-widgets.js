@@ -276,8 +276,8 @@ function followHangarRoom(topic) {
         topic,
         sections: { ships: { container: widgetBodies(['HANGAR_READINESS']) } },
         coalesceMs: 1500,
-        refresh() {
-            reloadType('HANGAR_READINESS');
+        refresh(_keys, canApply) {
+            reloadType('HANGAR_READINESS', () => canApply('ships'));
         },
     });
 }
@@ -307,10 +307,12 @@ function followRoom(type) {
             ]),
         ),
         coalesceMs: 1500,
-        refresh(keys) {
-            keys.forEach((key) => {
-                (sections[key] ?? []).forEach(reloadType);
-            });
+        refresh(keys, canApply) {
+            const types = new Set(keys.flatMap((key) => sections[key] ?? []));
+            for (const name of types) {
+                const affected = keys.filter((key) => sections[key]?.includes(name));
+                reloadType(name, () => affected.every(canApply));
+            }
         },
     });
 }
@@ -330,16 +332,20 @@ const AFTER_LOAD = {
  * leaves the others alone. An instance the active context does not offer loads nothing.
  *
  * @param {HTMLElement} item the instance
+ * @param {() => boolean} [canApply] the peer refresh guard for this widget
  * @returns {Promise<void>} settles when the body is in place
  */
-export async function loadWidget(item) {
+export async function loadWidget(item, canApply) {
     const body = item.querySelector('[data-widget-body]');
     if (!body || item.dataset.available !== 'true') return;
-    const updated = await krtFetch.swap({
-        url: widgetUrl(item),
-        container: body,
-        onError: () => showError(item, body),
-    });
+    const updated = await krtFetch.swap(
+        {
+            url: widgetUrl(item),
+            container: body,
+            onError: () => showError(item, body),
+        },
+        canApply,
+    );
     if (!updated || !body.isConnected) return;
     const type = item.dataset.widgetType ?? '';
     followRoom(type);
@@ -357,12 +363,13 @@ export async function loadWidget(item) {
  * Loads every instance of a widget type again.
  *
  * @param {string} type the widget type name
+ * @param {() => boolean} [canApply] the peer refresh guard for these instances
  */
-function reloadType(type) {
+function reloadType(type, canApply) {
     dashboardItems()
         .filter((item) => item.dataset.widgetType === type)
         .forEach((item) => {
-            loadWidget(item);
+            loadWidget(item, canApply);
         });
 }
 
@@ -432,9 +439,10 @@ export function wireLiveUpdates() {
             },
         },
         coalesceMs: 1500,
-        refresh() {
-            reloadType('UPCOMING_DAYS');
-            reloadType('NEXT_MISSION');
+        refresh(_keys, canApply) {
+            const ready = () => canApply('list');
+            reloadType('UPCOMING_DAYS', ready);
+            reloadType('NEXT_MISSION', ready);
         },
     });
     document.addEventListener(NOTIFICATION_EVENT, () => {

@@ -356,6 +356,7 @@ interface KrtPageSectionsConfig {
         refresh?: (
             sectionKeys: string[],
             run: (sectionKeys: string[]) => Promise<boolean[]>,
+            canApply: KrtSectionGuard,
         ) => void;
         /** Maps the sections a peer changed to the sections to re-render. */
         expand?: (sectionKeys: string[]) => string[];
@@ -572,6 +573,8 @@ interface KrtReceiver {
      * sections that were re-rendered and drops the changes known at the start.
      */
     beginRefresh(): (refreshed: string[]) => void;
+    /** Whether the updates button holds this section for a later read. */
+    isDeferred(sectionKey: string): boolean;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }

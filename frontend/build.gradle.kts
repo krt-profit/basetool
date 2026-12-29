@@ -947,10 +947,8 @@ val testMissionTemplatesJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-page-sections.js"),
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/mission/mission-templates.js"),
     )
   }
@@ -1079,11 +1077,7 @@ val testKrtFetchSwapPressJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
-    )
-    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
-    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-press.js"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testPageSectionsJs =
@@ -1731,11 +1725,8 @@ val testMissionLoadoutsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
-    )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.files(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/mission-loadouts.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-places.js"),
     )

@@ -633,6 +633,7 @@ function fakeForm(controls = []) {
  */
 function fakeContainer(forms = [], others = []) {
     return {
+        closest: () => null,
         contains: (node) => others.includes(node) || forms.some((form) => form.contains(node)),
         matches: () => false,
         querySelector: (sel) =>
@@ -670,6 +671,7 @@ function sectionPage() {
             return true;
         },
         querySelectorAll: (sel) => {
+            if (containers[sel]) return [containers[sel]];
             if (!sel.startsWith('.krt-modal-overlay')) return [];
             const seesQuestions = !sel.includes(':not(.krt-confirm-overlay)');
             return modal.open || (modal.asks && seesQuestions) ? [{}] : [];
@@ -716,6 +718,33 @@ function signalReceiver() {
         ws.message({ type: 'changed', topic: 'refinery-order:1', sections });
     return { h, ws, fake, receiver, refreshed, flush, change };
 }
+
+test('receivers sharing one updates button release only the sections ready to refresh', () => {
+    const fake = sectionPage();
+    const h = harness(0.5, fake.page);
+    const refreshed = [];
+    const receive = (key) =>
+        h.sync.createReceiver({
+            sections: { [key]: { container: `#${key}` } },
+            refresh: (keys) => refreshed.push(...keys),
+        });
+    const first = receive('order');
+    const second = receive('deleted');
+    fake.modal.open = true;
+    first.apply(null);
+    second.apply(null);
+    assert.equal(fake.pills.length, 1);
+    const [pill] = fake.pills;
+    fake.modal.open = false;
+    h.document.activeElement = fake.filterField;
+    pill.listeners.click();
+    assert.deepEqual(refreshed, ['deleted']);
+    assert.equal(pill.removed, false);
+    h.document.activeElement = null;
+    pill.listeners.click();
+    assert.deepEqual(refreshed, ['deleted', 'order']);
+    assert.equal(pill.removed, true);
+});
 
 test('a resync refreshes every section except a signal section', () => {
     const r = signalReceiver();

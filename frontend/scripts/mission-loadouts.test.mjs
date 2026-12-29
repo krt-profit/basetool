@@ -94,7 +94,7 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
         name,
         children: [],
         getAttribute: () => name,
-        contains: () => false,
+        contains: (node) => node === page.pressed && name === 'alpha',
         replaceChildren(...nodes) {
             this.children = nodes;
         },
@@ -108,7 +108,8 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
         AbortController,
         AbortSignal,
         URL,
-        addEventListener() {},
+        Node: class {},
+        addEventListener: (type, fn) => (listeners[type] = fn),
         setTimeout,
         console,
         DOMParser: class {
@@ -156,13 +157,42 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
         await settle();
     };
     const shown = () => places.map((place) => place.children.join());
-    return { page, tell, shown };
+    const press = () => {
+        let finish;
+        context.setTimeout = (fn) => {
+            finish = fn;
+            return 1;
+        };
+        context.clearTimeout = () => {
+            finish = null;
+        };
+        page.pressed = Object.assign(new context.Node(), { isConnected: true });
+        listeners.pointerdown({ isPrimary: true, button: 0, target: page.pressed });
+        return () => {
+            listeners.pointerup({ isPrimary: true });
+            listeners.click({});
+            finish();
+        };
+    };
+    return { page, tell, shown, press };
 }
 
 /** The select of the unit, as its choice of a loadout finds it. */
 const field = (value, version) => ({ value, dataset: { url: '/choice', version } });
 
 const cases = {
+    async 'a peer refresh keeps a pressed loadout control until its click'() {
+        const { page, shown, press } = await open({
+            answers: [lines('alpha=1'), lines('alpha=2')],
+        });
+        const release = press();
+        page.rooms[0].callbacks.onChanged();
+        await settle();
+        assert.equal(shown()[1], 'alpha=1');
+        release();
+        await settle();
+        assert.equal(shown()[1], 'alpha=2');
+    },
     async 'one request fills the table and the units'() {
         const { page, shown } = await open({ answers: [lines('table=1 alpha=1')] });
         assert.deepEqual(page.reads, ['/lines']);

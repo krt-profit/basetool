@@ -5,6 +5,9 @@ import { holdsUnsaved, UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-mark
 
 const DEFAULT_COALESCE_MS = 400;
 
+/** @type {WeakMap<Element, Set<() => void>>} receivers with pending changes behind each button */
+const pendingRefreshes = new WeakMap();
+
 /**
  * @typedef {KrtLiveSyncHandlers & { since: string | null, missedBeforeJoin: boolean }} RoomListener
  * A listener, its state and whether it joined after a change that overtook the acknowledgement.
@@ -56,6 +59,7 @@ const syncSocket = (function () {
     const RESUBSCRIBE_BASE_MS = 1000;
     const RESUBSCRIBE_MAX_MS = 30000;
     const RESUBSCRIBE_MAX_ATTEMPTS = 5;
+    /** @type {Record<string, TopicEntry>} */
     const topics = Object.create(null);
     /** @type {{topic: string, sections: string[]}[]} */
     const publishBuffer = [];
@@ -333,6 +337,7 @@ const syncSocket = (function () {
                 presence: null,
             });
             const since = options?.since === undefined ? pageMark() : options.since;
+            /** @type {RoomListener} */
             const listener = {
                 ...handlers,
                 since,
@@ -456,19 +461,18 @@ function createReceiver(cfg) {
             return true;
         }
         const sel = sectionContainers[sectionKey];
-        const container = sel && document.querySelector(sel);
         const active = document.activeElement;
         const focusSettled = !!settledForm && !!active && settledForm.contains(active);
-        if (container && active && !focusSettled && container.contains(active)) {
-            return true;
+        const containers = sel ? document.querySelectorAll(sel) : [];
+        for (const container of containers) {
+            if (
+                (active && !focusSettled && container.contains(active)) ||
+                holdsUnsaved(container)
+            ) {
+                return true;
+            }
         }
-        if (container && holdsUnsaved(container)) {
-            return true;
-        }
-        if (typeof extraBusyTest === 'function') {
-            return !!extraBusyTest(sectionKey, container);
-        }
-        return false;
+        return !!extraBusyTest?.(sectionKey, containers[0] ?? null);
     }
 
     /**
@@ -477,10 +481,9 @@ function createReceiver(cfg) {
      */
     function refresh(keys, settledForm = null) {
         if (keys.length && typeof refreshFn === 'function') {
-            const change = latestChange;
             refreshFn(keys, (sectionKey) => {
                 if (!sectionBusy(sectionKey, settledForm)) return true;
-                deferred[sectionKey] ??= change;
+                deferred[sectionKey] = ++latestChange;
                 showPill();
                 return false;
             });
@@ -488,12 +491,11 @@ function createReceiver(cfg) {
     }
 
     function hidePillIfEmpty() {
-        if (Object.keys(deferred).length === 0) {
-            const pill = document.getElementById(pillId);
-            if (pill) {
-                pill.remove();
-            }
-        }
+        if (Object.keys(deferred).length) return;
+        const pill = document.getElementById(pillId);
+        if (!pill) return;
+        const waiting = pendingRefreshes.get(pill);
+        if (waiting?.delete(flushReadyDeferred) && !waiting.size) pill.remove();
     }
 
     /**
@@ -516,7 +518,9 @@ function createReceiver(cfg) {
     }
 
     function showPill() {
-        if (document.getElementById(pillId)) {
+        const existing = document.getElementById(pillId);
+        if (existing) {
+            pendingRefreshes.get(existing)?.add(flushReadyDeferred);
             return;
         }
         const fallbackLabel =
@@ -528,8 +532,10 @@ function createReceiver(cfg) {
         pill.type = 'button';
         pill.className = pillClassName;
         pill.textContent = label;
+        const waiting = new Set([flushReadyDeferred]);
+        pendingRefreshes.set(pill, waiting);
         pill.addEventListener('click', () => {
-            flushReadyDeferred();
+            for (const flush of [...waiting]) flush();
         });
         document.body.appendChild(pill);
     }
@@ -686,7 +692,7 @@ function createReceiver(cfg) {
         retarget(cfg.topic);
     }
 
-    return { apply, beginRefresh, retarget };
+    return { apply, beginRefresh, retarget, isDeferred: (key) => Object.hasOwn(deferred, key) };
 }
 
 /** @type {KrtLiveSyncApi} */
