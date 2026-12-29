@@ -23,12 +23,7 @@
  * visibility change sends, re-renders the ship-type list on its page and the manufacturer table, a
  * `loaners` frame the ship-type list alone, the change waits behind the pill while the focus is in
  * the manufacturer table, and the manufacturer search applies again to the re-rendered table. The
- * administrator's own visibility toggle writes through the section seam and re-renders the list or
- * the table after the success, so the frame it causes does not wait behind the pill. The page module
- * runs with the real section seam and live-sync receiver in a vm context, over a fake socket that
- * delivers the frames, fake timers and a small fake DOM; the transport's swap is a stand-in that
- * renders the fragment the way the server does and moves the focus of a removed element to the body,
- * as a browser does, and its write a stand-in that records the request.
+ * real list binding, transport and live receiver run against a fake socket, clock and HTTP server.
  */
 
 import assert from 'node:assert/strict';
@@ -66,15 +61,7 @@ const STUBS = {
     ].join('\n'),
     '/js/kernel/autocomplete.js': 'function krtAutocomplete() {}',
     '/js/kernel/unsaved-changes.js': 'function resetUnsavedChanges() {}',
-    '/js/kernel/krt-fetch.js': [
-        'const krtFetch = {',
-        '  swap(opts, canApply) { return __page.swap(opts, canApply); },',
-        '  write(opts) { return __page.write(opts); },',
-        '};',
-        'const krtSessionGate = { redirect() {} };',
-    ].join('\n'),
     '/js/kernel/event-delegation.js': 'const krtEvents = { on() {} };',
-    '/js/catalogue/catalogue-list.js': 'function bindCatalogueList() {}',
 };
 
 /** One simple selector: a tag, an id, classes and attributes, each optional. */
@@ -177,6 +164,7 @@ class FakeElement {
     }
 
     matches(selector) {
+        if (selector.includes(', ')) return selector.split(', ').some((part) => this.matches(part));
         const except = EXCEPT.exec(selector);
         if (except) return this.matches(except[1]) && !this.matches(except[2]);
         const compound = COMPOUND.exec(selector);
@@ -332,7 +320,13 @@ function page(search = '') {
         manufacturerTable(),
     );
     const filter = new FakeElement('input', { id: 'filterManufacturers' });
-    const body = new FakeElement('body').append(meta, results, filter, manufacturers);
+    const params = new URLSearchParams(search);
+    const query = new FakeElement('input', { name: 'query' });
+    query.value = params.get('query') || '';
+    const size = new FakeElement('input', { name: 'size' });
+    size.value = params.get('size') || '25';
+    const form = new FakeElement('form', { id: 'ship-types-filter' }).append(query, size);
+    const body = new FakeElement('body').append(meta, form, results, filter, manufacturers);
 
     /** @type {Array<{ url: string, container: string, fragmentValue: string }>} */
     const swaps = [];
@@ -369,6 +363,29 @@ function page(search = '') {
             this.detail = init.detail;
         }
     }
+    const location = new URL(`https://example.test/ship-data${search}`);
+    const reads = [];
+    /** @param {FakeElement} container the table whose synthetic fragment is rendered */
+    function renderTable(container) {
+        Object.defineProperty(container, 'innerHTML', {
+            set(url) {
+                const pageUrl = new URL(url, location);
+                const fragmentValue = pageUrl.searchParams.get('fragment');
+                pageUrl.searchParams.delete('fragment');
+                swaps.push({
+                    url: pageUrl.pathname + pageUrl.search,
+                    container: `#${container.id}`,
+                    fragmentValue,
+                });
+                container.replaceChildren(
+                    container === manufacturers ? manufacturerTable() : shipTypeTable(),
+                );
+                if (!body.contains(document.activeElement)) document.activeElement = body;
+            },
+        });
+    }
+    renderTable(results);
+    renderTable(manufacturers);
     const math = Object.create(Math);
     math.random = () => 0;
     const context = {
@@ -377,7 +394,40 @@ function page(search = '') {
         WebSocket: FakeSocket,
         CustomEvent,
         document,
-        location: { pathname: '/ship-data', search, protocol: 'https:', host: 'example.test' },
+        location,
+        URL,
+        URLSearchParams,
+        Response,
+        Headers,
+        AbortController,
+        AbortSignal,
+        queueMicrotask,
+        addEventListener() {},
+        scrollTo() {},
+        history: {
+            replaceState(_state, _title, url) {
+                location.href = new URL(url, location).href;
+            },
+        },
+        FormData: class {
+            constructor(element) {
+                this.element = element;
+            }
+            entries() {
+                return this.element.children.map((field) => [
+                    field.getAttribute('name'),
+                    field.value,
+                ]);
+            }
+        },
+        async fetch(url, { signal }) {
+            const target = new URL(url, location);
+            const isManufacturer = target.searchParams.get('fragment') === 'manufacturers';
+            const container = isManufacturer ? manufacturers : results;
+            reads.push({ url, signal });
+            await container.waitFor;
+            return new Response(url, { status: failing.has(`#${container.id}`) ? 500 : 200 });
+        },
         shipDataI18n: { saved: 'Gespeichert.', toggleError: 'toggle error' },
         shipDataConflict: { title: 'conflict' },
         shipDataResetUrl: '/ship-data/reset-fitted',
@@ -394,33 +444,6 @@ function page(search = '') {
         __page: {
             successes,
             /**
-             * Answers a swap the way the transport does: the fragment the server renders replaces
-             * the container's content, the focus of a removed element falls back to the body and
-             * the swap is announced.
-             *
-             * @param {{ url: string, container: string, fragmentValue: string }} opts the swap
-             * @returns {Promise<boolean>} whether the read reached the page
-             */
-            swap(opts, canApply) {
-                if (failing.has(opts.container)) return Promise.resolve(false);
-                if (opts.fragmentValue === 'manufacturers') document.beforeManufacturers?.();
-                if (canApply && !canApply()) return Promise.resolve(false);
-                swaps.push({
-                    url: opts.url,
-                    container: opts.container,
-                    fragmentValue: opts.fragmentValue,
-                });
-                const container = body.querySelector(opts.container);
-                container.replaceChildren(
-                    opts.fragmentValue === 'manufacturers' ? manufacturerTable() : shipTypeTable(),
-                );
-                if (!body.contains(document.activeElement)) {
-                    document.activeElement = body;
-                }
-                document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container } }));
-                return Promise.resolve(true);
-            },
-            /**
              * Records a write and answers it.
              *
              * @param {object} opts the write
@@ -435,6 +458,7 @@ function page(search = '') {
     context.window = context;
     vm.createContext(context);
     vm.runInContext(flattenModule('catalogue/ship-data.js', STUBS), context);
+    context.krtFetch.write = context.__page.write;
     FakeSocket.last.open();
     FakeSocket.last.deliver({ type: 'subscribed', topic: 'catalogue', missed: false });
 
@@ -453,6 +477,20 @@ function page(search = '') {
     return {
         announce,
         flush,
+        location,
+        reads,
+        results,
+        size,
+        search(value, event = 'submit') {
+            document.activeElement = query;
+            query.value = value;
+            form.listeners[event]({ preventDefault() {} });
+        },
+        paginate(url) {
+            const anchor = new FakeElement('a', { class: 'page-btn', href: url });
+            results.append(anchor);
+            results.listeners.click({ target: anchor, preventDefault() {}, stopPropagation() {} });
+        },
         failing,
         document,
         swaps,
@@ -475,7 +513,12 @@ function page(search = '') {
          */
         submit(form) {
             document.activeElement = form.querySelector('button');
-            document.dispatchEvent({ type: 'submit', target: form, preventDefault() {} });
+            document.dispatchEvent({
+                type: 'submit',
+                target: form,
+                submitter: document.activeElement,
+                preventDefault() {},
+            });
         },
         /** @returns {object[]} the `changed` frames the page sent to its peers */
         changedFrames: () => FakeSocket.last.sent.filter((frame) => frame.type === 'changed'),
@@ -504,6 +547,7 @@ await test('a catalogue frame re-renders the ship-type list on its page and the 
     const p = page('?query=Cut&page=1');
 
     p.frame(['catalogue']);
+    await settle();
 
     assert.deepEqual(p.swaps, [
         {
@@ -519,6 +563,7 @@ await test('a loaners frame re-renders the ship-type list alone', async () => {
     const p = page();
 
     p.frame(['loaners']);
+    await settle();
 
     assert.deepEqual(p.swaps, [
         { url: '/ship-data', container: '#ship-types-results', fragmentValue: 'results' },
@@ -527,10 +572,13 @@ await test('a loaners frame re-renders the ship-type list alone', async () => {
 
 await test('focus acquired during a manufacturer read defers its response', async () => {
     const p = page();
-    p.document.beforeManufacturers = () => {
-        p.document.activeElement = p.manufacturers.querySelector('button');
-    };
+    const table = Promise.withResolvers();
+    p.manufacturers.waitFor = table.promise;
     p.frame(['catalogue']);
+    await settle();
+    p.document.activeElement = p.manufacturers.querySelector('button');
+    table.resolve();
+    await settle();
     assert.deepEqual(
         p.swaps.map((swap) => swap.container),
         ['#ship-types-results'],
@@ -543,12 +591,14 @@ await test('a catalogue frame waits behind the pill while the manufacturer table
     p.document.activeElement = p.manufacturers.querySelector('button');
 
     p.frame(['catalogue']);
+    await settle();
 
     assert.deepEqual(p.swaps, []);
     assert.notEqual(p.pill(), null);
 
     p.document.activeElement = p.document.body;
     p.pill().listeners.click();
+    await settle();
 
     assert.deepEqual(
         p.swaps.map((swap) => swap.container),
@@ -561,6 +611,7 @@ await test('the manufacturer search applies again to the re-rendered table', asy
     p.filter.value = 'drake';
 
     p.frame(['catalogue']);
+    await settle();
 
     assert.deepEqual(p.displays(), {
         'Aegis Dynamics': 'none',
@@ -569,7 +620,9 @@ await test('the manufacturer search applies again to the re-rendered table', asy
 });
 
 /** Lets the write's answer and the swaps after it reach the page. */
-const settle = () => new Promise((resolve) => setImmediate(resolve));
+function settle() {
+    return new Promise((resolve) => setImmediate(resolve));
+}
 
 await test('a ship-type toggle leaves a pending manufacturer change and its search intact', async () => {
     const p = page('?query=Cut&page=1');
@@ -578,6 +631,7 @@ await test('a ship-type toggle leaves a pending manufacturer change and its sear
     p.submit(p.toggle('ship-types', 'cutlass-id'));
     await settle();
     p.flush();
+    await settle();
 
     assert.deepEqual(p.displays(), { 'Aegis Dynamics': 'none', 'Drake Interplanetary': '' });
     assert.deepEqual(
@@ -599,6 +653,7 @@ await test('a focused manufacturer still waits when a local ship-type refresh fi
     assert.notEqual(p.pill(), null);
     p.document.activeElement = p.document.body;
     p.pill().listeners.click();
+    await settle();
     assert.deepEqual(
         p.swaps.map((swap) => swap.container),
         ['#ship-types-results', '#manufacturers-results'],
@@ -618,6 +673,7 @@ await test('a failed local read keeps both deferred catalogue updates', async ()
 
     p.failing.clear();
     p.pill().listeners.click();
+    await settle();
     assert.deepEqual(
         p.swaps.map((swap) => swap.container),
         ['#ship-types-results', '#manufacturers-results'],
@@ -695,6 +751,7 @@ for (const [where, endpoint, id] of [
         p.swaps.length = 0;
 
         p.frame(['catalogue']);
+        await settle();
 
         assert.equal(p.pill(), null);
         assert.deepEqual(
@@ -703,6 +760,155 @@ for (const [where, endpoint, id] of [
         );
     });
 }
+
+await test('a local ship refresh covers a pending catalogue and loaner update together', async () => {
+    const p = page();
+    p.submit(p.toggle('ship-types', 'cutlass-id'));
+    p.frame(['catalogue', 'loaners']);
+    await settle();
+    assert.ok(!p.pill());
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.container),
+        ['#ship-types-results', '#manufacturers-results'],
+    );
+    assert.equal(p.reads.length, 2);
+});
+
+for (const [action, go, expected] of [
+    ['search', (p) => p.search('Cut'), '?query=Cut&size=25'],
+    ['pagination', (p) => p.paginate('/ship-data?page=2&size=50'), '?page=2&size=50'],
+]) {
+    await test(`releasing a manufacturer update keeps the pending ship ${action}`, async () => {
+        const p = page();
+        const table = Promise.withResolvers();
+        const list = Promise.withResolvers();
+        p.manufacturers.waitFor = table.promise;
+        p.results.waitFor = list.promise;
+        p.submit(p.toggle('manufacturers', 'aegis-id'));
+        p.frame(['catalogue']);
+        await settle();
+        go(p);
+        table.resolve();
+        await settle();
+        assert.equal(p.reads.length, 2);
+        assert.equal(p.reads[1].signal.aborted, false);
+        list.resolve();
+        await settle();
+        p.flush();
+        await settle();
+        assert.equal(p.reads.length, 2);
+        assert.equal(p.location.search, expected);
+        assert.equal(p.pill(), null);
+        assert.deepEqual(
+            p.swaps.map((swap) => swap.url),
+            ['/ship-data', `/ship-data${expected}`],
+        );
+    });
+}
+
+await test('a live update during the typing pause does not consume the typed query', async () => {
+    const p = page('?query=Cut&size=25');
+    const pending = Promise.withResolvers();
+    p.results.waitFor = pending.promise;
+    p.frame(['loaners']);
+    p.search('Polaris', 'input');
+    pending.resolve();
+    await settle();
+    p.flush();
+    await settle();
+    assert.equal(p.location.search, '?query=Polaris&size=25');
+});
+
+await test('a failed search is retried when the same query is submitted again', async () => {
+    const p = page();
+    p.failing.add('#ship-types-results');
+    p.search('Polaris');
+    await settle();
+    assert.equal(p.location.search, '');
+    p.failing.clear();
+    p.search('Polaris');
+    await settle();
+    assert.equal(p.location.search, '?query=Polaris&size=25');
+});
+
+await test('a later loaner change reads the selected page once after the page swap', async () => {
+    const p = page();
+    const pending = Promise.withResolvers();
+    p.results.waitFor = pending.promise;
+    p.paginate('/ship-data?page=2&size=50');
+    p.frame(['loaners']);
+    assert.equal(p.reads.length, 1);
+    pending.resolve();
+    await settle();
+    p.flush();
+    await settle();
+    assert.equal(p.size.value, '50');
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.url),
+        ['/ship-data?page=2&size=50', '/ship-data?page=2&size=50'],
+    );
+});
+
+await test('overlapping searches coalesce duplicate submissions and keep the latest query', async () => {
+    const p = page('?query=Cut&size=25');
+    const pending = Promise.withResolvers();
+    p.results.waitFor = pending.promise;
+    p.search('Pola', 'change');
+    p.search('Pola');
+    assert.equal(p.reads.length, 1);
+    p.search('Cut');
+    pending.resolve();
+    await settle();
+    assert.equal(p.location.search, '?query=Cut&size=25');
+});
+
+await test('a failed navigation releases a waiting change for the visible list', async () => {
+    const p = page('?query=Cut&size=25');
+    p.failing.add('#ship-types-results');
+    p.search('Polaris');
+    p.frame(['loaners']);
+    await settle();
+    p.failing.clear();
+    p.flush();
+    await settle();
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.url),
+        ['/ship-data?query=Cut&size=25'],
+    );
+    p.search('Polaris');
+    await settle();
+    assert.equal(p.location.search, '?query=Polaris&size=25');
+});
+
+await test('a ship visibility update keeps a concurrent search on the same list', async () => {
+    const p = page();
+    const pending = Promise.withResolvers();
+    p.results.waitFor = pending.promise;
+    p.submit(p.toggle('ship-types', 'cutlass-id'));
+    p.search('Polaris');
+    await settle();
+    pending.resolve();
+    await settle();
+    assert.equal(p.location.search, '?query=Polaris&size=25');
+    assert.equal(p.swaps.at(-1).url, '/ship-data?query=Polaris&size=25');
+    assert.deepEqual(p.changedFrames(), []);
+});
+
+await test('a selected page covers both older ship updates without broadcasting or rereading', async () => {
+    const p = page();
+    p.announce(['loaners', 'catalogue']);
+    p.paginate('/ship-data?page=2&size=50');
+    await settle();
+    p.flush();
+    await settle();
+    assert.equal(p.reads.length, 2);
+    assert.deepEqual(
+        p.swaps.map((swap) => swap.url),
+        ['/ship-data?page=2&size=50', '/ship-data'],
+    );
+    assert.deepEqual(p.changedFrames(), []);
+    assert.equal(p.pill(), null);
+});
 
 await test('a refused toggle neither toasts nor re-renders', async () => {
     const p = page();

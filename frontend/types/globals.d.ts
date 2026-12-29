@@ -365,6 +365,8 @@ interface KrtPageSectionsConfig {
 
 /** Options for {@linkcode KrtPageSections.refresh}. */
 interface KrtSectionRefreshOpts {
+    /** Loads this local list URL and replaces the address on success without broadcasting. */
+    navigateTo?: string;
     /**
      * `false` suppresses the peer broadcast; required when applying a peer's inbound signal, to
      * avoid an echo loop. Defaults to broadcasting.
@@ -439,7 +441,7 @@ interface KrtFetchApi {
      */
     place(container: Element, html: string): Promise<void>;
     /** Binds in-container pagination/sort anchor interception without an initial fetch. */
-    bindSwap(opts: KrtSwapOpts): void;
+    bindSwap(opts: KrtSwapOpts, navigate?: (url: string) => void): void;
     /**
      * Replaces `el`'s content with a same-origin Thymeleaf fragment response — the one sanctioned
      * innerHTML sink for unescaped markup; never for markup assembled in script. No-op when `el`

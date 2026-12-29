@@ -204,8 +204,14 @@ matches names case-insensitively as a substring, treats `%` and `_` literally, h
 `includeHidden`, and is not cached. The search is kept in every page link.
 
 Every page, page-size and search change MUST swap the list's `?fragment=results` fragment in place
-through `krtFetch` and keep the address bar in step (REQ-FE-005); the row edits stay in-place
-writes. The page-head count (and the ship-type section count on `/ship-data`) MUST show the
+through `krtFetch` and keep the address bar in step (REQ-FE-005). Row edits remain in place.
+While typing, the input can differ from the query in the address bar. Only a successful
+navigation changes the displayed query and page size. A failed search allows an immediate
+retry with the same text.
+On `/ship-data`, a live update waits for the selected page or search to load, as does a refresh
+after a successful ship-type edit. Each local read of the list covers earlier `catalogue` and
+`loaners` changes together. Later changes apply to the page actually shown (REQ-FE-010).
+The page-head count (and the ship-type section count on `/ship-data`) MUST show the
 backend-reported `totalElements` and follow a swap through `data-list-total` /
 `krt-list-count.js`. The manufacturer list on `/ship-data` stays complete and client-filtered
 (REQ-ADMIN-001, ADR-0293).
@@ -215,6 +221,8 @@ backend-reported `totalElements` and follow a swap through `data-list-total` /
 - [x] With more rows than one page, the page shows one page, the footer range and page links, and
   the count shows the total.
 - [x] A search reaches the backend as `query`, survives paging, and an unknown size snaps to 25.
+- [x] A live update during typing or a manufacturer update during a search or page change keeps
+  the selected ship list. Failed searches can be submitted again (`:frontend:testShipDataLiveSyncJs`).
 - [x] `?fragment=results` renders the list without the page chrome; searching swaps it in place
   without a reload.
 - [x] A name containing `%` or `_` matches only literally; `includeHidden=false` excludes hidden

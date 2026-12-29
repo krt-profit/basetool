@@ -44,12 +44,6 @@ const MANUFACTURER_SEARCH = 'filterManufacturers';
 const CATALOGUE_ROOM = { topicClass: 'CATALOGUE', topic: 'catalogue' };
 const COALESCE_MS = 1500;
 
-bindCatalogueList({
-    formSelector: '#ship-types-filter',
-    containerSelector: RESULTS,
-    listUrl: '/ship-data',
-});
-
 /**
  * Holds a catalogue change while the other table has focus.
  *
@@ -86,6 +80,19 @@ const manufacturers = krtPageSections.create({
     receiver: {
         coalesceMs: COALESCE_MS,
         busyTest: () => holdsFocus(RESULTS),
+    },
+});
+
+const afterShipNavigation = bindCatalogueList({
+    formSelector: '#ship-types-filter',
+    containerSelector: RESULTS,
+    listUrl: '/ship-data',
+    async navigate(url) {
+        const [shown] = await shipTypes.refresh(Object.keys(shipTypes.sections), {
+            navigateTo: url,
+        });
+        if (shown) manufacturers.receiver?.flushReadyDeferred();
+        return shown;
     },
 });
 
@@ -188,7 +195,8 @@ async function saveCatalogueRow(table, options, confirmation) {
     });
     if (!result.ok) return;
     showFrontendSuccessToast(confirmation);
-    const [shown] = await table.refresh('catalogue', { broadcast: false });
+    if (table === shipTypes) await afterShipNavigation?.();
+    const [shown] = await table.refresh(Object.keys(table.sections), { broadcast: false });
     if (!shown) return;
     const otherTable = table === shipTypes ? manufacturers : shipTypes;
     otherTable.receiver?.flushReadyDeferred();

@@ -1296,8 +1296,9 @@ async function place(container, html) {
  *
  * @param {SwapContainer} container the swapped container
  * @param {KrtSwapOpts} opts the options each re-swap starts from
+ * @param {(url: string) => void} [navigate] handles a page link through the list's own swap
  */
-function bindSwapAnchorInterception(container, opts) {
+function bindSwapAnchorInterception(container, opts, navigate) {
     if (container._krtSwapBound) {
         return;
     }
@@ -1315,7 +1316,9 @@ function bindSwapAnchorInterception(container, opts) {
         }
         event.preventDefault();
         event.stopPropagation();
-        swap(Object.assign({}, opts, { url: /** @type {string} */ (anchor.getAttribute('href')) }));
+        const url = /** @type {string} */ (anchor.getAttribute('href'));
+        if (navigate) navigate(url);
+        else swap({ ...opts, url });
     });
 }
 
@@ -1324,15 +1327,16 @@ function bindSwapAnchorInterception(container, opts) {
  * on a contained a.page-btn[href] / a[data-swap][href] re-swaps with the given opts.
  *
  * @param {KrtSwapOpts} opts the swap options
+ * @param {(url: string) => void} [navigate] handles a page link through the list's own swap
  */
-function bindSwap(opts) {
+function bindSwap(opts, navigate) {
     const container = /** @type {SwapContainer | null} */ (
         typeof opts.container === 'string' ? document.querySelector(opts.container) : opts.container
     );
     if (!container) {
         return;
     }
-    bindSwapAnchorInterception(container, opts);
+    bindSwapAnchorInterception(container, opts, navigate);
 }
 
 /** @type {KrtFetchApi} */

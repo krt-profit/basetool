@@ -53,6 +53,9 @@ only list of allowed keys (ADR-0289 amendment, #2762):
 - `refresh` re-renders sections in place via `krtFetch.swap`; sections that share a container and
   fragment are fetched once and broadcasts to the topic first
   (`alsoBroadcast` keys are appended) unless it applies a peer signal, `{broadcast: false}`.
+  A list can pass `{navigateTo: url}` for a local search or page change. This reads the requested
+  URL without broadcasting and updates the address bar on success. The optional second argument
+  of `krtFetch.bindSwap` routes pagination links through the same list navigation.
 - `notify` is the broadcast-only sibling for handlers that patch their own DOM.
 - `receiver` is the `krtLiveSync` receiver of the page, built from the same declaration: a peer
   frame re-renders only the named sections, without an echo.

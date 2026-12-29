@@ -127,10 +127,11 @@ function create(config) {
      * @param {KrtPageSection} section the section to re-render
      * @param {string} url the page URL
      * @param {string[]} keys the keys sharing this swap
+     * @param {boolean} history whether the page is navigating to the requested URL
      * @param {KrtSectionGuard} [canApply] the guard on a receiver's read
      * @returns {Promise<boolean>} whether the fragment was shown
      */
-    async function swapSection(section, url, keys, canApply) {
+    async function swapSection(section, url, keys, history, canApply) {
         const finish = receiver?.beginRefresh(
             section.container,
             canApply && (() => keys.forEach(canApply)),
@@ -143,7 +144,7 @@ function create(config) {
                     url,
                     container: section.container,
                     fragmentValue: section.fragmentValue,
-                    history: false,
+                    history,
                     preserveScroll: true,
                     errorMessage: dict[(config.keys || {}).refreshErrorKey] || '',
                 },
@@ -167,7 +168,8 @@ function create(config) {
      */
     function refresh(sectionKeys, opts, canApply) {
         const list = asList(sectionKeys);
-        if (!opts || opts.broadcast !== false) {
+        const navigateTo = opts?.navigateTo;
+        if (!navigateTo && opts?.broadcast !== false) {
             broadcast(list);
         }
         /** @type {Map<string, {keys: string[], swap: Promise<boolean>}>} */
@@ -175,7 +177,7 @@ function create(config) {
         return Promise.all(
             list.map((sectionKey) => {
                 const cfg = sections[sectionKey];
-                const url = cfg && config.pageUrl ? config.pageUrl() : null;
+                const url = navigateTo || (cfg && config.pageUrl ? config.pageUrl() : null);
                 if (
                     !cfg ||
                     !url ||
@@ -191,7 +193,7 @@ function create(config) {
                     return pending.swap;
                 }
                 const keys = [sectionKey];
-                const swap = swapSection(cfg, url, keys, canApply);
+                const swap = swapSection(cfg, url, keys, !!navigateTo, canApply);
                 swapped.set(swapKey, { keys, swap });
                 return swap;
             }),

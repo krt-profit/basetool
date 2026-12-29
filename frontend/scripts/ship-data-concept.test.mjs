@@ -58,7 +58,7 @@ const STUBS = {
         'const krtEvents = { on(type, name, handler) { __page.handlers[`${type}:${name}`] = handler; } };',
     '/js/kernel/krt-hooks.js': 'const krtHooks = {};',
     '/js/kernel/krt-page-sections.js': [
-        'const krtPageSections = { create() { return {',
+        'const krtPageSections = { create({sections}) { return { sections,',
         '  write(opts) { __page.writes.push(opts); return Promise.resolve(__page.answer); },',
         '  async refresh(key, opts) { __page.refreshes.push([key, opts]); return [true]; },',
         '}; } };',
@@ -292,7 +292,7 @@ await test('a saved override toasts its state for the ship and re-renders the li
     await settle();
     assert.deepEqual(p.state.successes, ['Idris-P: Die Quellen entscheiden.']);
     assert.deepEqual(JSON.parse(JSON.stringify(p.state.refreshes)), [
-        ['catalogue', { broadcast: false }],
+        [['catalogue', 'loaners'], { broadcast: false }],
     ]);
 });
 
