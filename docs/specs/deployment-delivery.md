@@ -2119,7 +2119,7 @@ that is not production — gating it would make the bypass routine and wear it o
   base digest is measurably not enough to pass this gate.
 - [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
-  `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
+  `needs: [validate-inputs, resolve, same-revision, scan, host-scripts]`, so a reviewer is only asked about the
   listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
   to both. `release-images.yml` sets `limit-severities-for-sarif`, so its SARIF carries no finding
@@ -3070,6 +3070,7 @@ announced in the log.
 Before requesting either environment approval, the promotion jobs require both platform labels
 to agree and verify GitHub SLSA build provenance for each digest under the release-images identity
 on main or a version tag. Match the repository, exact subject and immutable source revision.
+Fetch every page of the digest's attestations and verify the resulting JSON Lines bundle.
 For a reused digest require both its build revision and the release revision. Config and provider
 bundles must originate from the selected release. Absent or invalid evidence blocks promotion.
 These additional checks run in GitHub Actions only (ADR-0509).

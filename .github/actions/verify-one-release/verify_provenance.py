@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 MODULES = ("backend", "frontend", "ingest", "keycloak", "config", "keycloak-spi")
@@ -16,13 +17,31 @@ IDENTITY = (
 )
 
 
-def verify_subject(image, digest, commit):
+def download_history(digest, destination):
+    """Stream every page to a fresh JSON Lines bundle for source-specific verification."""
+    command = [
+        "gh",
+        "api",
+        f"repos/{REPO}/attestations/{digest}?per_page=100",
+        "--paginate",
+        "--jq",
+        ".attestations[].bundle",
+    ]
+    with destination.open("xb") as file:
+        subprocess.run(command, stdout=file, stderr=subprocess.PIPE, check=True, timeout=90)
+        if file.tell() == 0:
+            raise ValueError("No attestations")
+
+
+def verify_subject(image, digest, commit, bundle):
     """Match one exact subject in a provenance statement with a trusted source certificate."""
     command = [
         "gh",
         "attestation",
         "verify",
         f"oci://{image}@{digest}",
+        "--bundle",
+        str(bundle),
         "--repo",
         REPO,
         "--cert-identity-regex",
@@ -59,9 +78,12 @@ def verify_release(digests, origins, revision):
     reused = 0
     for module in MODULES:
         image = f"ghcr.io/krt-profit/basetool-{module}"
-        for commit in dict.fromkeys((origins[module], revision)):
-            print(f"Checking {module} at {commit}", flush=True)
-            verify_subject(image, digests[module], commit)
+        with tempfile.TemporaryDirectory() as work:
+            bundle = Path(work) / "history.jsonl"
+            download_history(digests[module], bundle)
+            for commit in dict.fromkeys((origins[module], revision)):
+                print(f"Checking {module} at {commit}", flush=True)
+                verify_subject(image, digests[module], commit, bundle)
         reused += origins[module] != revision
     return f"GitHub provenance verified for all six artifacts of {revision}, including {reused} reused."
 

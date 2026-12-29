@@ -33,7 +33,11 @@ module="${ref##*basetool-}"
 module="${module%%@*}"
 var="FAKE_REV_${module//-/_}"
 rev="${!var:-rev-one}"
-if [[ "${rev}" == "none" ]]; then
+if [[ "${rev}" == "missing-platform" ]]; then
+  printf '{"linux/amd64":{"config":{"Labels":{"org.opencontainers.image.revision":"rev-one"}}}}\n'
+elif [[ "${rev}" == "mixed-platforms" ]]; then
+  printf '{"linux/amd64":{"config":{"Labels":{"org.opencontainers.image.revision":"rev-one"}}},"linux/arm64":{"config":{"Labels":{"org.opencontainers.image.revision":"rev-two"}}}}\n'
+elif [[ "${rev}" == "none" ]]; then
   printf '{"linux/amd64":{"config":{"Labels":{}}},"linux/arm64":{"config":{"Labels":{}}}}\n'
 else
   printf '{"linux/amd64":{"config":{"Labels":{"org.opencontainers.image.revision":"%s"}}},"linux/arm64":{"config":{"Labels":{"org.opencontainers.image.revision":"%s"}}}}\n' "${rev}" "${rev}"
@@ -142,6 +146,13 @@ run_subject
 assert_status 0 "one build of one commit is one release"
 assert_file output "revision=rev-one" "the release commit is the step output"
 assert_not_file cosign.log "cosign" "artifacts built from the release's revision need no run-signature lookup"
+
+for condition in missing-platform mixed-platforms; do
+  run_subject FAKE_REV_backend="$condition" FAKE_SIGNED_BY_backend=rev-one
+  assert_status 1 "reject $condition"
+  assert_not_file output "origins=" "no origins for $condition"
+  assert_not_file output "revision=" "no release for $condition"
+done
 
 echo "Case: a release whose run re-tagged two earlier builds"
 run_subject FAKE_REV_frontend=rev-zero FAKE_SIGNED_BY_frontend=rev-one \

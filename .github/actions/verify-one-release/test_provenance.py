@@ -27,7 +27,39 @@ def evidence(command, **options):
     return subprocess.CompletedProcess(command, 0, stdout=json.dumps([result]))
 
 
+class HistoryTest(unittest.TestCase):
+    @patch("verify_provenance.subprocess.run")
+    def test_paginated_history_is_supplied_to_both_checks(self, run):
+        def respond(command, **options):
+            if command[1] == "api":
+                self.assertIn("--paginate", command)
+                self.assertIn(".attestations[].bundle", command)
+                self.assertTrue(options["check"])
+                for entry in range(101):
+                    options["stdout"].write(json.dumps({"index": entry}).encode() + b"\n")
+                return subprocess.CompletedProcess(command, 0)
+            bundle = Path(command[command.index("--bundle") + 1])
+            rows = bundle.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(list(range(101)), [json.loads(row)["index"] for row in rows])
+            return evidence(command)
+
+        run.side_effect = respond
+        verify_release(DIGESTS, {**ORIGINS, "backend": PRIOR}, CURRENT)
+        self.assertEqual(2 * len(MODULES) + 1, run.call_count)
+
+    @patch("verify_provenance.subprocess.run")
+    def test_unavailable_history_stops_verification(self, run):
+        with self.assertRaisesRegex(ValueError, "No attestations"):
+            verify_release(DIGESTS, ORIGINS, CURRENT)
+        run.side_effect = subprocess.CalledProcessError(1, ["gh", "api"])
+        with self.assertRaises(subprocess.CalledProcessError):
+            verify_release(DIGESTS, ORIGINS, CURRENT)
+
+
 class ProvenanceTest(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("verify_provenance.download_history"))
+
     @patch("verify_provenance.subprocess.run", side_effect=evidence)
     def test_exact_subjects_and_sources(self, run):
         verify_release(DIGESTS, ORIGINS, CURRENT)
@@ -93,7 +125,10 @@ class ProvenanceTest(unittest.TestCase):
             self.assertEqual("resolve", jobs["verify"]["needs"])
             self.assertEqual({"verify", "resolve"}, set(jobs["same-revision"]["needs"]))
             self.assertEqual("read", jobs["same-revision"]["permissions"]["attestations"])
-            self.assertIn("same-revision", jobs["approve"]["needs"])
+            expected = {"validate-inputs", "resolve", "same-revision"}
+            if name == "promote.yml":
+                expected.update(("scan", "host-scripts"))
+            self.assertEqual(expected, set(jobs["approve"]["needs"]))
             self.assertIn("approve", jobs["promote"]["needs"])
 
 
