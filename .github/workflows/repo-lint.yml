@@ -532,6 +532,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/textfile-writers.test.sh
 
+      - name: Test supply chain evidence and partial reports
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_verification_monitor.py
+          python3 .github/scripts/test_verification_metrics.py
+
+      - name: Test policy status and evidence collection
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_policy_monitor.py
+
       - name: host-updates-selftest / Self-test the host patch-state collector
         if: ${{ !cancelled() }}
         run: bash scripts/host-updates-metrics.test.sh
@@ -707,6 +718,10 @@ jobs:
       - name: monitoring-configs / Self-test the monitoring config checker
         if: ${{ !cancelled() }}
         run: bash scripts/check-monitoring-configs.test.sh
+
+      - name: Check synthetic CI notifications on loopback
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_ci_delivery.py
 
       - name: monitoring-configs / Check the Prometheus, Alertmanager, Alloy and Loki configs
         if: ${{ !cancelled() }}

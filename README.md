@@ -92,6 +92,8 @@ specification index to find a feature's contract and acceptance criteria.
 | [docs/arc42/README.md](docs/arc42/README.md) | Architecture documentation along the arc42 template — context, building blocks, runtime, deployment (as of **after the Podman cutover**), cross-cutting concepts, quality and known debt. |
 | [docs/adr/README.md](docs/adr/README.md) | Architecture Decision Records. |
 | [docs/archive/README.md](docs/archive/README.md) | Implemented plans and executed one-time runbooks, frozen as historical records (the Podman cutover, the multi-squadron and members-only rollouts, …). Not current procedure. |
+| [docs/ci-verification.md](docs/ci-verification.md) | Supply chain monitoring and release verification. |
+| [docs/ci-policy-monitor.md](docs/ci-policy-monitor.md) | Repository protections, evidence freshness and operational alerts. |
 | [docs/deployment.md](docs/deployment.md) | Production deployment runbook — host bootstrap, releases, rollback, troubleshooting. |
 | [backend/.../db/migration/README.md](backend/src/main/resources/db/migration/README.md) | Flyway migration conventions. |
 | [docs/e2e-test/README.md](docs/e2e-test/README.md) | End-to-end test use cases, one per functional flow. |

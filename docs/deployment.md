@@ -145,6 +145,7 @@ alertmanager, exporters). Derive, never transcribe:
 | `basetool-restore-drill.timer` | Sun 05:30 | `restore-drill.sh` — see [`backup.md`](backup.md) |
 | `basetool-container-cleanup.timer` | Sat 02:00 UTC | `container-cleanup.sh` — see [Weekly cleanup](#weekly-container-cleanup) |
 | `basetool-cert-expiry.timer` | daily 03:40 | `cert-expiry-metrics.py` as root |
+| `basetool-ci-metrics.timer` | every 30 min | `ci_metrics.py` as `deploy` — [policy monitoring](ci-policy-monitor.md) |
 | `basetool-container-metrics.timer` | every 30 s | `cgroup-container-metrics.py` as root |
 | `basetool-edge-firewall-metrics.timer` | every 60 s | `edge-firewall-metrics.py` as `deploy`, with `CAP_NET_ADMIN` alone (ambient) |
 
@@ -540,6 +541,9 @@ monitoring units are derived from the unit directory rather than listed.
 ---
 
 ## Releases and promotion
+
+For disputed inputs, signing identities, outages or incomplete evidence, follow the
+[supply chain incident runbook](supply-chain-response.md) before publishing, retrying or promoting.
 
 ### Cutting a release
 

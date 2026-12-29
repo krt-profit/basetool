@@ -2,6 +2,9 @@
 
 Look up the alert and its rule description in the [generated catalogue](alerts.md). The notes below add site-specific checks, recovery procedures and exceptions. For service-account commands, inhibition, notification timing and production access, see the [monitoring runbook](README.md#alert-response-runbook-alert--first-actions).
 
+For registry outages, unexpected dependency or signing changes and missing release evidence,
+follow [supply chain incident response](../docs/supply-chain-response.md) before retrying.
+
 ## Targets, host and databases
 
 ### TargetDown
@@ -1053,3 +1056,15 @@ Log shipping is broken or a tailed file is dead. `LogStreamSilent`'s `stream` la
 ### Watchdog
 
 The dead-man's switch — it **always** fires and routes only to the external healthchecks.io heartbeat. If healthchecks.io goes red, the monitoring stack or the host is down.
+
+### CiPolicyDrift / CiPolicyEvidenceMissing / CiPolicyEvidenceStale
+
+The repository owner follows [policy monitoring](../docs/ci-policy-monitor.md#alerts-and-recovery).
+Pause affected publication on unexplained drift. Restore complete fresh evidence and confirm
+the resolved notification before clearing the incident.
+
+### CiVerificationFailed / CiVerificationMissing / CiVerificationStale
+
+The repository owner follows [supply chain verification](../docs/ci-verification.md#response).
+Pause the affected publication, separate missing evidence from rejected subjects and require
+a complete new result before clearing the incident.

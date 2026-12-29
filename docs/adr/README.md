@@ -575,4 +575,6 @@ either end.
 | [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |
 | [0516](0516-runner-egress.md) | Review runner egress before enforcing destination limits | Accepted |
 | [0517](0517-reviewed-runtime-bases.md) | Review signed runtime bases as a pair | Accepted |
+| [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
+| [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted |
 | [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |

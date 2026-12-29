@@ -5215,6 +5215,36 @@ reject a return to bootstrap. Retain the previous verified pair for review-based
 - [ ] On protected main publish only the two runtime bases, verify public pull access and
   review the first generated pin PR before calling bootstrap complete.
 
+### REQ-OPS-086 — Observe the repository security policy
+
+Run a protected, read-only policy comparison every six hours and on owner dispatch. Bind the
+App to the approved repository, workflow, main branch and environment. Review baseline updates
+by PR and control settings separately. Keep exceptions time limited. Never auto-accept drift.
+
+- [ ] Compare rulesets, hidden bypass revisions, tag protections, Actions settings, App
+  installations, environment access and release immutability. Require administrator proof of
+  hidden actors when approving a baseline.
+- [ ] Publish status and category only. Fail the workflow on changes or missing observations.
+  Exercise each signal, partial responses, notification grouping and recovery offline.
+
+**Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
+
+### REQ-OPS-087 — Check supply chain evidence independently
+
+A scheduled read-only workflow on protected main checks new download origins, same-version
+checksum drift, required PR verdicts, base freshness, release asset coverage and provenance for
+six image indexes. A manual dispatch has the same scope. The workflow loads no PR code.
+
+- [ ] Check the preceding 24 hours of first-parent transitions and refuse incomplete history.
+  Compare active, non-draft main PRs with the required Actions checks at their current head.
+- [ ] Keep checks limited to conclusions and category identifiers. Missing observations,
+  failed verifications and fewer than six verified subjects never count as complete success.
+- [ ] Verify and exercise each signal, including missing and restored evidence, without host
+  credentials. The [runbook](../ci-verification.md) defines thresholds, owner and recovery.
+
+**Related** REQ-OPS-086, REQ-OBS-032 and ADR-0519.
+
 ### REQ-OPS-088 — Retain and restore signed public release evidence
 
 The release owner keeps a public `release-evidence.zip` beside the eight SBOMs on each
@@ -5249,6 +5279,31 @@ after both limits expire and all preservation holds clear. Require explicit owne
 [the recovery exercise](../../.github/scripts/test_release_evidence.py).
 See [ADR-0520](../adr/0520-immutable-release-evidence.md),
 [the runbook](../release-evidence.md), REQ-OPS-023, REQ-OPS-025 and REQ-OPS-078.
+
+### REQ-OPS-089 — Rehearse a supply chain incident and stopped rebuild
+
+**Status:** Accepted
+
+The repository owner follows the [incident runbook](../supply-chain-response.md) for a registry
+outage, suspect dependency, signing identity concern or missing release evidence. Pause affected
+publication, preserve sanitised evidence, trace consumers, review access, rebuild from verified
+inputs and check rollback compatibility. Require recorded decisions for a controlled candidate,
+publication and deployment. Missing evidence keeps the affected operation on hold. The
+[production approval rules](../agents/production-host-access.md) apply to every write.
+
+**Acceptance**
+
+- [x] Exercise the four cases with synthetic evidence at least quarterly and after material changes
+  to signing, deployment or retention. Record decisions, outcomes, gaps, owners and next due date
+  in the [exercise record](../supply-chain-rehearsal.md).
+- [x] On a simulated provisioned host without an installed release, each failed check prevents
+  recording a release or starting services. A recovered set requires signature verification of all
+  six digests before stopped installation. The deployment hold remains until recovery.
+- [x] Include an interrupted pull and verify restoration of the previous pins and configuration.
+  Keep the live restore drill and the production authorisation boundary separate.
+
+**Enforced by:** `scripts/deploy.test.sh` in `deploy-script.yml` and the operator exercise record.
+**Related:** REQ-OPS-015, REQ-OPS-045, REQ-OPS-075.
 
 ## Open questions
 

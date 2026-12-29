@@ -5289,20 +5289,73 @@ scenario_install_only_of_a_mixed_release_is_no_success() {
   rm -rf "${tmp}"
 }
 
-scenario_install_only_on_a_new_host() {
-  echo "Scenario: --install-only on a host that never had a release installs its units and pins and records it"
-  local tmp rc=0
-  tmp="$(mktmp)"
-  install_only_host "${tmp}"
+assert_rebuild_refused() {
+  local scenario="$1" reason="$2" rc=0 unit
+  shift 2
+  : >"${T_DOCKER_LOG}"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" "$@" || rc=$?
+  assert_exit 1 "$rc" "${scenario}: the rebuild is refused"
+  assert_contains "${reason}" "${scenario}: the cause is visible"
+  assert_no_state_file last-deployed.digests "${scenario}: no release is recorded"
+  for unit in backend frontend ingest keycloak; do
+    assert_no_pin "${unit}" "${scenario}: ${unit} is not pinned"
+  done
+  assert_untouched_units "${scenario}: no service is started"
+}
+
+setup_new_host() {
+  install_only_host "$1"
   rm -rf "${T_UNIT_DIR:?}"/* "${T_STATE_DIR:?}"/* "${T_COMPOSE_DIR:?}/quadlet" "${T_COMPOSE_DIR:?}/keycloak"
-  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
-  assert_exit 0 "$rc" "new host: the run succeeds"
+}
+
+assert_new_installation() {
+  assert_exit 0 "$1" "new host: the run succeeds"
   assert_unit_installed db-backend "new host: the database unit is installed"
   assert_unit_installed backend "new host: ...and the backend's"
   assert_pin_binds backend "${DIG_BACKEND_NEXT}" "new host: the digests are pinned"
   assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "new host: the provider JAR is in place"
   assert_untouched_units "new host: nothing is started"
-  assert_marker "${MARKER_INSTALLED}" "new host: the release is recorded"
+  assert_marker "$2" "new host: the release is recorded"
+  assert_hold yes "new host: automatic deployment waits for the restore"
+}
+
+scenario_install_only_on_a_new_host() {
+  echo "Scenario: --install-only on a host that never had a release installs its units and pins and records it"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  setup_new_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_new_installation "$rc" "${MARKER_INSTALLED}"
+  rm -rf "${tmp}"
+}
+
+scenario_supply_chain_rebuild() {
+  echo "Scenario: supply-chain recovery drill on a new host (REQ-OPS-089)"
+  local tmp rc=0 subject
+  tmp="$(mktmp)"
+  setup_new_host "${tmp}"
+  printf '[Container]\nContainerName=keycloak\nImage=%s:stable\n' "${KC_IMAGE}" >"${T_BUNDLE}/quadlet/systemd/keycloak.container"
+  seed_host_scripts "${tmp}/host-scripts"
+  write_script_manifest "${tmp}/host-scripts" "${T_BUNDLE}/host-scripts.sha256"
+  T_INSTALL_FAKE+=("FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_KC_LINES=${KDIG_A}=26.8"
+    "BASETOOL_HOST_SCRIPTS_DIR=${tmp}/host-scripts" "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1")
+
+  assert_rebuild_refused "registry outage" "${KC_IMAGE}:1.2.3 is not resolvable" "FAKE_REMOTE_KEYCLOAK="
+  assert_rebuild_refused "unexpected signer" "none of the expected identities matched" "FAKE_COSIGN_SUBJECT=untrusted"
+  assert_rebuild_refused "missing source revision" "carries no readable org.opencontainers.image.revision label" "FAKE_REV_INGEST=none"
+  echo "different bytes" >>"${tmp}/host-scripts/deploy.sh"
+  assert_rebuild_refused "changed checksum" "HOST SCRIPTS: [deploy.sh]"
+  seed_host_scripts "${tmp}/host-scripts"
+
+  : >"${T_DOCKER_LOG}"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_new_installation "$rc" "${MARKER_INSTALLED}|${KDIG_A}"
+  assert_pin_binds keycloak "${KDIG_A}" "new host: the Keycloak digest is pinned"
+  for subject in "backend@${DIG_BACKEND_NEXT}" "frontend@${DIG_FRONTEND}" "ingest@${DIG_INGEST}" \
+    "config@${DIG_CONFIG_NEXT}" "keycloak-spi@${DIG_KCSPI}" "keycloak@${KDIG_A}"; do
+    assert_before "cosign verify ghcr.io/krt-profit/basetool-${subject}" "podman create" \
+      "new host: verified ${subject%%@*} by digest before staging"
+  done
   rm -rf "${tmp}"
 }
 
@@ -5607,6 +5660,7 @@ scenario_install_only_names_the_command_that_goes_on
 scenario_install_only_with_other_host_scripts_needs_force
 scenario_install_only_of_a_mixed_release_is_no_success
 scenario_install_only_on_a_new_host
+scenario_supply_chain_rebuild
 scenario_install_only_stops_only_a_retired_unit
 scenario_install_only_is_refused_before_anything_changes
 scenario_install_only_that_fails_leaves_the_release_before_and_the_hold
