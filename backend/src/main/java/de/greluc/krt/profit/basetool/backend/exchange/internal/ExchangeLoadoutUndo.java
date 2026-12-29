@@ -265,6 +265,7 @@ class ExchangeLoadoutUndo {
     private final Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     private final Map<UUID, Long> marksFrom = new HashMap<>();
     private final Set<String> inactive = new HashSet<>();
+    private boolean restoredLoadouts;
 
     /** What each loadout that came back lost, by its id now. */
     private final Map<UUID, List<LeftOutPart>> leftOut = new HashMap<>();
@@ -278,6 +279,9 @@ class ExchangeLoadoutUndo {
         }
       }
       writes.byShip().forEach(this::restoreShip);
+      if (restoredLoadouts) {
+        restorer.announceRestored(scope.member());
+      }
       return new Result(
           reasons,
           leftOut.values().stream().flatMap(List::stream).sorted(LISTED).toList(),
@@ -369,6 +373,7 @@ class ExchangeLoadoutUndo {
           .forEach((former, restored) -> {
             decide(Objects.requireNonNull(returning.get(former)), reason(restored.restoration()));
             if (restored.id() != null) {
+              restoredLoadouts = true;
               now.put(former, restored.id());
               leftOut.put(restored.id(), restored.leftOut());
               if (returnedActive.containsKey(former)) {

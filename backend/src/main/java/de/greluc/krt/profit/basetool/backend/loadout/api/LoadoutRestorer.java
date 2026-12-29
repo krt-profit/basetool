@@ -68,4 +68,12 @@ public interface LoadoutRestorer {
   @Unmodifiable
   Map<UUID, LoadoutRestored> restore(
       @NotNull UUID memberId, @NotNull UUID shipId, @NotNull List<LoadoutFormer> formers);
+
+  /**
+   * Refreshes the member's hangar, unit overviews and open missions after commit. Call once per
+   * member when the undo restored loadouts on one or more ships.
+   *
+   * @param memberId the owner of the restored loadouts
+   */
+  void announceRestored(@NotNull UUID memberId);
 }

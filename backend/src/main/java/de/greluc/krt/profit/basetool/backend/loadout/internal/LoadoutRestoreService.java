@@ -58,6 +58,12 @@ public class LoadoutRestoreService implements LoadoutRestorer {
   private final LoadoutMementos mementos;
   private final LoadoutEquipmentStore store;
   private final LoadoutEquipmentWriter writer;
+  private final LoadoutLiveSync liveSync;
+
+  @Override
+  public void announceRestored(@NotNull UUID memberId) {
+    liveSync.hangarChanged(memberId);
+  }
 
   @Override
   public void holdItems(

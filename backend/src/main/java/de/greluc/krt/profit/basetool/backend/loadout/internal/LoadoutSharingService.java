@@ -52,6 +52,7 @@ public class LoadoutSharingService implements LoadoutSharing {
   private final ResolvedEquipmentReader reader;
   private final LoadoutTakeOverService takeOvers;
   private final ChosenLoadoutObserver chosenLoadouts;
+  private final LoadoutLiveSync liveSync;
 
   @Override
   public @NotNull LoadoutShared share(@NotNull UUID memberId, @NotNull UUID loadoutId) {
@@ -97,7 +98,9 @@ public class LoadoutSharingService implements LoadoutSharing {
             ? shared.loadout().getName()
             : Objects.requireNonNullElse(StringNormalization.stripAndCompose(name), "");
     LoadoutLimitChecks.requireName(wished);
-    return takeOvers.takeOver(memberId, shared, shipId, wished);
+    LoadoutDto copy = takeOvers.takeOver(memberId, shared, shipId, wished);
+    liveSync.hangarChanged(memberId);
+    return copy;
   }
 
   private @NotNull SharedLoadoutView viewOf(@NotNull SharedLoadout shared) {

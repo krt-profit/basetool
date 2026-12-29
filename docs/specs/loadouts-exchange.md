@@ -549,13 +549,17 @@ answers none of them with a `500`. The published documents state every limit.
 
 The per-client counters of REQ-XCH-028 count feed and resolved reads, change sets and refusals by reason,
 `SLOT_NOT_OFFERED` and `ITEM_DOES_NOT_FIT` among them, and the shares created per client. A client's write
-announces in the rooms of REQ-LOADOUT-048 like a web write.
+announces in the rooms of REQ-LOADOUT-048 like a web write. Taking over a share or restoring a loadout
+on undo refreshes the editor, hangar, unit overviews and the circles of open missions after commit.
+Only the member's editor hears a private note change.
 
 **Acceptance**
 
 - [x] A refused slot counts once, under its reason and client. *`ExchangeChangeSetRunnerTest`*
 - [x] An open editor of the member shows a client's change without a reload.
   *`ExchangeLoadoutWriteControllerTest`, `ExchangeLiveSyncTest`*
+- [x] Undoing a rename and taking over a share reach each affected room once. Repeating the take-over
+  under the same key sends nothing. A note reaches only the editor. *`ExchangeLoadoutLiveSyncTest`*
 
 ## Abuse cases
 
