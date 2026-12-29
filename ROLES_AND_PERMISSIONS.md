@@ -383,7 +383,7 @@ gets past the public surface of §1. The tables carried an `Anonymous` column un
 | Function (gate) | Member | Log. | MM | Officer | Admin |
 |:---|:---:|:---:|:--:|:---:|:---:|
 | Read own hangar and its readiness (`GET /hangar/my-ships`, `/my-ships/locations`, `/my-ships/readiness`, `isAuthenticated()` + Owner) | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Maintain own ships / import (CCU, HangarXPLOR, Fleetyards, StarJump, Hangar Extension JSON / CSV); see own pledge data (`isAuthenticated()` + Owner; pledge data otherwise ADMIN only, REQ-HANGAR-015) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Maintain own ships, including restoring the type in a local draft (REQ-HANGAR-020) / import (CCU, HangarXPLOR, Fleetyards, StarJump, Hangar Extension JSON / CSV); see own pledge data (`isAuthenticated()` + Owner; pledge data otherwise ADMIN only, REQ-HANGAR-015) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Delete all own ships (`DELETE /hangar/ships`, `HANGAR_WRITE`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change an own ship's org unit to an own direct unit or none (`PUT /hangar/ships/{id}/org-unit`, Owner, REQ-HANGAR-009) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change the org unit of a selection of own ships (`POST /hangar/ships/bulk-org-unit`, `HANGAR_READ`/`HANGAR_WRITE` + Owner of every ship, REQ-HANGAR-010) | ✅ | ✅ | ✅ | ✅ | ✅ |

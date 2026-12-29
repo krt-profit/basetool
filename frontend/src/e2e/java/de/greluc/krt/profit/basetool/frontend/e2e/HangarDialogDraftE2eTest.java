@@ -38,12 +38,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The hangar's add-ship dialog keeps a half-filled ship as a tab-scoped draft (REQ-FE-041): closing
- * the dialog without saving keeps it, after a reload the page offers it, restore reopens the dialog
- * through its opener and fills it, and the save removes it; the dialog keeps no draft while it
- * edits a ship.
+ * Checks that only new ships have drafts and that restoration keeps the selected type (REQ-FE-041,
+ * REQ-HANGAR-020).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class HangarDialogDraftE2eTest {
 
   /** Provisions the shared stack for the whole run. */
@@ -95,6 +94,9 @@ class HangarDialogDraftE2eTest {
         E2eSupport.navigate(page, STACK.baseUrl() + "/hangar");
         page.waitForLoadState();
         page.getByTestId("hangar-add-ship").click();
+        Locator types = page.locator("#ship-type").getByTestId("ship-type-group-flight-ready");
+        assertThat(types.getByText("E2E Sibling")).hasCount(1);
+        assertThat(types.getByText("E2E Ship Type")).hasCount(1);
         page.locator("#ship-type").selectOption(new SelectOption().setLabel("E2E Ship Type"));
         page.locator("#ship-name").fill(name);
         page.getByTestId("segment-insuranceKind-lti").click();

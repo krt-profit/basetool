@@ -57,7 +57,8 @@ export function bindShipTypePicker(manufacturerSelect, shipTypeSelect, preview) 
             mark.hidden = !chosen || mark.getAttribute('data-manufacturer-mark-id') !== chosen;
         });
     };
-    const filter = () => {
+    /** @param {string} typeId the choice to keep if it survives the filter */
+    const filter = (typeId) => {
         const manufacturer = manufacturerSelect.value;
         /** @param {HTMLOptionElement} option */
         const made = (option) =>
@@ -74,11 +75,14 @@ export function bindShipTypePicker(manufacturerSelect, shipTypeSelect, preview) 
             ...loose.filter(made),
             ...shownGroups,
         );
+        // Rebuilding option groups can select a sibling in a native single-select.
+        shipTypeSelect.value = typeId;
+        if (shipTypeSelect.selectedIndex < 0) shipTypeSelect.value = '';
         showMark();
     };
     manufacturerSelect.addEventListener('change', () => {
         const before = shipTypeSelect.value;
-        filter();
+        filter(before);
         if (shipTypeSelect.value !== before) {
             shipTypeSelect.dispatchEvent(new Event('change'));
         }
@@ -94,8 +98,6 @@ export function bindShipTypePicker(manufacturerSelect, shipTypeSelect, preview) 
         }
         current = option;
         manufacturerSelect.value = '';
-        filter();
-        shipTypeSelect.value = shipTypeId;
-        showMark();
+        filter(shipTypeId);
     };
 }
