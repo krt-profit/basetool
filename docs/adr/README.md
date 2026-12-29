@@ -571,3 +571,4 @@ either end.
 | [0508](0508-release-index-identity.md) | Verify the image index before signing and release tagging | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
 | [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |
+| [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |

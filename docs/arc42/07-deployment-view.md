@@ -361,6 +361,9 @@ binds the two platform manifests to each index before the checkout-free signing 
 [Publication](../deployment.md#release-index-verification) checks the selected digest
 against each destination after all six signatures and attestations succeed.
 
+The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
+references, to reviewed repositories at immutable revisions (ADR-0514).
+
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
 (merge commit) per group after building `main` plus the pull request, so the strict up-to-date policy is off and a
