@@ -139,7 +139,7 @@ def check_lock(lock: dict, now: int, *, publication: bool = False) -> None:
             check_record(lock["previous"], now)
         age = now - current["issued"]
         print(f"Approved runtime base age in days = {age // DAY}")
-        if age > RENEW:
+        if age >= RENEW:
             print("::warning::Runtime bases need renewal")
         if publication and age > MAX_AGE:
             raise ValueError("stale runtime bases cannot be published")
@@ -162,11 +162,11 @@ def check_transition(old: dict, lock: dict) -> None:
         return
     if not lock["current"] or lock["previous"] != old["current"]:
         raise ValueError("expected a signed replacement and the previous pair")
-    if (
-        old["current"]
-        and lock["current"] != old["previous"]
-        and lock["current"]["issued"] <= old["current"]["issued"]
-    ):
+    if lock["current"] == old["previous"]:
+        return
+    if lock["current"]["inputs"] != recipe_inputs():
+        raise ValueError("the new runtime bases do not match the reviewed recipes")
+    if old["current"] and lock["current"]["issued"] <= old["current"]["issued"]:
         raise ValueError("only the prior verified pair may supersede a newer approval")
 
 

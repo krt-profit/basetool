@@ -14,6 +14,7 @@ from base_policy import (
     ARCHES,
     DAY,
     LOCK,
+    MAX_AGE,
     RECIPES,
     RENEW,
     REVISION,
@@ -131,7 +132,9 @@ def check_checkout(lock: dict, now: int, publication: bool, base: str) -> None:
         subprocess.run(["git", "cat-file", "-e", f"{base}^{{commit}}"], check=True)
         if subprocess.check_output(["git", "ls-tree", "--name-only", base, "--", str(LOCK)]):
             old = json.loads(subprocess.check_output(["git", "show", f"{base}:{LOCK.as_posix()}"]))
-            check_transition(old, lock)
+        else:
+            old = {"current": None, "previous": None}
+        check_transition(old, lock)
     check_lock(lock, now, publication=publication)
 
 
@@ -172,7 +175,13 @@ def main() -> None:
         rollback(lock, now)
         return
     if args.stage in ("verify", "publication"):
-        check_checkout(lock, now, args.stage == "publication", args.base)
+        publication = args.stage == "publication"
+        check_checkout(lock, now, publication, args.base)
+        if publication and "GITHUB_OUTPUT" in os.environ:
+            current = lock["current"]
+            deadline = current["issued"] + MAX_AGE if current else "bootstrap"
+            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+                print(f"base_deadline={deadline}", file=output)
         return
     folder = Path(os.environ["RUNNER_TEMP"])
     if args.stage == "plan":

@@ -31,6 +31,8 @@ Keycloak distribution and Keycloak JRE keep their independent locks and tests.
 4. Review the generated PR, including the complete checks below. Only the merge of that PR
    activates the first pair. It removes the local target references from both consumer stages.
    Repository gates compare the submitted lock with the parent commit on PRs and in the queue.
+   A new pair must match the merged package recipes. If the recipes changed during review,
+   rerun the refresh workflow on main. An unchanged pair permits the recipe update itself.
    An empty lock cannot replace an approved pair.
 
 ## Routine checks and patch targets
@@ -53,8 +55,14 @@ distro line to the owner for a reviewed upstream update.
 | --- | --- |
 | Critical fix or failed verification | Repository owner, urgent. Inspect GitHub Actions notifications, block affected publication and dispatch the repair from main. |
 | No daily result within 30 hours | Repository owner, high. Check the scheduled workflow and runner access. Dispatch manually, then confirm the next scheduled result. |
-| Pending review or age over 7 days | Repository owner, warning. Review the proposed pair before the 14-day deadline. |
+| Pending review or age of 7 days or more | Repository owner, warning. Review the proposed pair before the 14-day deadline. |
 | Age over 14 days | Repository owner, high. New release and sandbox publication fail. Normal PRs, merges, base repair and existing deployments remain available. |
+
+Release and sandbox jobs check the signed issue time plus fourteen days again immediately before
+publishing, including when a failed job runs again or a release reuses an existing image. A retry
+cannot extend the deadline. The separate seven-day image reuse limit on main can force a rebuild
+without refreshing any OS packages. A superseded main push skips publication and its age check
+unless the push includes a release commit.
 
 Subscribe to failed Actions runs and review the workflow summary for the bounded decision
 (`current`, `pending`, `bootstrap`, `upstream`, `fix`, `renewal` or `manual`). A missing run

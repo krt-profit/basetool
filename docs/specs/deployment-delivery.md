@@ -1702,9 +1702,9 @@ all three on six runners. The `plan` job's main path applies only to a `push` on
    a full build; the diff of steps 1–2 is taken against that base; no base within the bound is a full
    build — carry both architectures, cosign-verify against this workflow's identity pinned to
    `refs/heads/main` (the tag path's gates 3–5), and have been **built within the last 7 days**
-   (`org.opencontainers.image.created` — the runtime stage's `apk upgrade` makes an image only as
-   patched as its build day). An image that fails any of these is built instead; the others stay
-   re-tagged.
+   (`org.opencontainers.image.created`). Rebuild an image that fails a gate and re-tag the others.
+   This seven-day limit governs image reuse. After adoption, the approved signed base determines
+   OS patch freshness. Rebuilding an application leaves the base and its age unchanged (REQ-OPS-085).
 
 **A superseded `main`-push run skips entirely** (ADR-0137 amendment, 2026-09-23). The concurrency
 group stays per commit, so every push to `main` queues a run; when `plan` starts and the pushed commit
@@ -5066,36 +5066,6 @@ names is green on the machine of its author and never runs in CI, and nothing sa
 
 **Related:** REQ-OPS-023, 035 and 059 · [ADR-0507](../adr/0507-ci-trust-boundaries.md)
 
-### REQ-OPS-085 — Reviewed, signed runtime bases
-
-**Status:** Accepted
-
-Build the Alpine JRE and UBI Micro root independently from pinned upstream stages
-([ADR-0517](../adr/0517-reviewed-runtime-bases.md)). Only the dedicated refresh targets may
-update OS packages. During bootstrap the application and Keycloak builds use the same local
-targets until both public base packages are available and the first signed pin PR is merged.
-After adoption, require the exact pair in `docker/base-images.json` in the Dockerfiles and
-reject a return to bootstrap. Retain the previous verified pair for review-based rollback.
-
-- GitHub Actions probes both architectures of both bases daily. Rebuild on fixed HIGH or
-  CRITICAL findings, upstream input changes, explicit urgent dispatch, bootstrap or weekly
-  renewal. Target a review PR within 24 hours of a critical fix becoming available. Require
-  owner review and the usual merge checks. No autonomous merge, release or deployment.
-- Verify nonempty package inventories, CycloneDX SBOMs and clean fixed HIGH/CRITICAL scans
-  per platform. Bind their checksums, both image indexes, the four exact platform digests,
-  build revision and issue time in the signed record. Verify the protected main workflow
-  identity before proposing or trusting the pins.
-- Warn after seven days. After fourteen days block new image publication with stale bases.
-  Age must never bar a PR, merge, refresh or recovery. Report age, proposal and failure on
-  GitHub. See the [runbook](../runtime-bases.md) for recovery, signal ownership and the drill.
-
-**Acceptance**
-
-- [ ] Verify deterministic consumption, complete platform coverage, the first pin, refresh,
-  rollback, stale evidence, tampering and an urgent patch drill with synthetic inputs.
-- [ ] On protected main publish only the two runtime bases, verify public pull access and
-  review the first generated pin PR before calling bootstrap complete.
-
 ### REQ-OPS-078 — Sign and publish exactly the selected release indexes
 
 Each new service build uploads its per-platform Buildx digest. Trivy scans that immutable
@@ -5127,6 +5097,40 @@ configs must agree on their source revision. New builds must name the current co
 [release index tests](../../.github/scripts/test_release_index.py) and
 [tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
 See [ADR-0508](../adr/0508-release-index-identity.md).
+
+### REQ-OPS-085 — Reviewed, signed runtime bases
+
+**Status:** Accepted
+
+Build the Alpine JRE and UBI Micro root independently from pinned upstream stages
+([ADR-0517](../adr/0517-reviewed-runtime-bases.md)). Only the dedicated refresh targets may
+update OS packages. During bootstrap the application and Keycloak builds use the same local
+targets until both public base packages are available and the first signed pin PR is merged.
+After adoption, require the exact pair in `docker/base-images.json` in the Dockerfiles and
+reject a return to bootstrap. Retain the previous verified pair for review-based rollback.
+
+- GitHub Actions probes both architectures of both bases daily. Rebuild on fixed HIGH or
+  CRITICAL findings, upstream input changes, explicit urgent dispatch, bootstrap or weekly
+  renewal. Target a review PR within 24 hours of a critical fix becoming available. Require
+  owner review and the usual merge checks. No autonomous merge, release or deployment.
+- Verify nonempty package inventories, CycloneDX SBOMs and clean fixed HIGH/CRITICAL scans
+  per platform. Bind their checksums, both image indexes, the four exact platform digests,
+  build revision and issue time in the signed record. Verify the protected main workflow
+  identity before proposing or trusting the pins.
+- Require a newly selected pair to match the package recipes of the merged checkout. An unchanged
+  pair permits a recipe update, and an explicit rollback can restore the previous verified pair.
+- Warn at seven days. After fourteen days block new image publication with stale bases. Decide
+  superseded runs first (REQ-OPS-021). Check the original deadline again before each publishing
+  step, including re-tagging and partial reruns. Age must never bar a PR, merge, refresh or
+  recovery. Report age, proposal and failure on GitHub. See the [runbook](../runtime-bases.md)
+  for recovery, signal ownership and the drill.
+
+**Acceptance**
+
+- [ ] Verify deterministic consumption, complete platform coverage, the first pin, refresh,
+  rollback, stale evidence, tampering and an urgent patch drill with synthetic inputs.
+- [ ] On protected main publish only the two runtime bases, verify public pull access and
+  review the first generated pin PR before calling bootstrap complete.
 
 ## Open questions
 

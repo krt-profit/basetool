@@ -6,6 +6,7 @@ import copy
 import io
 import json
 import os
+import runpy
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,6 +20,12 @@ import yaml
 NOW = 1_800_000_000
 RUN = "700-1"
 REVISION = "a" * 40
+
+
+def workflow_jobs(name: str) -> dict:
+    """Load the job graph and resolve reusable step anchors."""
+    path = Path(f".github/workflows/{name}.yml")
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["jobs"]
 
 
 def digest(value: str) -> str:
@@ -191,10 +198,13 @@ class RuntimeBaseTest(unittest.TestCase):
 
     @patch("base_policy.verify")
     def test_stale_publication_only(self, verify):
+        policy.check_lock(self.lock, NOW + policy.RENEW - 1)
+        self.assertNotIn("::warning::", self.log.getvalue())
+        policy.check_lock(self.lock, NOW + policy.RENEW)
+        self.assertIn("::warning::Runtime bases need renewal", self.log.getvalue())
         policy.check_lock(self.lock, NOW + policy.MAX_AGE, publication=True)
         policy.check_lock(self.lock, NOW + policy.MAX_AGE + 1)
-        self.assertEqual(verify.call_count, 2)
-        self.assertIn("::warning::Runtime bases need renewal", self.log.getvalue())
+        self.assertEqual(verify.call_count, 4)
         with self.assertRaises(ValueError):
             policy.check_lock(self.lock, NOW + policy.MAX_AGE + 1, publication=True)
 
@@ -272,6 +282,133 @@ class RuntimeBaseTest(unittest.TestCase):
         self.assertTrue(refresh.awaiting_review(self.empty, NOW, self.root))
         verify.assert_called_once_with(self.first)
         self.assertEqual(scan.call_count, 4)
+
+    def test_review_uses_the_merged_recipe(self):
+        updated = record("701-1", NOW + 60)
+        promoted = {"current": updated, "previous": self.first}
+        rollback = {"current": self.first, "previous": updated}
+        recipe = policy.RECIPES["app"]
+        recipe.write_text(
+            recipe.read_text(encoding="utf-8").replace(
+                "apk upgrade --no-cache", "apk upgrade --no-cache --available"
+            ),
+            encoding="utf-8",
+        )
+        policy.check_transition(self.lock, self.lock)
+        policy.check_transition(promoted, rollback)
+        for old, new in ((self.empty, self.lock), (self.lock, promoted)):
+            with self.subTest(previous=old["current"] is not None), self.assertRaises(ValueError):
+                policy.check_transition(old, new)
+        updated["inputs"] = policy.recipe_inputs()
+        policy.check_transition(self.lock, promoted)
+
+    @patch("base_policy.verify")
+    @patch("refresh_bases.time.time", return_value=NOW + policy.DAY)
+    def test_publication_deadline_comes_from_the_approved_pair(self, _clock, verify):
+        output = self.root / "output"
+        with (
+            patch.object(refresh, "LOCK", policy.LOCK),
+            patch.dict(os.environ, GITHUB_OUTPUT=str(output)),
+            patch("sys.argv", ["refresh_bases.py", "publication"]),
+        ):
+            refresh.main()
+            verify.assert_called_once_with(self.first)
+            self.assertEqual(
+                output.read_text(encoding="utf-8").strip(), f"base_deadline={NOW + policy.MAX_AGE}"
+            )
+            output.unlink()
+            verify.side_effect = ValueError("unverified")
+            with self.assertRaises(ValueError):
+                refresh.main()
+            self.assertFalse(output.exists())
+            for name, recipe in policy.RECIPES.items():
+                text = recipe.read_text(encoding="utf-8")
+                recipe.write_text(
+                    text.replace(policy.pin(name, self.first), policy.pin(name, None)),
+                    encoding="utf-8",
+                )
+            policy.LOCK.write_text(json.dumps(self.empty), encoding="utf-8")
+            refresh.main()
+            self.assertEqual(output.read_text(encoding="utf-8").strip(), "base_deadline=bootstrap")
+
+    def test_publication_requires_a_successful_non_superseded_plan(self):
+        jobs = workflow_jobs("release-images")
+        steps = jobs["plan"]["steps"]
+        decision = next(i for i, step in enumerate(steps) if step.get("id") == "decide")
+        check = next(
+            i
+            for i, step in enumerate(steps)
+            if "refresh_bases.py publication" in step.get("run", "")
+        )
+        self.assertEqual(
+            steps[decision]["env"]["SOURCE_TAG"], "${{ steps.source-tag.outputs.version }}"
+        )
+        self.assertGreater(check, decision)
+        self.assertEqual(steps[check]["if"], "steps.decide.outputs.skip == 'false'")
+        for name, job in jobs.items():
+            if name in ("ref-guard", "plan"):
+                continue
+            with self.subTest(job=name):
+                self.assertIn("needs.plan.result == 'success'", job["if"])
+                self.assertIn("needs.plan.outputs.skip == 'false'", job["if"])
+
+    def test_every_registry_write_checks_the_original_deadline(self):
+        release = {
+            "build": "docker/build-push-action@",
+            "build-config": "docker/build-push-action@",
+            "build-keycloak-spi": "docker/build-push-action@",
+            "merge": "release_index.py",
+            "sign": "cosign sign",
+            "publish": "retag-verified-digest/publish.sh",
+        }
+        sandbox = {"build": "push-by-digest=true", "publish": "docker buildx imagetools create"}
+        for workflow, source, writes in (
+            ("release-images", "plan", release),
+            ("sandbox-images", "ref-guard", sandbox),
+        ):
+            jobs = workflow_jobs(workflow)
+            output = jobs[source]["outputs"]["base_deadline"]
+            self.assertEqual(output, "${{ steps.bases.outputs.base_deadline }}")
+            bases = next(step for step in jobs[source]["steps"] if step.get("id") == "bases")
+            self.assertIn("refresh_bases.py publication", bases["run"])
+            if workflow == "sandbox-images":
+                self.assertEqual(bases["if"], "env.PUBLISH == 'true'")
+            for name, command in writes.items():
+                with self.subTest(workflow=workflow, job=name):
+                    self.assertIn(source, jobs[name]["needs"])
+                    steps = jobs[name]["steps"]
+                    index = next(
+                        i
+                        for i, step in enumerate(steps)
+                        if command in step.get("uses", "") + step.get("run", "")
+                    )
+                    guard = steps[index - 1]
+                    self.assertEqual(
+                        guard["env"]["BASE_DEADLINE"],
+                        "${{ needs." + source + ".outputs.base_deadline }}",
+                    )
+                    self.assertEqual(
+                        guard.get("if"),
+                        "env.PUBLISH == 'true'" if workflow == "sandbox-images" else None,
+                    )
+                    self.assertEqual(guard["shell"], "python")
+                    self.check_deadline(guard["run"])
+
+    @patch("time.time", return_value=NOW)
+    def check_deadline(self, code, _clock):
+        """Run the actual workflow step against a clock fixed at the rerun instant."""
+        script = self.root / "check.py"
+        script.write_text(code, encoding="utf-8")
+        for value in ("bootstrap", str(NOW)):
+            with patch.dict(os.environ, BASE_DEADLINE=value):
+                runpy.run_path(str(script))
+        for value in ("", "invalid", str(NOW - 1)):
+            with (
+                patch.dict(os.environ, BASE_DEADLINE=value),
+                self.assertRaises(SystemExit) as failure,
+            ):
+                runpy.run_path(str(script))
+            self.assertNotEqual(failure.exception.code, 0)
 
     def test_job_permissions(self):
         path = Path(".github/workflows/base-images.yml")

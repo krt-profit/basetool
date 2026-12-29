@@ -61,6 +61,8 @@ env:
 jobs:
   ref-guard:
     name: Check the ref may publish the public images
+    outputs:
+      base_deadline: ${{ steps.bases.outputs.base_deadline }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -112,6 +114,7 @@ jobs:
           cosign-release: v3.1.7
 
       - name: Verify runtime bases before publication
+        id: bases
         if: env.PUBLISH == 'true'
         run: python3 .github/scripts/refresh_bases.py publication
 
@@ -247,6 +250,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - &fresh-bases
+        name: Require a valid runtime base deadline
+        if: env.PUBLISH == 'true'
+        env:
+          BASE_DEADLINE: ${{ needs.ref-guard.outputs.base_deadline }}
+        shell: python
+        run: |
+          import os
+          import time
+
+          deadline = os.environ["BASE_DEADLINE"]
+          if deadline != "bootstrap" and (not deadline.isdecimal() or int(time.time()) > int(deadline)):
+              raise SystemExit("::error::Missing or expired runtime base deadline")
+
       - name: Push the checked image by digest
         if: env.PUBLISH == 'true'
         run: |
@@ -282,7 +299,7 @@ jobs:
   publish:
     name: Publish basetool-sandbox-${{ matrix.image }}
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
-    needs: build
+    needs: [ref-guard, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -318,6 +335,8 @@ jobs:
             type=edge,branch=main
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+
+      - *fresh-bases
 
       - name: Tag the multi-platform image
         env:
