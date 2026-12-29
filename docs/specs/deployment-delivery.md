@@ -2893,7 +2893,9 @@ there.
 ### REQ-OPS-034 — Every artifact the build resolves matches a committed checksum
 
 Every direct or nested Actions dependency uses a full commit SHA from a reviewed repository.
-The repository gate rejects unlisted repositories, missing manifests and mutable references.
+The repository gate rejects unlisted repositories, missing local or remote manifests and mutable references.
+Every third-party action path in the resolved graph must have explicit settings coverage.
+Review subpaths in `ACTION_PATHS` alongside repository changes before rendering the settings.
 The repository settings enforce full SHAs and permit third-party repositories individually.
 Keep GitHub-owned platform features available. Check the [inventory](../action-policy.md)
 and compare the selected-actions settings before and after a policy change (ADR-0514).

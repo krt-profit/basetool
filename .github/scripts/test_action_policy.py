@@ -61,6 +61,32 @@ class ActionPolicyTest(unittest.TestCase):
             )
             self.assertCountEqual([HEAD, CHILD], policy.local_references(folder))
 
+    def test_missing_local_manifests(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "workflows").mkdir()
+            workflow = folder / "workflows" / "release.yml"
+            for missing in ("actions/absent", "workflows/gone.yml", "workflows/nested/tool"):
+                data = {
+                    "jobs": {
+                        "verify": {"steps": [{"uses": HEAD}, {"uses": "./.github/" + missing}]}
+                    }
+                }
+                workflow.write_text(json.dumps(data), encoding="utf-8")
+                with self.subTest(target=missing), self.assertRaises(ValueError):
+                    list(policy.local_references(folder))
+
+    def test_settings_cover_all_third_party_action_paths(self):
+        allowed = policy.repositories()
+        direct = set(policy.local_references())
+        policy.check_coverage(direct, allowed)
+        for part in ("dependency-submission", "setup-gradle", "wrapper-validation"):
+            self.assertIn(
+                f"gradle/actions/{part}@*", policy.selected_actions(allowed)["patterns_allowed"]
+            )
+        with self.assertRaises(ValueError):
+            policy.check_coverage(["gradle/actions/unknown@" + "c" * 40], allowed)
+
     def test_drift(self):
         expected = policy.selected_actions(ALLOWED)
         self.assertEqual(["approved/tool@*"], expected["patterns_allowed"])

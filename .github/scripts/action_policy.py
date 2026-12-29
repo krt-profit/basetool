@@ -20,6 +20,9 @@ REFERENCE = re.compile(
 MAX_BYTES = 1024 * 1024
 MAX_REFERENCES = 128
 GITHUB_OWNERS = {"actions", "github"}
+ACTION_PATHS = {
+    "gradle/actions": ("dependency-submission", "setup-gradle", "wrapper-validation"),
+}
 
 
 def repositories(path=POLICY):
@@ -34,7 +37,12 @@ def repositories(path=POLICY):
 
 def selected_actions(approved):
     """Render the repository-level selected-actions settings."""
-    patterns = [f"{repo}@*" for repo in sorted(approved) if repo.split("/")[0] not in GITHUB_OWNERS]
+    patterns = sorted(
+        f"{repo}{suffix}@*"
+        for repo in approved
+        if repo.split("/")[0] not in GITHUB_OWNERS
+        for suffix in ("", *(f"/{part}" for part in ACTION_PATHS.get(repo, ())))
+    )
     return {"github_owned_allowed": True, "verified_allowed": False, "patterns_allowed": patterns}
 
 
@@ -57,13 +65,21 @@ def local_references(folder=GITHUB):
     for extension in ("yml", "yaml"):
         files.extend((folder / "workflows").glob(f"*.{extension}"))
         files.extend((folder / "actions").rglob(f"action.{extension}"))
+    local = set()
+    for path in files:
+        target = path if path.parent == folder / "workflows" else path.parent
+        name = "./.github/" + target.relative_to(folder).as_posix()
+        if (
+            name in local
+            or path.is_symlink()
+            or not path.resolve().is_relative_to(folder.resolve())
+        ):
+            raise ValueError(f"Ambiguous or external manifest {name}")
+        local.add(name)
     for path in sorted(files):
         for ref in references(yaml.safe_load(path.read_text(encoding="utf-8"))):
             if ref.startswith("./"):
-                target = Path(ref[2:])
-                if ".." in target.parts or not ref.startswith(
-                    ("./.github/actions/", "./.github/workflows/")
-                ):
+                if ref not in local:
                     raise ValueError(f"Uninventoried local action in {path.name}")
                 continue
             yield ref
@@ -137,6 +153,15 @@ def inventory(direct, approved, load=manifest):
     return seen
 
 
+def check_coverage(graph, approved):
+    """Cover every third-party path explicitly before proposing narrower settings."""
+    patterns = set(selected_actions(approved)["patterns_allowed"])
+    for ref in graph:
+        target = ref.split("@")[0]
+        if target.split("/")[0] not in GITHUB_OWNERS and f"{target}@*" not in patterns:
+            raise ValueError(f"Action path missing from repository settings: {target}")
+
+
 def check_settings(approved, current):
     """Reject drift in either the permission mode or the effective selected action list."""
     if not current.get("enabled") or current.get("allowed_actions") != "selected":
@@ -161,11 +186,13 @@ def main():
     approved = repositories()
     if args.check_settings:
         check_settings(approved, json.load(sys.stdin))
-    elif args.selected_actions:
+        return
+    direct = set(local_references())
+    graph = inventory(direct, approved)
+    check_coverage(graph, approved)
+    if args.selected_actions:
         print(json.dumps(selected_actions(approved), indent=2))
     else:
-        direct = set(local_references())
-        graph = inventory(direct, approved)
         for ref in sorted(graph):
             print(f"{'direct' if ref in direct else 'nested'} {ref}")
         used = {validate(ref, approved)["repo"] for ref in graph}
