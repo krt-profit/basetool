@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -20,6 +21,7 @@ from unittest.mock import patch
 import release_index as release
 import yaml
 
+WORKFLOW = Path(__file__).resolve().parents[1] / "workflows" / "release-images.yml"
 REVISION = "a" * 40
 IMAGE = "ghcr.io/example/service"
 AMD64, ARM64 = release.PLATFORMS
@@ -77,8 +79,7 @@ class ReleaseIndexTest(unittest.TestCase):
         self.work = Path(self.directory.name)
 
     def test_manual_plan_uses_the_source_tag_input(self) -> None:
-        workflow = Path(__file__).resolve().parents[1] / "workflows" / "release-images.yml"
-        steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["plan"]["steps"]
+        steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["plan"]["steps"]
         decide = next(step for step in steps if step.get("id") == "decide")
         source = next(step for step in steps if step.get("id") == "source-tag")
         self.assertIn("type=sha", source["with"]["tags"])
@@ -97,6 +98,44 @@ class ReleaseIndexTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("a manual run always builds", result.stdout)
         self.assertIn("skip=false", output.read_text(encoding="utf-8"))
+
+    def test_signing_trials_check_raw_index_and_stage_evidence_only_for_tag_pushes(self) -> None:
+        steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["sign"]["steps"]
+        read = next(step for step in steps if "imagetools inspect --raw" in step.get("run", ""))
+        self.assertNotIn("if", read)
+        self.assertNotIn("continue-on-error", read)
+        self.assertEqual(read["id"], "verified_index")
+        self.assertIn("steps.verified_index.outcome == 'success'", steps[-1]["if"])
+        data = json.dumps(index(AMD64, ARM64))
+        env = {
+            "PATH": os.environ["PATH"],
+            "RUNNER_TEMP": str(self.work),
+            "IMAGE": IMAGE,
+            "DIGEST": f"sha256:{hashlib.sha256(data.encode()).hexdigest()}",
+        }
+        command = (
+            'docker() { [[ "$*" == "buildx imagetools inspect --raw $IMAGE@$DIGEST" ]] '
+            '&& printf "%s" "$RAW"; }\n' + read["run"]
+        )
+        for raw, valid in (("{}", False), (data, True), (data + "\n", True)):
+            result = subprocess.run(
+                ["bash", "-c", command], env={**env, "RAW": raw}, capture_output=True, check=False
+            )
+            self.assertEqual(result.returncode == 0, valid, result.stderr)
+            if valid:
+                self.assertEqual((self.work / "index.json").read_bytes(), data.encode())
+
+        proof = self.work / "proof"
+        self.assertFalse(proof.exists())
+        stage = next(step for step in steps if "index.sigstore.json" in step.get("run", ""))
+        upload = next(step for step in steps if "actions/upload-artifact@" in step.get("uses", ""))
+        self.assertEqual(stage["if"], "github.event_name == 'push' && github.ref_type == 'tag'")
+        self.assertEqual(upload["if"], stage["if"])
+        bundle = self.work / "bundle"
+        bundle.write_bytes(b"synthetic bundle")
+        subprocess.run(["bash", "-c", stage["run"]], env={**env, "BUNDLE": str(bundle)}, check=True)
+        self.assertEqual((proof / "index.json").read_bytes(), data.encode())
+        self.assertEqual((proof / "index.sigstore.json").read_bytes(), bundle.read_bytes())
 
     def test_requires_exactly_two_distinct_platforms(self) -> None:
         for bad in (index(AMD64), index(AMD64, ARM64, ARM64), index()):

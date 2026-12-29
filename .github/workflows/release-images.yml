@@ -782,7 +782,7 @@ jobs:
         name: Load the pinned runner egress policy
         id: egress
         env:
-          POLICY_HASH: aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
           CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
         run: |
           set -euo pipefail
@@ -832,29 +832,26 @@ jobs:
           subject-digest: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
           push-to-registry: false
 
-      - name: Save the exact attested index and its public provenance
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+      - name: Verify the exact attested index
+        id: verified_index
         env:
           DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
-          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/proof"
-          cd "$RUNNER_TEMP/proof"
+          cd "$RUNNER_TEMP"
           docker buildx imagetools inspect --raw "$IMAGE@$DIGEST" > index.json
           if [[ "$(sha256sum index.json | cut -d' ' -f1)" != "${DIGEST#sha256:}" ]]; then
             truncate --size=-1 index.json
           fi
           printf '%s  index.json\n' "${DIGEST#sha256:}" | sha256sum --check
-          cp "$BUNDLE" index.sigstore.json
 
       - &egress-stop
         name: Report destination counts and remove the egress policy
         id: egress_result
         if: ${{ always() && steps.egress.outputs.mode != '' }}
         env:
-          POLICY_HASH: aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
           CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
         run: |
           set -euo pipefail
@@ -862,8 +859,19 @@ jobs:
           printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
           python3 -I "$policy" finish
 
-      - name: Stage the signed index for immutable publication
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+      - name: Stage the verified index and its public provenance
+        id: stage_index
+        if: &tag-push github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/proof"
+          mv "$RUNNER_TEMP/index.json" "$RUNNER_TEMP/proof/index.json"
+          cp "$BUNDLE" "$RUNNER_TEMP/proof/index.sigstore.json"
+
+      - name: Upload the signed index for immutable publication
+        if: *tag-push
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: index-${{ matrix.module }}
@@ -878,8 +886,8 @@ jobs:
           DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
         run: printf 'Signed and attested %s at %s\n' "$MODULE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Clean egress trial sign aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
-        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+      - name: Clean egress trial sign 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' && steps.verified_index.outcome == 'success' }}
         run: echo 'Review this trial before enabling enforcement.'
 
   evidence-scan:
@@ -995,6 +1003,6 @@ jobs:
 
       - *egress-stop
 
-      - name: Clean egress trial publish aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+      - name: Clean egress trial publish 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
         if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
         run: echo 'Review this trial before enabling enforcement.'
