@@ -231,13 +231,13 @@ jobs:
             fi
             if [ "${rc}" -ne 0 ]; then
               echo ""
-              echo "Run the role from a checkout of \`${revision:-the tag of ${VERSION}}\` on production, and on testing unless \`:testing\` is already ahead of this version:"
+              echo "From the ansible directory with the matching signed CONTROLLER_DIGEST, run the role from a checkout of \`${revision:-the tag of ${VERSION}}\` on production, and on testing unless \`:testing\` is already ahead of this version:"
               echo ""
               echo '```bash'
-              echo "ansible-playbook site.yml --limit production --tags deploy,scripts --check --diff"
-              echo "ansible-playbook site.yml --limit production --tags deploy,scripts"
-              echo "ansible-playbook site.yml --limit testing --tags deploy,scripts --check --diff"
-              echo "ansible-playbook site.yml --limit testing --tags deploy,scripts"
+              echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit production --tags deploy,scripts --check --diff"
+              echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit production --tags deploy,scripts"
+              echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit testing --tags deploy,scripts --check --diff"
+              echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit testing --tags deploy,scripts"
               echo '```'
               echo ""
               if [ "${CONFIRMED}" = "true" ]; then
