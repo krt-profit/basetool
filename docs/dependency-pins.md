@@ -87,6 +87,46 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `TEMURIN_VERSION`, `TEMURIN_LINUX_X64_SHA256` | [Setup action](../.github/actions/setup-jdk/action.yml) | The `OpenJDK27U-jdk_x64_linux_hotspot_<version>.tar.gz` asset of the adoptium/temurin27-binaries release. Moves by hand with the `eclipse-temurin:27-*-alpine` digests: [moving the JDK of CI](#moving-the-jdk-of-ci) (REQ-OPS-034, ADR-0208 Amendment 3). |
 | Ansible collections | [Galaxy requirements](../ansible/requirements.yml) | Exact versions; Galaxy publishes no hash a requirements file could pin, and Dependabot has no Galaxy ecosystem. |
 
+### Verifying CI tools
+
+**Python.** Change the reviewed direct pin in the relevant [input](../.github/requirements/)
+and rerun the exact `uv pip compile` command from its lock header. Review the resolved versions
+and wheel hashes together. Run the [installer](../.github/actions/setup-python-tools/install.py)
+with CPython 3.14, a profile (`pyyaml`, `zizmor` or `edge`) and a new destination. Run
+`.github/scripts/test_ci_tools.py` with that environment's Python for the `pyyaml` profile.
+The edge test uses an unprivileged user in its pinned [Python image](../scripts/check-edge-firewall.sh)
+and combines the PyYAML and Jinja2 locks. Move the image index digest, the setup action's
+interpreter, the runtime assertion and all affected lock headers together on a minor upgrade.
+Review a new `actions/setup-python` commit before replacing its full SHA.
+
+**Native tools.** Use a clean checkout and a signed-in GitHub CLI with
+[`gh release verify-asset`](https://cli.github.com/manual/gh_release_verify-asset) and
+[`gh attestation verify`](https://cli.github.com/manual/gh_attestation_verify), plus `gpgv`.
+Run `python3 .github/scripts/native_tool_updates.py --selftest` and
+`python3 .github/scripts/test_native_release_evidence.py`. Run
+`python3 .github/scripts/native_tool_updates.py propose` in the update worktree.
+Review the release notes, both platform digests and the catalog diff before running Gradle.
+Apply the same checks to a manual move, including a Node.js major change.
+
+| Publisher | Required evidence for Linux and Windows x86-64 |
+| --- | --- |
+| Ruff | Match both archives against their published digests and the tagged GitHub release attestation. Require SLSA v1 provenance from `astral-sh/ruff/.github/workflows/release.yml`. |
+| shfmt | Match both binaries against their published digests and the signed GitHub release attestation for the exact `mvdan/sh` tag. This proves release membership only. |
+| Node.js | Verify `SHASUMS256.txt.asc` with `gpgv` and the pinned active keyring. Compare the authenticated text with `SHASUMS256.txt` before using its platform digests. |
+
+For a Node.js key rotation, compare the [active release keys](https://github.com/nodejs/release-keys)
+and their fingerprints with the [Node.js release team](https://github.com/nodejs/node#release-keys).
+Check additions and removals, then pin the reviewed commit and keyring SHA-256 together in
+[`native_release_evidence.py`](../.github/scripts/native_release_evidence.py). Repeat the
+signature check on a current release. If a signer cannot be confirmed, keep the current pins.
+
+When evidence is missing, inspect the failing job and retry transient errors. The weekly
+updater has no checksum-only switch. A checksum from the same channel alone requires a
+separate owner-approved exception before a manual update. Record the tool, version,
+platform digests, missing evidence, compensating checks, reviewer and expiry in the decision
+and link it from the pin change. An exception never weakens subsequent automatic updates.
+JDK changes follow the separate [Temurin procedure](#moving-the-jdk-of-ci).
+
 ### Moving the JDK of CI
 
 The JDK of CI has the same release as the `eclipse-temurin:27-*-alpine` images. Nothing checks that,
