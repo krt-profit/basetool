@@ -5083,8 +5083,9 @@ and must send no telemetry to another service.
       require exactly one successful marker per expected module. Synchronizing testing
       requires a successful tag write. A skipped write cannot qualify.
 - [ ] Install the pinned Cosign release once per promotion job, before the guard or
-      verify-only operation. Allow verification to refresh cached TUF metadata without
-      granting the promotion jobs access to signing services.
+      verify-only operation. Allow promotion and base proposals to refresh cached TUF
+      metadata without granting either job access to signing services. Base proposals
+      verify signatures and can qualify without signing traffic.
 - [ ] Restrict new runner-user connections on both IP families to the reviewed destinations
       and necessary local services when approved. A missing proof or failed installation
       then stops the protected operation.

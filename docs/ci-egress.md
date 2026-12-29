@@ -18,7 +18,8 @@ The key is the workflow file stem and job id. The
 | `promote/promote`, `promote-testing/promote` (six legs) | Registry and Sigstore TUF only |
 | `release-publish/publish` | Release assets and Sigstore |
 | `release-publish/tag` when split from publication | None |
-| `base-images/sign`, `base-images/propose` when the base workflow is installed | Registry and Sigstore |
+| `base-images/sign` when installed | Registry and Sigstore |
+| `base-images/propose` when installed | Registry and Sigstore TUF only |
 
 - **GitHub and Actions.** The API and GitHub serve refs, attestations, App tokens and PRs.
   Runner service and OIDC URLs contribute only the HTTPS hostname under
@@ -27,8 +28,8 @@ The key is the workflow file stem and job id. The
 - **Registry.** GHCR and its package content host serve image indexes, manifests and
   signatures. **Release assets** use GitHub uploads and the release asset CDN.
 - **Sigstore.** The public TUF CDN serves trust metadata. The separate `tuf` counter
-  can stay at zero when Cosign uses the installer's cache. Promotion may refresh that
-  metadata. The promotion policy excludes the other Sigstore services.
+  can stay at zero when Cosign uses the installer's cache. Promotion and base proposals
+  may refresh that metadata. Both policies exclude the other Sigstore services.
   Fulcio issues certificates.
   Rekor receives transparency entries and the timestamp authority returns timestamps.
   Review [current log shards](https://github.com/sigstore/rekor-tiles#readme) when a

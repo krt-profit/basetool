@@ -52,7 +52,7 @@ JOBS = {
     "promote/sync-testing": ("registry",),
     "promote-testing/promote": VERIFICATION,
     "base-images/sign": SIGNING,
-    "base-images/propose": SIGNING,
+    "base-images/propose": VERIFICATION,
 }
 
 

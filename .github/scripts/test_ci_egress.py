@@ -170,10 +170,10 @@ class NetworkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             policy.endpoints(JOB, {"ACTIONS_RUNTIME_URL": f"https://{host}.example.org/"})
 
-    def test_promotion_can_refresh_trust_metadata_without_signing_access(self):
+    def test_verifiers_can_refresh_trust_metadata_without_signing_access(self):
         tuf = "tuf-repo-cdn.sigstore.dev"
         self.assertIn(tuf, policy.endpoints(JOB, {}))
-        for key in ("promote/promote", "promote-testing/promote"):
+        for key in ("promote/promote", "promote-testing/promote", "base-images/propose"):
             hosts = policy.endpoints(key, {})
             self.assertIn(tuf, hosts)
             self.assertNotIn("fulcio.sigstore.dev", hosts)
@@ -206,16 +206,27 @@ class NetworkTests(unittest.TestCase):
                         self.assertTrue(rules[-1].endswith(f"dst-other -j {verdict}"))
                         self.assertEqual(any("-p udp --dport 53" in r for r in rules), version == 4)
 
+    @staticmethod
+    def report(key, counts):
+        """Check report eligibility using only synthetic destination counts."""
+        with (
+            patch.object(policy, "counters", return_value=counts),
+            patch.object(policy, "remove"),
+            patch.object(Path, "open", mock_open()),
+            patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+            redirect_stdout(io.StringIO()),
+        ):
+            return policy.finish(key, "report", UID)
+
     def test_cached_trust_metadata_is_optional_and_cannot_replace_the_registry(self):
-        for counts, clean in (({"registry": 1}, True), ({"tuf": 1}, False)):
-            with (
-                patch.object(policy, "counters", return_value=counts),
-                patch.object(policy, "remove"),
-                patch.object(Path, "open", mock_open()),
-                patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
-                redirect_stdout(io.StringIO()),
-            ):
-                self.assertEqual(policy.finish("promote/promote", "report", UID), clean)
+        self.assertTrue(self.report("promote/promote", {"registry": 1}))
+        self.assertFalse(self.report("promote/promote", {"tuf": 1}))
+
+    def test_base_proposal_can_qualify_without_signing_traffic(self):
+        counts = {"registry": 1, "github": 1}
+        self.assertTrue(self.report("base-images/propose", counts))
+        self.assertFalse(self.report("base-images/sign", counts))
+        self.assertTrue(self.report("base-images/sign", {**counts, "sigstore": 1}))
 
     def test_family_failure_removes_only_the_guard_and_never_grants_enforcement(self):
         for block in (False, True):
@@ -363,6 +374,15 @@ class WiringTests(unittest.TestCase):
                     )
                 ):
                     self.assertTrue(start < index < finish)
+            if name == "sign" and (source == "base-images" or "evidence-scan" in jobs):
+                actions = [step.get("uses", "").split("@")[0] for step in steps]
+                login = actions.index("docker/login-action")
+                upload = actions.index("actions/upload-artifact")
+                self.assertTrue(start < login < finish < upload < len(steps) - 1)
+                if source == "base-images":
+                    self.assertLess(actions.index("actions/download-artifact"), start)
+                else:
+                    self.assertTrue(login < by_id["provenance"] < finish)
             if name in {"sign", "tag"} and source != "base-images":
                 self.assertFalse(
                     any(s.get("uses", "").startswith("actions/checkout@") for s in steps)
