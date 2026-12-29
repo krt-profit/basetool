@@ -152,6 +152,53 @@ class MaterialTerminalPricesTest {
     assertThat(summary.averageSellText()).isEqualTo("88,23");
   }
 
+  /**
+   * The figures compute with the expected prices while the rows keep the last reported price and
+   * its order (REQ-DATA-030).
+   */
+  @Test
+  void summarize_usesTheExpectedPrices_whileTheRowsShowTheLastReportedOnes() {
+    List<MaterialTerminalPrices.Row> rows =
+        MaterialTerminalPrices.rows(
+            List.of(
+                expected("Area18 TDD", "500", "600", "520", "540"),
+                expected("Lorville CBD", "510", "560", "505", "555"),
+                expected("Everus Harbor", null, "400", null, "400")),
+            List.of(),
+            NOW);
+
+    MaterialTerminalPrices.Summary summary = MaterialTerminalPrices.summarize(rows);
+
+    assertThat(rows)
+        .extracting(MaterialTerminalPrices.Row::terminalName, MaterialTerminalPrices.Row::sellText)
+        .containsExactly(
+            tuple("Area18 TDD", "600"),
+            tuple("Lorville CBD", "560"),
+            tuple("Everus Harbor", "400"));
+    assertThat(summary.bestSell()).isEqualByComparingTo("555");
+    assertThat(summary.bestSellTerminal()).isEqualTo("Lorville CBD");
+    assertThat(summary.bestBuy()).isEqualByComparingTo("505");
+    assertThat(summary.bestBuyTerminal()).isEqualTo("Lorville CBD");
+    assertThat(summary.averageSell()).isEqualByComparingTo("498.33");
+    assertThat(summary.sellTerminals()).isEqualTo(3);
+  }
+
+  /** Equal expected prices name the terminal first by name, not the one first in the table. */
+  @Test
+  void summarize_tiedExpectedPrices_nameTheTerminalFirstByName() {
+    MaterialTerminalPrices.Summary summary =
+        MaterialTerminalPrices.summarize(
+            MaterialTerminalPrices.rows(
+                List.of(
+                    expected("Zulu", "480", "600", "500", "540"),
+                    expected("Alpha", "490", "510", "500", "540")),
+                List.of(),
+                NOW));
+
+    assertThat(summary.bestSellTerminal()).isEqualTo("Alpha");
+    assertThat(summary.bestBuyTerminal()).isEqualTo("Alpha");
+  }
+
   /** An English page shows the same prices with a decimal point (REQ-UI-038). */
   @Test
   void prices_followTheLanguageOfThePage() {
@@ -235,7 +282,9 @@ class MaterialTerminalPricesTest {
             4_368_560_000L,
             40L,
             List.of(1, 2, 4, 8, 16, 24, 32),
-            null);
+            null,
+            null,
+            new BigDecimal("3750.5"));
 
     MaterialTerminalPrices.Row row =
         MaterialTerminalPrices.rows(List.of(averaged), List.of(), NOW).getFirst();
@@ -270,7 +319,9 @@ class MaterialTerminalPricesTest {
             null,
             null,
             List.of(32),
-            null);
+            null,
+            null,
+            new BigDecimal("90"));
 
     assertThat(none.containerRangeText()).isEqualTo("–");
     assertThat(none.containerListText()).isNull();
@@ -304,6 +355,31 @@ class MaterialTerminalPricesTest {
    */
   private static MaterialPriceDto price(
       String terminal, String buy, String sell, Instant uexUpdatedAt) {
+    return price(terminal, buy, sell, buy, sell, uexUpdatedAt);
+  }
+
+  /**
+   * One price of a terminal whose expected prices differ from the last reported ones.
+   *
+   * @param terminal the terminal
+   * @param buy the last reported purchase price, or {@code null}
+   * @param sell the last reported sale price, or {@code null}
+   * @param expectedBuy the expected purchase price, or {@code null}
+   * @param expectedSell the expected sale price, or {@code null}
+   * @return the price
+   */
+  private static MaterialPriceDto expected(
+      String terminal, String buy, String sell, String expectedBuy, String expectedSell) {
+    return price(terminal, buy, sell, expectedBuy, expectedSell, null);
+  }
+
+  private static MaterialPriceDto price(
+      String terminal,
+      String buy,
+      String sell,
+      String expectedBuy,
+      String expectedSell,
+      Instant uexUpdatedAt) {
     return new MaterialPriceDto(
         UUID.randomUUID(),
         terminal,
@@ -319,7 +395,9 @@ class MaterialTerminalPricesTest {
         null,
         null,
         null,
-        uexUpdatedAt);
+        uexUpdatedAt,
+        expectedBuy == null ? null : new BigDecimal(expectedBuy),
+        expectedSell == null ? null : new BigDecimal(expectedSell));
   }
 
   /**

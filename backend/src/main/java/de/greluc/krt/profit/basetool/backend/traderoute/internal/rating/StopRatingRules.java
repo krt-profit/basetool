@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteCatalogue;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Objects;
@@ -65,6 +66,32 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
   }
 
   /**
+   * Lists the places whose danger a member can report (REQ-TRADE-116).
+   *
+   * @return the starmap objects of the terminals' places, each once
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> places() {
+    return catalogue.terminals().values().stream()
+        .map(RouteTerminal::placeId)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * Picks the terminals a member can report on.
+   *
+   * @param terminals some terminals
+   * @return those the route tool knows
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> terminalsAmong(@NotNull Set<UUID> terminals) {
+    return terminals.stream().filter(this::isKnown).collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
    * Lists the commodity sides whose availability a member can report.
    *
    * @param terminals the terminals
@@ -82,16 +109,19 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
         .collect(Collectors.toUnmodifiableSet());
   }
 
+  private boolean isKnown(@NotNull UUID terminalId) {
+    return catalogue.terminals().containsKey(terminalId);
+  }
+
   private void requirePlace(@NotNull UUID placeId) {
-    if (catalogue.terminals().values().stream()
-        .noneMatch(terminal -> placeId.equals(terminal.placeId()))) {
+    if (!places().contains(placeId)) {
       throw TradeRouteProblemException.unknownReference(
           "error.traderoute.unknown.place", "/object/placeId", placeId);
     }
   }
 
   private void requireTerminal(@NotNull UUID terminalId) {
-    if (!catalogue.terminals().containsKey(terminalId)) {
+    if (!isKnown(terminalId)) {
       throw TradeRouteProblemException.unknownReference(
           "error.traderoute.unknown.terminal", "/object/terminalId", terminalId);
     }

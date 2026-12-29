@@ -23,7 +23,7 @@
  * tags, ids, classes, attributes, `:has()`, `:not()`, `:disabled`, `:checked` and descendants.
  */
 
-const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img', 'link']);
+const VOID_TAGS = new Set(['input', 'br', 'hr', 'img', 'link']);
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x2F': '/' };
 const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;
@@ -34,6 +34,8 @@ const SIMPLE =
 const decode = (text) => text.replace(/&(\w+|#\w+);/g, (whole, name) => ENTITIES[name] ?? whole);
 const attributeOf = (name) =>
     `data-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+const dataNameOf = (attribute) =>
+    attribute.slice('data-'.length).replace(/-([a-z])/g, (_whole, letter) => letter.toUpperCase());
 
 /** Splits a selector at a separator outside of brackets. */
 function split(selector, separator) {
@@ -121,11 +123,23 @@ class MiniElement {
                     this.setAttribute(attributeOf(String(name)), value);
                     return true;
                 },
+                has: (_target, name) => this.hasAttribute(attributeOf(String(name))),
+                ownKeys: () =>
+                    this.getAttributeNames()
+                        .filter((name) => name.startsWith('data-'))
+                        .map(dataNameOf),
+                getOwnPropertyDescriptor: (_target, name) => {
+                    const value = this.getAttribute(attributeOf(String(name)));
+                    return value === null
+                        ? undefined
+                        : { value, writable: true, enumerable: true, configurable: true };
+                },
             },
         );
         const classList = {
             add: (name) => classList.toggle(name, true),
             remove: (name) => classList.toggle(name, false),
+            contains: (name) => this.className.split(/\s+/).includes(name),
             toggle: (name, on) => {
                 const names = new Set(this.className.split(/\s+/).filter(Boolean));
                 if (on ?? !names.has(name)) names.add(name);
@@ -152,6 +166,14 @@ class MiniElement {
         return this.children.length;
     }
 
+    get tBodies() {
+        return this.children.filter(({ nodeName }) => nodeName === 'TBODY');
+    }
+
+    get rows() {
+        return this.querySelectorAll('tr');
+    }
+
     get parentElement() {
         return this.parentNode;
     }
@@ -170,6 +192,10 @@ class MiniElement {
 
     removeAttribute(name) {
         this.attributes.delete(name);
+    }
+
+    hasChildNodes() {
+        return this.childNodes.length > 0;
     }
 
     hasAttribute(name) {
@@ -354,14 +380,6 @@ class MiniElement {
         return true;
     }
 
-    get tBodies() {
-        return this.querySelectorAll('tbody');
-    }
-
-    get rows() {
-        return this.querySelectorAll('tr');
-    }
-
     closest(selector) {
         for (let at = this; at; at = at.parentNode) if (at.matches(selector)) return at;
         return null;
@@ -380,6 +398,10 @@ class MiniElement {
 
     addEventListener(type, hear) {
         (this.listeners[type] ??= []).push(hear);
+    }
+
+    removeEventListener(type, hear) {
+        this.listeners[type] = (this.listeners[type] ?? []).filter((each) => each !== hear);
     }
 
     /** Sends an event that bubbles. */
@@ -406,6 +428,11 @@ class MiniElement {
     }
 
     scrollIntoView() {}
+
+    /** @returns {{ top: number, bottom: number }} the edges, which no layout sets */
+    getBoundingClientRect() {
+        return { top: 0, bottom: 0 };
+    }
 
     /** Whether a box is ticked: as its attribute says until a script or a member ticks it. */
     get checked() {

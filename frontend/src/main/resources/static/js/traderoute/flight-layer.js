@@ -51,6 +51,9 @@ const LAYER = 'flight-layer';
  * @property {() => void} [onClosed] hears that the layer closed
  */
 
+/** Lets go of the view the layer holds, null while it holds none. */
+let letGo = /** @type {(() => void) | null} */ (null);
+
 /**
  * Finds a part of the layer.
  *
@@ -62,9 +65,19 @@ const part = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** The ratings of the flight that is open, null while none is. */
 let openRatings = /** @type {FlightView['ratings'] | null} */ (null);
 
-/** Reads the ratings of the open flight anew. */
+/**
+ * Reads the ratings of the open flight anew.
+ *
+ * @returns {boolean} whether one is open
+ */
 export function rateOpenFlight() {
     void openRatings?.refresh();
+    return openRatings !== null;
+}
+
+/** Draws the open flight anew, whose ratings another view read. */
+export function drawOpenFlight() {
+    openRatings?.redraw();
 }
 
 /** @returns {HTMLElement} an element that fills the layer */
@@ -76,13 +89,15 @@ function viewHost() {
 
 /**
  * Opens a flight over the page. The layer closes with its button or once the flight is over; a flight
- * that ends here shows its end first.
+ * that ends here shows its end first. A view that is still open gives way, and hears so before the new
+ * one opens, and an opening that is under way is cancelled.
  *
  * @param {FlightViewPorts & FlightLayerPorts} ports what the view and the layer work with
  */
 export function openFlight(ports) {
+    letGo?.();
     const { store, heading, showEnd, onClosed } = ports;
-    const layer = part(LAYER);
+    const layer = /** @type {HTMLDialogElement} */ (part(LAYER));
     const content = part(`${LAYER}-content`);
     const title = part(`${LAYER}-title`);
     const host = viewHost();
@@ -135,17 +150,27 @@ export function openFlight(ports) {
         view.leave();
         openRatings = null;
     };
-    layer.addEventListener(
-        'close',
-        () => {
-            open = false;
-            dropWish();
-            leave();
-            content.replaceChildren();
-            onClosed?.();
-        },
-        { once: true },
-    );
+    const gone = () => {
+        layer.removeEventListener('close', closed);
+        letGo = null;
+        open = false;
+        dropWish();
+        leave();
+        content.replaceChildren();
+        onClosed?.();
+    };
+    // The browser reports a close late, when the next view may already stand in the open layer.
+    const closed = () => {
+        if (!layer.open) gone();
+    };
+    letGo = gone;
+    layer.addEventListener('close', closed);
     name();
     openOwnDialog(LAYER, { focus: host.querySelector('#flight-step') });
+}
+
+/** Closes the layer when it is open, and cancels an opening that is under way. */
+export function closeFlight() {
+    dropWish();
+    krtModal.close(part(LAYER));
 }

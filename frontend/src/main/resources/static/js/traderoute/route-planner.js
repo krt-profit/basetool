@@ -24,8 +24,9 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { askLast, dropWish, ReadFailure } from '/js/kernel/last-wish.js';
+import { nextDraft } from '/js/traderoute/flight-next.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { addressPart } from '/js/traderoute/route-address.js';
+import { addressPart, missionPageUrl, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
@@ -39,7 +40,6 @@ import {
     updateSource,
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
-import { accepting } from '/js/traderoute/route-stops.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { holdShown, isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
@@ -65,14 +65,6 @@ const GROUP_OF_GAP = /** @type {const} */ ({
 });
 
 /**
- * Names the page of a mission's routes.
- *
- * @param {RouteSource} source the mission route
- * @returns {string} the address of the mission's tab
- */
-const missionPage = ({ missionId }) => `/missions/${addressPart(missionId)}?tab=routes`;
-
-/**
  * Names the page a stored route belongs to.
  *
  * @param {RouteSource} source the stored route
@@ -80,7 +72,7 @@ const missionPage = ({ missionId }) => `/missions/${addressPart(missionId)}?tab=
  */
 function pageOf(source) {
     if (source.kind === 'saved') return '/trade-routes/routes';
-    if (source.kind === 'mission') return missionPage(source);
+    if (source.kind === 'mission') return missionPageUrl(source);
     return `/trade-routes/${source.kind === 'unit' ? `unit/${addressPart(source.id)}` : `code/${addressPart(source.code)}`}`;
 }
 
@@ -176,6 +168,7 @@ export class RoutePlanner {
             fetch: ports.fetch,
             keepWork: ports.keepWork,
             buttons: (shown) => plannerButtons(shown, choices.limits.searchStops),
+            pageAddress: () => PLANNER_PAGE,
             onAction: (action) => this.act(action),
             follow: ports.follow,
             ratings: ports.ratings,
@@ -377,7 +370,7 @@ export class RoutePlanner {
             if (beside) this.saveBeside(beside);
         }
         if (way === 'reload' && source.kind !== 'shared') {
-            if (source.kind === 'mission') window.location.assign(missionPage(source));
+            if (source.kind === 'mission') window.location.assign(missionPageUrl(source));
             else if (source.id) await this.openStored(source.kind, source.id);
         }
     }
@@ -542,12 +535,7 @@ export class RoutePlanner {
      */
     async buildOn(request, terminalId) {
         if (!(await this.mayDiscard(true))) return false;
-        const draft = {
-            ...accepting(draftOf(request), terminalId),
-            startTerminalId: terminalId,
-            endTerminalId: null,
-            forcedTerminalIds: [],
-        };
+        const draft = nextDraft(request, terminalId);
         this.work.draft = draft;
         this.form.show(draft);
         this.startAt(structuredClone(draft));

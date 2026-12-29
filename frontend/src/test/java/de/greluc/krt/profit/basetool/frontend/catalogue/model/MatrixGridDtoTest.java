@@ -56,7 +56,10 @@ class MatrixGridDtoTest {
                             Map.of(
                                 "T1",
                                 new MatrixGridDto.Cell(
-                                    new BigDecimal("5"), new BigDecimal("7"))))))));
+                                    new BigDecimal("5"),
+                                    new BigDecimal("7"),
+                                    new BigDecimal("4"),
+                                    new BigDecimal("8"))))))));
 
     String json = JsonMapper.builder().build().writeValueAsString(grid);
 
@@ -73,7 +76,9 @@ class MatrixGridDtoTest {
             "\"isVolatileQt\"",
             "\"isVolatileTime\"",
             "\"priceBuy\"",
-            "\"priceSell\"")) {
+            "\"priceSell\"",
+            "\"lastPriceBuy\"",
+            "\"lastPriceSell\"")) {
       assertTrue(json.contains(key), "expected JSON key " + key + " in: " + json);
     }
 

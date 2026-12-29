@@ -37,7 +37,8 @@
 - Die Adresse der Sternenkarte nennt Ort, Reiter und Filter und lässt sich so als Link teilen; Zurück
   führt zum vorigen Ort.
 - Die offene Sternenkarte bleibt aktuell: Preise und Bestand ändern sich an Ort und Stelle, neue
-  Kartendaten holt der Knopf *Neue Kartendaten zeigen*.
+  Kartendaten holt der Knopf *Neue Kartendaten zeigen*. Ein Tipp zählt auch, wenn sich die Liste im
+  selben Moment ändert.
 - Der Schnellzugriff findet Orte der Sternenkarte, auch über ihre Terminals und Läden (`ort:`), und
   öffnet die Karte dort.
 - Hinter Ortsnamen in Lager, Hangar, Inventar, Raffinerie, Aufträgen, Einsätzen, Beschaffung und

@@ -3,6 +3,7 @@
 <head>
     <title th:text="#{starmap.page.title} + ' - ' + ${appTitle}">Sternenkarte - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
+        <th:block th:replace="~{traderoute/fragments/route-links :: routeLinks}"></th:block>
         <link rel="stylesheet" th:href="@{/css/pages/starmap/starmap-page.css}">
     </th:block>
 </head>
@@ -17,7 +18,7 @@
             </nav>
         </div>
         <div class="map-page__grid">
-            <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
+            <section class="map-page__stage" id="starmap-stage" tabindex="-1" th:aria-label="#{starmap.page.map}">
                 <canvas class="map-page__canvas map-page__canvas--globe" id="starmap-globe" aria-hidden="true" hidden></canvas>
                 <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="application" th:aria-label="#{starmap.page.map}"><defs data-map-surfaces></defs><g class="map-starfield" aria-hidden="true"></g><g data-map-scene></g></svg>
                 <div class="map-top">
@@ -106,6 +107,7 @@
                         <p class="measure__note" th:text="#{starmap.page.measure.fixed}">Entfernungen sind ungefähr: Im Spiel drehen sich Planeten und Monde, die Karte rechnet mit festen Positionen.</p>
                     </div>
                 </section>
+                <th:block th:replace="~{traderoute/fragments/starmap-route :: routeSection}"></th:block>
                 <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
             </aside>
@@ -201,8 +203,10 @@
         'good.places.BUY': /*[[#{starmap.page.good.places.BUY}]]*/ '{0} Orte verkaufen {1}',
         'good.place.SELL': /*[[#{starmap.page.good.place.SELL}]]*/ '1 Ort kauft {0}',
         'good.places.SELL': /*[[#{starmap.page.good.places.SELL}]]*/ '{0} Orte kaufen {1}',
-        'good.hint.BUY': /*[[#{starmap.page.good.hint.BUY}]]*/ 'Niedrigster Preis zuerst, aUEC je SCU, alle Systeme.',
-        'good.hint.SELL': /*[[#{starmap.page.good.hint.SELL}]]*/ 'Höchster Preis zuerst, aUEC je SCU, alle Systeme.',
+        'good.hint.BUY': /*[[#{starmap.page.good.hint.BUY}]]*/ 'Niedrigster UEX-Durchschnittspreis zuerst, ohne Durchschnitt zählt der letzte gemeldete. aUEC je SCU, alle Systeme.',
+        'good.hint.SELL': /*[[#{starmap.page.good.hint.SELL}]]*/ 'Höchster UEX-Durchschnittspreis zuerst, ohne Durchschnitt zählt der letzte gemeldete. aUEC je SCU, alle Systeme.',
+        'good.average': /*[[#{starmap.page.good.average}]]*/ 'Ø {0}',
+        'good.last': /*[[#{starmap.page.good.last}]]*/ 'zuletzt {0}',
         'good.hint.item': /*[[#{starmap.page.good.hint.item}]]*/ 'Niedrigster Preis zuerst, alle Systeme.',
         'filter.kindsTitle': /*[[#{starmap.page.filter.kindsTitle}]]*/ 'Arten',
         'area.about': /*[[#{starmap.page.area.about}]]*/ 'Über {0}',
@@ -213,6 +217,7 @@
         'area.atPlace': /*[[#{starmap.page.area.atPlace}]]*/ '1 Ort',
         'area.atPlaces': /*[[#{starmap.page.area.atPlaces}]]*/ '{0} Orten',
         'area.prices': /*[[#{starmap.page.area.prices}]]*/ 'Beste Preise für {0}',
+        'area.pricesHint': /*[[#{starmap.page.area.pricesHint}]]*/ 'Ø ist der UEX-Durchschnittspreis, ohne Durchschnitt zählt der letzte gemeldete. aUEC je SCU.',
         'area.BUY': /*[[#{starmap.page.area.BUY}]]*/ 'Kaufen',
         'area.SELL': /*[[#{starmap.page.area.SELL}]]*/ 'Verkaufen',
         'area.noPrice': /*[[#{starmap.page.area.noPrice}]]*/ 'Für {0} ist hier kein aktueller Preis bekannt.',
@@ -410,6 +415,7 @@
         'equipment.SPECIAL_EVENT': /*[[#{starmap.page.equipment.SPECIAL_EVENT}]]*/ 'Sonderveranstaltung'
     };
 </script>
+<th:block th:replace="~{traderoute/fragments/starmap-route :: routeScripts}"></th:block>
 <script type="module" th:src="@{/js/starmap/starmap.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

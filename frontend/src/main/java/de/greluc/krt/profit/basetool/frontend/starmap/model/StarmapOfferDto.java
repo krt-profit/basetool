@@ -30,10 +30,16 @@ import java.util.UUID;
  * or an item (REQ-MAP-024).
  *
  * @param placeId the starmap object
- * @param price the price in aUEC, or {@code null} when it is unknown
+ * @param price the price in aUEC the places are ranked by, or {@code null} when it is unknown: a
+ *     commodity's expected price (REQ-DATA-030), an item's last reported price
+ * @param lastPrice the last reported price in aUEC, or {@code null} when it is unknown
  * @param reportedAt when it was reported, or {@code null} when unknown
  * @param age how old the report is
  */
 @DtoMirror
 public record StarmapOfferDto(
-    UUID placeId, BigDecimal price, Instant reportedAt, @BackendEnumAsString String age) {}
+    UUID placeId,
+    BigDecimal price,
+    BigDecimal lastPrice,
+    Instant reportedAt,
+    @BackendEnumAsString String age) {}

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ExpectedPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
@@ -35,6 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,7 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Computes the best per-material buy/sell margin for a chosen ship, optionally limited to star
  * systems and to one commodity category, from the lowest auto-load buy and highest auto-load sell
- * price, naming the terminal of each. "Hull C"-class ships only get terminals with a loading dock.
+ * price, naming the terminal of each. Every terminal enters with its {@link ExpectedPrice}. "Hull
+ * C"-class ships only get terminals with a loading dock.
  */
 @Slf4j
 @Service
@@ -57,11 +60,9 @@ public class ProfitCalculationService {
   /** Separator between the parts of a location label. */
   private static final String LOCATION_SEPARATOR = " · ";
 
-  /** Breaks a price tie between terminals by terminal name, case-insensitively, nameless last. */
-  private static final Comparator<MaterialPrice> BY_TERMINAL_NAME =
-      Comparator.comparing(
-          (MaterialPrice p) -> p.getTerminal().getName(),
-          Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+  /** Breaks a price tie between terminals. */
+  private static final Comparator<Offer> BY_TERMINAL_NAME =
+      Comparator.comparing((Offer offer) -> offer.terminal().getName(), TerminalNames.ORDER);
 
   private final MaterialPriceRepository materialPriceRepository;
   private final ShipTypeRepository shipTypeRepository;
@@ -130,23 +131,20 @@ public class ProfitCalculationService {
       Material material = entry.getKey();
       List<MaterialPrice> materialPrices = entry.getValue();
 
-      MaterialPrice bestBuy =
-          materialPrices.stream()
-              .filter(p -> isPositive(p.getPriceBuy()))
-              .min(Comparator.comparing(MaterialPrice::getPriceBuy).thenComparing(BY_TERMINAL_NAME))
-              .orElse(null);
-
-      MaterialPrice bestSell =
-          materialPrices.stream()
-              .filter(p -> isPositive(p.getPriceSell()))
-              .min(
-                  Comparator.comparing(MaterialPrice::getPriceSell, Comparator.reverseOrder())
-                      .thenComparing(BY_TERMINAL_NAME))
-              .orElse(null);
+      Offer bestBuy =
+          best(
+              materialPrices,
+              p -> ExpectedPrice.of(p.getPriceBuy(), p.getPriceBuyAvg()),
+              Comparator.naturalOrder());
+      Offer bestSell =
+          best(
+              materialPrices,
+              p -> ExpectedPrice.of(p.getPriceSell(), p.getPriceSellAvg()),
+              Comparator.reverseOrder());
 
       if (bestBuy != null && bestSell != null) {
-        BigDecimal minBuy = bestBuy.getPriceBuy();
-        BigDecimal maxSell = bestSell.getPriceSell();
+        BigDecimal minBuy = bestBuy.price();
+        BigDecimal maxSell = bestSell.price();
         BigDecimal profitPerScu = maxSell.subtract(minBuy);
         BigDecimal marginPercent =
             minBuy.compareTo(BigDecimal.ZERO) > 0
@@ -165,10 +163,10 @@ public class ProfitCalculationService {
                 marginPercent,
                 fullLoad(minBuy, shipScu),
                 fullLoad(profitPerScu, shipScu),
-                bestBuy.getTerminal().getName(),
-                location(bestBuy.getTerminal()),
-                bestSell.getTerminal().getName(),
-                location(bestSell.getTerminal()),
+                bestBuy.terminal().getName(),
+                location(bestBuy.terminal()),
+                bestSell.terminal().getName(),
+                location(bestSell.terminal()),
                 material.getNameDe(),
                 category == null ? null : category.getId(),
                 category == null ? null : category.getName()));
@@ -207,14 +205,36 @@ public class ProfitCalculationService {
   }
 
   /**
-   * Whether a price is present and above zero; zero or absent means the side is not traded there.
+   * The best terminal of one side of a material, the first by name on a tie.
    *
-   * @param price the raw price
-   * @return {@code true} when the price is positive
+   * @param prices the material's price rows
+   * @param expected reads the side's expected price, {@code null} when it is not traded there
+   * @param order puts the better price first
+   * @return the best offer, or {@code null} when no terminal trades the side
    */
-  private static boolean isPositive(@Nullable BigDecimal price) {
-    return price != null && price.compareTo(BigDecimal.ZERO) > 0;
+  @Nullable
+  private static Offer best(
+      @NotNull List<MaterialPrice> prices,
+      @NotNull Function<MaterialPrice, @Nullable BigDecimal> expected,
+      @NotNull Comparator<BigDecimal> order) {
+    return prices.stream()
+        .<Offer>mapMulti((row, offers) -> {
+          BigDecimal price = expected.apply(row);
+          if (price != null) {
+            offers.accept(new Offer(row.getTerminal(), price));
+          }
+        })
+        .min(Comparator.comparing(Offer::price, order).thenComparing(BY_TERMINAL_NAME))
+        .orElse(null);
   }
+
+  /**
+   * One side of a material at a terminal that trades it.
+   *
+   * @param terminal the terminal
+   * @param price the expected price per SCU
+   */
+  private record Offer(Terminal terminal, BigDecimal price) {}
 
   /**
    * The location label of a terminal: its planet, or its star system when it has none, then its

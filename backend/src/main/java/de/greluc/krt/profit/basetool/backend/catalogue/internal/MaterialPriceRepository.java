@@ -136,8 +136,8 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
       @Param("materialId") UUID materialId);
 
   /**
-   * Returns every non-hidden terminal that buys one of the given materials at a positive price,
-   * ordered by terminal name: the terminal set of the material overview and the material page.
+   * Returns every non-hidden terminal that buys one of the given materials at a positive price, in
+   * no particular order: the terminal set of the material overview and the material page.
    *
    * @param materialIds the materials to price; never empty, since an empty {@code IN} list is not
    *     portable
@@ -146,16 +146,41 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
   @Query(
       """
           SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialSaleRow(
-              p.material.id, t.name, p.priceSell
+              p.material.id, t.name, p.priceSell, p.priceSellAvg
           )
           FROM MaterialPrice p
           JOIN p.terminal t
           WHERE p.material.id IN :materialIds
           AND p.priceSell > 0
           AND (t.hidden = false OR t.hidden IS NULL)
-          ORDER BY t.name ASC
       """)
   List<MaterialSaleRow> findSaleRows(@Param("materialIds") Collection<UUID> materialIds);
+
+  /**
+   * Returns the prices of every material a non-hidden terminal buys or sells at a positive price,
+   * for the price overview.
+   *
+   * @param name a part of the material name, matched case-insensitively and escaped for {@code
+   *     LIKE}, or {@code null} for all
+   * @return one row per (material, trading terminal)
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialTradeRow(
+          m.id, m.name, m.nameDe, c.id, c.name, c.version,
+          m.isIllegal, m.isVolatileQt, m.isVolatileTime,
+          p.priceBuy, p.priceBuyAvg, p.priceSell, p.priceSellAvg
+      )
+      FROM MaterialPrice p
+      JOIN p.material m
+      LEFT JOIN m.category c
+      JOIN p.terminal t
+      WHERE (cast(:name as string) IS NULL
+          OR LOWER(m.name) LIKE LOWER(CONCAT('%', cast(:name as string), '%')) ESCAPE '\\')
+      AND (t.hidden = false OR t.hidden IS NULL)
+      AND (p.priceBuy > 0 OR p.priceSell > 0)
+      """)
+  List<MaterialTradeRow> findTradeRows(@Param("name") @Nullable String name);
 
   /**
    * Returns flattened material/terminal/price rows for the trade-matrix view, excluding hidden
@@ -186,7 +211,7 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
           t.cityName, t.spaceStationName, t.outpostName,
           COALESCE(t.planetName, mn.planetName, pl.name),
           t.isJumpPoint, t.hasLoadingDock,
-          t.isAutoLoad, m.nameDe
+          t.isAutoLoad, m.nameDe, p.priceBuyAvg, p.priceSellAvg
       )
       FROM MaterialPrice p
       JOIN p.material m

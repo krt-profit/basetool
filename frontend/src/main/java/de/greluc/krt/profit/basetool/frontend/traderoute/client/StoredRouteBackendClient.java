@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.client;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContentRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteCreateRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteDetail;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteOpened;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
@@ -62,6 +63,16 @@ public class StoredRouteBackendClient {
   public List<SavedRouteSummary> saved() {
     List<SavedRouteSummary> routes = backendApiClient.get(SAVED, SAVED_LIST);
     return routes == null ? List.of() : routes;
+  }
+
+  /**
+   * Reads a saved route as it is stored; no job starts.
+   *
+   * @param routeId the route
+   * @return the route with its snapshot
+   */
+  public SavedRouteDetail read(@NotNull UUID routeId) {
+    return backendApiClient.get(SAVED_ROUTE, SavedRouteDetail.class, routeId);
   }
 
   /**

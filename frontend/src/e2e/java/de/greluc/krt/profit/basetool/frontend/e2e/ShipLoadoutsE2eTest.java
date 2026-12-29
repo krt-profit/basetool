@@ -146,6 +146,7 @@ class ShipLoadoutsE2eTest {
       try {
         Page other = context.newPage();
         open(other, shipId);
+        E2eSupport.awaitRoomOf(other.getByTestId("loadout-editor"));
         open(page, shipId);
         page.evaluate("window.__krtNoReload = true;");
         assertThat(page.getByTestId("loadout-tab-default")).hasAttribute("aria-current", "page");

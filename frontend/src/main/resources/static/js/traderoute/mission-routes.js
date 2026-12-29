@@ -25,6 +25,8 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { askLast, dropWish, ReadFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
 import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
@@ -36,9 +38,9 @@ import { MissionRouteList } from '/js/traderoute/mission-route-list.js';
 import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { missionPageUrl, missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
-import { hearRoutes } from '/js/traderoute/route-live.js';
+import { hearRoutes, MISSION_SECTIONS } from '/js/traderoute/route-live.js';
 import { readMissionRoutes, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { isShown } from '/js/traderoute/route-work.js';
@@ -50,12 +52,9 @@ import { routeFetch } from '/js/traderoute/route-write.js';
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 /** @typedef {ApiDto<'TradeRoute'>} Plan */
 
-/** The sections of the mission's room a change of the routes, their fleets or their flights arrives in. */
-const SECTIONS = ['routes', 'crew', 'flight'];
-
 /**
- * The one of them that announces every write to a flight. The list of the routes shows only its start and its
- * end, which `routes` announces as well.
+ * The section of the mission's room that announces every write to a flight. The list of the routes shows
+ * only its start and its end, which `routes` announces as well.
  */
 const FLIGHT_SECTION = 'flight';
 
@@ -64,6 +63,15 @@ const CREW_BOARD = 'crew-board-results';
 
 /** What the wishes of the search belong to. */
 const SEARCH = 'search';
+
+/** The wish for the plan of a route. */
+const PLAN = 'plan';
+
+/** The wish for the search. */
+const ROUTES = 'routes';
+
+/** The wishes that open something in the tab itself, which leaving it does not take back. */
+const IN_THE_TAB = [PLAN, ROUTES];
 
 /**
  * Finds a part of the tab.
@@ -96,7 +104,7 @@ class MissionRoutesTab {
         /** The flights the member opened or that show in an opened plan, by their route. */
         this.flights = /** @type {Map<string, MissionFlight>} */ (new Map());
         this.alone = oneAtATime();
-        this.list = new MissionRouteList(tabPart('list'));
+        this.list = new MissionRouteList(tabPart('list'), missionId);
         /** Draws the tab, after a press on it ended. */
         this.draw = heldDraw(tabPart('tab'), () => this.render());
         this.panel = /** @type {MissionRoutePanel | null} */ (null);
@@ -108,16 +116,14 @@ class MissionRoutesTab {
      * Reads what a route can name, once.
      *
      * @returns {Promise<RouteChoices>} the choices
-     * @throws {ReadFailure} when they cannot be read
+     * @throws {ReadFailure} when they cannot be read or nobody answers
      */
     async readChoices() {
         this.choices ??= readRouteChoices();
-        try {
-            return await this.choices;
-        } catch (_ignored) {
-            this.choices = null;
-            throw new ReadFailure(routeText('mission.failed'));
-        }
+        const choices = await answerWithin(this.choices, null, timers).catch(() => null);
+        if (choices !== null) return choices;
+        this.choices = null;
+        throw new ReadFailure(routeText('mission.failed'));
     }
 
     /** Takes the opened plan off the tab, which follows its job no more. */
@@ -299,7 +305,7 @@ class MissionRoutesTab {
         this.closePanel();
         this.closeSearch();
         if (!closing) {
-            const choices = await askLast({ what: 'plan', of: routeId }, () => this.readChoices());
+            const choices = await askLast({ what: PLAN, of: routeId }, () => this.readChoices());
             if (!choices) return;
             this.panel = new MissionRoutePanel(routeId, {
                 missionId: this.missionId,
@@ -349,7 +355,7 @@ class MissionRoutesTab {
             showFrontendErrorToast(routeText('mission.fleet.none'));
             return;
         }
-        const choices = await askLast({ what: 'routes', of: SEARCH }, () => this.readChoices());
+        const choices = await askLast({ what: ROUTES, of: SEARCH }, () => this.readChoices());
         if (!choices) return;
         if (this.panel) await this.toggle(this.panel.routeId);
         if (this.routes.frozen) return;
@@ -359,6 +365,7 @@ class MissionRoutesTab {
             view:
                 this.search?.view ??
                 missionView(tabPart('status'), tabPart('result'), choices, {
+                    pageAddress: () => missionPageUrl({ missionId: this.missionId }),
                     buttons: ({ job }) => [
                         {
                             id: 'adopt',
@@ -456,12 +463,16 @@ class MissionRoutesTab {
         const refresh = () => void this.refresh();
         document.addEventListener('krt:mission-changed', (event) => {
             const { sections } = /** @type {CustomEvent<{ sections: string[] }>} */ (event).detail;
-            const heard = sections.filter((section) => SECTIONS.includes(section));
+            const heard = sections.filter((section) => MISSION_SECTIONS.includes(section));
             if (heard.some((section) => section !== FLIGHT_SECTION)) refresh();
             else if (heard.length > 0) void this.readFlights();
         });
         readOnReturn(() => void this.readFlights());
         document.addEventListener('krt:mission-resync', refresh);
+        const pane = /** @type {HTMLElement} */ (document.getElementById('pane-routes'));
+        new MutationObserver(() => {
+            if (!pane.classList.contains('on')) dropWish(({ what }) => !IN_THE_TAB.includes(what));
+        }).observe(pane, { attributeFilter: ['class'] });
         document.addEventListener('krt:swapped', (event) => {
             const { container } = /** @type {CustomEvent<{ container?: HTMLElement }>} */ (event)
                 .detail;

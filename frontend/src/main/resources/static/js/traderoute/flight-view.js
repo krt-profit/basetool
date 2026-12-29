@@ -33,6 +33,8 @@ import { flightHead } from '/js/traderoute/flight-head.js';
 import { flightHints } from '/js/traderoute/flight-hints.js';
 import { legStep, nextStops } from '/js/traderoute/flight-leg.js';
 import { FlightNews } from '/js/traderoute/flight-news.js';
+import { outcomeText } from '/js/traderoute/flight-outcome.js';
+import { FlightPace } from '/js/traderoute/flight-pace.js';
 import { FlightNotices } from '/js/traderoute/flight-notices.js';
 import { appendBarrier, isTicked, openAt, placeOf } from '/js/traderoute/flight-state.js';
 import { stopStep } from '/js/traderoute/flight-stop.js';
@@ -41,6 +43,7 @@ import { FlightTicks } from '/js/traderoute/flight-ticks.js';
 import { FlightWriteBack } from '/js/traderoute/flight-write-back.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
+import { mapsPlace, RouteMaps } from '/js/traderoute/route-maps.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
@@ -54,17 +57,13 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 /** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
-/**
- * How long the buttons of the foot rest once they mean something else, in milliseconds, so the second half
- * of a double tap counts for nothing.
- */
-const REST = 500;
+/** @typedef {'on' | 'back' | 'finish' | 'abandon' | 'append' | 'adjusted'} FootAct what a button does */
 
 /**
  * A button of the foot.
  *
  * @typedef {object} FootButton
- * @property {string} act what it does
+ * @property {FootAct} act what it does
  * @property {string} look how it looks
  * @property {string} text what it says
  * @property {boolean} [barred] whether it is not possible here
@@ -82,21 +81,13 @@ const REST = 500;
  *     the route works with
  * @property {FlightWriteBackPorts} [stored] what storing its route works with, left out where it cannot be
  *     stored
+ * @property {(flight: Flight, system: string | null) => string} [onMap] names the address of the starmap
+ *     with the flight, at a star system or where the flight opens by itself, left out over the map
  * @property {(flight: Flight, entryId: string | null) => void} [onEnded] hears that the member ended the
  *     flight, with its entry in the history where it is known
  * @property {number} [ship] the ship whose share shows first, the whole convoy when left out
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
-
-/**
- * Says why a write did not count.
- *
- * @param {FlightOutcome} outcome how it ended
- * @returns {string} the reason of the server, or what the page knows itself
- */
-export function outcomeText({ reason, message }) {
-    return (reason === 'refused' && message) || routeText(`flight.not.${reason}`);
-}
 
 /** Shows a flight and does what its buttons ask for. */
 export class FlightView {
@@ -112,18 +103,12 @@ export class FlightView {
         this.all = false;
         /** Whether the timeline shows in the place of the step. */
         this.adjusting = false;
-        /** The button of the foot whose write is under way. */
-        this.sending = /** @type {'on' | 'back' | 'finish' | 'abandon' | null} */ (null);
         /** The flight as it was drawn last, which every control is about. */
         this.drawn = /** @type {Flight | null} */ (null);
-        /** What the buttons of the foot do and to what, as it was drawn last. */
-        this.meaning = '';
         /** Finds the heading the next drawing shows from its top. */
         this.top = /** @type {'#flight-step' | '#flight-adjust' | null} */ (null);
         /** The edit whose banner came into view. */
         this.warned = /** @type {FlightEdit | null} */ (null);
-        /** The timer of the buttons that rest. */
-        this.resting = /** @type {number | null} */ (null);
         krtHtml.set(
             host,
             krtHtml`<div class="visually-hidden" role="status" data-flight-said></div><div class="flight-scroll" data-flight-scroll><div class="flight-head" data-flight-head></div><div class="krt-modal-body flight-body" data-flight-body></div></div><div class="flight-notice" role="alert" data-flight-notice></div><div class="krt-modal-foot flight-foot" data-flight-foot></div>`,
@@ -132,7 +117,15 @@ export class FlightView {
         this.follow = bindStopIndex(host, [this.part('body'), this.part('scroll')]);
         /** Draws the flight, after a press on it ended. */
         this.draw = heldDraw(host, () => this.drawNow());
+        /** @type {FlightPace<FootAct>} */
+        this.pace = new FlightPace(ports.edit, () => this.draw());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
+        const { onMap } = ports;
+        this.maps =
+            onMap &&
+            new RouteMaps(this.part('body'), {
+                href: (system) => onMap(/** @type {Flight} */ (this.drawn), system),
+            });
         this.news = new FlightNews();
         this.notices = new FlightNotices(ports.store);
         const draw = () => this.draw();
@@ -206,15 +199,16 @@ export class FlightView {
 
     /** @returns {boolean} whether the member is ending the flight here */
     get ending() {
-        return this.sending === 'finish' || this.sending === 'abandon';
+        return this.pace.sending === 'finish' || this.pace.sending === 'abandon';
     }
 
     /** Stops following the flight. */
     leave() {
         this.unlisten();
         this.editor.leave();
+        this.maps?.leave();
         this.drawn = null;
-        if (this.resting !== null) this.ports.edit.cancel(this.resting);
+        this.pace.leave();
     }
 
     /**
@@ -307,11 +301,10 @@ export class FlightView {
      * @param {1 | -1} by on, or back from a leg
      */
     async move(flight, by) {
-        if (this.sending) return;
-        this.sending = by > 0 ? 'on' : 'back';
-        this.draw();
-        const outcome = await this.ports.store.move(flight, by);
-        this.sending = null;
+        const outcome = await this.pace.send(by > 0 ? 'on' : 'back', () =>
+            this.ports.store.move(flight, by),
+        );
+        if (!outcome) return;
         if (outcome.ok && !this.adjusting) this.top = '#flight-step';
         this.settled(outcome);
     }
@@ -394,12 +387,8 @@ export class FlightView {
      * @param {'finish' | 'abandon'} how at its last stop, or before
      */
     async end(flight, how) {
-        if (this.sending) return;
-        this.sending = how;
-        this.draw();
-        const outcome = await this.ports.store.end(flight, how);
-        this.sending = null;
-        if (this.settled(outcome) && this.drawn) {
+        const outcome = await this.pace.send(how, () => this.ports.store.end(flight, how));
+        if (outcome && this.settled(outcome) && this.drawn) {
             this.ports.onEnded?.(flight, outcome.body?.historyEntryId ?? null);
         }
     }
@@ -413,7 +402,7 @@ export class FlightView {
     scene(sent) {
         const { route = {}, request } = sent;
         const { rated } = this.ports.store;
-        this.ratings.follow(route.stops ?? [], rated?.asked ?? 0, rated?.lost, rated?.doubted);
+        this.ratings.follow(route.stops ?? [], rated ?? { asked: 0 });
         const flight = { ...sent, route: this.ratings.complete(route, request?.offers ?? {}) };
         const { choices, fleet } = this.ports;
         const { ship, ratings } = this;
@@ -426,25 +415,6 @@ export class FlightView {
     }
 
     /**
-     * Lets the buttons of the foot rest for a moment once they do something else or do it to another state
-     * of the flight.
-     *
-     * @param {Flight} flight the flight as it is about to show
-     * @param {FootButton[]} buttons the buttons it is about to show
-     */
-    rest({ id, step }, buttons) {
-        const meaning = [id, step, ...buttons.map(({ act }) => act)].join(' ');
-        if (buttons.length === 0 || meaning === this.meaning) return;
-        this.meaning = meaning;
-        const { later, cancel } = this.ports.edit;
-        if (this.resting !== null) cancel(this.resting);
-        this.resting = later(() => {
-            this.resting = null;
-            this.draw();
-        }, REST);
-    }
-
-    /**
      * Draws the flight and leaves the focus where it is, or on what took its place. Once the flight ended,
      * the last drawing stays until the surface closes the view.
      */
@@ -454,7 +424,7 @@ export class FlightView {
         this.drawn = flight;
         const scene = this.scene(flight);
         const buttons = this.foot(scene);
-        this.rest(flight, buttons);
+        this.pace.follow(flight, buttons);
         keepFocus(
             this.host,
             () => this.patch(scene, buttons),
@@ -462,6 +432,7 @@ export class FlightView {
         );
         this.showTop();
         this.showBanner(scene);
+        if (scene.flight.route?.stops) this.maps?.show(scene.flight.route, flight.step);
         this.follow();
     }
 
@@ -488,7 +459,7 @@ export class FlightView {
         const foot = this.part('foot');
         patchHtml(foot, krtHtml`${buttons.map((button) => this.footButton(button))}`);
         foot.hidden = buttons.length === 0;
-        foot.setAttribute('aria-busy', String(this.sending !== null));
+        foot.setAttribute('aria-busy', String(this.pace.sending !== null));
     }
 
     /**
@@ -499,11 +470,12 @@ export class FlightView {
      * @returns {KrtHtml} the button
      */
     footButton({ act, look, text, barred = false }) {
-        const locked = this.resting !== null || (this.sending !== null && act !== 'adjusted');
+        const { resting, sending } = this.pace;
+        const locked = resting !== null || (sending !== null && act !== 'adjusted');
         return krtHtml`<button type="button" class="btn ${look}" data-flight-act="${act}"${
             barred ? krtHtml` disabled` : ''
         }${locked ? krtHtml` aria-disabled="true"` : ''}>${
-            act === this.sending ? routeText('flight.job.saving') : text
+            act === sending ? routeText('flight.job.saving') : text
         }</button>`;
     }
 
@@ -516,7 +488,7 @@ export class FlightView {
      */
     saying({ flight, editing }) {
         if (editing.pending) return routeText(editing.isOff ? 'status.off' : 'edit.running');
-        if (this.sending) return routeText('flight.job.saving');
+        if (this.pace.sending) return routeText('flight.job.saving');
         const replanned = this.news.about(flight);
         return replanned ? `${routeText('flight.card')}: ${replanned.what}` : '';
     }
@@ -533,7 +505,21 @@ export class FlightView {
         const card = replanned && replannedCard(replanned, scene);
         if (adjusting) return adjustStep(scene, card);
         const step = placeOf(flight).onLeg ? legStep(scene) : stopStep(scene);
-        return krtHtml`${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}`;
+        return krtHtml`${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}${this.onMap(flight)}`;
+    }
+
+    /**
+     * Renders the small map and the way to the starmap.
+     *
+     * @param {Flight} flight the flight
+     * @returns {KrtHtml | null} both, or null over the map
+     */
+    onMap(flight) {
+        const { onMap } = this.ports;
+        if (!onMap) return null;
+        return krtHtml`<div class="flight-map">${mapsPlace()}<a class="btn btn-ghost" href="${onMap(flight, null)}">${routeText(
+            'map.open',
+        )}</a></div>`;
     }
 
     /**
@@ -569,6 +555,7 @@ export class FlightView {
                   ]
                 : [];
         }
+        /** @type {FootButton[]} */
         const abandon = rights.abandon
             ? [{ act: 'abandon', look: 'btn-quiet-danger', text: routeText('flight.abandon') }]
             : [];

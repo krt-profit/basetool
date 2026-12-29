@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { mapUrl } from '/js/traderoute/map-route-address.js';
 import {
     decimal,
     estimatedDuration,
@@ -98,13 +99,13 @@ function mover(way, icon, { name }, possible) {
  * Renders the content of a mission route's tile.
  *
  * @param {MissionRoute} route the mission route
- * @param {{ index: number, count: number, manageable: boolean, open: boolean, notice?: KrtHtml | null }} place
- *     its position among the routes, whether the member may move it, whether its plan shows and what the page
- *     has to say about its flight
+ * @param {{ index: number, count: number, manageable: boolean, open: boolean, missionId: string, notice?: KrtHtml | null }} place
+ *     its position among the routes, whether the member may move it, whether its plan shows, its mission and
+ *     what the page has to say about its flight
  * @returns {KrtHtml} the content with an empty place for its plan
  */
-export function routeTile(route, { index, count, manageable, open, notice = null }) {
-    const { name, note, title, ships = [], profit, seconds, profitPerHour } = route;
+export function routeTile(route, { index, count, manageable, open, missionId, notice = null }) {
+    const { id, name, note, title, ships = [], profit, seconds, profitPerHour } = route;
     return krtHtml`<div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
         <div class="mission-route__what"><h3 class="card-title">${name}</h3><p>${title}</p>${
             note ? krtHtml`<p class="text-muted">${note}</p>` : ''
@@ -122,6 +123,10 @@ export function routeTile(route, { index, count, manageable, open, notice = null
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(
             open ? 'mission.close' : 'mission.open',
-        )}</button></div>
+        )}</button><a class="btn btn-ghost" href="${mapUrl({
+            kind: 'mission',
+            id: id ?? '',
+            missionId,
+        })}">${routeText('map.open')}</a></div>
         <div data-mission-plan${open ? '' : krtHtml` hidden`}></div>`;
 }

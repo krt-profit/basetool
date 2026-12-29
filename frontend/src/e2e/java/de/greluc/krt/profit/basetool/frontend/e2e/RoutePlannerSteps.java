@@ -38,11 +38,13 @@ final class RoutePlannerSteps {
   /** The seeded ship type that carries the cargo. */
   static final String HAULER = "0e2e0000-0000-4000-8000-000000009250";
 
+  /** The seeded terminal that sells the commodity. */
+  static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
+
   /** The most characters the name of a route may have. */
   private static final int LONGEST_NAME = 80;
 
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
-  private static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
 
   private final Browser browser;
   private final String baseUrl;
@@ -110,6 +112,17 @@ final class RoutePlannerSteps {
         "/api/v1/missions/" + mission + "/units",
         "{\"name\":\"Bravo Frachtsicherung\",\"shipTypeId\":\"" + HAULER + "\"}");
     return baseUrl + "/missions/" + mission + "?tab=routes";
+  }
+
+  /**
+   * Names the live-sync room of the mission whose tab with the routes a page shows.
+   *
+   * @param page the page with the tab
+   * @return the room
+   */
+  @NotNull
+  static String missionRoom(@NotNull Page page) {
+    return "mission:" + page.locator("#mission-routes-tab").getAttribute("data-mission-id");
   }
 
   /**

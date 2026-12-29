@@ -82,6 +82,7 @@ public class RouteDescriber {
           null,
           null,
           null,
+          null,
           LocationKind.OTHER,
           null,
           null,
@@ -187,6 +188,7 @@ public class RouteDescriber {
         terminal.placeId(),
         label.placeName(),
         label.bodyName(),
+        names.bodies().get(stop.terminalId()),
         label.starSystemName(),
         terminal.locationKind(),
         ratings.dangerAt(terminal),
@@ -311,7 +313,8 @@ public class RouteDescriber {
     return new RouteNames(
         labels.terminalLabels(terminals),
         labels.commodityNames(commodities),
-        labels.visibleMapObjects(mapObjects));
+        labels.visibleMapObjects(mapObjects),
+        labels.visibleBodies(terminals));
   }
 
   @NotNull

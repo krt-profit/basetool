@@ -45,6 +45,7 @@ class StoredTradeLabels implements TradeCatalogueLabels {
   private final TradeLabelRepository labels;
   private final StarmapObjectRepository objects;
   private final StarmapVisibility visibility;
+  private final TerminalPlaceObjects places;
 
   @NotNull
   @Unmodifiable
@@ -52,6 +53,17 @@ class StoredTradeLabels implements TradeCatalogueLabels {
   public Map<UUID, TradeTerminalLabel> terminalLabels(@NotNull Set<UUID> ids) {
     return labels.findTerminals(ids).stream()
         .collect(Collectors.toUnmodifiableMap(TerminalNames::getId, StoredTradeLabels::label));
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<UUID, UUID> visibleBodies(@NotNull Set<UUID> ids) {
+    Map<UUID, UUID> bodies = places.bodiesOf(ids);
+    Set<UUID> visible = visibleMapObjects(Set.copyOf(bodies.values())).keySet();
+    return bodies.entrySet().stream()
+        .filter(body -> visible.contains(body.getValue()))
+        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   @NotNull

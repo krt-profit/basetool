@@ -111,7 +111,7 @@ const RATED = ['danger', 'bugs', 'availability'];
  * @param {unknown} value its value
  * @returns {unknown} the value, or undefined for a combined rating
  */
-function withoutRatings(name, value) {
+export function withoutRatings(name, value) {
     return RATED.includes(name) ? undefined : value;
 }
 

@@ -23,8 +23,9 @@ import java.math.BigDecimal;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The current sale prices of one material across the non-hidden terminals that buy it at a positive
- * price, the terminal set of the material overview and the material page.
+ * The sale prices of one material across the non-hidden terminals that buy it at a positive price,
+ * the terminal set of the material overview and the material page. Each terminal enters with its
+ * {@link ExpectedPrice}.
  *
  * @param highest the highest price and the terminal paying it, the first by name on a tie
  * @param lowest the lowest price and the terminal paying it, the first by name on a tie
@@ -41,7 +42,7 @@ public record MaterialSaleQuote(
   /**
    * One terminal's sale price.
    *
-   * @param pricePerScu the price in aUEC per SCU; always positive
+   * @param pricePerScu the expected price in aUEC per SCU; always positive
    * @param terminalName the terminal
    */
   public record TerminalSalePrice(@NotNull BigDecimal pricePerScu, @NotNull String terminalName) {}

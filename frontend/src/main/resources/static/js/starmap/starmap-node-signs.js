@@ -59,15 +59,15 @@ const SHARED_EDGE = 2;
 const CORNER = { x: 7, y: 3 };
 
 /**
- * Lists the spots behind the badges that stand in the row of a spot, the nearest one first.
+ * Lists the spots behind what stands in the row of a spot, the nearest one first.
  *
  * @param {Spot} spot the spot
- * @param {ScreenBox[]} badges the boxes of the badges
+ * @param {ScreenBox[]} standing the boxes that stand already
  * @returns {Spot[]} a spot of the same size behind each of them
  */
-function behindBadges({ box }, badges) {
+function behind({ box }, standing) {
     const [left, top, right, bottom] = box;
-    return badges
+    return standing
         .filter(([, from, edge, to]) => edge > left && from < bottom && top < to)
         .sort(([, , a], [, , b]) => a - b)
         .map(([, , edge]) => ({
@@ -77,17 +77,17 @@ function behindBadges({ box }, badges) {
 
 /**
  * Finds the box of every row of signs. In a view that arranges its nodes in rows, the signs stand
- * between a node and its name, behind a badge that already stands there.
+ * between a node and its name, behind what already stands there.
  *
  * @param {NodeSigns[]} rows the nodes with their signs
  * @param {MapNode[]} nodes all nodes on screen
- * @param {ScreenBox[]} badges the boxes of the badges, which stand already
+ * @param {ScreenBox[]} standing the boxes of the badges and texts that stand already
  * @param {MapSize} size the map area
  * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @param {boolean} arranged whether the view arranges its nodes in rows
  * @returns {(NodeSigns & { box: ScreenBox })[]} the rows with their boxes
  */
-export function placeNodeSigns(rows, nodes, badges, size, state, arranged) {
+export function placeNodeSigns(rows, nodes, standing, size, state, arranged) {
     const markers = markerBoxes(nodes, state);
     /** @type {(NodeSigns & { box: ScreenBox })[]} */
     const placed = [];
@@ -99,12 +99,12 @@ export function placeNodeSigns(rows, nodes, badges, size, state, arranged) {
         const spots = spotsBeside(node, outerRadius(node, state), [width, height], CORNER);
         const cost = roomCost(size, [
             ...markers.filter((other) => other.node !== node).map(({ box }) => box),
-            ...badges,
+            ...standing,
             ...placed.map(({ box }) => box),
         ]);
         const { box } = leastCovered(
             arranged
-                ? [spots.right, ...behindBadges(spots.right, badges)]
+                ? [spots.right, ...behind(spots.right, standing)]
                 : [...spots.corners, spots.right, spots.left],
             cost,
         );

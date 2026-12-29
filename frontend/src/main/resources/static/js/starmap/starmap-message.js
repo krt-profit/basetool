@@ -25,10 +25,19 @@ import { mapText } from '/js/starmap/starmap-text.js';
 
 /** The message, which stays until the member's next step. */
 export class MapMessage {
-    /** @param {HTMLElement} region the live region it stands in */
-    constructor(region) {
+    /**
+     * @param {HTMLElement} region the live region it stands in
+     * @param {HTMLElement} map the area of the map, which takes the keyboard focus of a button that is
+     *     gone
+     */
+    constructor(region, map) {
         this.region = region;
-        /** @type {(() => void) | null} */
+        this.map = map;
+        /**
+         * Takes back what the shown message tells.
+         *
+         * @type {(() => void) | null}
+         */
         this.undo = null;
         region.addEventListener('click', (event) => {
             const { undo } = this;
@@ -46,17 +55,19 @@ export class MapMessage {
      * @param {(() => void) | null} [undo] takes it back, or null when nothing can
      */
     show(text, undo = null) {
-        this.undo = undo;
         const back = krtHtml` <button type="button" class="map-note__action" data-map-undo>${mapText('undo')}</button>`;
         updateRegion(
             this.region,
             krtHtml`<p class="map-note">${text}${undo === null ? '' : back}</p>`,
+            { onShown: () => (this.undo = undo) },
         );
     }
 
     /** Takes the message away. */
     clear() {
-        this.undo = null;
-        updateRegion(this.region, krtHtml``);
+        updateRegion(this.region, krtHtml``, {
+            nameHeir: () => this.map,
+            onShown: () => (this.undo = null),
+        });
     }
 }

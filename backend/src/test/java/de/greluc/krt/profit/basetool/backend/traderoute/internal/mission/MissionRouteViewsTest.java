@@ -36,13 +36,16 @@ import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
@@ -67,6 +70,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What a mission route's list line tells whom about its ships (REQ-TRADE-100, REQ-TRADE-105). */
 class MissionRouteViewsTest {
@@ -326,6 +330,52 @@ class MissionRouteViewsTest {
     assertThat(plan.title()).isEqualTo(before.title());
     assertThat(read.maxStops()).isEqualTo(3);
     assertThat(route.getContent().getRoute()).isEqualTo(before);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aRouteShowsRatingsUntilItsMissionIsOver(boolean over) {
+    today(stored);
+    RouteContent content = route.getContent();
+    TradeRoute before = content.getRoute();
+    UUID terminal = before.stops().getFirst().terminalId();
+    RatingAggregate old =
+        new RatingAggregate(RatingObject.bugs(terminal), BigDecimal.valueOf(5), 3, 1, null);
+    Set<StopViolation> broken =
+        Set.of(StopViolation.DANGER, StopViolation.BUGS, StopViolation.EXCLUDED);
+    TradeRoute rated =
+        before.withStops(
+            before.stops().stream()
+                .map(stop ->
+                    stop.withDanger(old)
+                        .withBugs(old)
+                        .withViolations(broken)
+                        .withTrades(
+                            stop.trades().stream()
+                                .map(trade -> trade.withAvailability(old))
+                                .toList()))
+                .toList());
+    route.store(
+        new RouteContent(content.getRequest(), content.getShips(), rated, "before"),
+        route.getFleet(),
+        Instant.EPOCH);
+    when(missions.readable(MISSION))
+        .thenReturn(
+            new RouteMission(MISSION, "Haul", null, 0, over, false, sight(LoadoutReach.OWN)));
+    when(routes.findByIdAndMissionId(route.getId(), MISSION)).thenReturn(Optional.of(route));
+    RouteData data = new RouteWorld().bugs(terminal, 4).data();
+    when(source.current()).thenReturn(data);
+
+    MissionRouteDetail read = views.read(MISSION, route.getId());
+
+    assertThat(read.frozen()).isEqualTo(over);
+    assertThat(read.plan().stops().getFirst().bugs() == null).isEqualTo(over);
+    assertThat(read.plan().stops())
+        .allSatisfy(stop -> {
+          assertThat(stop.danger()).isNull();
+          assertThat(stop.violations()).containsExactly(StopViolation.EXCLUDED);
+          assertThat(stop.trades()).extracting(TradeRouteTrade::availability).containsOnlyNulls();
+        });
   }
 
   @Test

@@ -91,13 +91,15 @@ public class StopRatingService {
   @NotNull
   public StopRatings show(@NotNull UUID memberId, @NotNull Set<UUID> availabilityAt) {
     RouteData current = data.current();
+    StopRatingRules rules = new StopRatingRules(current.catalogue());
     return new StopRatings(
         current.version(),
         newest(memberId, availabilityAt),
+        rules.places().stream().sorted().toList(),
         ordered(current, rating -> isShown(rating.object(), availabilityAt)),
-        new StopRatingRules(current.catalogue())
-            .tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
+        rules.tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
         Arrays.stream(RatingScale.values()).map(this::rule).toList(),
+        rules.terminalsAmong(availabilityAt).stream().sorted().toList(),
         properties.ratings().minMembers().value(),
         properties.ratings().minMembers().distribution());
   }

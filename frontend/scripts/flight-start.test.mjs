@@ -463,6 +463,7 @@ test('"Fortsetzen" works again once another press took the opening back', async 
     };
     await goOn();
     await page.press('#route-search');
+    assert.deepEqual(page.did.addresses, ['/trade-routes'], 'also while the read is under way');
     await reads.arrive(0, { body: page.held.state });
     assert.equal(page.layer(), false);
     assert.deepEqual(page.did.addresses, ['/trade-routes']);
@@ -472,6 +473,25 @@ test('"Fortsetzen" works again once another press took the opening back', async 
     await page.press('#route-search');
     await reads.arrive(1, { body: page.held.state });
     assert.deepEqual(page.did.addresses, ['/trade-routes']);
+});
+
+test('an opening that is under way keeps the flight in the address', async () => {
+    const page = await openPlanner(flight(['a', 'b']));
+    const reads = laterEach();
+    page.answers[`GET ${FLIGHT}`] = reads.next;
+    const turnTo = async (hash) => {
+        page.window.location.hash = hash;
+        page.did.heard.hashchange.forEach((run) => run());
+        await page.settle();
+    };
+    await turnTo('#flight');
+    await turnTo('#flight');
+    await turnTo('');
+    await turnTo('#flight');
+    await reads.arrive(0, { body: page.held.state });
+    await reads.arrive(1, { body: page.held.state });
+    assert.equal(page.layer(), true);
+    assert.deepEqual(page.did.addresses, []);
 });
 
 test('a flight started on the phone shows on the open planner', async () => {

@@ -28,8 +28,11 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Request;
 import com.microsoft.playwright.Response;
+import com.microsoft.playwright.Route;
 import java.nio.file.Path;
+import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -41,9 +44,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * silently showing no matches (REQ-FE-031, REQ-SEC-012).
  *
  * <p>Runs on the {@code /inventory/input?source=admin} owner picker as {@code test-admin}; the
- * session is lost by clearing every cookie of the browser context, the Keycloak ones included. The
- * notification stream and badge reads stay unanswered for the whole context, so the picker's search
- * is the only request that meets the lost session and the login can only come from its challenge.
+ * session is lost by clearing every cookie of the browser context, the Keycloak ones included.
+ * Every background request of the page but the picker's search stays unanswered, so the search is
+ * the only one that meets the lost session and the login can only come from its challenge.
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -59,10 +62,10 @@ class PickerSessionLossE2eTest {
   private static final String SEARCH_PATH = "/users/search";
 
   /**
-   * The paths of {@code notifications.js}'s stream and badge reads, which answer a lost session by
-   * navigating to the login themselves.
+   * The resource types of a page's own reads. Such a read leads to the login itself when it meets a
+   * lost session.
    */
-  private static final String NOTIFICATIONS_GLOB = "/notifications/**";
+  private static final Set<String> BACKGROUND_TYPES = Set.of("fetch", "xhr", "eventsource");
 
   private static Playwright playwright;
   private static Browser browser;
@@ -101,8 +104,7 @@ class PickerSessionLossE2eTest {
             new Browser.NewContextOptions()
                 .setIgnoreHTTPSErrors(true)
                 .setStorageStatePath(storageState))) {
-      // A route that is never resolved holds its request until the context closes.
-      context.route(baseUrl + NOTIFICATIONS_GLOB, _ -> {});
+      context.route(url -> url.startsWith(baseUrl), PickerSessionLossE2eTest::holdOtherReads);
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, baseUrl + "/inventory/input?source=admin");
@@ -128,6 +130,19 @@ class PickerSessionLossE2eTest {
         E2eSupport.dump(page, "picker-session-loss");
         throw failure;
       }
+    }
+  }
+
+  /**
+   * Lets a request pass unless it is a background read other than the picker's search. A route that
+   * is never resolved holds its request until the context closes.
+   *
+   * @param route the intercepted request
+   */
+  private static void holdOtherReads(Route route) {
+    Request request = route.request();
+    if (request.url().contains(SEARCH_PATH) || !BACKGROUND_TYPES.contains(request.resourceType())) {
+      route.resume();
     }
   }
 }

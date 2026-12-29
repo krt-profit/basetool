@@ -389,6 +389,17 @@ test('the cards of the crew stay busy until the plans they name are read', async
     assert.equal(busy('crew'), 'false');
 });
 
+test('an opened plan is busy while it is read', async () => {
+    const reads = laterEach();
+    const { page } = await tab({ answers: { [`GET ${ONE}`]: reads.next } });
+    await page.press('[data-mission-open]');
+    const plan = page.document.querySelector('[data-mission-plan] .route-result');
+    assert.equal(plan.getAttribute('aria-busy'), 'true');
+    await reads.arrive(0, { body: { summary: summary(3), plan: PLAN } });
+    assert.equal(plan.getAttribute('aria-busy'), 'false');
+    assert.match(plan.textContent, /Terminal a/);
+});
+
 test('a crew card that reads its plan again stays busy while the routes are read', async () => {
     const reads = laterEach();
     let lost = true;
@@ -717,6 +728,34 @@ test('the add dialog names a route by its whole name and offers no list of anoth
 
     await choose(page, 'unit');
     assert.equal(list.querySelectorAll('option').length, 0);
+});
+
+test('the stored plan and the route of today carry the map symbols, and a redraw keeps them', async () => {
+    const mapped = route([
+        stop('a', [trade('PURCHASE')], { placeId: 'here' }),
+        stop('b', [trade('SALE')], { placeId: 'hidden' }),
+    ]);
+    const { page, signal } = await tab({
+        answers: {
+            [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan: mapped } }),
+            [`POST ${ONE}/open`]: () => ({ body: job([mapped]) }),
+            [`GET ${JOB}`]: () => ({ body: job([mapped]) }),
+            'GET /starmap/shown?id=here&id=hidden': () => ({ body: ['here'] }),
+        },
+    });
+    const symbols = () => page.document.querySelectorAll('[data-testid="place-map"]');
+    await page.press('[data-mission-open]');
+    const [symbol, ...others] = symbols();
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=here&tab=trade');
+    assert.equal(others.length, 0, 'the map does not show the other one');
+
+    symbol.focus();
+    await signal({ routes: [summary(4)] });
+    assert.ok(symbols()[0] === symbol);
+    assert.ok(page.document.activeElement === symbol, 'nor does the focus leave it');
+
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(symbols().length, 1);
 });
 
 test('a refresh and another order leave the opened plan and the field in use on the page', async () => {
@@ -1410,6 +1449,76 @@ test('a mission that ends while a route is open leaves its plan, and opens it ag
     await page.press('[data-mission-tab="today"]');
     assert.ok(page.document.querySelector('[data-route-action="adopt"]') !== null);
     assert.equal(page.document.getElementById('mission-routes-add').hidden, false);
+});
+
+test('a route shows no rating of its stops while the mission is over', async () => {
+    const terminalId = 'a';
+    const rating = (object, value) => ({ object, value, members: 3, ageDays: 1 });
+    const danger = rating({ scale: 'DANGER', placeId: 'place-a' }, 4);
+    const bugs = rating({ scale: 'BUGS', terminalId }, 4.2);
+    const gold = { scale: 'AVAILABILITY', terminalId, commodityId: 'gold', side: 'PURCHASE' };
+    const availability = rating(gold, 85);
+    const rated = route([
+        stop('a', [trade('PURCHASE', { availability })], {
+            danger,
+            bugs,
+            violations: ['BUGS', 'EXCLUDED'],
+        }),
+        stop('b', [trade('SALE')]),
+    ]);
+    const planned = route([
+        stop('a', [trade('PURCHASE')], { violations: ['EXCLUDED'] }),
+        stop('b', [trade('SALE')]),
+    ]);
+    let frozen = false;
+    const answers = {
+        [`GET ${ONE}`]: () => ({
+            body: { summary: summary(3), plan: frozen ? planned : rated, frozen },
+        }),
+        [READ_RATINGS]: () => ({
+            body: {
+                ratings: [danger, bugs, availability],
+                own: [{ object: bugs.object, value: 4, reportedAt: new Date().toISOString() }],
+            },
+        }),
+    };
+    const { page, told } = await tab({ answers });
+    const end = (over) => {
+        frozen = over;
+        return told({ frozen: over });
+    };
+    const says = () => page.document.querySelector('[data-panel-shown]').textContent;
+    const shows = () => {
+        assert.match(says(), /violation\.BUGS.*rating\.bugs[^:]*: 4,2.*rating\.availability/s);
+        assert.ok(page.document.querySelector('[data-route-rate="0"]') !== null);
+    };
+    const hides = () => {
+        assert.match(says(), /Terminal a.*violation\.EXCLUDED/s);
+        assert.doesNotMatch(says(), /rating\.|violation\.BUGS|warn\.danger|marker\.own/);
+        for (const part of ['.route-ratings', '[data-route-rate]', '[data-warning="danger"]']) {
+            assert.ok(page.document.querySelector(`[data-panel-shown] ${part}`) === null, part);
+        }
+    };
+    await page.press('[data-mission-open]');
+    shows();
+
+    await end(true);
+    hides();
+    page.did.topics.own.onChanged(['reports']);
+    await settle();
+    hides();
+
+    await end(false);
+    shows();
+
+    frozen = true;
+    const later = await tab({ state: { frozen: true }, answers });
+    await later.page.press('[data-mission-open]');
+    assert.doesNotMatch(
+        later.page.document.querySelector('[data-panel-shown]').textContent,
+        /rating\./,
+    );
+    assert.equal(later.page.asked(READ_RATINGS).length, 0);
 });
 
 test('the tab of today comes into view again after the mission was over', async () => {

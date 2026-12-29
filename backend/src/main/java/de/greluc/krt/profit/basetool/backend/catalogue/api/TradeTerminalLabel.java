@@ -23,7 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What a terminal is called and where it lies, as text.
+ * What a terminal is called and where it lies.
  *
  * @param name the terminal's name
  * @param placeName its space station, city or outpost, or {@code null} when none is named

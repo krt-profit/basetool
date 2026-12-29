@@ -13,7 +13,7 @@
     <div class="page-head">
         <div class="page-head__main">
             <a class="page-eyebrow" th:href="@{/trade-routes/ratings}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-left"/></svg><span th:text="#{traderoute.ratings.title}">Stoppbewertungen</span></a>
-            <div class="page-title"><h1 id="rating-title" th:text="#{traderoute.ratings.place}">Ort</h1></div>
+            <div class="page-title"><div class="place-name"><h1 id="rating-title" th:text="#{traderoute.ratings.place}">Ort</h1><span id="rating-symbol"></span></div></div>
         </div>
     </div>
     <p class="krt-loading-indicator" id="rating-loading"><span class="krt-spinner" aria-hidden="true"></span> <span th:text="#{traderoute.ratings.loading}">Bewertungen werden geladen &hellip;</span></p>

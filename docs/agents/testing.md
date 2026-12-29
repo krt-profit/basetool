@@ -11,6 +11,12 @@ The full test rules, above all the credential rule for tests and local stacks.
   (`scripts/check-test-sleeps.py`) unless the wait itself is the behaviour under test — a stub that
   answers after a client timeout, an idle connection, a retry backoff — and its file is listed in
   `config/test-sleeps.txt` with the count and the reason. The list only shrinks.
+- **An E2E test whose second page is to follow a change waits for that page's live-sync room before
+  it makes the change**: `E2eSupport.awaitRooms(page, "<topic>")`, or `awaitRoomOf(part)` for a
+  part with `data-live-sync-topic`. Name the room; that some room is joined says nothing about it.
+- **The build names every Node test** (REQ-OPS-076). A new `frontend/scripts/*.test.mjs` gets its
+  `registerNodeScriptTest` in `frontend/build.gradle.kts`, with the files it reads as inputs, and its
+  task joins the list `check` depends on; `scripts/check-node-tests.py` fails `repo-lint.yml` otherwise.
 - **No test class keeps the production class graph in a static field.** Read it through
   `ModuleSubjects.importBackendMainClasses()` in the test or in an instance field: with its rules
   evaluated the graph takes about 400 MB, which the Spring contexts of the same JVM need. After

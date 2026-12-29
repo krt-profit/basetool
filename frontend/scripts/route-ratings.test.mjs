@@ -37,7 +37,7 @@ const {
     latestRatings,
     ownReport,
     placeCards,
-    placeRows,
+    placeCells,
     placesOf,
     rated,
     reportRows,
@@ -60,7 +60,7 @@ const {
         'latestRatings',
         'ownReport',
         'placeCards',
-        'placeRows',
+        'placeCells',
         'placesOf',
         'rated',
         'reportRows',
@@ -121,13 +121,18 @@ test('two terminals of one place are one row, an unlinked terminal is a place of
             ['c', 'Terminal c', 1],
         ],
     );
-    const text = String(
-        placeRows(places, new StopRatings({ ratings: [aggregate(DANGER_A, 3.5)] })),
-    );
-    assert.equal(text.match(/data-testid="rated-place"/g).length, 2);
+    const ratings = new StopRatings({ ratings: [aggregate(DANGER_A, 3.5)] });
+    const text = places.map((place) => String(placeCells(place, ratings))).join('');
     assert.match(text, /3,5/);
     assert.match(text, /rating\.unplaced/);
     assert.ok(addresses(text).includes('/trade-routes/ratings/places/c'));
+    assert.deepEqual(
+        [...text.matchAll(/data-map-object="([^"]*)" data-map-name="([^"]*)"/g)].map(
+            ([, ...parts]) => parts,
+        ),
+        [['place-a', 'Place a']],
+        'only a place on the map has room for its symbol',
+    );
 });
 
 test('a place without a counting report sorts last in both directions', () => {
@@ -399,10 +404,10 @@ test('a route stop shows the own report once it was read, and reads once per set
         },
         () => {
             drawn += 1;
-            ratings.follow([SHOWN], 0);
+            ratings.follow([SHOWN], { asked: 0 });
         },
     );
-    ratings.follow([SHOWN], 0);
+    ratings.follow([SHOWN], { asked: 0 });
     assert.doesNotMatch(String(ratings.at(SHOWN, 0)), /marker\.own/);
     await new Promise((resolve) => setImmediate(resolve));
 
@@ -432,8 +437,8 @@ function rateRoutes() {
         reads: () => open.length,
         draws: () => drawn,
         refresh: () => void ratings.refresh(),
-        show: (stops, limits, asked = 0) => {
-            ratings.follow(stops, asked);
+        show: (stops, limits, asked = 0, latest = asked) => {
+            ratings.follow(stops, { asked, latest });
             return ratings.complete({ stops }, limits).stops[0];
         },
         answer: async (...given) => {
@@ -444,8 +449,8 @@ function rateRoutes() {
             open[nth][0](new StopRatings({ ratings: given }));
             await settle();
         },
-        fail: async () => {
-            open.at(-1)[1](new Error('offline'));
+        fail: async (status = 503) => {
+            open.at(-1)[1](Object.assign(new Error('failed'), { status }));
             await settle();
         },
     };
@@ -542,7 +547,7 @@ test('a rating without a route is known once a read asked for it, and forgotten 
     assert.deepEqual(values(), [null, null, 70]);
 });
 
-test('a route from before the ratings were forgotten does not bring its own ones back', () => {
+test('a route from before the ratings were refused does not bring its own ones back', () => {
     Object.assign(latestRatings, new latestRatings.constructor());
     const came = aggregate(GOLD_A, 90);
     const old = beginAsk();
@@ -550,10 +555,74 @@ test('a route from before the ratings were forgotten does not bring its own ones
     latestRatings.take(new StopRatings({}), beginAsk(), ['a']);
     assert.equal(latestRatings.pick(came, old, GOLD_A), null);
 
-    latestRatings.forget();
+    latestRatings.refuse(beginAsk());
     assert.equal(latestRatings.pick(came, old, GOLD_A), undefined);
     assert.equal(latestRatings.pick(came, old, BUGS_A), undefined);
     assert.equal(latestRatings.pick(came, beginAsk(), GOLD_A), came);
+    latestRatings.forget();
+    assert.equal(latestRatings.pick(came, old, GOLD_A), undefined, 'dropping them changes nothing');
+});
+
+test('a route keeps the ratings it came with when the page drops those it read', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const came = aggregate(GOLD_A, 90);
+    const old = beginAsk();
+    latestRatings.take(new StopRatings({}), beginAsk(), ['a']);
+    latestRatings.forget();
+    assert.equal(latestRatings.pick(came, old, GOLD_A), came);
+});
+
+test('a refusal that comes after a newer answer changes nothing', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const late = beginAsk();
+    latestRatings.take(readOf(GOLD_A, 60, 50), beginAsk(), ['a']);
+    latestRatings.refuse(late);
+    assert.equal(latestRatings.ratingOf(GOLD_A).value, 60);
+});
+
+test('a route asked for before a refusal came does not show its ratings', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const [refused, meanwhile] = [beginAsk(), beginAsk()];
+    latestRatings.refuse(refused);
+    assert.equal(latestRatings.pick(aggregate(GOLD_A, 90), meanwhile, GOLD_A), undefined);
+});
+
+test('a read that began after a refused one counts although it answers later', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const [refused, late] = [beginAsk(), beginAsk()];
+    latestRatings.refuse(refused);
+    latestRatings.take(readOf(GOLD_A, 60, 50), late, ['a']);
+    assert.equal(latestRatings.ratingOf(GOLD_A).value, 60);
+});
+
+for (const status of [403, 404]) {
+    test(`a view that is refused the ratings with ${status} shows none`, async () => {
+        const came = { danger: aggregate(DANGER_A, 4), availability: aggregate(GOLD_A, 85) };
+        const { show, fail, refresh, answer, draws } = rateRoutes();
+        assert.deepEqual(valuesOf(show(ratedStops(came))), [4, null, 85]);
+        await fail(status);
+        assert.equal(draws(), 1);
+        assert.deepEqual(valuesOf(show(ratedStops(came))), [null, null, null]);
+        refresh();
+        await answer(aggregate(DANGER_A, 3));
+        assert.deepEqual(valuesOf(show(ratedStops(came))), [3, null, null]);
+    });
+}
+
+test('a flight whose last state came after a refusal shows the ratings it was planned with', async () => {
+    const came = ratedStops({ danger: aggregate(DANGER_A, 4) });
+    const { show, fail, refresh, answer } = rateRoutes();
+    show(came);
+    await fail(404);
+    const latest = beginAsk();
+    assert.deepEqual(valuesOf(show(came, {}, 0, latest)), [4, null, null]);
+    refresh();
+    await answer(aggregate(DANGER_A, 3));
+    assert.deepEqual(
+        valuesOf(show(came, {}, 0, beginAsk())),
+        [3, null, null],
+        'a read counts more',
+    );
 });
 
 test('a read asked for earlier changes nothing when it answers late', async () => {

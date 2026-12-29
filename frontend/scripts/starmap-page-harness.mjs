@@ -27,7 +27,11 @@ import { FakeElement, fakePage } from './fake-page.mjs';
 import { flattenModule } from './flatten-module.mjs';
 import { TEXTS } from './starmap-dictionary.mjs';
 
+/** The builder of markup, which an extension of the page shares with it. */
+const MARKUP_SCRIPT = `(() => { ${flattenModule('kernel/krt-html.js')} })()`;
+
 const source = flattenModule('starmap/starmap.js', {
+    '/js/kernel/krt-html.js': 'const krtHtml = window.krtHtml;',
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
     '/js/kernel/krt-catalog-search.js': '',
     '/js/kernel/krt-live-sync.js': 'const krtLiveSync = window.liveSync;',
@@ -35,6 +39,7 @@ const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = window.offerGoods;',
     '/js/starmap/starmap-globe-loader.js':
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
+    '/js/kernel/krt-map-extensions.js': 'const mapStarters = () => window.mapExtensions;',
 });
 
 /** The page's script. Its `Math` is a local value: painting a planet looks it up millions of times, and a
@@ -85,6 +90,10 @@ class PagePart extends FakeElement {
 
     focus() {
         this.focused += 1;
+    }
+
+    contains(node) {
+        return node?.region === this;
     }
 
     append(child) {
@@ -321,17 +330,30 @@ export async function open({
     avoided = null,
     onStore = () => {},
     address = '',
+    state = null,
+    prepare = () => {},
     readObject = (id) =>
         SYSTEM.objects.some((object) => object.id === id)
             ? Promise.resolve({ id, systemId: 'stanton' })
             : Promise.reject(Object.assign(new Error('missing'), { status: 404 })),
     overview = () => OVERVIEW,
+    extensions = [],
+    scripts = [],
+    parts = {},
+    readRoute = () => Promise.reject(new Error('no route')),
 } = {}) {
     const { document, globals } = fakePage({ path: '/starmap', search: address });
     const returning = new Map();
     document.hidden = false;
-    globals.window.addEventListener = (type, listen) => returning.set(type, listen);
-    document.addEventListener = (type, listen) => returning.set(type, listen);
+    const listen = (type, hear) => {
+        const earlier = returning.get(type);
+        returning.set(type, (event) => {
+            earlier?.(event);
+            hear(event);
+        });
+    };
+    Object.assign(globals.window, { addEventListener: listen });
+    Object.assign(document, { addEventListener: listen });
     const menu = Object.fromEntries(
         [
             '[aria-controls]',
@@ -381,6 +403,7 @@ export async function open({
             '[data-map-surfaces]': new PagePart('surfaces'),
             '[data-map-scene]': drawing,
         }),
+        ...parts,
     };
     const element = (id) => (elements[id] ??= new PagePart(id));
     document.getElementById = element;
@@ -395,11 +418,17 @@ export async function open({
     element('starmap-details').dataset.sheet = 'half';
     /** The history of the browser: the addresses, the last one on screen. */
     const visited = [address];
+    /** The state of each of them, and the entries the member went back from. */
+    const states = [state];
+    const undone = [];
     const { location } = globals.window;
-    const goTo = (url) => {
+    const goTo = (next, url) => {
+        states[states.length - 1] = structuredClone(next);
+        if (url === undefined) return;
         location.search = url.slice(location.pathname.length);
         visited[visited.length - 1] = location.search;
     };
+    /** The listeners of each room. */
     const rooms = new Map();
     const waiting = { frames: [], timers: new Map(), started: 0 };
     const motion = { reduced: true };
@@ -414,6 +443,7 @@ export async function open({
         ['trade_route_avoidances', JSON.stringify(avoided)],
     ]);
     Object.assign(globals.window, {
+        mapExtensions: extensions,
         krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
         krtFetch: {
@@ -429,6 +459,7 @@ export async function open({
             },
             getJson: (url) => {
                 asked.push(url);
+                if (url.startsWith('/api/proxy/')) return readRoute(url);
                 const address = new URL(url, 'https://map.test');
                 const { pathname, searchParams } = address;
                 const part = pathname.split('/')[2];
@@ -448,16 +479,35 @@ export async function open({
             },
         },
         history: {
-            pushState: (_state, _title, url) => {
-                visited.push('');
-                goTo(url);
+            get state() {
+                return states.at(-1);
             },
-            replaceState: (_state, _title, url) => goTo(url),
+            pushState: (next, _title, url) => {
+                undone.length = 0;
+                visited.push('');
+                states.push(null);
+                goTo(next, url);
+            },
+            replaceState: (next, _title, url) => goTo(next, url),
         },
-        liveSync: { subscribe: (topic, handlers) => rooms.set(topic, handlers) },
+        liveSync: {
+            subscribe: (topic, handlers) => {
+                const listeners = rooms.get(topic) ?? new Set();
+                rooms.set(topic, listeners.add(handlers));
+                return {
+                    unsubscribe: () => {
+                        listeners.delete(handlers);
+                        if (listeners.size === 0) rooms.delete(topic);
+                    },
+                };
+            },
+        },
+        queueMicrotask,
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
-        getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
+        getComputedStyle: ({ tokens }) => ({
+            getPropertyValue: (name) => tokens?.[name] ?? '#808080',
+        }),
         matchMedia: (query) => ({ matches: motion.reduced && query.includes('reduced-motion') }),
         setTimeout: (run, delay = 0) => {
             waiting.started += 1;
@@ -500,17 +550,26 @@ export async function open({
         URLSearchParams,
         HTMLElement: FakeElement,
         HTMLInputElement: FakeElement,
+        HTMLSelectElement: class {},
+        Node: FakeElement,
         ResizeObserver: class {
             constructor(run) {
                 this.run = run;
             }
 
-            observe() {
-                observers.push(this.run);
-                this.run();
+            observe(part) {
+                const sizeOf = () => `${part.clientWidth} x ${part.clientHeight}`;
+                observers.push({ run: this.run, sizeOf, seen: sizeOf() });
+                queueMicrotask(() => this.run());
             }
         },
     });
+    prepare(element);
+    vm.runInContext(MARKUP_SCRIPT, context);
+    for (const script of scripts) {
+        if (typeof script === 'function') script(globals.window);
+        else vm.runInContext(script, context);
+    }
     vm.runInContext(PAGE_SCRIPT, context);
     /** Runs the timers whose time comes within some milliseconds. */
     const elapse = (within) => {
@@ -532,9 +591,9 @@ export async function open({
     };
     await rest();
     const canvas = element('starmap-canvas');
-    /** Clicks within a region on a button that carries data attributes. */
-    const clickOn = async (region, dataset) => {
-        const target = new PagePart();
+    /** Makes a button of a region that carries data attributes. */
+    const buttonOf = (region, dataset) => {
+        const target = Object.assign(new PagePart(), { region, isConnected: true });
         target.dataset = dataset;
         const names = [
             'button',
@@ -544,7 +603,11 @@ export async function open({
         ];
         target.closest = (selector) =>
             selector.split(',').some((one) => names.includes(one.trim())) ? target : null;
-        region.fire('click', { target });
+        return target;
+    };
+    /** Clicks within a region on a button that carries data attributes. */
+    const clickOn = async (region, dataset) => {
+        region.fire('click', { target: buttonOf(region, dataset) });
         await rest();
     };
     const click = (id, dataset) => clickOn(element(id), dataset);
@@ -562,7 +625,9 @@ export async function open({
     /** Gives the map area another size, as the browser does when a panel opens beside it. */
     const resize = async (width, height) => {
         [canvas.clientWidth, canvas.clientHeight] = [width, height];
-        for (const run of observers) run();
+        const changed = observers.filter(({ sizeOf, seen }) => sizeOf() !== seen);
+        for (const one of changed) one.seen = one.sizeOf();
+        for (const run of new Set(changed.map((one) => one.run))) run();
         await rest();
     };
     return {
@@ -577,29 +642,43 @@ export async function open({
         visited,
         /** Goes one step back in the history of the browser. */
         back: async () => {
-            visited.pop();
+            undone.push([visited.pop(), states.pop()]);
             location.search = visited.at(-1);
             returning.get('popstate')();
             await rest();
         },
+        /** Goes one step forward again. */
+        forward: async () => {
+            const [query, next] = undone.pop();
+            visited.push(query);
+            states.push(next);
+            location.search = query;
+            returning.get('popstate')();
+            await rest();
+        },
+        /** What a reload of the page finds in the address bar. */
+        entry: () => ({ address: visited.at(-1), state: states.at(-1) }),
         /** Tells the page that others changed something, and waits until it has followed. */
         changed: async (topic, sections) => {
-            rooms.get(topic).onChanged(sections);
+            rooms.get(topic).forEach(({ onChanged }) => onChanged(sections));
             elapse(3_000);
             await rest();
         },
         /** Tells the page that a room is there again after a lost connection. */
         reconnected: async (topic) => {
-            rooms.get(topic).onResync();
+            rooms.get(topic).forEach(({ onResync }) => onResync());
             elapse(3_000);
             await rest();
         },
         rooms,
         /** Tells the page that its window has the focus again. */
         windowFocused: () => returning.get('focus')(),
+        /** Tells the page that the browser has a connection again. */
+        online: () => returning.get('online')(),
         /** Tells the page that its tab is in front again or no longer. */
         tabShown: (shown) => {
             document.hidden = !shown;
+            document.visibilityState = shown ? 'visible' : 'hidden';
             returning.get('visibilitychange')();
         },
         /** Whether the map draws the chosen place within its area. */
@@ -633,6 +712,7 @@ export async function open({
                     /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(mark).slice(1).map(Number),
                 ),
         element,
+        window: globals.window,
         drawing,
         asked,
         measured,
@@ -655,6 +735,17 @@ export async function open({
             await rest();
         },
         click,
+        /** Presses a button of a region and hands out what releases it there, which is its click. */
+        hold: (id, dataset) => {
+            const target = buttonOf(element(id), dataset);
+            returning.get('pointerdown')({ isPrimary: true, button: 0, target });
+            return async () => {
+                returning.get('pointerup')({ isPrimary: true });
+                returning.get('click')({ target });
+                element(id).fire('click', { target });
+                await rest();
+            };
+        },
         type: async (term) => {
             element('starmap-search').value = term;
             element('starmap-search').fire('input', {});

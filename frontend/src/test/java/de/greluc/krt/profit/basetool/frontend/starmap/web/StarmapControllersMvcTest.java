@@ -69,6 +69,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDt
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
+import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -175,6 +176,26 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap").param("lang", language).with(oidcLogin()))
         .andExpect(content().string(containsString(help)));
+  }
+
+  @Test
+  void theRouteViewIsThereBeforeThePageStarts() throws Exception {
+    String page =
+        mockMvc
+            .perform(get("/starmap").with(oidcLogin()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("id=\"starmap-route\"", "id=\"starmap-route-title\"", "krtRouteI18n")
+        .contains("id=\"rating-report-modal\"")
+        .containsSubsequence("src=\"/js/traderoute/starmap-route", "src=\"/js/starmap/starmap")
+        .doesNotContain("??");
+    assertThat(PageStylesheets.linkedCss(page))
+        .as("the styles of the report dialog")
+        .contains(".route-set {", ".rating-asks {", ".rating-ask > select {", ".rating-own {");
   }
 
   @Test
@@ -553,7 +574,9 @@ class StarmapControllersMvcTest {
         new StarmapOffersDto(
             "Gold",
             null,
-            List.of(new StarmapOfferDto(LORVILLE, new BigDecimal("12.5"), null, "EXPIRED")));
+            List.of(
+                new StarmapOfferDto(
+                    LORVILLE, new BigDecimal("12.5"), new BigDecimal("14"), null, "EXPIRED")));
     when(backendApiClient.get(
             "/api/v1/starmap/matches/commodity?id={id}&side={side}",
             StarmapOffersDto.class,
@@ -572,7 +595,8 @@ class StarmapControllersMvcTest {
                 .with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-        .andExpect(jsonPath("$.offers[0].price").value(12.5));
+        .andExpect(jsonPath("$.offers[0].price").value(12.5))
+        .andExpect(jsonPath("$.offers[0].lastPrice").value(14));
     mockMvc
         .perform(
             get("/starmap/matches/item")
