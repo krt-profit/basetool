@@ -4026,6 +4026,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
   without submitting another graph. On pushes and manual runs the graph is required.
+  Each distinct `main` tip produced by a push keeps its own submission, even when a newer
+  commit arrives before the upload. A PR can still supersede its own earlier checks. Manual and
+  merge-group runs cannot displace the push for the same commit.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
@@ -4081,6 +4084,8 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
+- [x] `check_dependency_review.py` checks separate groups for three successive main commits,
+  dispatch and merge group isolation, supersession within one PR and the exact comparison SHAs.
 - [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
