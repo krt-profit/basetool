@@ -1,120 +1,148 @@
 name: Dependabot Compose Follow-up
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'docker-compose*.yml'
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
 
 concurrency:
-  group: dependabot-compose-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: dependabot-compose
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
-  complete-bump:
-    name: Complete the compose bump
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]'
-      && github.event.pull_request.head.repo.full_name == github.repository
+  discover:
+    name: Find pending same-repository Compose updates
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
+    outputs:
+      proposals: ${{ steps.pending.outputs.proposals }}
 
     steps:
-      - name: Checkout the PR head
+      - name: Checkout the protected discovery script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Select open Dependabot branches
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/compose_proposal.py discover
+
+  prepare:
+    name: Regenerate files for Compose update
+    needs: discover
+    if: needs.discover.outputs.proposals != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.proposals) }}
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout the protected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Ensure PyYAML
-        run: |
-          set -eu
-          if ! python3 -c "import yaml" >/dev/null 2>&1; then
-            pip3 install --disable-pip-version-check --require-hashes -r .github/requirements/pyyaml.txt
-          fi
-          python3 -c "import yaml; print('PyYAML', yaml.__version__)"
-
-      - name: Refuse a branch that is more than a Dependabot compose bump
+      - name: Read signed Dependabot image pins as data
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          python3 .github/scripts/dependabot_compose_followup.py --selftest
-          python3 .github/scripts/dependabot_compose_followup.py guard --base "${BASE_SHA}"
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ matrix.number }}
+          EXPECTED_HEAD: ${{ matrix.head }}
+        run: python3 .github/scripts/compose_proposal.py prepare
 
-      - name: Re-resolve the bumped digests
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 .github/scripts/dependabot_compose_followup.py refresh-digests --base "${BASE_SHA}"
-
-      - name: Move the test-support image constants to the compose pins
-        run: python3 .github/scripts/dependabot_compose_followup.py sync-test-images
-
-      - name: Regenerate the Quadlet units and the documented monitoring pins
+      - name: Regenerate and check the units, image constants and documented pins
         run: |
           set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/compose-venv"
+          export PATH="$RUNNER_TEMP/compose-venv/bin:$PATH"
+          python3 -m pip install --disable-pip-version-check --require-hashes -r .github/requirements/pyyaml.txt
+          python3 .github/scripts/dependabot_compose_followup.py sync-test-images
           python3 scripts/generate-quadlet.py
           bash scripts/check-monitoring-image-pins.sh --fix
           python3 scripts/generate-quadlet.py --check
           bash scripts/check-monitoring-image-pins.sh
+          python3 .github/scripts/compose_proposal.py pack
 
-      - name: Detect what the regeneration changed
-        id: diff
-        run: |
-          set -euo pipefail
-          mapfile -t entries < <(git status --porcelain --untracked-files=all)
-          if [ "${#entries[@]}" -eq 0 ]; then
-            echo "The branch already carries its regenerated units; nothing to commit."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          for entry in "${entries[@]}"; do
-            if [ "${entry:0:2}" != " M" ]; then
-              echo "::error title=dependabot-compose-followup::'${entry}' is not a modification; an image bump must not add or remove a file (ADR-0215)"
-              exit 1
-            fi
-          done
-          printf '%s\n' "${entries[@]}"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Refuse to continue without the release App's key
-        if: steps.diff.outputs.changed == 'true'
-        env:
-          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
-        run: |
-          if [ "${HAS_KEY}" != "true" ]; then
-            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set as a Dependabot secret -- committing the regenerated units needs the basetool-release GitHub App (ADR-0215); a Dependabot-triggered run reads Dependabot secrets only"
-            exit 1
-          fi
-
-      - name: Mint a basetool-release App token
-        id: app
-        if: steps.diff.outputs.changed == 'true'
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+      - name: Upload the generated files as data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          client-id: Iv23liHT1h5peKsDnrUD
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
+          name: compose-${{ matrix.number }}-${{ matrix.head }}
+          path: ${{ runner.temp }}/compose.json
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Commit onto the Dependabot branch (GitHub-signed via API)
-        if: steps.diff.outputs.changed == 'true'
+  publish:
+    name: Validate and commit generated pins
+    needs: [discover, prepare]
+    runs-on: ubuntu-latest
+    environment: maintenance
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.proposals) }}
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+
+    steps:
+      - name: Checkout the protected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read proposed files outside the checkout
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: compose-${{ matrix.number }}-${{ matrix.head }}
+          path: ${{ runner.temp }}/proposal
+
+      - name: Recheck the PR, digests and each generated substitution
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ matrix.number }}
+          EXPECTED_HEAD: ${{ matrix.head }}
+        run: python3 .github/scripts/compose_proposal.py validate
+
+      - name: Mint the maintenance token
+        if: steps.validate.outputs.changed == 'true'
+        id: app
+        uses: ./.github/actions/maintenance-token
+        with:
+          client-id: ${{ vars.MAINTENANCE_APP_CLIENT_ID }}
+          pull-requests: read
+
+      - name: Commit only the validated changes to the expected PR head
+        if: steps.validate.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          APP_EMAIL: "332641749+basetool-release[bot]@users.noreply.github.com"
+          HEAD_REF: ${{ steps.validate.outputs.branch }}
+          HEAD_SHA: ${{ matrix.head }}
+          APP_EMAIL: ${{ steps.app.outputs.email }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(git diff --name-only HEAD)
+          mapfile -t files < "$RUNNER_TEMP/paths"
           python3 .github/scripts/create_signed_commit.py \
-            --repo "${GITHUB_REPOSITORY}" \
-            --branch "${HEAD_REF}" \
-            --expected-head-oid "${HEAD_SHA}" \
-            --message "chore(compose): regenerate the Quadlet units and test image pins for this image bump" \
-            --trailer "Signed-off-by: basetool-release[bot] <${APP_EMAIL}>" \
+            --repo "$GITHUB_REPOSITORY" \
+            --branch "$HEAD_REF" \
+            --expected-head-oid "$HEAD_SHA" \
+            --message "chore(compose): regenerate Quadlet units and test image pins" \
+            --trailer "Signed-off-by: basetool-maintenance[bot] <$APP_EMAIL>" \
             "${files[@]}"

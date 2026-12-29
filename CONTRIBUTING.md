@@ -452,7 +452,7 @@ are not evicted. It warns in the run when the total is
 still above 8 GiB afterwards. [`dependency-submission.yml`](.github/workflows/dependency-submission.yml)
 submits the resolved Gradle dependency graph on every push to `main`, so
 GitHub's dependency graph and Dependabot alerts see the Java dependencies at
-all, and on every pull request, where *Dependency review* compares against it.
+all. Internal pull requests submit their own graph for comparison. Forks use manifests.
 
 Tools a workflow installs outside Gradle are pinned by hash too: Python
 packages come from `--require-hashes` requirement files in
@@ -465,8 +465,8 @@ Keep the header uv writes: Dependabot's `uv` entry recompiles a `.txt` from its
 without it would be recompiled for another Python. markdownlint-cli comes from
 the lockfile in [`.github/tools/markdownlint/`](.github/tools/markdownlint/)
 through `npm ci` (Dependabot proposes its bumps; by hand,
-`npm install --package-lock-only` there); the Ansible collections in
-`ansible/requirements.yml` are exact versions. No workflow runs `npx --yes`
+`npm install --package-lock-only` there). [Ansible](ansible/README.md) runs in an isolated
+controller with all collection versions and digests locked in `ansible/collections.lock.json`. No workflow runs `npx --yes`
 or an unpinned `pip install`. The pins Dependabot cannot see are listed, with how
 each one moves, in [`docs/dependency-pins.md`](docs/dependency-pins.md) →
 *Pins outside Dependabot*.
@@ -513,9 +513,10 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
 
 - **Every PR** runs *Dependency review* in the
   [Dependency Graph workflow](.github/workflows/dependency-submission.yml): it
-  submits the PR's resolved Gradle graph, then fails when the PR adds a
-  dependency with a HIGH or CRITICAL advisory, in any scope. In the merge
-  queue both jobs skip, which reports the required check as passed.
+  rejects new HIGH or CRITICAL advisories in every scope. The required check
+  evaluates the outcomes of resolution, submission and review. Forks require manifest review.
+  The merge queue requires the three workers to be skipped deliberately. See the
+  [CI runbook](docs/ci-trust.md) for graph verification and maintenance permissions.
 - **Daily, and on PRs and `main` pushes that touch the build files, the
   catalog or a lockfile**, the
   [Vulnerability Scan](.github/workflows/vulnerability-scan.yml) builds the

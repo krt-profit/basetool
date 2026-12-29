@@ -11,6 +11,8 @@
   produces — this ADR is about what it consumes) ·
   [`CONTRIBUTING.md`](../../CONTRIBUTING.md) → *Dependency verification*
 
+> [ADR-0507](0507-ci-trust-boundaries.md) amends the CI trust boundaries. See the [CI runbook](../ci-trust.md) for current operation.
+
 ## Context
 
 Every CI run, every image build and every release resolves 2,216 files from 1,255 components (jars,

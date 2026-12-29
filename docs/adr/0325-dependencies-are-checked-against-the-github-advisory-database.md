@@ -8,6 +8,8 @@
   [`dependency-submission.yml`](../../.github/workflows/dependency-submission.yml) ·
   [`vulnerability-scan.yml`](../../.github/workflows/vulnerability-scan.yml)
 
+> [ADR-0507](0507-ci-trust-boundaries.md) amends the CI trust boundaries. See the [CI runbook](../ci-trust.md) for current operation.
+
 ## Context
 
 The OWASP Dependency-Check matches dependencies to CVEs through the NVD. It has to hold a local

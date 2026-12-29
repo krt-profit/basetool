@@ -63,12 +63,53 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
-  publish:
-    name: Tag merge commit & publish release
+  tag:
+    name: Tag the approved merge
     needs: detect
-    if: needs.detect.outputs.tag != ''
+    if: needs.detect.outputs.tag != '' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment: release
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Refuse to start without the release App's key
+        env:
+          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "${HAS_KEY}" != "true" ]; then
+            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set in the release environment -- creating the release tag needs the basetool-release GitHub App (ADR-0201); a PAT or GITHUB_TOKEN is refused by the tag ruleset"
+            exit 1
+          fi
+
+      - name: Mint a basetool-release App token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          client-id: Iv23liHT1h5peKsDnrUD
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Create the release tag at the merge commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.detect.outputs.tag }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq .object.sha)"; then
+            [[ "$existing" == "$MERGE_SHA" ]] || { echo "::error::Existing release tag differs from the merge commit"; exit 1; }
+            echo "::notice::tag ${TAG} already exists -- skipping creation"
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f "ref=refs/tags/${TAG}" -f "sha=${MERGE_SHA}" >/dev/null
+            echo "Created tag ${TAG} at ${MERGE_SHA}"
+          fi
+
+  publish:
+    name: Publish the release and attest its assets
+    needs: [detect, tag]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
       group: release-publish-${{ needs.detect.outputs.tag }}
@@ -98,38 +139,6 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Refuse to start without the release App's key
-        env:
-          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
-        run: |
-          if [ "${HAS_KEY}" != "true" ]; then
-            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set in the release environment -- creating the release tag needs the basetool-release GitHub App (ADR-0201); a PAT or GITHUB_TOKEN is refused by the tag ruleset"
-            exit 1
-          fi
-
-      - name: Mint a basetool-release App token
-        id: app
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
-        with:
-          client-id: Iv23liHT1h5peKsDnrUD
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Create the release tag at the merge commit
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          MERGE_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
-            echo "::notice::tag ${TAG} already exists -- skipping creation"
-          else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/tags/${TAG}" -f "sha=${MERGE_SHA}" >/dev/null
-            echo "Created tag ${TAG} at ${MERGE_SHA}"
-          fi
 
       - name: Build release notes body
         id: notes

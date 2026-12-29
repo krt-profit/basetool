@@ -325,6 +325,11 @@ the three calls, the one absence, the timers and the ordering drop-in.
 
 ## 7.5 Delivery
 
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency resolution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+The [Ansible controller](../../ansible/README.md#checking-the-role-and-obtaining-a-controller)
+is a signed provisioning tool. It runs outside the deployed application.
+
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)

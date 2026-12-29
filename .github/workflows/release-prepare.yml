@@ -13,43 +13,33 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 env:
   REGISTRY: ghcr.io
   IMAGE_OWNER: ${{ github.repository_owner }}
 
 jobs:
-  prepare:
-    name: Cut changelog, refresh SBOM, open release PR
+  generate:
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    name: Generate the release bills of materials
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: release
     timeout-minutes: 30
 
     steps:
+      - name: Checkout main (full history for blame + reconcile)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Validate version input
         id: ver
         env:
           VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::version '$VERSION' must be MAJOR.MINOR.PATCH without a leading 'v'"
-            exit 1
-          fi
-          {
-            echo "version=${VERSION}"
-            echo "tag=v${VERSION}"
-            echo "branch=release/v${VERSION}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Checkout main (full history for blame + reconcile)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
+        run: python3 .github/scripts/maintenance_inputs.py version "$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Guard against an existing tag or release branch
         env:
@@ -69,15 +59,6 @@ jobs:
         uses: ./.github/actions/setup-jdk-gradle
         with:
           cache-read-only: 'true'
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Tidy historical CHANGELOG drift
-        run: python3 .claude/skills/release-notes/scripts/reconcile_changelog.py --write
-
-      - name: Cut [Unreleased] and the changelog fragments into the release section
-        env:
-          TAG: ${{ steps.ver.outputs.tag }}
-        run: python3 .github/scripts/cut_release.py "${TAG}"
 
       - name: Regenerate CycloneDX SBOMs
         env:
@@ -86,6 +67,52 @@ jobs:
           ./gradlew :backend:cyclonedxBom :frontend:cyclonedxBom
           :ingest:cyclonedxBom :keycloak-spi:cyclonedxBom
           "-PreleaseVersion=${VERSION}" --no-build-cache --stacktrace
+
+      - name: Upload only the release inventories
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-boms-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            backend/docs/backend-bom.*
+            frontend/docs/frontend-bom.*
+            ingest/docs/ingest-bom.*
+            keycloak-spi/docs/keycloak-spi-bom.*
+
+  prepare:
+    name: Validate release inputs and open the release PR
+    needs: generate
+    runs-on: ubuntu-latest
+    environment: maintenance
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout main (full history for blame + reconcile)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate version input
+        id: ver
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 .github/scripts/maintenance_inputs.py version "$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Download the inventories outside the checkout
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-boms-${{ needs.generate.outputs.attempt }}
+          path: ${{ runner.temp }}/inventories
+
+      - name: Require all four versioned CycloneDX pairs
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 .github/scripts/maintenance_inputs.py boms "$RUNNER_TEMP/inventories" "$VERSION"
 
       - name: Drop SBOM churn that is only serial-number / timestamp rotation
         run: |
@@ -104,38 +131,13 @@ jobs:
             rm -f "$old"
           done
 
-      - name: Commit on the release branch (GitHub-signed via API)
+      - name: Tidy historical CHANGELOG drift
+        run: python3 .claude/skills/release-notes/scripts/reconcile_changelog.py --write
+
+      - name: Cut [Unreleased] and the changelog fragments into the release section
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.ver.outputs.tag }}
-          BRANCH: ${{ steps.ver.outputs.branch }}
-          BOT_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
-        run: |
-          set -euo pipefail
-          paths=(CHANGELOG.md changelog.d backend/docs frontend/docs ingest/docs keycloak-spi/docs)
-          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD -- "${paths[@]}")
-          mapfile -t deleted < <(git diff --name-only --diff-filter=D HEAD -- "${paths[@]}")
-          if [ "${#files[@]}" -eq 0 ] && [ "${#deleted[@]}" -eq 0 ]; then
-            echo "::error::nothing to release: no CHANGELOG/SBOM changes were produced for ${TAG}"
-            exit 1
-          fi
-          deletions=()
-          for path in "${deleted[@]}"; do
-            deletions+=(--delete "${path}")
-          done
-          printf '::notice::committing release artifacts: %s\n' "${files[*]}"
-          printf '::notice::deleting folded fragments: %s\n' "${deleted[*]}"
-          head_oid="$(git rev-parse HEAD)"
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-            -f "ref=refs/heads/${BRANCH}" -f "sha=${head_oid}" >/dev/null
-          python3 .github/scripts/create_signed_commit.py \
-            --repo "${GITHUB_REPOSITORY}" \
-            --branch "${BRANCH}" \
-            --expected-head-oid "${head_oid}" \
-            --message "chore(release): prepare ${TAG}" \
-            --trailer "Signed-off-by: github-actions[bot] <${BOT_EMAIL}>" \
-            "${deletions[@]}" \
-            "${files[@]}"
+        run: python3 .github/scripts/cut_release.py "${TAG}"
 
       - name: Build the release-notes preview for the PR body
         id: notes
@@ -161,23 +163,44 @@ jobs:
           } > "$body"
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
-      - name: Refuse to start without the release App's key
+      - name: Authorize maintenance
+        id: app
+        uses: ./.github/actions/maintenance-token
+        with:
+          client-id: ${{ vars.MAINTENANCE_APP_CLIENT_ID }}
+
+      - name: Commit on the release branch (GitHub-signed via API)
         env:
-          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          BRANCH: ${{ steps.ver.outputs.branch }}
+          BOT_EMAIL: "${{ steps.app.outputs.email }}"
         run: |
-          if [ "${HAS_KEY}" != "true" ]; then
-            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set in the release environment -- opening the release PR needs the basetool-release GitHub App (ADR-0201); a PAT or GITHUB_TOKEN is refused by the tag ruleset"
+          set -euo pipefail
+          paths=(CHANGELOG.md changelog.d backend/docs frontend/docs ingest/docs keycloak-spi/docs)
+          mapfile -t files < <(git diff --name-only --diff-filter=d HEAD -- "${paths[@]}")
+          mapfile -t deleted < <(git diff --name-only --diff-filter=D HEAD -- "${paths[@]}")
+          if [ "${#files[@]}" -eq 0 ] && [ "${#deleted[@]}" -eq 0 ]; then
+            echo "::error::nothing to release: no CHANGELOG/SBOM changes were produced for ${TAG}"
             exit 1
           fi
-
-      - name: Mint a basetool-release App token
-        id: app
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
-        with:
-          client-id: Iv23liHT1h5peKsDnrUD
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: read
-          permission-pull-requests: write
+          deletions=()
+          for path in "${deleted[@]}"; do
+            deletions+=(--delete "${path}")
+          done
+          printf '::notice::committing release artifacts: %s\n' "${files[*]}"
+          printf '::notice::deleting folded fragments: %s\n' "${deleted[*]}"
+          head_oid="$(git rev-parse HEAD)"
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f "ref=refs/heads/${BRANCH}" -f "sha=${head_oid}" >/dev/null
+          python3 .github/scripts/create_signed_commit.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --branch "${BRANCH}" \
+            --expected-head-oid "${head_oid}" \
+            --message "chore(release): prepare ${TAG}" \
+            --trailer "Signed-off-by: basetool-maintenance[bot] <${BOT_EMAIL}>" \
+            "${deletions[@]}" \
+            "${files[@]}"
 
       - name: Open the release PR
         env:
@@ -187,7 +210,6 @@ jobs:
           NOTES: ${{ steps.notes.outputs.path }}
         run: |
           set -euo pipefail
-          gh label create release --color FFA500 --description "Automated release PR" 2>/dev/null || true
           gh pr create --base main --head "${BRANCH}" \
             --title "chore(release): ${TAG}" \
             --body-file "${NOTES}" \
