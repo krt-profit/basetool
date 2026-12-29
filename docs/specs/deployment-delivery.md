@@ -3996,9 +3996,13 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   `backend`, `frontend`, `ingest` and `keycloak-spi` from their resolved runtime classpaths
   (REQ-OPS-025) and runs Trivy over each SBOM and over `frontend/package-lock.json` and
   `.github/tools/markdownlint/package-lock.json`, dev dependencies included, with the settings of
-  the image scans (REQ-OPS-024): `HIGH,CRITICAL`, `ignore-unfixed`. One job, `Scan the
-  dependencies`, scans all six; a finding fails that target's `Scan <target>` step and the other
-  targets are still scanned. Outside pull requests each target's SARIF goes to the Security tab under
+  the image scans (REQ-OPS-024) with `HIGH,CRITICAL` and `ignore-unfixed`. One job scans all six.
+  A finding fails that target's `Scan <target>` step and the other targets are still scanned.
+  Internal and fork pull requests, dispatches off `main` and runs without branch protection
+  keep scanning with read-only jobs. Only protected `main` can retire a category or file a
+  scheduled failure report. Only pushes,
+  scheduled runs and dispatches on protected `main` run the jobs with `security-events: write`.
+  On those runs each target's SARIF goes to the Security tab under
   the category `trivy-deps-<target>`. A failed scheduled scan opens or comments on the issue
   *Scheduled vulnerability scan failed*.
 - **Accepted findings expire.** An advisory that does not apply is listed in
@@ -4009,15 +4013,15 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
   monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
   exporters, lego) and runs Trivy over each digest. Each `Scan image (<repository>)` job writes the
-  number of `HIGH,CRITICAL` findings with and without a fix to the run summary and, outside pull
-  requests, the fixed ones as SARIF under `trivy-image-<repository>`: the image's repository name
+  number of `HIGH,CRITICAL` findings with and without a fix to the run summary. On protected
+  `main` it uploads the fixed ones as SARIF under `trivy-image-<repository>`, the image's repository name
   without tag or digest, so a bump uploads into the same code-scanning configuration and a finding
   the new version fixes closes (ADR-0460). Two pins of one repository fail the listing. The image
   scan is advisory: a finding never fails it, because a digest moves only with the upstream
   rebuild, while a job that cannot scan counts as a failed scheduled scan. The project's own images
   are gated at promotion instead (REQ-OPS-024).
 - **A category no unit pins any more is retired.** A configuration that gets no more uploads keeps
-  its alerts open. `workflow_dispatch` with `retire_categories` (space-separated `trivy-image-*`
+  its alerts open. `workflow_dispatch` on protected `main` with `retire_categories` (space-separated `trivy-image-*`
   names) adds a `Retire category (<name>)` leg per name to the same job, which uploads a Trivy
   SARIF with no results under that category and so closes its alerts as fixed. It refuses any other
   name and the category of a pinned image. A change that drops an image repository from the units
@@ -4035,23 +4039,26 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 
 - [x] No workflow downloads the NVD or holds an NVD API key, and the root build applies no OWASP
   Dependency-Check plugin.
+- [x] `test_scan_jobs.py` checks the same lists and images on both paths, the upload permissions
+  and the dedicated code-scanning categories.
 - [x] The Trivy step of the scan sets `limit-severities-for-sarif`, so the `HIGH,CRITICAL` filter
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
-- [ ] *Dependency review* and `Scan the dependencies` pass on the pull request that introduces
-  them.
+- [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
 - [ ] A runtime image's SARIF category is `trivy-image-<repository>`; two pins of one repository
   fail `List the runtime images`.
-- [ ] A dispatch with `retire_categories` uploads an empty Trivy SARIF from `scan-runtime-image` for
-  each listed category and refuses a name outside `trivy-image-*` or one a unit still pins.
+- [ ] A dispatch on protected `main` with `retire_categories` uploads an empty Trivy SARIF from
+  `scan-runtime-image` for each listed category and refuses a name outside `trivy-image-*` or one
+  a unit still pins. Other refs refuse retirement.
 - [ ] A bundled Grafana data source below its minimum version fails the monitoring config check
   (`check-monitoring-configs.test.sh`).
 
 **Enforced by:** `.github/workflows/dependency-submission.yml` ·
-`.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
+`.github/workflows/vulnerability-scan.yml` · `.github/scripts/test_scan_jobs.py` ·
+`.github/trivy/ignore.yaml` ·
 `.github/actions/scan-dependencies` · `.github/actions/report-failed-run` · **Decision:**
 [ADR-0325](../adr/0325-dependencies-are-checked-against-the-github-advisory-database.md) ·
 [ADR-0460](../adr/0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) ·
@@ -4876,9 +4883,12 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   unless the build jobs of its event succeeded, because GitHub counts a skipped required job as
   passed.
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
-  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`. Without
+  successful merge-group run of the same commit uploaded and runs the full `./gradlew build`.
+  The lookup checks the repository, event and commit again before downloading any artifact. Without
   such a run it builds everything itself, for which this job alone may take 60 minutes.
-- **Only that run writes the Gradle caches.** Every other workflow restores them read-only, and
+- **Only the protected `main` push writes the Gradle caches** and receives `GRADLE_ENCRYPTION_KEY`
+  for encrypted configuration-cache entries. Other jobs can read dependencies and task outputs
+  without receiving the key. A job that disables the cache neither restores nor saves it. The workflow
   `cache-janitor.yml` keeps the newest `gradle-home-` entry per runner platform with the bundles it
   refers to. It also runs after every CodeQL run, because GitHub's Code Quality analysis saves a
   dependency cache of 1.2 GB on each push to a pull request and this repository cannot turn that
@@ -4889,6 +4899,8 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   push that changes a dependency file (REQ-OPS-054).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
+  Both internal and fork pull requests run the shared sandbox checks with a read-only token.
+  Package writers require protected `main` or a protected release tag verified against `main`.
 
 **Acceptance**
 
@@ -4903,13 +4915,16 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
+- [x] The cache tests check every workflow's Gradle setup and reject handoffs from a pull request,
+  another repository, another commit or a failed merge group.
 - [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
 - [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
   group ran.
 - [ ] The Actions caches stay below 10 GB for a week after the change.
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
-`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` · `build-logic`
+`.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` ·
+`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` · `build-logic`
 (`basetool.test-parts-conventions`) ·
 `backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·

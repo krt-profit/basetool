@@ -179,7 +179,6 @@ jobs:
         uses: ./.github/actions/setup-jdk-gradle
         with:
           cache-read-only: 'true'
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Cache Playwright browsers
         uses: ./.github/actions/cache-playwright-browsers
