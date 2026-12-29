@@ -515,7 +515,9 @@ accepted. The provisioner applied this on production only **after** the legacy s
   on a phone of 360 × 640 px and in a window of 1280 × 720 px, however many permissions the page lists.
   The warning beside the code has the text colour of the box, not a dimmed one. *Every device login of the
   E2E suite, with the permissions of its test client: `ExchangeE2eSupport.approveOnTheDevicePage`.*
-- [x] The code page and the consent page show their heading once. *`KeycloakThemeHeadingTest`.*
+- [x] The code page and the consent page show their heading once. *`KeycloakThemeHeadingTest`.* The
+  phone flow through sign-in, consent and loadout undo runs on Chromium, Firefox and WebKit in
+  pull requests. *`ExchangeConnectionsE2eTest.undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared`.*
 - [x] The consent page's intro claims only what the page lists („Die Anwendung erhält nur die unten
   aufgeführten Rechte."), never that the application does not learn name, e-mail or roles, which
   the template cannot know for every client (owner decision 2026-09-28, G5-L1 of #2092, ADR-0228

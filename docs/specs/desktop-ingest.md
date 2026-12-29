@@ -270,7 +270,8 @@ image bytes are ever staged — only the already-matched draft DTO (ADR-0007/000
 never leave the machine).
 
 Staging MUST bound the count and size of live handoffs per client and member. The draft cap
-is `app.ingest.max-handoff-bytes` (default 256 KiB). An oversized draft is refused with `400`.
+is `app.ingest.max-handoff-bytes` (default 256 KiB). If the draft or its wrapped handoff exceeds
+this cap the Exchange gateway answers `413 PAYLOAD_TOO_LARGE` (`ExchangeDraftRouteTest`).
 Every staged entry counts towards the exchange's Redis byte budget (REQ-XCH-023). At 30
 requests per minute with a 30-minute TTL, a request rate limit alone would allow 900 live
 entries per caller. Staging uses `redis-shared`, which refuses writes at its memory limit

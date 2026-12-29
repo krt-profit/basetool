@@ -250,6 +250,7 @@ class ExchangeConnectionsE2eTest {
    * @throws Exception if a call to Keycloak or the gateway cannot be sent
    */
   @Test
+  @Tag("browser-sensitive")
   void undoingLoadoutsOnAPhoneNamesTheOneTheMemberShared() throws Exception {
     String run = runId();
     String keptName = "E2E_kept_loadout_whose_name_holds_no_blank_at_all_" + run;
