@@ -160,12 +160,7 @@ class ExchangeLoadoutUndoTest {
 
   @Test
   void severalWritesOfOneSet_areTakenBackToTheFirst_whateverTheIdsOfTheJournal() throws Exception {
-    applied(
-        "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"First\"}"
-                .formatted(escort)
-            + ",{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":1,\"name\":\"Second\"}"
-                .formatted(escort),
-        2);
+    applied(rename(0, "First") + "," + rename(1, "Second"), 2);
     journalId("First", new UUID(escort.getMostSignificantBits(), 2L));
     journalId("Second", new UUID(escort.getMostSignificantBits(), 1L));
 
@@ -189,8 +184,8 @@ class ExchangeLoadoutUndoTest {
   void labelSlotsAndLink_returnTogether() throws Exception {
     applied(
         "{\"op\":\"link\",\"externalId\":\"mine\",\"loadoutId\":\"%s\"}".formatted(escort)
-            + ",{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"Other\"}"
-                .formatted(escort)
+            + ","
+            + rename(0, "Other")
             + (",{\"op\":\"slots\",\"loadoutId\":\"%s\",\"slotsVersion\":1,\"resetSlots\":[\"nose\"],"
                    + "\"paint\":{\"itemBt\":null},\"resetAssignments\":[\"nose\"]}")
                 .formatted(escort),
@@ -208,11 +203,31 @@ class ExchangeLoadoutUndoTest {
   }
 
   @Test
+  void aMembersEquipmentBetweenTwoRenames_preventsRestoringTheEarlierLoadout() throws Exception {
+    applied(rename(0, "First"), 1);
+    commands.saveEquipment(
+        member,
+        escort,
+        new LoadoutEquipmentRequest(
+            1L,
+            List.of(new SlotEntryRequest(NOSE, stage.otherGun, Acquisition.PLEDGE, null, null)),
+            null,
+            List.of()));
+    applied(rename(1, "Second"), 1);
+
+    ExchangeUndoResultDto result = undo();
+
+    assertThat(result.restored()).isZero();
+    assertThat(result.skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly("CHANGED_AFTERWARDS");
+    assertThat(row(escort)).containsEntry("name", "Second");
+    assertThat(entries(escort)).containsExactly(NOSE + "=" + stage.otherGun + "/PLEDGE");
+  }
+
+  @Test
   void aLoadoutChangedSince_isSkippedByItsName() throws Exception {
-    applied(
-        "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"Other\"}"
-            .formatted(escort),
-        1);
+    applied(rename(0, "Other"), 1);
     commands.changeLabel(member, escort, new LoadoutLabelRequest("Mine", null, 1L));
 
     ExchangeUndoResultDto result = undo();
@@ -266,6 +281,11 @@ class ExchangeLoadoutUndoTest {
         .changes(mockMvc, member, ops, false)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.applied").value(count));
+  }
+
+  private @NotNull String rename(long version, @NotNull String name) {
+    return "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":%d,\"name\":\"%s\"}"
+        .formatted(escort, version, name);
   }
 
   private @NotNull String delete(long version, long slotsVersion) {

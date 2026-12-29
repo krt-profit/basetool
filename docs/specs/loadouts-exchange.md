@@ -288,6 +288,13 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - **Undo protects the member's work on retained ships.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
   the client created stays as `CHANGED_AFTERWARDS` while it has such a note.
+  For a retained loadout, the label and equipment counters must match between successive
+  writes in the undo period and from the last write to the stored loadout. An intervening
+  edit by the member or another client leaves the loadout as `CHANGED_AFTERWARDS`, even if
+  the client edited it again. A note belongs to the client only if it created the note
+  and each later write found the preceding note version. An intervening note edit protects
+  the loadout the client created and keeps the latest text. A ship the client created for
+  this work stays as `HOLDS_OWN_LOADOUTS`. The active mark is checked separately.
 - **The loaners are brought in line once, after the loadouts and marks,** so a loaner another ship of the
   undo grants stays. One the member no longer holds takes its loadouts along (REQ-LOADOUT-019). The answer
   to the member's undo names them with the loaner's type, 100 at most and always the total; an

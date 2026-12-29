@@ -214,7 +214,10 @@ nothing of the set is written.
 per stored loadout it names, whatever counters it sends; emptying or resetting slots never does.
 `dryRun: true` decides every op and writes nothing, without asking the guard.
 
-**Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
+**Undo.** The member can undo your loadout writes under *Connected applications*. If the member or
+another application edited a loadout between two of your changes, undo leaves that loadout
+in place with its current settings. The same protection applies to intervening edits of a
+private note and to a ship you created that holds the member's work. A deleted loadout
 comes back under a new `loadoutId` with its slots, without its notes and its share. It is active again
 when it was active, unless somebody else moved the ship's active mark since. The member must
 select it again for each mission that used it. Restoring the active mark leaves mission choices

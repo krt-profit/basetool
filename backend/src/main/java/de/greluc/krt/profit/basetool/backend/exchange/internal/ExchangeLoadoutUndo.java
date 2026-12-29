@@ -347,7 +347,7 @@ class ExchangeLoadoutUndo {
         LoadoutState after = changed.after();
         LoadoutState deleted = changed.deleted();
         LoadoutRevision held = after == null ? null : target.held().get(after.id());
-        if (after != null && (held == null || !held.isAt(after.counters()))) {
+        if (after != null && !changed.matches(held)) {
           decide(changed, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
         } else if (before != null) {
           returning.put(before.id(), changed);

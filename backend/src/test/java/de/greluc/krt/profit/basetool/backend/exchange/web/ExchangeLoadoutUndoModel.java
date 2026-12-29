@@ -425,7 +425,7 @@ final class ExchangeLoadoutUndoModel {
             .toList()) {
       Change last = group.getLast();
       boolean created = group.getFirst().before == null;
-      if (last.after != null && changedSince(last)) {
+      if (last.after != null && changedOutside(group)) {
         reasons.add(skipped(LOADOUT, last.name(), CHANGED));
       } else if (!created) {
         returning.add(group);
@@ -577,9 +577,11 @@ final class ExchangeLoadoutUndoModel {
     return 1;
   }
 
-  private boolean changedSince(@NotNull Change last) {
+  private boolean changedOutside(@NotNull List<Change> group) {
+    Change first = group.getFirst();
     return changes.stream()
-        .anyMatch(change -> change.loadout == last.loadout && change.time > last.time);
+        .anyMatch(change ->
+            change.loadout == first.loadout && change.time > first.time && !group.contains(change));
   }
 
   /**

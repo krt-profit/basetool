@@ -20,10 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -98,9 +101,26 @@ class ExchangeLoadoutJournal {
     LoadoutState deleted =
         last == null ? state(writes.getFirst().getBeforeState(), LoadoutState.class) : null;
     LoadoutState known = after == null ? deleted : after;
-    return known == null || (first != null && before == null)
+    if (known == null || (first != null && before == null)) {
+      return null;
+    }
+    Continuity edits =
+        after == null
+            ? Continuity.UNBROKEN
+            : continuity(
+                writes,
+                this::counters,
+                (left, found) ->
+                    left.label() == found.label() && left.equipment() == found.equipment());
+    return edits == Continuity.UNREADABLE
         ? null
-        : new Changed(group, known.shipId(), before, after, deleted);
+        : new Changed(
+            group, known.shipId(), before, after, deleted, edits == Continuity.INTERRUPTED);
+  }
+
+  private @Nullable LoadoutCounters counters(@Nullable String json) {
+    Revision revision = state(json, Revision.class);
+    return revision == null ? null : revision.counters();
   }
 
   /**
@@ -133,8 +153,7 @@ class ExchangeLoadoutJournal {
     return !group.isEmpty()
         && read(group) instanceof Changed changed
         && changed.before() == null
-        && changed.after() != null
-        && stored.isAt(changed.after().counters());
+        && changed.matches(stored);
   }
 
   /**
@@ -150,7 +169,37 @@ class ExchangeLoadoutJournal {
       return false;
     }
     Note last = state(group.getFirst().getAfterState(), Note.class);
-    return last != null && last.version() == version;
+    return last != null
+        && last.version() == version
+        && continuity(
+                group,
+                json -> state(json, Note.class),
+                (left, found) -> left.version() == found.version())
+            == Continuity.UNBROKEN;
+  }
+
+  /** Whether each write found the counters the preceding write left. */
+  private enum Continuity {
+    UNBROKEN,
+    INTERRUPTED,
+    UNREADABLE
+  }
+
+  private static <T> @NotNull Continuity continuity(
+      @NotNull List<ExchangeJournalEntry> writes,
+      @NotNull Function<@Nullable String, @Nullable T> read,
+      @NotNull BiPredicate<T, T> same) {
+    for (int i = 1; i < writes.size(); i++) {
+      T left = read.apply(writes.get(i).getAfterState());
+      T found = read.apply(writes.get(i - 1).getBeforeState());
+      if (left == null || found == null) {
+        return Continuity.UNREADABLE;
+      }
+      if (!same.test(left, found)) {
+        return Continuity.INTERRUPTED;
+      }
+    }
+    return Continuity.UNBROKEN;
   }
 
   /**
@@ -205,6 +254,13 @@ class ExchangeLoadoutJournal {
   record Linked(@NotNull List<ExchangeJournalEntry> group) implements Writes {}
 
   /**
+   * The part of an intermediate loadout state needed to compare consecutive writes.
+   *
+   * @param counters the counters, or {@code null} if missing
+   */
+  private record Revision(@Nullable LoadoutCounters counters) {}
+
+  /**
    * A loadout the client wrote.
    *
    * @param group the journal entries, newest first
@@ -212,14 +268,26 @@ class ExchangeLoadoutJournal {
    * @param before the loadout before the first write, or {@code null} when the client created it
    * @param after the loadout after the last write, or {@code null} when the client deleted it
    * @param deleted the loadout as the client deleted it, or {@code null} when it did not
+   * @param interleaved whether another write changed a retained loadout between the client's writes
    */
   record Changed(
       @NotNull List<ExchangeJournalEntry> group,
       @NotNull UUID shipId,
       @Nullable LoadoutState before,
       @Nullable LoadoutState after,
-      @Nullable LoadoutState deleted)
+      @Nullable LoadoutState deleted,
+      boolean interleaved)
       implements Writes {
+
+    /**
+     * Checks the retained loadout from the client's first write through its stored revision.
+     *
+     * @param stored the loadout now, or {@code null} when gone
+     * @return whether the client's writes alone account for its label and equipment
+     */
+    boolean matches(@Nullable LoadoutRevision stored) {
+      return !interleaved && after != null && stored != null && stored.isAt(after.counters());
+    }
 
     /**
      * Tells the place of the client's last write, a link aside.

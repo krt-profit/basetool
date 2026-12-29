@@ -357,6 +357,20 @@ class ExchangeLoadoutUndoShipsTest {
   }
 
   @Test
+  void aCreatedShipAndLoadout_keepTheMembersNameBetweenClientWrites() throws Exception {
+    UUID created = createShip();
+    applied(create(created, "New"));
+    UUID loadout = linked();
+    commands.changeLabel(member, loadout, new LoadoutLabelRequest("Mine", null, 0L));
+    applied(stage.noseOp(loadout, stage.gun));
+
+    assertSkipped(undo(), "LOADOUT", "SHIP");
+
+    assertThat(names(created)).containsExactly("Mine");
+    assertThat(stage.guns(created)).containsExactly(stage.gun);
+  }
+
+  @Test
   void aCreatedShip_stays_whenTheMemberWroteANoteOnTheClientsLoadout() throws Exception {
     UUID created = createShip();
     applied(create(created, "New"));
@@ -371,11 +385,9 @@ class ExchangeLoadoutUndoShipsTest {
   void aCreatedShip_stays_whenTheMemberChangedTheClientsNote() throws Exception {
     UUID created = createShip();
     applied(create(created, "New"));
-    clientNote(linked());
-    UUID written =
-        jdbc.queryForObject(
-            "SELECT id FROM ship_loadout_note WHERE loadout_id = ?", UUID.class, linked());
-    notes.change(member, linked(), written, new LoadoutNoteRequest("Mine", 0L));
+    UUID loadout = linked();
+    UUID written = clientNote(loadout);
+    notes.change(member, loadout, written, new LoadoutNoteRequest("Mine", 0L));
 
     assertSkipped(undo(), "LOADOUT", "SHIP");
 
@@ -383,10 +395,25 @@ class ExchangeLoadoutUndoShipsTest {
   }
 
   @Test
+  void aCreatedShipAndLoadout_stayAfterAMemberEditBetweenClientNoteWrites() throws Exception {
+    UUID created = createShip();
+    applied(create(created, "New"));
+    UUID loadout = linked();
+    UUID written = clientNote(loadout);
+    notes.change(member, loadout, written, new LoadoutNoteRequest("Mine", 0L));
+    editClientNote(loadout, written, 1);
+
+    assertSkipped(undo(), "LOADOUT", "SHIP");
+
+    assertThat(noteTexts(created)).containsExactly("Again");
+  }
+
+  @Test
   void aCreatedShip_goes_withTheClientsOwnLoadoutAndNote() throws Exception {
     UUID created = createShip();
     applied(create(created, "New"));
-    clientNote(linked());
+    UUID loadout = linked();
+    editClientNote(loadout, clientNote(loadout), 0);
 
     ExchangeUndoResultDto result = undo();
 
@@ -544,13 +571,27 @@ class ExchangeLoadoutUndoShipsTest {
     notes.create(member, loadout, new LoadoutNoteCreateRequest(ExchangeLoadoutStage.NOSE, "Mine"));
   }
 
-  private void clientNote(@NotNull UUID loadout) throws Exception {
+  private UUID clientNote(@NotNull UUID loadout) throws Exception {
+    writeNote(loadout, "{\"op\":\"set\",\"slot\":\"nose\",\"text\":\"Theirs\"}");
+    return jdbc.queryForObject(
+        "SELECT id FROM ship_loadout_note WHERE loadout_id = ?", UUID.class, loadout);
+  }
+
+  private void editClientNote(@NotNull UUID loadout, @NotNull UUID written, long version)
+      throws Exception {
+    writeNote(
+        loadout,
+        "{\"op\":\"set\",\"noteId\":\"%s\",\"version\":%d,\"text\":\"Again\"}"
+            .formatted(written, version));
+  }
+
+  private void writeNote(@NotNull UUID loadout, @NotNull String op) throws Exception {
     mockMvc
         .perform(
             stage.relayed(
                 post(ExchangeLoadoutStage.LOADOUTS + "/" + loadout + "/notes/changes")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"ops\":[{\"op\":\"set\",\"slot\":\"nose\",\"text\":\"Theirs\"}]}"),
+                    .content("{\"ops\":[" + op + "]}"),
                 member))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.applied").value(1));
