@@ -626,6 +626,15 @@ test('the cautious profit stands beside the expected one in tiles, tabs and the 
     assert.match(String(routeTabs([shown, shown], 0)), /4\.000.*cautious&lt;≈\u00a02\.960/);
 });
 
+test('each ship can start with the whole capital shown and the convoy adds those amounts', () => {
+    const share = { capital: 106.05, revenue: 150, profit: 49 };
+    const card = planned(route(plain().stops, { capital: 212.1, ships: [share, share] }));
+    assert.match(card, /data-figure="capital".*?214 aUEC/s);
+    assert.equal(card.match(/<td data-label="figure\.capital[^"]*">107 aUEC<\/td>/g)?.length, 2);
+    assert.match(card, /class="route-total".*?214 aUEC/s);
+    assert.equal(card.match(/<td data-label="figure\.profit[^"]*">49 aUEC<\/td>/g)?.length, 2);
+});
+
 test('without a margin only the expected figures show', () => {
     const same = { profit: 1000, revenue: 1500, profitPerHour: 4000 };
     const card = planned(route(plain().stops, { cautious: same }), 0);

@@ -174,6 +174,8 @@ The guiding rules:
 - A time is whole seconds with `estimated` (and its reason codes) or `unknown` (with its reason
   code); money is a JSON integer of whole aUEC. The duration of a route counts the estimated drives
   and holds of its ships as reasons as well (REQ-TRADE-016).
+- Round the starting capital of each ship up to whole aUEC and add those amounts for the convoy
+  (REQ-TRADE-200). If ship shares are absent, round up the route's required capital.
 - Names are short names: UEX terminal, system, commodity and category names; ship type and quantum
   drive names; places as in REQ-TXCH-006. No description, lore, German text or other game text
   (REQ-XCH-050, ADR-0344), beside the one exception of REQ-TXCH-006.

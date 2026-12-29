@@ -1078,7 +1078,9 @@ The decision and the measurements behind it are in
 - An answer tells the expected and the cautious earnings of the same cargo: for the route, each ship and
   each candidate's route, for an alternative commodity and for an onward flight, and at each trade both
   prices. Prices, revenue and profit without a further word are the expected ones; the capital is the cash
-  needed at the cautious prices. Figures for the plan before an edit, the current plan and each
+  needed at the cautious prices. The form accepts whole aUEC, so the web and Exchange round each
+  ship's peak outlay up to the next whole amount and add those amounts for the convoy. The engine
+  still computes in hundredths. Figures for the plan before an edit, the current plan and each
   candidate give both profits per ship in the order of the ships on that route. The edit comparison
   shows both when they differ and flags a cautious loss. Each alternative shows both pairs of unit
   prices when they differ.
@@ -1114,6 +1116,8 @@ The decision and the measurements behind it are in
   hides the duplicate profit for the same cargo. *`TradeRoutesE2eTest`*
 - [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.
 - [x] A route tells both earnings, of all ships and of each one.
+- [x] Two ships that each need 106.05 aUEC show 107 each and 214 in total. *`TradeRouteCapitalTest`,
+  `:frontend:testRouteResultJs`*
 - [x] A ticked job takes its margin out of the flight's cautious profit, at the paid price.
 - [x] A route stored without the cautious figures tells the expected ones for both, also in its list.
 

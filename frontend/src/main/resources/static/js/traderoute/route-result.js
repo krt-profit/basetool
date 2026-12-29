@@ -98,13 +98,30 @@ export function routeTabs(routes, shown, edited = [], built = false) {
 }
 
 /**
+ * Sums the whole starting amounts each ship needs to fund its own purchases.
+ *
+ * @param {ApiDto<'TradeRouteShare'> | Route} plan one ship or a route
+ * @returns {number | undefined} the capital in whole aUEC when known
+ */
+function requiredCapital(plan) {
+    const amount = typeof plan.capital === 'number' ? Math.ceil(plan.capital) : undefined;
+    if (!('ships' in plan) || !plan.ships?.length) return amount;
+    let total = 0;
+    for (const ship of plan.ships) {
+        if (typeof ship.capital !== 'number') return amount;
+        total += Math.ceil(ship.capital);
+    }
+    return total;
+}
+
+/**
  * Renders the six key figures.
  *
  * @param {TimelineSource} source what the route is drawn from
  * @returns {KrtHtml} the tiles, the objective's accented
  */
 export function keyFigures({ route, job }) {
-    const { profit, profitPerHour, cautious, seconds, stops = [], roundTrip, capital } = route;
+    const { profit, profitPerHour, cautious, seconds, stops = [], roundTrip } = route;
     const { runsCovered, oldestPriceAt } = route;
     const about = FIGURE_OF[job.request?.objective ?? 'PROFIT_PER_HOUR'];
     const stale = stops.some(({ trades = [] }) => trades.some((trade) => trade.age === 'STALE'));
@@ -123,7 +140,7 @@ export function keyFigures({ route, job }) {
             estimatedDuration(seconds),
             countText('stops', stops.length) + (roundTrip ? ` · ${routeText('roundTrip')}` : ''),
         ],
-        ['capital', money(capital), routeText(capitalHint)],
+        ['capital', money(requiredCapital(route)), routeText(capitalHint)],
         [
             'runs',
             typeof runsCovered === 'number' ? `~${runsCovered}×` : '–',
@@ -169,7 +186,7 @@ function earningsTable(source) {
     ) => {
         const cautiousProfit = share.cautious?.profit ?? share.profit;
         const values = [
-            money(share.capital),
+            money(requiredCapital(share)),
             money(share.revenue),
             money(share.profit),
             ...(careful

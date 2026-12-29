@@ -206,7 +206,8 @@ filters simply leave no trade.
 - An expected price is the average of the reports since the last patch, or the last reported price
   while there is no average. `lastPrice` is the one last reported when the route was computed.
 - `capital` is the money the ships need at the start. It is planned at the cautious prices, so it
-  can exceed `revenue` minus `profit`.
+  can exceed `revenue` minus `profit`. Each ship needs enough whole aUEC to cover its peak outlay.
+  The convoy total adds up the individually rounded-up amounts.
 - `stops[].trades[].priceRange` tells between which prices the offer moved since the last patch, at
   most 30 days back: `MOVED` with `low` and `high`, `UNMOVED` when several reports named one price,
   `UNKNOWN` with too few reports. After a patch most are `UNKNOWN` for some weeks. It is a hint,

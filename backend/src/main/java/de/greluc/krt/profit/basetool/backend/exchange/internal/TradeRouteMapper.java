@@ -57,6 +57,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLeg;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegSection;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoutePriceRange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTunnel;
@@ -99,12 +100,18 @@ final class TradeRouteMapper {
   @NotNull
   ExchangeTradeRouteDto route(
       int index, @NotNull TradeRoute route, @NotNull List<RouteJobShip> ships) {
+    List<ExchangeTradeShipShareDto> shares =
+        route.ships().stream().map(TradeRouteMapper::share).toList();
+    long capital =
+        shares.isEmpty()
+            ? requiredCapital(route.capital())
+            : shares.stream().mapToLong(ExchangeTradeShipShareDto::capital).sum();
     return new ExchangeTradeRouteDto(
         index,
         auec(route.profit()),
         duration(route, ships),
         auecOrNull(route.profitPerHour()),
-        auec(route.capital()),
+        capital,
         auec(route.revenue()),
         cautious(route.cautious()),
         route.runsCovered(),
@@ -113,20 +120,27 @@ final class TradeRouteMapper {
         route.stops().stream().map(this::stop).toList(),
         route.legs().stream().map(this::leg).toList(),
         route.lots().stream().map(TradeRouteMapper::lot).toList(),
-        route.ships().stream()
-            .map(ship ->
-                new ExchangeTradeShipShareDto(
-                    ship.shipTypeId(),
-                    auec(ship.capital()),
-                    auec(ship.revenue()),
-                    auec(ship.profit()),
-                    auecOrNull(ship.profitPerHour()),
-                    cautious(ship.cautious())))
-            .toList(),
+        shares,
         route.marks().stream().map(TradeRouteMapper::mark).toList(),
         sorted(route.removedTerminalIds()),
         sorted(route.missingForcedTerminalIds()),
         route.change() == null ? null : change(route.change()));
+  }
+
+  @NotNull
+  private static ExchangeTradeShipShareDto share(@NotNull TradeRouteShare ship) {
+    return new ExchangeTradeShipShareDto(
+        ship.shipTypeId(),
+        requiredCapital(ship.capital()),
+        auec(ship.revenue()),
+        auec(ship.profit()),
+        auecOrNull(ship.profitPerHour()),
+        cautious(ship.cautious()));
+  }
+
+  /** Each ship must cover its own peak outlay with whole aUEC. */
+  private static long requiredCapital(@NotNull BigDecimal amount) {
+    return amount.setScale(0, RoundingMode.CEILING).longValueExact();
   }
 
   /**
