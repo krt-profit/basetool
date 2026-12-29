@@ -23,6 +23,8 @@ import re
 import sys
 from pathlib import Path
 
+from release_index import BUNDLES, SERVICES
+
 REPO = Path(__file__).resolve().parents[2]
 
 SETTINGS = REPO / "settings.gradle.kts"
@@ -287,7 +289,7 @@ def check_release_notes(shipped: list[str], images: str) -> list[str]:
     declared_images = tuple_entries("SERVICE_IMAGES")
     if matrix is None:
         problems.append(
-            "could not find the `module: [...]` build matrix in release-images.yml -- this "
+            "could not find the `module: [...]` signing matrix in release-images.yml -- this "
             "checker needs updating alongside whatever replaced it"
         )
     elif declared_images is None:
@@ -297,6 +299,11 @@ def check_release_notes(shipped: list[str], images: str) -> list[str]:
         )
     else:
         built = {m.strip() for m in matrix.group(1).split(",")}
+        for missing in sorted(BUNDLES.keys() - built):
+            problems.append(f"{missing}: missing from the release signing matrix")
+        built -= BUNDLES.keys()
+        if built != set(SERVICES):
+            problems.append("The signing matrix and validated service indexes disagree")
         for missing in sorted(built - declared_images):
             problems.append(
                 f"{missing}: release-images.yml builds, signs and pushes it, but "
@@ -306,7 +313,7 @@ def check_release_notes(shipped: list[str], images: str) -> list[str]:
         for phantom in sorted(declared_images - built):
             problems.append(
                 f"{phantom}: listed in {NOTES.relative_to(REPO)}'s SERVICE_IMAGES but not in "
-                f"release-images.yml's build matrix -- the notes would advertise an image tag "
+                f"release-images.yml's signing matrix -- the notes would advertise an image tag "
                 f"nobody can pull"
             )
 

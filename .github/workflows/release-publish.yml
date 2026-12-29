@@ -29,6 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.sha }}
+          PROTECTED_MAIN: ${{ github.ref == 'refs/heads/main' && github.ref_protected }}
         run: |
           set -euo pipefail
           pulls='[]'
@@ -55,6 +56,10 @@ jobs:
             echo "tag=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [[ "$PROTECTED_MAIN" != true ]]; then
+            echo "::error::Release tagging requires protected main"
+            exit 1
+          fi
           tag="${head_ref#release/}"
           if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::unexpected release branch name '${head_ref}'"; exit 1
@@ -63,12 +68,110 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
-  publish:
-    name: Tag merge commit & publish release
+  tag:
+    name: Tag the approved merge
     needs: detect
-    if: needs.detect.outputs.tag != ''
+    if: needs.detect.outputs.tag != '' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment: release
+    outputs:
+      object: ${{ steps.tag.outputs.object }}
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Refuse to start without the release App's key
+        env:
+          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ "${HAS_KEY}" != "true" ]; then
+            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set in the release environment -- creating the release tag needs the basetool-release GitHub App (ADR-0201); a PAT or GITHUB_TOKEN is refused by the tag ruleset"
+            exit 1
+          fi
+
+      - name: Mint a basetool-release App token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          client-id: Iv23liHT1h5peKsDnrUD
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Create or verify the tag at the merge commit
+        id: tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.detect.outputs.tag }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git_api="repos/$GITHUB_REPOSITORY/git"
+          ref="refs/tags/$TAG"
+          matches=$(gh api --paginate --slurp "$git_api/matching-refs/tags/$TAG")
+          target=$(jq -ce --arg ref "$ref" '
+            select(type == "array" and length > 0 and all(.[]; type == "array"))
+            | [.[][] | select(.ref == $ref)]
+            | if length == 0 then "absent" elif length == 1 then .[0] else error("Ambiguous tag") end
+          ' <<< "$matches")
+          if [[ "$target" == '"absent"' ]]; then
+            target=$(gh api --method POST "$git_api/refs" -f "ref=$ref" -f "sha=$MERGE_SHA")
+          fi
+          jq -e --arg ref "$ref" '.ref == $ref' <<< "$target" >/dev/null
+          object=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' <<< "$target")
+          while [[ "$(jq -r '.object.type' <<< "$target")" == tag ]]; do
+            sha=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' <<< "$target")
+            target=$(gh api "$git_api/tags/$sha")
+            jq -e --arg sha "$sha" '.sha == $sha' <<< "$target" >/dev/null
+          done
+          if ! jq -e --arg sha "$MERGE_SHA" '.object.type == "commit" and .object.sha == $sha' <<< "$target" >/dev/null; then
+            echo "::error::Release tag does not resolve to the merge commit"
+            exit 1
+          fi
+          echo "object=$object" >> "$GITHUB_OUTPUT"
+
+  collect:
+    name: Collect public release evidence
+    needs: [detect, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      staged: ${{ steps.handoff.outcome == 'success' }}
+    steps:
+      - name: Checkout the approved revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Wait for the approved tag workflow and select the public evidence
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: python3 .github/scripts/collect_evidence.py
+
+      - name: Hand off only the selected evidence
+        id: handoff
+        if: steps.collect.outputs.staged == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-proofs
+          path: ${{ runner.temp }}/proofs
+          overwrite: true
+          retention-days: 35
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release and attest its assets
+    needs: [detect, tag, collect]
+    if: >-
+      ${{ !cancelled() && needs.detect.result == 'success' &&
+      needs.tag.result == 'success' && needs.collect.result == 'success' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
       group: release-publish-${{ needs.detect.outputs.tag }}
@@ -78,6 +181,14 @@ jobs:
       id-token: write
       attestations: write
 
+    env:
+      TAG_OBJECT: ${{ needs.tag.outputs.object }}
+      VERSION: ${{ needs.detect.outputs.version }}
+      ASSETS: |
+        backend/docs/backend-bom.json backend/docs/backend-bom.xml
+        frontend/docs/frontend-bom.json frontend/docs/frontend-bom.xml
+        ingest/docs/ingest-bom.json ingest/docs/ingest-bom.xml
+        keycloak-spi/docs/keycloak-spi-bom.json keycloak-spi/docs/keycloak-spi-bom.xml
     steps:
       - name: Resolve version from the release branch
         id: ver
@@ -99,38 +210,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Refuse to start without the release App's key
-        env:
-          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
-        run: |
-          if [ "${HAS_KEY}" != "true" ]; then
-            echo "::error::secret RELEASE_APP_PRIVATE_KEY is not set in the release environment -- creating the release tag needs the basetool-release GitHub App (ADR-0201); a PAT or GITHUB_TOKEN is refused by the tag ruleset"
-            exit 1
-          fi
-
-      - name: Mint a basetool-release App token
-        id: app
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
-        with:
-          client-id: Iv23liHT1h5peKsDnrUD
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Create the release tag at the merge commit
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
-          MERGE_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
-            echo "::notice::tag ${TAG} already exists -- skipping creation"
-          else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/tags/${TAG}" -f "sha=${MERGE_SHA}" >/dev/null
-            echo "Created tag ${TAG} at ${MERGE_SHA}"
-          fi
-
       - name: Build release notes body
         id: notes
         env:
@@ -143,10 +222,35 @@ jobs:
             --version "${VERSION}" --registry "${REGISTRY}" --owner "${IMAGE_OWNER}" > "$body"
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch this run's staged release evidence
+        id: fetch
+        if: needs.collect.outputs.staged == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-proofs
+          path: ${{ runner.temp }}/proofs
+
+      - name: Obtain the independent Sigstore trust roots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation trusted-root > "$RUNNER_TEMP/trusted-root.jsonl"
+
+      - name: Verify the tag and release state
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ steps.notes.outputs.path }}
+          STAGED: ${{ steps.fetch.outcome == 'success' }}
+        run: python3 .github/scripts/publish_release.py plan
+
       - name: Attest the release assets
+        id: provenance
+        if: steps.plan.outputs.attest == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: |
+            release-evidence.json
             backend/docs/backend-bom.json
             backend/docs/backend-bom.xml
             frontend/docs/frontend-bom.json
@@ -156,22 +260,24 @@ jobs:
             keycloak-spi/docs/keycloak-spi-bom.json
             keycloak-spi/docs/keycloak-spi-bom.xml
 
-      - name: Create or update the GitHub Release
+      - name: Verify the inventory and stage its final archive
+        if: steps.plan.outputs.attest == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.ver.outputs.tag }}
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+        run: python3 .github/scripts/publish_release.py stage
+
+      - name: Attest the exact archive for publication
+        id: package
+        if: steps.plan.outputs.target != 'complete'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ runner.temp }}/release-evidence.zip
+
+      - name: Publish and verify the complete draft
+        if: steps.plan.outputs.target != 'complete'
+        env:
+          GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
-        run: |
-          set -euo pipefail
-          assets=(
-            backend/docs/backend-bom.json backend/docs/backend-bom.xml
-            frontend/docs/frontend-bom.json frontend/docs/frontend-bom.xml
-            ingest/docs/ingest-bom.json ingest/docs/ingest-bom.xml
-            keycloak-spi/docs/keycloak-spi-bom.json keycloak-spi/docs/keycloak-spi-bom.xml
-          )
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES}"
-            gh release upload "${TAG}" "${assets[@]}" --clobber
-          else
-            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES}" "${assets[@]}"
-          fi
+          DRAFT_TARGET: ${{ steps.plan.outputs.target }}
+          ZIP_PROVENANCE: ${{ steps.package.outputs.bundle-path }}
+        run: python3 .github/scripts/publish_release.py publish

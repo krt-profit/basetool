@@ -9,6 +9,8 @@
   [`docs/specs/deployment-delivery.md`](../specs/deployment-delivery.md) (`REQ-OPS-021`) ·
   [`docs/deployment.md`](../deployment.md) · [`.github/SECURITY.md`](../../.github/SECURITY.md)
 
+> [ADR-0507](0507-ci-trust-boundaries.md) amends the CI trust boundaries. See the [CI runbook](../ci-trust.md) for current operation.
+
 ## Context
 
 A release is two workflows. `release-prepare.yml` cuts the changelog on a `release/vX.Y.Z` branch
