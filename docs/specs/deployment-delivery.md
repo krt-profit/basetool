@@ -1950,7 +1950,8 @@ for why the missing-probe half is not redundant.
 - [ ] The comparison reads `org.opencontainers.image.revision`, never the image timestamp.
 - [ ] An unreadable or unknown revision leaves `:testing` untouched and emits a warning.
 - [ ] It cosign-verifies against the **same** release-images identity regexp as `promote.yml`.
-  The shared action checks the digest returned by Buildx and the destination tag (REQ-OPS-002).
+  The shared publisher checks the digest returned by Buildx and the destination tag for both
+  explicit promotion and automatic testing alignment after production promotion (REQ-OPS-002).
 - [ ] Only its `resolve` job reads the version tag; `verify`, `same-revision` and `promote` take each
   digest from the `digests` output, and `same-revision` requires the six to be one release before
   `promote` re-tags any of them (REQ-OPS-036, `scripts/check-promote-digest-pinning.py`).
