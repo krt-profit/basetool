@@ -786,17 +786,101 @@ jobs:
           exit 1
 
       - name: Attest build provenance (GitHub attestation store)
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
           subject-digest: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
           push-to-registry: false
 
+      - name: Save the exact attested index and its public provenance
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/proof"
+          cd "$RUNNER_TEMP/proof"
+          docker buildx imagetools inspect --raw "$IMAGE@$DIGEST" > index.json
+          if [[ "$(sha256sum index.json | cut -d' ' -f1)" != "${DIGEST#sha256:}" ]]; then
+            truncate --size=-1 index.json
+          fi
+          printf '%s  index.json\n' "${DIGEST#sha256:}" | sha256sum --check
+          cp "$BUNDLE" index.sigstore.json
+
+      - name: Stage the signed index for immutable publication
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: index-${{ matrix.module }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 35
+
       - name: Record the signed index
         env:
           MODULE: ${{ matrix.module }}
           DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
         run: printf 'Signed and attested %s at %s\n' "$MODULE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  evidence-scan:
+    name: Summarise release dependencies (${{ matrix.sbom }})
+    needs: ref-guard
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        sbom: [backend, frontend, ingest, keycloak-spi]
+    steps:
+      - name: Checkout the approved revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Scan the committed CycloneDX inventory
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: sbom
+          scan-ref: ${{ matrix.sbom }}/docs/${{ matrix.sbom }}-bom.json
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: json
+          output: ${{ runner.temp }}/report.json
+          exit-code: '0'
+          cache: false
+
+      - name: Record only the subject, scanner version and finding counts
+        env:
+          MODULE: ${{ matrix.sbom }}
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum "$MODULE/docs/$MODULE-bom.json" | cut -d' ' -f1)
+          jq -e --arg digest "$digest" --arg version "$TRIVY_VERSION" '
+            select(.SchemaVersion == 2 and .ArtifactName != null)
+            | [ .Results[]?.Vulnerabilities[]?.Severity ] as $severities
+            | {sha256:$digest, trivy:$version,
+               high:($severities | map(select(. == "HIGH")) | length),
+               critical:($severities | map(select(. == "CRITICAL")) | length)}
+          ' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/counts.json"
+
+      - name: Stage the bounded summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scan-${{ matrix.sbom }}
+          path: ${{ runner.temp }}/counts.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 35
 
   publish:
     name: Publish the signed release indexes
