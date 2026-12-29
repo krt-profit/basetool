@@ -148,6 +148,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/ci-fail-before.py --selftest
 
+      - name: Check dependency review outcomes
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_dependency_review.py
+
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py --selftest
@@ -324,6 +328,13 @@ jobs:
       - name: test-parts / Self-test the check of the test parts' results
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_test_parts.py --selftest
+
+      - name: Audit direct and nested action dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_action_policy.py
+          python3 .github/scripts/action_policy.py
 
       - name: jdk-pin / Self-test the JDK pin check
         if: ${{ !cancelled() }}
