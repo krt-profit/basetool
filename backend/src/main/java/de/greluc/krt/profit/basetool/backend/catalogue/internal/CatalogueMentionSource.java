@@ -118,6 +118,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "p4k_correction.field_path",
         "p4k_correction.kind",
         "p4k_correction.last_seen_raw_value",
+        "p4k_correction.placement_path",
         "p4k_correction.raw_value",
         "p4k_correction.source",
         "p4k_scmdb_disable.expected_value",

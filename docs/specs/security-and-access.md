@@ -5901,7 +5901,10 @@ searched `(area, table, column, idColumn, linkKind)`, and `exemptColumns()`,
 `exemptButMayHoldNames()` and `exemptTables()` name what is left out.
 `privacy.internal.PersonMentionRegistry` orders the union by area, table and column and refuses a
 column declared twice; `PersonMentionOwnershipTest` holds each source to the module that owns the
-tables it names. The notification module searches stored org-unit display names because a name
+tables it names. The catalogue excludes `p4k_correction.placement_path` alongside `field_path`.
+The importer derives this address from structured catalogue selectors and list positions.
+The reasons and evidence links of corrections remain searchable, including their history.
+The notification module searches stored org-unit display names because a name
 can remain in an inbox after the unit is renamed. The unit-kind and role-audience codes are
 exempt. It is a list rather than a reflection sweep
 because "every column of type text" would include ~200 columns of catalogue data synced from UEX and
