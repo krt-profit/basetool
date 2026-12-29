@@ -108,6 +108,20 @@ export function enhanceExactWhole(input, separators, readText, writeText) {
             commit(String(value ?? ''));
         },
     });
+    if (!seps) {
+        Object.defineProperty(input, 'valueAsNumber', {
+            configurable: true,
+            get() {
+                const digits = input.value;
+                if (digits === '') return NaN;
+                const number = Number(digits);
+                return Number.isSafeInteger(number) ? number : NaN;
+            },
+            set(value) {
+                commit(Number.isFinite(value) ? String(value) : '');
+            },
+        });
+    }
     input.setAttribute('autocomplete', 'off');
     /** @param {Event} event the user input */
     const edited = (event) => {

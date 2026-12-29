@@ -234,8 +234,10 @@ test('a pasted fraction stays visible and blocks planning until the margin is co
     const field = page.document.getElementById('route-safety-margin');
     const search = 'POST /api/proxy/trade-routes/jobs/search';
 
+    assert.equal(field.valueAsNumber, 5);
     assert.equal(paste('7'), '7');
     assert.equal(paste('1,5'), '1,5');
+    assert.ok(Number.isNaN(field.valueAsNumber));
     await page.press('#route-search');
     assert.equal(page.asked(search).length, 0);
     assert.equal(field.getAttribute('aria-invalid'), 'true');
@@ -243,6 +245,7 @@ test('a pasted fraction stays visible and blocks planning until the margin is co
     assert.equal(page.kept().draft.safetyMarginPercent, 7);
 
     assert.equal(paste('5,0'), '5');
+    assert.equal(field.valueAsNumber, 5);
     assert.equal(field.hasAttribute('aria-invalid'), false);
     await page.press('#route-search');
     assert.equal(page.asked(search)[0].payload.safetyMarginPercent, 5);

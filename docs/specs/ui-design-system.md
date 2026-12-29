@@ -3357,6 +3357,8 @@ The trade route's safety margin uses `exact-whole` with `data-number-allow-zero`
 `data-number-ungrouped` (REQ-TRADE-073, REQ-TRADE-200). It accepts digits without grouping.
 A single dot or comma can introduce a decimal part consisting entirely of zeros. A nonzero
 fraction, a sign or malformed text stays visible and invalid in either language.
+For this field `valueAsNumber` returns the safe integer or `NaN` for blank, invalid or
+inexact input. Assigning a finite number validates the same text without rounding it.
 
 **Acceptance**
 
