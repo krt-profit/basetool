@@ -21,7 +21,9 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, LIMITS, load, SHIPS } from './route-harness.mjs';
+import vm from 'node:vm';
+import { bundleModule } from './flatten-module.mjs';
+import { CHOICES, job, LIMITS, load, route, SHIPS, stop } from './route-harness.mjs';
 import { openPage, READS, settle } from './route-page.mjs';
 
 const DRIVES = 'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives';
@@ -199,6 +201,111 @@ test('the safety margin stays between 0 and 25 percent, an empty field is the us
         /^cut\.safetyMarginPercent<25\|/,
     );
     assert.equal(await kept(''), 5);
+});
+
+/** Loads the page's number fields and edits the displayed text before its canonical value is read. */
+function marginEditor({ window, document }) {
+    const field = document.getElementById('route-safety-margin');
+    const native = Object.getOwnPropertyDescriptor(field.constructor.prototype, 'value');
+    for (const input of document.querySelectorAll('input[data-number-input]')) {
+        input.setCustomValidity = (text) => (input.validationMessage = text);
+    }
+    vm.runInNewContext(bundleModule('kernel/krt-number-input.js'), {
+        window,
+        document,
+        HTMLInputElement: field.constructor,
+        InputEvent: Object,
+        MutationObserver: globalThis.MutationObserver,
+    });
+    return (text) => {
+        native.set.call(field, text);
+        const event = { type: 'input', target: field, inputType: 'insertFromPaste', data: text };
+        document.dispatchEvent(event);
+        field.fire('input', event);
+        field.fire('change');
+        field.fire('blur');
+        return native.get.call(field);
+    };
+}
+
+test('a pasted fraction stays visible and blocks planning until the margin is corrected', async () => {
+    const page = await formWith({ ships: [TYPE], startTerminalId: 'a', endTerminalId: 'b' });
+    const paste = marginEditor(page);
+    const field = page.document.getElementById('route-safety-margin');
+    const search = 'POST /api/proxy/trade-routes/jobs/search';
+
+    assert.equal(paste('7'), '7');
+    assert.equal(paste('1,5'), '1,5');
+    await page.press('#route-search');
+    assert.equal(page.asked(search).length, 0);
+    assert.equal(field.getAttribute('aria-invalid'), 'true');
+    assert.ok(page.document.activeElement === field);
+    assert.equal(page.kept().draft.safetyMarginPercent, 7);
+
+    assert.equal(paste('5,0'), '5');
+    assert.equal(field.hasAttribute('aria-invalid'), false);
+    await page.press('#route-search');
+    assert.equal(page.asked(search)[0].payload.safetyMarginPercent, 5);
+});
+
+test('invalid margins survive other edits and never enter a route built from the form', async () => {
+    const page = await formWith({ ships: [TYPE], startTerminalId: 'a', endTerminalId: 'b' });
+    const paste = marginEditor(page);
+    const field = page.document.getElementById('route-safety-margin');
+    const error = page.document.getElementById('route-margin-error');
+    const cut = page.document.getElementById('route-cut-margin');
+    assert.equal(paste('40'), '25');
+    assert.equal(cut.hidden, false);
+    for (const text of ['1.5', '25,01', '1.0001', '1e1', '1x5', '-5', '5..0']) {
+        assert.equal(paste(text), text);
+        assert.equal(cut.hidden, true);
+        assert.equal(error.hidden, false);
+        assert.ok(error.textContent);
+        await choose(page, '#route-planned-runs', '3');
+        assert.equal(field.getAttribute('aria-invalid'), 'true');
+        assert.equal(page.form().safetyMarginPercent, 25);
+        await page.press('#route-build');
+        assert.equal(page.asked('POST /api/proxy/trade-routes/jobs/replan').length, 0);
+        assert.ok(page.document.activeElement === field);
+    }
+    await page.press('#route-reset');
+    assert.equal(field.value, '5');
+    assert.equal(error.hidden, true);
+    assert.equal(paste('0.00'), '0');
+    assert.equal(page.form().safetyMarginPercent, 0);
+    assert.equal(paste(''), '5');
+    assert.equal(page.form().safetyMarginPercent, 5);
+});
+
+test('a restored whole margin above the limit is capped before the next search', async () => {
+    const page = await formWith({ ships: [TYPE], safetyMarginPercent: 40 });
+    await page.press('#route-search');
+    assert.equal(page.document.getElementById('route-safety-margin').value, '25');
+    assert.equal(page.document.getElementById('route-cut-margin').hidden, false);
+    assert.equal(
+        page.asked('POST /api/proxy/trade-routes/jobs/search')[0].payload.safetyMarginPercent,
+        25,
+    );
+});
+
+test('a changed request cannot replan cargo with an invalid margin', async () => {
+    const result = route([stop('a', []), stop('b', [])]);
+    const page = await formWith(
+        { ships: [TYPE] },
+        {
+            'POST /api/proxy/trade-routes/jobs/search': (request) => ({
+                body: job([result], { request }),
+            }),
+        },
+    );
+    const paste = marginEditor(page);
+    await page.press('#route-search');
+    paste('7');
+    assert.equal(page.document.getElementById('route-changed').hidden, false);
+    paste('7.1');
+    await page.press('[data-route-changed="replan"]');
+    assert.equal(page.asked('POST /api/proxy/trade-routes/jobs/replan').length, 0);
+    assert.equal(page.document.activeElement.id, 'route-safety-margin');
 });
 
 test('the limits on ratings are those a request may name', async () => {

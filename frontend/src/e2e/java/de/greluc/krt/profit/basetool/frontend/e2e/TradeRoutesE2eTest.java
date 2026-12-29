@@ -246,6 +246,61 @@ class TradeRoutesE2eTest {
     }
   }
 
+  /** Only a whole safety margin may reach a route search (REQ-TRADE-073, REQ-TRADE-200). */
+  @Test
+  void invalidMarginsStayVisibleUntilCorrected() {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        planner.findRoute(page);
+        page.locator("[data-route-group='offers'] > summary").click();
+        Locator margin = page.locator("[data-testid='route-safety-margin']");
+        Locator error = page.locator("#route-margin-error");
+        Locator search = page.locator("#route-search");
+        List<String> margins = new ArrayList<>();
+        page.onRequest(request -> {
+          if (request.url().endsWith("/api/proxy/trade-routes/jobs/search")) {
+            JsonObject body = JsonParser.parseString(request.postData()).getAsJsonObject();
+            margins.add(body.get("safetyMarginPercent").toString());
+          }
+        });
+
+        margin.fill("1,5");
+        margin.blur();
+        search.click();
+        assertThat(margin).isFocused();
+        assertThat(margin).hasValue("1,5");
+        assertThat(margin).hasAttribute("aria-invalid", "true");
+        assertThat(error).isVisible();
+        margin.fill("");
+        margin.pressSequentially("1.5");
+        search.click();
+        assertThat(margin).hasValue("1.5");
+        assertThat(error).isVisible();
+        margin.fill("1x5");
+        search.click();
+        assertThat(margin).hasValue("1x5");
+        assertThat(error).isVisible();
+
+        margin.fill("30");
+        margin.blur();
+        assertThat(margin).hasValue("25");
+        assertThat(page.locator("#route-cut-margin")).isVisible();
+        margin.fill("5,0");
+        margin.blur();
+        assertThat(margin).hasValue("5");
+        assertThat(error).isHidden();
+        page.waitForResponse("**/api/proxy/trade-routes/jobs/search", search::click);
+        assertThat(page.locator("[data-testid='route-status']"))
+            .hasClass(Pattern.compile("alert-success"));
+        assertEquals(List.of("5"), margins);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-invalid-margin");
+        throw failure;
+      }
+    }
+  }
+
   /** Searches a route, saves it, sees it in another tab, shares it and opens it by its code. */
   @Test
   void aMemberSearchesSavesAndSharesARoute() {

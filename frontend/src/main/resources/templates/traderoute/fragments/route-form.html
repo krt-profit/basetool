@@ -95,7 +95,17 @@
         <details class="route-group" data-route-group="offers">
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.offers}">offers</span> <span class="route-group__summary" data-route-summary="offers"></span></summary>
             <div class="route-group__body">
-                <div class="form-group"><label class="form-label" for="route-safety-margin" th:text="#{traderoute.form.margin}">traderoute.form.margin</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-safety-margin" data-testid="route-safety-margin" data-route-number="safetyMarginPercent" min="0" max="25" data-route-empty="5" aria-describedby="route-safety-margin-hint route-cut-margin"><p class="form-hint" id="route-safety-margin-hint" th:text="#{traderoute.form.margin.hint}">traderoute.form.margin.hint</p><p class="form-hint" role="status" id="route-cut-margin" data-route-cut="safetyMarginPercent" hidden></p></div>
+                <div class="form-group">
+                    <label class="form-label" for="route-safety-margin" th:text="#{traderoute.form.margin}">traderoute.form.margin</label>
+                    <input type="text" data-number-input="exact-whole" data-number-allow-zero data-number-ungrouped
+                           inputmode="numeric" step="1" id="route-safety-margin" data-testid="route-safety-margin"
+                           data-route-number="safetyMarginPercent" min="0" max="25" data-route-empty="5"
+                           th:data-invalid="#{traderoute.form.margin.invalid}"
+                           aria-describedby="route-safety-margin-hint route-cut-margin route-margin-error">
+                    <p class="field-error" role="alert" id="route-margin-error" hidden></p>
+                    <p class="form-hint" id="route-safety-margin-hint" th:text="#{traderoute.form.margin.hint}">traderoute.form.margin.hint</p>
+                    <p class="form-hint" role="status" id="route-cut-margin" data-route-cut="safetyMarginPercent" hidden></p>
+                </div>
                 <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="offers.probablyAvailableOnly"><span th:text="#{traderoute.form.available}">traderoute.form.available</span></label>
                 <div class="form-group"><label class="form-label" for="route-max-danger" th:text="#{traderoute.form.danger}">traderoute.form.danger</label><select id="route-max-danger" data-route-number="offers.maxDanger" data-route-steps="means"></select></div>
                 <div class="form-group"><label class="form-label" for="route-max-bugs" th:text="#{traderoute.form.bugs}">traderoute.form.bugs</label><select id="route-max-bugs" data-route-number="offers.maxBugs" data-route-steps="means"></select></div>

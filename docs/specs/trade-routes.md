@@ -1113,9 +1113,11 @@ The decision and the measurements behind it are in
 - [x] The margin can make another route the best one.
 - [x] Cargo aboard keeps its cost.
 - [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
-- [x] The web and Exchange reject a margin below 0, above 25 or with a fractional part. A whole
+- [x] Web and Exchange requests reject a margin below 0, above 25 or with a fractional part. A whole
   value such as 5.0 is valid. An omitted margin means 5 %. *`RouteProxyControllerTest`,
   `RouteRequestValidationTest`, `ExchangeTradeRouteJobsTest`*
+- [x] The form accepts `5.0` and `5,0` as 5 and keeps `1.5` and `1,5` visible for correction.
+  A blank margin uses 5. *`TradeRoutesE2eTest`, `:frontend:testRouteFormJs`*
 - [x] The form keeps a margin of 0 as 0. On a phone a new search at zero updates the capital and
   hides the duplicate profit for the same cargo. *`TradeRoutesE2eTest`*
 - [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.
@@ -1986,6 +1988,10 @@ label is in both message bundles. Phone means up to 768 px.
 - A stop count or a time limit of an earlier request above today's limit is cut to it, as is a typed
   number above the limit of its field. The field shows the new value, and a line below it names the
   limit until the member changes the value; on a phone the collapsed box shows it, too.
+- A whole safety margin above 25 is capped on entry or restore. A negative, fractional or
+  malformed margin remains visible with an error. It leaves the last valid draft intact and
+  blocks search, building a route and re-planning with the changed request until corrected
+  (REQ-TRADE-200, REQ-UI-037).
 - Switches for round trip, refuelling, armistice, illegal, warning commodities and probably
   available; segmented controls for monitoring and the objective, with the time limit or the
   minimum profit below it; toggle buttons for systems, location kinds, loading modes, categories,
