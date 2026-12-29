@@ -129,6 +129,13 @@
                     <div class="krt-bp-detail-head">
                         <div class="stack gap-2">
                             <h2 class="krt-bp-detail-name" id="krt-bp-detail-name">Produkt</h2>
+                            <div id="krt-bp-corrections" hidden th:attr="data-error=#{catalogue.correction.unavailable}">
+                                <div th:fragment="productCorrections" th:if="${correctionMarkers != null}"
+                                     th:attr="data-bp-correction=${selectedBlueprintId}">
+                                    <th:block th:replace="~{catalogue/fragments/correction-markers :: unavailable(${correctionMarkers})}"></th:block>
+                                    <th:block th:replace="~{catalogue/fragments/correction-markers :: markers(${correctionMarkers}, ${selectedBlueprintId})}"></th:block>
+                                </div>
+                            </div>
                             <div class="cluster gap-2 krt-bp-detail-chips">
                                 <span class="chip" id="krt-bp-detail-acquired" hidden></span>
                                 <span class="chip" id="krt-bp-detail-source" hidden></span>

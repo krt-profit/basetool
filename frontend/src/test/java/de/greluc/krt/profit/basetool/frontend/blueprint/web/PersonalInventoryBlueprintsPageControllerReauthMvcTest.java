@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +46,9 @@ class PersonalInventoryBlueprintsPageControllerReauthMvcTest {
   @BeforeEach
   void setUp() {
     mockMvc =
-        ReauthPageMvc.standalone(new PersonalInventoryBlueprintsPageController(blueprintClient));
+        ReauthPageMvc.standalone(
+            new PersonalInventoryBlueprintsPageController(
+                blueprintClient, mock(CatalogueCorrectionMarkers.class)));
     ReauthPageMvc.signInMember("KRT_MEMBER");
   }
 

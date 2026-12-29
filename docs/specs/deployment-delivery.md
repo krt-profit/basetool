@@ -4572,7 +4572,8 @@ A migration that breaks an E2E seed script, or a statement the E2E seeder runs o
   another as `BackendSeeder.seedSql` cuts them (`E2eSeedScript`): the `app_user` row of every
   account the stack signs in, then the stack's own SQL seeds in order (`E2eStackSeed`, which
   `E2eStackExtension` seeds from). Every other script runs on a copy of that base, and
-  `<stem>-update.sql` after `<stem>-seed.sql`. What the running backend writes on its own (the
+  `<stem>-update.sql` follows `<stem>-seed.sql`. A `<stem>-cleanup.sql` runs after both.
+  What the running backend writes on its own (the
   baseline roles of REQ-DATA-002, so the stored roles too) and what the stack seeds through the REST
   API are not rebuilt; a script that reads such a row fails naming its statement.
 - **Twice.** Each script is applied a second time, as a second test class applies it to the same

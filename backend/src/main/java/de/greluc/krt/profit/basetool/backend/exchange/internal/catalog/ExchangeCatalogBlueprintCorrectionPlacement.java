@@ -53,7 +53,7 @@ record ExchangeCatalogBlueprintCorrectionPlacement(
           "producedItemGuid",
           new Field("/itemGuid", CatalogueBlueprintFacts::itemGuid));
 
-  /** The export path prefixes of the first tier's costs, which the row's recipe holds. */
+  /** The paths of the first stored tier's costs, which the row's recipe holds. */
   private static final List<String> RECIPE_PATHS =
       List.of("tiers[0].mandatory", "tiers[0].optional");
 
@@ -63,11 +63,12 @@ record ExchangeCatalogBlueprintCorrectionPlacement(
   @Nullable
   @Override
   public String pointer(@NotNull CatalogueCorrection correction) {
-    if (RECIPE_PATHS.stream().anyMatch(correction.exportPath()::startsWith)) {
+    String path = correction.placementPath();
+    if (RECIPE_PATHS.stream().anyMatch(path::startsWith)) {
       CatalogueAttested<?> recipe = blueprint.recipe();
       return recipe.value() != null && (!publicOnly || recipe.unencrypted()) ? RECIPE : null;
     }
-    Field field = FIELDS.get(correction.exportPath());
+    Field field = FIELDS.get(path);
     if (field == null || correction.index() != null) {
       return null;
     }

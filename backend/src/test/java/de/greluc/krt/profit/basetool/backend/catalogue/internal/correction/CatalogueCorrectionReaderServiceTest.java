@@ -79,6 +79,7 @@ class CatalogueCorrectionReaderServiceTest {
         .containsExactly(
             new CatalogueCorrection(
                 "stats.shield.maxHealth",
+                "stats.shield.maxHealth",
                 null,
                 DoubleNode.valueOf(1250.5),
                 MADE,
@@ -242,8 +243,7 @@ class CatalogueCorrectionReaderServiceTest {
   }
 
   private void givenLive(P4kKind kind, P4kCorrection... live) {
-    when(corrections.findByKindAndLiftedAtIsNullAndLastAppliedRunIdIsNotNull(kind))
-        .thenReturn(List.of(live));
+    when(corrections.findExchangeCandidates(kind)).thenReturn(List.of(live));
   }
 
   private void givenRun() {

@@ -228,7 +228,7 @@ public class P4kCorrectionService {
     final String reasonEn = P4kCorrectionReasons.oneLine(request.reasonEn());
     final String evidenceUrl = evidence(request.evidenceUrl());
     List<String> changed = new ArrayList<>();
-    if (!corrected.equals(correction.getCorrectedValue())) {
+    if (correction.replaceValue(corrected)) {
       changed.add("correctedValue");
     }
     if (!reasonDe.equals(correction.getReasonDe())) {
@@ -237,6 +237,7 @@ public class P4kCorrectionService {
     if (!reasonEn.equals(correction.getReasonEn())) {
       changed.add("reasonEn");
     }
+    final boolean markerChanged = !changed.isEmpty();
     if (!Objects.equals(evidenceUrl, correction.getEvidenceUrl())) {
       changed.add("evidenceUrl");
     }
@@ -254,7 +255,6 @@ public class P4kCorrectionService {
                   Instant.now(),
                   curatorId));
     }
-    correction.setCorrectedValue(corrected);
     correction.setReasonDe(reasonDe);
     correction.setReasonEn(reasonEn);
     correction.setEvidenceUrl(evidenceUrl);
@@ -266,6 +266,9 @@ public class P4kCorrectionService {
         null,
         P4kCorrectionAudit.details(saved).with("changed", String.join(",", changed)));
     adminLiveSync.correctionsChanged();
+    if (markerChanged) {
+      adminLiveSync.markerChanged(saved);
+    }
     return P4kCorrectionDto.of(saved);
   }
 
@@ -391,6 +394,7 @@ public class P4kCorrectionService {
         null,
         P4kCorrectionAudit.details(correction));
     adminLiveSync.correctionsChanged();
+    adminLiveSync.markerChanged(correction);
   }
 
   /**

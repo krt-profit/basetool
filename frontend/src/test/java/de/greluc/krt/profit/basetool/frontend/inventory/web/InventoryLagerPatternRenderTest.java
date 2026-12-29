@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.InventoryGameItemReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.ManufacturerRefDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
@@ -701,6 +702,38 @@ class InventoryLagerPatternRenderTest {
         .doesNotContain("btn--cta")
         .doesNotContain("hud-box")
         .doesNotContainPattern("class=\"[^\"]*krtm-");
+  }
+
+  /** A catalogue refresh supplies one heading and the manufacturer in English (REQ-P4K-023). */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void gameItemRefreshIncludesHeadingAndManufacturer() throws Exception {
+    var manufacturer =
+        new ManufacturerRefDto(UUID.randomUUID(), "New maker", "Neuer Hersteller", "NM", null);
+    var item =
+        new InventoryGameItemReferenceDto(
+            GAME_ITEM_ID,
+            "Drive",
+            manufacturer.name(),
+            "VEHICLE_ITEM",
+            null,
+            null,
+            null,
+            null,
+            false,
+            "Antrieb",
+            manufacturer);
+    String fragment =
+        render(
+            "/inventory/game-item/" + GAME_ITEM_ID + "?fragment=results",
+            "/api/v1/inventory/game-item/",
+            drillPage(null, item));
+
+    assertThat(fragment)
+        .containsOnlyOnce("<h1>")
+        .contains("<h1>Drive</h1>", "data-testid=\"game-item-manufacturer\"", ">New maker<")
+        .contains("data-testid=\"page-head-count\"", "data-list-total=\"1\"")
+        .doesNotContain("<main", "id=\"inventory-game-item-results\"");
   }
 
   /** Each view of the Lager links a place on the starmap, and none the starmap does not show. */

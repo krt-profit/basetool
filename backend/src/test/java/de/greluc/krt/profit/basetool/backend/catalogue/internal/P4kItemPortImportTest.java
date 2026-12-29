@@ -30,6 +30,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPorts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogItemRows;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVariant;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Comparator;
@@ -46,6 +49,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -78,6 +82,7 @@ class P4kItemPortImportTest {
   @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private GameItemPortRepository portRepository;
+  @Autowired private ExchangeCatalogItemRows exchange;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
 
   private P4kImportRuns runs;
@@ -175,6 +180,35 @@ class P4kItemPortImportTest {
   }
 
   @Test
+  void aCorrectedPortKeepsItsMarkerWhenTheMassGuardRetainsAnEarlierPort() throws IOException {
+    runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
+    String path = "ports.ports[0].maxSize";
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(P4kKind.ITEM, LASER, path, null, "4"));
+    ObjectNode changed = withPortsTable();
+    ObjectNode row = addRow(changed, LASER, LASER_RECORD);
+    ((ArrayNode) row.at("/ports/value")).remove(0);
+
+    runs.apply(P4kTestCatalogues.bytes(changed), true);
+
+    var item =
+        exchange.rows(ExchangeCatalogVariant.MEMBER).stream()
+            .map(ExchangeCatalogItemDto.class::cast)
+            .filter(candidate -> LASER.equals(candidate.guid()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(item.ports())
+        .extracting(port -> port.ordinal(), port -> port.maxSize())
+        .containsExactly(tuple(0, 3), tuple(1, 4));
+    assertThat(item.corrections())
+        .singleElement()
+        .satisfies(marker -> {
+          assertThat(marker.exportPath()).isEqualTo(path);
+          assertThat(marker.pointer()).isEqualTo("/ports/1/maxSize");
+        });
+  }
+
+  @Test
   void anUnreadableValue_isReportedOnTheItem_keepsTheStoredPorts_andAPreviewWritesNothing()
       throws IOException {
     runs.apply(P4kTestCatalogues.bytes(withPorts()), true);
@@ -223,6 +257,45 @@ class P4kItemPortImportTest {
             GameItemPort::getDisplayNameDe,
             GameItemPort::getP4kValueOrigin)
         .containsExactly(tuple("Weapon", "Waffe", null), tuple(null, null, null));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "ports.ports[1].maxSize,true",
+    "ports.ports[name=hardpoint_right].maxSize,false",
+    "ports.ports[ordinal=1].maxSize,false"
+  })
+  void aCorrectedPortKeepsItsMarkerAfterAListChange(String path, boolean remove)
+      throws IOException {
+    String replacement =
+        remove
+            ? "null"
+            : """
+            {"container":1,"ordinal":2,"name":"hardpoint_other","types":[],
+             "flags":[],"portTags":[],"requiredTags":[],"origin":"UNENCRYPTED"}
+            """;
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(P4kKind.ITEM, LASER, path, null, "4"));
+    correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(P4kKind.ITEM, LASER, "ports.ports", 0, replacement));
+
+    ObjectNode catalogue = withPortsTable();
+    ObjectNode row = addRow(catalogue, LASER, LASER_RECORD);
+    ((ObjectNode) row.at("/ports/value/1/value/name")).put("value", "hardpoint_right");
+    runs.apply(P4kTestCatalogues.bytes(catalogue), true);
+
+    List<GameItemPort> ports = stored(LASER);
+    assertThat(ports).hasSize(remove ? 1 : 2);
+    assertThat(ports.getFirst().getMaxSize()).isEqualTo(4);
+    var markers =
+        exchange.rows(ExchangeCatalogVariant.MEMBER).stream()
+            .map(ExchangeCatalogItemDto.class::cast)
+            .flatMap(item -> item.corrections().stream())
+            .filter(marker -> marker.exportPath().equals(path))
+            .toList();
+    assertThat(markers)
+        .singleElement()
+        .satisfies(marker -> assertThat(marker.pointer()).isEqualTo("/ports/0/maxSize"));
   }
 
   @Test

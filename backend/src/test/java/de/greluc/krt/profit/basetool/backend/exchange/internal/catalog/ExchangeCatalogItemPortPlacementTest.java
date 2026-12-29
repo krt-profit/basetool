@@ -101,6 +101,7 @@ class ExchangeCatalogItemPortPlacementTest {
   private static CatalogueCorrection correction(String path, Integer index) {
     return new CatalogueCorrection(
         path,
+        path,
         index,
         IntNode.valueOf(3),
         Instant.parse("2026-12-10T08:00:00Z"),

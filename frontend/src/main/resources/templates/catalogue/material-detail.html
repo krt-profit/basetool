@@ -32,6 +32,10 @@
     </div>
 
     <div th:if="${error}" class="alert alert-danger" role="alert" th:text="#{__${error}__}">Fehler</div>
+    <th:block th:replace="~{catalogue/fragments/correction-markers :: unavailable(${correctionMarkers})}"></th:block>
+    <th:block th:if="${material != null}">
+        <th:block th:replace="~{catalogue/fragments/correction-markers :: markers(${correctionMarkers}, ${material.id})}"></th:block>
+    </th:block>
 
     <th:block th:if="${material != null}">
         <p th:if="${material.description != null && !material.description.isEmpty()}" class="md-description"

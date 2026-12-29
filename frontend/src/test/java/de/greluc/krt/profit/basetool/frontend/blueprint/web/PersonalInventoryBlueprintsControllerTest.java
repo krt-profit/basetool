@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintProductDt
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchResultDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintRecipeDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
@@ -62,13 +63,15 @@ class PersonalInventoryBlueprintsControllerTest {
   private static final String SEARCH_URI = "/api/v1/blueprints/products/search?q={q}&limit={limit}";
 
   @Mock private BackendApiClient backendApiClient;
+  @Mock private CatalogueCorrectionMarkers markers;
 
   private PersonalInventoryBlueprintsPageController controller;
 
   @BeforeEach
   void setUp() {
     controller =
-        new PersonalInventoryBlueprintsPageController(new BlueprintBackendClient(backendApiClient));
+        new PersonalInventoryBlueprintsPageController(
+            new BlueprintBackendClient(backendApiClient), markers);
   }
 
   @Test

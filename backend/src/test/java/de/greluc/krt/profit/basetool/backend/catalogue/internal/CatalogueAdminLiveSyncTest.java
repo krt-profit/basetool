@@ -24,12 +24,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncFanout;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -150,6 +153,22 @@ class CatalogueAdminLiveSyncTest {
     liveSync.correctionsChanged();
 
     verify(publisher).publishAfterCommit(ROOM, List.of("corrections"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
+  void onlyAnAppliedMarkerReachesTheMemberCatalogue() {
+    P4kCorrection item =
+        P4kTestCorrections.curators(P4kKind.ITEM, UUID.randomUUID(), "grade", null, "2");
+    liveSync.markerChanged(item);
+    item.setLastAppliedRunId(UUID.randomUUID());
+    liveSync.markerChanged(item);
+    item.setLastSeenRawValue("3");
+    liveSync.markerChanged(item);
+    item.setKind(P4kKind.CONTRACT);
+    liveSync.markerChanged(item);
+
+    verify(publisher).publishAfterCommit(MEMBERS_ROOM, List.of("catalogue"));
     verifyNoMoreInteractions(publisher);
   }
 

@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-/** Verifies that a refused blueprint batch keeps the staged selection available for retry. */
+/** Verifies that failed blueprint requests preserve the selection for retry. */
 @Tag("e2e")
 class PersonalBlueprintBatchFailureE2eTest {
 
@@ -66,6 +66,52 @@ class PersonalBlueprintBatchFailureE2eTest {
     }
     if (playwright != null) {
       playwright.close();
+    }
+  }
+
+  /** Keeps one selected row through a failed correction request and an in-place retry. */
+  @Test
+  @Tag("browser-sensitive")
+  void reselectingAfterATransportFailureRetriesOnlyTheSelectedBlueprint() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        String path = "/personal-inventory/blueprints";
+        E2eSupport.navigate(page, baseUrl + path + "?lang=en");
+        Locator rows = page.locator("#krt-bp-master-rows .master-row");
+        Locator panel = page.locator("#krt-bp-corrections");
+        String initial = rows.first().getAttribute("data-id");
+        assertThat(panel.locator("[data-bp-correction='" + initial + "']")).hasCount(1);
+
+        Locator next = rows.nth(1);
+        String id = next.getAttribute("data-id");
+        String fragment = "**" + path + "?bp=" + id + "&fragment=corrections";
+        page.route(fragment, Route::abort);
+        page.evaluate("window.__krtNoReload = true");
+        next.press("Enter");
+        Locator warning = panel.locator(".alert-warning");
+        assertThat(warning).isVisible();
+        assertThat(warning).hasText("Could not load catalogue corrections.");
+        assertThat(panel.locator("[data-bp-correction]")).hasCount(0);
+        assertThat(next).hasAttribute("aria-selected", "true");
+        assertThat(next).isFocused();
+
+        page.unroute(fragment);
+        next.press("Enter");
+        assertThat(panel.locator("[data-bp-correction='" + id + "']")).hasCount(1);
+        assertThat(warning).hasCount(0);
+        assertThat(next).isFocused();
+        assertEquals(Boolean.TRUE, page.evaluate("window.__krtNoReload === true"));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "blueprint-correction-retry");
+        throw failure;
+      }
     }
   }
 

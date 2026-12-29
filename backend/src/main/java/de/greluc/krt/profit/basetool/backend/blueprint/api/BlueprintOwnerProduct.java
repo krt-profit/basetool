@@ -26,6 +26,6 @@ import java.util.UUID;
  * the availability overview and the item-order owner drill-down (REQ-DATA-003).
  *
  * @param ownerUserId the {@code app_user.id} of the blueprint's owner.
- * @param productName the product name as stored on the blueprint (case-preserving).
+ * @param productName the current output name by GUID, falling back to the saved spelling.
  */
 public record BlueprintOwnerProduct(UUID ownerUserId, String productName) {}

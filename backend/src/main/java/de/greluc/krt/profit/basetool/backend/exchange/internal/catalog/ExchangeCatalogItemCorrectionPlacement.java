@@ -130,7 +130,7 @@ record ExchangeCatalogItemCorrectionPlacement(
     if (port != null) {
       return port;
     }
-    String path = correction.exportPath();
+    String path = correction.placementPath();
     if (correction.index() != null) {
       return tags ? TAG_LISTS.get(path) : null;
     }

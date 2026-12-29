@@ -1,13 +1,19 @@
 import { safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 
 const RESULTS_ID = 'bp-overview-results';
+const results = krtPageSections.create({
+    topicClass: 'CATALOGUE',
+    topic: 'catalogue',
+    sections: { catalogue: { container: `#${RESULTS_ID}`, fragmentValue: 'results' } },
+    pageUrl: () => window.location.pathname + window.location.search,
+    receiver: { coalesceMs: 1500 },
+});
 const CHIP_LIMIT = 4;
 const MAX_PARALLEL = 4;
 
-/** @type {Map<string, BpoOwner[] | null>} */
-const ownersByKey = new Map();
 /** @type {HTMLElement[]} */
 const queue = [];
 let running = 0;
@@ -195,7 +201,7 @@ function pump() {
 }
 
 /**
- * Reads one row's owners, from the cache when this key was read before.
+ * Loads the owner chips and expansion panel once per rendered family row.
  *
  * @param {HTMLElement} cell the `.bpo-chips` cell
  * @returns {void}
@@ -206,26 +212,19 @@ function load(cell) {
     if (!productKey) {
         return;
     }
-    const cached = ownersByKey.get(productKey);
-    if (cached) {
-        renderChips(cell, cached);
-        return;
-    }
     running++;
     krtFetch
         .getJson(ownersUrl(productKey))
         .then((owners) => {
-            if (!Array.isArray(owners)) {
-                renderState(cell, 'error');
-                return;
-            }
-            ownersByKey.set(productKey, owners);
-            if (cell.isConnected) {
+            if (!cell.isConnected) return;
+            if (Array.isArray(owners)) {
                 renderChips(cell, owners);
+            } else {
+                renderState(cell, 'error');
             }
         })
         .catch(() => {
-            renderState(cell, 'error');
+            if (cell.isConnected) renderState(cell, 'error');
         })
         .finally(() => {
             running--;
@@ -240,7 +239,7 @@ function load(cell) {
  * @returns {void}
  */
 function enqueue(cell) {
-    if (cell.getAttribute('data-loaded') !== 'false') {
+    if (!cell.isConnected || cell.getAttribute('data-loaded') !== 'false') {
         return;
     }
     renderState(cell, 'loading');
@@ -309,13 +308,14 @@ function buildSearchUrl(form) {
 }
 
 /**
- * Swaps the results card in place, or navigates without the fetch layer.
+ * Applies a search or page change before processing any pending catalogue update.
  *
  * @param {string} url the list URL
- * @returns {void}
+ * @returns {Promise<void>} settles when the navigation finishes
  */
-function swapResults(url) {
-    krtFetch.swap({ url, container: `#${RESULTS_ID}`, history: true });
+async function swapResults(url) {
+    const [shown] = await results.refresh('catalogue', { navigateTo: url });
+    if (shown) results.receiver?.flushReadyDeferred();
 }
 
 /**
@@ -357,12 +357,13 @@ function wireFilter() {
 document.addEventListener('DOMContentLoaded', () => {
     wireRows(document);
     wireFilter();
-    krtFetch.bindSwap({ container: `#${RESULTS_ID}`, history: true });
+    krtFetch.bindSwap({ container: `#${RESULTS_ID}`, history: true }, swapResults);
 });
 
 document.addEventListener('krt:swapped', (event) => {
     const container = event.detail && event.detail.container;
     if (container && container.id === RESULTS_ID) {
+        observer?.disconnect();
         queue.length = 0;
         wireRows(container);
     }

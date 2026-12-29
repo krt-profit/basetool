@@ -32,11 +32,10 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Places a correction of one of an item's declared ports in a row's {@code ports} (REQ-CATX-015).
- * The export path names the port by its position in the export's {@code ports.ports}, which the
- * catalogue stores in the same order, or by a unique container, ordinal or name; the port's types
- * and display name are not placed.
+ * The internal placement path identifies the stored port by its container and ordinal together, by
+ * position or by a unique component value.
  *
- * @param declared every port the item declares, in the export's order
+ * @param declared every stored port, ordered by container and ordinal
  * @param delivered the ports the variant delivers, in row order
  * @param flags whether the variant delivers the ports' flags
  */
@@ -51,7 +50,7 @@ record ExchangeCatalogItemPortPlacement(
    */
   private static final Pattern PORT =
       Pattern.compile(
-          "ports\\.ports\\[(?:(\\d{1,9})|(container|ordinal|name)=([^\\]]+))]\\.([A-Za-z]+)");
+          "ports\\.ports\\[(?:(\\d{1,9})|(port|container|ordinal|name)=([^\\]]+))]\\.([A-Za-z]+)");
 
   /** The port fields a correction replaces as a whole, each delivered under the same name. */
   private static final Set<String> VALUES =
@@ -72,7 +71,7 @@ record ExchangeCatalogItemPortPlacement(
    */
   @Nullable
   String pointer(@NotNull CatalogueCorrection correction) {
-    Matcher matcher = PORT.matcher(correction.exportPath());
+    Matcher matcher = PORT.matcher(correction.placementPath());
     if (!matcher.matches()) {
       return null;
     }
@@ -91,7 +90,7 @@ record ExchangeCatalogItemPortPlacement(
   }
 
   /**
-   * Reads the port at a position of the export's list.
+   * Reads the port at a position in the stored list.
    *
    * @param position the position
    * @return the port, or {@code null} beyond the list
@@ -104,7 +103,8 @@ record ExchangeCatalogItemPortPlacement(
   /**
    * Finds the one port whose component holds a value, compared as text.
    *
-   * @param component {@code container}, {@code ordinal} or {@code name}
+   * @param component the composite {@code port} key, {@code container}, {@code ordinal} or {@code
+   *     name}
    * @param value the value
    * @return the port, or {@code null} when none or several match
    */
@@ -112,6 +112,7 @@ record ExchangeCatalogItemPortPlacement(
   private CatalogueItemPortFacts matching(@NotNull String component, @NotNull String value) {
     Function<CatalogueItemPortFacts, String> text =
         switch (component) {
+          case "port" -> port -> CatalogueCorrection.portKey(port.container(), port.ordinal());
           case "container" -> port -> Integer.toString(port.container());
           case "ordinal" -> port -> Integer.toString(port.ordinal());
           default -> CatalogueItemPortFacts::name;

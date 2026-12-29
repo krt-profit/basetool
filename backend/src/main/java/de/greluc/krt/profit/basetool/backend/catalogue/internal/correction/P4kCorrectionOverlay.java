@@ -23,10 +23,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportReport;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRunResolvedCases;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kPlannedCorrection.Observation;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -34,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -60,13 +63,24 @@ public class P4kCorrectionOverlay {
   private final P4kCorrectionValues values;
   private final P4kRecordLists recordLists;
 
+  /** The effect of one correction on the value stored by an import. */
+  public enum Effect {
+    /** The step could not be applied or the source already stated its value. */
+    UNCHANGED,
+    /** A later step replaced or removed the same target. */
+    SUPERSEDED,
+    /** The change contributes to the final record. */
+    EFFECTIVE
+  }
+
   /**
    * What one correction did in a run.
    *
    * @param correction the correction
    * @param record the record it addresses as the export lists it
    * @param seenRaw the raw value as JSON, {@code null} when the path reaches nothing
-   * @param applied whether the run replaced the raw value
+   * @param placementPath the final path of a selected field, otherwise {@code null}
+   * @param effect how the change contributed to the final record
    * @param reason the review reason the run found, or {@code null}
    * @param caseGuid the GUID of that case, or {@code null}
    */
@@ -74,9 +88,20 @@ public class P4kCorrectionOverlay {
       @NotNull P4kCorrection correction,
       @NotNull P4kRecord record,
       @Nullable String seenRaw,
-      boolean applied,
+      @Nullable String placementPath,
+      @NotNull Effect effect,
       @Nullable P4kReviewReason reason,
-      @Nullable UUID caseGuid) {}
+      @Nullable UUID caseGuid) {
+
+    /**
+     * Tells whether the import applied the step, including an intermediate replacement.
+     *
+     * @return whether the import report includes the step
+     */
+    public boolean applied() {
+      return effect != Effect.UNCHANGED;
+    }
+  }
 
   /**
    * The overlaid catalogue and what each live correction did.
@@ -213,9 +238,7 @@ public class P4kCorrectionOverlay {
   public Result overlay(@NotNull P4kCatalogue raw) {
     Map<P4kKind, Map<UUID, List<P4kCorrection>>> byRecord = new EnumMap<>(P4kKind.class);
     List<P4kCorrection> resting = new ArrayList<>();
-    Map<UUID, P4kCorrection> beaten = new HashMap<>();
-    for (P4kCorrection correction :
-        winners(repository.findByLiftedAtIsNullOrderByCreatedAtAscIdAsc(), resting, beaten)) {
+    for (P4kCorrection correction : repository.findByLiftedAtIsNullOrderByCreatedAtAscIdAsc()) {
       byRecord
           .computeIfAbsent(correction.getKind(), _ -> new HashMap<>())
           .computeIfAbsent(correction.getRecordGuid(), _ -> new ArrayList<>())
@@ -239,9 +262,10 @@ public class P4kCorrectionOverlay {
                 if (guid == null || corrections == null) {
                   return record;
                 }
-                differing(kind, record, corrections, beaten, report, caseCorrections);
-                P4kLaidCorrections laid =
-                    apply(kind, record, corrections, lists.of(record), outcomes, report);
+                var planned = plan(kind, corrections);
+                var laid =
+                    lay(kind, record, planned, lists.of(record), resting, report, caseCorrections);
+                reportSteps(kind, record, planned, laid, outcomes, report);
                 applied
                     .computeIfAbsent(kind, _ -> new HashMap<>())
                     .put(guid, laid.forReconcilers());
@@ -258,27 +282,36 @@ public class P4kCorrectionOverlay {
   }
 
   /**
-   * Raises a case for each curator's correction of a record that wins over an scmdb correction of
-   * another value (REQ-P4K-098); the case is about the curator's correction, and a new scmdb value
-   * opens a new case.
+   * Lays the corrections in order, excluding scmdb steps displaced by curators (REQ-P4K-098).
    *
    * @param kind the kind
    * @param record the record as the export lists it
-   * @param corrections the record's winning corrections
-   * @param beaten the scmdb correction each curator's correction wins over, by the curator's id
+   * @param planned the record's corrections, from which the displaced steps are removed
+   * @param lists the record's lists
+   * @param resting receives the displaced steps
    * @param report receives the case rows
    * @param caseCorrections receives the correction of each case
+   * @return the corrections of the record after source precedence
    */
-  private static void differing(
+  @NotNull
+  private static P4kLaidCorrections lay(
       @NotNull P4kKind kind,
       @NotNull P4kRecord record,
-      @NotNull List<P4kCorrection> corrections,
-      @NotNull Map<UUID, P4kCorrection> beaten,
+      @NotNull List<P4kPlannedCorrection> planned,
+      @NotNull List<P4kRecordLists.RecordList> lists,
+      @NotNull List<P4kCorrection> resting,
       @NotNull List<ReportRow> report,
       @NotNull Map<UUID, UUID> caseCorrections) {
-    for (P4kCorrection correction : corrections) {
-      P4kCorrection scmdb = beaten.get(correction.getId());
-      if (scmdb == null || scmdb.getCorrectedValue().equals(correction.getCorrectedValue())) {
+    var laid = P4kLaidCorrections.of(record, lists, planned);
+    var displaced = overrides(planned, laid);
+    if (displaced.isEmpty()) {
+      return laid;
+    }
+    for (var entry : displaced.entrySet()) {
+      P4kCorrection scmdb = entry.getKey();
+      P4kCorrection correction = entry.getValue();
+      resting.add(scmdb);
+      if (scmdb.getCorrectedValue().equals(correction.getCorrectedValue())) {
         continue;
       }
       UUID caseGuid =
@@ -286,97 +319,148 @@ public class P4kCorrectionOverlay {
       report.add(ReportRow.finding(kind, record, caseGuid, P4kReviewReason.SCMDB_CURATOR_DIFFERS));
       caseCorrections.put(caseGuid, correction.getId());
     }
+    planned.removeIf(step -> displaced.containsKey(step.correction()));
+    Set<P4kCorrection> winners = Set.copyOf(displaced.values());
+    planned.replaceAll(step ->
+        winners.contains(step.correction()) ? replayWinner(step, laid.observation(step)) : step);
+    return P4kLaidCorrections.of(record, lists, planned);
   }
 
   /**
-   * Picks the correction that counts on each address: a curator's over an scmdb one.
+   * Keeps the resolved field when the curator selected it by the displaced scmdb value.
    *
-   * @param live the live corrections, oldest first
-   * @param resting receives the corrections that lose
-   * @param beaten receives the scmdb correction each curator's correction wins over, by the
-   *     curator's id
-   * @return the winning corrections, oldest first
+   * @param step the curator's correction with its declared path
+   * @param observation the original export entry, or {@code null} for an unreached field
+   * @return the plan for replay, retaining the declared address on the correction
    */
   @NotNull
-  private static List<P4kCorrection> winners(
-      @NotNull List<P4kCorrection> live,
-      @NotNull List<P4kCorrection> resting,
-      @NotNull Map<UUID, P4kCorrection> beaten) {
-    Map<Address, P4kCorrection> winning = new LinkedHashMap<>();
-    for (P4kCorrection correction : live) {
-      Address address = Address.of(correction);
-      P4kCorrection held = winning.get(address);
-      if (held == null) {
-        winning.put(address, correction);
-      } else if (correction.getSource() == P4kCorrectionSource.CURATOR) {
-        winning.put(address, correction);
-        resting.add(held);
-        beaten.put(correction.getId(), held);
-      } else {
-        resting.add(correction);
-        if (held.getSource() == P4kCorrectionSource.CURATOR) {
-          beaten.put(held.getId(), correction);
+  private static P4kPlannedCorrection replayWinner(
+      @NotNull P4kPlannedCorrection step, @Nullable Observation observation) {
+    if (observation == null || step.index() != null || step.path().equals(observation.address())) {
+      return step;
+    }
+    return new P4kPlannedCorrection(
+        step.correction(), observation.address(), null, step.target(), step.value());
+  }
+
+  /**
+   * Matches a curator's and scmdb's corrections by declared address or resolved export entry.
+   *
+   * @param planned the corrections of one record in application order
+   * @param laid the record with every source applied
+   * @return each displaced scmdb correction and the curator's correction that wins
+   */
+  @NotNull
+  private static Map<P4kCorrection, P4kCorrection> overrides(
+      @NotNull List<P4kPlannedCorrection> planned, @NotNull P4kLaidCorrections laid) {
+    if (planned.size() < 2
+        || planned.stream()
+            .noneMatch(step -> step.correction().getSource() == P4kCorrectionSource.SCMDB)) {
+      return Map.of();
+    }
+    Map<Address, P4kCorrection> declared = new HashMap<>();
+    Map<P4kCorrectionPath, P4kCorrection> reached = new HashMap<>();
+    for (var step : planned) {
+      if (step.correction().getSource() == P4kCorrectionSource.CURATOR) {
+        declared.put(new Address(step.path(), step.index()), step.correction());
+        Observation observation = laid.observation(step);
+        if (observation != null) {
+          reached.put(observation.address(), step.correction());
         }
       }
     }
-    return List.copyOf(winning.values());
+    Map<P4kCorrection, P4kCorrection> displaced = new LinkedHashMap<>();
+    for (var step : planned) {
+      if (step.correction().getSource() == P4kCorrectionSource.SCMDB) {
+        P4kCorrection curator = declared.get(new Address(step.path(), step.index()));
+        Observation observation = laid.observation(step);
+        if (curator == null && observation != null) {
+          curator = reached.get(observation.address());
+        }
+        if (curator != null) {
+          displaced.put(step.correction(), curator);
+        }
+      }
+    }
+    return Collections.unmodifiableMap(displaced);
   }
 
   /**
-   * Applies the corrections of one record: replacements in the order they were made, then removals
-   * from the highest list index down, so a removal never shifts another's entry. One whose target
-   * the record lacks, or whose value the run could not store for sure, changes nothing ({@link
-   * P4kLaidCorrections}).
+   * Orders the record's replacements by creation, then removals by descending index.
    *
    * @param kind the kind
-   * @param record the record as the export lists it
    * @param corrections its corrections
-   * @param lists the record's lists
-   * @param outcomes receives what each correction did
-   * @param report receives the report rows
-   * @return the corrections that apply
+   * @return the mutable plan in application order
    */
   @NotNull
-  private P4kLaidCorrections apply(
-      @NotNull P4kKind kind,
-      @NotNull P4kRecord record,
-      @NotNull List<P4kCorrection> corrections,
-      @NotNull List<P4kRecordLists.RecordList> lists,
-      @NotNull List<Outcome> outcomes,
-      @NotNull List<ReportRow> report) {
+  private List<P4kPlannedCorrection> plan(
+      @NotNull P4kKind kind, @NotNull List<P4kCorrection> corrections) {
     List<P4kPlannedCorrection> planned = new ArrayList<>(corrections.size());
     for (P4kCorrection correction : corrections) {
-      planned.add(plan(kind, record, correction));
+      planned.add(plan(kind, correction));
     }
     planned.sort(
         Comparator.comparing(P4kPlannedCorrection::removal)
             .thenComparingInt(
                 (P4kPlannedCorrection p) -> p.removal() ? -Objects.requireNonNull(p.index()) : 0));
-    P4kLaidCorrections laid = P4kLaidCorrections.of(record, lists, planned);
+    return planned;
+  }
+
+  /**
+   * Reads the replacement of a typed target before resolving its selectors.
+   *
+   * @param kind the kind
+   * @param correction the correction
+   * @return a plan without a target for an invalid path, value or removal
+   */
+  @NotNull
+  private P4kPlannedCorrection plan(@NotNull P4kKind kind, @NotNull P4kCorrection correction) {
+    P4kCorrectionPath path = correction.path();
+    Integer index = correction.getListIndex();
+    try {
+      P4kRecordPaths.Target target = values.target(kind, path, index);
+      Object value = values.read(correction.getCorrectedValue(), target.type());
+      return value == null && index == null && path.endsAtEntry()
+          ? P4kPlannedCorrection.missing(correction, path, index)
+          : new P4kPlannedCorrection(correction, path, index, target, value);
+    } catch (IllegalArgumentException _) {
+      return P4kPlannedCorrection.missing(correction, path, index);
+    }
+  }
+
+  private void reportSteps(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull List<P4kPlannedCorrection> planned,
+      @NotNull P4kLaidCorrections laid,
+      @NotNull List<Outcome> outcomes,
+      @NotNull List<ReportRow> report) {
     for (P4kPlannedCorrection step : planned) {
       P4kCorrection correction = step.correction();
-      boolean applied = laid.applies(step);
-      if (!applied && !laid.isFixed(step)) {
+      Observation observation = laid.observation(step);
+      if (observation == null) {
         outcomes.add(
             found(
                 kind,
                 record,
                 correction,
                 null,
-                false,
+                null,
+                Effect.UNCHANGED,
                 P4kReviewReason.CORRECTION_TARGET_MISSING,
                 report));
         continue;
       }
-      String seenRaw = values.write(step.raw());
-      if (!applied) {
+      String seenRaw = values.write(observation.raw());
+      if (!laid.applies(step)) {
         outcomes.add(
             found(
                 kind,
                 record,
                 correction,
                 seenRaw,
-                false,
+                null,
+                Effect.UNCHANGED,
                 P4kReviewReason.CORRECTION_SOURCE_FIXED,
                 report));
         continue;
@@ -400,39 +484,10 @@ public class P4kCorrectionOverlay {
               record,
               correction,
               seenRaw,
-              true,
+              laid.placementPath(step, observation),
+              laid.effective(step) ? Effect.EFFECTIVE : Effect.SUPERSEDED,
               changed ? P4kReviewReason.CORRECTION_RAW_CHANGED : null,
               report));
-    }
-    return laid;
-  }
-
-  /**
-   * Resolves what a correction reaches in its record as the export lists it.
-   *
-   * @param kind the kind
-   * @param record the record
-   * @param correction the correction
-   * @return the plan; its target is {@code null} when the correction reaches nothing or empties a
-   *     list entry, which only a removal by its index does
-   */
-  @NotNull
-  private P4kPlannedCorrection plan(
-      @NotNull P4kKind kind, @NotNull P4kRecord record, @NotNull P4kCorrection correction) {
-    P4kCorrectionPath path = correction.path();
-    Integer index = correction.getListIndex();
-    try {
-      P4kRecordPaths.Target target = values.target(kind, path, index);
-      P4kRecordPaths.Located located = P4kRecordPaths.read((Record) record, path, index);
-      Object value =
-          P4kCorrectedOrigins.carry(
-              values.read(correction.getCorrectedValue(), target.type()),
-              located == null ? null : located.value());
-      return located == null || (value == null && index == null && path.endsAtEntry())
-          ? P4kPlannedCorrection.missing(correction, path, index)
-          : new P4kPlannedCorrection(correction, path, index, target, located.value(), value);
-    } catch (IllegalArgumentException _) {
-      return P4kPlannedCorrection.missing(correction, path, index);
     }
   }
 
@@ -443,7 +498,8 @@ public class P4kCorrectionOverlay {
    * @param record the record
    * @param correction the correction
    * @param seenRaw the raw value as JSON, or {@code null}
-   * @param applied whether the run replaced the value
+   * @param placementPath the final path of a selected field, otherwise {@code null}
+   * @param effect how the change contributed to the final record
    * @param reason the review reason, or {@code null}
    * @param report receives the case's report row
    * @return the outcome
@@ -454,7 +510,8 @@ public class P4kCorrectionOverlay {
       @NotNull P4kRecord record,
       @NotNull P4kCorrection correction,
       @Nullable String seenRaw,
-      boolean applied,
+      @Nullable String placementPath,
+      @NotNull Effect effect,
       @Nullable P4kReviewReason reason,
       @NotNull List<ReportRow> report) {
     UUID caseGuid = reason == null ? null : caseGuid(correction, reason, seenRaw);
@@ -463,7 +520,7 @@ public class P4kCorrectionOverlay {
           new ReportRow(
               kind, new P4kCorrectionCaseRecord(caseGuid, record), null, null, null, reason));
     }
-    return new Outcome(correction, record, seenRaw, applied, reason, caseGuid);
+    return new Outcome(correction, record, seenRaw, placementPath, effect, reason, caseGuid);
   }
 
   /**
@@ -498,32 +555,10 @@ public class P4kCorrectionOverlay {
   }
 
   /**
-   * The address a correction replaces, without its source.
+   * A declared address within one record, independent of its source.
    *
-   * @param kind the kind
-   * @param recordGuid the record GUID
-   * @param fieldPath the path text
+   * @param path the parsed field path
    * @param listIndex the list index, or {@code null}
    */
-  private record Address(
-      @NotNull P4kKind kind,
-      @NotNull UUID recordGuid,
-      @NotNull String fieldPath,
-      @Nullable Integer listIndex) {
-
-    /**
-     * Reads a correction's address.
-     *
-     * @param correction the correction
-     * @return the address
-     */
-    @NotNull
-    static Address of(@NotNull P4kCorrection correction) {
-      return new Address(
-          correction.getKind(),
-          correction.getRecordGuid(),
-          correction.getFieldPath(),
-          correction.getListIndex());
-    }
-  }
+  private record Address(@NotNull P4kCorrectionPath path, @Nullable Integer listIndex) {}
 }

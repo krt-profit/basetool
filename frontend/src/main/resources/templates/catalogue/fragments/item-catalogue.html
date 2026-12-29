@@ -4,6 +4,8 @@
 <section th:fragment="itemCatalogue(details)" class="card card--inset item-catalogue-details" th:if="${details != null}"
          data-testid="item-wiki-catalogue">
     <h2 class="section-title" th:text="#{catalogue.item.title}">Catalogue details</h2>
+    <th:block th:replace="~{catalogue/fragments/correction-markers :: unavailable(${correctionMarkers})}"></th:block>
+    <th:block th:replace="~{catalogue/fragments/correction-markers :: markers(${correctionMarkers}, ${details.id})}"></th:block>
     <p th:if="${details.wikiMetadata != null}" class="cell-sub" th:text="#{catalogue.source.wiki}">SC Wiki source data</p>
     <dl class="kv-list">
         <th:block th:if="${details.gameUuid != null}"><dt th:text="#{catalogue.item.uuid}">Game asset identity</dt><dd th:text="${details.gameUuid}"></dd></th:block>

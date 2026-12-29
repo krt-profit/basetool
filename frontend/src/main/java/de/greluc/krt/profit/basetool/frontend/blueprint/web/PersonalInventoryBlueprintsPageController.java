@@ -30,10 +30,12 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintB
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintRecipeDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintUpdateRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.StringNormalization;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemDto;
@@ -48,6 +50,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.event.Level;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -62,6 +65,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -90,6 +94,9 @@ public class PersonalInventoryBlueprintsPageController {
   /** Sends the page's blueprint and item-count requests. */
   private final BlueprintBackendClient blueprintClient;
 
+  /** Reads the selected blueprint's applied recipe corrections. */
+  private final CatalogueCorrectionMarkers markers;
+
   /**
    * Names the caller's own blueprints live-sync room, which the page subscribes to so a connected
    * application's change appears without a reload.
@@ -105,26 +112,34 @@ public class PersonalInventoryBlueprintsPageController {
   }
 
   /**
-   * Renders the owned-blueprint master-detail with the add dialog and the edit / remove modals. The
-   * full page also carries the item count of the sibling „Items" tab.
+   * Renders the member's blueprints, the collection alone or its catalogue corrections.
    *
    * @param q optional case-insensitive product-name filter, echoed into the search input
-   * @param fragment when {@code "list"}, only the collection card fragment is rendered for an
-   *     in-place AJAX swap (REQ-FE-005); otherwise the full page
-   * @param model Thymeleaf model populated with the blueprint list, the filter query and, for the
-   *     full page, {@code itemCount}
-   * @return the {@code personal-inventory-blueprints} view name, or its {@code blueprintList}
-   *     fragment selector
+   * @param fragment {@code "list"} or {@code "corrections"} for an in-place refresh
+   * @param bp the selected owned entry id for a correction refresh
+   * @param model the view model for the requested part
+   * @return the owned-blueprint view or its requested fragment
+   * @throws ResponseStatusException if the correction fragment has no valid entry id
    */
   @NotNull
   @GetMapping
   public String view(
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String fragment,
+      @RequestParam(required = false) @Nullable String bp,
       @NotNull Model model) {
+    if ("corrections".equalsIgnoreCase(fragment)) {
+      UUID id = RelayParams.uuidOrNull(bp);
+      if (id == null) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+      }
+      model.addAttribute("selectedBlueprintId", id);
+      model.addAttribute("correctionMarkers", markers.ownedBlueprint(id));
+      return "blueprint/personal-inventory-blueprints :: productCorrections";
+    }
     model.addAttribute("filterQuery", q == null ? "" : q);
     model.addAttribute("blueprints", fetchAllOwned(q));
-    if (fragment != null && "list".equalsIgnoreCase(fragment)) {
+    if ("list".equalsIgnoreCase(fragment)) {
       return "blueprint/personal-inventory-blueprints :: blueprintList";
     }
     model.addAttribute("itemCount", countItems());

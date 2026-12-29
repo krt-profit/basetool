@@ -140,7 +140,7 @@ final class P4kRecordPaths {
         if (segment.selector() instanceof P4kCorrectionPath.Where where) {
           Type keyType =
               unwrap(component(recordClass(type, segment), where.component()).getGenericType());
-          if (!SCALARS.contains(keyType)) {
+          if (keyType != int.class && !SCALARS.contains(keyType)) {
             throw new IllegalArgumentException("A selector compares a plain value: " + path.text());
           }
         }
@@ -205,9 +205,33 @@ final class P4kRecordPaths {
    */
   private record Reached(@NotNull Located located, boolean inDraft) {}
 
+  /**
+   * Resolves selectors and a separate list index to one positional address.
+   *
+   * @param root the record just before the change
+   * @param path the field or selected entry
+   * @param index the list entry, or {@code null} for the field itself
+   * @return the address, or {@code null} when the target is missing
+   */
+  @Nullable
+  static List<P4kCorrectionPath.Segment> address(
+      @NotNull Record root, @NotNull P4kCorrectionPath path, @Nullable Integer index) {
+    List<P4kCorrectionPath.Segment> steps = new ArrayList<>(path.segments().size());
+    return reach(root, path, index, steps) == null ? null : List.copyOf(steps);
+  }
+
   @Nullable
   private static Reached reach(
       @NotNull Record root, @NotNull P4kCorrectionPath path, @Nullable Integer index) {
+    return reach(root, path, index, null);
+  }
+
+  @Nullable
+  private static Reached reach(
+      @NotNull Record root,
+      @NotNull P4kCorrectionPath path,
+      @Nullable Integer index,
+      @Nullable List<P4kCorrectionPath.Segment> steps) {
     Object node = root;
     boolean inDraft = false;
     List<P4kCorrectionPath.Segment> segments = path.segments();
@@ -228,6 +252,17 @@ final class P4kRecordPaths {
           return null;
         }
         node = unwrapValue(list.get(position));
+        if (steps != null) {
+          segment =
+              new P4kCorrectionPath.Segment(
+                  segment.component(), new P4kCorrectionPath.At(position));
+        }
+      } else if (steps != null && index != null && i == segments.size() - 1) {
+        segment =
+            new P4kCorrectionPath.Segment(segment.component(), new P4kCorrectionPath.At(index));
+      }
+      if (steps != null) {
+        steps.add(segment);
       }
     }
     if (index == null) {

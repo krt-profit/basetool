@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="unavailable(page)" th:if="${page != null and !page.available()}">
+    <div th:replace="~{kernel/fragments/components :: alert('warning', 'catalogue.correction.unavailable', null)}"></div>
+</th:block>
+
+<th:block th:fragment="markers(page, key)" th:if="${page != null and key != null}">
+    <details th:each="marker : ${page.byRecord().get(key.toString())}"
+             th:with="source=${#messages.msg('catalogue.correction.source.' + marker.source)},
+                      reason=${marker.reason(#locale) ?: #messages.msg('catalogue.correction.noReason')},
+                      detail=#{catalogue.correction.detail(${marker.field()}, ${marker.raw}, ${source}, ${reason})}">
+        <summary><span class="chip chip--data" data-testid="catalogue-correction-marker"
+                       th:title="${detail}" th:text="#{catalogue.correction.label}">Corrected</span></summary>
+        <dl class="kv-compact">
+            <dt class="kv-key" th:text="#{catalogue.correction.field}">Field</dt>
+            <dd class="kv-val kv-val--mono" th:text="${marker.field()}"></dd>
+            <dt class="kv-key" th:text="#{catalogue.correction.raw}">Raw value</dt>
+            <dd class="kv-val kv-val--mono" th:text="${marker.raw}"></dd>
+            <dt class="kv-key" th:text="#{catalogue.correction.source}">Source</dt>
+            <dd class="kv-val" th:text="${source}"></dd>
+            <dt class="kv-key" th:text="#{catalogue.correction.reason}">Reason</dt>
+            <dd class="kv-val" th:text="${reason}"></dd>
+            <th:block th:if="${marker.blueprintId != null}">
+                <dt class="kv-key" th:text="#{catalogue.correction.recipe}">Recipe</dt>
+                <dd class="kv-val kv-val--mono" th:text="${marker.blueprintId}"></dd>
+            </th:block>
+        </dl>
+    </details>
+</th:block>
+</body>
+</html>

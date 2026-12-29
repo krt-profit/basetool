@@ -30,6 +30,7 @@ import tools.jackson.databind.JsonNode;
  * is never part of it.
  *
  * @param exportPath the field path through the p4kx record, e.g. {@code stats.shield.maxHealth}
+ * @param placementPath the path through the stored record used to place the marker
  * @param index the list entry the path reaches, or {@code null} for the value itself
  * @param raw the raw value of the export, a JSON string, number, boolean or {@code null}
  * @param since when the correction was made
@@ -44,6 +45,7 @@ import tools.jackson.databind.JsonNode;
  */
 public record CatalogueCorrection(
     @NotNull String exportPath,
+    @NotNull String placementPath,
     @Nullable Integer index,
     @NotNull JsonNode raw,
     @NotNull Instant since,
@@ -53,6 +55,18 @@ public record CatalogueCorrection(
     @Nullable String reasonEn,
     @Nullable String evidence,
     @Nullable Build confirmedBuild) {
+
+  /**
+   * Identifies a declared port in a placement path even when a mass guard retains other ports.
+   *
+   * @param container the port container's ordinal
+   * @param ordinal the port's ordinal within its container
+   * @return the internal selector value for this pair
+   */
+  @NotNull
+  public static String portKey(int container, int ordinal) {
+    return container + ":" + ordinal;
+  }
 
   /** Whether the raw value still matches the one the correction stands against. */
   public enum State {

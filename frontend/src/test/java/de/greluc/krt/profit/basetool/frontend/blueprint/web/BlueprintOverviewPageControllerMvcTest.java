@@ -22,8 +22,10 @@ package de.greluc.krt.profit.basetool.frontend.blueprint.web;
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,15 +34,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewEntryDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.BlueprintProductCorrectionsRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.CatalogueCorrectionMarkerDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.CatalogueCorrectionMarkersDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LayoutContextLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -70,6 +79,11 @@ class BlueprintOverviewPageControllerMvcTest {
   @BeforeEach
   void setup() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    when(backendApiClient.post(
+            anyString(),
+            any(BlueprintProductCorrectionsRequest.class),
+            eq(CatalogueCorrectionMarkersDto.class)))
+        .thenReturn(new CatalogueCorrectionMarkersDto(Map.of()));
   }
 
   /**
@@ -122,6 +136,77 @@ class BlueprintOverviewPageControllerMvcTest {
             content()
                 .string(
                     containsString("/blueprint-overview?search=Aurora&amp;page=0&amp;size=50")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "results"})
+  @WithMockUser
+  void marksOnlyTheCorrectedProduct(String fragment) throws Exception {
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(page(0, 50, 3));
+    var marker =
+        new CatalogueCorrectionMarkerDto(
+            "craftTimeSeconds",
+            null,
+            "25",
+            "Andere Dauer",
+            "Changed duration",
+            CatalogueCorrectionMarkerDto.Source.CURATOR,
+            UUID.randomUUID());
+    when(backendApiClient.post(
+            "/api/v1/blueprints/products/correction-markers",
+            new BlueprintProductCorrectionsRequest(List.of("product-0", "product-1", "product-2")),
+            CatalogueCorrectionMarkersDto.class))
+        .thenReturn(new CatalogueCorrectionMarkersDto(Map.of("product-1", List.of(marker))));
+
+    mockMvc
+        .perform(get("/blueprint-overview").param("fragment", fragment).param("lang", "en"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    stringContainsInOrder(List.of("Product 1", "Changed duration", "Product 2"))))
+        .andExpect(content().string(not(containsString("Andere Dauer"))));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "results"})
+  @WithMockUser
+  void unavailableOverviewIsDistinctFromAnEmptyResult(String fragment) throws Exception {
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenThrow(new IllegalStateException("Overview unavailable"));
+
+    mockMvc
+        .perform(get("/blueprint-overview").param("fragment", fragment).param("lang", "en"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(containsString("Could not load the blueprint availability overview.")))
+        .andExpect(content().string(not(containsString("data-testid=\"empty-state\""))));
+  }
+
+  @Test
+  @WithMockUser
+  void markerFailureKeepsThePageAndShowsOneWarning() throws Exception {
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(page(0, 50, 2));
+    when(backendApiClient.post(
+            anyString(),
+            any(BlueprintProductCorrectionsRequest.class),
+            eq(CatalogueCorrectionMarkersDto.class)))
+        .thenThrow(new IllegalStateException("Catalogue unavailable"));
+
+    String html =
+        mockMvc
+            .perform(get("/blueprint-overview").param("fragment", "results").param("lang", "en"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    org.assertj.core.api.Assertions.assertThat(html)
+        .contains("Product 0", "Product 1")
+        .containsOnlyOnce("Could not load catalogue corrections.")
+        .doesNotContain("catalogue-correction-marker");
   }
 
   @Test

@@ -138,9 +138,23 @@ class BlueprintModuleContractTest {
             update(id, "fremd"),
             delete(OWN + "/" + id),
             get(OWN + "/" + id + "/recipe"),
+            get(OWN + "/" + id + "/correction-markers"),
             recipeQuality(id))) {
       mockMvc.perform(request.with(as(other))).andExpect(status().isNotFound());
     }
+    assertThat(events(id)).containsExactly("BLUEPRINT_ADDED");
+  }
+
+  @Test
+  void onlyTheOwnerCanReadTheSelectedRowsCorrections() throws Exception {
+    UUID id = add();
+    String route = OWN + "/{id}/correction-markers";
+    mockMvc.perform(get(route, id)).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(route, UUID.randomUUID()).with(as(owner))).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(route, id).with(as(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.byRecord").isEmpty());
     assertThat(events(id)).containsExactly("BLUEPRINT_ADDED");
   }
 

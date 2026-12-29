@@ -27,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.inventory.client.InventoryBackendClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
@@ -52,7 +53,11 @@ class InventoryPageControllerReauthMvcTest {
     InventoryCatalogs catalogs = new InventoryCatalogs(client);
     mockMvc =
         ReauthPageMvc.standalone(
-            new InventoryPageController(client, catalogs, mock(ItemPickerLabels.class)),
+            new InventoryPageController(
+                client,
+                catalogs,
+                mock(ItemPickerLabels.class),
+                mock(CatalogueCorrectionMarkers.class)),
             new InventoryInputPageController(
                 client, PARALLEL, catalogs, mock(HomeLocationPreferenceReader.class)));
     ReauthPageMvc.signInMember();

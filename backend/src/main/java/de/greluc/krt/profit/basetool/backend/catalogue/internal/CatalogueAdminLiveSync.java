@@ -19,10 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -83,6 +86,10 @@ public class CatalogueAdminLiveSync {
    * Section of the loaner matrix page: the tab „Paare" with every granting type (REQ-HANGAR-040).
    */
   public static final String LOANER_PAIRS = "loaner-pairs";
+
+  /** The kinds whose applied corrections have markers on member pages. */
+  private static final Set<P4kKind> MARKED_KINDS =
+      Set.of(P4kKind.ITEM, P4kKind.COMMODITY, P4kKind.SHIP, P4kKind.BLUEPRINT);
 
   private final LiveSyncPublisher publisher;
 
@@ -164,6 +171,19 @@ public class CatalogueAdminLiveSync {
    */
   public void correctionsChanged() {
     announce(List.of(CORRECTIONS));
+  }
+
+  /**
+   * Refreshes the member pages after a change to an applied marker or its removal.
+   *
+   * @param correction the changed or lifted correction
+   */
+  public void markerChanged(@NotNull P4kCorrection correction) {
+    if (correction.getLastAppliedRunId() != null
+        && correction.getLastSeenRawValue() != null
+        && MARKED_KINDS.contains(correction.getKind())) {
+      catalogueLiveSync.announceAfterCommit();
+    }
   }
 
   /**

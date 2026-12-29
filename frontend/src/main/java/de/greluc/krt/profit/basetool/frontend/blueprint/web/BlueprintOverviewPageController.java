@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.frontend.blueprint.web;
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewOwnerDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
+import de.greluc.krt.profit.basetool.technical.PrefixPreservingStringEditor;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +36,9 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -57,8 +61,20 @@ public class BlueprintOverviewPageController {
   /** Page size applied when the request carries none (or a non-whitelisted one). */
   private static final int DEFAULT_PAGE_SIZE = 50;
 
+  /** The leading space distinguishes a magazine key from an ordinary name (REQ-INV-012). */
+  private static final String MAGAZINE_KEY_PREFIX = " mag:";
+
   /** Reads the availability overview and its owners. */
   private final BlueprintBackendClient blueprintClient;
+
+  /** Reads the applied corrections for the displayed products. */
+  private final CatalogueCorrectionMarkers markers;
+
+  @InitBinder("productKey")
+  static void bindProductKey(@NotNull WebDataBinder binder) {
+    binder.registerCustomEditor(
+        String.class, new PrefixPreservingStringEditor(MAGAZINE_KEY_PREFIX));
+  }
 
   /**
    * Renders one page of the blueprint availability list. {@code size} is limited to {@link
@@ -130,6 +146,9 @@ public class BlueprintOverviewPageController {
     List<BlueprintOverviewEntryDto> overview =
         res != null && res.content() != null ? new ArrayList<>(res.content()) : new ArrayList<>();
     model.addAttribute("overview", overview);
+    model.addAttribute(
+        "correctionMarkers",
+        markers.products(overview.stream().map(BlueprintOverviewEntryDto::productKey).toList()));
     model.addAttribute("overviewPage", res);
   }
 }

@@ -22,14 +22,18 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists.RecordList;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists.StoredEntries;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kUnreadStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kPlannedCorrection.Observation;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -48,8 +52,10 @@ final class P4kLaidCorrections {
   /** The corrections that replace a value, in the order they are laid. */
   private final List<P4kPlannedCorrection> applied = new ArrayList<>();
 
-  /** The corrections whose value the catalogue states itself. */
-  private final List<P4kPlannedCorrection> fixed = new ArrayList<>();
+  private final P4kEffectiveCorrections effective = new P4kEffectiveCorrections();
+
+  /** Original values of both applied and already fixed steps. */
+  private final Map<P4kPlannedCorrection, Observation> observations = new HashMap<>();
 
   /** The corrections that reach nothing or whose value the record cannot hold. */
   private final List<P4kPlannedCorrection> unreached = new ArrayList<>();
@@ -103,19 +109,25 @@ final class P4kLaidCorrections {
    * @param correction the correction
    */
   private void lay(@NotNull P4kPlannedCorrection correction) {
-    Record next = correction.applyTo(corrected);
-    if (next == null || !kept.correct(correction.path(), correction.index(), correction.value())) {
+    P4kPlannedCorrection.Change change = correction.applyTo((Record) raw, corrected, effective);
+    if (change == null
+        || !kept.correct(
+            change.observation().address(), correction.index(), change.replacement())) {
       unreached.add(correction);
-    } else if (Objects.equals(correction.raw(), correction.value())
-        && (correction.removal() || next.equals(corrected))
-        && !correction.removesUnread()
+      return;
+    }
+    Observation observation = change.observation();
+    observations.put(correction, observation);
+    if (Objects.equals(observation.raw(), change.replacement())
+        && (correction.removal() || change.record().equals(corrected))
+        && !correction.removesUnread(observation.raw())
         && !kept.reachedBy(correction.path())
         && !P4kUnreadStats.cover(raw, correction.path().place())) {
-      fixed.add(correction);
-    } else {
-      applied.add(correction);
-      corrected = next;
+      return;
     }
+    applied.add(correction);
+    effective.record(correction, change);
+    corrected = change.record();
   }
 
   /**
@@ -139,13 +151,41 @@ final class P4kLaidCorrections {
   }
 
   /**
-   * Tells whether the catalogue states a correction's value itself.
+   * Tells whether an applied change still contributes to the final record.
+   *
+   * @param correction the applied step
+   * @return whether no later step replaced or removed its target
+   */
+  boolean effective(@NotNull P4kPlannedCorrection correction) {
+    return effective.contains(correction);
+  }
+
+  /**
+   * Resolves the final position or key for an Exchange marker.
+   *
+   * @param step the applied step
+   * @param observation its original target
+   * @return the resolved path, or {@code null} for an unselected or superseded field
+   */
+  @Nullable
+  String placementPath(@NotNull P4kPlannedCorrection step, @NotNull Observation observation) {
+    if (step.path().segments().stream().noneMatch(segment -> segment.selector() != null)
+        || !effective(step)) {
+      return null;
+    }
+    P4kCorrectionPath path = effective.placementPath(observation.address(), step.index() != null);
+    return P4kStoredCorrectionPath.of(corrected, path);
+  }
+
+  /**
+   * Identifies the export entry used for a correction and its review case.
    *
    * @param correction the correction
-   * @return {@code true} when it does
+   * @return the observation, or {@code null} if the step could not be stored
    */
-  boolean isFixed(@NotNull P4kPlannedCorrection correction) {
-    return fixed.contains(correction);
+  @Nullable
+  Observation observation(@NotNull P4kPlannedCorrection correction) {
+    return observations.get(correction);
   }
 
   /**
@@ -168,12 +208,15 @@ final class P4kLaidCorrections {
   private Set<P4kPlannedCorrection> unfit() {
     Set<P4kPlannedCorrection> unfit = new LinkedHashSet<>(unreached);
     P4kRecordCorrections corrections = forReconcilers();
+    Record allTiers =
+        applied.stream().anyMatch(P4kTierCosts::removesTier) ? withEveryTier(applied) : corrected;
     applied.stream()
         .filter(correction ->
             !P4kUnreadStats.settled(corrected(), corrections, correction.path().place())
-                || !kept.holds(correction.path(), corrected)
+                || !kept.holds(
+                    Objects.requireNonNull(observations.get(correction)).address(), corrected)
                 || P4kRecordPaths.isUnread(corrected, correction.path())
-                || leavesCostsUnread(correction))
+                || leavesCostsUnread(correction, allTiers))
         .forEach(unfit::add);
     if (unfit.isEmpty() && !P4kTierCosts.firstGivesRecipe(corrected)) {
       applied.stream().filter(P4kTierCosts::removesTier).forEach(unfit::add);
@@ -190,10 +233,12 @@ final class P4kLaidCorrections {
    * costs on their own; when none is either, all of the tier.
    *
    * @param correction the correction
+   * @param allTiers the corrected record before any removal of a tier
    * @return {@code true} when the run leaves the correction out
    */
-  private boolean leavesCostsUnread(@NotNull P4kPlannedCorrection correction) {
-    if (storesTier(withEveryTier(applied), correction)) {
+  private boolean leavesCostsUnread(
+      @NotNull P4kPlannedCorrection correction, @NotNull Record allTiers) {
+    if (storesTier(allTiers, correction)) {
       return false;
     }
     List<P4kPlannedCorrection> causing =

@@ -93,7 +93,7 @@ record ExchangeCatalogContractScenarioPlacement(
   @Nullable
   @Override
   public String pointer(@NotNull CatalogueCorrection correction) {
-    String path = correction.exportPath();
+    String path = correction.placementPath();
     boolean entry = correction.index() != null;
     if (!entry && "className".equals(path)) {
       return !publicOnly || scenario.className().unencrypted() ? "/className" : null;
