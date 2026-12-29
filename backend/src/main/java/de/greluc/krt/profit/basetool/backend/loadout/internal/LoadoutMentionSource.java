@@ -51,6 +51,12 @@ public class LoadoutMentionSource implements PersonMentionSource {
         new Target(AREA, "loadout_value_report", "report_text", "id", null));
   }
 
+  /**
+   * Exempts the Build a loadout was saved for, the port name of a note's slot, and the ids and
+   * counters a status recheck compares.
+   *
+   * @return the three columns
+   */
   @Override
   public @NotNull Set<String> exemptColumns() {
     return Set.of(
@@ -62,7 +68,8 @@ public class LoadoutMentionSource implements PersonMentionSource {
         "loadout_value_report.value_kind",
         "loadout_value_report.build_version",
         "loadout_value_report.outcome",
-        "loadout_value_report.setup");
+        "loadout_value_report.setup",
+        "loadout_status_recheck.judged");
   }
 
   /**

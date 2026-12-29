@@ -156,12 +156,20 @@ class FakeListElement {
  * @param {string} [page.address] the address's query
  * @param {Record<string, string>} [page.stored] the browser's storage
  * @param {boolean} [page.denied] whether the browser denies the storage
+ * @param {(url: string) => void} [page.navigate] the live list's navigation
  * @param {{ key: string, names: string[] }} [page.remember] the remembered selects
  * @param {string} [page.faction] the faction the server rendered as chosen
  * @returns {object} the harness: the recorded swaps, the controls, the form, a click on the list
  *     and the clock
  */
-function load({ address = '', stored = {}, denied = false, remember, faction: chosen = '' } = {}) {
+function load({
+    address = '',
+    stored = {},
+    denied = false,
+    remember,
+    navigate,
+    faction: chosen = '',
+} = {}) {
     const search = new FakeInput('search', 'search', '', 'member-hangar-ship-filter');
     const kinds = ['', 'SHIP', 'LOANER'].map((value) => new FakeInput('radio', 'kind', value));
     kinds[0].checked = true;
@@ -215,6 +223,7 @@ function load({ address = '', stored = {}, denied = false, remember, faction: ch
         searchId: 'member-hangar-ship-filter',
         listPath: LIST,
         remember,
+        navigate,
     });
     /**
      * Moves the clock on, running every timer that falls due.
@@ -297,6 +306,16 @@ test('the search waits for the pause, then swaps the list in place with every fi
     h.advance(1);
     assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&kind=LOANER&sort=name&size=50`]);
     assert.equal(h.ui.swaps[0].history, true, 'the address bar keeps the filter');
+});
+
+test('a live list owns the search and reset reads', () => {
+    const seen = [];
+    const h = load({ navigate: (url) => seen.push(url) });
+    h.type('Cutlass');
+    h.advance(PAUSE);
+    h.click(new FakeListElement('empty-state-action', `${LIST}?size=50`));
+    assert.deepEqual(seen, [`${LIST}?search=Cutlass&sort=name&size=50`, `${LIST}?size=50`]);
+    assert.deepEqual(urls(h.ui), []);
 });
 
 test('a keystroke within the pause restarts it, so one swap follows the last one', () => {

@@ -145,6 +145,7 @@ alertmanager, exporters). Derive, never transcribe:
 | `basetool-restore-drill.timer` | Sun 05:30 | `restore-drill.sh` — see [`backup.md`](backup.md) |
 | `basetool-container-cleanup.timer` | Sat 02:00 UTC | `container-cleanup.sh` — see [Weekly cleanup](#weekly-container-cleanup) |
 | `basetool-cert-expiry.timer` | daily 03:40 | `cert-expiry-metrics.py` as root |
+| `basetool-ci-metrics.timer` | every 30 min | `ci_metrics.py` as `deploy` — [policy monitoring](ci-policy-monitor.md) |
 | `basetool-container-metrics.timer` | every 30 s | `cgroup-container-metrics.py` as root |
 | `basetool-edge-firewall-metrics.timer` | every 60 s | `edge-firewall-metrics.py` as `deploy`, with `CAP_NET_ADMIN` alone (ambient) |
 
@@ -541,6 +542,9 @@ monitoring units are derived from the unit directory rather than listed.
 
 ## Releases and promotion
 
+For disputed inputs, signing identities, outages or incomplete evidence, follow the
+[supply chain incident runbook](supply-chain-response.md) before publishing, retrying or promoting.
+
 ### Cutting a release
 
 Two phases, PR-based; no hand-pushed tag, no tag ever moved.
@@ -554,9 +558,11 @@ Two phases, PR-based; no hand-pushed tag, no tag ever moved.
    component list, and each module's `verifyCyclonedxBom` fails the run unless its BOM lists
    exactly the resolved runtime classpath, project dependencies such as `logging-support` included
    (REQ-OPS-025).
-2. **Merge that PR.** `release-publish.yml` creates the tag once, at the merge commit, publishes the
-   GitHub Release with the eight SBOM files (backend, frontend, ingest, keycloak-spi — REQ-OPS-025),
-   attests them (REQ-OPS-023), and the tag push fires `release-images.yml`.
+2. **Merge that PR.** `release-publish.yml` creates the tag once at the merge commit.
+   The tag push starts `release-images.yml`. After a successful image run, the publisher
+   attests the eight SBOM files (backend, frontend, ingest, keycloak-spi — REQ-OPS-025)
+   and the [release evidence inventory](release-evidence.md) together (REQ-OPS-023, REQ-OPS-088).
+   Check all nine assets and their immutable publication before promotion.
 
 The tag run **does not rebuild**: it cosign-verifies and re-tags the `:sha-<short>` digest `main`
 already built, so `:X.Y.Z` and `:sha-<short>` are the same bytes (REQ-OPS-021, ADR-0137). Any doubt
@@ -570,8 +576,9 @@ superseded" in its summary), so a busy merge day no longer queues one full pipel
 skipped commit has no `:sha-<short>` tag. A release commit's run never skips.
 The checkout-free `tag` job uses the **`basetool-release` GitHub App** after the
 `detect` job confirms a merged release PR on `main`. Its short-lived token creates the
-version tag at the merge commit and triggers `release-images.yml`. An existing tag pointing
-elsewhere stops the workflow. Only the release environment holds the tag credential after
+version tag at the merge commit and triggers `release-images.yml`. The job resolves an existing
+lightweight or annotated tag to the same merge. A failed lookup or different target stops
+publication. Never move a conflicting tag. Only the release environment holds the tag credential after
 cutover. The separate `publish` job attests and uploads the assets.
 
 See the [CI runbook](ci-trust.md) for the restricted `maintenance` environment, federation,
@@ -579,6 +586,51 @@ release App isolation, secret retirement and recovery. The version ruleset reser
 exception for the release App and the owner. Never add the maintenance App to that list.
 
 Nothing is deployed yet: `:stable` still names the previous release.
+
+### Retrying immutable publication
+
+Keep [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+enabled. Re-run the original **Release · Publish** workflow for the merged release PR after a
+transient failure. A retry resolves the same tag and checks all nine file names, sizes, upload
+states and SHA-256 digests. It verifies the original signed archive against the merge and
+independent trust roots. A draft can be invisible to the read-only collector. When staging
+artifacts have expired, the writer may proceed only with a verified archive from the draft.
+It attests the same ZIP bytes separately and verifies that proof before changing the draft.
+The job summary distinguishes an existing verified
+release from a newly published one. A complete immutable release requires no writes.
+
+Only a draft created by GitHub Actions for this workflow run with the expected title, generated
+notes and run marker may be resumed. The writer addresses the draft by ID, uploads missing
+files only, then reads back all nine and checks the tag again before publishing. It checks the
+published files and immutable flag once more. A draft can remain after an interrupted upload.
+
+Stop promotion on an unexpected draft, changed tag, incomplete published release, conflicting
+file or missing digest. Preserve the workflow result and release ID for the owner. Check the
+original merge and signed provenance. Resolve any settings drift before retrying. Never replace
+a tag or file to force a retry. If the published artifact is wrong, prepare a new version through
+the regular release PR process.
+
+### Release index verification
+
+In **Release Images**, compare the six indexes in the assembly summary with the publish
+summary. Each new service index also lists its two scanned runtime digests. A reused
+index must equal the corresponding digest in the verified plan. The two bundles always
+come from this run. Inspect the signatures and GitHub provenance by digest as described
+in [Verifying releases](../.github/SECURITY.md). The registry tag `:assembly` is temporary
+Buildx workspace. Never select it for deployment.
+
+If a platform, source revision or attestation is missing, leave the rolling tags untouched.
+Check the failing job and the registry by digest. For a build or assembly error, rerun
+the complete workflow from the reviewed ref. A manual run rebuilds all images.
+If tag publication stops partway through, compare the affected tag and digest against the
+signing summary and confirm no newer run owns the target. Retry the failed publication
+only when the selected indexes are still the intended release. Keep promotion paused until
+every destination agrees. A newer release takes precedence over a stale retry.
+
+Inspect the `merge`, `sign` and `publish` conclusions in Actions. The release owner checks
+these before a promotion. Verify one new build and one reuse run on protected refs after
+a workflow change. Record the six digest matches, the two platform checks per service,
+and the signature and provenance results. No host action is needed to validate publication.
 
 ### Before a promotion: the host scripts
 
@@ -714,7 +766,7 @@ The `resolve` job turns the version into the six artifacts' manifest digests onc
 its summary; every gate below and the re-tag use exactly those digests, and the approval record
 repeats them, so a tag moved during the run changes nothing (ADR-0155 Amendment 1).
 
-Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
+Four gates protect the promotion (REQ-OPS-002, REQ-OPS-024, REQ-OPS-036, REQ-OPS-045).
 
 1. **Vulnerability scan** of the three app images and the Keycloak image at the resolved digests, both
    architectures, failing on a fixed HIGH/CRITICAL finding. Break-glass: `-f allow_vulnerable=true`,
@@ -724,15 +776,18 @@ Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
    `-f host_scripts_installed=true` after the role run (see
    [Before a promotion: the host scripts](#before-a-promotion-the-host-scripts)), which the approval
    record repeats.
-3. **Approval** by the required reviewer on the `production` GitHub Environment (one `approve` job).
-4. **Signature and one release** — cosign-verify all six artifacts against the anchored
-   `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` identity, require that they are one
-   release — each built from one commit C or signed by the release-images run of C, which is how a
-   re-tagged, unchanged image belongs to a later release — and only then re-tag all six to
-   `:stable` in a single job (REQ-OPS-036, ADR-0440). `promote-testing.yml` runs the same check
-   before it moves `:testing`.
+3. **Signatures and provenance.** Verify all six signatures and require one release
+   (REQ-OPS-036, ADR-0440). Both architectures must identify the same source per image.
+   For each digest, check the GitHub build attestation from the protected release workflow at
+   that source. Require another attestation from the selected release when it reuses an image.
+   Check the six-artifact summary before approving. On a missing or invalid record, inspect the
+   corresponding build and signing jobs and rerun verification after evidence is available.
+   If a record is unavailable, rebuild through the trusted pipeline before promotion.
+4. **Approval.** The required reviewer on the production environment authorizes moving the
+   checked digests to `:stable` in a single job. The testing workflow requires the same evidence
+   before its environment record and the move to `:testing`.
 
-The host enforces the same on its side: `deploy.sh` refuses a target set that is not one release (or
+The host independently enforces release consistency. `deploy.sh` refuses a target set that is not one release (or
 whose labels cannot be read) and the next timer tick retries, so a promotion that is half done never
 reaches the stack. Its log names the release (`one release of <commit>`) and which images that
 release's run re-tagged from an earlier build. A tick that lands while `promote` is still moving the six tags sees such a

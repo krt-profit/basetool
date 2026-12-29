@@ -1,10 +1,9 @@
 name: Re-tag a signature-verified digest
 
 description: >
-  Takes the manifest digest the caller pinned, or resolves <image>:<source-tag> to one,
-  cosign-verifies that digest against this repository's release-images.yml keyless identity, and
-  moves <image>:<target-tag> onto it. The promotion step shared by promote.yml (:stable) and
-  promote-testing.yml (:testing).
+  Checks the pinned digest against this repository's release-images.yml keyless identity
+  and verifies the registry's response when moving the stable or testing tag.
+  The caller installs the pinned cosign release before verification.
 
 inputs:
   module:
@@ -14,12 +13,8 @@ inputs:
     description: The tag whose digest is promoted (e.g. "1.4.3", "sha-abc1234", "stable").
     required: true
   source-digest:
-    description: >-
-      The manifest digest (sha256:…) the caller resolved once for the whole run. When set, the
-      action never reads source-tag again, so a tag moved after that resolution cannot change what
-      is verified and re-tagged; source-tag then only names the release in the summary.
-    required: false
-    default: ''
+    description: The manifest digest resolved once for the whole run.
+    required: true
   target-tag:
     description: The rolling tag to move onto that digest ("stable" or "testing").
     required: true
@@ -46,12 +41,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install cosign
-      uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
-      with:
-        cosign-release: v3.1.7
-
-    - name: Resolve source digest
+    - name: Require the pinned source digest
       id: resolve
       shell: bash
       env:
@@ -60,29 +50,12 @@ runs:
         PINNED: ${{ inputs.source-digest }}
       run: |
         set -euo pipefail
-        if [ -n "${PINNED}" ]; then
-          if ! [[ "${PINNED}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::source-digest '${PINNED}' is not a sha256 manifest digest" >&2
-            exit 1
-          fi
-          echo "digest=${PINNED}" >> "$GITHUB_OUTPUT"
-          echo "Source: ${IMAGE}@${PINNED} (pinned by the caller for ${VERSION})"
-          exit 0
-        fi
-        DIGEST=""
-        for attempt in 1 2 3; do
-          if DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{.Manifest.Digest}}'); then
-            if [ -n "${DIGEST}" ]; then break; fi
-          fi
-          echo "::warning::digest lookup attempt ${attempt} failed for ${IMAGE}:${VERSION}; retrying" >&2
-          sleep $((attempt * 10))
-        done
-        if [ -z "${DIGEST}" ]; then
-          echo "::error::could not resolve ${IMAGE}:${VERSION} after 3 attempts" >&2
+        if ! [[ "$PINNED" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          echo "::error::A pinned source digest is required"
           exit 1
         fi
-        echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
-        echo "Source: ${IMAGE}:${VERSION} → ${DIGEST}"
+        printf 'digest=%s\n' "$PINNED" >> "$GITHUB_OUTPUT"
+        echo "Source: ${IMAGE}@${PINNED} (pinned by the caller for ${VERSION})"
 
     - name: Verify source image signature (cosign keyless)
       shell: bash
@@ -130,10 +103,8 @@ runs:
         TARGET: ${{ inputs.target-tag }}
       run: |
         set -euo pipefail
-        docker buildx imagetools create \
-          --tag "${IMAGE}:${TARGET}" \
-          "${IMAGE}@${SOURCE_DIGEST}"
-        echo "Promoted ${SOURCE_DIGEST} → ${IMAGE}:${TARGET}"
+        [[ "$TARGET" == stable || "$TARGET" == testing ]]
+        bash "$GITHUB_ACTION_PATH/retag.sh" "$IMAGE" "$SOURCE_DIGEST" "$IMAGE:$TARGET"
 
     - name: Summarise
       if: ${{ inputs.verify-only != 'true' }}

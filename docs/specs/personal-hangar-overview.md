@@ -829,7 +829,8 @@ lists as in the game and not hidden (REQ-P4K-013), and the concept ships that ar
 does not appear, and neither does a hidden manufacturer. Every manufacturer the filter offers
 therefore leaves at least one ship type to choose. The Fan Kit marks beside the picker
 (REQ-P4K-022) cover the same manufacturers, which include the maker of every offered ship type the
-catalogue lists.
+catalogue lists. Rebuilding the options MUST preserve the chosen ship type while it is still
+offered, including when restoring a draft (REQ-FE-041). Excluding that type clears the selection.
 
 **Acceptance**
 
@@ -838,9 +839,13 @@ catalogue lists.
   *`ShipPickerManufacturersTest`.*
 - [x] Both dialogs render only the manufacturers of the offered ship types.
   *`HangarPageControllerMvcTest`, `MemberHangarPageControllerTest`.*
+- [x] Restoring the filter keeps the selected type even with several choices in the same group.
+  Excluding it selects the empty option and sends one change event.
+  *`HangarDialogDraftE2eTest`, `ship-type-picker.test.mjs`.*
 
 **Enforced by:** `ShipPickerManufacturersTest`, `HangarPageControllerMvcTest`,
-`MemberHangarPageControllerTest` · **Code:** `ShipPickerManufacturers`,
+`MemberHangarPageControllerTest`, `HangarDialogDraftE2eTest`, `ship-type-picker.test.mjs` ·
+**Code:** `ShipPickerManufacturers`, `hangar/ship-type-picker.js`,
 `HangarPageController#viewHangar`, `MemberHangarPageController#viewMemberHangar`,
 `templates/hangar/hangar.html`, `templates/hangar/member-hangar.html`
 
@@ -868,6 +873,10 @@ starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows
 **Acceptance**
 
 - [x] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
+  A live change to a ship or loadout waits for an in-flight filter or page change and reads
+  the resulting list address. When a swap removes a focused link, recheck any newer hangar and
+  catalogue changes held by that focus. A successful swap covers both kinds of changes that
+  predate the request. A filter does not consume a signal for an open dialog.
   *`ShipRepositoryPersonalHangarTest`, `HangarLocationFilterMvcTest`,
   `krt-location-filter.test.mjs`, `hangar-page.test.mjs`.*
 - [x] A link with a `locationId` beats the remembered choice. *`krt-list-filter.test.mjs`.*

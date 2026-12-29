@@ -66,17 +66,30 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
+      - name: Load the pinned runner egress policy
+        id: egress
+        env:
+          POLICY_HASH: aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+          CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          curl -q --proto '=https' -fsS --max-time 25 --retry 2 -o "$policy" \
+            "https://raw.githubusercontent.com/krt-profit/basetool/$GITHUB_WORKFLOW_SHA/.github/scripts/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" start
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
-        with:
-          cosign-release: v3.1.7
 
       - name: Attest the controller
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
@@ -94,3 +107,19 @@ jobs:
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$INPUT_HASH" =~ ^[0-9a-f]{64}$ ]]
           cosign sign --yes -a "controller-inputs=$INPUT_HASH" "$IMAGE@$DIGEST"
           printf 'Controller image %s@%s\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report destination counts and remove the egress policy
+        id: egress_result
+        if: ${{ always() && steps.egress.outputs.mode != '' }}
+        env:
+          POLICY_HASH: aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+          CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" finish
+
+      - name: Clean egress trial sign aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'

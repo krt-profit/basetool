@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.regex.Pattern;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -37,6 +39,12 @@ import org.junit.jupiter.params.provider.ValueSource;
  * apostrophe; a literal one is written {@code ''} in the Keycloak theme bundles.
  */
 class KeycloakThemeMessagesTest {
+
+  private static final String GERMAN =
+      "keycloak-theme/krt-theme/login/messages/messages_de.properties";
+
+  /** A possessive or dative that only the formal address capitalises. */
+  private static final Pattern FORMAL_ADDRESS = Pattern.compile("\\b(?:Ihnen|Ihre?[mnrs]?)\\b");
 
   /** A single apostrophe that is not half of a doubled one. */
   private static final Pattern LONE_APOSTROPHE = Pattern.compile("(?<!')'(?!')");
@@ -48,17 +56,9 @@ class KeycloakThemeMessagesTest {
    * @throws IOException if the bundle cannot be read
    */
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "keycloak-theme/krt-theme/login/messages/messages_de.properties",
-        "keycloak-theme/krt-theme/login/messages/messages_en.properties"
-      })
+  @ValueSource(strings = {GERMAN, "keycloak-theme/krt-theme/login/messages/messages_en.properties"})
   void noMessageHoldsALoneApostrophe(String bundle) throws IOException {
-    Properties messages = new Properties();
-    try (Reader reader =
-        Files.newBufferedReader(RepositoryPaths.resolve(bundle), StandardCharsets.UTF_8)) {
-      messages.load(reader);
-    }
+    Properties messages = load(bundle);
     List<String> broken = new ArrayList<>();
     messages.forEach((key, value) -> {
       if (LONE_APOSTROPHE.matcher(value.toString()).find()) {
@@ -69,5 +69,29 @@ class KeycloakThemeMessagesTest {
     assertThat(broken)
         .as("messages in %s with an apostrophe MessageFormat drops", bundle)
         .isEmpty();
+  }
+
+  /**
+   * The German sign-in page addresses the member informally like the rest of the theme, in the
+   * title Keycloak words formally by default too.
+   *
+   * @throws IOException if the bundle cannot be read
+   */
+  @Test
+  void theGermanBundleAddressesTheMemberInformally() throws IOException {
+    Properties messages = load(GERMAN);
+
+    assertThat(messages.getProperty("loginAccountTitle")).isEqualTo("Bei deinem Konto anmelden");
+    assertThat(messages.values())
+        .noneMatch(message -> FORMAL_ADDRESS.matcher(message.toString()).find());
+  }
+
+  private static @NotNull Properties load(@NotNull String bundle) throws IOException {
+    Properties messages = new Properties();
+    try (Reader reader =
+        Files.newBufferedReader(RepositoryPaths.resolve(bundle), StandardCharsets.UTF_8)) {
+      messages.load(reader);
+    }
+    return messages;
   }
 }

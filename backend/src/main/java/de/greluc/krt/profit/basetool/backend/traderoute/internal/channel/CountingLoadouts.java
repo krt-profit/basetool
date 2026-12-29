@@ -57,20 +57,7 @@ class CountingLoadouts {
                 .collect(Collectors.toUnmodifiableSet()),
             memberId);
     return route ->
-        namesOne(route)
-            || countedOne(route)
-            || shipsFlyingTheirActiveOne(route).anyMatch(marked::contains);
-  }
-
-  private static boolean namesOne(@NotNull RouteContent route) {
-    return route.getRequest().ships().stream()
-        .anyMatch(
-            ship -> ship.loadout() != null && ship.loadout().kind() == RouteLoadoutKind.STORED);
-  }
-
-  private static boolean countedOne(@NotNull RouteContent route) {
-    return route.getShips().stream()
-        .anyMatch(ship -> ship.loadout() != null && ship.loadout().loadoutId() != null);
+        route.holdings().loadout() || shipsFlyingTheirActiveOne(route).anyMatch(marked::contains);
   }
 
   @NotNull

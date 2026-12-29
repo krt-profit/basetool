@@ -66,6 +66,7 @@ class ItemReconciliationServiceTest {
   @Mock private SyncReportService reports;
   @Mock private P4kMergeConflictRecorder p4kConflicts;
   @Mock private AuditRecorder auditRecorder;
+  @Mock private ItemSelectabilityAnnouncer selectability;
   @Mock private LockWaitBound waitBound;
 
   @Test
@@ -491,6 +492,27 @@ class ItemReconciliationServiceTest {
   }
 
   @Test
+  void aTwinWhoseListingGivesASourcelessGameRowASource_announcesTheGameRow() {
+    GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
+    twin.setUexItemId(92);
+    GameItem target = item(GameItemSourceSystem.WIKI_ONLY);
+    target.setExternalUuid(UUID.randomUUID());
+    target.setScwikiDeletedAt(Instant.EPOCH);
+    when(items.lockReconciliationRows(any())).thenReturn(List.of(twin, target));
+    when(redirects.snapshot(twin.getId(), target.getId())).thenReturn("{}");
+
+    assertThat(
+            service()
+                .mergeUexTwin(
+                    pair(twin, target, UexItemTwinRule.GAME_UUID), census(92), UUID.randomUUID()))
+        .isTrue();
+
+    ArgumentCaptor<ItemSelectability> before = ArgumentCaptor.captor();
+    verify(selectability).announceChanges(before.capture());
+    assertThat(before.getValue().changed()).containsExactly(target.getId());
+  }
+
+  @Test
   void aTwinIsNotMergedIntoARowThatIsNoGameRow() {
     GameItem twin = item(GameItemSourceSystem.UEX_ONLY);
     twin.setUexItemId(92);
@@ -539,6 +561,7 @@ class ItemReconciliationServiceTest {
         reports,
         p4kConflicts,
         auditRecorder,
+        selectability,
         waitBound);
   }
 

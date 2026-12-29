@@ -76,26 +76,9 @@ jobs:
         with:
           version: ${{ inputs.version }}
 
-  approve:
-    name: Record testing promotion
-    needs: [validate-inputs, resolve]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: testing
-    permissions: {}
-    steps:
-      - name: Record promotion
-        env:
-          VERSION: ${{ inputs.version }}
-          DIGESTS: ${{ needs.resolve.outputs.digests }}
-        run: |
-          echo "Digests of '${VERSION}' to promote:"
-          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
-          echo "Testing promotion of '${VERSION}' recorded — proceeding to verify and re-tag :testing."
-
   verify:
     name: Verify ${{ matrix.module }}
-    needs: [approve, resolve]
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -108,6 +91,12 @@ jobs:
         module: [backend, frontend, ingest, keycloak, config, keycloak-spi]
 
     steps:
+      - &cosign
+        name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
@@ -134,10 +123,11 @@ jobs:
     name: One release, six artifacts
     needs: [verify, resolve]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: read
+      attestations: read
 
     steps:
       - name: Log in to GHCR
@@ -158,9 +148,26 @@ jobs:
         with:
           digests: ${{ needs.resolve.outputs.digests }}
 
+  approve:
+    name: Record testing promotion
+    needs: [validate-inputs, resolve, same-revision]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: testing
+    permissions: {}
+    steps:
+      - name: Record promotion
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
+        run: |
+          echo "Digests of '${VERSION}' to promote:"
+          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
+          echo "Testing promotion of '${VERSION}' recorded — proceeding to re-tag :testing."
+
   promote:
     name: Promote ${{ matrix.module }}
-    needs: [same-revision, resolve]
+    needs: [approve, same-revision, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -173,18 +180,33 @@ jobs:
         module: [backend, frontend, ingest, keycloak, config, keycloak-spi]
 
     steps:
+      - name: Checkout the shared promotion action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - *cosign
+
+      - name: Load the pinned runner egress policy
+        id: egress
+        env:
+          POLICY_HASH: aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+          CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          curl -q --proto '=https' -fsS --max-time 25 --retry 2 -o "$policy" \
+            "https://raw.githubusercontent.com/krt-profit/basetool/$GITHUB_WORKFLOW_SHA/.github/scripts/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" start
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Checkout the shared promotion action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          sparse-checkout: .github/actions
-          persist-credentials: false
 
       - name: Verify and re-tag as :testing
         uses: ./.github/actions/retag-verified-digest
@@ -193,3 +215,19 @@ jobs:
           source-tag: ${{ inputs.version }}
           source-digest: ${{ fromJSON(needs.resolve.outputs.digests)[matrix.module] }}
           target-tag: testing
+
+      - name: Report destination counts and remove the egress policy
+        id: egress_result
+        if: ${{ always() && steps.egress.outputs.mode != '' }}
+        env:
+          POLICY_HASH: aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+          CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" finish
+
+      - name: Clean egress trial promote aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'

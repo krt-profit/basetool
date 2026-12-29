@@ -99,22 +99,21 @@ class AdminExchangeClientsE2eTest {
         page.locator("#xc-displayName").fill("E2E Exchange Client");
         page.locator("input[name='capability'][value='exchange.stock.read']").check();
         awaitRegistryRefresh(page, page.locator("#xc-form button[type='submit']")::click);
-        Locator row = rowOf(page, "E2E Exchange Client");
+        Locator row = rowOf(page, clientId);
         assertThat(row).hasAttribute("data-status", "ACTIVE");
 
         awaitRegistryRefresh(
             page,
             () -> {
-              rowOf(page, "E2E Exchange Client").locator("[data-xc-suspend]").click();
+              rowOf(page, clientId).locator("[data-xc-suspend]").click();
               confirmAs(page, "data-confirm-suspend-ok");
             });
-        assertThat(rowOf(page, "E2E Exchange Client")).hasAttribute("data-status", "SUSPENDED");
+        assertThat(rowOf(page, clientId)).hasAttribute("data-status", "SUSPENDED");
 
-        awaitRegistryRefresh(
-            page, rowOf(page, "E2E Exchange Client").locator("[data-xc-activate]")::click);
-        assertThat(rowOf(page, "E2E Exchange Client")).hasAttribute("data-status", "ACTIVE");
+        awaitRegistryRefresh(page, rowOf(page, clientId).locator("[data-xc-activate]")::click);
+        assertThat(rowOf(page, clientId)).hasAttribute("data-status", "ACTIVE");
 
-        rowOf(page, "E2E Exchange Client").locator("[data-xc-edit]").click();
+        rowOf(page, clientId).locator("[data-xc-edit]").click();
         assertThat(page.locator("#xc-clientId")).isDisabled();
         assertThat(page.locator("#xc-clientId")).hasValue(clientId);
         page.locator("input[name='capability'][value='exchange.blueprints.read']").check();
@@ -124,7 +123,7 @@ class AdminExchangeClientsE2eTest {
               page.locator("#xc-form button[type='submit']").click();
               confirmAs(page, "data-confirm-widen-ok");
             });
-        assertThat(rowOf(page, "E2E Exchange Client").locator(".xc-capabilities li")).hasCount(3);
+        assertThat(rowOf(page, clientId).locator(".xc-capabilities li")).hasCount(3);
 
         String before = page.locator("#xc-switch").getAttribute("data-enabled");
         flipSwitch(page);
@@ -136,7 +135,7 @@ class AdminExchangeClientsE2eTest {
         awaitRegistryRefresh(
             page,
             () -> {
-              rowOf(page, "E2E Exchange Client").locator("[data-xc-suspend]").click();
+              rowOf(page, clientId).locator("[data-xc-suspend]").click();
               confirmAs(page, "data-confirm-suspend-ok");
             });
 
@@ -158,6 +157,7 @@ class AdminExchangeClientsE2eTest {
    * finds the start still disabled and the client still active, all without a reload (REQ-XCH-034).
    */
   @Test
+  @Tag("browser-sensitive")
   void theBulkUndoChecksItsScopeBeforeItCanStart() {
     String baseUrl = STACK.baseUrl();
     String clientId =
@@ -177,16 +177,17 @@ class AdminExchangeClientsE2eTest {
         page.locator("#xc-displayName").fill("E2E Undo Client");
         awaitRegistryRefresh(page, page.locator("#xc-form button[type='submit']")::click);
 
-        rowOf(page, "E2E Undo Client").locator("[data-xc-undo]").click();
+        rowOf(page, clientId).locator("[data-xc-undo]").click();
         assertThat(page.locator("#xc-undo-modal")).isVisible();
         assertThat(page.locator("#xc-undo-client")).hasText("E2E Undo Client");
         assertThat(page.locator("#xc-undo-submit")).isDisabled();
         page.locator("#xc-undo-check").click();
         assertThat(page.locator("#xc-undo-preview")).isVisible();
+        assertThat(page.locator("#xc-undo-preview")).isFocused();
         assertThat(page.locator("#xc-undo-submit")).isDisabled();
         page.keyboard().press("Escape");
 
-        assertThat(rowOf(page, "E2E Undo Client").locator("[data-xc-suspend]")).hasCount(1);
+        assertThat(rowOf(page, clientId).locator("[data-xc-suspend]")).hasCount(1);
         assertThat(page.locator(".notification-toast.error-toast")).hasCount(0);
         assertEquals(
             Boolean.TRUE,
@@ -227,16 +228,16 @@ class AdminExchangeClientsE2eTest {
   }
 
   /**
-   * Locates the table row of a client by its display name.
+   * Locates the table row of a client by its client id, which no other row carries.
    *
    * @param page the registry page
-   * @param displayName the client's display name
+   * @param clientId the client's id
    * @return the row
    */
-  private static Locator rowOf(Page page, String displayName) {
+  private static Locator rowOf(Page page, String clientId) {
     return page.locator(
         "#xc-table tbody tr",
-        new Page.LocatorOptions().setHas(page.getByText(displayName, exactText())));
+        new Page.LocatorOptions().setHas(page.getByText(clientId, exactText())));
   }
 
   /**

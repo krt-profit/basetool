@@ -35,7 +35,7 @@ import org.springframework.validation.annotation.Validated;
  * @param responseTimeout overall WebClient response timeout
  * @param exportResponseTimeout response timeout applied per request to data-export downloads, which
  *     take long
- * @param readTimeout WebClient socket read timeout
+ * @param readTimeout upper bound on the ordinary HTTP/1.1 response wait and the token socket read
  * @param writeTimeout WebClient socket write timeout
  * @param backendProtocol wire protocol negotiated with the backend (ADR-0161); the SSE relay always
  *     uses HTTP/1.1

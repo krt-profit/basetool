@@ -47,6 +47,7 @@ public class ExchangeTradeRouteOpeningService {
   private final TradeRouteRequestMapper requests;
   private final TradeRouteReferenceReader references;
   private final TradeRouteJobAnswers answers;
+  private final TradeRouteLoadouts loadouts;
 
   /**
    * Computes a saved route anew on its stops.
@@ -64,7 +65,8 @@ public class ExchangeTradeRouteOpeningService {
     gate.requireFurther(ExchangeCapability.TRADE_ROUTES_READ, authentication);
     requests.requireShips(asked.ships(), authentication);
     SavedRouteView route = holdings.saved(asked.savedRouteId(), caller, authentication);
-    TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> ships = shipsOf(asked.ships());
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
+    TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> ships = shipsOf(asked.ships(), access);
     return answers.job(
         TradeRouteLookups.saved(() ->
             ships.calling(() ->
@@ -75,7 +77,8 @@ public class ExchangeTradeRouteOpeningService {
                     ships.value(),
                     new RouteAdmission(
                         route.contentVersion(),
-                        held -> holdings.requireFigures(held, authentication))))));
+                        held -> holdings.requireFigures(held, authentication))))),
+        access);
   }
 
   /**
@@ -92,18 +95,20 @@ public class ExchangeTradeRouteOpeningService {
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
     requests.requireShips(asked.ships(), authentication);
-    TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> ships = shipsOf(asked.ships());
+    TradeRouteLoadoutAccess access = loadouts.of(authentication);
+    TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> ships = shipsOf(asked.ships(), access);
     return answers.job(
         TradeRouteLookups.shared(() ->
             ships.calling(() ->
                 planning.openShared(
-                    caller.member(), TradeRouteChannel.of(caller), asked.code(), ships.value()))));
+                    caller.member(), TradeRouteChannel.of(caller), asked.code(), ships.value()))),
+        access);
   }
 
   @NotNull
   private TradeRouteReferenceReader.Resolved<List<RouteShipEntry>> shipsOf(
-      @Nullable List<ExchangeTradeShipEntryDto> asked) {
+      @Nullable List<ExchangeTradeShipEntryDto> asked, @NotNull TradeRouteLoadoutAccess access) {
     return references.resolve(
-        known -> asked == null ? List.of() : requests.ships(asked, SHIPS, known));
+        known -> asked == null ? List.of() : requests.ships(asked, SHIPS, known, access));
   }
 }

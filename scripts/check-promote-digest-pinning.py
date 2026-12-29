@@ -18,6 +18,7 @@ the promoted content. The checker refuses:
 3. a Trivy step whose ``image-ref`` does not come from ``needs.resolve.outputs.digests``;
 4. a ``retag-verified-digest`` step without a ``source-digest`` from that output;
 5. a job that reads ``needs.resolve`` without listing ``resolve`` in its ``needs``.
+6. a tag write that skips the shared Buildx result and destination checks.
 
 Usage:
     python scripts/check-promote-digest-pinning.py [--workflow PATH]...
@@ -76,6 +77,8 @@ def problems_in(workflow: dict) -> list[str]:
                 f"job '{name}' step {index + 1} ({step.get('name', step.get('uses', 'unnamed'))})"
             )
             run = step.get("run") or ""
+            if re.search(r"\bimagetools\s+create\b", run):
+                problems.append(f"{label} skips the verified tag publisher")
             if VERSION_AS_TAG.search(run):
                 problems.append(
                     f"{label} resolves the version tag itself instead of using {DIGESTS_OUTPUT}"

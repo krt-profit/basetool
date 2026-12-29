@@ -1,0 +1,82 @@
+# CI policy monitor
+
+The repository owner runs [Repository policy monitor](https://github.com/krt-profit/basetool/actions/workflows/policy-monitor.yml)
+on protected main. Scheduled runs start at minute 23 every six hours. Manual runs use the same
+ref, environment and workflow identity. A failed monitor is evidence to investigate, never an
+instruction to approve new settings.
+
+## Access and boundaries
+
+The private monitor App is installed only for this repository. It reads repository administration,
+Actions, metadata and organization administration. The last permission exposes organization
+installations to the App. It has no write permission, webhook or stored private key. The only
+federation policy accepts this repository's protected main, `policy-monitor.yml`, the identity
+of the main-only `policy-monitor` environment and a schedule or manual dispatch. Set
+`POLICY_MONITOR_APP_CLIENT_ID` in that environment. Keep it separate from maintenance and
+release identities. Confirm these settings in GitHub when commissioning or rotating the App.
+
+The job compares a reviewed [.github/policy-baseline.json](../.github/policy-baseline.json)
+with fresh GitHub responses. It emits only status per category. No raw metadata, credentials,
+names, approval lists, incident details or response bodies belong in artifacts, logs or metrics.
+
+| Category | Owner verification |
+| --- | --- |
+| rulesets | Check inherited and repository protections, required checks and selected refs. |
+| bypasses | Check the revision of each ruleset. An administrator also verifies the actual bypass list before accepting a new revision. |
+| tags | Review every tag rule, including enforcement and target patterns. |
+| actions | Check SHA pinning, action selection, approval policy and workflow defaults against the reviewed inventory. |
+| installations | Compare App identity, repository selection mode, suspension and permissions. Verify the actual repository list and federation restrictions separately in GitHub. |
+| environments | Check identity, reviewers, administrator bypass, wait timers and branch or tag patterns for each environment. |
+| releases | Check repository release immutability. |
+
+Read-only ruleset responses can omit exception actors. A matching revision means the last
+administrator-reviewed list still belongs to that revision. It does not independently enumerate
+hidden actors. An unexpected revision requires administrator review even if the visible rule
+content looks unchanged. An incomplete API page, missing field or failed request leaves evidence
+incomplete. Recheck the App installation, endpoints and API availability before changing access.
+
+## Review and expiry
+
+1. The repository owner checks the intended change against signed decisions, the live settings
+   and the last trusted baseline. Preserve the old policy and a rollback plan privately. Reject
+   unapproved drift. For exceptions record owner, narrow scope, reason, UTC expiry and removal
+   procedure in the private change record. Arrange the expiry reminder before granting access.
+   Never extend an exception by copying it into the permanent baseline.
+2. On a trusted workstation run `python3 .github/scripts/policy_monitor.py --owner` with an
+   authorized GitHub CLI identity. Use `--owner --candidate` to print only candidate fingerprints.
+   Missing privileges, including organization administration, prevent a complete candidate.
+   An authorized organization owner can independently supply the installation fingerprint.
+   Inspect intended differences privately. Never run this procedure on a candidate branch.
+3. Propose only the approved hashes by reviewed PR with a separate setting-change record.
+   A green PR alone cannot approve a setting or alter the remote baseline. After applying the
+   authorized setting, dispatch the protected workflow. Require all seven checks, complete
+   evidence and a new observation. At expiry remove temporary access, repeat the comparison
+   and confirm recovery. Pause affected publication while a discrepancy remains unexplained.
+
+## Alerts and recovery
+
+The deployment role installs `basetool-ci-metrics.timer`. It reads only public GitHub workflow
+and job conclusions every 30 minutes. No GitHub credential is added to a host. The collector
+uses the original run creation time and the exact attempt. Check the CI panels of **Ops
+automation**, the timer, the node exporter textfile collector and the latest main run together.
+
+| Alert | Threshold | Repository owner response |
+| --- | --- | --- |
+| CiPolicyDrift | critical after 5 minutes | Pause affected publication, preserve the prior baseline, confirm the category and restore authorized settings. |
+| CiPolicyEvidenceMissing | warning after 45 minutes | Check the timer, public API quota, App authorization and all seven workflow steps. Restore the missing source. |
+| CiPolicyEvidenceStale | warning after 5 minutes over 9 hours | Check scheduled runs and GitHub availability. Dispatch a fresh run from protected main. |
+
+Alertmanager groups by alert name, emails the operations receiver immediately for critical alerts
+and after 30 seconds for warnings, suppresses duplicates within the configured repeat interval
+and sends resolutions. An unknown check leaves a confirmed alarm active until a newer observation
+clears that category. Other confirmed changes remain visible even during partial API outages. For recovery require a complete new protected observation, zero drift in
+every category and a resolved notification. Record real delivery separately when commissioning
+the timer on an authorized host.
+
+## Rehearsal
+
+Use the repository self-tests for the workflow contract, the Prometheus rule tests for each
+signal and `python3 .github/scripts/test_ci_delivery.py` for notification delivery. The last
+check uses the pinned Alertmanager, a loopback-only receiver, shortened group intervals and
+synthetic alerts. It cannot deliver external mail. Verify real SMTP and operator receipt only in
+an authorized operational exercise.

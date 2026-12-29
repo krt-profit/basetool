@@ -76,8 +76,26 @@ public class LoadoutTakeOverService {
    */
   public @NotNull LoadoutDto takeOver(
       @NotNull UUID memberId, @NotNull LoadoutTakeOverRequest request) {
-    SharedLoadout shared = opening.open(request.code(), memberId);
-    Ship ship = ships.lockCarrying(memberId, request.shipId());
+    return takeOver(
+        memberId, opening.open(request.code(), memberId), request.shipId(), request.name());
+  }
+
+  /**
+   * Takes an opened loadout over as {@link #takeOver(UUID, LoadoutTakeOverRequest)} does.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @param shared the opened loadout
+   * @param shipId the member's ship
+   * @param name the new loadout's name; a taken one gets a number
+   * @return the new loadout
+   */
+  @NotNull
+  LoadoutDto takeOver(
+      @NotNull UUID memberId,
+      @NotNull SharedLoadout shared,
+      @NotNull UUID shipId,
+      @NotNull String name) {
+    Ship ship = ships.lockCarrying(memberId, shipId);
     if (!ship.getShipType().getId().equals(shared.ship().getShipType().getId())) {
       throw new LoadoutTakeOverRefusedException(
           LoadoutTakeOverProblemCode.LOADOUT_SHARE_OF_OTHER_SHIP_TYPE);
@@ -89,7 +107,7 @@ public class LoadoutTakeOverService {
     }
     return service.takeOver(
         ship,
-        request.name(),
+        name,
         new LoadoutContent(
             equipment, shared.loadout().getBuildVersion(), LoadoutOrigin.TAKEN_OVER));
   }

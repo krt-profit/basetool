@@ -20,7 +20,8 @@ DELAY_SECONDS="${ONE_RELEASE_DELAY_SECONDS:-5}"
 # the run's commit and the first candidate tried.
 MODULES=(config keycloak-spi backend frontend ingest keycloak)
 
-REV_JQ='[.[] | .config.Labels["org.opencontainers.image.revision"]] | map(select(. != null)) | unique | .[0] // ""'
+REV_JQ='[.["linux/amd64"], .["linux/arm64"]] | map(.config.Labels["org.opencontainers.image.revision"]) |
+  if (all(.[]; type == "string" and length > 0) and (unique | length) == 1) then .[0] else "" end'
 
 revision_of() {
   local ref="$1" out attempt
@@ -89,6 +90,10 @@ for candidate in "${revisions[@]}"; do
     membership+=("re-tagged by its run from ${revisions[i]}")
   done
   if [[ -z "${gap}" ]]; then
+    origins="$(printf '%s\n' "${revisions[@]}" | jq -Rsc --arg keys "${MODULES[*]}" '
+      split("\n") as $values | ($keys | split(" ")) | to_entries |
+      map({key: .value, value: $values[.key]}) | from_entries')"
+    echo "origins=${origins}" >>"${GITHUB_OUTPUT}"
     echo "revision=${candidate}" >>"${GITHUB_OUTPUT}"
     echo "one release of ${candidate}"
     {

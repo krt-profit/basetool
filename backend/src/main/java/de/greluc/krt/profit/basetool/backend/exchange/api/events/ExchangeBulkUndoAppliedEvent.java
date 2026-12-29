@@ -30,16 +30,16 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Domain event published once per member and run when an admin's bulk undo restored entries an
+ * Domain event published once per member and run when an admin's bulk undo changed entries an
  * exchange client had written for that member (REQ-XCH-034); the default rule notifies the member.
  *
- * @param userId the member whose entries were restored, the single recipient
+ * @param userId the member whose entries were changed, the single recipient
  * @param runId the bulk undo run
  * @param clientName the registry display name of the client
- * @param restored how many entries were restored
+ * @param changed how many entries the undo changed
  */
 public record ExchangeBulkUndoAppliedEvent(
-    @NotNull UUID userId, @NotNull UUID runId, @NotNull String clientName, int restored)
+    @NotNull UUID userId, @NotNull UUID runId, @NotNull String clientName, int changed)
     implements NotificationEvent {
 
   /** Loose entity-type tag stored on the produced notifications. */
@@ -79,7 +79,7 @@ public record ExchangeBulkUndoAppliedEvent(
   @Unmodifiable
   @Override
   public Map<String, String> renderParams() {
-    return Map.of("client", clientName, "count", Integer.toString(restored));
+    return Map.of("client", clientName, "count", Integer.toString(changed));
   }
 
   /**

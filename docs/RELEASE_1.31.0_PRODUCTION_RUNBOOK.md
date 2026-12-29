@@ -41,7 +41,39 @@ In this order:
 | A fresh backup directly before the update, its restore checked | this runbook | section 2, step 3 |
 | The storage-place check finds nothing, again | REQ-P4K-115 | section 2, step 4 |
 | **After** the update: Prometheus has loaded the changed alert rules, with the five new ones for trade routes among them: `TradeRoutePriceSyncStale`, `TradeRouteSnapshotStale`, `TradeRouteJobFailures`, `TradeRouteSearchLaneSaturated` and `TradeRouteDeadlineHits`. The deploy brings them | REQ-OBS-006 | [`alerts.md`](../monitoring/alerts.md) |
-| **After** the update, because the texts of the consent page come with its login theme: `provision-keycloak-realm.py`, first the dry run, then `--apply`. It creates the six scopes of the trade-route exchange, and no client can get one before | REQ-OPS-033 | [`deployment.md` → Keycloak realm shape](deployment.md#keycloak-realm-shape) |
+| **After** the update, run `scripts/provision-keycloak-realm.py` with the new login theme in place. Review the dry run before approving `--apply`. Check the ten catalogue, six trade-route and stop-rating, and four loadout scopes in [`EXCHANGE_SCOPES`](../scripts/provision-keycloak-realm.py) before granting any of them | REQ-OPS-033, REQ-LXCH-012 | [`deployment.md` → Keycloak realm shape](deployment.md#keycloak-realm-shape) |
+
+The four loadout scopes are `exchange.loadouts.read`, `exchange.loadouts.write`,
+`exchange.loadouts.notes` and `exchange.loadouts.share`. Check the two languages of the consent
+page, including the use of loadouts in routes and flights under the read permission.
+A scope in the realm does not grant it to a client. Keep client approvals and user consent
+separate. Loadout writes, notes and sharing each require `exchange.loadouts.read`, which in
+turn requires `exchange.hangar.read`. Check catalogue prerequisites under REQ-CATX-014.
+Trade-route writes and stop-rating writes each require the matching read scope.
+
+**Pending confirmations on every upgraded stack.** A change set opened on 1.30.4 expires at
+cutover. The member should check the outcome and sync current data before requesting only the
+changes still needed. Review a new link if the new request needs confirmation. Never resend
+automatically. If a shared stock request may have been sent or held for confirmation on 1.30.4,
+check the bookings and current stock first, even if the member confirmed it after the update.
+Those requests have no durable seven-day key. Repeating one can book twice. Stop if the
+outcome is unclear. Only request changes known to be missing, with a new key for a changed
+request. For requests known to have started on 1.31.0, follow
+[When the answer was lost](exchange/sync-guide.md#when-the-answer-was-lost).
+
+Once the last 1.30.4 frontend has stopped writing, remove the obsolete field
+`sessionAttr:connectedApps.massChanges` from Spring Session hashes in `redis-session`.
+This requires a separately approved maintenance action on production. Scan
+`basetool:session:sessions:*` with `SCAN` until cursor zero, in bounded batches, filtering
+for hashes so the expiry keys are skipped. Apply `HDEL` to that field alone. Include idle
+sessions. Do not read their contents or record keys. Repeat the scan with `HEXISTS` and
+verify the total is zero. Keep all other fields and the remaining session lifetimes.
+The field cannot be recovered from the new frontend. Running the cleanup again is safe.
+
+The shared store may still hold unopened batches staged on 1.30.4. Allow the previous
+`BASETOOL_INGEST_HANDOFF_TTL` (`APP_INGEST_HANDOFF_TTL` in the container, 30 minutes by default) to elapse after the last old gateway
+writer. If it was longer, account for that interval before declaring the cutover complete.
+Do not flush the shared store. New batches expire no later than 30 minutes from staging.
 
 ## 1. The storage-place check
 
@@ -168,6 +200,10 @@ the nightly backup.
    - Taking it did not restart the backend, because a start runs a UEX sync.
 4. **The last check** (owner): section 1 again. It must be clean. Save the counts per place of section 3
    beside it. If the backend restarted or anything of step 2 ran since the backup, repeat steps 3 and 4.
+   Before promotion, count the rows of `exchange_journal` in a read-only session (`SELECT count(*) FROM exchange_journal`).
+   Compare the result with the V795 measurements in [#4265](https://github.com/krt-profit/basetool/issues/4265).
+   V795 numbers every journal entry under an exclusive lock. The 600 seconds available to
+   the migration step cover all pending migrations together.
 5. **Promote** (owner), directly after the check: `gh workflow run promote.yml -f version=1.31.0`, with
    `-f host_scripts_installed=true` once the host scripts match the tag, and the approval on the
    `production` environment. Expected: the next tick of `basetool-deploy.timer`, at most 5 minutes later,

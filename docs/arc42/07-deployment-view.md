@@ -89,9 +89,10 @@ Consequences worth stating:
   (ADR-0162, extended 2026-09-22). Compose keeps them non-internal for the local `-dev` twins, which
   publish their ports there. *Applied on production on 2026-09-25 (the networks recreated, a
   ~2.5-minute maintenance); the testing host still runs the old, non-internal networks.*
-- **The session store is a Redis of its own.** `redis-session` holds only Spring Session and sits on
-  `net-redis-session`, which only the frontend and its exporter join; `redis-shared` holds the
-  exchange and ingest keys and the pub/sub channels on the three other `net-redis-*` networks, so the
+- **The session store is a Redis of its own.** `redis-session` holds Spring Session,
+  short-lived order money drafts and opened confirmations. Only the frontend and the exporter
+  join `net-redis-session`. The shared exchange and ingest keys and the pub/sub channels live
+  in `redis-shared` on the three other `net-redis-*` networks, so the
   internet-facing gateway has no route to a session (REQ-SEC-089, ADR-0388).
 - **Each Redis ACL is rendered, not written.** `/etc/basetool/redis/session-users.acl` and
   `/etc/basetool/redis/shared-users.acl` come from `scripts/redis-session-users.acl.tmpl` and
@@ -210,7 +211,7 @@ were missing on cutover day; the fix ships with v1.9.2 (§11.6).
 
 ## 7.4 The operational timers
 
-All seven are installed by the Ansible role — six from [`scripts/`](../../scripts/), plus the
+The Ansible role installs these timers from [`scripts/`](../../scripts/), plus the
 distribution's own `dnf-automatic.timer` with a role drop-in; none rides the config bundle.
 
 | Timer | Schedule | Runs as | Does |
@@ -219,6 +220,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `basetool-backup` | daily 04:15 | `deploy` | The restic backup to the backup store (§6.7) |
 | `basetool-restore-drill` | Sunday 05:30 | `deploy` | Restore the latest snapshot into a throwaway Postgres and score eight artifacts |
 | `basetool-cert-expiry` | daily 03:40, and at boot | `root` | Write `basetool_certificate_expiry_timestamp_seconds` for the certificate *files* |
+| `basetool-ci-metrics` | every 30 min | `deploy` | Export public [policy evidence](../ci-policy-monitor.md) without credentials |
+| `basetool-edge-firewall-metrics` | every 60 s | `deploy` | Export edge firewall status |
 | `basetool-container-metrics` | every 30 s | `root` | The cgroup textfile collector that replaces part of cAdvisor |
 | `basetool-container-cleanup` | Saturday 02:00 UTC | `deploy` | Weekly prune of stopped containers, superseded image names, unused images and networks — never volumes (§7.4a) |
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
@@ -328,10 +331,20 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+Signing and publication on disposable hosted runners use the
+[reviewed egress policy](../ci-egress.md). Observation precedes per-job enforcement.
+The job discards raw destination metadata with its VM
+([ADR-0516](../adr/0516-runner-egress.md)).
+
 [ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
 proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks
 and [CI tool verification](../dependency-pins.md#verifying-ci-tools) for the Python environments
 and native release evidence.
+The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
+attested SBOMs to the verified tag and publishes only a complete draft. The read-only
+collector waits for the matching image run. The publisher separately attests the final
+[release evidence archive](../release-evidence.md), verifies its exact bytes before any
+draft write and retains it for offline recovery.
 
 ```
   git push ──► GitHub Actions ──► GHCR
@@ -355,7 +368,15 @@ and native release evidence.
 Only `main` and a `vMAJOR.MINOR.PATCH` tag on a commit already on `main` may sign (the `ref-guard`
 job in `release-images.yml`), and only the jobs that sign hold the OIDC token that signing needs;
 the jobs that run the build do not. `promote.yml`, `promote-testing.yml` and `deploy.sh` trust the
-same anchored signer identity (REQ-OPS-015).
+same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-index-identity.md)
+binds the two platform manifests to each index before the checkout-free signing job.
+[Publication](../deployment.md#release-index-verification) checks the selected digest
+against each destination after all six signatures and attestations succeed.
+Both promotion workflows additionally verify GitHub build provenance for every origin
+and release commit before approval (ADR-0509). The host needs no GitHub credentials for this check.
+
+The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
+references, to reviewed repositories at immutable revisions (ADR-0514).
 
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
@@ -363,7 +384,8 @@ queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merg
 PR is never behind. Every required check runs on the `merge_group` event — both CodeQL analyses
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
-run that writes the Gradle caches (REQ-OPS-074, ADR-0499). One PR per group keeps one merge commit per push, which the release and
+run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
+ADR-0499). One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
@@ -466,3 +488,18 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Runtime base refresh
+
+The [base-image runbook](../runtime-bases.md) describes the two signed OS bases, the
+automated pin PR, age policy and rollback. [ADR-0517](../adr/0517-reviewed-runtime-bases.md)
+defines their boundary with the release pipeline.
+
+## Repository policy observations
+
+A dedicated protected workflow compares GitHub settings using a read-only App. The host timer
+consumes only public conclusions through the node exporter textfile collector. See
+[ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).
+
+The [verification monitor](../ci-verification.md) uses the same public collector to report
+input changes, required checks and independent image evidence (ADR-0519).

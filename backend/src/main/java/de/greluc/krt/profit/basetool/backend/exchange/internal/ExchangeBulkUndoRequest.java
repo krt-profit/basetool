@@ -35,5 +35,5 @@ import java.util.UUID;
 public record ExchangeBulkUndoRequest(
     @NotNull Instant since,
     UUID installationId,
-    @Pattern(regexp = "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER)$")
+    @Pattern(regexp = "^(BLUEPRINT|STOCK|SHIP|ORG_STOCK|REFINERY_ORDER|LOANER|LOADOUT)$")
         String resource) {}

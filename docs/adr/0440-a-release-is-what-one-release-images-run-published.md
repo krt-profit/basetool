@@ -11,6 +11,8 @@
   `.github/actions/verify-one-release` · `scripts/lib/deploy-release.sh` · runbook
   [`docs/deployment.md`](../deployment.md) → *Promoting to production*
 
+> [ADR-0509](0509-verify-promotion-provenance.md) adds GitHub provenance to both promotion gates.
+
 ## Context
 
 REQ-OPS-036 keeps a deploy from applying artifacts of two releases. `promote.yml` and `deploy.sh`

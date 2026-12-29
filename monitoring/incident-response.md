@@ -2,6 +2,9 @@
 
 Look up the alert and its rule description in the [generated catalogue](alerts.md). The notes below add site-specific checks, recovery procedures and exceptions. For service-account commands, inhibition, notification timing and production access, see the [monitoring runbook](README.md#alert-response-runbook-alert--first-actions).
 
+For registry outages, unexpected dependency or signing changes and missing release evidence,
+follow [supply chain incident response](../docs/supply-chain-response.md) before retrying.
+
 ## Targets, host and databases
 
 ### TargetDown
@@ -294,7 +297,7 @@ Within 24 hours the settlement a P4K APPLY runs right after its commit failed (`
 
 ### LoanerWritesRefused
 
-More than 5 writes were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes, because another change held what they lock longer than the 1.5 s they wait (REQ-HANGAR-036): the loaner locks (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`) or a ship itself (`basetool_ship_lock_refusals_total`: a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members saw „Betroffene Schiffe oder Loaner sind gerade durch eine andere Änderung gesperrt …“ and retry. Find the long holder: a patch change holds the loaner locks of the members whose ships it wipes or whose active loadouts it clears until it commits (the latest `PATCH_CHANGE_*` events); a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). A holder of ships alone is one of these as well or a write of the member that hangs; look for it in the backend log and in `pg_stat_activity`. The panel „Ship or loaner writes refused“ tells the two apart, and „Members' loaner lock wait“ shows how long the waits for the loaner locks ran. `BackendWriteQueryTimeouts` counts other answers: such a refusal is never a `PESSIMISTIC_LOCK`. It clears once the holder commits.
+More than 5 writes were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes, because another change held what they lock longer than the 1.5 s they wait (REQ-HANGAR-036): the loaner locks (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`) or a ship itself (`basetool_ship_lock_refusals_total`: a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members saw „Betroffene Schiffe oder Loaner sind gerade durch eine andere Änderung gesperrt …“ and retry. An admin's bulk undo of a connected application tries a locked member five times and so counts up to five for one member (REQ-XCH-034); no member was asked then. Find the long holder: a patch change holds the loaner locks of the members whose ships it wipes or whose active loadouts it clears until it commits (the latest `PATCH_CHANGE_*` events); a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). A holder of ships alone is one of these as well or a write of the member that hangs; look for it in the backend log and in `pg_stat_activity`. The panel „Ship or loaner writes refused“ tells the two apart, and „Members' loaner lock wait“ shows how long the waits for the loaner locks ran. `BackendWriteQueryTimeouts` counts other answers: such a refusal is never a `PESSIMISTIC_LOCK`. It clears once the holder commits.
 
 ### CatalogueAttemptIncomplete
 
@@ -386,6 +389,10 @@ An admin switched job orders or their writes on the exchange on or off (`action`
 ### JobOrderExchangeFeedLagging
 
 For 5 minutes the oldest job order marked for a fingerprint recomputation has waited more than 5 minutes (`basetool_exchange_job_order_dirty_oldest_age_seconds`), so connected applications see job-order changes late. The worker stopped (**JobOrderFingerprintWorkerStale**) or falls behind the marks (**JobOrderFingerprintChurn**): check the backlog and the worker runs in the „Job orders“ row of the Exchange dashboard and the backend log of `job_order_exchange_fingerprint`; if a client's writes cause it, follow [„Faulty release on job orders“](../docs/arc42/06-runtime-view.md#68-an-approved-client-syncs-through-the-exchange) (REQ-OXCH-003, REQ-OBS-025).
+
+### LoadoutStatusRecheckWaiting
+
+For 5 minutes the oldest row of `loadout_status_recheck` has waited more than 30 minutes (`basetool_loadout_status_recheck_oldest_age_seconds`, REQ-LXCH-003). A P4K import, and every other change of what the catalogue offers, notes a row in its own transaction; right after its commit, and again every 5 minutes as `loadout_status_recheck`, the backend compares the loadouts saved meanwhile, writes their feed entries and removes the row in one transaction. While a row waits, connected applications miss that such a loadout has another status; the import, the loadouts and the pages are not affected. Grep the backend log for `Loadout status recheck` (the row's id) and the failed run of the job (**ScheduledJobFailureStreak**), and check whether the job runs at all (`basetool_scheduled_job_last_success_timestamp_seconds{task="loadout_status_recheck"}`). Once the cause is fixed, the next run settles every waiting row by itself; do not delete a row by hand. A row that fails again after a restart is a defect: open an issue with the log lines.
 
 ### JobOrderFingerprintWorkerStale
 
@@ -503,7 +510,7 @@ End the member's sessions and consents in Keycloak by hand (REQ-XCH-008).
 
 ### ExchangeBulkUndoFailed
 
-An admin's bulk undo under *Administration → Verbundene Anwendungen* ended `FAILED`: the members it processed are undone, the others still carry the client's changes. Open the run's details on the admin page for the members marked as failed, check the backend log for the run id, and start the undo again once the cause is fixed — it only touches what is not undone yet (REQ-XCH-034, ADR-0227).
+An admin's bulk undo under *Administration → Verbundene Anwendungen* ended `FAILED`: the members it processed are undone, the others still carry the client's changes. Open the run's details on the admin page for the members marked as failed, check the backend log for the run id, and start the undo again once the cause is fixed — it only touches what is not undone yet. A member listed as not undone yet was only locked by another process, such as a P4K import; start the undo again once that has ended (REQ-XCH-034, ADR-0227).
 
 ### ExchangeRemoveSpike
 
@@ -1049,3 +1056,15 @@ Log shipping is broken or a tailed file is dead. `LogStreamSilent`'s `stream` la
 ### Watchdog
 
 The dead-man's switch — it **always** fires and routes only to the external healthchecks.io heartbeat. If healthchecks.io goes red, the monitoring stack or the host is down.
+
+### CiPolicyDrift / CiPolicyEvidenceMissing / CiPolicyEvidenceStale
+
+The repository owner follows [policy monitoring](../docs/ci-policy-monitor.md#alerts-and-recovery).
+Pause affected publication on unexplained drift. Restore complete fresh evidence and confirm
+the resolved notification before clearing the incident.
+
+### CiVerificationFailed / CiVerificationMissing / CiVerificationStale
+
+The repository owner follows [supply chain verification](../docs/ci-verification.md#response).
+Pause the affected publication, separate missing evidence from rejected subjects and require
+a complete new result before clearing the incident.

@@ -26,6 +26,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -175,7 +176,7 @@ public class ExchangeBudget {
    * @param member the member
    * @param key the value's Redis key, or a {@link #PENDING_PREFIX} name for a reservation
    * @param bytes the value's size
-   * @param ttl the value's lifetime
+   * @param expiry when the value stops counting against the budget
    * @return {@code true} when it fitted and is recorded; {@code false} when nothing was recorded
    * @throws ExchangeUnavailableException if Redis cannot be reached
    */
@@ -184,8 +185,8 @@ public class ExchangeBudget {
       @NotNull String member,
       @NotNull String key,
       long bytes,
-      @NotNull Duration ttl) {
-    return run(clientId, member, "", entry(key, bytes), ttl, true);
+      @NotNull BudgetExpiry expiry) {
+    return run(clientId, member, "", entry(key, bytes), expiry, true);
   }
 
   /**
@@ -198,7 +199,7 @@ public class ExchangeBudget {
    * @param reservedBytes the reservation's size
    * @param key the value's Redis key
    * @param bytes the value's size
-   * @param ttl the value's lifetime
+   * @param expiry when the value stops counting against the budget
    * @return {@code true} when the value is recorded in place of the reservation
    * @throws ExchangeUnavailableException if Redis cannot be reached
    */
@@ -209,8 +210,9 @@ public class ExchangeBudget {
       long reservedBytes,
       @NotNull String key,
       long bytes,
-      @NotNull Duration ttl) {
-    return run(clientId, member, entry(reservedKey, reservedBytes), entry(key, bytes), ttl, true);
+      @NotNull BudgetExpiry expiry) {
+    return run(
+        clientId, member, entry(reservedKey, reservedBytes), entry(key, bytes), expiry, true);
   }
 
   /**
@@ -229,7 +231,7 @@ public class ExchangeBudget {
       @NotNull String key,
       long bytes,
       @NotNull Duration ttl) {
-    run(clientId, member, "", entry(key, bytes), ttl, false);
+    run(clientId, member, "", entry(key, bytes), BudgetExpiry.after(ttl), false);
   }
 
   /**
@@ -243,7 +245,7 @@ public class ExchangeBudget {
   public void release(
       @NotNull String clientId, @NotNull String member, @NotNull String key, long bytes) {
     try {
-      run(clientId, member, entry(key, bytes), "", SET_TTL, false);
+      run(clientId, member, entry(key, bytes), "", BudgetExpiry.after(SET_TTL), false);
     } catch (ExchangeUnavailableException _) {
       log.warn("An exchange budget entry could not be released");
     }
@@ -257,7 +259,7 @@ public class ExchangeBudget {
    * @param member the member
    * @param release the entry to remove, or empty
    * @param add the entry to add, or empty
-   * @param ttl the added entry's lifetime
+   * @param deadline when the added entry expires
    * @param checked whether the limits are checked
    * @return {@code true} when the step was applied
    * @throws ExchangeUnavailableException if Redis cannot be reached, or the step met a changed key
@@ -268,11 +270,12 @@ public class ExchangeBudget {
       @NotNull String member,
       @NotNull String release,
       @NotNull String add,
-      @NotNull Duration ttl,
+      @NotNull BudgetExpiry deadline,
       boolean checked) {
-    long now = clock.millis();
-    long expiry = now + ttl.toMillis();
-    long ttlMillis = Math.max(ttl.toMillis(), SET_TTL.toMillis());
+    Instant current = clock.instant();
+    long now = current.toEpochMilli();
+    long expiry = deadline.from(current).toEpochMilli();
+    long ttlMillis = Math.max(expiry - now, SET_TTL.toMillis());
     List<String> sets = scopes(clientId, member);
     long[] limits = checked ? limits() : new long[] {UNCHECKED, UNCHECKED, UNCHECKED};
     List<String> keys =

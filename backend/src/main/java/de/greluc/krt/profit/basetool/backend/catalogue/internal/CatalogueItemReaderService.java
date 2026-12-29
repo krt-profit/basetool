@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
@@ -73,6 +74,7 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   private final GameItemDefaultMountRepository mounts;
   private final GameItemPortRepository declaredPorts;
   private final GameItemTagsRepository tags;
+  private final LoadoutItemRepository loadoutItems;
 
   @NotNull
   @Override
@@ -82,7 +84,7 @@ class CatalogueItemReaderService implements CatalogueItemReader {
     Map<UUID, List<CatalogueItemStatValue>> stats = statsByItem();
     Map<UUID, List<CatalogueLoadoutPortFacts>> loadouts = loadoutsByItem();
     Map<UUID, List<CatalogueItemMountFacts>> mountsByItem = mountsByItem();
-    Map<UUID, List<CatalogueItemPortFacts>> declared = declaredPortsByItem();
+    Map<UUID, List<CatalogueItemPortFacts>> declared = declaredPortsByItem(loadouts);
     Map<UUID, GameItemTags> tagsByItem = tagsByItem();
     return rows.stream()
         .map(row ->
@@ -144,12 +146,15 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   }
 
   /**
-   * Reads every port the items' definitions declare, grouped by item, without the display names.
+   * Reads every port the items' definitions declare, grouped by item, without the display names. A
+   * declared port is a slot when the item's own default loadout offers the port of its name.
    *
+   * @param loadouts the ports of the items' own default loadouts by item id
    * @return the ports ordered by container and ordinal, by item id
    */
   @NotNull
-  private Map<UUID, List<CatalogueItemPortFacts>> declaredPortsByItem() {
+  private Map<UUID, List<CatalogueItemPortFacts>> declaredPortsByItem(
+      @NotNull Map<UUID, List<CatalogueLoadoutPortFacts>> loadouts) {
     Map<UUID, List<CatalogueItemPortFacts>> byItem = new HashMap<>();
     for (GameItemPort port : declaredPorts.findAll()) {
       byItem
@@ -165,10 +170,28 @@ class CatalogueItemReaderService implements CatalogueItemReader {
                   port.getFlags(),
                   port.getPortTags(),
                   port.getRequiredTags(),
+                  slotKind(loadouts.getOrDefault(port.getGameItemId(), List.of()), port.getName()),
                   orEncrypted(port.getP4kValueOrigin())));
     }
     byItem.replaceAll((_, owned) -> owned.stream().sorted(DECLARED_PORT_ORDER).toList());
     return byItem;
+  }
+
+  /**
+   * Finds the kind of slot a default loadout offers a top-level port as.
+   *
+   * @param loadout the ports of an item's own default loadout
+   * @param name the port's name, compared ignoring case
+   * @return the kind, or {@code null} when the loadout offers no such port
+   */
+  @Nullable
+  private static LoadoutSlotKind slotKind(
+      @NotNull List<CatalogueLoadoutPortFacts> loadout, @NotNull String name) {
+    return loadout.stream()
+        .filter(port -> port.slotKind() != null && port.path().equalsIgnoreCase(name))
+        .map(CatalogueLoadoutPortFacts::slotKind)
+        .findFirst()
+        .orElse(null);
   }
 
   /**
@@ -298,7 +321,12 @@ class CatalogueItemReaderService implements CatalogueItemReader {
    */
   @NotNull
   private Map<UUID, List<CatalogueLoadoutPortFacts>> loadoutsByItem() {
-    return CatalogueLoadoutPorts.byOwner(ports.findAll(), GameItemLoadoutPort::getOwnerItemId);
+    List<GameItemLoadoutPort> all = ports.findAll();
+    return CatalogueLoadoutPorts.byOwner(
+        all,
+        GameItemLoadoutPort::getOwnerItemId,
+        LoadoutPortForest::ofItem,
+        loadoutItems.factoryPartTypes(all));
   }
 
   /**

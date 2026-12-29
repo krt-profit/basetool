@@ -13,6 +13,12 @@
 
 ## Context & goal
 
+The hosted [signing and publishing jobs](../ci-egress.md) report runner egress separately
+in Actions. Only mode, fixed destination categories, packet counts and status may leave the
+runner. Observation warnings disqualify an incomplete trial. A failed enforcement check
+fails the workflow. No destination labels or events enter the production monitoring plane
+([REQ-OPS-084](deployment-delivery.md#req-ops-084--limit-egress-during-signing-and-publication)).
+
 Every request is traceable end-to-end across all three modules (backend, frontend, ingest)
 via shared MDC fields, with machine-parseable JSON logs in prod — and never any PII in the
 logs. The monitoring stack (Prometheus/Grafana/Loki/Tempo/Alloy, epic
@@ -1518,6 +1524,10 @@ transaction per pass) rather than per-scrape.
 
 #### The `basetool_*` names no JVM module emits
 
+[`scripts/ci_metrics.py`](../../scripts/ci_metrics.py) publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` every 30 minutes
+through the textfile collector (REQ-OBS-031).
+
 `basetool_container_*` and `basetool_container_metrics_*` are written by
 [`scripts/cgroup-container-metrics.py`](../../scripts/cgroup-container-metrics.py) into
 node_exporter's textfile directory (`/var/lib/basetool/textfile/containers.prom`), every 30 s
@@ -1698,12 +1708,12 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-six wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-seven wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
   `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
   `stop_rating_cleanup`, `traderoute_flight_cleanup`,
   `loaner_matrix_sync`,
-  `loaner_reconcile`, `business_metrics`,
+  `loaner_reconcile`, `loadout_status_recheck`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`, `loadout_report_cleanup`) via `TaskMetrics` (`record`
   / `recordCounting`). The on-demand `exchange_bulk_undo` job — an admin's undo of one client for
@@ -2412,7 +2422,7 @@ reports.
   the member's synced data and to the org stock, by registered client, resource (`blueprint` /
   `stock` / `ship` / `org_stock` / `refinery_order` / `loaner`, `refinery_order` for the
   refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
-  REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
+  REQ-XCH-060, `loadout` and `loadout_note` for those of REQ-LXCH-006 and REQ-LXCH-007) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
   many of its pools are over the threshold, and `replayed` per org-stock change set repeated under its
   key and answered with the first result; shown per day on panel 80 of the operations dashboard
@@ -2453,12 +2463,25 @@ reports.
   ages.
 - `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
-  member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loaner_matrix`: the
+  member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loadouts`: those of
+  the member's loadouts, REQ-LXCH-003; `loadout_resolved`: one resolved loadout, REQ-LXCH-004;
+  `loadout_notes`: the private notes of one loadout, REQ-LXCH-007; `loadout_shared`: a loadout
+  opened by its share code, REQ-LXCH-009; `loaner_matrix`: the
   loaner matrix, one per answer, REQ-XCH-059), counted by
   `ExchangeHangarMetrics`; shown per hour in the row „Hangar" of the „Exchange" dashboard. No
   alert: refusals stay with `basetool_exchange_gate_refused_total`, and a step after a ship type's
   status change or a catalogue trigger is the re-announcement of its ships or loaners
   (REQ-XCH-017, REQ-XCH-058). The loaner change log has no volume metric of its own.
+- `basetool_exchange_write_refusals_total{client_id,resource,reason}` counter — what a client's change
+  sets asked for and did not get, by registered client, resource as above and error-registry code: a
+  refused loadout slot counts once, an op refused without naming slots once (REQ-LXCH-013); a dry run
+  counts nothing. Those of the loadouts and their notes are shown per hour in the row „Hangar" of the
+  „Exchange" dashboard. No alert: a refusal is an answer the client handles, and a client stuck on one
+  shows as a steady line.
+- `basetool_exchange_shares_created_total{client_id}` counter — loadout shares a client started, by
+  registered client, counted after the commit; a share that ran already does not count
+  (REQ-LXCH-009). Shown per hour in the row „Hangar" of the „Exchange" dashboard. No alert: a
+  sharing ban and the running shares are watched with the module `sharing`.
 - `basetool_exchange_undo_total{client_id,resource,outcome}` counter — entries a member's undo of a
   client's writes, or an admin's bulk undo of it, restored or skipped (`restored` / `skipped`), by
   client and resource, the org-stock entries a Logistician's client wrote (`org_stock`) and the
@@ -3305,6 +3328,11 @@ updates its metric in the same change — a new scheduled job without `TaskMetri
 status queue without a gauge, or a renamed metric that silently breaks a dashboard/alert is
 incomplete (epic [#936](https://github.com/krt-profit/basetool/issues/936); the binding
 "monitoring moves with every feature" rule ships with the Phase-2 stack).
+
+**CI base-image checks** (REQ-OPS-085) report the latest refresh reason and the age of the
+approved pair through GitHub Actions. A failed daily run, a missing result and an overdue
+renewal are separate conditions in the [base runbook](../runtime-bases.md). The workflow
+has no application scheduler, production credential or production metrics endpoint.
 
 **Alert coverage of these signals.** Previously-unalerted `basetool_*` signals now back named alerts
 so an exported metric cannot silently regress unnoticed: the ingest handoff metrics feed
@@ -4952,9 +4980,9 @@ alerts never carry `source="P4K"`.
   `HangarMetricNames`, REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or
   removes (`change="removed"`), once the trigger's transaction commits, so a trigger that rolls back
   counts nothing; `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
-  `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`,
-  `ship_type_merge`, `account_merge`, `patch_change`, `repair` — a merge counts the duplicates it
-  drops and the reconcile after it, REQ-HANGAR-041; a patch change's wipe of in-game ships counts as
+  `exchange_undo`, `exchange_bulk_undo`, `concept_mark`, `revision`, `mapping`, `override`,
+  `pair_override`, `erasure`, `ship_type_merge`, `account_merge`, `patch_change`, `repair` — a merge
+  counts the duplicates it drops and the reconcile after it, REQ-HANGAR-041; a patch change's wipe of in-game ships counts as
   `patch_change`, REQ-PATCH-015; the daily repair run counts as `repair`; a rollback counts as
   `revision`), and every series is registered at zero at start. `LoanerMassRemoval` (`warning`)
   fires when catalogue triggers (`concept_mark`, `override`, `pair_override`, `revision`,
@@ -5000,8 +5028,11 @@ alerts never carry `source="P4K"`.
   describes the loaner locks, and a statement over many ships waits for each of them. Neither
   refusal is a `PESSIMISTIC_LOCK` in `basetool_http_error_total`.
   `LoanerWritesRefused` (`warning`) fires on more than 5 refusals of both together within 15
-  minutes, a catalogue trigger or a patch change holding a lock that long; panels 23 and 26 show the
-  refusals and the p95 and maximum wait. **Enforced by:** `LoanerLocksIntegrationTest`,
+  minutes, a catalogue trigger or a patch change holding a lock that long. A bulk undo counts up to
+  five for one member, because it tries a locked one five times (REQ-XCH-034); the rule compares with
+  5.5, since `increase()` reads five as up to 5.17, so one such member never raises it and six
+  refusals always do. Panels 23 and 26 show the refusals and the p95 and maximum wait.
+  **Enforced by:** `LoanerLocksIntegrationTest`,
   `BusyShipRefusalTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
@@ -5563,6 +5594,13 @@ Every label is a fixed enumeration (REQ-OBS-006).
 - `basetool_loadouts{state}` with `total`, `active`, `shared`, `stale`, `dormant`.
 - `basetool_loadout_reports{kind,state}` with the kinds `share` and `value` and the states `open` and
   `closed`, `basetool_loadout_report_oldest_open_seconds` and `basetool_loadout_disputed_values`.
+- `basetool_loadout_status_recheck_oldest_age_seconds` (implemented, `LoadoutStatusRecheckGauge`): how long the
+  oldest catalogue change waits for its loadouts to be compared once more, `0` when none waits. The job
+  `loadout_status_recheck` (every five minutes) reports through `TaskMetrics`; its failed runs reach
+  `ScheduledJobFailureStreak`, and `LoadoutStatusRecheckWaiting` fires above 30 minutes, whether a note keeps
+  failing or the job stands still (REQ-LXCH-003). The Exchange dashboard shows the wait in
+  “Loadout status rechecks”. The [alert catalogue](../../monitoring/alerts.md) links to the
+  [response steps](../../monitoring/incident-response.md#loadoutstatusrecheckwaiting).
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes` (`CatalogueStatBusinessGauges`): the items of the
@@ -5587,3 +5625,31 @@ shows every metric listed here.
 - [x] The dashboard renders each panel from a metric listed here.
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054
+
+### REQ-OBS-031 — Expose policy drift and evidence gaps independently
+
+The half-hourly public workflow collector publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` by fixed category.
+The Ops automation dashboard shows drift and evidence age. A partial response must not appear
+healthy. A failed write must not refresh the original observation time.
+Only a newer successful category observation clears a confirmed alarm, even during API outages.
+
+- [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
+  and a warning after five minutes with observations older than nine hours.
+- [ ] Route to operations email with grouped notifications and recovery. No host needs a GitHub
+  credential. Verify all categories and recovery with synthetic observations and isolated delivery.
+
+See [policy monitoring](../ci-policy-monitor.md), REQ-OPS-086 and ADR-0518.
+
+### REQ-OBS-032 — Distinguish incomplete evidence from failed checks
+
+The public CI status collector exports `basetool_ci_verification_available`,
+`basetool_ci_verification_timestamp_seconds`, `basetool_ci_verification_failed` by fixed
+category and `basetool_ci_release_verified_subjects` (0–6). The Ops automation dashboard must
+show failures, verified subjects and age. Keep confirmed alarms through observation gaps.
+
+- [ ] Critical verification failures persist for five minutes before notification. Warn on
+  missing evidence for 45 minutes or age over nine hours for five minutes. Route to operations
+  email with recovery messages. Verify alert cases using synthetic fixtures.
+
+See [verification monitoring](../ci-verification.md) and REQ-OPS-087.

@@ -64,6 +64,11 @@ final class ExchangeE2eSupport {
       "offline_access exchange.connect exchange.blueprints.read exchange.blueprints.write"
           + " exchange.stock.read exchange.stock.write";
 
+  /** The scopes of a device login that reads, writes and shares loadouts. */
+  static final String LOADOUT_SCOPES =
+      "offline_access exchange.connect exchange.hangar.read exchange.loadouts.read"
+          + " exchange.loadouts.write exchange.loadouts.notes exchange.loadouts.share";
+
   /** The capabilities the registry grants the client. */
   static final List<String> CAPABILITIES =
       List.of(
@@ -71,7 +76,12 @@ final class ExchangeE2eSupport {
           "exchange.blueprints.read",
           "exchange.blueprints.write",
           "exchange.stock.read",
-          "exchange.stock.write");
+          "exchange.stock.write",
+          "exchange.hangar.read",
+          "exchange.loadouts.read",
+          "exchange.loadouts.write",
+          "exchange.loadouts.notes",
+          "exchange.loadouts.share");
 
   /** The width of the phone a member approves a device login on. */
   static final int PHONE_WIDTH = 360;
@@ -90,6 +100,9 @@ final class ExchangeE2eSupport {
    * leaves it when the page keeps its full spacing.
    */
   private static final int LOW_WINDOW_HEIGHT = 540;
+
+  /** The minimum touch target in CSS pixels (REQ-UI-009). */
+  private static final int TOUCH_FLOOR = 44;
 
   /**
    * Tells whether a member can bring the first match of a selector into view: it starts below the
@@ -177,8 +190,24 @@ final class ExchangeE2eSupport {
    */
   static ExchangeTestClient connect(Browser browser, String member, String password)
       throws Exception {
+    return connect(browser, member, password, SCOPES);
+  }
+
+  /**
+   * Connects a new installation as {@link #connect(Browser, String, String)} does, with chosen
+   * scopes.
+   *
+   * @param browser the browser the member approves the login in
+   * @param member the member's Keycloak username
+   * @param password the member's throwaway password
+   * @param scopes the scopes the login requests, separated by blanks
+   * @return the connected client
+   * @throws Exception if the login or a gateway call fails
+   */
+  static ExchangeTestClient connect(Browser browser, String member, String password, String scopes)
+      throws Exception {
     ExchangeTestClient client = new ExchangeTestClient(CLIENT_ID);
-    ExchangeTestClient.DeviceLogin login = client.startDeviceLogin(SCOPES);
+    ExchangeTestClient.DeviceLogin login = client.startDeviceLogin(scopes);
     approveOnTheDevicePage(browser, login, member, password);
     client.awaitToken(login);
     awaitAnswer(client, "GET", "/exchange/v1", a -> a.status() == 200);
@@ -234,6 +263,7 @@ final class ExchangeE2eSupport {
             assertThat(page.locator("#krt-device-consent-warning")).isVisible();
             assertThat(page.locator("#krt-device-user-code")).hasText(login.userCode());
             assertConsentReadable(page);
+            assertLanguageSwitch(page);
             page.setViewportSize(DESKTOP_WIDTH, DESKTOP_HEIGHT);
             assertConsentReadable(page);
             consentPageSeen = true;
@@ -276,6 +306,9 @@ final class ExchangeE2eSupport {
    */
   private static void assertSignInInView(Page page) {
     assertReachable(page, "#kc-page-title");
+    assertAll(
+        () -> assertThat(page.locator("#kc-social-providers:not(:has(a))")).hasCount(0),
+        () -> assertLanguageSwitch(page));
     page.setViewportSize(DESKTOP_WIDTH, LOW_WINDOW_HEIGHT);
     assertAll(
         () -> assertReachable(page, "#kc-page-title"),
@@ -320,6 +353,15 @@ final class ExchangeE2eSupport {
                 Boolean.TRUE,
                 page.evaluate(LONG_HEADING_FITS),
                 "a very long application name wraps"));
+  }
+
+  private static void assertLanguageSwitch(Page page) {
+    var toggle = page.locator("#kc-locale :is(button, a)").first();
+    assertThat(toggle).isVisible();
+    var box = toggle.boundingBox();
+    assertTrue(
+        box.width >= TOUCH_FLOOR && box.height >= TOUCH_FLOOR,
+        "the language switch is large enough to tap");
   }
 
   private static void assertReachable(Page page, String selector) {

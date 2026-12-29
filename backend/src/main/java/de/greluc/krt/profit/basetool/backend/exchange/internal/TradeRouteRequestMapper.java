@@ -70,7 +70,6 @@ class TradeRouteRequestMapper {
 
   private static final String SHIPS = "/ships";
 
-  private final TradeRouteLoadouts loadouts;
   private final ExchangeGate gate;
   private final TradeRouteCatalogueReader catalogues;
 
@@ -106,15 +105,17 @@ class TradeRouteRequestMapper {
    * @param asked the request
    * @param at the JSON pointer of the request in the body, empty for the whole body
    * @param references resolves its references
+   * @param loadouts what the client may do with the member's loadouts
    * @return the route tool's request
    */
   @NotNull
   RouteRequest request(
       @NotNull ExchangeTradeRouteRequestDto asked,
       @NotNull String at,
-      @NotNull TradeRouteReferences references) {
+      @NotNull TradeRouteReferences references,
+      @NotNull TradeRouteLoadoutAccess loadouts) {
     return new RouteRequest(
-        ships(asked.ships(), at + SHIPS, references),
+        ships(asked.ships(), at + SHIPS, references, loadouts),
         asked.maxStops(),
         Boolean.TRUE.equals(asked.roundTrip()),
         one(CatalogueTradeKind.TERMINAL, at + "/startTerminal", asked.startTerminal(), references),
@@ -146,6 +147,7 @@ class TradeRouteRequestMapper {
    * @param ships the ships
    * @param at the JSON pointer of the list in the body
    * @param references resolves their references
+   * @param loadouts what the client may do with the member's loadouts
    * @return the route tool's entries
    */
   @NotNull
@@ -153,9 +155,10 @@ class TradeRouteRequestMapper {
   List<RouteShipEntry> ships(
       @NotNull List<ExchangeTradeShipEntryDto> ships,
       @NotNull String at,
-      @NotNull TradeRouteReferences references) {
+      @NotNull TradeRouteReferences references,
+      @NotNull TradeRouteLoadoutAccess loadouts) {
     return IntStream.range(0, ships.size())
-        .mapToObj(index -> ship(ships.get(index), at + "/" + index, references))
+        .mapToObj(index -> ship(ships.get(index), at + "/" + index, references, loadouts))
         .toList();
   }
 
@@ -163,7 +166,8 @@ class TradeRouteRequestMapper {
   private RouteShipEntry ship(
       @NotNull ExchangeTradeShipEntryDto ship,
       @NotNull String at,
-      @NotNull TradeRouteReferences references) {
+      @NotNull TradeRouteReferences references,
+      @NotNull TradeRouteLoadoutAccess loadouts) {
     UUID hangarShip = ship.hangarShip();
     return new RouteShipEntry(
         one(CatalogueTradeKind.SHIP_TYPE, at + "/shipType", ship.shipType(), references),
@@ -176,8 +180,22 @@ class TradeRouteRequestMapper {
             references),
         Objects.requireNonNullElse(ship.reservedScu(), 0),
         ship.startingCapital(),
-        hangarShip == null && ship.loadout() == null ? null : loadouts.chosen(ship.loadout()),
+        hangarShip == null && ship.loadout() == null
+            ? null
+            : located(loadouts.chosen(ship.loadout()), at + "/loadout/loadoutId", references),
         null);
+  }
+
+  /** Notes where the client names a stored loadout. */
+  @NotNull
+  private static RouteShipLoadout located(
+      @NotNull RouteShipLoadout loadout,
+      @NotNull String pointer,
+      @NotNull TradeRouteReferences references) {
+    if (loadout.loadoutId() != null) {
+      UUID _ = references.ownId(pointer, loadout.loadoutId());
+    }
+    return loadout;
   }
 
   @NotNull
@@ -301,15 +319,17 @@ class TradeRouteRequestMapper {
    * have no place in it but for the drive ({@link #hasFrozenShips}).
    *
    * @param request the request
+   * @param loadouts what the client may do with the member's loadouts
    * @return the same request, every reference by its Basetool id
    */
   @NotNull
-  ExchangeTradeRouteRequestDto shown(@NotNull RouteRequest request) {
+  ExchangeTradeRouteRequestDto shown(
+      @NotNull RouteRequest request, @NotNull TradeRouteLoadoutAccess loadouts) {
     RoutePlaceFilters places = request.places();
     RouteCommodityFilters commodities = request.commodities();
     RouteOfferFilters offers = request.offers();
     return new ExchangeTradeRouteRequestDto(
-        request.ships().stream().map(this::shown).toList(),
+        request.ships().stream().map(ship -> shown(ship, loadouts)).toList(),
         request.maxStops(),
         request.roundTrip(),
         reference(request.startTerminalId()),
@@ -359,8 +379,9 @@ class TradeRouteRequestMapper {
   }
 
   @NotNull
-  private ExchangeTradeShipEntryDto shown(@NotNull RouteShipEntry ship) {
-    RouteShipLoadout loadout = loadouts.shown(ship.hangarShipId() != null);
+  private static ExchangeTradeShipEntryDto shown(
+      @NotNull RouteShipEntry ship, @NotNull TradeRouteLoadoutAccess loadouts) {
+    RouteShipLoadout loadout = loadouts.shown(ship);
     return new ExchangeTradeShipEntryDto(
         reference(ship.shipTypeId()),
         ship.count(),

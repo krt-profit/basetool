@@ -30,6 +30,7 @@ import java.util.List;
  * @param capabilities the scopes the registry grants the client
  * @param installations the live installations, newest first
  * @param activity the client's latest writes to the member's data, newest first
+ * @param shares how many running loadout shares the client started
  */
 @DtoMirror
 public record ConnectedAppDto(
@@ -37,4 +38,5 @@ public record ConnectedAppDto(
     String displayName,
     List<String> capabilities,
     List<ConnectedInstallationDto> installations,
-    List<ConnectedAppActivityDto> activity) {}
+    List<ConnectedAppActivityDto> activity,
+    long shares) {}

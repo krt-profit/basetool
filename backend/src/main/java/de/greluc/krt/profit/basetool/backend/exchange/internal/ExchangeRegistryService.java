@@ -62,21 +62,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class ExchangeRegistryService {
 
-  private static final List<RequiredRead> REQUIRED_READS =
-      List.of(
-          new RequiredRead(
-              ExchangeCapability.PATCH_WRITE,
-              ExchangeCapability.PATCH_READ,
-              "error.exchange.client.patchWriteNeedsRead"),
-          new RequiredRead(
-              ExchangeCapability.TRADE_ROUTES_WRITE,
-              ExchangeCapability.TRADE_ROUTES_READ,
-              "error.exchange.client.tradeRoutesWriteNeedsRead"),
-          new RequiredRead(
-              ExchangeCapability.STOP_RATINGS_WRITE,
-              ExchangeCapability.STOP_RATINGS_READ,
-              "error.exchange.client.stopRatingsWriteNeedsRead"));
-
   /** Separates the components of a dotted version. */
   private static final Pattern DOT = Pattern.compile("[.]");
 
@@ -170,8 +155,8 @@ public class ExchangeRegistryService {
    * @param request the new client
    * @return the saved client
    * @throws DuplicateEntityException when the client id is already registered
-   * @throws BadRequestException when {@code exchange.connect} is missing, a write capability comes
-   *     without its read, the client id is one of the Basetool's own, or the display name breaks
+   * @throws BadRequestException when {@code exchange.connect} is missing, a capability comes
+   *     without its partner, the client id is one of the Basetool's own, or the display name breaks
    *     {@link ExchangeDisplayNames}
    */
   @NotNull
@@ -217,8 +202,8 @@ public class ExchangeRegistryService {
    * @param id the registry id
    * @param request the new values and the version last seen
    * @return the saved client
-   * @throws BadRequestException when {@code exchange.connect} is missing, a write capability comes
-   *     without its read, or the display name breaks {@link ExchangeDisplayNames}
+   * @throws BadRequestException when {@code exchange.connect} is missing, a capability comes
+   *     without its partner, or the display name breaks {@link ExchangeDisplayNames}
    */
   @NotNull
   @Transactional
@@ -484,35 +469,27 @@ public class ExchangeRegistryService {
   }
 
   /**
-   * Refuses a capability set without the base capability, or with a write capability without its
-   * read (REQ-PATCH-052, REQ-TXCH-002).
+   * Refuses a capability set without the base capability, or with a capability without its {@link
+   * ExchangeCapability#getPartner() partner} (REQ-PATCH-052, REQ-LXCH-002, REQ-TXCH-002).
    *
    * @param capabilities the requested capabilities
-   * @throws BadRequestException when {@code exchange.connect} is missing, or one of the {@link
-   *     #REQUIRED_READS} is broken
+   * @throws BadRequestException when {@code exchange.connect} is missing, or naming the first
+   *     capability that comes without its partner
    */
   private static void requireGrantable(@NotNull Set<ExchangeCapability> capabilities) {
     if (!capabilities.contains(ExchangeCapability.CONNECT)) {
       throw new BadRequestException("error.exchange.client.connectRequired");
     }
-    for (RequiredRead pair : REQUIRED_READS) {
-      if (capabilities.contains(pair.write()) && !capabilities.contains(pair.read())) {
-        throw new BadRequestException(pair.messageKey());
-      }
-    }
+    capabilities.stream()
+        .sorted()
+        .filter(capability -> capability.getPartner() != null)
+        .filter(capability -> !capabilities.contains(capability.getPartner()))
+        .findFirst()
+        .ifPresent(capability -> {
+          throw new BadRequestException(
+              "error.exchange.client.partnerMissing." + capability.getScope());
+        });
   }
-
-  /**
-   * A write capability granted only with its read.
-   *
-   * @param write the write capability
-   * @param read the read capability it needs
-   * @param messageKey the refusal's message key
-   */
-  private record RequiredRead(
-      @NotNull ExchangeCapability write,
-      @NotNull ExchangeCapability read,
-      @NotNull String messageKey) {}
 
   /**
    * Strips a display name and refuses one that breaks {@link ExchangeDisplayNames}.
