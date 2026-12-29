@@ -1918,8 +1918,10 @@ page consumes nothing: its script strips the id from the address bar and consume
 with an explicit request, after which the batch waits in a key of its own in `redis-session`
 (`basetool:session:mass-change:<sub>:<handoff id>`, `HeldMassChangeStore`) and the browser names it
 only by its handoff id, so it cannot alter the batch or its client. The key ends with what is left of
-the staging lifetime, never with a fresh one, and is deleted on „Bestätigen“ and „Verwerfen“. The
-member's session holds the handoff id alone, and only that session gets at the batch. The staged
+the staging lifetime, never with a fresh one, and is deleted on „Bestätigen“ and „Verwerfen“.
+Redis gets the absolute expiry time. A reply received at or after that instant cannot make the
+batch available for preview or confirmation. The member's session holds the handoff id alone,
+and only that session gets at the batch. The staged
 entry is keyed by the member's subject (`ingest:handoff:<sub>:<id>`), so only that member can open
 it; the developer site still tells a client to treat the link like a draft's `frontendUrl`, as a
 secret it never logs or shares (`docs/exchange/sync-guide.md`). The change set, its `stagedAt`

@@ -23,10 +23,13 @@ import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassCha
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -73,13 +76,17 @@ class HeldMassChangeStore {
       @NotNull String member,
       @NotNull String handoffId,
       @NotNull ConnectedAppMassChangeRequestDto request) {
-    Instant end = request.stagedAt().plus(STAGING_LIFETIME);
-    Duration left = Duration.ofMillis(Duration.between(clock.instant(), end).toMillis());
-    if (!left.isPositive()) {
+    Instant deadline = expiresAt(request);
+    if (!deadline.isAfter(clock.instant())) {
       return false;
     }
-    redis.opsForValue().set(key(member, handoffId), json.writeValueAsString(request), left);
-    return true;
+    redis
+        .opsForValue()
+        .set(
+            key(member, handoffId),
+            json.writeValueAsString(request),
+            Expiration.unixTimestamp(deadline.toEpochMilli(), TimeUnit.MILLISECONDS));
+    return deadline.isAfter(clock.instant());
   }
 
   /**
@@ -87,11 +94,11 @@ class HeldMassChangeStore {
    *
    * @param member the member's subject
    * @param handoffId the handoff id
-   * @return the change set, or {@code null} when none is kept
+   * @return the change set, or {@code null} if absent or expired
    */
   @Nullable
   ConnectedAppMassChangeRequestDto read(@NotNull String member, @NotNull String handoffId) {
-    return parse(redis.opsForValue().get(key(member, handoffId)));
+    return parseLive(redis.opsForValue().get(key(member, handoffId)));
   }
 
   /**
@@ -99,11 +106,11 @@ class HeldMassChangeStore {
    *
    * @param member the member's subject
    * @param handoffId the handoff id
-   * @return the change set, or {@code null} when none is kept
+   * @return the change set, or {@code null} if absent or expired
    */
   @Nullable
   ConnectedAppMassChangeRequestDto take(@NotNull String member, @NotNull String handoffId) {
-    return parse(redis.opsForValue().getAndDelete(key(member, handoffId)));
+    return parseLive(redis.opsForValue().getAndDelete(key(member, handoffId)));
   }
 
   /**
@@ -118,7 +125,15 @@ class HeldMassChangeStore {
     return prefix + member + ":" + handoffId;
   }
 
-  private @Nullable ConnectedAppMassChangeRequestDto parse(@Nullable String stored) {
-    return stored == null ? null : json.readValue(stored, ConnectedAppMassChangeRequestDto.class);
+  private static @NotNull Instant expiresAt(@NotNull ConnectedAppMassChangeRequestDto request) {
+    return request.stagedAt().plus(STAGING_LIFETIME).truncatedTo(ChronoUnit.MILLIS);
+  }
+
+  private @Nullable ConnectedAppMassChangeRequestDto parseLive(@Nullable String stored) {
+    if (stored == null) {
+      return null;
+    }
+    var request = json.readValue(stored, ConnectedAppMassChangeRequestDto.class);
+    return request != null && expiresAt(request).isAfter(clock.instant()) ? request : null;
   }
 }
