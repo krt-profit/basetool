@@ -180,7 +180,7 @@ class CatalogueEnrichmentE2eTest {
         assertThat(marker).hasCount(2);
         assertAppliedCorrection(details.locator("summary [title^='className']"));
         assertThat(details.locator("summary [title^='name.en']"))
-            .hasAttribute("title", Pattern.compile(Pattern.quote(PRODUCT_NAME)));
+            .hasAttribute("title", Pattern.compile(PRODUCT_NAME));
         assertThat(facts).containsText(Pattern.compile("Inventory: 1[.,]42 SCU"));
         assertThat(facts).containsText("E2E-BUILD-B");
         assertThat(recipe.locator("#krt-bp-detail-recipe")).containsText("E2E unlock mission");
@@ -280,7 +280,7 @@ class CatalogueEnrichmentE2eTest {
     Locator heading = page.locator("main h1");
     assertThat(heading).hasCount(1);
     assertThat(heading).hasText(name);
-    assertThat(page).hasTitle(Pattern.compile("^" + Pattern.quote(name) + " - .+"));
+    assertThat(page).hasTitle(Pattern.compile("^" + name + " - .+"));
   }
 
   private static void assertAppliedCorrection(Locator marker) {
