@@ -148,6 +148,8 @@ run_subject FAKE_REV_frontend=rev-zero FAKE_SIGNED_BY_frontend=rev-one \
   FAKE_REV_ingest=rev-zero FAKE_SIGNED_BY_ingest=rev-one
 assert_status 0 "the partially rebuilt release is one release"
 assert_file output "revision=rev-one" "the release is the run that built config"
+assert_file output '"frontend":"rev-zero"' "carry the original build revision for reused images"
+assert_file output '"config":"rev-one"' "carry the bundle revision for a fresh build"
 assert_file cosign.log "basetool-frontend@$(digest 2) --certificate-identity-regexp" \
   "the re-tagged frontend is checked against the release-images identity"
 assert_file cosign.log "--certificate-github-workflow-sha rev-one" "membership is the signature of the release's run"
