@@ -19,17 +19,21 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import static de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.HandMadeMarket.id;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingTimes;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -90,6 +94,83 @@ class SearchCeilingTest {
     }
     assertThat(asked).as("routes").isGreaterThan(20);
     assertThat(leftOut).as("orders left out at a higher value").isGreaterThan(asked / 2);
+  }
+
+  private static HandMadeMarket competingTrades() {
+    return new HandMadeMarket()
+        .terminal(1, 1, LoadingMode.AUTO_LOAD)
+        .terminal(2, 2, LoadingMode.AUTO_LOAD)
+        .sells(1, 100, 1_000, 2)
+        .buys(2, 100, 2_000, 2)
+        .sells(1, 200, 900, 2)
+        .buys(2, 200, 1_790, 2);
+  }
+
+  private static RouteQuery convoy() {
+    RouteShip ship = RouteInstances.ship(2, 900L);
+    return RouteInstances.query(List.of(ship, ship), 2, false, RouteObjective.MAX_PROFIT);
+  }
+
+  @Test
+  void aRoundedPoolDoesNotBoundWhatEachShipCanEarnWithAnotherTrade() {
+    RouteQuery query = RouteInstances.within(convoy(), Duration.ofMinutes(45));
+    RouteGround ground = RouteGround.of(query, competingTrades().snapshot(), HandMadeMarket.legs());
+    RouteEvaluator evaluator = ground.evaluator();
+    StopOrder order = ground.market().orderOf(List.of(id(1), id(2)));
+
+    EvaluatedRoute pooled = evaluator.evaluate(order, RouteGoal.NO_ANSWER).orElseThrow();
+    EvaluatedRoute paid = evaluator.payable(pooled);
+
+    assertThat(pooled.profit()).isEqualTo(100_000);
+    assertThat(paid.profit()).isEqualTo(178_000);
+    assertThat(paid.plans())
+        .allSatisfy(plan ->
+            assertThat(plan.lots())
+                .singleElement()
+                .satisfies(lot -> assertThat(lot.scu()).isOne()));
+    assertThat(evaluator.bound(order).orElseThrow()).isGreaterThanOrEqualTo(paid.value());
+  }
+
+  @Test
+  void aTimedConvoyNeedsNoExtraPairsForATwoStopRoute() {
+    RouteQuery query = RouteInstances.within(convoy(), Duration.ofMinutes(45));
+    SearchEffort noExtraPairs = new SearchEffort(1, 1, 1, 0, 0);
+    SearchResult result =
+        new RouteSearch(
+                query,
+                competingTrades().snapshot(),
+                HandMadeMarket.legs(),
+                noExtraPairs,
+                () -> false)
+            .run(_ -> {});
+
+    assertThat(result.routes())
+        .singleElement()
+        .satisfies(route -> assertThat(route.profit()).isEqualTo(178_000));
+  }
+
+  @Test
+  void aHigherRoundedPoolDoesNotHideTheBestPayablePair() {
+    HandMadeMarket market = competingTrades();
+    for (int seller = 3; seller <= 4; seller++) {
+      int buyer = seller + 2;
+      market
+          .terminal(seller, seller, LoadingMode.AUTO_LOAD)
+          .terminal(buyer, buyer, LoadingMode.AUTO_LOAD)
+          .sells(seller, 300, 2_000, 2)
+          .buys(buyer, 300, 5_000, 2)
+          .sells(seller, 400, 900, 2)
+          .buys(buyer, 400, 1_650, 2);
+    }
+    SearchEffort effort = new SearchEffort(1, 1, 1, 0, 1);
+
+    SearchResult result =
+        new RouteSearch(convoy(), market.snapshot(), HandMadeMarket.legs(), effort, () -> false)
+            .run(_ -> {});
+
+    assertThat(result.routes())
+        .singleElement()
+        .satisfies(route -> assertThat(route.profit()).isEqualTo(178_000));
   }
 
   /** What a search is made of. */

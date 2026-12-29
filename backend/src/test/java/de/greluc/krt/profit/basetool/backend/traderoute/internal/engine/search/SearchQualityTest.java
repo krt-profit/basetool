@@ -120,6 +120,22 @@ class SearchQualityTest {
   }
 
   @ParameterizedTest(name = "{0} ships, instance {1}")
+  @CsvSource({"3, 48", "2, 49", "3, 54", "2, 87", "3, 100", "3, 103"})
+  @DisplayName("a convoy with a time limit can afford its best trades among sixty terminals")
+  void aConvoyWithATimeLimitCanAffordItsBestTrades(int ships, int instance) {
+    Tally tally = new Tally();
+    RouteQuery query =
+        RouteInstances.query(fleet(instance, ships, true), 3, false, RouteObjective.MAX_PROFIT);
+
+    tally.compare(
+        "instance " + instance,
+        RouteInstances.within(query, Duration.ofMinutes(45)),
+        RouteInstances.market(instance, 60, 40));
+
+    tally.assertGood();
+  }
+
+  @ParameterizedTest(name = "{0} ships, instance {1}")
   @CsvSource({"2, 38", "2, 43", "2, 80", "3, 38", "3, 41"})
   @DisplayName("a convoy ranks short routes by what its ships can pay among sixty terminals")
   void aConvoyRanksShortRoutesByWhatItsShipsCanPay(int ships, int instance) {

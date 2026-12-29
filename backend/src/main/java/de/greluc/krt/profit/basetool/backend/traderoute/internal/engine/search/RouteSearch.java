@@ -75,6 +75,7 @@ public final class RouteSearch {
   private final BestRoutes answers;
   private final TradePairs tradePairs;
   private final Shortlist deferredPairs;
+  private final Shortlist quickPairs;
   private final boolean rankByShip;
   private boolean cut;
 
@@ -126,6 +127,7 @@ public final class RouteSearch {
             : new BestRoutes(effort.finalists(), ORDERS_PER_FINALIST, ranking);
     this.answers = new BestRoutes(effort.answers(), 1, ranking);
     this.deferredPairs = new Shortlist(effort.pairs());
+    this.quickPairs = new Shortlist(effort.pairs(), route -> route.profit() / route.seconds());
     this.tradePairs =
         new TradePairs(market, clock, evaluator.pool().scu(), query.roundTrip(), this::isCut);
   }
@@ -290,7 +292,9 @@ public final class RouteSearch {
   private Shortlist longer(@NotNull Shortlist twoShorter, @NotNull Shortlist shorter, int size) {
     Shortlist shortlist = new Shortlist(effort.width());
     List<Shortlist> seeds =
-        size == StopRules.SMALLEST_ROUTE + 1 ? List.of(shorter, deferredPairs) : List.of(shorter);
+        size == StopRules.SMALLEST_ROUTE + 1
+            ? List.of(shorter, deferredPairs, quickPairs)
+            : List.of(shorter);
     grow(seeds, shortlist, rules::insertAny);
     grow(
         List.of(twoShorter),
@@ -321,10 +325,20 @@ public final class RouteSearch {
     }
     for (Prospect prospect : prospects(longer)) {
       double needed = Math.min(shortlist.threshold(), answerThreshold());
-      if (prospect.bound() < needed || isCut()) {
+      if (isCut()) {
         return;
       }
-      if (evaluator.mayReach(prospect.order(), needed)) {
+      if (timedPair(prospect.order())) {
+        // A short trade can leave enough time for a second one even if its own profit is low.
+        double floor = quickPairs.threshold() * clock.travelSeconds(prospect.order());
+        needed =
+            floor > 0
+                ? Math.min(needed, Math.nextDown(floor) - goal.tolerance())
+                : RouteGoal.NO_ANSWER;
+      } else if (prospect.bound() < needed) {
+        return;
+      }
+      if (prospect.bound() >= needed && evaluator.mayReach(prospect.order(), needed)) {
         evaluate(prospect.order(), needed)
             .ifPresent(route -> shortlist.offer(route, isBusy(route)));
       }
@@ -389,19 +403,30 @@ public final class RouteSearch {
     return candidates.threshold() - goal.tolerance();
   }
 
+  private boolean timedPair(@NotNull StopOrder order) {
+    return effort.pairs() > 0
+        && rankByShip
+        && goal.trims()
+        && order.size() == StopRules.SMALLEST_ROUTE;
+  }
+
   /** Evaluates an order and keeps it as an answer when it is one. */
   @NotNull
   private Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
-    Optional<EvaluatedRoute> evaluated = evaluator.evaluate(order, needed);
-    if (order.size() == StopRules.SMALLEST_ROUTE) {
+    boolean pair = order.size() == StopRules.SMALLEST_ROUTE;
+    boolean priceByShip = !pair && rankByShip && order.size() <= EXACT_PROFIT_STOPS;
+    Optional<EvaluatedRoute> evaluated = evaluator.evaluate(order, needed, priceByShip);
+    if (pair) {
       // A sale before this pair can fund a purchase that no ship can afford at the start.
       evaluated
           .filter(route -> !route.payable())
           .ifPresent(route -> deferredPairs.offer(route, isBusy(route)));
-    }
-    if (order.size() == StopRules.SMALLEST_ROUTE
-        || (rankByShip && order.size() <= EXACT_PROFIT_STOPS)) {
       evaluated = evaluated.map(evaluator::payable);
+    }
+    if (timedPair(order)) {
+      evaluated
+          .filter(route -> route.value() > RouteGoal.NO_ANSWER && isBusy(route))
+          .ifPresent(route -> quickPairs.offer(route, true));
     }
     evaluated
         .filter(route -> rules.allows(order) && goal.isMetBy(route.profit(), route.seconds()))

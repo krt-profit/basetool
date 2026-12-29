@@ -22,6 +22,14 @@ cargo when each ship can already pay. Grow an extra batch of starting pairs, the
 batch of trade pairs. The default width for these pairs is 48. Later lengths keep the normal
 width. Choose by the length of the order being scored, regardless of the requested maximum.
 
+Under a flight time limit, extend one more batch of pairs ranked by payable profit per second.
+A pair can leave time to invest the proceeds at the next stop even when it ranks poorly by
+profit alone. The time spent travelling puts a lower bound on the profit needed for this batch.
+Keep the final objective unchanged. Rounding cargo to whole units and trimming it to the time
+limit can both cost the pooled plan more than the plans for the individual ships. Cache only
+a valid bound or the payable score. For short orders beyond pairs, price the split before
+trimming the cargo so a weak pooled score cannot discard a better payable route.
+
 For every objective, rank two-stop orders by what the ships can pay. For the third stop also
 extend a batch of pairs whose pooled plan a ship cannot pay. An earlier sale can fund that
 purchase. A pair enters the answer list only with a payable plan. For profit per hour and

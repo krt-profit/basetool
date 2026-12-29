@@ -920,7 +920,10 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   For maximum profit with at least one limited budget,
   the search compares orders of up to four stops by what each ship can pay before choosing the
   orders to extend and the candidates for answers. It extends an extra batch of starting pairs.
-  Both decisions depend on the order length, regardless of the requested maximum.
+  With a flight time limit, the search also extends pairs that earn the most per second.
+  A short trade may leave time for a second one. A rounded or time-limited pooled plan is
+  never a ceiling on what the ships can earn separately. The selection depends on the order
+  length, regardless of the requested maximum.
 - Other orders use the pooled score for selection. For the fastest route and profit per hour,
   a stop idle in the pooled plan stays eligible only when planning by ship finds a trade there or
   the stop is required. With a minimum profit, a route must meet it with each ship paying its own
