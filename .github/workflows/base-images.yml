@@ -1,0 +1,269 @@
+name: Runtime Bases
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: runtime-bases-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  COSIGN_RELEASE: v3.1.7
+
+jobs:
+  plan:
+    name: Check approved bases for fixes and expiry
+    if: github.repository == 'krt-profit/basetool' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      packages: read
+    outputs:
+      reason: ${{ steps.plan.outputs.reason }}
+      issued: ${{ steps.plan.outputs.issued }}
+      run: ${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Require protected main
+        run: test "$GITHUB_REF_PROTECTED" = true
+
+      - &checkout
+        name: Checkout the protected source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - &cosign
+        name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: ${{ env.COSIGN_RELEASE }}
+
+      - &trivy
+        name: Install Trivy without a shared binary cache
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+        with:
+          version: v0.77.0
+          cache: 'false'
+
+      - &login
+        name: Log in to the package registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Determine whether to build or await review
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/refresh_bases.py plan
+
+      - name: Require an explicit refresh decision
+        env:
+          REASON: ${{ steps.plan.outputs.reason }}
+          ISSUED: ${{ steps.plan.outputs.issued }}
+        run: |
+          set -euo pipefail
+          [[ "$REASON" =~ ^(current|pending|manual|bootstrap|renewal|upstream|fix)$ ]]
+          [[ "$ISSUED" =~ ^[1-9][0-9]*$ ]]
+
+  build:
+    name: Patch ${{ matrix.name }} for ${{ matrix.arch }}
+    needs: plan
+    if: needs.plan.outputs.reason != 'current' && needs.plan.outputs.reason != 'pending'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [app, keycloak]
+        arch: [amd64, arm64]
+        include:
+          - name: app
+            file: docker/app/Dockerfile
+          - name: keycloak
+            file: docker/keycloak-server/Dockerfile
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+
+    steps:
+      - *checkout
+      - name: Prepare BuildKit
+        uses: ./.github/actions/setup-buildx
+
+      - *login
+
+      - name: Push only the package target by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: runtime-base
+          platforms: linux/${{ matrix.arch }}
+          no-cache: true
+          provenance: false
+          labels: org.opencontainers.image.source=https://github.com/krt-profit/basetool
+          outputs: type=image,name=ghcr.io/krt-profit/basetool-base-${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true
+
+      - name: Record the immutable manifest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/digest.txt"
+
+      - name: Pass the native build digest to the scanner
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-${{ matrix.name }}-${{ matrix.arch }}-${{ needs.plan.outputs.run }}
+          path: ${{ runner.temp }}/digest.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  scan:
+    name: Inspect ${{ matrix.name }} for ${{ matrix.arch }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [app, keycloak]
+        arch: [amd64, arm64]
+
+    steps:
+      - *checkout
+      - *trivy
+      - *login
+
+      - name: Fetch the single build output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: native-${{ matrix.name }}-${{ matrix.arch }}-${{ needs.plan.outputs.run }}
+          path: ${{ runner.temp }}/evidence
+
+      - name: Require a complete inventory, SBOM and clean scan
+        env:
+          BASE_NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: python3 .github/scripts/refresh_bases.py collect --name "$BASE_NAME" --arch "$ARCH"
+
+      - name: Save the platform evidence for review
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: base-${{ matrix.name }}-${{ matrix.arch }}-${{ needs.plan.outputs.run }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
+          retention-days: 90
+
+  sign:
+    name: Bind both indexes to the scanned platform manifests
+    needs: [plan, scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+
+    steps:
+      - *checkout
+      - *cosign
+      - *login
+
+      - name: Read all four platform records
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: base-*-${{ needs.plan.outputs.run }}
+          path: ${{ runner.temp }}/platforms
+
+      - name: Assemble, sign and verify each immutable subject
+        env:
+          BASE_RUN: ${{ needs.plan.outputs.run }}
+          BASE_ISSUED: ${{ needs.plan.outputs.issued }}
+        run: python3 .github/scripts/refresh_bases.py sign
+
+      - name: Save the signed candidate record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: approved-inputs-${{ needs.plan.outputs.run }}
+          path: ${{ runner.temp }}/candidate.json
+          if-no-files-found: error
+          retention-days: 90
+
+  propose:
+    name: Propose the publicly readable pair
+    needs: [plan, sign]
+    environment: maintenance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - *checkout
+      - *cosign
+
+      - name: Download the signed pair
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: approved-inputs-${{ needs.plan.outputs.run }}
+          path: ${{ runner.temp }}/inputs
+
+      - name: Verify the public base signatures without a package token
+        env:
+          BASE_RUN: ${{ needs.plan.outputs.run }}
+        run: python3 .github/scripts/refresh_bases.py propose
+
+      - name: Authorize one signed review branch
+        id: app
+        uses: ./.github/actions/maintenance-token
+        with:
+          client-id: ${{ vars.MAINTENANCE_APP_CLIENT_ID }}
+
+      - name: Open a review PR without changing any existing branch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_EMAIL: ${{ steps.app.outputs.email }}
+          BRANCH: chore/base-images-${{ needs.plan.outputs.run }}
+          REASON: ${{ needs.plan.outputs.reason }}
+        run: |
+          set -euo pipefail
+          title="chore(docker): approve refreshed runtime bases ($REASON)"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/heads/$BRANCH" -f "sha=$GITHUB_SHA" --silent
+          head=$(python3 .github/scripts/create_signed_commit.py \
+            --repo "$GITHUB_REPOSITORY" --branch "$BRANCH" --expected-head-oid "$GITHUB_SHA" \
+            --message "$title" --trailer "Signed-off-by: basetool-maintenance[bot] <$APP_EMAIL>" \
+            docker/base-images.json docker/app/Dockerfile docker/keycloak-server/Dockerfile)
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --jq .object.sha)" == "$head" ]]
+          body="$RUNNER_TEMP/base-review.md"
+          {
+            echo "Review both runtime base indexes and the four native manifests."
+            echo "Reason — $REASON"
+            echo "Inspect the [inventories, scans and SBOMs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo "Follow [the base-image runbook]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/runtime-bases.md) before merging."
+          } > "$body"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "$title" --body-file "$body" --assignee greluc \
+            --label dependencies --label docker --label automated --label e2e
