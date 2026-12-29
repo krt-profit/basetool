@@ -21,5 +21,6 @@ redis-shared-users.acl.tmpl
 cgroup-container-metrics.py
 cert-expiry-metrics.py
 textfile_metrics.py
+ci_metrics.py
 edge-firewall-metrics.py
 host-updates-metrics.sh

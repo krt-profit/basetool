@@ -1518,6 +1518,10 @@ transaction per pass) rather than per-scrape.
 
 #### The `basetool_*` names no JVM module emits
 
+[`scripts/ci_metrics.py`](../../scripts/ci_metrics.py) publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` every 30 minutes
+through the textfile collector (REQ-OBS-031).
+
 `basetool_container_*` and `basetool_container_metrics_*` are written by
 [`scripts/cgroup-container-metrics.py`](../../scripts/cgroup-container-metrics.py) into
 node_exporter's textfile directory (`/var/lib/basetool/textfile/containers.prom`), every 30 s
@@ -5627,3 +5631,18 @@ shows every metric listed here.
 - [x] The dashboard renders each panel from a metric listed here.
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054
+
+### REQ-OBS-031 — Expose policy drift and evidence gaps independently
+
+The half-hourly public workflow collector publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` by fixed category.
+The Ops automation dashboard shows drift and evidence age. A partial response must not appear
+healthy. A failed write must not refresh the original observation time.
+Only a newer successful category observation clears a confirmed alarm, even during API outages.
+
+- [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
+  and a warning after five minutes with observations older than nine hours.
+- [ ] Route to operations email with grouped notifications and recovery. No host needs a GitHub
+  credential. Verify all categories and recovery with synthetic observations and isolated delivery.
+
+See [policy monitoring](../ci-policy-monitor.md), REQ-OPS-086 and ADR-0518.

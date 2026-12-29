@@ -1051,3 +1051,9 @@ Three more ways to keep a test short without losing a case:
 - cases of one alert over the same long timeline share a group, one `client_id` or `domain` per
   case; `exp_alerts` is the exact set that fires, so a silent case fails by its label;
 - a long group moves out of a file whose other groups need a fine grid.
+
+## Repository policy
+
+The [policy monitor](../docs/ci-policy-monitor.md) feeds the Ops automation dashboard through
+`basetool-ci-metrics.timer` every 30 minutes. Check both availability and observation age before
+interpreting the category results.
