@@ -455,10 +455,9 @@ The platform modules reach the domains only through SPIs they own and the domain
 > owner-only and not audited. Its declaration follows REQ-MOD-006
 > ([`module-boundaries.md`](../specs/module-boundaries.md)).
 
-> **The `traderoute` module** (rank 10, in implementation). Built are the route request with its
-> validation, the engine core with its search, the data in memory, the route jobs with the edit steps,
-> the switch, the member's stop overheads, saved, shared, unit and mission routes, stop ratings,
-> personal and mission flights, and the gauges. The route tool's engine is a framework-free
+> **The `traderoute` module** (rank 10) validates requests, plans and edits routes, and manages the
+> member's stop overheads, saved, shared, unit and mission routes, stop ratings, personal and
+> mission flights, and the gauges. The route tool's engine is a framework-free
 > core of the module, fed by an in-memory snapshot per data version and run as Redis-held route jobs
 > in a search lane and a fast lane ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-032,
 > REQ-TRADE-039…044; [ADR-0472](../adr/0472-the-route-search-is-pure-java-without-a-native-solver.md),
@@ -475,17 +474,17 @@ The platform modules reach the domains only through SPIs they own and the domain
 > ([`starmap.md`](../specs/starmap.md);
 > [ADR-0481](../adr/0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md)).
 
-> **The `loadout` module** (in progress). It owns the loadouts of hangar ships at rank 8 above `hangar`
-> and `blueprint`: their entries, private notes and active mark, the calculator, sharing, reports and
-> what officers and a mission's circle read of them. It reads the ships of a unit's overview through
-> `hangar.api.UnitOverviewShips` and tells the open overviews through `UnitOverviewLiveSync`. Specified:
-> the reads of trade routes and the exchange through `loadout.api`
+> **The `loadout` module** (rank 8, above `hangar` and `blueprint`) owns hangar ship loadouts, their
+> entries, private notes and active mark, the calculator, sharing, reports and the views for the two
+> circles in REQ-LOADOUT-033. It reads a unit's ships through `hangar.api.UnitOverviewShips` and
+> updates open overviews through `UnitOverviewLiveSync`. Trade routes and the exchange read loadouts
+> through `loadout.api`
 > ([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-025, REQ-LOADOUT-026;
 > [ADR-0490](../adr/0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
 
-> **The `sharing` module** (in progress). It owns the codes by which members share routes and loadouts and
-> their lookup budget, and the sharing ban, at rank 4. `loadout` and `traderoute` will implement
-> its interface and depend on it, not on each other for sharing
+> **The `sharing` module** (rank 4) owns the share codes, their lookup budget and the sharing ban.
+> Both `loadout` and `traderoute` implement `sharing.api.ShareKindOwner` to resolve their own targets
+> and end a member's shares
 > ([ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)).
 
 ## 5.3 Level 2 — inside `frontend`

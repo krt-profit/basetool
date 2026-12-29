@@ -315,6 +315,9 @@ final class LoadoutPortForest {
         @NotNull List<LoadoutPortColumns> siblings,
         @Nullable String parentPath,
         @NotNull Map<String, Integer> uses) {
+      if (siblings.isEmpty()) {
+        return List.of();
+      }
       return siblings.stream()
           .sorted(Comparator.comparingInt(LoadoutPortColumns::getPosition))
           .map(port -> port(port, parentPath, uses))
