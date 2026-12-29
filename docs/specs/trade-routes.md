@@ -2039,7 +2039,7 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 **Acceptance**
 
 - [x] Each warning kind appears exactly when its condition holds.
-- [x] Without a margin no cautious value shows; a cautious loss is tinted.
+- [x] Without a margin no cautious value shows. A cautious loss is tinted in the summary, each ship row and the convoy total.
 
 #### REQ-TRADE-076 — The stop timeline shows each stop, its cargo and each leg
 
@@ -3054,7 +3054,8 @@ in both message bundles. Phone means up to 768 px.
   today has the sent value; the stopped search ended. Then the write ends like an answered one. The
   reset of ratings has nothing to compare; the page draws the ratings of today.
 - The new content of a stored route counts only with a newer version, however much the old one looks
-  like it. For a saved route the stop sequence and the figures must be the sent ones. For a mission
+  like it. For a saved route the stop sequence and the figures, including expected and cautious
+  profit, must match. A missing cautious profit on an older route equals its expected profit. For a mission
   route the stops with their jobs, the ship types and, for each ship, the unit, the starting capital,
   the reserve and the drive must be as well, and so must the stop times. Several members may change a
   unit route and its list does not tell who did, so its update stays open and the page keeps the

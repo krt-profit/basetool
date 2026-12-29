@@ -2016,17 +2016,19 @@ test('an update whose computed route is gone is no success, whatever the list sh
     }
 });
 
-test('a lost update stays open when the new version of the route holds something else', async () => {
-    const { source, content, list } = UPDATED.saved;
-    const page = await changedOf(source, {
-        [content]: () => ({ status: 504 }),
-        [list]: () => ({ body: [line('r1', { contentVersion: 2, profit: 1 })] }),
-    });
-    await page.press('[data-route-action="update"]');
+for (const figures of [{ profit: 1 }, { cautiousProfit: SHOWN.profit - 1 }]) {
+    test(`a lost update stays open when the stored ${Object.keys(figures)[0]} differs`, async () => {
+        const { source, content, list } = UPDATED.saved;
+        const page = await changedOf(source, {
+            [content]: () => ({ status: 504 }),
+            [list]: () => ({ body: [line('r1', { contentVersion: 2, ...figures })] }),
+        });
+        await page.press('[data-route-action="update"]');
 
-    assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
-    assert.deepEqual([page.did.successes, page.kept().source.contentVersion], [[], 1]);
-});
+        assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
+        assert.deepEqual([page.did.successes, page.kept().source.contentVersion], [[], 1]);
+    });
+}
 
 test('a lost update of a unit route stays open, as its list does not tell who changed it', async () => {
     const { source, content, list, listed } = UPDATED.unit;

@@ -167,11 +167,18 @@ function earningsTable(source) {
         /** @type {ApiDto<'TradeRouteShare'>} */ share,
         /** @type {string} */ role,
     ) => {
+        const cautiousProfit = share.cautious?.profit ?? share.profit;
         const values = [
             money(share.capital),
             money(share.revenue),
             money(share.profit),
-            ...(careful ? [money(share.cautious?.profit)] : []),
+            ...(careful
+                ? [
+                      Number(cautiousProfit) < 0
+                          ? krtHtml`<span class="text-warning">${money(cautiousProfit)}</span>`
+                          : money(cautiousProfit),
+                  ]
+                : []),
             estimatedRate(share.profitPerHour),
         ];
         return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><td>${name}</td>${values.map(

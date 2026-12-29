@@ -637,9 +637,13 @@ test('without a margin only the expected figures show', () => {
 test('a cautious loss stands in the warning tint', () => {
     const lossy = { ...CAUTIOUS, profit: -20 };
 
+    const share = { capital: 500, revenue: 1500, profit: 1000, cautious: lossy };
+    const card = planned(route(plain().stops, { cautious: lossy, ships: [share] }));
+
+    assert.match(card, /class="text-warning">cautious&lt;-20 aUEC/);
     assert.match(
-        planned(route(plain().stops, { cautious: lossy })),
-        /class="text-warning">cautious&lt;-20 aUEC/,
+        card,
+        /<td data-label="figure\.cautious[^"]*"><span class="text-warning">-20 aUEC<\/span><\/td>/,
     );
 });
 
