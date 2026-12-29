@@ -5629,3 +5629,16 @@ Only a newer successful category observation clears a confirmed alarm, even duri
   credential. Verify all categories and recovery with synthetic observations and isolated delivery.
 
 See [policy monitoring](../ci-policy-monitor.md), REQ-OPS-086 and ADR-0518.
+
+### REQ-OBS-032 — Distinguish incomplete evidence from failed checks
+
+The public CI status collector exports `basetool_ci_verification_available`,
+`basetool_ci_verification_timestamp_seconds`, `basetool_ci_verification_failed` by fixed
+category and `basetool_ci_release_verified_subjects` (0–6). The Ops automation dashboard must
+show failures, verified subjects and age. Keep confirmed alarms through observation gaps.
+
+- [ ] Critical verification failures persist for five minutes before notification. Warn on
+  missing evidence for 45 minutes or age over nine hours for five minutes. Route to operations
+  email with recovery messages. Verify alert cases using synthetic fixtures.
+
+See [verification monitoring](../ci-verification.md) and REQ-OPS-087.
