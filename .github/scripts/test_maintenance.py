@@ -3,10 +3,13 @@
 
 import argparse
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import compose_proposal
 import yaml
 from maintenance_inputs import MODULES, check_catalog, check_pair, read_files, release_version
 
@@ -89,6 +92,35 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(workflow["jobs"]["publish"]["needs"], "prepare")
         for job in workflow["jobs"].values():
             self.assertNotIn("strategy", job)
+
+    def test_discovery_queues_both_proposals_before_a_lookup_can_fail(self):
+        repo = {"full_name": "owner/project"}
+        pulls = [
+            {
+                "number": number,
+                "state": "open",
+                "user": {"login": compose_proposal.BOT},
+                "base": {"ref": "main", "repo": repo},
+                "head": {
+                    "ref": compose_proposal.PREFIX + str(number),
+                    "repo": repo,
+                    "sha": str(number) * 40,
+                },
+            }
+            for number in (1, 2)
+        ]
+        with (
+            patch.dict(os.environ, {"GITHUB_REPOSITORY": repo["full_name"]}),
+            patch("compose_proposal.subprocess.check_output", return_value=json.dumps([pulls])),
+            patch("compose_proposal.api", side_effect=TimeoutError) as lookup,
+        ):
+            self.assertEqual([row["number"] for row in compose_proposal.discover()], [1, 2])
+            lookup.assert_not_called()
+            with (
+                patch.dict(os.environ, {"EXPECTED_HEAD": "1" * 40}),
+                self.assertRaises(TimeoutError),
+            ):
+                compose_proposal.main("prepare")
 
     def test_trust_boundaries(self):
         for path in WORKFLOWS.glob("*.yml"):

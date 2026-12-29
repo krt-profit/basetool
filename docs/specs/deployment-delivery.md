@@ -5059,6 +5059,7 @@ names is green on the machine of its author and never runs in CI, and nothing sa
    attestation run separately. Resolve lightweight and annotated tags to the expected merge.
    Only a successful lookup without the exact version ref permits creation. Keep the verified
    tag object ID for publication.
+   Require the same tag object at publication and refuse implicit tag creation.
 4. **Evidence.** Report errors through the workflow conclusion. The required `Repository gates`
    job checks the permissions boundary and validates proposal inputs.
 
