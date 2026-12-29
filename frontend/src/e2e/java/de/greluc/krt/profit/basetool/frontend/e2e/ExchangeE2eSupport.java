@@ -66,7 +66,7 @@ final class ExchangeE2eSupport {
 
   /** The scopes of a device login that reads, writes and shares loadouts. */
   static final String LOADOUT_SCOPES =
-      "offline_access exchange.connect exchange.loadouts.read exchange.loadouts.write"
+      "offline_access exchange.connect exchange.hangar.read exchange.loadouts.read exchange.loadouts.write"
           + " exchange.loadouts.notes exchange.loadouts.share";
 
   /** The capabilities the registry grants the client. */
@@ -77,6 +77,7 @@ final class ExchangeE2eSupport {
           "exchange.blueprints.write",
           "exchange.stock.read",
           "exchange.stock.write",
+          "exchange.hangar.read",
           "exchange.loadouts.read",
           "exchange.loadouts.write",
           "exchange.loadouts.notes",
