@@ -508,6 +508,10 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/basetool-audit-operations"
           ./gradlew testAuditOperations -PauditOperationsScratch="${RUNNER_TEMP}/basetool-audit-operations"
 
+      - name: main-cache / Check task serialization with and without configuration cache reuse
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_main_cache.py
+
       - name: conformance-selftest / Self-test the conformance suite
         if: ${{ !cancelled() }}
         run: bash scripts/check-conformance.test.sh

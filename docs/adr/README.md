@@ -563,7 +563,7 @@ either end.
 | [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted · amended by [ADR-0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) |
 | [0500](0500-a-release-can-be-installed-without-starting-it.md) | A release can be installed without starting it, and the timer waits until it is applied | Accepted |
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
-| [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |
+| [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted · amended by [ADR-0521](0521-bounded-main-build.md) |
 | [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |
 | [0504](0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md) | Trade routes count with average prices and a margin, and show price ranges as a hint | Accepted |
 | [0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) | A page says from when its state is when it joins a live-sync room | Accepted |
@@ -579,4 +579,5 @@ either end.
 | [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
 | [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted |
 | [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |
+| [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
 | [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |

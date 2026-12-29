@@ -59,8 +59,20 @@ runs:
       shell: bash
       env:
         TASKS: ${{ inputs.tasks }}
+        MAIN_CACHE: ${{ inputs.take-over-build-cache }}
       run: |
         read -r -a tasks <<< "$TASKS"
+        if [[ "$MAIN_CACHE" == true ]]; then
+          tasks+=(--no-parallel --max-workers=2 --init-script .github/scripts/main-cache.init.gradle.kts)
+          readonly terminated=143  # Bash reports SIGTERM as 128 + 15.
+          stop_sampler() {
+            kill "$sampler" 2>/dev/null || echo "::warning::Resource sampler exited early"
+            wait "$sampler" || [[ $? == "$terminated" ]] || echo "::warning::Resource sampling unavailable"
+          }
+          python3 -I .github/scripts/build_resources.py &
+          sampler=$!
+          trap stop_sampler EXIT
+        fi
         ./gradlew "${tasks[@]}" --continue --stacktrace --configuration-cache
 
     - name: Fail if a committed OpenAPI document is stale

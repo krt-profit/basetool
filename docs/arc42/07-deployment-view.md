@@ -383,7 +383,9 @@ PR is never behind. Every required check runs on the `merge_group` event — bot
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
 run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
-ADR-0499). One PR per group keeps one merge commit per push, which the release and
+ADR-0499). The full cache build limits project concurrency and Gradle workers
+([ADR-0521](../adr/0521-bounded-main-build.md)).
+One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
