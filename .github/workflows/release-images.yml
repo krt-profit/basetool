@@ -74,7 +74,6 @@ jobs:
       reused_modules: ${{ steps.decide.outputs.reused_modules }}
       digests: ${{ steps.decide.outputs.digests }}
       build_matrix: ${{ steps.decide.outputs.build_matrix }}
-      source_tag: ${{ steps.decide.outputs.source_tag }}
       skip: ${{ steps.decide.outputs.skip }}
 
     steps:
@@ -120,7 +119,7 @@ jobs:
           MODULES="backend frontend ingest keycloak"
 
           decide() {
-            local reused="$1" matrix module
+            local reused="$1" matrix module digest
             matrix=$(jq -cn --argjson r "$reused" --arg all "$MODULES" '
               [($all | split(" "))[] | select(. as $m | $r | index($m) | not)
                | {module: ., platform: "linux/amd64", "runs-on": "ubuntu-latest"},
@@ -129,7 +128,6 @@ jobs:
               printf 'reused_modules=%s\n' "$reused"
               printf 'digests=%s\n' "$2"
               printf 'build_matrix=%s\n' "$matrix"
-              printf 'source_tag=%s\n' "${4:-}"
               printf 'skip=false\n'
             } >> "$GITHUB_OUTPUT"
             {
@@ -139,7 +137,8 @@ jobs:
               echo "|---|---|"
               for module in $MODULES; do
                 if jq -e --arg m "$module" 'index($m)' <<< "$reused" >/dev/null; then
-                  echo "| basetool-${module} | re-tag \`${4:-}\` |"
+                  digest=$(jq -er --arg m "$module" '.[$m]' <<< "$2")
+                  echo "| basetool-${module} | re-tag \`${4:-}\` at \`$digest\` |"
                 else
                   echo "| basetool-${module} | build |"
                 fi
@@ -152,7 +151,7 @@ jobs:
           }
 
           verify_candidate() {
-            local module="$1" tag="$2" max_age="$3" image digest raw want created built age
+            local module="$1" tag="$2" max_age="$3" revision="$4" image digest created built age
             image="${IMAGE_PREFIX}-${module}"
 
             if ! digest=$(docker buildx imagetools inspect "${image}:${tag}" \
@@ -160,17 +159,13 @@ jobs:
               echo "no ${image}:${tag} in the registry" >&2; return 1
             fi
 
-            raw=$(docker buildx imagetools inspect "${image}@${digest}" --raw || true)
-            for want in amd64 arm64; do
-              if ! printf '%s' "$raw" | jq -e --arg a "$want" \
-                   '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $a)] | length > 0' \
-                   >/dev/null 2>&1; then
-                echo "${image}@${digest} has no linux/${want} child" >&2; return 1
-              fi
-            done
+            if ! python3 .github/scripts/release_index.py "$image" "$digest"; then
+              echo "invalid reuse index for ${module}" >&2; return 1
+            fi
 
             if ! cosign verify "${image}@${digest}" \
                  --certificate-identity-regexp "^https://github\\.com/${REPO}/\\.github/workflows/release-images\\.yml@refs/heads/main$" \
+                 --certificate-github-workflow-sha "$revision" \
                  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
                  >/dev/null; then
               echo "no valid main-branch signature on ${image}@${digest}" >&2; return 1
@@ -184,7 +179,7 @@ jobs:
                 echo "cannot read when ${image}@${digest} was built" >&2; return 1
               fi
               age=$(( ($(date -u +%s) - built) / 3600 ))
-              if [ "$age" -gt "$max_age" ]; then
+              if [ "$age" -lt 0 ] || [ "$age" -gt "$max_age" ]; then
                 echo "${image}@${digest} was built ${age}h ago, more than ${max_age}h (OS package freshness)" >&2; return 1
               fi
             fi
@@ -203,7 +198,7 @@ jobs:
           if [ "$REF_TYPE" = "tag" ]; then
             digests='{}'
             for module in $MODULES; do
-              if ! digest=$(verify_candidate "$module" "$SOURCE_TAG" ""); then
+              if ! digest=$(verify_candidate "$module" "$SOURCE_TAG" "" "$SHA"); then
                 decide '[]' '{}' "full build: basetool-${module} failed a reuse gate (see the log)" "$SOURCE_TAG"
               fi
               digests=$(jq -cn --argjson d "$digests" --arg m "$module" --arg v "$digest" '$d + {($m): $v}')
@@ -225,7 +220,6 @@ jobs:
                 printf 'reused_modules=[]\n'
                 printf 'digests={}\n'
                 printf 'build_matrix=[]\n'
-                printf 'source_tag=\n'
                 printf 'skip=true\n'
               } >> "$GITHUB_OUTPUT"
               {
@@ -271,7 +265,7 @@ jobs:
             digests='{}'
             notes=""
             for module in $(jq -r '.reuse[]' <<< "$plan"); do
-              if digest=$(verify_candidate "$module" "$previous" "$MAX_REUSE_AGE_HOURS"); then
+              if digest=$(verify_candidate "$module" "$previous" "$MAX_REUSE_AGE_HOURS" "$base"); then
                 reused=$(jq -c --arg m "$module" '. + [$m]' <<< "$reused")
                 digests=$(jq -cn --argjson d "$digests" --arg m "$module" --arg v "$digest" '$d + {($m): $v}')
                 echo "reuse candidate ok: basetool-${module}:${previous} -> ${digest}"
@@ -402,17 +396,19 @@ jobs:
           provenance: mode=max
           sbom: true
 
-      - name: Export digest
+      - name: Export the platform build result
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          mkdir -p "/tmp/digests/${{ matrix.module }}"
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${{ matrix.module }}/${digest#sha256:}"
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/digest"
 
       - name: Upload digest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: digest-${{ matrix.module }}-${{ env.PLATFORM_PAIR }}
-          path: /tmp/digests/${{ matrix.module }}/*
+          path: ${{ runner.temp }}/digest
           if-no-files-found: error
           retention-days: 1
 
@@ -436,187 +432,17 @@ jobs:
           sarif_file: trivy-${{ matrix.module }}-${{ env.PLATFORM_PAIR }}.sarif
           category: trivy-${{ matrix.module }}-${{ env.PLATFORM_PAIR }}
 
-  merge:
-    name: Merge & sign (${{ matrix.module }})
-    needs: [plan, build]
-    if: ${{ always() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.plan.outputs.build_matrix == '[]')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [backend, frontend, ingest, keycloak]
-
-    steps:
-      - name: Download per-arch digests
-        if: ${{ !contains(fromJSON(needs.plan.outputs.reused_modules), matrix.module) }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          path: /tmp/digests/${{ matrix.module }}
-          pattern: digest-${{ matrix.module }}-*
-          merge-multiple: true
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Generate image metadata (tags + OCI labels)
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
-          tags: |
-            type=edge,branch=main
-            type=sha,prefix=sha-,format=short
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
-
-      - name: Create multi-arch manifest
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
-          REUSE: ${{ contains(fromJSON(needs.plan.outputs.reused_modules), matrix.module) }}
-          REUSED_DIGEST: ${{ fromJSON(needs.plan.outputs.digests || '{}')[matrix.module] }}
-          DIGEST_DIR: /tmp/digests/${{ matrix.module }}
-          MODULE: ${{ matrix.module }}
-        run: |
-          set -eu
-
-          if [ "$REUSE" = "true" ]; then
-            if [ -z "$REUSED_DIGEST" ]; then
-              echo "::error::reuse was requested but plan handed over no digest for ${MODULE}" >&2
-              exit 1
-            fi
-            set -- "${IMAGE}@${REUSED_DIGEST}"
-            echo "re-tagging verified digest ${REUSED_DIGEST}"
-          else
-            cd "$DIGEST_DIR"
-            count=$(find . -maxdepth 1 -type f | wc -l)
-            if [ "$count" -ne 2 ]; then
-              echo "::error::expected 2 per-arch digests for ${MODULE}, found ${count}" >&2
-              find . -maxdepth 1 -type f -print >&2
-              exit 1
-            fi
-            set --
-            for f in *; do
-              [ -f "$f" ] || continue
-              set -- "$@" "${IMAGE}@sha256:${f}"
-            done
-          fi
-
-          for attempt in 1 2 3; do
-            # shellcheck disable=SC2046
-            if docker buildx imagetools create \
-              $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-              "$@"; then
-              exit 0
-            fi
-            echo "::warning::manifest merge attempt ${attempt} failed for ${MODULE}; retrying"
-            sleep $((attempt * 10))
-          done
-          echo "::error::could not create the merged manifest for ${MODULE}" >&2
-          exit 1
-
-      - name: Inspect merged manifest
-        id: inspect
-        run: |
-          set -eu
-          digest=""
-          for attempt in 1 2 3; do
-            if digest=$(docker buildx imagetools inspect \
-              "${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}:${{ steps.meta.outputs.version }}" \
-              --format '{{.Manifest.Digest}}'); then
-              [ -n "$digest" ] && break
-            fi
-            echo "::warning::digest lookup attempt ${attempt} failed for ${{ matrix.module }}; retrying"
-            sleep $((attempt * 10))
-          done
-          if [ -z "$digest" ]; then
-            echo "::error::could not resolve merged manifest digest for ${{ matrix.module }}" >&2
-            exit 1
-          fi
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
-        with:
-          cosign-release: ${{ env.COSIGN_RELEASE }}
-
-      - name: Sign image (keyless / OIDC)
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}@${{ steps.inspect.outputs.digest }}
-        run: |
-          set -eu
-          attempts=5
-          delay=10
-          for i in $(seq 1 "$attempts"); do
-            if cosign sign --yes "$IMAGE"; then
-              exit 0
-            fi
-            if [ "$i" -lt "$attempts" ]; then
-              echo "::warning::cosign sign attempt ${i}/${attempts} failed; retrying in ${delay}s" >&2
-              sleep "$delay"
-              delay=$((delay * 2))
-            fi
-          done
-          echo "::error::cosign sign failed after ${attempts} attempts for ${IMAGE}" >&2
-          exit 1
-
-      - name: Attest build provenance (GitHub attestation store)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
-          subject-digest: ${{ steps.inspect.outputs.digest }}
-          push-to-registry: false
-
-      - name: Summarise
-        env:
-          MODULE: ${{ matrix.module }}
-          DIGEST: ${{ steps.inspect.outputs.digest }}
-          TAGS: ${{ steps.meta.outputs.tags }}
-          REUSE: ${{ contains(fromJSON(needs.plan.outputs.reused_modules), matrix.module) }}
-          SOURCE_TAG: ${{ needs.plan.outputs.source_tag }}
-        run: |
-          set -eu
-          if [ "$REUSE" = "true" ]; then
-            origin="reused \`${SOURCE_TAG}\` (built and signed by an earlier main-branch run; see the plan job)"
-          else
-            origin="built by this run"
-          fi
-          {
-            echo "### basetool-${MODULE}"
-            echo ""
-            echo "| Field | Value |"
-            echo "|---|---|"
-            echo "| Origin | ${origin} |"
-            echo "| Digest | \`${DIGEST}\` |"
-            echo ""
-            echo '```'
-            echo "${TAGS}"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
   build-config:
-    name: Build & sign config bundle
+    name: Build and inspect config bundle
     needs: [ref-guard, plan]
-    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - name: Checkout
@@ -664,101 +490,60 @@ jobs:
           context: .
           file: docker/config/Dockerfile
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          push: true
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config,push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
 
       - name: Assert config bundle carries no host secrets
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config:${{ steps.meta.outputs.version }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config@${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          cid=$(docker create "$IMAGE" /bundle)
-          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-          rm -rf /tmp/config-bundle && mkdir -p /tmp/config-bundle
-          docker cp "$cid:/config/." /tmp/config-bundle/
-          if find /tmp/config-bundle \
-               \( -name '.env' -o -name '*.p12' -o -name '*.jks' \
-                  -o -name '*.pem' -o -name '*.key' -o -name 'realm-export.json' \) \
-               -print | grep -q .; then
-            echo "::error::config bundle contains a forbidden secret-shaped file:" >&2
-            find /tmp/config-bundle \
-              \( -name '.env' -o -name '*.p12' -o -name '*.jks' \
-                 -o -name '*.pem' -o -name '*.key' -o -name 'realm-export.json' \) -print >&2
-            exit 1
-          fi
-          missing=0
-          for f in docker-compose.yml docker-compose.monitoring.yml; do
-            test -f "/tmp/config-bundle/${f}" \
-              || { echo "::error::config bundle is missing file: ${f}" >&2; missing=1; }
-          done
-          for d in docker/maintenance/static docker/edge docker/acme docker/postgres/initdb docker/redis docker/keycloak keycloak-theme monitoring quadlet/systemd quadlet/env.d; do
-            test -d "/tmp/config-bundle/${d}" \
-              || { echo "::error::config bundle is missing directory: ${d}" >&2; missing=1; }
-          done
-          for f in docker/edge/nginx.conf docker/edge/include/maintenance.conf docker/edge/reload.sh docker/edge/error-log-filter.sh docker/edge/redact-error-log.awk docker/edge/healthcheck.sh docker/acme/publish-loop.sh docker/postgres/initdb/10-service-owner.sql docker/postgres/initdb/20-backend-extensions.sql docker/postgres/initdb/30-backend-runtime-role.sql docker/postgres/tls-entrypoint.sh docker/postgres/pg_hba.conf docker/redis/tls-entrypoint.sh docker/keycloak/quarkus.properties monitoring/tls/web-scraped.yml monitoring/alertmanager/web.yml monitoring/alertmanager/amtool-http.yml monitoring/prometheus/promtool-http.yml monitoring/prometheus/web-tls.yml host-scripts.sha256; do
-            test -s "/tmp/config-bundle/${f}" \
-              || { echo "::error::config bundle is missing or has an empty: ${f}" >&2; missing=1; }
-          done
-          units="$(find /tmp/config-bundle/quadlet/systemd -name '*.container' 2>/dev/null | wc -l)"
-          if [ "${units}" -lt 1 ]; then
-            echo "::error::config bundle carries no .container units (found ${units})" >&2
-            missing=1
-          fi
-          test "${missing}" -eq 0 || exit 1
-          echo "config bundle OK: no secrets present, all required payloads present"
-
-      - name: Inspect pushed manifest
-        id: inspect
-        run: |
-          set -eu
-          digest=$(docker buildx imagetools inspect \
-            "${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config:${{ steps.meta.outputs.version }}" \
-            --format '{{.Manifest.Digest}}')
-          if [ -z "$digest" ]; then
-            echo "::error::could not resolve config manifest digest" >&2
-            exit 1
-          fi
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
-        with:
-          cosign-release: ${{ env.COSIGN_RELEASE }}
-
-      - name: Sign config bundle (keyless / OIDC)
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config@${{ steps.inspect.outputs.digest }}
-        run: |
-          set -eu
-          attempts=5
-          delay=10
-          for i in $(seq 1 "$attempts"); do
-            if cosign sign --yes "$IMAGE"; then
-              exit 0
+          [[ "$IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]
+          for platform in linux/amd64 linux/arm64; do
+            cid=$(docker create --pull=always --platform "$platform" "$IMAGE" /bundle)
+            trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+            rm -rf /tmp/config-bundle && mkdir -p /tmp/config-bundle
+            docker cp "$cid:/config/." /tmp/config-bundle/
+            docker rm "$cid" >/dev/null
+            trap - EXIT
+            if find /tmp/config-bundle \
+                 \( -name '.env' -o -name '*.p12' -o -name '*.jks' \
+                    -o -name '*.pem' -o -name '*.key' -o -name 'realm-export.json' \) \
+                 -print | grep -q .; then
+              echo "::error::config bundle contains a forbidden secret-shaped file:" >&2
+              find /tmp/config-bundle \
+                \( -name '.env' -o -name '*.p12' -o -name '*.jks' \
+                   -o -name '*.pem' -o -name '*.key' -o -name 'realm-export.json' \) -print >&2
+              exit 1
             fi
-            if [ "$i" -lt "$attempts" ]; then
-              echo "::warning::cosign sign attempt ${i}/${attempts} failed; retrying in ${delay}s" >&2
-              sleep "$delay"
-              delay=$((delay * 2))
+            missing=0
+            for f in docker-compose.yml docker-compose.monitoring.yml; do
+              test -f "/tmp/config-bundle/${f}" \
+                || { echo "::error::config bundle is missing file: ${f}" >&2; missing=1; }
+            done
+            for d in docker/maintenance/static docker/edge docker/acme docker/postgres/initdb docker/redis docker/keycloak keycloak-theme monitoring quadlet/systemd quadlet/env.d; do
+              test -d "/tmp/config-bundle/${d}" \
+                || { echo "::error::config bundle is missing directory: ${d}" >&2; missing=1; }
+            done
+            for f in docker/edge/nginx.conf docker/edge/include/maintenance.conf docker/edge/reload.sh docker/edge/error-log-filter.sh docker/edge/redact-error-log.awk docker/edge/healthcheck.sh docker/acme/publish-loop.sh docker/postgres/initdb/10-service-owner.sql docker/postgres/initdb/20-backend-extensions.sql docker/postgres/initdb/30-backend-runtime-role.sql docker/postgres/tls-entrypoint.sh docker/postgres/pg_hba.conf docker/redis/tls-entrypoint.sh docker/keycloak/quarkus.properties monitoring/tls/web-scraped.yml monitoring/alertmanager/web.yml monitoring/alertmanager/amtool-http.yml monitoring/prometheus/promtool-http.yml monitoring/prometheus/web-tls.yml host-scripts.sha256; do
+              test -s "/tmp/config-bundle/${f}" \
+                || { echo "::error::config bundle is missing or has an empty: ${f}" >&2; missing=1; }
+            done
+            units="$(find /tmp/config-bundle/quadlet/systemd -name '*.container' 2>/dev/null | wc -l)"
+            if [ "${units}" -lt 1 ]; then
+              echo "::error::config bundle carries no .container units (found ${units})" >&2
+              missing=1
             fi
+            test "${missing}" -eq 0 || exit 1
+            echo "config bundle OK: no secrets present, all required payloads present"
           done
-          echo "::error::cosign sign failed after ${attempts} attempts for ${IMAGE}" >&2
-          exit 1
-
-      - name: Attest build provenance (GitHub attestation store)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config
-          subject-digest: ${{ steps.inspect.outputs.digest }}
-          push-to-registry: false
 
   keycloak-spi-jar:
     name: Compile keycloak-spi provider JAR
     needs: [ref-guard, plan]
-    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -799,15 +584,15 @@ jobs:
           retention-days: 1
 
   build-keycloak-spi:
-    name: Build & sign keycloak-spi bundle
+    name: Build and inspect keycloak-spi bundle
     needs: [ref-guard, keycloak-spi-jar]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - name: Checkout
@@ -864,60 +649,124 @@ jobs:
           context: .
           file: docker/keycloak-spi/Dockerfile
           platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          push: true
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-keycloak-spi,push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
 
       - name: Assert keycloak-spi bundle carries only the provider JAR
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-keycloak-spi:${{ steps.meta.outputs.version }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-keycloak-spi@${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          cid=$(docker create "$IMAGE" /bundle)
-          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-          rm -rf /tmp/spi-bundle && mkdir -p /tmp/spi-bundle
-          docker cp "$cid:/providers/." /tmp/spi-bundle/
-          test -f /tmp/spi-bundle/keycloak-spi.jar \
-            || { echo "::error::keycloak-spi bundle is missing /providers/keycloak-spi.jar" >&2; exit 1; }
-          if find /tmp/spi-bundle \
-               \( -name '.env' -o -name '*.p12' -o -name '*.jks' \
-                  -o -name '*.pem' -o -name '*.key' -o -name 'realm-export.json' \) \
-               -print | grep -q .; then
-            echo "::error::keycloak-spi bundle contains a forbidden secret-shaped file" >&2
-            exit 1
-          fi
-          if find /tmp/spi-bundle -type f ! -name 'keycloak-spi.jar' -print | grep -q .; then
-            echo "::error::keycloak-spi bundle carries unexpected files:" >&2
-            find /tmp/spi-bundle -type f ! -name 'keycloak-spi.jar' -print >&2
-            exit 1
-          fi
-          echo "keycloak-spi bundle OK: only keycloak-spi.jar present"
+          [[ "$IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]
+          for platform in linux/amd64 linux/arm64; do
+            cid=$(docker create --pull=always --platform "$platform" "$IMAGE" /bundle)
+            trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+            rm -rf /tmp/spi-bundle && mkdir -p /tmp/spi-bundle
+            docker cp "$cid:/providers/." /tmp/spi-bundle/
+            docker rm "$cid" >/dev/null
+            trap - EXIT
+            test -f /tmp/spi-bundle/keycloak-spi.jar \
+              || { echo "::error::keycloak-spi bundle is missing /providers/keycloak-spi.jar" >&2; exit 1; }
+            if find /tmp/spi-bundle \
+                 \( -name '.env' -o -name '*.p12' -o -name '*.jks' \
+                    -o -name '*.pem' -o -name '*.key' -o -name 'realm-export.json' \) \
+                 -print | grep -q .; then
+              echo "::error::keycloak-spi bundle contains a forbidden secret-shaped file" >&2
+              exit 1
+            fi
+            if find /tmp/spi-bundle -type f ! -name 'keycloak-spi.jar' -print | grep -q .; then
+              echo "::error::keycloak-spi bundle carries unexpected files:" >&2
+              find /tmp/spi-bundle -type f ! -name 'keycloak-spi.jar' -print >&2
+              exit 1
+            fi
+            cmp keycloak-spi.jar /tmp/spi-bundle/keycloak-spi.jar
+            echo "keycloak-spi bundle OK: only keycloak-spi.jar present"
+          done
 
-      - name: Inspect pushed manifest
-        id: inspect
-        run: |
-          set -eu
-          digest=$(docker buildx imagetools inspect \
-            "${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-keycloak-spi:${{ steps.meta.outputs.version }}" \
-            --format '{{.Manifest.Digest}}')
-          if [ -z "$digest" ]; then
-            echo "::error::could not resolve keycloak-spi manifest digest" >&2
-            exit 1
-          fi
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+  merge:
+    name: Validate the six image indexes
+    needs: [plan, build, build-config, build-keycloak-spi]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip == 'false'
+      && needs.build-config.result == 'success' && needs.build-keycloak-spi.result == 'success'
+      && (needs.build.result == 'success' || (needs.build.result == 'skipped' && needs.plan.outputs.build_matrix == '[]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digests: ${{ steps.validate.outputs.digests }}
+    steps:
+      - name: Checkout the index validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Download platform build results
+        if: needs.plan.outputs.build_matrix != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: ${{ runner.temp }}/candidates
+          pattern: digest-*
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Bind each index to its build results or verified reuse digest
+        id: validate
+        env:
+          IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool
+          REUSED_MODULES: ${{ needs.plan.outputs.reused_modules }}
+          BUILD_MATRIX: ${{ needs.plan.outputs.build_matrix }}
+          PLANNED_DIGESTS: ${{ needs.plan.outputs.digests }}
+          CONFIG_DIGEST: ${{ needs.build-config.outputs.digest }}
+          SPI_DIGEST: ${{ needs.build-keycloak-spi.outputs.digest }}
+        run: python3 .github/scripts/release_index.py
+
+  sign:
+    name: Sign and attest (${{ matrix.module }})
+    needs: merge
+    if: ${{ !cancelled() && needs.merge.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [backend, frontend, ingest, keycloak, config, keycloak-spi]
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: ${{ env.COSIGN_RELEASE }}
 
-      - name: Sign keycloak-spi bundle (keyless / OIDC)
+      - name: Sign image (keyless / OIDC)
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-keycloak-spi@${{ steps.inspect.outputs.digest }}
+          DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
         run: |
-          set -eu
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          IMAGE="$IMAGE@$DIGEST"
           attempts=5
           delay=10
           for i in $(seq 1 "$attempts"); do
@@ -936,6 +785,56 @@ jobs:
       - name: Attest build provenance (GitHub attestation store)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-keycloak-spi
-          subject-digest: ${{ steps.inspect.outputs.digest }}
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
+          subject-digest: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
           push-to-registry: false
+
+      - name: Record the signed index
+        env:
+          MODULE: ${{ matrix.module }}
+          DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
+        run: printf 'Signed and attested %s at %s\n' "$MODULE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish the signed release indexes
+    needs: [plan, merge, sign]
+    if: ${{ !cancelled() && needs.merge.result == 'success' && needs.sign.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout the shared digest publisher
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: .github/actions/retag-verified-digest
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Generate release tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
+        with:
+          tags: |
+            type=edge,branch=main
+            type=sha,prefix=sha-,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+
+      - name: Apply the release tags to the signed digests
+        env:
+          IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool
+          DIGESTS: ${{ needs.merge.outputs.digests }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          PLANNED: ${{ needs.plan.outputs.digests }}
+        run: |
+          bash .github/actions/retag-verified-digest/publish.sh

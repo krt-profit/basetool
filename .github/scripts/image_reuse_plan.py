@@ -53,6 +53,7 @@ IMAGES = (*MODULES, KEYCLOAK)
 
 PIPELINE = (
     ".github/workflows/release-images.yml",
+    ".github/scripts/release_index.py",
     ".github/actions/setup-buildx",
 )
 
@@ -652,7 +653,11 @@ def selftest() -> int:
             f"shared application input {path} rebuilds the three applications, not Keycloak",
             r["rebuild"] == list(MODULES) and r["reuse"] == [KEYCLOAK],
         )
-    for path in (".github/workflows/release-images.yml", ".github/actions/setup-buildx/Dockerfile"):
+    for path in (
+        ".github/workflows/release-images.yml",
+        ".github/scripts/release_index.py",
+        ".github/actions/setup-buildx/Dockerfile",
+    ):
         check(f"pipeline input {path} rebuilds every image", d([path])["rebuild"] == list(IMAGES))
     r = d([KEYCLOAK_DOCKERFILE])
     check(
