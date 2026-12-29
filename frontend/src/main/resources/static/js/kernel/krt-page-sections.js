@@ -122,6 +122,37 @@ function create(config) {
     }
 
     /**
+     * Keeps the receiver's view of one container current as soon as its swap settles.
+     *
+     * @param {KrtPageSection} section the section to re-render
+     * @param {string} url the page URL
+     * @param {string[]} keys the keys sharing this swap
+     * @param {KrtSectionGuard} [canApply] the guard on a receiver's read
+     * @returns {Promise<boolean>} whether the fragment was shown
+     */
+    async function swapSection(section, url, keys, canApply) {
+        const finish = receiver?.beginRefresh(canApply ? undefined : section.container);
+        let shown = false;
+        try {
+            const dict = /** @type {KrtI18nDict} */ ((config.dict && config.dict()) || {});
+            shown = await krtFetch.swap(
+                {
+                    url,
+                    container: section.container,
+                    fragmentValue: section.fragmentValue,
+                    history: false,
+                    preserveScroll: true,
+                    errorMessage: dict[(config.keys || {}).refreshErrorKey] || '',
+                },
+                canApply && (() => keys.every(canApply)),
+            );
+            return shown;
+        } finally {
+            finish?.(shown ? keys : []);
+        }
+    }
+
+    /**
      * Re-renders one or more sections in place and broadcasts the change once. Sections that share a
      * container and fragment are fetched once. A peer's change that waits behind the pill is dropped
      * for every section this shows anew.
@@ -136,7 +167,6 @@ function create(config) {
         if (!opts || opts.broadcast !== false) {
             broadcast(list);
         }
-        const finish = receiver?.beginRefresh();
         /** @type {Map<string, {keys: string[], swap: Promise<boolean>}>} */
         const swapped = new Map();
         return Promise.all(
@@ -153,25 +183,11 @@ function create(config) {
                     return pending.swap;
                 }
                 const keys = [sectionKey];
-                const dict = /** @type {KrtI18nDict} */ ((config.dict && config.dict()) || {});
-                const swap = krtFetch.swap(
-                    {
-                        url,
-                        container: cfg.container,
-                        fragmentValue: cfg.fragmentValue,
-                        history: false,
-                        preserveScroll: true,
-                        errorMessage: dict[(config.keys || {}).refreshErrorKey] || '',
-                    },
-                    canApply && (() => keys.every(canApply)),
-                );
+                const swap = swapSection(cfg, url, keys, canApply);
                 swapped.set(swapKey, { keys, swap });
                 return swap;
             }),
-        ).then((shown) => {
-            finish?.(list.filter((_, index) => shown[index]));
-            return shown;
-        });
+        );
     }
 
     /**
@@ -293,10 +309,10 @@ function create(config) {
             receiverCfg.retargetable ||
             (receiverCfg.events && receiverCfg.events.changed))
     ) {
-        const expand = receiverCfg.expand;
         receiver = krtLiveSync.createReceiver({
             topic: topicOf() || undefined,
             sections,
+            expand: receiverCfg.expand,
             coalesceMs: receiverCfg.coalesceMs,
             events: receiverCfg.events,
             pill: receiverCfg.pill,
@@ -307,13 +323,12 @@ function create(config) {
              * @param {KrtSectionGuard} canApply rechecks a section at the write
              */
             refresh(keys, canApply) {
-                const list = typeof expand === 'function' ? expand(keys) : keys;
                 /** @param {string[]} sectionKeys the sections to re-render without a broadcast */
                 const run = (sectionKeys) => refresh(sectionKeys, { broadcast: false }, canApply);
                 if (typeof receiverCfg.refresh === 'function') {
-                    receiverCfg.refresh(list, run, canApply);
+                    receiverCfg.refresh(keys, run, canApply);
                 } else {
-                    run(list);
+                    run(keys);
                 }
             },
         });

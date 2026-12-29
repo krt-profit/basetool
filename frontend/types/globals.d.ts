@@ -539,6 +539,8 @@ type KrtSectionGuard = (sectionKey: string) => boolean;
 interface KrtReceiverConfig {
     /** Section key to the container selector of that section. */
     sections?: Record<string, KrtSectionContainer>;
+    /** Maps changed sections to the sections their refresh affects. */
+    expand?: (sectionKeys: string[]) => string[];
     /** Re-renders the given sections, checking each at its write. */
     refresh?: (keys: string[], canApply: KrtSectionGuard) => void;
     /** Base delay in milliseconds used to coalesce inbound changes. */
@@ -573,10 +575,10 @@ interface KrtReceiver {
     /** Applies the changed sections, or every section when the list is empty or absent. */
     apply(incomingSections: string[] | null | undefined): void;
     /**
-     * Call when the page starts to re-render sections by itself; the returned function takes the
-     * sections that were re-rendered and drops the changes known at the start.
+     * Pass the container selector for a local read so live updates wait for its result.
+     * Finish each read with the keys it displayed, or an empty list on failure.
      */
-    beginRefresh(): (refreshed: string[]) => void;
+    beginRefresh(container?: string): (refreshed: string[]) => void;
     /** Moves the receiver to another topic room, or to none when the topic is empty. */
     retarget(topic: string | null | undefined): void;
 }

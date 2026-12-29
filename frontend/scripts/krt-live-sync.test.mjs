@@ -753,6 +753,42 @@ test('a resync refreshes every section except a signal section', () => {
     assert.deepEqual(r.refreshed, [['order']]);
 });
 
+test('switching rooms releases the old room’s pill and drops only its queued changes', () => {
+    const r = signalReceiver();
+    r.change('order');
+    r.fake.modal.open = true;
+    r.change('order');
+    r.receiver.retarget('refinery-order:2');
+    r.fake.modal.open = false;
+    r.ws.message({ type: 'subscribed', topic: 'refinery-order:2', missed: false });
+    r.flush();
+    assert.equal(r.fake.pills[0].removed, true);
+    assert.deepEqual(r.refreshed, []);
+    r.ws.message({ type: 'changed', topic: 'refinery-order:2', sections: ['order'] });
+    r.flush();
+    assert.deepEqual(r.refreshed, [['order']]);
+});
+
+test('a late response from a room left and rejoined cannot update the section', () => {
+    const h = harness(0.5, sectionPage().page);
+    let mayWrite;
+    const receiver = h.sync.createReceiver({
+        topic: 'order:1',
+        sections: { money: '#order' },
+        refresh(_keys, canApply) {
+            mayWrite = () => canApply('money');
+        },
+    });
+    h.sockets[0].open();
+    receiver.apply(['money']);
+    h.live().forEach((timer) => h.fire(timer));
+    receiver.retarget('order:1');
+    assert.equal(mayWrite(), true);
+    receiver.retarget('order:2');
+    receiver.retarget('order:1');
+    assert.equal(mayWrite(), false);
+});
+
 test('a signal section is applied while a modal defers the others', () => {
     const r = signalReceiver();
     r.fake.modal.open = true;

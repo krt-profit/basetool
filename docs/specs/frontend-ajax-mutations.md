@@ -996,6 +996,10 @@ reset, and focus inside that form, such as on its save or discard button, no lon
 A re-render the page starts by itself drops the changes of that section known when it started, so no
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every
 change when it fails.
+For sections managed by `krtPageSections`, a live update waits for the page's own read of the same
+container to finish before starting a new read. This also applies when the updates button or a
+settled form releases the change. Other containers can refresh independently. The receiver checks
+focus and unsaved edits again for any remaining change. A failed live read never schedules itself.
 The pill sits above a page's sticky form action bar (`.form-actions--sticky`), rising by its
 `--krt-form-actions-height` and the page's end gap (REQ-UI-041), so it never covers a form's save
 button, also where the bar rests at the end of the page.
@@ -1039,6 +1043,9 @@ notification SSE registry carries the same two fixes (#1157 / #1156, see REQ-NOT
   destroy their in-progress edit; it is deferred behind the "updates available" pill.
 - [x] The page's own re-render of a section takes the held-back change and the pill away, and keeps a
   change that arrived while it ran (`krt-live-sync.test.mjs`, `krt-page-sections.test.mjs`).
+- [x] A server echo cannot cancel the local refresh after a money provision or a mission template
+  deletion, even when closing the editor returns focus to the list
+  (`krt-page-sections.test.mjs`, `mission-templates.test.mjs`).
 - [ ] Applying a pushed change does not re-broadcast it (no echo loop), and the originating session
   does not refresh twice.
 - [ ] An authenticated user cannot open the presence socket for a mission the backend forbids
@@ -1807,7 +1814,9 @@ then resyncs as after a reconnect, also when the answer lacks `missed`. A change
 drops is noted on the receiving instance. The limit suppresses the broadcast to other replicas. A
 change rejected by the socket limit is discarded before it can create a room entry. A receiver
 sent to the room it holds stays in it, so a page whose reads fail
-reads once per announced change. A change that meets the join is either in
+reads once per announced change. When it changes rooms, it discards pending updates and late
+answers for the room it left. Two rooms targeting the same container both wait for a local
+refresh there, but each tracks its own changes (REQ-FE-010). A change that meets the join is either in
 the answer or relayed, never both. The comparison comes after the access check, and `denied` carries
 neither `missed` nor a mark. A second `subscribe` for a room whose check still runs gets the one
 answer of that check, for the older of the two marks. `subscribed` and `changed` carry the relay's

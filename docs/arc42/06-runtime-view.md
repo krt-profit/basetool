@@ -71,7 +71,9 @@ missing one turns the next edit into a spurious 409.
    as the exchange writes do (REQ-XCH-030).
 3. The frontend relays the frame to the room's local members and onto **`redis-shared` pub/sub**
    (`basetool:livesync:changed`), so every other frontend replica reaches its own members.
-4. Each receiving client re-reads the named sections and swaps them in place.
+4. Each receiving client re-reads the named sections and swaps them in place. If the page is already
+   refreshing a container after its own write, the receiver waits for that result and reads again
+   only for changes it did not cover (REQ-FE-010).
 5. A page that joins a room for the first time names from when its state is, and the relay answers
    whether it missed a change since. If so, or if the relay cannot tell, the page re-reads its
    sections ([ADR-0505](../adr/0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md)).

@@ -626,6 +626,8 @@ REQ-ORDERS-065; a new default does not reinterpret a submitted operation or repl
 
 Use the existing live-update/section framework for own and peer changes across every authorised
 audience. Preserve dirty input in the open form while refreshing server basis/other sections.
+After a first personal provision the holder, balance and permitted movement action appear together
+without asking the member to accept a live update (REQ-FE-010).
 An open commitment history stays expanded when a refreshed participation section still contains
 the same commitment. Its entries and links come from the refreshed section.
 An open Bank movement keeps the selected account and custodians while its options refresh. The

@@ -331,20 +331,17 @@ await test('a peer frame re-renders only the named section and does not echo', a
     assert.equal(h.live.sent.length, 0);
 });
 
-await test('a resync waits for edits made while its fragment was loading', async () => {
+/**
+ * Runs live updates with the real receiver and swap, advancing one coalescing timer at a time.
+ *
+ * @param {object} [options] extra section wiring for the test
+ */
+function livePage({ alias = false, expand } = {}) {
     const h = harness([], {}, [], WITH_RECEIVER);
-    const { context, elements } = h;
+    const { context } = h;
     const events = new EventTarget();
     const timers = [];
     const reads = [];
-    const form = fakeElement('edit');
-    const save = {};
-    form.contains = (node) => node === save;
-    elements['#a'].contains = form.contains;
-    elements['#a'].querySelector = (selector) =>
-        selector === 'form[data-krt-unsaved]' && form.hasAttribute('data-krt-unsaved')
-            ? form
-            : null;
     context.CustomEvent = CustomEvent;
     context.setTimeout = (fn) => timers.push(fn);
     let pill = null;
@@ -364,17 +361,41 @@ await test('a resync waits for edits made while its fragment was loading', async
             },
         },
     });
-    const sections = h.krtPageSections.create(
-        declaration({
-            topic: null,
-            receiver: {
-                retargetable: true,
-                refresh(keys, run) {
-                    reads.push(run(keys));
-                },
+    const config = declaration({
+        topic: null,
+        receiver: {
+            retargetable: true,
+            expand,
+            refresh(keys, run) {
+                reads.push(run(keys));
             },
-        }),
-    );
+        },
+    });
+    config.sections.a.refreshWhileModalOpen = true;
+    if (alias) config.sections.alias = config.sections.a;
+    const sections = h.krtPageSections.create(config);
+    return {
+        ...h,
+        sections,
+        reads,
+        timers,
+        get pill() {
+            return pill;
+        },
+    };
+}
+
+await test('a resync waits for edits made while its fragment was loading', async () => {
+    const h = livePage();
+    const { sections, timers, context, elements, reads } = h;
+    const form = fakeElement('edit');
+    const save = {};
+    form.contains = (node) => node === save;
+    elements['#a'].contains = form.contains;
+    elements['#a'].querySelector = (selector) =>
+        selector === 'form[data-krt-unsaved]' && form.hasAttribute('data-krt-unsaved')
+            ? form
+            : null;
     sections.receiver.apply(null);
     timers.shift()();
     assert.equal(fragmentCalls(h).length, 2);
@@ -382,24 +403,175 @@ await test('a resync waits for edits made while its fragment was loading', async
     assert.deepEqual(plain(await reads[0]), [false, true]);
     assert.equal(elements['#a'].innerHTML, 'old a');
     assert.equal(elements['#b'].innerHTML, 'fresh frag-b');
-    assert.ok(pill);
-    pill.dispatchEvent(new Event('click'));
+    assert.ok(h.pill);
+    h.pill.dispatchEvent(new Event('click'));
     assert.equal(fragmentCalls(h).length, 2);
     context.document.activeElement = save;
     context.clearUnsaved(form);
     assert.deepEqual(plain(await reads[1]), [true]);
     assert.equal(fragmentCalls(h).length, 3);
     assert.equal(elements['#a'].innerHTML, 'fresh frag-a');
-    assert.equal(pill, null);
+    assert.equal(h.pill, null);
 });
 
-await test('a refresh tells the receiver which sections are current once they are', async () => {
+await test('an echo cannot cancel a save’s refresh when closing returns focus to its opener', async () => {
+    const h = livePage();
+    const { sections, timers, context, elements, reads } = h;
+    const opener = {};
+    elements['#a'].contains = (node) => node === opener;
+    const peer = Promise.withResolvers();
+    const local = Promise.withResolvers();
+    const fetchOther = context.fetch;
+    let moneyReads = 0;
+    context.fetch = (url, init) => {
+        if (!url.includes('fragment=frag-a')) return fetchOther(url, init);
+        moneyReads += 1;
+        return moneyReads === 1 ? local.promise : peer.promise;
+    };
+    sections.receiver.apply(['a', 'b']);
+    const saved = sections.refresh('a', { broadcast: false });
+    timers.shift()();
+    local.resolve(new Response('funded', { headers: { 'X-Live-Sync-Mark': 'server.1' } }));
+    const shown = await saved;
+    context.document.activeElement = opener;
+    peer.resolve(new Response('funded'));
+    await Promise.all(reads);
+    assert.equal(elements['#a'].innerHTML, 'funded');
+    assert.equal(elements['#a'].getAttribute('data-live-sync-mark'), 'server.1');
+    assert.equal(elements['#b'].innerHTML, 'fresh frag-b');
+    assert.deepEqual(plain(shown), [true]);
+    assert.equal(moneyReads, 1);
+    assert.equal(timers.length, 0);
+    assert.equal(h.pill, null);
+});
+
+await test('a later change to the same container waits for the save and keeps the focus guard', async () => {
+    const h = livePage({ alias: true });
+    const { sections, timers, context, elements, reads } = h;
+    const saved = sections.refresh('a', { broadcast: false });
+    sections.receiver.apply(['alias']);
+    timers.shift()();
+    assert.deepEqual(plain(await saved), [true]);
+    assert.equal(reads.length, 0);
+    const field = {};
+    elements['#a'].contains = (node) => node === field;
+    context.document.activeElement = field;
+    timers.shift()();
+    assert.ok(h.pill);
+    assert.equal(reads.length, 0);
+    context.document.activeElement = null;
+    h.pill.dispatchEvent(new Event('click'));
+    assert.deepEqual(plain(await reads[0]), [true]);
+    assert.equal(h.pill, null);
+    assert.equal(timers.length, 0);
+});
+
+await test('a failed local read leaves its echo one guarded attempt without retrying forever', async () => {
+    const { sections, timers, context, reads } = livePage();
+    context.fetch = async () => new Response('', { status: 500 });
+    sections.receiver.apply(['a']);
+    const saved = sections.refresh('a', { broadcast: false });
+    timers.shift()();
+    assert.deepEqual(plain(await saved), [false]);
+    assert.equal(reads.length, 0);
+    timers.shift()();
+    assert.deepEqual(plain(await reads[0]), [false]);
+    assert.equal(timers.length, 0);
+});
+
+await test('another room for the same container waits and keeps its own change', async () => {
+    const h = livePage();
+    const other = h.krtPageSections.create(
+        declaration({ topic: null, receiver: { retargetable: true } }),
+    );
+    const saved = other.refresh('a', { broadcast: false });
+    h.sections.receiver.apply(['a']);
+    h.timers.shift()();
+    assert.deepEqual(plain(await saved), [true]);
+    assert.equal(h.reads.length, 0);
+    h.timers.shift()();
+    assert.deepEqual(plain(await h.reads[0]), [true]);
+    assert.equal(h.timers.length, 0);
+});
+
+for (const trigger of ['updates button', 'form reset']) {
+    await test(`releasing a change via the ${trigger} cannot cancel a local read`, async () => {
+        const h = livePage();
+        const { sections, context, elements, reads } = h;
+        const form = fakeElement('edit');
+        elements['#a'].contains = (node) => node === form;
+        context.document.activeElement = form;
+        sections.receiver.apply(['a']);
+        const saved = sections.refresh('a');
+        context.document.activeElement = null;
+        if (trigger === 'updates button') {
+            h.pill.dispatchEvent(new Event('click'));
+        } else {
+            context.markUnsaved(form);
+            context.clearUnsaved(form);
+        }
+        assert.deepEqual(plain(await saved), [true]);
+        assert.equal(reads.length, 0);
+        assert.equal(h.pill, null);
+    });
+}
+
+await test('a slow sibling does not delay a later change to a completed section', async () => {
+    const { sections, timers, context, reads } = livePage();
+    const slow = Promise.withResolvers();
+    const fetchOther = context.fetch;
+    context.fetch = (url, init) =>
+        url.includes('fragment=frag-a') ? slow.promise : fetchOther(url, init);
+    const saved = sections.refresh(['a', 'b']);
+    await new Promise((resolve) => setImmediate(resolve));
+    sections.receiver.apply(['b']);
+    timers.shift()();
+    assert.deepEqual(plain(await reads[0]), [true]);
+    slow.resolve(new Response('done'));
+    assert.deepEqual(plain(await saved), [true, true]);
+});
+
+await test('a swap exception releases its waiting live update', async () => {
+    const { sections, timers, context, reads } = livePage();
+    const failed = Promise.withResolvers();
+    const swap = context.krtFetch.swap;
+    context.krtFetch.swap = () => failed.promise;
+    const saved = sections.refresh('a');
+    context.krtFetch.swap = swap;
+    sections.receiver.apply(['a']);
+    timers.shift()();
+    failed.reject(new Error('swap failed'));
+    await assert.rejects(saved, /swap failed/);
+    assert.equal(reads.length, 0);
+    timers.shift()();
+    assert.deepEqual(plain(await reads[0]), [true]);
+});
+
+await test('a superseded local read cannot release the next one’s waiting update', async () => {
+    const { sections, timers, context, reads } = livePage();
+    const first = Promise.withResolvers();
+    const next = Promise.withResolvers();
+    context.fetch = () => first.promise;
+    const stale = sections.refresh('a');
+    sections.receiver.apply(['a']);
+    context.fetch = () => next.promise;
+    const current = sections.refresh('a');
+    first.resolve(new Response('stale'));
+    assert.deepEqual(plain(await stale), [false]);
+    timers.shift()();
+    next.resolve(new Response('current'));
+    assert.deepEqual(plain(await current), [true]);
+    assert.equal(reads.length, 0);
+    assert.equal(timers.length, 0);
+});
+
+await test('a refresh tells the receiver only which sections reached the page', async () => {
     const h = harness([], {}, ['frag-b']);
     const sections = h.krtPageSections.create(declaration({ receiver: {} }));
     const refresh = sections.refresh(['a', 'b'], { broadcast: false });
-    assert.deepEqual(plain(h.live.refreshes), [null]);
+    assert.ok(h.live.refreshes.every((keys) => keys === null));
     assert.deepEqual(plain(await refresh), [true, false]);
-    assert.deepEqual(plain(h.live.refreshes), [['a']]);
+    assert.deepEqual(plain(h.live.refreshes).flat(), ['a']);
 });
 
 await test('a conflict handler that waits keeps the write waiting', async () => {
@@ -439,12 +611,21 @@ await test('the receiver hands a fallback-first room on to its subscription', as
 });
 
 await test('the receiver can widen the sections a peer change re-renders', async () => {
-    const h = harness();
-    const sections = h.krtPageSections.create(
-        declaration({ receiver: { expand: (keys) => keys.concat(['a']) } }),
-    );
-    sections.receiver.apply(['b']);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const h = livePage({ expand: (keys) => keys.concat(['a']) });
+    h.sections.receiver.apply(['b']);
+    h.timers.shift()();
+    assert.deepEqual(plain(await h.reads[0]), [true, true]);
+    assert.equal(fragmentCalls(h).length, 2);
+});
+
+await test('a dependent section waits without holding up the directly changed section', async () => {
+    const h = livePage({ expand: (keys) => [...new Set([...keys, 'a'])] });
+    h.sections.receiver.apply(['b']);
+    const saved = h.sections.refresh('a', { broadcast: false });
+    h.timers.shift()();
+    assert.deepEqual(plain(await saved), [true]);
+    assert.deepEqual(plain(await h.reads[0]), [true]);
+    assert.equal(h.elements['#b'].innerHTML, 'fresh frag-b');
     assert.equal(fragmentCalls(h).length, 2);
 });
 
