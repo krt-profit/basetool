@@ -279,13 +279,19 @@ class ExchangeConnectionsE2eTest {
           page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
           assertNoSidewaysScroll(page);
           page.locator("section.ca-app[data-client-id='" + CLIENT_ID + "'] [data-ca-undo]").click();
-          assertThat(page.locator("#ca-undo-span"))
-              .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
-          page.setViewportSize(PHONE_WIDTH, TALL_PHONE_HEIGHT);
           page.evaluate("document.fonts.ready.then(() => true)");
-          assertThat(page.locator("#ca-undo-form li").last())
-              .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
+          var fullyVisible = new LocatorAssertions.IsInViewportOptions().setRatio(1);
+          Locator footer = page.locator("#ca-undo-form .krt-modal-foot");
+          Locator lastWarning = page.locator("#ca-undo-form li").last();
+          assertThat(page.locator("#ca-undo-span")).isInViewport(fullyVisible);
+          assertThat(footer).isInViewport(fullyVisible);
+          page.setViewportSize(PHONE_WIDTH, TALL_PHONE_HEIGHT);
+          assertThat(lastWarning).isInViewport(fullyVisible);
           page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+          page.locator("#ca-undo-form .krt-modal-body").hover();
+          page.mouse().wheel(0, PHONE_HEIGHT);
+          assertThat(lastWarning).isInViewport(fullyVisible);
+          assertThat(footer).isInViewport(fullyVisible);
           page.getByTestId("ca-undo-submit").click();
           Locator result = page.getByTestId("ca-undo-result");
           assertThat(result).containsText(keptName);
