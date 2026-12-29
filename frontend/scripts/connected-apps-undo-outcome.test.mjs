@@ -89,6 +89,11 @@ class FakeElement {
     }
 }
 
+/** Builds the controls a page reads by ID. */
+function fakeElements(...ids) {
+    return Object.fromEntries(ids.map((id) => [id, new FakeElement()]));
+}
+
 /**
  * Lets a member undo an application's changes on the page.
  *
@@ -98,12 +103,7 @@ class FakeElement {
  *     what the page sent and showed
  */
 async function undoAnswered(answer, movedFocus = false) {
-    const elements = Object.fromEntries(
-        ['ca-host', 'ca-undo-form', 'ca-undo-span', 'ca-undo-result'].map((id) => [
-            id,
-            new FakeElement(),
-        ]),
-    );
+    const elements = fakeElements('ca-host', 'ca-undo-form', 'ca-undo-span', 'ca-undo-result');
     const body = new FakeElement();
     const ui = {
         urls: [],
@@ -184,52 +184,241 @@ assert.equal(done.result.focused, 1, 'the result has the focus, not the page');
 const ADMIN_PAGE = flattenModule('exchange/admin-exchange-clients.js', {
     ...UNDO_STUBS,
     '/js/kernel/krt-page-sections.js': 'const krtPageSections = { create() {} };',
-    '/js/kernel/krt-fetch.js': 'const krtFetch = { write(opts) { opts.onSuccess(answer); } };',
+    '/js/kernel/krt-fetch.js': 'const krtFetch = { write, getJson };',
+    '/js/kernel/toast.js': 'const showKrtConfirm = ask;',
 });
 
-const since = '2026-10-12T10:00:00.000Z';
+const LOCAL_START = '2026-10-12T10:00';
+const SCOPE = { members: 2, entries: 3, since: new Date(LOCAL_START).toISOString() };
 
-/** Checks the scope of an administrator's undo in the page language. */
-function checkUndo(lang, answer) {
-    const controls = Object.fromEntries(
-        [
-            'form',
-            'since',
-            'resource',
-            'installation',
-            'check',
-            'submit',
-            'client',
-            'preview',
-            'i18n',
-        ].map((name) => [`xc-undo-${name}`, new FakeElement()]),
+/** Opens the admin dialog and lets the test decide when checks and confirmations answer. */
+function adminUndo(lang = 'de') {
+    const controls = fakeElements(
+        'xc-undo-modal',
+        'xc-undo-form',
+        'xc-undo-since',
+        'xc-undo-resource',
+        'xc-undo-installation',
+        'xc-undo-check',
+        'xc-undo-submit',
+        'xc-undo-client',
+        'xc-undo-preview',
+        'xc-undo-i18n',
     );
-    controls['xc-undo-form'].reportValidity = () => true;
-    controls['xc-undo-installation'].options = [];
-    controls['xc-undo-since'].value = since.slice(0, 16);
+    const form = controls['xc-undo-form'];
+    const resource = controls['xc-undo-resource'];
+    form.reportValidity = () => true;
+    form.setAttribute = (name, value) => (form[name] = value);
+    form.getAttribute = (name) => form[name];
+    const installation = controls['xc-undo-installation'];
+    installation.appendChild(new FakeElement());
+    installation.options = installation.children;
+    installation.remove = (index) => installation.options.splice(index, 1);
+    const loads = [];
     controls['xc-undo-i18n'].dataset.preview = '{0} / {1} / {2}';
+    const requests = [];
+    const confirmations = [];
+    const starts = [];
+    const listeners = {};
     vm.runInNewContext(ADMIN_PAGE, {
-        answer,
+        async write(opts) {
+            requests.push(opts);
+            if (opts.submitter === controls['xc-undo-submit']) {
+                opts.submitter.disabled = true;
+                const completion = Promise.withResolvers();
+                starts.push(completion);
+                await completion.promise;
+                opts.submitter.disabled = false;
+            }
+        },
+        getJson() {
+            const load = Promise.withResolvers();
+            loads.push(load);
+            return load.promise;
+        },
+        ask() {
+            const question = Promise.withResolvers();
+            confirmations.push(question);
+            return question.promise;
+        },
+        AbortController,
+        Element: FakeElement,
         HTMLFormElement: FakeElement,
         HTMLInputElement: FakeElement,
         HTMLSelectElement: FakeElement,
         HTMLButtonElement: FakeElement,
         document: {
             documentElement: { lang },
+            createElement: () => new FakeElement(),
             getElementById: (id) => controls[id],
-            addEventListener() {},
+            addEventListener(type, handler) {
+                listeners[type] = handler;
+            },
         },
     });
-    controls['xc-undo-check'].listeners.click();
-    return controls['xc-undo-preview'];
+    function open(client = 'versekit') {
+        const button = new FakeElement();
+        button.getAttribute = () => client;
+        listeners.click({ target: button });
+        resource.value = 'SHIP';
+    }
+    open();
+    return {
+        requests,
+        confirmations,
+        loads,
+        installation,
+        changeTime() {
+            controls['xc-undo-since'].value = LOCAL_START;
+            controls['xc-undo-since'].listeners.change();
+        },
+        preview: controls['xc-undo-preview'],
+        submit: controls['xc-undo-submit'],
+        open,
+        close: () => controls['xc-undo-modal'].listeners['krt:modal-closing']?.(),
+        choose(value) {
+            resource.value = value;
+            resource.listeners.change();
+        },
+        check() {
+            controls['xc-undo-check'].listeners.click();
+            return requests.at(-1);
+        },
+        start: () => form.listeners.submit({ preventDefault() {} }),
+        async confirm(ok = true) {
+            confirmations.at(-1).resolve(ok);
+            await new Promise(setImmediate);
+        },
+        async finish() {
+            starts.at(-1).resolve();
+            await new Promise(setImmediate);
+        },
+    };
 }
 
 for (const lang of ['en', 'de']) {
-    const preview = checkUndo(lang, { members: 2, entries: 3, since });
+    const dialog = adminUndo(lang);
+    dialog.changeTime();
+    dialog.check().onSuccess(SCOPE);
+    const { preview } = dialog;
     assert.deepEqual(
         [preview.textContent, preview.hidden, preview.focused],
-        [`2 / 3 / ${new Date(since).toLocaleString(lang)}`, false, 1],
+        [`2 / 3 / ${new Date(SCOPE.since).toLocaleString(lang)}`, false, 1],
         'the localized preview is visible and focused',
     );
 }
-assert.equal(checkUndo('de', { entries: 0 }).focused, 1, 'an empty preview gets the focus too');
+const empty = adminUndo();
+empty.check().onSuccess({ entries: 0 });
+assert.equal(empty.preview.focused, 1, 'an empty preview gets the focus too');
+assert.equal(empty.submit.disabled, true);
+
+for (const replace of [
+    (dialog) => dialog.changeTime(),
+    (dialog) => {
+        dialog.close();
+        dialog.open('another-client');
+    },
+]) {
+    const dialog = adminUndo();
+    replace(dialog);
+    dialog.choose('');
+    const [old, current] = dialog.loads;
+    current.resolve([{ installationId: 'current' }]);
+    old.resolve([{ installationId: 'old' }]);
+    await new Promise(setImmediate);
+    assert.deepEqual(
+        dialog.installation.options.slice(1).map((option) => option.value),
+        ['current'],
+        'only the current client and time determine the installations',
+    );
+}
+
+for (const invalidate of [
+    (dialog) => dialog.changeTime(),
+    (dialog) => {
+        dialog.installation.value = 'another-installation';
+        dialog.installation.listeners.change();
+    },
+    (dialog) => dialog.choose(''),
+    (dialog) => {
+        dialog.choose('');
+        dialog.choose('SHIP');
+    },
+    (dialog) => dialog.close(),
+    (dialog) => {
+        dialog.close();
+        dialog.open();
+    },
+]) {
+    const pending = adminUndo();
+    const check = pending.check();
+    invalidate(pending);
+    check.onSuccess(SCOPE);
+    assert.equal(pending.preview.hidden, true, 'a stale check stays hidden');
+    assert.equal(pending.preview.focused, 0, 'a stale check leaves focus alone');
+    assert.equal(pending.submit.disabled, true, 'a stale check cannot enable start');
+
+    const asking = adminUndo();
+    asking.check().onSuccess(SCOPE);
+    asking.start();
+    invalidate(asking);
+    await asking.confirm();
+    assert.equal(asking.requests.length, 1, 'a stale confirmation cannot start a run');
+}
+
+const rechecked = adminUndo();
+rechecked.check().onSuccess(SCOPE);
+rechecked.start();
+rechecked.choose('');
+rechecked.check().onSuccess(SCOPE);
+await rechecked.confirm();
+assert.equal(rechecked.requests.length, 2, 'a confirmation cannot authorize a newer check');
+
+const ready = adminUndo();
+const checked = ready.check();
+checked.onSuccess(SCOPE);
+ready.start();
+await ready.confirm();
+assert.equal(ready.requests.length, 2);
+assert.equal(ready.requests[1].url, '/admin/exchange-clients/versekit/undo');
+assert.deepEqual(ready.requests[1].payload, checked.payload, 'the checked scope is sent');
+ready.close();
+ready.open('another-client');
+await ready.finish();
+assert.equal(ready.submit.disabled, true, 'a completed start leaves a new dialog unchecked');
+
+const overlap = adminUndo();
+overlap.check().onSuccess(SCOPE);
+overlap.start();
+await overlap.confirm();
+overlap.close();
+overlap.open('another-client');
+overlap.check().onSuccess(SCOPE);
+assert.equal(overlap.submit.disabled, true, 'a new check cannot release an ongoing start');
+overlap.start();
+assert.equal(overlap.confirmations.length, 1, 'a pending start blocks another question');
+await overlap.finish();
+assert.equal(overlap.submit.disabled, false, 'the new client is ready after the first start');
+overlap.start();
+overlap.start();
+assert.equal(overlap.confirmations.length, 2, 'only one confirmation opens per start');
+await overlap.confirm(false);
+assert.equal(overlap.submit.disabled, false, 'a cancelled start can be tried again');
+overlap.start();
+await overlap.confirm();
+assert.equal(overlap.requests.length, 4);
+assert.equal(overlap.requests.at(-1).url, '/admin/exchange-clients/another-client/undo');
+assert.equal(overlap.submit.disabled, true, 'the second start keeps the button disabled');
+await overlap.finish();
+
+for (const failure of [
+    (request) => request.onError?.(400),
+    (request) => request.onNetworkError?.(new Error('offline')),
+]) {
+    const dialog = adminUndo();
+    const previous = dialog.check();
+    dialog.changeTime();
+    assert.equal(await failure(previous), true, 'an obsolete preview error stays silent');
+    const current = dialog.check();
+    assert.ok(!(await failure(current)), 'a current preview error reaches the transport');
+}

@@ -551,6 +551,11 @@ function initAdminExchangeClients() {
 
         /** @type {number | null} */
         let pollTimer = null;
+        /** @type {AbortController | null} */
+        let installationRead = null;
+        /** @type {{ id: string, payload: ReturnType<typeof scope>, ready: boolean } | null} */
+        let currentCheck = null;
+        let startPending = false;
 
         function readUndoMessages() {
             const holder = document.getElementById('xc-undo-i18n');
@@ -648,15 +653,22 @@ function initAdminExchangeClients() {
             };
         }
 
+        /** Allows a checked scope to start once the previous start has settled. */
+        function updateStart() {
+            submit.disabled = startPending || !currentCheck?.ready;
+        }
+
         /** Forgets a check, so the scope has to be checked again before it can start. */
         function resetCheck() {
-            submit.disabled = true;
+            currentCheck = null;
+            updateStart();
             preview.hidden = true;
             preview.textContent = '';
         }
 
         /** Loads the installations with changes since the chosen time into the select. */
         function loadInstallations() {
+            installationRead?.abort();
             const id = form.getAttribute('data-client-id') || '';
             const iso = sinceIso();
             while (installation.options.length > 1) {
@@ -665,13 +677,17 @@ function initAdminExchangeClients() {
             if (!id || !iso) {
                 return;
             }
+            installationRead = new AbortController();
+            const { signal } = installationRead;
             krtFetch
                 .getJson(
                     `${BASE}/${encodeURIComponent(id)}/undo/installations?since=${encodeURIComponent(
                         iso,
                     )}`,
+                    { signal },
                 )
                 .then((/** @type {ApiDto<'ExchangeBulkUndoInstallationDto'>[]} */ rows) => {
+                    if (signal.aborted) return;
                     rows.forEach((row) => {
                         const option = document.createElement('option');
                         option.value = row.installationId || '';
@@ -688,7 +704,7 @@ function initAdminExchangeClients() {
                     });
                 })
                 .catch(() => {
-                    showFrontendErrorToast(i18n.error);
+                    if (!signal.aborted) showFrontendErrorToast(i18n.error);
                 });
         }
 
@@ -724,14 +740,21 @@ function initAdminExchangeClients() {
             if (!id || !form.reportValidity()) {
                 return;
             }
+            resetCheck();
+            const request = { id, payload: scope(), ready: false };
+            const stale = () => currentCheck !== request;
+            currentCheck = request;
             krtFetch.write({
                 method: 'POST',
                 url: `${BASE}/${encodeURIComponent(id)}/undo/preview`,
-                payload: scope(),
+                payload: request.payload,
                 toast: false,
                 errorMessage: i18n.error,
                 submitter: check,
+                onError: stale,
+                onNetworkError: stale,
                 onSuccess(/** @type {ApiDto<'ExchangeBulkUndoPreviewDto'>} */ result) {
+                    if (stale()) return;
                     const members = result.members != null ? result.members : 0;
                     const entries = result.entries != null ? result.entries : 0;
                     let text =
@@ -743,28 +766,39 @@ function initAdminExchangeClients() {
                     }
                     preview.textContent = text;
                     preview.hidden = false;
-                    submit.disabled = entries === 0;
+                    request.ready = entries > 0;
+                    updateStart();
                     preview.focus();
                 },
             });
         }
 
         /** Starts the run after a confirmation and shows it in the list. */
-        function start() {
-            const id = form.getAttribute('data-client-id') || '';
-            if (!id || submit.disabled) {
+        async function start() {
+            const request = currentCheck;
+            if (!request?.ready || startPending) {
                 return;
             }
-            const send = function () {
-                krtFetch.write({
+            startPending = true;
+            try {
+                const ok = await showKrtConfirm(
+                    i18n.confirmTitle,
+                    i18n.confirmBody,
+                    i18n.confirmOk,
+                    i18n.confirmCancel,
+                );
+                if (!ok || currentCheck !== request) {
+                    return;
+                }
+                await krtFetch.write({
                     method: 'POST',
-                    url: `${BASE}/${encodeURIComponent(id)}/undo`,
-                    payload: scope(),
+                    url: `${BASE}/${encodeURIComponent(request.id)}/undo`,
+                    payload: request.payload,
                     successMessage: i18n.started,
                     errorMessage: i18n.error,
                     submitter: submit,
                     onSuccess() {
-                        krtModal.close('xc-undo-modal');
+                        if (currentCheck === request) krtModal.close('xc-undo-modal');
                         return clients.refresh(['registry', 'undoRuns']).then(afterRunsRefresh);
                     },
                     onError() {
@@ -772,18 +806,10 @@ function initAdminExchangeClients() {
                         return false;
                     },
                 });
-            };
-
-            showKrtConfirm(
-                i18n.confirmTitle,
-                i18n.confirmBody,
-                i18n.confirmOk,
-                i18n.confirmCancel,
-            ).then((ok) => {
-                if (ok) {
-                    send();
-                }
-            });
+            } finally {
+                startPending = false;
+                updateStart();
+            }
         }
 
         afterRunsRefresh = schedulePoll;
@@ -898,6 +924,11 @@ function initAdminExchangeClients() {
                 });
         }
 
+        document.getElementById('xc-undo-modal')?.addEventListener('krt:modal-closing', () => {
+            resetCheck();
+            installationRead?.abort();
+        });
+        since.addEventListener('input', resetCheck);
         since.addEventListener('change', () => {
             resetCheck();
             loadInstallations();

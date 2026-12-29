@@ -3139,7 +3139,12 @@ suspends the client through the registry's own path, then undoes member by membe
 member's undo semantics (REQ-XCH-022), lists what it left alone, notifies every member whose data
 it changed, and is audited and instrumented. Re-activating the client stays a separate admin action
 (owner decisions 2026-09-27; ADR-0227). The scope preview takes focus after the check.
-The displayed times follow the page language. *`AdminExchangeClientsE2eTest`.*
+The times in the preview and installation selector follow the page language. Editing the
+scope or reopening the dialog invalidates the previous check, including a pending preview
+or confirmation. A late reply cannot replace the current installations or enable a different
+scope. Start sends only the checked client and scope. No second confirmation can open while
+a start is awaiting an answer. *`AdminExchangeClientsE2eTest`,
+`connected-apps-undo-outcome.test.mjs`.*
 
 **Acceptance**
 
