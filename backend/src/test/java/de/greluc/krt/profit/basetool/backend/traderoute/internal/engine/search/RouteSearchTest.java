@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import static de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.HandMadeMarket.id;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
@@ -40,6 +42,7 @@ import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -162,6 +165,56 @@ class RouteSearchTest {
 
     assertThat(stops(improved.getFirst())).isEqualTo(stops);
     assertThat(found.getFirst().profit()).isGreaterThanOrEqualTo(given);
+  }
+
+  @NotNull
+  private static HandMadeMarket convoyMarket() {
+    return new HandMadeMarket()
+        .terminal(1, 11, LoadingMode.AUTO_LOAD)
+        .terminal(2, 12, LoadingMode.AUTO_LOAD)
+        .terminal(3, 13, LoadingMode.AUTO_LOAD)
+        .sells(1, 100, 10_000, 20)
+        .buys(2, 100, 11_000, 20)
+        .buys(3, 100, 20_000, 20);
+  }
+
+  @NotNull
+  private static List<RoutePlan> optimiseConvoy(@NotNull HandMadeMarket market) {
+    List<RouteShip> ships =
+        List.of(RouteInstances.ship(10, 200_000L), RouteInstances.ship(10, 1_000L));
+    RouteQuery query = RouteInstances.query(ships, 3, false, RouteObjective.FASTEST);
+    SearchEffort twoCandidates =
+        new SearchEffort(2, 2, EFFORT.width(), EFFORT.climbs(), EFFORT.pairs());
+
+    return new RouteSearch(
+            query, market.snapshot(), HandMadeMarket.legs(), twoCandidates, () -> false)
+        .startingFrom(List.of(id(1), id(2), id(3)))
+        .run(_ -> {})
+        .routes();
+  }
+
+  @Test
+  void fastestKeepsTheOnlyPayableRouteAfterDroppingAnIdleStopFromTheGivenRoute() {
+    List<RoutePlan> found = optimiseConvoy(convoyMarket());
+
+    assertThat(found)
+        .singleElement()
+        .satisfies(route -> {
+          assertThat(stops(route)).containsExactly(id(1), id(3));
+          assertThat(route.profit()).isEqualTo(10_000_000);
+        });
+  }
+
+  @Test
+  void aDetourThatLeavesTheSamePayableRouteKeepsRoomForAnAlternative() {
+    HandMadeMarket traded =
+        convoyMarket().terminal(4, 14, LoadingMode.AUTO_LOAD).buys(4, 100, 19_000, 20);
+
+    List<RoutePlan> found = optimiseConvoy(traded);
+
+    assertThat(found)
+        .extracting(RouteSearchTest::stops)
+        .containsExactly(List.of(id(1), id(3)), List.of(id(1), id(4)));
   }
 
   @Test

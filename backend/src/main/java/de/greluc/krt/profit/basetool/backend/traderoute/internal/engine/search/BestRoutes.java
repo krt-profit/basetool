@@ -47,7 +47,7 @@ final class BestRoutes {
   }
 
   /**
-   * Keeps a route when it is among the best.
+   * Keeps each stop order at most once among the best routes.
    *
    * @param route the route
    */
@@ -58,6 +58,9 @@ final class BestRoutes {
     StopOrder terminals = route.order().sorted();
     List<EvaluatedRoute> alike =
         routes.stream().filter(other -> other.order().sorted().equals(terminals)).toList();
+    if (alike.stream().anyMatch(other -> other.order().equals(route.order()))) {
+      return;
+    }
     if (alike.size() == perTerminals) {
       if (ranking.compare(route, alike.getLast()) >= 0) {
         return;

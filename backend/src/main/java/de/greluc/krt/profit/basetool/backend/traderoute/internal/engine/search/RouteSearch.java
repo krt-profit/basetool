@@ -242,7 +242,6 @@ public final class RouteSearch {
     if (busy.size() == paid.order().size()) {
       return Optional.of(paid);
     }
-    settled.add(busy);
     return busy.size() < StopRules.SMALLEST_ROUTE
             || !rules.allows(busy)
             || evaluator.bound(busy).isEmpty()
