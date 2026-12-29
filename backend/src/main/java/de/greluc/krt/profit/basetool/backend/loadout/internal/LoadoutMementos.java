@@ -92,8 +92,7 @@ class LoadoutMementos {
    *
    * @param shipId the ship
    * @param captured the captured loadouts
-   * @return the stored loadouts whose former id and counters the capture kept, and what was left
-   *     out of any
+   * @return the complete mapping when every loadout is identified, and any omitted parts
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull RestoredLoadouts restore(@NotNull UUID shipId, @NotNull JsonNode captured) {
@@ -115,7 +114,9 @@ class LoadoutMementos {
       }
       place++;
     }
-    return new RestoredLoadouts(identified, leftOut);
+    // The active mark can refer to any loadout, so its former id needs a complete mapping.
+    return new RestoredLoadouts(
+        identified.size() == memento.loadouts().size() ? identified : List.of(), leftOut);
   }
 
   /**

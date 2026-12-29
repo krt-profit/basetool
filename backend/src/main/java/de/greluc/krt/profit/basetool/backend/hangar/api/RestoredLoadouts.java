@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * What came back with a ship the undo of its deletion added (REQ-LOADOUT-019).
  *
- * @param identified the loadouts whose former id and counters the capture kept
+ * @param identified all restored loadouts, or an empty list if any former id or counter is unknown
  * @param leftOut the items the loadouts did not get back, those of a loadout without a former id
  *     included
  */
@@ -40,7 +40,7 @@ public record RestoredLoadouts(
   /**
    * Copies the lists.
    *
-   * @param identified the loadouts whose former id and counters the capture kept
+   * @param identified the complete mapping, or an empty list
    * @param leftOut the items the loadouts did not get back
    */
   public RestoredLoadouts {

@@ -310,8 +310,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   stays as well. A share is the member's own when this client did not start it.
 - A loadout or mark on a ship the client both created and deleted counts as set back.
 - **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
-  ship's journal state keeps the id and the counters of each loadout. A row without an id or a complete set of counters brings the
-  loadouts back as they were when the ship went, and skips each other write to them. The ship has a new id,
+  ship's journal state keeps the id and counters of each loadout. If any id or counter is missing,
+  the ship returns with all its loadouts and its active mark as they were at deletion. Earlier writes
+  to them are skipped as `CHANGED_AFTERWARDS`. The ship has a new id,
   so a second undo that reaches further back does not find it and skips its earlier loadout writes as `GONE`.
 - **A deleted loadout returns under a new id as well.** The member must select it again for each
   mission that used it. Undo never reattaches the choice, even when it restores the active mark.

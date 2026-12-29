@@ -293,6 +293,39 @@ class ExchangeLoadoutUndoTogetherTest {
     assertThat(names()).containsExactly("Mine");
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aPartlyIdentifiedShipKeepsTheActiveLoadoutItHadAtDeletion(boolean missingId)
+      throws Exception {
+    UUID cargo = stored("Cargo", true);
+    UUID escort = stored("Escort", false);
+    commands.changeActive(member, ship, new ActiveLoadoutRequest(cargo, 0L));
+    applied(activate(escort, 1), 1);
+    removeShip();
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE exchange_journal
+                   SET before_state = jsonb_set(before_state::jsonb, '{loadouts,loadouts}',
+                     (SELECT jsonb_agg(CASE WHEN kept->>'id' <> ? THEN kept
+                                            WHEN ? THEN kept - 'id'
+                                            ELSE kept #- '{counters,label}' END)
+                        FROM jsonb_array_elements(before_state::jsonb #> '{loadouts,loadouts}') kept))::text
+                 WHERE user_id = ? AND action = 'SHIP_REMOVE'
+                """,
+                cargo.toString(),
+                missingId,
+                member))
+        .isOne();
+
+    assertThat(undo().skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly(CHANGED);
+    ship = onlyShip();
+    assertThat(names()).containsExactlyInAnyOrder("Cargo", "Escort");
+    assertThat(active(ship)).isEqualTo(named("Escort"));
+  }
+
   @Test
   void aShipJournaledWithoutTheIdsOfItsLoadouts_returnsWithThemAsTheClientLeftThem()
       throws Exception {

@@ -158,8 +158,7 @@ final class ExchangeUndoShips {
    *
    * @param id its id now
    * @param loadouts what came back with it
-   * @param identified whether {@code loadouts} knows the former id of all of them; not so when the
-   *     journal kept none
+   * @param identified whether every restored loadout has its former id and counters
    */
   record Recreated(@NotNull UUID id, @NotNull RestoredLoadouts loadouts, boolean identified)
       implements Outcome {}
