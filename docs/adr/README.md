@@ -573,3 +573,4 @@ either end.
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
 | [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |
 | [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |
+| [0517](0517-reviewed-runtime-bases.md) | Review signed runtime bases as a pair | Accepted |
