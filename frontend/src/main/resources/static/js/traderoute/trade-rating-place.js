@@ -20,13 +20,15 @@
 /** The page of a place with its danger, its terminals and what the member reports (REQ-TRADE-129). */
 
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { bugsOf, dangerOf, objectKey, placesOf } from '/js/traderoute/rating-objects.js';
-import { commoditySide, placeCards, placeFacts } from '/js/traderoute/rating-pages.js';
+import { commoditySide, placeCards, placeFacts, symbolRoom } from '/js/traderoute/rating-pages.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
+import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { RATINGS, readPlaceChoices, readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
@@ -95,7 +97,7 @@ function keepFocus(cards, buttons) {
 }
 
 /** Reads the place and draws it, or says that there is none or that reading failed. */
-async function start() {
+async function readPlace() {
     const lost = placePart('lost');
     turn += 1;
     const asked = turn;
@@ -121,11 +123,16 @@ async function start() {
     }
 }
 
+/** @returns {Promise<void>} settles once the newest state of the place shows or could not be read */
+const start = () => busyWhile(placePart('cards'), readPlace);
+
 /** Draws the place, after a press on its cards ended. */
 const render = heldDraw(placePart('cards'), () => {
     if (!shown) return;
     const { place, choices, ratings } = shown;
     placePart('title').textContent = place.name;
+    patchHtml(placePart('symbol'), symbolRoom(place));
+    showPlaceSymbols(placePart('symbol'));
     patchHtml(placePart('facts'), placeFacts(place));
     const cards = placePart('cards');
     const buttons = reported ? [reportButton(reported)] : focusedButtons(cards);

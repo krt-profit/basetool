@@ -33,6 +33,8 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
  * @property {string} [of] what it belongs to, where that can leave the page
  * @property {string} [from] the part of the page it was asked from, where another part shows the same
  * @property {string} [unitId] the unit whose share it shows first
+ * @property {() => void} [onDropped] hears at once that nothing comes of it: the page took it back or took
+ *     another one, or its read failed. A repeated wish hears nothing
  */
 
 /** Why a read failed, in the words the member reads. */
@@ -69,6 +71,7 @@ export async function askLast(wish, read) {
         waiting.unitId = wish.unitId;
         return null;
     }
+    dropWish();
     waiting = wish;
     const isDue = () => waiting === wish;
     try {
@@ -76,6 +79,7 @@ export async function askLast(wish, read) {
         return isDue() ? found : null;
     } catch (error) {
         const isMuted = !isDue() && error instanceof ReadFailure;
+        if (isDue()) dropWish();
         return isMuted ? null : tellFailure(error);
     } finally {
         if (isDue()) waiting = null;
@@ -98,5 +102,8 @@ export function isAwaited(wish) {
  * @param {(wish: Wish) => boolean} [isMeant] whether that is the one; every one when left out
  */
 export function dropWish(isMeant = () => true) {
-    if (waiting && isMeant(waiting)) waiting = null;
+    if (!waiting || !isMeant(waiting)) return;
+    const { onDropped } = waiting;
+    waiting = null;
+    onDropped?.();
 }

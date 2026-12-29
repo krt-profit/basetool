@@ -153,7 +153,7 @@ public class SavedRouteService implements MemberRoutes {
     route.setName(label.name());
     route.setNote(label.note());
     route.setLastOpenedAt(now());
-    route.setContent(content);
+    store(route, content);
     return written(route, TradeRouteAuditEventType.SAVED_ROUTE_CREATED, route.getContentVersion());
   }
 
@@ -204,7 +204,7 @@ public class SavedRouteService implements MemberRoutes {
     return transaction.execute(_ -> {
       SavedRoute route = lockCurrent(owner, routeId, request);
       sources.requireUnchanged(request.source(), owner);
-      route.setContent(content);
+      store(route, content);
       route.setContentVersion(route.getContentVersion() + 1);
       route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
       return written(
@@ -231,8 +231,22 @@ public class SavedRouteService implements MemberRoutes {
   @NotNull
   @Transactional(readOnly = true)
   public StoredRoute read(@NotNull UUID memberId, @NotNull UUID routeId) {
-    SavedRoute route = Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND);
+    SavedRoute route = own(memberId, routeId);
     return new StoredRoute(routeId, route.getContentVersion(), route.getContent());
+  }
+
+  /**
+   * Shows a saved route as it is stored (REQ-TRADE-193). It does not count as opened.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @return the route with its snapshot
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public SavedRouteDetail show(@NotNull UUID memberId, @NotNull UUID routeId) {
+    SavedRoute route = own(memberId, routeId);
+    return new SavedRouteDetail(summary(route), route.getContent().getRoute());
   }
 
   /**
@@ -260,7 +274,7 @@ public class SavedRouteService implements MemberRoutes {
   @NotNull
   @Transactional(readOnly = true)
   public SavedRouteContent content(@NotNull UUID memberId, @NotNull UUID routeId) {
-    return withContent(Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND));
+    return withContent(own(memberId, routeId));
   }
 
   /**
@@ -317,7 +331,7 @@ public class SavedRouteService implements MemberRoutes {
         .lockOwn(opened.id(), memberId)
         .filter(route -> route.getContentVersion() == opened.contentVersion())
         .ifPresent(route -> {
-          route.setContent(today);
+          store(route, today);
           liveSync.savedChanged(memberId);
         });
   }
@@ -338,6 +352,16 @@ public class SavedRouteService implements MemberRoutes {
         route.getContentVersion(), contentVersion, SavedRoute.class, routeId);
     routes.delete(route);
     announce(route, TradeRouteAuditEventType.SAVED_ROUTE_DELETED, contentVersion);
+  }
+
+  private void store(@NotNull SavedRoute route, @NotNull RouteContent content) {
+    route.setContent(content);
+    route.setSnapshotAt(now());
+  }
+
+  @NotNull
+  private SavedRoute own(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return Entities.require(routes.findByIdAndUserId(routeId, memberId), NOT_FOUND);
   }
 
   @NotNull
@@ -389,6 +413,7 @@ public class SavedRouteService implements MemberRoutes {
         route.getContentVersion(),
         route.getCreatedAt(),
         route.getLastOpenedAt(),
-        route.getLastOpen());
+        route.getLastOpen(),
+        route.getSnapshotAt());
   }
 }

@@ -159,12 +159,16 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
   the object for such a spot; a name that stands apart keeps its place. In *Schema* the ways run
   beside the names.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
-  beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
+  beside it, where they cover no other marker, badge, sign or button, and in the overview no name of a
+  system and no number of places under it. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own; the moving name of a celestial body or of the chosen object that meets them lies over the
   signs and under the badges. In *Schema* the badges stand left of the marker, or right of it where
   the left is cut, and the signs between marker and name. Only where nothing is free do they take the
-  spot that covers least.
+  spot that covers least. The celestial body a level belongs to fills the map; its badge stands at the
+  end of the way, in a free spot near the middle of the body, and on no way if it can. It takes its
+  spot after the badges of the places. While the middle of the body is off the map, the badge is left
+  out.
 - The text of a way stands beside its line and on no name, line of a name, marker or its ring, badge,
   sign, button or other text, the number of places under a system included: above or below a point of
   the line, or left or right of it, at most 30 px away, in all three views. On a steep line a text
@@ -222,6 +226,13 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] In the overview, badges and signs lie on no name and no number under a system, also with a long name
+  (`starmap-ways.test.mjs`).
+- [x] In *Aufsicht* and *3D*, on a phone and a desktop, the badge of the level's own body stands beside
+  the end of the way, also with places around it, and on no way (`starmap-ways.test.mjs`).
+- [x] While the level is dragged, that badge moves with the body without trembling, and it goes once the
+  middle of the body has left the map. It takes no spot from the badge of a place
+  (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
   level lie on no name, marker, badge or button, and on no ring of the keyboard cursor or the choice
   (`starmap-ways.test.mjs`).
@@ -307,7 +318,8 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
 
 - **Head:** name, kind, location (system › planet › moon), armistice, monitoring, faction,
   jurisdiction and the marks of REQ-MAP-009. Name, kind and location show at once; armistice and
-  monitoring show only where the source states them.
+  monitoring show only where the source states them. Below them stands the danger rating of
+  REQ-TRADE-196.
 - **Tabs with a count:** *Überblick · Handel · Läden · Bestand*. An empty tab is left out. The details
   open on *Überblick* unless a link names a tab. Each tab loads on its own, so a failed one leaves
   the others usable and offers to be read again. *Überblick* has no count.
@@ -350,6 +362,7 @@ accepted this.
 - Per commodity terminal: its loading modes and largest box, and per commodity the buy price, the sell
   price, the reported stock or demand, and the age. A commodity links to its material page. A stock or
   demand of zero shows as „0 SCU", a missing one as unknown.
+- Bug and availability ratings stand beside them as REQ-TRADE-196 says.
 - Ages follow REQ-TRADE-004. An expired price still shows, muted, and never counts as a best price.
 - A terminal an admin hid does not appear. One without any reported price stays and says so.
 - The tab's count is the number of commodity terminals.
@@ -558,6 +571,17 @@ accepted this.
   of its moons.
 - Everything the map offers for a place works from the list by keyboard and screen reader. Places
   without a marker stand in it. In 3D it names a place on the far side „auf der Rückseite".
+- When a part of the page changes, the keyboard focus stays on the same entry; of several same ones it
+  is the one in the same place among them. The focus of an entry that is gone goes to the current entry
+  or the part itself, never to a button that does something else, so a second Enter does nothing. A part
+  that becomes empty hands it to the next control or to the area around the map. There Enter does
+  nothing, and the next Tab leads to the map.
+- A part that changes while a control in it is pressed changes only after the click, or when the press
+  ends without one, and then shows the newest state (REQ-FE-038). What the click does refers to what was
+  on screen: the flight, the route or the message its control stood for.
+- There is one exception. Closing the details while the place has no row on screen puts the focus on the
+  map, so Escape and the arrow keys go on from there. Enter then chooses what the map cursor stands on,
+  which can open the details again.
 
 **Acceptance**
 
@@ -565,6 +589,11 @@ accepted this.
   (`starmap-steps.test.mjs`).
 - [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
   alone (`StarmapMeasuringE2eTest`).
+- [x] A change of a part of the page puts the focus on no other button (`starmap-region.test.mjs`).
+- [x] A press on a list that changes meanwhile still counts (`starmap-region.test.mjs`,
+  `flight-on-map.test.mjs`, `route-on-map.test.mjs`, `starmap-focus.test.mjs`).
+- [x] Trying something again hands the focus to the area around the map (`starmap-steps.test.mjs`,
+  `starmap-focus.test.mjs`).
 
 ### Views and drawing
 
@@ -661,14 +690,21 @@ accepted this.
 - Where a path leaves the level, a mark names the next level and leads there by tap, click or key.
   Where it enters the level, a mark names the level it comes from in the same way. The mark stands at
   the gateway; in *Schema*, when the gateway is not shown, at the nearest object of the way that is.
+- Several signs on one way stand side by side in its middle, each kind once. Those of the way back give
+  way to them, the ship standing first.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
-- The first layers are the two of REQ-MAP-021; the measurement is the third, and the trade route follows.
+- The layers are the two of REQ-MAP-021, the measurement (REQ-MAP-008) and the trade route
+  (REQ-TRADE-189).
+- What another part of the app adds, such as the trade route, registers with the page before it starts
+  and brings its layer, its section of the panel and its part of the address. The map does not know it.
 - View, layers and star field share one menu on the map, whose button names the current view.
 
 **Acceptance**
 
 - [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
+- [x] In all three views the signs of a way there and back cover none of each other
+  (`starmap-ways.test.mjs`).
 - [x] A path between two systems carries a mark at the gateway of either system
   (`starmap-ways.test.mjs`), also with the gateways switched off.
 
@@ -686,6 +722,13 @@ accepted this.
 - The first way fits there without scrolling on a page from 667 px height and 375 px width, as long as it
   has no warning. With warnings, more ways or less room the measurement scrolls, and *Letzten Punkt
   entfernen* and *Beenden* stay in place below it.
+- Where they would leave less than 48 px, so hardly one point, as on a phone held sideways or an upright
+  one with little height, they scroll with the measurement instead, and the sheet stays half open for the
+  map. A new point and the total then come into view within the measurement by themselves, unless the
+  member scrolls or moves the focus there meanwhile; without room for both the point does. A point picked
+  while the measurement is out of view, under a lowered sheet or a search, comes into view once it is back.
+- The sheet itself does not scroll back when a point is picked from its list. The grip names the total
+  while the list shows.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
@@ -697,14 +740,24 @@ accepted this.
 - The map fills the window between the header and the pinned footer, on a phone the tab bar, and the
   page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
   reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
-  height the end of the map comes to lie above the footer or the tab bar.
+  height the end of the map comes to lie above the footer or the tab bar. That least height is 288 px,
+  and 208 px from 568 px width on. There the tools and the controls stand in one row, below 667 px
+  width with words alone for the tools. Where the column of the controls does not fit, they lie side
+  by side.
 
 **Acceptance**
 
 - [x] The page works on the six device classes of REQ-UI-009 without sideways scrolling.
 - [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
-  measurement, on a planet too; a point with the focus stands above the buttons
+  measurement, on a planet too; a point with the focus stands above the buttons, at 320 x 568 px as well
   (`StarmapMeasuringE2eTest`).
+- [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed, for the first
+  point and for a later one (`StarmapMeasuringE2eTest`).
+- [x] In windows of 667 x 270, 568 x 320 and 320 x 480 px the newest point shows between the grip and the
+  lower edge of the sheet once the sheet stands at its top, and every button of the measurement can be
+  pressed (`StarmapMeasuringE2eTest`).
+- [x] The list of points stays where the member scrolls it while values are due, by keyboard as well
+  (`starmap-measure.test.mjs`).
 - [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).
 - [x] The measurement fades where it is cut (`krt-scroll-cue.test.mjs`).
 - [x] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).
@@ -744,8 +797,9 @@ accepted this.
   Sternenkarte zeigen", with a touch area of 44 px on a phone. The name itself is no link.
 - **From:** Mein Lager, Einheitslager, Hangar, Inventar, the refinery list and detail, stock and
   refinery orders on job orders and missions, purchasing deliveries, the terminals of the material
-  page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection
-  fields, a mission's meeting point and other admin pages.
+  page, the stops of a route and the stop ratings (REQ-TRADE-188), the dashboard cards, and the admin
+  pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection fields, a mission's meeting point and
+  other admin pages.
 - A jump from stock opens *Bestand*, one from a terminal *Handel*, any other *Überblick*. A name
   without a map object has no symbol. After a redraw no symbol leads to the place that stood there
   before; while the map does not answer, a name a script renders stands without one.

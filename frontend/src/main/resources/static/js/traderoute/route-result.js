@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { age, estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
+import { mapsPlace } from '/js/traderoute/route-maps.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
 import { driveEstimates, shipLabel, timeline } from '/js/traderoute/route-timeline.js';
@@ -57,7 +58,7 @@ const FIGURE_OF = {
  * @param {boolean} built whether the member builds it stop by stop
  * @returns {string} the member's own route, the best route or a numbered alternative
  */
-function tabName(index, built) {
+export function tabName(index, built) {
     if (built) return routeText('tab.built');
     return index === 0 ? routeText('tab.best') : routeText('tab.other', index);
 }
@@ -211,7 +212,7 @@ function driveVersions(ships) {
  * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
  */
 export function routeCard(source, buttons, tab = null) {
-    const { route, job, editing } = source;
+    const { route, job, editing, mapped } = source;
     const ships = job.ships ?? [];
     const warnings = warningsOf(source);
     const deviations = job.result?.deviations;
@@ -235,6 +236,7 @@ export function routeCard(source, buttons, tab = null) {
         ${deviations ? deviationBox(source) : ''}
         ${deviations ? '' : changeBlock(source)}
         ${keyFigures(source)}
+        ${mapped ? mapsPlace() : ''}
         ${
             warnings.length > 0
                 ? krtHtml`<ul class="route-warnings" aria-label="${routeText('warnings')}">${warnings.map(

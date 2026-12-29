@@ -329,6 +329,35 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V747** — kept free and given up with V710.
 - **V748** — kept free and given up with V710.
 - **V749** — kept free and given up with V710.
+- **V751** — kept free below the migration of the route view (#4315), which is V780, and not used.
+- **V752** — kept free and given up with V751.
+- **V753** — kept free and given up with V751.
+- **V754** — kept free and given up with V751.
+- **V755** — kept free and given up with V751.
+- **V756** — kept free and given up with V751.
+- **V757** — kept free and given up with V751.
+- **V758** — kept free and given up with V751.
+- **V759** — kept free and given up with V751.
+- **V760** — kept free and given up with V751.
+- **V761** — kept free and given up with V751.
+- **V762** — kept free and given up with V751.
+- **V763** — kept free and given up with V751.
+- **V764** — kept free and given up with V751.
+- **V765** — kept free and given up with V751.
+- **V766** — kept free and given up with V751.
+- **V767** — kept free and given up with V751.
+- **V768** — kept free and given up with V751.
+- **V769** — kept free and given up with V751.
+- **V770** — kept free and given up with V751.
+- **V771** — kept free and given up with V751.
+- **V772** — kept free and given up with V751.
+- **V773** — kept free and given up with V751.
+- **V774** — kept free and given up with V751.
+- **V775** — kept free and given up with V751.
+- **V776** — kept free and given up with V751.
+- **V777** — kept free and given up with V751.
+- **V778** — kept free and given up with V751.
+- **V779** — kept free and given up with V751.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

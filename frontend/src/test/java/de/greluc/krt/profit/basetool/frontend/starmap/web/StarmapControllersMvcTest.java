@@ -69,6 +69,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDt
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
+import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -175,6 +176,26 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap").param("lang", language).with(oidcLogin()))
         .andExpect(content().string(containsString(help)));
+  }
+
+  @Test
+  void theRouteViewIsThereBeforeThePageStarts() throws Exception {
+    String page =
+        mockMvc
+            .perform(get("/starmap").with(oidcLogin()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("id=\"starmap-route\"", "id=\"starmap-route-title\"", "krtRouteI18n")
+        .contains("id=\"rating-report-modal\"")
+        .containsSubsequence("src=\"/js/traderoute/starmap-route", "src=\"/js/starmap/starmap")
+        .doesNotContain("??");
+    assertThat(PageStylesheets.linkedCss(page))
+        .as("the styles of the report dialog")
+        .contains(".route-set {", ".rating-asks {", ".rating-ask > select {", ".rating-own {");
   }
 
   @Test

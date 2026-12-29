@@ -28,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
  * @param summary the route
  * @param plan the stored plan
  * @param maxStops the most stops its request asks for, or {@code null} for a fresh form's
+ * @param frozen whether the mission is over, whose plan carries no ratings
  */
 @DtoMirror
 public record MissionRouteDetail(
-    MissionRouteSummary summary, TradeRoute plan, @Nullable Integer maxStops) {}
+    MissionRouteSummary summary, TradeRoute plan, @Nullable Integer maxStops, boolean frozen) {}

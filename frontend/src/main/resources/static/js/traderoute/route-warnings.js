@@ -41,6 +41,16 @@ const HIGH_DANGER = 3.5;
  */
 
 /**
+ * Whether the place of a stop counts as highly dangerous.
+ *
+ * @param {ApiDto<'TradeRouteStop'>} stop the stop
+ * @returns {boolean} true once enough members rate it so
+ */
+export function isDangerous({ danger }) {
+    return (danger?.value ?? 0) >= HIGH_DANGER;
+}
+
+/**
  * Lists names once each.
  *
  * @param {(string | null | undefined)[]} listed the names
@@ -133,7 +143,7 @@ export function warningsOf(source) {
     const trades = stops.flatMap(({ trades: own = [], terminalName }) =>
         own.map((trade) => ({ ...trade, terminalName })),
     );
-    const dangerous = stops.filter(({ danger }) => (danger?.value ?? 0) >= HIGH_DANGER);
+    const dangerous = stops.filter(isDangerous);
     const unknown = trades.filter(
         ({ side, offeredScu }) =>
             side === 'SALE' && (offeredScu === null || offeredScu === undefined),

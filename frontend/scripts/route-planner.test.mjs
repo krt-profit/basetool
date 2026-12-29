@@ -2132,3 +2132,70 @@ test('a share is not sent again before the member knows of the ones that are new
     assert.equal(page.dialogNotice('route-share-modal'), 'list.added<Gold|{1}>');
     assert.deepEqual([sent(), isCodeShown()], [1, false]);
 });
+
+test('the shown routes go to the starmap as they are, without a link', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS, TWO_BUYS] } });
+    const page = await planner({
+        work: kept({ job: body, shown: 1 }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body }) },
+    });
+    await page.press('[data-route-action="map"]');
+
+    assert.equal(page.did.addresses.at(-1), '/starmap');
+    const {
+        routes,
+        names,
+        shown,
+        name,
+        page: back,
+    } = JSON.parse(globalThis.window.sessionStorage.getItem('starmap_tab_routes'));
+    assert.deepEqual(routes, [TWO_BUYS, TWO_BUYS]);
+    assert.equal(names.length, 2);
+    assert.deepEqual([shown, name, back], [1, null, '/trade-routes']);
+});
+
+test('a browser that keeps nothing says so instead of opening the starmap', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS] } });
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body }) },
+    });
+    globalThis.window.sessionStorage.setItem = () => {
+        throw new Error('full');
+    };
+    await page.press('[data-route-action="map"]');
+
+    assert.ok(!page.did.addresses.includes('/starmap'));
+    assert.match(page.did.errors.at(-1), /map\.unkept/);
+});
+
+test('a stop the starmap shows carries its symbol, which a redraw keeps', async () => {
+    const body = found('old', {
+        result: {
+            routes: [
+                route([
+                    stop('a', [], { placeId: 'here' }),
+                    stop('b', [], { placeId: 'hidden' }),
+                    stop('c', []),
+                ]),
+            ],
+        },
+    });
+    const reads = 'GET /starmap/shown?id=here&id=hidden';
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [reads]: () => ({ body: ['here'] }),
+        },
+    });
+    const symbols = () =>
+        page.document
+            .querySelectorAll('#route-result [data-testid="place-map"]')
+            .map((symbol) => symbol.getAttribute('href'));
+
+    assert.deepEqual(symbols(), ['/starmap?object=here&tab=trade']);
+    await page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    assert.deepEqual(symbols(), ['/starmap?object=here&tab=trade']);
+});

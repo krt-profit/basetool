@@ -24,7 +24,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CHOICES } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, openPage, READS, settle } from './route-page.mjs';
+import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
 
 const RATINGS = '/api/proxy/trade-routes/ratings';
 const TERMINALS = CHOICES.terminals.map((terminal) => ({
@@ -72,6 +72,87 @@ test('a place lists every commodity side a terminal trades, each with its report
         assert.ok(line.querySelector('[data-rating-report]') !== null);
     }
     assert.match(second.textContent, /rating\.noGoods/);
+});
+
+/** The answers of the map, which shows one of the places. */
+const SHOWN = {
+    'GET /starmap/shown?id=lorville': () => ({ body: ['lorville'] }),
+    'GET /starmap/shown?id=everus&id=lorville': () => ({ body: ['lorville'] }),
+};
+
+test('the name of a place has its map symbol, which a redraw keeps', async () => {
+    const page = await place(SHOWN);
+    const symbol = page.document.querySelector('.page-title [data-testid="place-map"]');
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=lorville&tab=trade');
+    symbol.focus();
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.ok(page.document.activeElement === symbol);
+    assert.equal(page.document.querySelectorAll('[data-testid="place-map"]').length, 1);
+});
+
+/** Opens the page with the list of places and the member's own reports. */
+function ratings(answers = {}) {
+    const [a, b, c] = TERMINALS;
+    const everus = { placeId: 'everus', placeName: 'Everus Harbor' };
+    const reports = [
+        { id: 'r1', object: { scale: 'DANGER', placeId: 'lorville' }, objectName: 'Lorville' },
+        { id: 'r2', object: { scale: 'BUGS', terminalId: 'a' }, objectName: 'Terminal a' },
+    ];
+    return openPage({
+        templates: ['ratings'],
+        entry: 'trade-ratings',
+        root: 'rating-page',
+        data: { liveSyncTopic: 'own' },
+        answers: {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                body: {
+                    ...CHOICES,
+                    terminals: [
+                        { ...a, locationKind: 'CITY' },
+                        { ...b, ...everus, locationKind: 'SPACE_STATION' },
+                        { ...c, placeId: null, placeName: null, locationKind: 'OUTPOST' },
+                    ],
+                },
+            }),
+            [`GET ${RATINGS}`]: () => ({ body: {} }),
+            [`GET ${RATINGS}/mine`]: () => ({ body: reports }),
+            ...SHOWN,
+            ...answers,
+        },
+    });
+}
+
+/** Lists where the symbols of a table lead. */
+const symbolsOf = ({ document }, table) =>
+    document.querySelectorAll(`#${table} [data-testid="place-map"]`);
+
+test('the list of places has the symbols behind the names, and a redraw keeps them', async () => {
+    const page = await ratings();
+    const [symbol, ...others] = symbolsOf(page, 'rating-places');
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=lorville&tab=trade');
+    assert.equal(others.length, 0, 'neither a hidden place nor one without an object has one');
+    assert.equal(symbol.closest('.place-name').textContent, 'Lorville');
+
+    symbol.focus();
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    assert.ok(page.document.activeElement === symbol);
+
+    await page.press('[data-rating-kind="CITY"]');
+    assert.equal(page.document.querySelectorAll('[data-testid="rated-place"]').length, 1);
+    assert.ok(symbolsOf(page, 'rating-places')[0] === symbol);
+    await page.press('[data-rating-kind="CITY"]');
+    assert.equal(page.document.querySelectorAll('[data-testid="rated-place"]').length, 3);
+    assert.ok(symbolsOf(page, 'rating-places')[0] === symbol);
+});
+
+test("a report on a place has its symbol among the member's own", async () => {
+    const page = await ratings();
+    const [symbol, ...others] = symbolsOf(page, 'rating-reports');
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=lorville&tab=trade');
+    assert.equal(others.length, 0, 'a report on a terminal names no place');
 });
 
 test('a drawn place keeps the button in use', async () => {
@@ -160,6 +241,35 @@ test('an older answer does not replace a newer one', async () => {
     await settle();
 
     assert.equal(page.document.querySelectorAll('.rating-goods li').length, 2);
+});
+
+test('the ratings of a place are busy until their newest read ends', async () => {
+    const reads = laterEach();
+    const page = await place({ [RATED]: reads.next });
+    const cards = page.document.getElementById('rating-cards');
+    assert.equal(cards.getAttribute('aria-busy'), 'true');
+
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    await reads.arrive(0, { body: { reportable: [] } });
+    assert.equal(cards.getAttribute('aria-busy'), 'true');
+    await reads.arrive(1, { status: 503 });
+    assert.equal(cards.getAttribute('aria-busy'), 'false');
+});
+
+test('the lists of the ratings are busy until all of them are read', async () => {
+    const reports = laterEach();
+    const page = await ratings({ [`GET ${RATINGS}/mine`]: reports.next });
+    const content = page.document.getElementById('rating-content');
+    assert.equal(content.getAttribute('aria-busy'), 'true');
+    await reports.arrive(0, { body: [] });
+    assert.equal(content.getAttribute('aria-busy'), 'false');
+
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    assert.equal(content.getAttribute('aria-busy'), 'true');
+    await reports.arrive(1, { status: 503 });
+    assert.equal(content.getAttribute('aria-busy'), 'false');
 });
 
 test('a refresh that fails says so and leaves what was read', async () => {
@@ -379,7 +489,7 @@ lostAnswers('a report', {
 });
 
 /** Opens the page of the ratings with one report of the member. */
-const ratings = (answers) =>
+const reportedRatings = (answers) =>
     openPage({
         templates: ['ratings', 'fragments/rating-dialog'],
         entry: 'trade-ratings',
@@ -389,7 +499,7 @@ const ratings = (answers) =>
     });
 
 lostAnswers('the deletion of a report', {
-    open: ratings,
+    open: reportedRatings,
     send: (page) => page.press('[data-rating-delete="o1"]'),
     call: `DELETE ${RATINGS}/mine/o1`,
     read: `GET ${RATINGS}/mine`,

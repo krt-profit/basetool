@@ -27,8 +27,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosur
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.RouteChoicesResponse;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionRouteDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatings;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpened;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteOpened;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteOpened;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -68,6 +70,12 @@ class RatingDisclosureAdvice implements ResponseBodyAdvice<Object> {
           new Rated<>(
               MissionRouteDetail.class,
               (route, cut) -> route.withPlan(RatedAnswers.route(route.plan(), cut))),
+          new Rated<>(
+              SavedRouteDetail.class,
+              (route, shown) -> route.withPlan(RatedAnswers.route(route.plan(), shown))),
+          new Rated<>(
+              UnitRouteDetail.class,
+              (route, shown) -> route.withPlan(RatedAnswers.route(route.plan(), shown))),
           new Rated<>(
               RouteChoicesResponse.class,
               (choices, cut) ->

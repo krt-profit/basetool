@@ -33,6 +33,8 @@ const SOURCE = flattenModule('kernel/krt-fetch.js', {
     '/js/kernel/krt-i18n.js': 'function krtI18nText(value, key) { return value || key; }',
 });
 
+const MOUSE = { isPrimary: true, pointerId: 1, pointerType: 'mouse' };
+
 let failures = 0;
 
 /** Runs one named async case, recording rather than throwing so every case reports. */
@@ -181,9 +183,12 @@ function harness(status = 200, headers = {}) {
         place: (html) => context.krtFetch.place(container, html),
         indicator,
         press: (target = inside, extra = {}) =>
-            fire('pointerdown', { isPrimary: true, button: 0, target, ...extra }),
+            fire('pointerdown', { ...MOUSE, button: 0, target, ...extra }),
         release: () => fire('pointerup', { isPrimary: true }),
         cancel: () => fire('pointercancel', { isPrimary: true }),
+        /** Moves a pointer, by default the mouse with no button down. */
+        move: (extra = {}) => fire('pointermove', { ...MOUSE, buttons: 0, ...extra }),
+        drop: () => fire('dragend'),
         click: () => fire('click'),
         blur: () => fire('blur'),
         change: (target) => fire('change', { target }),
@@ -289,6 +294,111 @@ await test('a pointercancel or a window blur ends the press', async () => {
         assert.deepEqual(h.writes, ['fragment 1'], end);
         assert.equal(await swap, true, end);
     }
+});
+
+await test('the end of a drag ends a press the browser tells no other end of', async () => {
+    const h = harness();
+    h.press();
+    const swap = h.swap();
+    await idle();
+    h.drop();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('a mouse that moves without a button ends a press released out of sight', async () => {
+    const h = harness();
+    h.press();
+    const swap = h.swap();
+    await idle();
+    h.move();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('a move that tells no release keeps holding the press', async () => {
+    const touch = { pointerId: 2, pointerType: 'touch' };
+    const pen = { pointerId: 3, pointerType: 'pen' };
+    for (const [pressed, moved] of [
+        [{}, { buttons: 1 }],
+        [{}, { pointerId: 4 }],
+        [touch, touch],
+        [touch, {}],
+        [pen, pen],
+        [pen, {}],
+    ]) {
+        const h = harness();
+        h.press(h.inside, pressed);
+        h.swap();
+        await idle();
+        h.move(moved);
+        await h.runTimers();
+        assert.deepEqual(h.writes, [], JSON.stringify([pressed, moved]));
+    }
+});
+
+await test('a mouse that turns out to be held down goes on with its press', async () => {
+    const h = harness();
+    h.press();
+    const swap = h.swap();
+    await idle();
+    h.move();
+    h.move({ buttons: 1 });
+    await h.runTimers();
+    assert.deepEqual(h.writes, [], 'the button is still down');
+    h.release();
+    h.click();
+    await h.runTimers();
+    assert.deepEqual(h.writes, ['fragment 1']);
+    assert.equal(await swap, true);
+});
+
+await test('only the move of the same mouse takes the end of a press back, never a told end', async () => {
+    const other = { buttons: 1, pointerId: 4 };
+    const right = { buttons: 2 };
+    for (const [end, moved] of [
+        ['move', other],
+        ['move', right],
+        ['release', { buttons: 1 }],
+        ['cancel', { buttons: 1 }],
+        ['drop', { buttons: 1 }],
+        ['blur', { buttons: 1 }],
+    ]) {
+        const h = harness();
+        h.press();
+        h.swap();
+        await idle();
+        h.move();
+        h[end]();
+        h.move(moved);
+        await h.runTimers();
+        assert.deepEqual(h.writes, ['fragment 1'], JSON.stringify([end, moved]));
+    }
+});
+
+await test('a move over the open dropdown of a pressed select keeps it open', async () => {
+    const h = harness();
+    h.press(h.select);
+    h.swap();
+    await idle();
+    h.move();
+    await h.runTimers();
+    assert.deepEqual(h.writes, []);
+});
+
+await test('a move between the release and its click leaves the click its time', async () => {
+    const h = harness();
+    h.press();
+    h.swap();
+    await idle();
+    h.release();
+    h.move();
+    assert.deepEqual(
+        h.live().map((timer) => timer.ms),
+        [100],
+    );
 });
 
 await test('a choice in the pressed select ends a press without a pointerup', async () => {

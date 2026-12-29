@@ -115,21 +115,22 @@ function sectionMarkup({ state, section }) {
 }
 
 /**
- * Renders a point. One that is gone keeps its letter and name and can be taken out.
+ * Renders a point. One that is gone keeps its letter and name and can be taken out. A button names its
+ * point beside the place in the chain, which another point may take.
  *
  * @param {MeasurementView['points'][number]} point the point
  * @param {number} index its place in the chain
  * @returns {KrtHtml} the point
  */
-function pointMarkup({ letter, name, state }, index) {
+function pointMarkup({ id, letter, name, state }, index) {
     const badge = krtHtml`<span class="route-badge route-badge--measure">${letter}</span><span class="route-stop__name">${name}</span>`;
     return state === 'missing'
         ? krtHtml`<div class="route-stop is-unknown">${badge}<span class="route-stop__sub">${mapText(
               'measure.missing',
-          )}</span><button type="button" class="btn btn-ghost measure__remove" data-measure-remove="${index}">${mapText(
+          )}</span><button type="button" class="btn btn-ghost measure__remove" data-measure-remove="${index}" data-measure-of="${id}">${mapText(
               'measure.remove',
           )}<span class="visually-hidden"> ${letter}, ${name}</span></button></div>`
-        : krtHtml`<button type="button" class="route-stop" data-measure-point="${index}">${badge}</button>`;
+        : krtHtml`<button type="button" class="route-stop" data-measure-point="${index}" data-measure-of="${id}">${badge}</button>`;
 }
 
 /**

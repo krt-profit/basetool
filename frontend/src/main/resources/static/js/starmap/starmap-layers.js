@@ -23,16 +23,10 @@
  * the page.
  */
 
+/** @import { WayKind } from '/js/kernel/krt-way-course.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /** @typedef {'planned' | 'current' | 'done' | 'unknown'} LayerState */
-
-/**
- * How a way goes from one point to the next: straight, over the body both stand on, or through a jump
- * tunnel.
- *
- * @typedef {'line' | 'arc' | 'tunnel'} WayKind
- */
 
 /**
  * A way over map objects.

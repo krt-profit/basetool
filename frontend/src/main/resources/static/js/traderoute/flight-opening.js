@@ -19,8 +19,10 @@
 
 /** Opens the member's own flight in the full-screen layer (REQ-TRADE-155). */
 
-import { askLast } from '/js/kernel/last-wish.js';
+import { askLast, ReadFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { showEnd } from '/js/traderoute/flight-end.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
@@ -30,30 +32,56 @@ import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { BuildOn } from '/js/traderoute/flight-end.js' */
+/** @import { FlightViewPorts } from '/js/traderoute/flight-view.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+
+/**
+ * What a page opens the flight with.
+ *
+ * @typedef {object} OpeningTools
+ * @property {RouteChoices} choices the choices, which know the terminals and commodities
+ * @property {BuildOn} buildOn starts a route where the flight ended
+ * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
+ */
 
 /** Takes the flight out of the address, so a reload does not open it again. */
 function forgetFlight() {
-    const { pathname, search } = window.location;
+    const { hash, pathname, search } = window.location;
+    if (hash !== FLIGHT_HASH) return;
     window.history.replaceState(window.history.state, '', pathname + search);
 }
 
 /**
- * Opens the flight the member flies, unless the page takes another press until it is read. The address
- * then no longer names the flight, so that "Fortsetzen" changes it again.
+ * Gets what the page opens the flight with, for a limited time.
  *
- * @param {RouteChoices} choices the choices, which know the terminals and commodities
- * @param {BuildOn} buildOn starts a route where the flight ended
+ * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets it
+ * @returns {Promise<OpeningTools | null>} it, or null when it is not to be had
  */
-export async function continueFlight(choices, buildOn) {
-    const answer = await askLast({ what: 'flight' }, async () => ({
-        read: await memberFlight.read(),
-    }));
-    if (!answer) {
-        if (window.location.hash === FLIGHT_HASH) forgetFlight();
-        return;
+async function toolsOf(prepare) {
+    try {
+        return await answerWithin(prepare(), null, timers);
+    } catch (_ignored) {
+        return null;
     }
-    const { read } = answer;
+}
+
+/**
+ * Opens the flight the member flies, unless the page takes another press until it is read. The address
+ * then no longer names the flight at once, so that "Fortsetzen" changes it again. Asking again while it is
+ * under way does nothing.
+ *
+ * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
+ * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
+ */
+export async function continueFlight(prepare) {
+    const answer = await askLast({ what: 'flight', onDropped: forgetFlight }, async () => {
+        const tools = await toolsOf(prepare);
+        if (tools === null) throw new ReadFailure(routeText('flight.lost'));
+        return { tools, read: await memberFlight.read() };
+    });
+    if (!answer) return;
+    const { tools, read } = answer;
+    const { choices, buildOn, onMap } = tools;
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));
         forgetFlight();
@@ -62,6 +90,7 @@ export async function continueFlight(choices, buildOn) {
     openFlight({
         ...flightTools(choices),
         store: memberFlight,
+        onMap,
         rights: () => ({ fly: true, abandon: true }),
         heading: flightHeading,
         showEnd: (host, ended, close) => showEnd(host, ended, { choices, buildOn, close }),

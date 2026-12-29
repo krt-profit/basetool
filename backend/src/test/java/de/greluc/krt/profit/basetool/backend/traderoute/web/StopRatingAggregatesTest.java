@@ -128,9 +128,11 @@ class StopRatingAggregatesTest {
         .containsExactlyInAnyOrder(
             "dataVersion",
             "own",
+            "places",
             "ratings",
             "reportable",
             "rules",
+            "terminals",
             "minimumMembers",
             "distributionMembers");
     assertThat(answer.path("own")).isEmpty();

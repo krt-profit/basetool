@@ -19,6 +19,7 @@
 
 /** The page of a unit route or of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { dropWish } from '/js/kernel/last-wish.js';
@@ -30,10 +31,10 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
-import { addressPart } from '/js/traderoute/route-address.js';
 import { fly, goToFlight } from '/js/traderoute/flight-start.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
+import { addressPart, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
@@ -66,9 +67,6 @@ import { routeFetch } from '/js/traderoute/route-write.js';
  * @property {unknown} payload the body of the request
  * @property {(body: any) => Opened} read reads the answer
  */
-
-/** The page of the planner. */
-const PLANNER = '/trade-routes';
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
@@ -132,10 +130,11 @@ async function start() {
     const lost = part('route-lost');
     loading.hidden = false;
     lost.hidden = true;
+    const result = part('route-result');
     /** @type {Awaited<ReturnType<typeof readRouteChoices>>} */
     let choices;
     try {
-        choices = await readRouteChoices();
+        choices = await busyWhile(result, readRouteChoices);
     } catch (_ignored) {
         loading.hidden = true;
         lost.hidden = false;
@@ -144,7 +143,6 @@ async function start() {
     loading.hidden = true;
     part('route-content').hidden = false;
     const work = workOf(draftOf(null));
-    const result = part('route-result');
     const toPlanner = (/** @type {string} */ address) => {
         dropWish();
         storeWork(() => window.sessionStorage, work);
@@ -161,8 +159,8 @@ async function start() {
             );
         },
         fly: () => fly(view, goToFlight),
-        edit: () => toPlanner(PLANNER),
-        ship: () => toPlanner(`${PLANNER}#ships`),
+        edit: () => toPlanner(PLANNER_PAGE),
+        ship: () => toPlanner(`${PLANNER_PAGE}#ships`),
         share: async () => {
             const storable = await view.storable({ what: 'share' });
             if (storable) openShareDialog({ source: storable.route }, name(), storable.content);
@@ -182,6 +180,7 @@ async function start() {
             fetch: routeFetch,
             keepWork: () => {},
             buttons: pageButtons,
+            pageAddress: () => window.location.pathname,
             onAction: (action) => actions[action]?.(),
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },

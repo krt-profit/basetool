@@ -22,7 +22,10 @@
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 
 /** The room that announces a new data version (REQ-TRADE-186). */
-const DATA_TOPIC = 'traderoutes-data';
+export const DATA_TOPIC = 'traderoutes-data';
+
+/** The sections of a mission's room a change of its routes, their fleets or their flights arrives in. */
+export const MISSION_SECTIONS = ['routes', 'crew', 'flight'];
 
 /**
  * Hears the member's own room and the one of the data.
@@ -37,5 +40,28 @@ export function hearRoutes(ownTopic, { onOwn, onResync, onData }) {
     if (ownTopic) {
         rooms.push(krtLiveSync.subscribe(ownTopic, { onChanged: onOwn, onResync }));
     }
+    return () => rooms.forEach((room) => room.unsubscribe());
+}
+
+/**
+ * Hears when the flight of a mission route may have changed.
+ *
+ * @param {string} missionId the mission
+ * @param {() => void} onChange hears every signal, and that the mission's room is joined or lets the
+ *     member go
+ * @returns {() => void} leaves the rooms
+ */
+export function hearMissionFlight(missionId, onChange) {
+    const rooms = [
+        krtLiveSync.subscribe(DATA_TOPIC, { onChanged: onChange, onResync: onChange }),
+        krtLiveSync.subscribe(`mission:${missionId}`, {
+            onChanged: (sections) => {
+                if (sections.some((section) => MISSION_SECTIONS.includes(section))) onChange();
+            },
+            onResync: onChange,
+            onSubscribed: onChange,
+            onDenied: onChange,
+        }),
+    ];
     return () => rooms.forEach((room) => room.unsubscribe());
 }

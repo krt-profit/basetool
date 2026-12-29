@@ -1328,6 +1328,10 @@ progress**, and writes once the press has ended:
 - the press starts on `pointerdown` and ends on `pointerup`, `pointercancel` or `blur` of the
   window, and a press on a native `<select>` also on that select's `change`, because its dropdown can
   consume the `pointerup`;
+- a press whose release the page never hears of ends on `dragend`, or once the mouse that began it
+  moves over the page without a button down. A touch, a pen or a move of another pointer ends nothing
+  this way, nor does a move while the dropdown of a pressed `<select>` is open. When the same mouse moves
+  with the main button down before that press settled, the press goes on;
 - an ended press settles in the macrotask after its `click`, so the pressed control's click
   handlers run against the markup the user pressed; a press without a `click` settles a short
   grace period after its `pointerup`;
@@ -1344,6 +1348,9 @@ longer than the field is on the page: replacing the field would break the compos
 under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
 after it, so a page can carry the focus and the caret over.
 
+The starmap writes its parts itself and holds them in the same way (`updateRegion`). It ends the hold
+with the `click`, so what the click handlers draw shows at once.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
@@ -1351,6 +1358,10 @@ after it, so a page can carry the focus and the caret over.
   re-rendered right after.
 - [ ] A choice in a pressed native `<select>` ends the press without a `pointerup`; a `change` of
   another control does not.
+- [x] A press on a link that is dragged away ends with the drag, and a press released outside the window
+  ends when the mouse comes back; moves with the button down end nothing.
+- [x] A held mouse that briefly reports no button goes on with its press; an end that `pointerup`,
+  `pointercancel`, `dragend` or `blur` told is never taken back.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
 - [x] A swap that arrives while an input method composes inside the container writes after the text is
@@ -1360,7 +1371,9 @@ after it, so a page can carry the focus and the caret over.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
 `FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
-**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`) ·
+`scripts/starmap-region.test.mjs` (the parts of the starmap) ·
+**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`, `awaitsInput`),
+`starmap-region.js` (`updateRegion`) ·
 **ADR:** ADR-0405
 
 ### REQ-FE-039 — A fragment swap keeps the scroll position it finds at its write

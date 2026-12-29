@@ -37,6 +37,9 @@ export const FLIGHTS_PAGE = '/trade-routes/routes?tab=flights';
  * @typedef {'saved' | 'unit' | 'mission'} LabelledKind
  */
 
+/** The page of the planner. */
+export const PLANNER_PAGE = '/trade-routes';
+
 /**
  * Writes an id so that it stays one part of an address, whatever characters it holds.
  *
@@ -55,6 +58,16 @@ export function addressPart(id) {
  */
 export function missionRoutesUrl(missionId) {
     return `/api/proxy/missions/${addressPart(missionId)}/trade-routes`;
+}
+
+/**
+ * Names the page of a mission's routes.
+ *
+ * @param {{ missionId?: string }} route a route of the mission
+ * @returns {string} the address
+ */
+export function missionPageUrl({ missionId = '' }) {
+    return `/missions/${addressPart(missionId)}?tab=routes`;
 }
 
 /**

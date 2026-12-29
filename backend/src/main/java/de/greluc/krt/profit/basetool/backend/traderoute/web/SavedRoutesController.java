@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteContentRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpened;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteOpening;
@@ -82,6 +83,27 @@ public class SavedRoutesController {
   })
   public List<SavedRouteSummary> listSavedRoutes(@CurrentUserId UUID memberId) {
     return service.list(memberId);
+  }
+
+  /**
+   * Shows one of the caller's saved routes as it is stored.
+   *
+   * @param routeId the saved route
+   * @param memberId the caller
+   * @return the route with its snapshot
+   */
+  @GetMapping("/{routeId}")
+  @Operation(
+      summary = "Show a saved route with its snapshot.",
+      description = "Starts no job and changes nothing; the route does not count as opened.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The saved route."),
+    @ApiResponse(responseCode = "401", description = "Authentication required."),
+    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route.")
+  })
+  public SavedRouteDetail showSavedRoute(@PathVariable UUID routeId, @CurrentUserId UUID memberId) {
+    return service.show(memberId, routeId);
   }
 
   /**

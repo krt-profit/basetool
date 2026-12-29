@@ -109,6 +109,7 @@ class TradeRoutePageRenderTest {
         .contains("id=\"route-open-modal\"")
         .contains("id=\"route-times-modal\"")
         .contains("krtRouteI18n")
+        .contains("id=\"krt-map-station\"", "/css/kernel/starmap")
         .doesNotContain("??");
   }
 
@@ -141,6 +142,7 @@ class TradeRoutePageRenderTest {
 
     assertThat(page("/trade-routes/routes"))
         .contains("href=\"/trade-routes?saved=" + ROUTE + "\"")
+        .contains("href=\"/starmap?savedRoute=" + ROUTE + "\"")
         .contains("Morgenrunde")
         .contains("1 von 2")
         .contains("\u2248\u00a04.000")
@@ -260,6 +262,7 @@ class TradeRoutePageRenderTest {
     assertThat(page("/trade-routes/routes?tab=unit&fragment=results"))
         .contains("ehemaliges Mitglied")
         .contains("#save\"", "#share\"")
+        .contains("href=\"/starmap?unitRoute=" + ROUTE + "\"")
         .doesNotContain("data-route-row=\"rename\"")
         .doesNotContain("data-route-row=\"delete\"")
         .doesNotContain("??");
@@ -280,6 +283,7 @@ class TradeRoutePageRenderTest {
   void aUnitRouteHandsItsIdToThePageAndAsksForNoCode() throws Exception {
     assertThat(page("/trade-routes/unit/" + ROUTE))
         .contains("data-unit-route=\"" + ROUTE + "\"")
+        .contains("id=\"krt-map-station\"", "/css/kernel/starmap")
         .contains("id=\"route-share-modal\"")
         .doesNotContain("id=\"route-other-code\"")
         .doesNotContain("??");
@@ -496,7 +500,8 @@ class TradeRoutePageRenderTest {
         4,
         OPENED,
         OPENED,
-        lastOpen);
+        lastOpen,
+        OPENED);
   }
 
   private static @NotNull SharedRouteSummary shared() {
