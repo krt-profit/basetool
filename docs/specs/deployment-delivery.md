@@ -5127,6 +5127,8 @@ after both limits expire and all preservation holds clear. Require explicit owne
       a Trivy report, require the exact module BOM path and the pinned scanner version.
       Accept zero findings for an empty provider inventory. Check the version again on restore.
 - [ ] Wait for the successful matching release tag push using a separate read-only collector.
+      Accept fresh proofs only after successful upload and download. A failed transfer allows
+      only recovery of a verified archive. Keep every other prerequisite mandatory.
       Check each approved base inventory and SBOM against the pins when present. Verify the
       image evidence before attesting the inventory and verify the whole archive before writing.
 - [ ] Verify and reuse any existing signed archive on retry. If fresh collection fails, the

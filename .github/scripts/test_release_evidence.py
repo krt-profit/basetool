@@ -267,8 +267,11 @@ class Restoration(unittest.TestCase):
             patch("publish_release.public_inputs", return_value=self.inputs),
             patch("publish_release.find_release", return_value=None),
             patch("publish_release.Publication.verify_tag"),
-            patch.dict(os.environ, {"PROVENANCE": str(proof)}),
+            patch.dict(os.environ, {"PROVENANCE": str(proof), "STAGED": "false"}),
         ):
+            with self.assertRaisesRegex(ValueError, "No signed archive or fresh evidence"):
+                prepare_evidence(publication, RELEASE, self.work)
+            os.environ["STAGED"] = "true"
             self.assertEqual(prepare_evidence(publication, RELEASE, self.work), ("new", True))
             self.assertEqual(Path(INDEX).read_bytes(), self.package[INDEX])
             stage_archive(RELEASE, self.work)
@@ -370,6 +373,7 @@ class Restoration(unittest.TestCase):
         with (
             patch("publish_release.public_inputs", return_value=self.inputs),
             patch("publish_release.find_release", return_value=draft),
+            patch.dict(os.environ, {"STAGED": "false"}),
             patch("publish_release.Publication.verify_tag"),
             patch("publish_release.subprocess", **{"run.return_value.stdout": data}),
             patch("publish_release.request") as request,

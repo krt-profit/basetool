@@ -121,6 +121,31 @@ class ReleaseTag(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, protection == "true")
                 self.assertEqual(f"tag={TAG}" in result.stdout, protection == "true")
 
+    def test_only_the_two_transfer_steps_can_fail_before_planning(self):
+        """Only completed uploads and downloads may supply signing inputs."""
+        collect = self.jobs["collect"]
+        publish = self.jobs["publish"]
+        self.assertEqual(publish["needs"], ["detect", "tag", "collect"])
+        self.assertEqual(
+            publish.get("if"),
+            "${{ !cancelled() && needs.detect.result == 'success' && needs.tag.result == 'success' && needs.collect.result == 'success' }}",
+        )
+        self.assertEqual(collect["outputs"]["staged"], "${{ steps.handoff.outcome == 'success' }}")
+        for job, allowed in ((collect, "handoff"), (publish, "fetch")):
+            self.assertNotIn("continue-on-error", job)
+            self.assertEqual(
+                [step.get("id") for step in job["steps"] if step.get("continue-on-error")],
+                [allowed],
+            )
+        upload = next(step for step in collect["steps"] if step.get("id") == "handoff")
+        download = next(step for step in publish["steps"] if step.get("id") == "fetch")
+        self.assertTrue(upload["uses"].startswith("actions/upload-artifact@"))
+        self.assertTrue(download["uses"].startswith("actions/download-artifact@"))
+        self.assertEqual(upload["if"], "steps.collect.outputs.staged == 'true'")
+        self.assertEqual(download["if"], "needs.collect.outputs.staged == 'true'")
+        plan = next(step for step in publish["steps"] if step.get("id") == "plan")
+        self.assertEqual(plan["env"]["STAGED"], "${{ steps.fetch.outcome == 'success' }}")
+
     def test_attestation_precedes_only_planned_publication(self):
         """The checked tag and inventory must reach the same guarded steps."""
         publish = self.jobs["publish"]

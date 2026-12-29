@@ -39,8 +39,9 @@ rules during migration.
    logs, CI contexts, identities from operators, credentials and configuration exports.
    Source revision, image manifests and artifact hashes identify the bytes. Keep the Git
    history and any executable artifacts under their own recovery policies.
-4. When fresh collection fails, the writer checks for a signed archive on the release
-   or a draft hidden from the reader. Without a verified archive, a missing proof or
+4. If collection, upload or download of temporary proofs fails, the writer ignores any
+   files left by the transfer and checks for a signed archive on the release or a draft
+   hidden from the reader. Without a verified archive, a missing proof or
    inconclusive image run stops publication. Any digest mismatch or failed signature
    stops publication. Pause promotion, inspect the failed job and retain its public identifiers.
    Fix the producing workflow or restore the original evidence before [retrying](deployment.md#retrying-immutable-publication).

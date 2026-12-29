@@ -268,7 +268,7 @@ def prepare_evidence(publication: Publication, release: Release, root: Path) -> 
     if original is None:
         if target == "complete":
             raise ValueError("A published release lacks signed evidence")
-        if not (root / "proofs").is_dir():
+        if os.environ.get("STAGED") != "true":
             raise ValueError("No signed archive or fresh evidence available")
         files = release_files(root, inputs)
         index = release.index(files)

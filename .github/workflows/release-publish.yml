@@ -138,7 +138,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      staged: ${{ steps.collect.outputs.staged }}
+      staged: ${{ steps.handoff.outcome == 'success' }}
     steps:
       - name: Checkout the approved revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -154,7 +154,9 @@ jobs:
         run: python3 .github/scripts/collect_evidence.py
 
       - name: Hand off only the selected evidence
+        id: handoff
         if: steps.collect.outputs.staged == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-proofs
@@ -166,6 +168,9 @@ jobs:
   publish:
     name: Publish the release and attest its assets
     needs: [detect, tag, collect]
+    if: >-
+      ${{ !cancelled() && needs.detect.result == 'success' &&
+      needs.tag.result == 'success' && needs.collect.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -218,7 +223,9 @@ jobs:
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
       - name: Fetch this run's staged release evidence
+        id: fetch
         if: needs.collect.outputs.staged == 'true'
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-proofs
@@ -234,6 +241,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
+          STAGED: ${{ steps.fetch.outcome == 'success' }}
         run: python3 .github/scripts/publish_release.py plan
 
       - name: Attest the release assets
