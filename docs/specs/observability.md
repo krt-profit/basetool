@@ -5329,8 +5329,9 @@ writes panel counts the target changes.
   (`job_order_exchange_not_found_alerts_test.yml`).
 - [x] Both fingerprint outcomes exist at zero and a committed recomputation counts its changed and
   unchanged orders (`ExchangeJobOrderMetricsTest`, `JobOrderFingerprintWorkerIntegrationTest`).
-- [x] The backlog gauges report the marked orders and the age of the oldest mark, and a second mark
-  never resets that age (`ExchangeJobOrderBusinessGaugesTest`,
+- [x] The backlog gauges report the number of marked orders and the oldest mark's age in seconds.
+  A second mark preserves the first timestamp. The age check uses the collector's clock for both
+  the first timestamp and the sample (`ExchangeJobOrderBusinessGaugesTest`,
   `JobOrderFingerprintWorkerIntegrationTest`).
 - [x] `JobOrderExchangeFeedLagging`, `JobOrderFingerprintWorkerStale` and `JobOrderFingerprintChurn`
   each have a promtool rule test that fires and one that stays silent.
