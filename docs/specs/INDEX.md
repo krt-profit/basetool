@@ -140,6 +140,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Flyway migrations](../../backend/src/main/resources/db/migration/README.md) | DB | Current |
 | [Observability and logging](observability.md) | OBS | Current |
 | [Deployment runbook](../deployment.md) | OPS | Current runbook |
+| [Supply chain incident response](../supply-chain-response.md) | OPS | Current runbook |
 | [Deployment delivery and promotion](deployment-delivery.md) | OPS | Current |
 | [Backup and disaster recovery](backup-recovery.md) | OPS | Current |
 | [Backup and restore runbook](../backup.md) | OPS | Current runbook |

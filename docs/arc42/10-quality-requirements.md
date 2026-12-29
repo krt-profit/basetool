@@ -37,6 +37,7 @@ because a quality goal nobody measures is a preference, and a gate that cannot f
 | Q14 | A release is applied by older host scripts than it was built with (the 2026-10-10 v1.14.0 outage). | The bundle's `host-scripts.sha256` against the host every tick (`HostScriptDrift`, `HostScriptsCheckStale`); `deploy.sh` refuses a release whose apply-path scripts differ; the mandatory pre-promotion comparison (`REQ-OPS-045`) |
 | Q15 | A material quantity receives credit twice after relocation/relinking, a connected correction leaves false credit, or concurrent demand/stock/promise writes exceed uncovered demand. | Public PostgreSQL integration and race checks against [REQ-ORDERS-024](../specs/orders-material-claims.md), quantity provenance tests and shared-view browser checks; the canonical requirement records actual acceptance. |
 | Q16 | Changing a slot on a large ship makes the editor wait for the calculation. | [Largest-ship load test](../research/loadout-calculator-latency.md), statement budgets, the Loadouts dashboard and the `LoadoutCalculatorSlow` warning (REQ-LCALC-007, REQ-LOADOUT-054). |
+| Q17 | A replacement host is offered a release with a missing image, an unexpected signer, incomplete revision evidence or changed scripts. | The [rebuild rehearsal](../supply-chain-rehearsal.md) checks refusal and recovery with services stopped (REQ-OPS-089). |
 
 ## 10.3 What operationalises them
 

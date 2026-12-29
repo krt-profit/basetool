@@ -2,6 +2,9 @@
 
 Look up the alert and its rule description in the [generated catalogue](alerts.md). The notes below add site-specific checks, recovery procedures and exceptions. For service-account commands, inhibition, notification timing and production access, see the [monitoring runbook](README.md#alert-response-runbook-alert--first-actions).
 
+For registry outages, unexpected dependency or signing changes and missing release evidence,
+follow [supply chain incident response](../docs/supply-chain-response.md) before retrying.
+
 ## Targets, host and databases
 
 ### TargetDown
