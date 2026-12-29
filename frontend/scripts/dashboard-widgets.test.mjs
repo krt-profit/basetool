@@ -90,7 +90,9 @@ test('a widget added later joins its room with the mark of its own answer', asyn
     assert.equal(page.urls[0].pathname, '/dashboard/widgets/low-stock');
     assert.equal(page.urls[0].searchParams.get('rows'), '5');
     assert.equal(page.body.textContent, 'stock');
-    assert.deepEqual(page.joined, [{ type: 'subscribe', topic: 'inventory', first: true, since: MARK }]);
+    assert.deepEqual(page.joined, [
+        { type: 'subscribe', topic: 'inventory', first: true, since: MARK },
+    ]);
 });
 
 test('a late body cannot replace a newer widget or its mark', async () => {
@@ -116,7 +118,12 @@ test('a late body cannot replace a newer widget or its mark', async () => {
 test('a press inside the widget holds the swap until the click', async () => {
     const page = dashboard(stock());
     const button = page.body.querySelector('button');
-    page.document.dispatchEvent({ type: 'pointerdown', isPrimary: true, button: 0, target: button });
+    page.document.dispatchEvent({
+        type: 'pointerdown',
+        isPrimary: true,
+        button: 0,
+        target: button,
+    });
     const load = page.load();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(button.isConnected, true);

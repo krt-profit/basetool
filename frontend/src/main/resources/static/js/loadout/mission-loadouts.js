@@ -86,18 +86,18 @@ function initMissionLoadouts(pane) {
         latest += 1;
         const turn = latest;
         const response = await krtFetch.get(pane.dataset.url || '').catch(() => null);
-        const html = response?.ok ? await response.text() : '';
+        const html = response?.ok ? await response.text().catch(() => null) : null;
         if (turn !== latest || choosing.size) return;
         if (response && REFUSED.includes(response.status)) {
             close();
             return;
         }
-        if (response?.ok) clearOthers(placeLoadoutLines(document, html));
+        if (html !== null) clearOthers(placeLoadoutLines(document, html));
         else showFrontendErrorToast(pane.dataset.loadError || '');
         room ??= krtLiveSync.subscribe(
             pane.dataset.topic || '',
             { onResync: changed, onChanged: changed },
-            { since: (response?.ok && answerMark(response)) || undefined },
+            { since: (response && html !== null && answerMark(response)) || undefined },
         );
     }
 

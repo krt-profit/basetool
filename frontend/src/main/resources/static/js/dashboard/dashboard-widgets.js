@@ -21,7 +21,6 @@ import { safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
-import { answerMark, markPart } from '/js/kernel/krt-live-sync-marks.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 
 /**
@@ -242,6 +241,18 @@ async function fillNotifications(content) {
     renderNotifications(content, Array.isArray(items) ? items : []);
 }
 
+/**
+ * Selects the available widget bodies a live section replaces.
+ *
+ * @param {string[]} types the widget types
+ * @returns {string} the section's container selector
+ */
+function widgetBodies(types) {
+    return types
+        .map((type) => `[data-widget-type="${type}"][data-available="true"] [data-widget-body]`)
+        .join(', ');
+}
+
 /** @type {KrtReceiver | null} the receiver of the member's own hangar room, once created */
 let hangarReceiver = null;
 
@@ -263,7 +274,7 @@ function followHangarRoom(topic) {
     }
     hangarReceiver = krtLiveSync.createReceiver({
         topic,
-        sections: { ships: { container: '[data-widget-type="HANGAR_READINESS"]' } },
+        sections: { ships: { container: widgetBodies(['HANGAR_READINESS']) } },
         coalesceMs: 1500,
         refresh() {
             reloadType('HANGAR_READINESS');
@@ -292,7 +303,7 @@ function followRoom(type) {
         sections: Object.fromEntries(
             Object.entries(sections).map(([section, types]) => [
                 section,
-                { container: types.map((name) => `[data-widget-type="${name}"]`).join(', ') },
+                { container: widgetBodies(types) },
             ]),
         ),
         coalesceMs: 1500,
@@ -324,27 +335,21 @@ const AFTER_LOAD = {
 export async function loadWidget(item) {
     const body = item.querySelector('[data-widget-body]');
     if (!body || item.dataset.available !== 'true') return;
+    const updated = await krtFetch.swap({
+        url: widgetUrl(item),
+        container: body,
+        onError: () => showError(item, body),
+    });
+    if (!updated || !body.isConnected) return;
+    const type = item.dataset.widgetType ?? '';
+    followRoom(type);
+    const afterLoad = AFTER_LOAD[type];
+    const content = body.querySelector('[data-widget-content]');
+    if (!afterLoad || !(content instanceof HTMLElement)) return;
     try {
-        const response = await krtFetch.get(widgetUrl(item), {
-            accept: 'text/html',
-            key: `dashboard-${item.dataset.id}`,
-        });
-        if (!response) return;
-        if (!response.ok) {
-            showError(item, body);
-            return;
-        }
-        krtFetch.setTrustedHtml(body, await response.text());
-        markPart(item, answerMark(response));
-        document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container: body } }));
-        followRoom(item.dataset.widgetType ?? '');
-        const content = body.querySelector('[data-widget-content]');
-        const afterLoad = AFTER_LOAD[item.dataset.widgetType ?? ''];
-        if (afterLoad && content instanceof HTMLElement) {
-            await afterLoad(content);
-        }
+        await afterLoad(content);
     } catch (_error) {
-        showError(item, body);
+        if (body.contains(content)) showError(item, body);
     }
 }
 
@@ -423,7 +428,7 @@ export function wireLiveUpdates() {
         topic: 'missions',
         sections: {
             list: {
-                container: '[data-widget-type="UPCOMING_DAYS"], [data-widget-type="NEXT_MISSION"]',
+                container: widgetBodies(['UPCOMING_DAYS', 'NEXT_MISSION']),
             },
         },
         coalesceMs: 1500,

@@ -296,11 +296,10 @@ interface KrtSwapOpts {
     history?: boolean;
     /** Unless false, the scroll position found at the write is restored after it (REQ-FE-039). */
     preserveScroll?: boolean;
-    /**
-     * Already-localized error toast shown when the response was redirected or not OK; omit to fail
-     * silently. The container is left untouched either way.
-     */
+    /** Already-localized error toast when the response was redirected or not OK. */
     errorMessage?: string;
+    /** Shows a local error for the current swap's HTTP or transport failure, except a session gate or abort. */
+    onError?: () => void;
 }
 
 /** Configuration for {@linkcode KrtPageSectionsApi.create}. */
@@ -425,10 +424,10 @@ interface KrtFetchApi {
     /** Submits a form as multipart/form-encoded data through the same pipeline. */
     submitForm(opts: KrtSubmitFormOpts): Promise<KrtWriteResult>;
     /**
-     * Fetches a rendered fragment and replaces the container's content in place. Resolves true
-     * when the swap happened, false otherwise.
+     * Replaces the container's content with a fetched fragment and resolves true if shown.
+     * The optional guard runs after a press settles and applies only to this request.
      */
-    swap(opts: KrtSwapOpts): Promise<boolean>;
+    swap(opts: KrtSwapOpts, canApply?: () => boolean): Promise<boolean>;
     /**
      * Writes a rendered fragment the page already holds into a container the way `swap` writes a
      * fetched one, once no press holds the container.
@@ -528,12 +527,15 @@ interface KrtPageSection {
 type KrtSectionContainer =
     string | { container?: string | null; signal?: boolean; refreshWhileModalOpen?: boolean };
 
+/** Defers a section behind the pill and returns false if it became busy during the read. */
+type KrtSectionGuard = (sectionKey: string) => boolean;
+
 /** The configuration of a receiver built by `krtLiveSync.createReceiver`. */
 interface KrtReceiverConfig {
     /** Section key to the container selector of that section. */
     sections?: Record<string, KrtSectionContainer>;
-    /** Re-renders the given sections. */
-    refresh?: (keys: string[]) => void;
+    /** Re-renders the given sections, checking each at its write. */
+    refresh?: (keys: string[], canApply: KrtSectionGuard) => void;
     /** Base delay in milliseconds used to coalesce inbound changes. */
     coalesceMs?: number;
     /** The stale-data pill shown while sections are deferred. */

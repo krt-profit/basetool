@@ -5,7 +5,10 @@ import { holdsUnsaved, UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-mark
 
 const DEFAULT_COALESCE_MS = 400;
 
-/** @typedef {KrtLiveSyncHandlers & { since: string | null }} RoomListener a listener and the mark of the state it shows */
+/**
+ * @typedef {KrtLiveSyncHandlers & { since: string | null, missedBeforeJoin: boolean }} RoomListener
+ * A listener, its state and whether it joined after a change that overtook the acknowledgement.
+ */
 
 /**
  * @typedef {object} TopicEntry
@@ -213,7 +216,7 @@ const syncSocket = (function () {
         Promise.resolve().then(() => {
             if (!entry.listeners.has(listener) || entry.state !== 'subscribed') return;
             listener.onSubscribed?.();
-            if (showsOlder(listener, entry.quietSince)) listener.onResync?.();
+            if (!isSince(listener.since, entry.quietSince)) listener.onResync?.();
             if (entry.presence) listener.onPresence?.(entry.presence);
         });
     }
@@ -239,7 +242,9 @@ const syncSocket = (function () {
             entry.ackedOnce = true;
             tellAll(entry, (listener) => {
                 listener.onSubscribed?.();
-                if (readAll || showsOlder(listener, entry.asked)) listener.onResync?.();
+                if (readAll || listener.missedBeforeJoin || showsOlder(listener, entry.asked)) {
+                    listener.onResync?.();
+                }
             });
         } else if (msg.type === 'denied') {
             const retryable =
@@ -327,9 +332,14 @@ const syncSocket = (function () {
                 quietSince: null,
                 presence: null,
             });
+            const since = options?.since === undefined ? pageMark() : options.since;
             const listener = {
                 ...handlers,
-                since: options?.since === undefined ? pageMark() : options.since,
+                since,
+                missedBeforeJoin:
+                    entry.state === 'pending' &&
+                    entry.quietSince !== null &&
+                    !isSince(since, entry.quietSince),
             };
             entry.listeners.add(listener);
             entry.fallbackFirst ||= !!(options && options.fallbackFirst);
@@ -461,10 +471,19 @@ function createReceiver(cfg) {
         return false;
     }
 
-    /** @param {string[]} keys the sections to hand to the configured refresh callback */
-    function refresh(keys) {
+    /**
+     * @param {string[]} keys the sections to hand to the configured refresh callback
+     * @param {Element | null} [settledForm] the form whose unsaved mark was just cleared
+     */
+    function refresh(keys, settledForm = null) {
         if (keys.length && typeof refreshFn === 'function') {
-            refreshFn(keys);
+            const change = latestChange;
+            refreshFn(keys, (sectionKey) => {
+                if (!sectionBusy(sectionKey, settledForm)) return true;
+                deferred[sectionKey] ??= change;
+                showPill();
+                return false;
+            });
         }
     }
 
@@ -492,7 +511,7 @@ function createReceiver(cfg) {
             delete deferred[k];
             ready.push(k);
         });
-        refresh(ready);
+        refresh(ready, settledForm);
         hidePillIfEmpty();
     }
 

@@ -187,7 +187,15 @@ function harness(writes = [], serverKeys = {}, failing = [], source = SOURCE) {
     vm.createContext(context);
     vm.runInContext(source, context);
     context.window.krtI18nText = (v, k) => v || k;
-    return { krtPageSections: context.krtPageSections, calls, elements, ui, live, reports, context };
+    return {
+        krtPageSections: context.krtPageSections,
+        calls,
+        elements,
+        ui,
+        live,
+        reports,
+        context,
+    };
 }
 
 /** The declaration every case starts from. */
@@ -334,7 +342,9 @@ await test('a resync waits for edits made while its fragment was loading', async
     form.contains = (node) => node === save;
     elements['#a'].contains = form.contains;
     elements['#a'].querySelector = (selector) =>
-        selector === 'form[data-krt-unsaved]' && form.hasAttribute('data-krt-unsaved') ? form : null;
+        selector === 'form[data-krt-unsaved]' && form.hasAttribute('data-krt-unsaved')
+            ? form
+            : null;
     context.CustomEvent = CustomEvent;
     context.setTimeout = (fn) => timers.push(fn);
     let pill = null;
@@ -342,8 +352,17 @@ await test('a resync waits for edits made while its fragment was loading', async
         addEventListener: events.addEventListener.bind(events),
         dispatchEvent: events.dispatchEvent.bind(events),
         getElementById: (id) => (pill?.id === id ? pill : null),
-        createElement: () => Object.assign(new EventTarget(), { remove() { pill = null; } }),
-        body: { appendChild(button) { pill = button; } },
+        createElement: () =>
+            Object.assign(new EventTarget(), {
+                remove() {
+                    pill = null;
+                },
+            }),
+        body: {
+            appendChild(button) {
+                pill = button;
+            },
+        },
     });
     const sections = h.krtPageSections.create(
         declaration({

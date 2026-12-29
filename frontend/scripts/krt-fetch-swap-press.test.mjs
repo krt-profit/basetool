@@ -184,7 +184,10 @@ function harness(status = 200, headers = {}, failure) {
             await idle();
         },
         swap: (opts = {}, canApply) =>
-            context.krtFetch.swap({ url: '/page', container: '#section', indicator, ...opts }, canApply),
+            context.krtFetch.swap(
+                { url: '/page', container: '#section', indicator, ...opts },
+                canApply,
+            ),
         place: (html) => context.krtFetch.place(container, html),
         indicator,
         press: (target = inside, extra = {}) =>
