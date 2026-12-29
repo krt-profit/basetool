@@ -14,6 +14,9 @@ ALERTS = {
     "CiPolicyDrift": "critical",
     "CiPolicyEvidenceMissing": "warning",
     "CiPolicyEvidenceStale": "warning",
+    "CiVerificationFailed": "critical",
+    "CiVerificationMissing": "warning",
+    "CiVerificationStale": "warning",
 }
 API = "http://127.0.0.1:9093/api/v2/alerts"
 

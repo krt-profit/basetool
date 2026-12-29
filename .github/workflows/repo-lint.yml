@@ -532,6 +532,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/textfile-writers.test.sh
 
+      - name: Test supply chain evidence and partial reports
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_verification_monitor.py
+          python3 .github/scripts/test_verification_metrics.py
+
       - name: Test policy status and evidence collection
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/test_policy_monitor.py

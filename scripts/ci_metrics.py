@@ -71,7 +71,7 @@ def jobs(read, run):
     return data["jobs"]
 
 
-def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name):
+def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name, deferrable=None):
     """Distinguish a confirmed failure from an unavailable check in the same attempt."""
     run = latest(read, workflow, {"schedule", "workflow_dispatch"})
     (job,) = [item for item in jobs(read, run) if item["name"] == job_name]
@@ -83,7 +83,13 @@ def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name):
         (step,) = [row for row in job["steps"] if row["name"] == f"{prefix} {category}"]
         if step["conclusion"] in {"success", "failure"}:
             checks[category] = int(step["conclusion"] == "failure")
-    complete = coverage["conclusion"] == "success" and len(checks) == len(categories)
+    deferred = False
+    if deferrable:
+        (delay,) = [row for row in job["steps"] if row["name"] == f"Defer {deferrable}"]
+        deferred = delay["conclusion"] == "success" and deferrable not in checks
+    complete = coverage["conclusion"] == "success" and len(checks) + int(deferred) == len(
+        categories
+    )
     if (not complete or any(checks.values())) != (run["conclusion"] == "failure"):
         raise ValueError("Inconsistent status")
     return observed_at(run, now), complete, checks
@@ -146,6 +152,35 @@ def collect(read, now, previous=""):
     )
 
 
+VERIFICATION_CHECKS = ("origins", "checksums", "required", "bases", "archive", "publication")
+RELEASE_SUBJECTS = ("backend", "frontend", "ingest", "keycloak", "config", "keycloak-spi")
+
+
+def collect_verification(read, now, previous=""):
+    """Report known failures separately from gaps in release coverage."""
+    categories = (*VERIFICATION_CHECKS, *RELEASE_SUBJECTS)
+    return render(
+        previous,
+        (
+            "basetool_ci_verification_available",
+            "basetool_ci_verification_timestamp_seconds",
+            "basetool_ci_verification_failed",
+        ),
+        categories,
+        lambda: verdicts(
+            read,
+            now,
+            "verification-monitor",
+            "Observe supply chain evidence",
+            "Verify",
+            categories,
+            "Require complete verification evidence",
+            deferrable="required",
+        ),
+        RELEASE_SUBJECTS,
+    )
+
+
 def previous_scrape(path):
     """Bound reads from the local node exporter textfile."""
     try:
@@ -166,7 +201,9 @@ def main():
     try:
         previous = previous_scrape(args.output)
         now = time.time()
-        write_atomically(args.output, collect(get, now, previous))
+        write_atomically(
+            args.output, collect(get, now, previous) + collect_verification(get, now, previous)
+        )
     except (OSError, ValueError, CollectorError):
         print("Could not write CI status", file=sys.stderr)
         return 1

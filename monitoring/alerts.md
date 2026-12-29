@@ -215,6 +215,14 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`CiPolicyEvidenceMissing`](prometheus/alerts/ci-policy.yml#L13) | GitHub policy evidence is unavailable | [Notes](incident-response.md#cipolicydrift--cipolicyevidencemissing--cipolicyevidencestale) |
 | [`CiPolicyEvidenceStale`](prometheus/alerts/ci-policy.yml#L24) | GitHub policy evidence is over nine hours old | [Notes](incident-response.md#cipolicydrift--cipolicyevidencemissing--cipolicyevidencestale) |
 
+## [prometheus/alerts/ci-verification.yml](prometheus/alerts/ci-verification.yml)
+
+| Alert | Summary | Recovery |
+| --- | --- | --- |
+| [`CiVerificationFailed`](prometheus/alerts/ci-verification.yml#L5) | Supply chain verification failed in {{ $labels.category }} | [Notes](incident-response.md#civerificationfailed--civerificationmissing--civerificationstale) |
+| [`CiVerificationMissing`](prometheus/alerts/ci-verification.yml#L13) | Supply chain evidence is incomplete | [Notes](incident-response.md#civerificationfailed--civerificationmissing--civerificationstale) |
+| [`CiVerificationStale`](prometheus/alerts/ci-verification.yml#L25) | Supply chain observation is over nine hours old | [Notes](incident-response.md#civerificationfailed--civerificationmissing--civerificationstale) |
+
 ## [prometheus/alerts/containers-runtime.yml](prometheus/alerts/containers-runtime.yml)
 
 | Alert | Summary | Recovery |

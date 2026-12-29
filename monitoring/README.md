@@ -1057,3 +1057,6 @@ Three more ways to keep a test short without losing a case:
 The [policy monitor](../docs/ci-policy-monitor.md) feeds the Ops automation dashboard through
 `basetool-ci-metrics.timer` every 30 minutes. Check both availability and observation age before
 interpreting the category results.
+
+[Supply chain monitoring](../docs/ci-verification.md) uses this collector to show verification
+failures, age and the number of verified release subjects out of six.

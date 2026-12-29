@@ -5215,6 +5215,21 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
 **Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
 [ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
 
+### REQ-OPS-087 — Check supply chain evidence independently
+
+A scheduled read-only workflow on protected main checks new download origins, same-version
+checksum drift, required PR verdicts, base freshness, release asset coverage and provenance for
+six image indexes. A manual dispatch has the same scope. The workflow loads no PR code.
+
+- [ ] Check the preceding 24 hours of first-parent transitions and refuse incomplete history.
+  Compare active, non-draft main PRs with the required Actions checks at their current head.
+- [ ] Keep checks limited to conclusions and category identifiers. Missing observations,
+  failed verifications and fewer than six verified subjects never count as complete success.
+- [ ] Verify and exercise each signal, including missing and restored evidence, without host
+  credentials. The [runbook](../ci-verification.md) defines thresholds, owner and recovery.
+
+**Related** REQ-OPS-086, REQ-OBS-032 and ADR-0519.
+
 ### REQ-OPS-088 — Retain and restore signed public release evidence
 
 The release owner keeps a public `release-evidence.zip` beside the eight SBOMs on each
