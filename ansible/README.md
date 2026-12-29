@@ -82,22 +82,46 @@ Firewalls: the production host runs **both** the provider's cloud firewall and `
 purpose — see [`PODMAN_HOST_BOOTSTRAP.md` §10](../docs/archive/PODMAN_HOST_BOOTSTRAP.md). The cloud
 firewall is outside this role.
 
+## Checking the role and obtaining a controller
+
+Run `bash ansible/controller.sh check` from the repository root on Linux or WSL with Docker
+Buildx. The build downloads only the pinned Python base and hash-checked wheels. The image
+installs the tools and the three locked collections offline. The syntax check and
+`ansible-lint --offline` run with networking disabled, with neither the local inventory nor
+SSH credentials mounted. CI uses the same command. See the [pinning procedure](../docs/dependency-pins.md#ansible-controller).
+
+For a Windows checkout with Docker Desktop running Linux containers and no WSL Docker socket,
+run `wsl --distribution Ubuntu --exec bash ansible/controller.sh check-desktop` in PowerShell
+from the repository root. This check uses `docker.exe` and translates the checkout path.
+Provisioning requires a Linux Docker daemon reachable from the controller, such as Docker
+Desktop with integration for that WSL distribution, so the SSH agent socket stays on Linux.
+
+For provisioning, get the `sha256:…` digest from the successful **Sign the checked controller**
+summary of [Ansible controller](../.github/workflows/ansible-controller.yml) on `main`. The
+publisher checks that digest offline before a separate job signs it. The launcher verifies
+the Cosign signature, the exact workflow identity and a fingerprint of the local build inputs.
+Use Cosign 3, a trusted checkout on the WSL Linux filesystem and LF line endings. Sign in
+to GHCR with read access if the package is private. A missing signature, a changed lock or
+an unavailable image stops provisioning. There is no system Ansible fallback.
+
 ## Running it
 
-```bash
-ansible-galaxy collection install -r requirements.yml
-cp inventory/hosts.yml.example inventory/hosts.yml   # fill it in; hosts.yml is gitignored
+Run the following examples from `ansible/`. Use a dedicated SSH agent containing only the
+intended deployment identity. Verify the target host key out of band and record it in
+`~/.ssh/known_hosts` first. The Linux container runs as UID 1000 and needs read access
+to the checkout and inventory and access to the agent socket. The launcher mounts
+the agent socket and known hosts only for the playbook command. Private keys stay outside
+the container. Set `CONTROLLER_DIGEST` to the exact digest from the signed run.
 
-ansible-playbook site.yml --limit testing --check --diff    # see what would change
-ansible-playbook site.yml --limit testing                   # do it
+```bash
+cp inventory/hosts.yml.example inventory/hosts.yml   # fill it in; hosts.yml is gitignored
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit testing --check --diff
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit testing
 ```
 
-The controller cannot be Windows natively — use WSL or a container. Ansible **ignores an
-`ansible.cfg` in a world-writable directory**, which a Windows mount under `/mnt/` is: it prints a
-warning and then silently runs without `roles_path`, `collections_path` or `host_key_checking`.
-Copy the tree into the Linux filesystem before running it. The collection versions are pinned exactly in
-`requirements.yml`, at releases that still support an `ansible-core` 2.16 controller. CI runs
-`ansible-playbook --syntax-check` and `ansible-lint` (`repo-lint.yml` → `ansible-lint`).
+Keep `scripts/` alongside `ansible/`. The launcher mounts both the role and its companion
+scripts read-only, sets an explicit configuration file and excludes local collections.
+Add `--ask-become-pass` for a password-protected sudo account.
 
 **A new host gets a full, untagged run**, and a second run must report `changed=0`. Measured on the
 production host 2026-09-18: first run `changed=25`, second `changed=0`.
@@ -113,8 +137,8 @@ production host 2026-09-18: first run `changed=25`, second `changed=0`.
 in the config bundle, so a merged change to `deploy.sh` is not on the host until the role runs:
 
 ```bash
-ansible-playbook site.yml --limit production --tags deploy,scripts --check --diff
-ansible-playbook site.yml --limit production --tags deploy,scripts
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags deploy,scripts --check --diff
+bash controller.sh playbook "$CONTROLLER_DIGEST" --limit production --tags deploy,scripts
 ```
 
 `--tags observability` does the same for the collectors, `--tags edge` for the redirect and the
@@ -129,7 +153,7 @@ Root is locked only by a run that has just used the new way in, so a mistake lea
 open instead of closing both.
 
 1. **Account.** With `basetool_host_ssh_lock_root` unset (default `false`), as root or the old
-   account: `ansible-playbook site.yml --limit <host> --tags access`. It creates the account, its
+   account: `bash controller.sh playbook "$CONTROLLER_DIGEST" --limit <host> --tags access`. It creates the account, its
    keys, its grants and the audit watches, and says what is still missing.
 2. **Password.** As root on the host, interactively: `passwd greluc`. It goes into the password
    manager and nowhere else — not the inventory, not a file, not a chat. A host the CIS
@@ -141,7 +165,7 @@ open instead of closing both.
    password), `sudo -n -u basetool XDG_RUNTIME_DIR=/run/user/$(id -u basetool) podman ps` (asks nothing),
    `journalctl -u sshd -n 5` (no sudo). Keep this session open until step 5 is done.
 4. **Lock.** Set `ansible_user: greluc` and `basetool_host_ssh_lock_root: true` for the host, then
-   `ansible-playbook site.yml --limit <host> --tags access -K --check --diff` and the same without
+   `bash controller.sh playbook "$CONTROLLER_DIGEST" --limit <host> --tags access -K --check --diff` and the same without
    `--check`. The role refuses the lock from any other session, and refuses it while the account
    has no password.
 5. **Prove the lock.** In a **new** terminal: `ssh root@<host> true` is refused,
@@ -152,7 +176,7 @@ open instead of closing both.
 `basetool_host_retired_admin_users: [sysadm]` in step 4 removes the cloud-init account and its
 `NOPASSWD: ALL` grant in the same run.
 
-From then on every run is `ansible-playbook … -K` as `greluc`.
+From then on every run is `bash controller.sh playbook "$CONTROLLER_DIGEST" … -K` as `greluc`.
 
 > [!note] `--check` on a FRESH host stops partway, and that is not a defect
 > Many tasks read what earlier tasks install — the podman version floor, the SCAP datastream, the

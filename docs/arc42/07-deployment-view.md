@@ -324,7 +324,13 @@ to exist — without one there is nothing it could reach. Since the timer lost i
 first run is five minutes after boot, when that is long done. `container-runtime.test.sh` asserts
 the three calls, the one absence, the timers and the ordering drop-in.
 
+The [Ansible controller](../../ansible/README.md#checking-the-role-and-obtaining-a-controller)
+is a signed provisioning tool. It runs outside the deployed application (ADR-0512).
+
 ## 7.5 Delivery
+
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
 
 ```
   git push ──► GitHub Actions ──► GHCR
