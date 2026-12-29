@@ -20,10 +20,34 @@ that role in the app.
 **1.31.0 has no software rollback.** Its migrations drop and rewrite columns that 1.30.4 reads. Once they
 ran, the way back to 1.30.4 is the backup of step 3 in section 2, and nothing else.
 
-**The testing host is not part of this rollout.** Before it runs 1.31.0 it needs the same steps: the key,
-the host scripts, a backup and the storage-place check. The `sync-testing` job of the production promotion
-moves the `:testing` images forward when they are behind, so a testing host whose deploy timer runs takes
-1.31.0 by itself.
+## Hosts in scope
+
+Before each dispatch, the operations team records when and how it verified the state of testing.
+If the state is uncertain, stop until verified. An unreachable host alone proves nothing.
+
+- **Active testing.** Prepare both hosts and run the release checks below on each at the indicated
+  stage. If `:testing` is ahead, stop and check its target. Do not downgrade its scripts.
+- **Inactive testing.** Complete all release checks on production. To exclude testing, document
+  that it is powered off or that the stack is stopped, `basetool-deploy.timer` is disabled and
+  inactive and no deploy is running. In either case record how startup, external automation and
+  manual deployment are blocked, including after a reboot.
+
+`sync-testing` can still advance the `:testing` tags. Before allowing applications on the excluded
+host to start or deploy, complete the applicable host steps below. Verify scripts and companions against
+the actual target, provision `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY`, verify the restore of a
+fresh backup and repeat the storage-place check in section 1 until clean.
+
+For the upgrade from 1.30.4 the [host comparison](deployment.md#before-a-promotion-the-host-scripts)
+includes `ci_metrics.py`. In addition to `--tags deploy,scripts`, check and apply
+`--tags observability` on each included host with the same controller and host limit.
+Repeat the comparison and verify `basetool-ci-metrics.timer`. On an excluded host this
+step belongs to its later preparation.
+
+**While deployment must stay blocked**, keep independent startup and deployment controls in place
+throughout the role run. The [role](../ansible/roles/basetool_host/tasks/25-scripts.yml) enables
+`basetool-deploy.timer` for the next boot. [Containers can start independently](backup.md#restoring-disaster-recovery).
+After the role runs, disable the timer again. Verify that it is disabled and inactive and that no
+deploy is running. Keep the controls until all checks pass.
 
 ## What 1.31.0 needs beyond the promotion
 
@@ -171,6 +195,12 @@ To undo step 2, link the city or station back.
 
 ## 2. The update window
 
+**Before the window**, the owner completes the [publication checks](release-evidence.md#publication-checks)
+even if testing is inactive. Verify both workflow results, all nine assets including
+`release-evidence.zip`, the archive digest and attestation, and the immutable flag.
+[Record the outcome](release-evidence.md#rollout-and-monitoring) and investigate any missing
+or failed check before promotion (REQ-OPS-088).
+
 **Condition: the backup changeover is finished.** The scripts of 1.30.4 fail on a second backup within
 one UTC day, because the store refuses their clean-up, so without the new scripts step 3 cannot follow
 the nightly backup.
@@ -204,13 +234,29 @@ the nightly backup.
    Compare the result with the V795 measurements in [#4265](https://github.com/krt-profit/basetool/issues/4265).
    V795 numbers every journal entry under an exclusive lock. The 600 seconds available to
    the migration step cover all pending migrations together.
-5. **Promote** (owner), directly after the check: `gh workflow run promote.yml -f version=1.31.0`, with
-   `-f host_scripts_installed=true` once the host scripts match the tag, and the approval on the
-   `production` environment. Expected: the next tick of `basetool-deploy.timer`, at most 5 minutes later,
-   logs `deploy successful` in `/var/log/basetool/deploy.log`. When the `host-scripts` job stops the run,
-   nothing was promoted: follow
-   [Before a promotion: the host scripts](deployment.md#before-a-promotion-the-host-scripts) and
-   repeat steps 3 and 4 before the next dispatch.
+5. **Promote** (owner) directly after the check. On every [host in scope](#hosts-in-scope), confirm
+   the role ran from the tag and [scripts and companions match](deployment.md#before-a-promotion-the-host-scripts).
+   Choose one dispatch according to the verified state of testing.
+
+   - **Active testing.** Confirm both hosts. Expect `production and testing` in the `host-scripts` summary.
+
+     ```sh
+     gh workflow run promote.yml --ref main -f version=1.31.0 -f host_scripts_installed=true
+     ```
+
+   - **Inactive testing.** Confirm production and the documented exclusion. Expect `production only`
+     and `testing_inactive_1_31_0=true` in the `host-scripts` summary.
+
+     ```sh
+     gh workflow run promote.yml --ref main -f version=1.31.0 -f host_scripts_installed=true -f testing_inactive_1_31_0=true
+     ```
+
+   Before approving on the `production` environment, recheck the evidence and the expected summary.
+   Stop if the scope has changed or the summary differs. Check all six digests
+   and their [verification results](deployment.md#promoting-to-production). Record the outcome of
+   `sync-testing` after promotion. The next tick of `basetool-deploy.timer`, at most 5 minutes later,
+   should log `deploy successful` in `/var/log/basetool/deploy.log`. When the `host-scripts` job stops
+   the run, nothing was promoted. Resolve the mismatch and repeat steps 3 and 4 before retrying.
 
 ## 3. After the deploy
 
@@ -331,17 +377,23 @@ members before the databases are replaced that everything since the snapshot is 
    means that this is not the snapshot: repeat step 6 without saving the register again.
 4. **Step 7** up to its end, with `--reapply --force`.
 5. **Step 8**, but enable **only** the backup timer: `systemctl enable --now basetool-backup.timer`.
-6. **Enable the deploy timer**, `systemctl enable --now basetool-deploy.timer`, only in one of these states:
+6. **Resume automatic deployment** with `systemctl enable --now basetool-deploy.timer` only when
+   the conditions for the chosen release are met.
    - **1.31.0 comes next.** The finding is resolved in the app, and [Try 1.31.0 again](#try-1310-again) is
      done. It needs no new promotion.
-   - **1.30.4 stays for now.** Promote it back:
-     `gh workflow run promote.yml -f version=1.30.4 -f host_scripts_installed=true`, and the approval. When
-     the scan stops it on a vulnerability found since, add `-f allow_vulnerable=true` and write the reason
-     into the deployment notes. The host **keeps the scripts of 1.31.0**, because the backup script of
-     1.30.4 no longer fits the store. Then
-     `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --check-only` must report
-     `no change (already at target digests, running stack verified)`. The testing images do not go back
-     with it.
+   - **1.30.4 stays for now.** Keep the deploy timer disabled and backups running as in step 5.
+     The host keeps the scripts of 1.31.0 because the backup script of 1.30.4 no longer fits the
+     store. In this state the owner cannot confirm `host_scripts_installed=true` for 1.30.4.
+     The testing exception applies only to 1.31.0. Stay in this state until 1.31.0 is installed
+     and verified as above, or all [normal promotion criteria](deployment.md#promoting-to-production)
+     can be met for 1.30.4. Before promoting 1.30.4 again, require the matching role run and host
+     checks on both hosts, plus verified digests, signatures and build provenance for all six
+     artifacts, including the release attestations for reused images. Missing evidence blocks
+     promotion. [Keep deployment blocked](#hosts-in-scope) through the role run and verification.
+     After approval and promotion run `cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --check-only`.
+     Enable the deploy timer only if the command reports
+     `no change (already at target digests, running stack verified)` **and exits with status 0**.
+     The testing images do not go back with it.
 
 ### From the restore back to 1.31.0
 

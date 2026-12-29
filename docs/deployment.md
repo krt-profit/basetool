@@ -717,6 +717,16 @@ in the run summary and stops; once the role has run from the tag on production a
 it again with `-f host_scripts_installed=true`. It cannot see the hosts, so steps 1 to 4 stay the
 check of what a host actually has.
 
+**1.31.0 only** (ADR-0522). Follow the [release runbook](RELEASE_1.31.0_PRODUCTION_RUNBOOK.md#hosts-in-scope)
+on both paths. Stop if the state of testing is uncertain. With active testing, prepare and verify
+both hosts and confirm them with `-f host_scripts_installed=true` alone. Only with documented
+inactivity and protection against manual and automatic deployment may the owner add
+`-f testing_inactive_1_31_0=true` after the tagged role run and comparison on production.
+The summary and approval record then confirm production only. The workflow rejects the exception
+for any other version or without the production confirmation. `sync-testing` can still advance the
+tags. Keep testing blocked through the role run, which enables the deploy timer for the next boot,
+until the target scripts, pseudonym key, verified backup and storage-place check are ready.
+
 Once a host runs a `deploy.sh` that has the check, the host does this itself: every tick logs
 `host scripts: all N match the manifest of the deployed release` (or one `WARN` per file), writes
 `basetool_host_scripts_drift`, and refuses a release whose apply path differs (see
