@@ -555,6 +555,11 @@ configuration-cache key. The merge queue uploads only the task outputs it added.
 `main` push checks the repository, event, commit and successful conclusion before consuming them.
 Read the takeover count or the full-build notice in that job. A cache miss requires no intervention.
 
+Run `python3 scripts/check-frontend-test-cache.py` when changing the frontend boot archive or
+the license test inputs. The probe uses the wrapper, a temporary frontend build directory and a
+separate cache. It expects a cache hit after changing only archive metadata, then verifies that
+missing and extra libraries fail the real license assertion. The regular test reports stay in place.
+
 **Moving the key is a separate owner operation.** Removing input references limits normal job use.
 A repository secret remains available to other workflows that request it. To enforce isolation
 at GitHub, create a dedicated environment limited to the `main` branch, with no tag rule. Provision
