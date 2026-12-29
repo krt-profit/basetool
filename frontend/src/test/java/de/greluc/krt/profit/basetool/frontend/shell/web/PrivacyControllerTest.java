@@ -290,8 +290,7 @@ class PrivacyControllerTest {
   }
 
   /**
-   * The policy names what a connected application reads, shares and keeps of loadouts
-   * (REQ-LXCH-011), in both languages.
+   * Both languages describe loadout access, sharing and retention (REQ-XCH-002).
    *
    * @param lang the language requested through the {@code lang} parameter
    * @param pledge the phrase about the origin of a part

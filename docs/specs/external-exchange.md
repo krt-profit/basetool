@@ -180,8 +180,10 @@ need no new consent (REQ-SEC-028).
   and revoked clients. Section 14 (`privacy.s14.b1`) describes the operator's discontinued SC Extractor
   for members who still use an approved installation, including draft review and the optional direct
   blueprint sync. The [approval record](../legal/approved-clients.md) identifies the provider and
-  approved versions. See `PrivacyControllerTest#rendersTheConnectedApplicationsSection` and
-  [processing activities A10 and A11](../privacy/processing-activities.md).
+  approved versions. For loadouts the notice explains access to private notes, opening a code,
+  ending a share and retention of client links. See `PrivacyControllerTest` methods
+  `rendersTheConnectedApplicationsSection` and `namesWhatAConnectedApplicationDoesWithLoadouts`
+  and [processing activities A10 and A11](../privacy/processing-activities.md).
 
 The third-party pages are `docs/exchange/`, published on GitHub Pages at
 `https://krt-profit.github.io/basetool/` for developers only, and entirely in English — no German at
