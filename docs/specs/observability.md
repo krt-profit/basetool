@@ -5583,7 +5583,9 @@ Every label is a fixed enumeration (REQ-OBS-006).
   oldest catalogue change waits for its loadouts to be compared once more, `0` when none waits. The job
   `loadout_status_recheck` (every five minutes) reports through `TaskMetrics`; its failed runs reach
   `ScheduledJobFailureStreak`, and `LoadoutStatusRecheckWaiting` fires above 30 minutes, whether a note keeps
-  failing or the job stands still (REQ-LXCH-003). Panel „Loadout status rechecks" of the Exchange dashboard.
+  failing or the job stands still (REQ-LXCH-003). The Exchange dashboard shows the wait in
+  “Loadout status rechecks”. The [alert catalogue](../../monitoring/alerts.md) links to the
+  [response steps](../../monitoring/incident-response.md#loadoutstatusrecheckwaiting).
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes` (`CatalogueStatBusinessGauges`): the items of the
