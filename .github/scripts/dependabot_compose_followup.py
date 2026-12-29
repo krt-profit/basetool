@@ -5,9 +5,7 @@ Three subcommands run before ``generate-quadlet.py`` on a Dependabot ``docker-co
 REQ-OPS-035):
 
 ``guard``
-    Refuses unless every commit in ``merge-base..HEAD`` is a non-merge commit authored by
-    Dependabot or by the ``basetool-release`` App, and every Dependabot commit touches only the
-    top-level ``docker-compose*.yml`` files. Code executed afterwards is then ``main``'s.
+    Requires only non-merge Dependabot commits touching top-level compose files.
 
 ``refresh-digests``
     Re-resolves each ``image: name:tag@sha256:…`` line the branch changed against ``--base`` to the
@@ -41,7 +39,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 DEPENDABOT_EMAIL = "49699333+dependabot[bot]@users.noreply.github.com"
-APP_EMAIL = "332641749+basetool-release[bot]@users.noreply.github.com"
 
 COMPOSE_PATH = re.compile(r"^docker-compose[^/]*\.yml$")
 
@@ -84,8 +81,7 @@ def vet_commits(commits: list[tuple[str, str, int, list[str]]]) -> list[str]:
         commits: ``(short sha, author email, parent count, changed paths)`` per commit in range.
 
     Returns:
-        The problems found; an empty list means the branch is Dependabot's compose bump plus,
-        at most, earlier runs of this follow-up.
+        The problems found in the candidate compose bump.
     """
     problems: list[str] = []
     if not commits:
@@ -100,20 +96,18 @@ def vet_commits(commits: list[tuple[str, str, int, list[str]]]) -> list[str]:
                 problems.append(
                     f"{sha} (Dependabot) touches more than compose: {', '.join(foreign)}"
                 )
-        elif author != APP_EMAIL:
-            problems.append(
-                f"{sha} is authored by {email}, neither Dependabot nor basetool-release"
-            )
+        else:
+            problems.append(f"{sha} was not authored by Dependabot")
     return problems
 
 
-def guard(base: str) -> int:
-    """Refuse a branch that carries anything but a Dependabot compose bump and earlier follow-ups."""
-    merge_base = git("merge-base", base, "HEAD").strip()
+def guard(base: str, head: str = "HEAD") -> int:
+    """Refuse a branch that carries anything but a Dependabot compose bump."""
+    merge_base = git("merge-base", base, head).strip()
     commits = []
-    for line in git("log", "--format=%h%x09%ae%x09%P", f"{merge_base}..HEAD").splitlines():
+    for line in git("log", "--format=%h%x09%ae%x09%P", f"{merge_base}..{head}").splitlines():
         sha, email, parents = line.split("\t")
-        paths = git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).split()
+        paths = git("diff-tree", "--no-commit-id", "--name-only", "-z", "-r", sha).split("\0")[:-1]
         commits.append((sha, email, len(parents.split()), paths))
     problems = vet_commits(commits)
     for problem in problems:
@@ -166,17 +160,19 @@ def resolve(ref: str) -> str | None:
     return digest if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) else None
 
 
-def refresh_digests(base: str, resolver: Callable[[str], str | None] = resolve) -> int:
+def refresh_digests(
+    base: str, resolver: Callable[[str], str | None] = resolve, head: str = "HEAD"
+) -> int:
     """Move every image the branch bumped to the digest its tag resolves to now."""
-    merge_base = git("merge-base", base, "HEAD").strip()
+    merge_base = git("merge-base", base, head).strip()
     files = [
-        p for p in git("diff", "--name-only", merge_base, "HEAD").split() if COMPOSE_PATH.match(p)
+        p for p in git("diff", "--name-only", merge_base, head).split() if COMPOSE_PATH.match(p)
     ]
     for name in files:
         path = REPO / name
         original = path.read_bytes().decode("utf-8")
         text = original
-        for ref, pinned in changed_images(git("diff", merge_base, "HEAD", "--", name)).items():
+        for ref, pinned in changed_images(git("diff", merge_base, head, "--", name)).items():
             current = resolver(ref)
             if current is None:
                 print(
@@ -271,13 +267,6 @@ def selftest() -> int:
     bump = ("abc1234", DEPENDABOT_EMAIL, 1, ["docker-compose.yml", "docker-compose.monitoring.yml"])
     cases: list[tuple[str, bool]] = [
         ("a Dependabot compose bump passes", vet_commits([bump]) == []),
-        (
-            "a follow-up commit by the App passes",
-            vet_commits(
-                [bump, ("def5678", APP_EMAIL.upper(), 1, ["quadlet/systemd/redis.container"])]
-            )
-            == [],
-        ),
         ("an empty range is refused", len(vet_commits([])) == 1),
         (
             "a Dependabot commit outside compose is refused",
@@ -292,7 +281,10 @@ def selftest() -> int:
             "a human commit is refused",
             len(vet_commits([bump, ("123abcd", "someone@example.org", 1, [])])) == 1,
         ),
-        ("a merge commit is refused", len(vet_commits([bump, ("fedcba9", APP_EMAIL, 2, [])])) == 1),
+        (
+            "a merge commit is refused",
+            len(vet_commits([bump, ("fedcba9", DEPENDABOT_EMAIL, 2, [])])) == 1,
+        ),
         (
             "the diff yields both added pins and nothing else",
             changed_images(diff) == {"redis:8-alpine": old, "quay.io/x/y:v1.2": old},

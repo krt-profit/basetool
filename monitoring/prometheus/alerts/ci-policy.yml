@@ -1,0 +1,31 @@
+groups:
+  - name: repository-policy
+    interval: 1m
+    rules:
+      - alert: CiPolicyDrift
+        expr: basetool_ci_policy_drift == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GitHub policy changed in {{ $labels.category }}"
+          description: "Owner must check the policy monitor and pause affected publication. See docs/ci-policy-monitor.md."
+      - alert: CiPolicyEvidenceMissing
+        expr: >-
+          absent(basetool_ci_policy_available)
+          or basetool_ci_policy_available == 0
+          or (basetool_ci_policy_available == 1 unless on(job, instance) basetool_ci_policy_observed_timestamp_seconds)
+        for: 45m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitHub policy evidence is unavailable"
+          description: "Owner must check the collector, workflow and read-only installation. See docs/ci-policy-monitor.md."
+      - alert: CiPolicyEvidenceStale
+        expr: time() - basetool_ci_policy_observed_timestamp_seconds > 32400
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GitHub policy evidence is over nine hours old"
+          description: "Owner must restore scheduled checks and verify a fresh main observation. See docs/ci-policy-monitor.md."

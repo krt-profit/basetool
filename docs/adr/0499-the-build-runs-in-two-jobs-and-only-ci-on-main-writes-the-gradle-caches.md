@@ -33,7 +33,9 @@ bump stored the same browsers again.
    them over and runs the full `./gradlew build`. The build cache addresses an entry by its inputs, so
    an entry that does not fit is not used. Without such a run or artifact, the push run builds
    everything itself.
-4. **Only that push run writes the Gradle caches.** Every other workflow restores them read-only.
+4. **Only the protected `main` push writes the Gradle caches and receives the configuration-cache
+   encryption key.** Read-only jobs can reuse dependencies and task outputs. They generate their own
+   local configuration cache. Release jobs can opt out of restoration entirely.
    A workflow calls `setup-jdk-gradle` itself: inside another local composite action its post step
    loses `cache-read-only` ([actions/runner#2030](https://github.com/actions/runner/issues/2030))
    and saves over 1 GB per pull request.
@@ -45,11 +47,15 @@ bump stored the same browsers again.
    still runs it, and a failed nightly run opens an issue.
 6. **The vulnerability scan runs daily, and on a push only when a dependency file changed.** The six
    dependency lists are scanned in one job, and at most five runtime images at a time.
+   Pull requests and dispatches off `main` use read-only jobs. The jobs on protected `main` use
+   the same checks and can also upload results to code scanning.
 7. **The Modulith documentation is written by a weekly run** (`:backend:moduleDocumentation`), not by
    `:backend:test`. `ApplicationModules.verify()` stays in `ModularityTest` and gates every pull
    request.
 8. **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`,
    a release tag and a change of the build definition build all of them for both architectures.
+   The same local action checks each image in either a read-only validation job or a publishing job.
+   Only protected `main` and a protected release tag verified on `main` may publish packages.
 
 ## Consequences
 

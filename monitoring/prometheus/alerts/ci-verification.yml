@@ -1,0 +1,32 @@
+groups:
+  - name: supply-chain-verification
+    interval: 1m
+    rules:
+      - alert: CiVerificationFailed
+        expr: basetool_ci_verification_failed == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Supply chain verification failed in {{ $labels.category }}"
+          description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+      - alert: CiVerificationMissing
+        expr: >-
+          absent(basetool_ci_verification_available)
+          or basetool_ci_verification_available == 0
+          or (basetool_ci_verification_available == 1 unless on(job, instance) basetool_ci_verification_timestamp_seconds)
+          or (basetool_ci_verification_available == 1 unless on(job, instance) basetool_ci_release_verified_subjects)
+        for: 45m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Supply chain evidence is incomplete"
+          description: "Owner must restore workflow, registry and collector access. See docs/ci-verification.md."
+      - alert: CiVerificationStale
+        expr: time() - basetool_ci_verification_timestamp_seconds > 32400
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Supply chain observation is over nine hours old"
+          description: "Owner must investigate the schedule and request a fresh main observation. See docs/ci-verification.md."

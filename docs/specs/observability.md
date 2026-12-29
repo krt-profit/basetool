@@ -1518,6 +1518,10 @@ transaction per pass) rather than per-scrape.
 
 #### The `basetool_*` names no JVM module emits
 
+[`scripts/ci_metrics.py`](../../scripts/ci_metrics.py) publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` every 30 minutes
+through the textfile collector (REQ-OBS-031).
+
 `basetool_container_*` and `basetool_container_metrics_*` are written by
 [`scripts/cgroup-container-metrics.py`](../../scripts/cgroup-container-metrics.py) into
 node_exporter's textfile directory (`/var/lib/basetool/textfile/containers.prom`), every 30 s
@@ -3318,6 +3322,11 @@ updates its metric in the same change — a new scheduled job without `TaskMetri
 status queue without a gauge, or a renamed metric that silently breaks a dashboard/alert is
 incomplete (epic [#936](https://github.com/krt-profit/basetool/issues/936); the binding
 "monitoring moves with every feature" rule ships with the Phase-2 stack).
+
+**CI base-image checks** (REQ-OPS-085) report the latest refresh reason and the age of the
+approved pair through GitHub Actions. A failed daily run, a missing result and an overdue
+renewal are separate conditions in the [base runbook](../runtime-bases.md). The workflow
+has no application scheduler, production credential or production metrics endpoint.
 
 **Alert coverage of these signals.** Previously-unalerted `basetool_*` signals now back named alerts
 so an exported metric cannot silently regress unnoticed: the ingest handoff metrics feed
@@ -5610,3 +5619,31 @@ shows every metric listed here.
 - [x] The dashboard renders each panel from a metric listed here.
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-LOADOUT-053, REQ-LOADOUT-054
+
+### REQ-OBS-031 — Expose policy drift and evidence gaps independently
+
+The half-hourly public workflow collector publishes `basetool_ci_policy_available`,
+`basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` by fixed category.
+The Ops automation dashboard shows drift and evidence age. A partial response must not appear
+healthy. A failed write must not refresh the original observation time.
+Only a newer successful category observation clears a confirmed alarm, even during API outages.
+
+- [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
+  and a warning after five minutes with observations older than nine hours.
+- [ ] Route to operations email with grouped notifications and recovery. No host needs a GitHub
+  credential. Verify all categories and recovery with synthetic observations and isolated delivery.
+
+See [policy monitoring](../ci-policy-monitor.md), REQ-OPS-086 and ADR-0518.
+
+### REQ-OBS-032 — Distinguish incomplete evidence from failed checks
+
+The public CI status collector exports `basetool_ci_verification_available`,
+`basetool_ci_verification_timestamp_seconds`, `basetool_ci_verification_failed` by fixed
+category and `basetool_ci_release_verified_subjects` (0–6). The Ops automation dashboard must
+show failures, verified subjects and age. Keep confirmed alarms through observation gaps.
+
+- [ ] Critical verification failures persist for five minutes before notification. Warn on
+  missing evidence for 45 minutes or age over nine hours for five minutes. Route to operations
+  email with recovery messages. Verify alert cases using synthetic fixtures.
+
+See [verification monitoring](../ci-verification.md) and REQ-OPS-087.

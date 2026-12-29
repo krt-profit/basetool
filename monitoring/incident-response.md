@@ -1056,3 +1056,15 @@ Log shipping is broken or a tailed file is dead. `LogStreamSilent`'s `stream` la
 ### Watchdog
 
 The dead-man's switch — it **always** fires and routes only to the external healthchecks.io heartbeat. If healthchecks.io goes red, the monitoring stack or the host is down.
+
+### CiPolicyDrift / CiPolicyEvidenceMissing / CiPolicyEvidenceStale
+
+The repository owner follows [policy monitoring](../docs/ci-policy-monitor.md#alerts-and-recovery).
+Pause affected publication on unexplained drift. Restore complete fresh evidence and confirm
+the resolved notification before clearing the incident.
+
+### CiVerificationFailed / CiVerificationMissing / CiVerificationStale
+
+The repository owner follows [supply chain verification](../docs/ci-verification.md#response).
+Pause the affected publication, separate missing evidence from rejected subjects and require
+a complete new result before clearing the incident.

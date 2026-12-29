@@ -43,3 +43,12 @@ runs:
         IMAGE_PREFIX: ${{ inputs.registry }}/${{ inputs.owner }}/basetool
         REPO: ${{ github.repository }}
       run: bash "${GITHUB_ACTION_PATH}/verify-one-release.sh"
+
+    - name: Require GitHub provenance for each build and release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        DIGESTS: ${{ inputs.digests }}
+        ORIGINS: ${{ steps.check.outputs.origins }}
+        REVISION: ${{ steps.check.outputs.revision }}
+      run: python3 "${GITHUB_ACTION_PATH}/verify_provenance.py"
