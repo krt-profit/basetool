@@ -17,9 +17,9 @@ The key is the workflow file stem and job id. The
 | `release-images/publish`, `promote/sync-testing` | Registry |
 | `promote/promote`, `promote-testing/promote` (six legs) | Registry and Sigstore TUF only |
 | `release-publish/publish` | Release assets and Sigstore |
-| `release-publish/tag` when split from publication | None |
-| `base-images/sign` when installed | Registry and Sigstore |
-| `base-images/propose` when installed | Registry and Sigstore TUF only |
+| `release-publish/tag` | None |
+| `base-images/sign` | Registry and Sigstore |
+| `base-images/propose` | Registry and Sigstore TUF only |
 
 - **GitHub and Actions.** The API and GitHub serve refs, attestations, App tokens and PRs.
   Runner service and OIDC URLs contribute only the HTTPS hostname under
@@ -54,6 +54,8 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
    required job and matrix leg. Confirm that all expected steps actually ran, that no
    `other` packets appeared and that the final **Clean egress trial** step succeeded.
    A skipped publication or a read-only retry cannot establish write-path coverage.
+   Tagging requires creation of the tag. Publication requires a completed write of the
+   verified draft. Existing tags and already complete releases do not qualify.
    The testing synchronization marker requires a successful tag move. If testing stays
    ahead of stable, wait for a normal promotion that updates testing.
 2. Compare the digest displayed by that step with the checked-in policy and the two

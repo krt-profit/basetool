@@ -124,17 +124,22 @@ class TrialTests(unittest.TestCase):
                 ):
                     policy.enforce(key, env)
 
-    def test_skipped_testing_write_cannot_qualify(self):
-        key = "promote/sync-testing"
-        run = dict(self.run, path=".github/workflows/promote.yml", event="workflow_dispatch")
-        env = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({key: f"{DIGEST}/17"}))
-        marker = {"name": f"Clean egress trial sync-testing {DIGEST}", "conclusion": "skipped"}
-        jobs = {"total_count": 1, "jobs": [{"conclusion": "success", "steps": [marker]}]}
-        with patch.object(policy, "github", side_effect=[run, jobs]), self.assertRaises(ValueError):
-            policy.enforce(key, env)
-        marker["conclusion"] = "success"
-        with patch.object(policy, "github", side_effect=[run, jobs]):
-            self.assertTrue(policy.enforce(key, env))
+    def test_skipped_write_cannot_qualify(self):
+        for key in ("promote/sync-testing", "release-publish/tag", "release-publish/publish"):
+            with self.subTest(key=key):
+                source, job = key.split("/")
+                run = dict(self.run, path=f".github/workflows/{source}.yml")
+                env = dict(ENV, CI_EGRESS_APPROVALS=json.dumps({key: f"{DIGEST}/17"}))
+                marker = {"name": f"Clean egress trial {job} {DIGEST}", "conclusion": "skipped"}
+                jobs = {"total_count": 1, "jobs": [{"conclusion": "success", "steps": [marker]}]}
+                with (
+                    patch.object(policy, "github", side_effect=[run, jobs]),
+                    self.assertRaises(ValueError),
+                ):
+                    policy.enforce(key, env)
+                marker["conclusion"] = "success"
+                with patch.object(policy, "github", side_effect=[run, jobs]):
+                    self.assertTrue(policy.enforce(key, env))
 
     def test_failed_untrusted_or_stale_trials_are_refused(self):
         for run in (
@@ -328,12 +333,7 @@ class WiringTests(unittest.TestCase):
         cleanup = None
         for key in policy.JOBS:
             source, name = key.split("/")
-            if source == "base-images" and not (GITHUB / "workflows/base-images.yml").exists():
-                continue
-            jobs = workflow(source)["jobs"]
-            if name == "tag" and name not in jobs:
-                continue
-            steps = jobs[name]["steps"]
+            steps = workflow(source)["jobs"][name]["steps"]
             by_id = {s["id"]: i for i, s in enumerate(steps) if "id" in s}
             start = by_id["egress"]
             finish = by_id["egress_result"]
@@ -374,7 +374,7 @@ class WiringTests(unittest.TestCase):
                     )
                 ):
                     self.assertTrue(start < index < finish)
-            if name == "sign" and (source == "base-images" or "evidence-scan" in jobs):
+            if key in {"base-images/sign", "release-images/sign"}:
                 actions = [step.get("uses", "").split("@")[0] for step in steps]
                 login = actions.index("docker/login-action")
                 upload = actions.index("actions/upload-artifact")

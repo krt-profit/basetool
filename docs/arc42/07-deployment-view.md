@@ -334,6 +334,14 @@ Signing and publication on disposable hosted runners use the
 The job discards raw destination metadata with its VM
 ([ADR-0516](../adr/0516-runner-egress.md)).
 
+[ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
+attested SBOMs to the verified tag and publishes only a complete draft. The read-only
+collector waits for the matching image run. The publisher separately attests the final
+[release evidence archive](../release-evidence.md), verifies its exact bytes before any
+draft write and retains it for offline recovery.
+
 ```
   git push ──► GitHub Actions ──► GHCR
                  │                 ├── basetool-backend / frontend / ingest   (images)
@@ -360,6 +368,11 @@ same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-inde
 binds the two platform manifests to each index before the checkout-free signing job.
 [Publication](../deployment.md#release-index-verification) checks the selected digest
 against each destination after all six signatures and attestations succeed.
+Both promotion workflows additionally verify GitHub build provenance for every origin
+and release commit before approval (ADR-0509). The host needs no GitHub credentials for this check.
+
+The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
+references, to reviewed repositories at immutable revisions (ADR-0514).
 
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
@@ -367,7 +380,8 @@ queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merg
 PR is never behind. Every required check runs on the `merge_group` event — both CodeQL analyses
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
-run that writes the Gradle caches (REQ-OPS-074, ADR-0499). One PR per group keeps one merge commit per push, which the release and
+run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
+ADR-0499). One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
@@ -470,3 +484,9 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Runtime base refresh
+
+The [base-image runbook](../runtime-bases.md) describes the two signed OS bases, the
+automated pin PR, age policy and rollback. [ADR-0517](../adr/0517-reviewed-runtime-bases.md)
+defines their boundary with the release pipeline.

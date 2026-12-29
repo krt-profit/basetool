@@ -258,34 +258,9 @@ jobs:
           echo "::error::'${VERSION}' changes host scripts against stable, or they could not be compared. Run the role from its tag with --tags deploy,scripts on production and testing, then dispatch again with host_scripts_installed=true (docs/deployment.md, Before a promotion: the host scripts)."
           exit 1
 
-  approve:
-    name: Approve production promotion
-    needs: [validate-inputs, resolve, scan, host-scripts]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: production
-    permissions: {}
-    steps:
-      - name: Record approval
-        env:
-          VERSION: ${{ inputs.version }}
-          DIGESTS: ${{ needs.resolve.outputs.digests }}
-          BYPASS: ${{ inputs.allow_vulnerable }}
-          HOST_SCRIPTS_CONFIRMED: ${{ inputs.host_scripts_installed }}
-        run: |
-          if [ "${BYPASS}" = "true" ]; then
-            echo "::warning::Vulnerability gate BYPASSED for '${VERSION}' (allow_vulnerable=true) — this image may carry fixed HIGH/CRITICAL findings."
-          fi
-          if [ "${HOST_SCRIPTS_CONFIRMED}" = "true" ]; then
-            echo "Host scripts of '${VERSION}' confirmed installed on both hosts (host_scripts_installed=true)."
-          fi
-          echo "Approved digests of '${VERSION}':"
-          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
-          echo "Production promotion of '${VERSION}' approved — proceeding to re-tag :stable."
-
   verify:
     name: Verify ${{ matrix.module }}
-    needs: [approve, resolve]
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -330,10 +305,11 @@ jobs:
     name: One release, six artifacts
     needs: [verify, resolve]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: read
+      attestations: read
 
     steps:
       - name: Log in to GHCR
@@ -354,9 +330,34 @@ jobs:
         with:
           digests: ${{ needs.resolve.outputs.digests }}
 
+  approve:
+    name: Approve production promotion
+    needs: [validate-inputs, resolve, same-revision, scan, host-scripts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions: {}
+    steps:
+      - name: Record approval
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
+          BYPASS: ${{ inputs.allow_vulnerable }}
+          HOST_SCRIPTS_CONFIRMED: ${{ inputs.host_scripts_installed }}
+        run: |
+          if [ "${BYPASS}" = "true" ]; then
+            echo "::warning::Vulnerability gate BYPASSED for '${VERSION}' (allow_vulnerable=true) — this image may carry fixed HIGH/CRITICAL findings."
+          fi
+          if [ "${HOST_SCRIPTS_CONFIRMED}" = "true" ]; then
+            echo "Host scripts of '${VERSION}' confirmed installed on both hosts (host_scripts_installed=true)."
+          fi
+          echo "Approved digests of '${VERSION}':"
+          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
+          echo "Production promotion of '${VERSION}' approved — proceeding to re-tag :stable."
+
   promote:
     name: Promote all six artifacts
-    needs: [same-revision, resolve]
+    needs: [approve, same-revision, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

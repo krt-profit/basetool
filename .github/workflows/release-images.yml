@@ -75,6 +75,7 @@ jobs:
       digests: ${{ steps.decide.outputs.digests }}
       build_matrix: ${{ steps.decide.outputs.build_matrix }}
       skip: ${{ steps.decide.outputs.skip }}
+      base_deadline: ${{ steps.bases.outputs.base_deadline }}
 
     steps:
       - name: Derive the :sha-<short> tag of the source images
@@ -180,7 +181,7 @@ jobs:
               fi
               age=$(( ($(date -u +%s) - built) / 3600 ))
               if [ "$age" -lt 0 ] || [ "$age" -gt "$max_age" ]; then
-                echo "${image}@${digest} was built ${age}h ago, more than ${max_age}h (OS package freshness)" >&2; return 1
+                echo "${image}@${digest} was built ${age}h ago, more than ${max_age}h (image reuse limit)" >&2; return 1
               fi
             fi
             printf '%s' "$digest"
@@ -278,10 +279,15 @@ jobs:
 
           decide '[]' '{}' "full build: ref ${REF} is neither a version tag nor main" ""
 
+      - name: Verify runtime bases before publication
+        id: bases
+        if: steps.decide.outputs.skip == 'false'
+        run: python3 .github/scripts/refresh_bases.py publication
+
   build:
     name: Build (${{ matrix.module }} / ${{ matrix.platform }})
     needs: plan
-    if: needs.plan.result == 'success' && needs.plan.outputs.build_matrix != '[]'
+    if: needs.plan.result == 'success' && needs.plan.outputs.skip == 'false' && needs.plan.outputs.build_matrix != '[]'
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 30
     permissions:
@@ -382,6 +388,19 @@ jobs:
             org.opencontainers.image.licenses=GPL-3.0-only
             ${{ steps.recipe.outputs.keycloak-line-label }}
 
+      - &fresh-bases
+        name: Require a valid runtime base deadline
+        env:
+          BASE_DEADLINE: ${{ needs.plan.outputs.base_deadline }}
+        shell: python
+        run: |
+          import os
+          import time
+
+          deadline = os.environ["BASE_DEADLINE"]
+          if deadline != "bootstrap" and (not deadline.isdecimal() or int(time.time()) > int(deadline)):
+              raise SystemExit("::error::Missing or expired runtime base deadline")
+
       - name: Build & push per-arch image by digest
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
@@ -435,7 +454,7 @@ jobs:
   build-config:
     name: Build and inspect config bundle
     needs: [ref-guard, plan]
-    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.skip == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -482,6 +501,8 @@ jobs:
 
       - name: Generate the host script manifest
         run: scripts/host-scripts-manifest.sh generate > docker/config/host-scripts.sha256
+
+      - *fresh-bases
 
       - name: Build & push config bundle (multi-arch)
         id: build
@@ -543,7 +564,7 @@ jobs:
   keycloak-spi-jar:
     name: Compile keycloak-spi provider JAR
     needs: [ref-guard, plan]
-    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' }}
+    if: ${{ !cancelled() && needs.ref-guard.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.skip == 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -585,7 +606,8 @@ jobs:
 
   build-keycloak-spi:
     name: Build and inspect keycloak-spi bundle
-    needs: [ref-guard, keycloak-spi-jar]
+    needs: [ref-guard, plan, keycloak-spi-jar]
+    if: needs.plan.result == 'success' && needs.plan.outputs.skip == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -641,6 +663,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/deployment.md
             org.opencontainers.image.licenses=GPL-3.0-only
+
+      - *fresh-bases
 
       - name: Build & push keycloak-spi bundle (multi-arch)
         id: build
@@ -720,6 +744,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - *fresh-bases
+
       - name: Bind each index to its build results or verified reuse digest
         id: validate
         env:
@@ -733,8 +759,8 @@ jobs:
 
   sign:
     name: Sign and attest (${{ matrix.module }})
-    needs: merge
-    if: ${{ !cancelled() && needs.merge.result == 'success' }}
+    needs: [plan, merge]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip == 'false' && needs.merge.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -773,6 +799,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - *fresh-bases
+
       - name: Sign image (keyless / OIDC)
         env:
           DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
@@ -797,17 +825,29 @@ jobs:
           exit 1
 
       - name: Attest build provenance (GitHub attestation store)
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
           subject-digest: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
           push-to-registry: false
 
-      - name: Record the signed index
+      - name: Save the exact attested index and its public provenance
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
-          MODULE: ${{ matrix.module }}
           DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
-        run: printf 'Signed and attested %s at %s\n' "$MODULE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-${{ matrix.module }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/proof"
+          cd "$RUNNER_TEMP/proof"
+          docker buildx imagetools inspect --raw "$IMAGE@$DIGEST" > index.json
+          if [[ "$(sha256sum index.json | cut -d' ' -f1)" != "${DIGEST#sha256:}" ]]; then
+            truncate --size=-1 index.json
+          fi
+          printf '%s  index.json\n' "${DIGEST#sha256:}" | sha256sum --check
+          cp "$BUNDLE" index.sigstore.json
 
       - &egress-stop
         name: Report destination counts and remove the egress policy
@@ -822,14 +862,93 @@ jobs:
           printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
           python3 -I "$policy" finish
 
+      - name: Stage the signed index for immutable publication
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: index-${{ matrix.module }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 35
+
+      - name: Record the signed index
+        env:
+          MODULE: ${{ matrix.module }}
+          DIGEST: ${{ fromJSON(needs.merge.outputs.digests)[matrix.module] }}
+        run: printf 'Signed and attested %s at %s\n' "$MODULE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Clean egress trial sign aad57a01bbf3c800f4d08fc5ceaa682e5d55f268b4be079f6ba6d20dd72f0462
         if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
         run: echo 'Review this trial before enabling enforcement.'
 
+  evidence-scan:
+    name: Summarise release dependencies (${{ matrix.sbom }})
+    needs: [ref-guard, plan]
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag'
+      && needs.plan.result == 'success' && needs.plan.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        sbom: [backend, frontend, ingest, keycloak-spi]
+    steps:
+      - name: Checkout the approved revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Scan the committed CycloneDX inventory
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: sbom
+          scan-ref: ${{ matrix.sbom }}/docs/${{ matrix.sbom }}-bom.json
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: json
+          output: ${{ runner.temp }}/report.json
+          exit-code: '0'
+          cache: false
+
+      - name: Record only the subject, scanner version and finding counts
+        env:
+          MODULE: ${{ matrix.sbom }}
+        run: |
+          set -euo pipefail
+          bom="$MODULE/docs/$MODULE-bom.json"
+          digest=$(sha256sum "$bom" | cut -d' ' -f1)
+          jq -se --arg bom "$bom" --arg digest "$digest" --arg version "$TRIVY_VERSION" '
+            select(length == 1) | .[0]
+            | ("v" + .Trivy.Version) as $trivy
+            | select(.SchemaVersion == 2 and .ArtifactName == $bom and $trivy == $version)
+            | [ .Results[]?.Vulnerabilities[]?.Severity ] as $severities
+            | {sha256:$digest, trivy:$trivy,
+               high:($severities | map(select(. == "HIGH")) | length),
+               critical:($severities | map(select(. == "CRITICAL")) | length)}
+          ' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/counts.json"
+
+      - name: Stage the bounded summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scan-${{ matrix.sbom }}
+          path: ${{ runner.temp }}/counts.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 35
+
   publish:
     name: Publish the signed release indexes
     needs: [plan, merge, sign]
-    if: ${{ !cancelled() && needs.merge.result == 'success' && needs.sign.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip == 'false'
+      && needs.merge.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -862,6 +981,8 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+
+      - *fresh-bases
 
       - name: Apply the release tags to the signed digests
         env:

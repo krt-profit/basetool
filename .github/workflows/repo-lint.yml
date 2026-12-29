@@ -111,6 +111,31 @@ jobs:
           fi
           python3 -c "import yaml; print('PyYAML', yaml.__version__)"
 
+      - name: Check maintenance isolation
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_maintenance.py
+          bash .github/scripts/test-refresh-versions.sh
+          python3 .github/scripts/native_reformat.py --selftest
+          python3 .github/scripts/compose_proposal.py --selftest
+
+      - name: Test the runtime base policy and urgent patch drill
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_runtime_bases.py
+
+      - name: Install Cosign for the public base signatures
+        if: ${{ !cancelled() }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
+      - name: Verify the reviewed runtime base pair
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python3 .github/scripts/refresh_bases.py verify --base "$BASE"
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh
@@ -123,6 +148,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/ci-fail-before.py --selftest
 
+      - name: Check dependency review outcomes
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_dependency_review.py
+
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py --selftest
@@ -130,6 +159,15 @@ jobs:
       - name: gradle-input-paths / Check every build-script input path exists
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py
+
+      - name: Check workflow permissions and the merge queue handoff
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_gradle_cache.py
+          bash .github/scripts/test_take_over_build_cache.sh
+          python3 .github/scripts/test_sandbox_jobs.py
+          python3 .github/scripts/test_scan_jobs.py
 
       - name: node-tests / Self-test the Node test checker
         if: ${{ !cancelled() }}
@@ -291,6 +329,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_test_parts.py --selftest
 
+      - name: Audit direct and nested action dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_action_policy.py
+          python3 .github/scripts/action_policy.py
+
       - name: jdk-pin / Self-test the JDK pin check
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_setup_java_pin.py --selftest
@@ -302,6 +347,14 @@ jobs:
       - name: app-version / Self-test the version resolver
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/app_version.py --selftest
+
+      - name: release-publish / Check release tags and immutable publication
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_release_tag.py
+          python3 .github/scripts/test_publish_release.py
+          python3 .github/scripts/test_release_evidence.py
 
       - name: sbom-coverage / Self-test the module classification
         if: ${{ !cancelled() }}
@@ -415,6 +468,10 @@ jobs:
       - name: one-release / Self-test the promotions' one-release gate
         if: ${{ !cancelled() }}
         run: bash .github/actions/verify-one-release/verify-one-release.test.sh
+
+      - name: Test the GitHub provenance gate for stable and testing
+        if: ${{ !cancelled() }}
+        run: python3 .github/actions/verify-one-release/test_provenance.py
 
       - name: ansible-lint / Check the playbook and role in the offline controller
         if: ${{ !cancelled() }}
