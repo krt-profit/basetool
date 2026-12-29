@@ -469,6 +469,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash .github/actions/verify-one-release/verify-one-release.test.sh
 
+      - name: Test the GitHub provenance gate for stable and testing
+        if: ${{ !cancelled() }}
+        run: python3 .github/actions/verify-one-release/test_provenance.py
+
       - name: ansible-lint / Check the playbook and role in the offline controller
         if: ${{ !cancelled() }}
         run: |

@@ -363,6 +363,8 @@ same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-inde
 binds the two platform manifests to each index before the checkout-free signing job.
 [Publication](../deployment.md#release-index-verification) checks the selected digest
 against each destination after all six signatures and attestations succeed.
+Both promotion workflows additionally verify GitHub build provenance for every origin
+and release commit before approval (ADR-0509). The host needs no GitHub credentials for this check.
 
 The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
 references, to reviewed repositories at immutable revisions (ADR-0514).

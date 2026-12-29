@@ -762,7 +762,7 @@ The `resolve` job turns the version into the six artifacts' manifest digests onc
 its summary; every gate below and the re-tag use exactly those digests, and the approval record
 repeats them, so a tag moved during the run changes nothing (ADR-0155 Amendment 1).
 
-Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
+Four gates protect the promotion (REQ-OPS-002, REQ-OPS-024, REQ-OPS-036, REQ-OPS-045).
 
 1. **Vulnerability scan** of the three app images and the Keycloak image at the resolved digests, both
    architectures, failing on a fixed HIGH/CRITICAL finding. Break-glass: `-f allow_vulnerable=true`,
@@ -772,15 +772,18 @@ Four gates, in order (REQ-OPS-002, REQ-OPS-024, REQ-OPS-045):
    `-f host_scripts_installed=true` after the role run (see
    [Before a promotion: the host scripts](#before-a-promotion-the-host-scripts)), which the approval
    record repeats.
-3. **Approval** by the required reviewer on the `production` GitHub Environment (one `approve` job).
-4. **Signature and one release** — cosign-verify all six artifacts against the anchored
-   `release-images.yml@refs/(heads/main|tags/vMAJOR.MINOR.PATCH)` identity, require that they are one
-   release — each built from one commit C or signed by the release-images run of C, which is how a
-   re-tagged, unchanged image belongs to a later release — and only then re-tag all six to
-   `:stable` in a single job (REQ-OPS-036, ADR-0440). `promote-testing.yml` runs the same check
-   before it moves `:testing`.
+3. **Signatures and provenance.** Verify all six signatures and require one release
+   (REQ-OPS-036, ADR-0440). Both architectures must identify the same source per image.
+   For each digest, check the GitHub build attestation from the protected release workflow at
+   that source. Require another attestation from the selected release when it reuses an image.
+   Check the six-artifact summary before approving. On a missing or invalid record, inspect the
+   corresponding build and signing jobs and rerun verification after evidence is available.
+   If a record is unavailable, rebuild through the trusted pipeline before promotion.
+4. **Approval.** The required reviewer on the production environment authorizes moving the
+   checked digests to `:stable` in a single job. The testing workflow requires the same evidence
+   before its environment record and the move to `:testing`.
 
-The host enforces the same on its side: `deploy.sh` refuses a target set that is not one release (or
+The host independently enforces release consistency. `deploy.sh` refuses a target set that is not one release (or
 whose labels cannot be read) and the next timer tick retries, so a promotion that is half done never
 reaches the stack. Its log names the release (`one release of <commit>`) and which images that
 release's run re-tagged from an earlier build. A tick that lands while `promote` is still moving the six tags sees such a

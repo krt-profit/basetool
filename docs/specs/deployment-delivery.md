@@ -2120,7 +2120,7 @@ that is not production — gating it would make the bypass routine and wear it o
   (REQ-OPS-085). The final promotion scan remains mandatory subject to the recorded bypass above.
 - [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
-  `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
+  `needs: [validate-inputs, resolve, same-revision, scan, host-scripts]`, so a reviewer is only asked about the
   listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
   to both. `release-images.yml` sets `limit-severities-for-sarif`, so its SARIF carries no finding
@@ -3085,6 +3085,14 @@ images' labels. The deployed-release record `last-deployed.digests` carries the 
 its sixth field when the target has one. Break-glass: `BASETOOL_REQUIRE_ONE_RELEASE=false`,
 announced in the log.
 
+Before requesting either environment approval, the promotion jobs require both platform labels
+to agree and verify GitHub SLSA build provenance for each digest under the release-images identity
+on main or a version tag. Match the repository, exact subject and immutable source revision.
+Fetch every page of the digest's attestations and verify the resulting JSON Lines bundle.
+For a reused digest require both its build revision and the release revision. Config and provider
+bundles must originate from the selected release. Absent or invalid evidence blocks promotion.
+These additional checks run in GitHub Actions only (ADR-0509).
+
 The host makes one `cosign verify` per artifact whose label differs from the candidate, without a
 retry: the same digest passed the signature gate seconds earlier, and a transient failure reads as
 "not one release yet", which the next tick retries. The workflows retry three times, because they
@@ -3104,6 +3112,8 @@ once, because the wait would never end.
 
 **Acceptance**
 
+- [ ] Both promotion paths report six verified subjects before approval. A missing attestation,
+  unavailable store, mismatched source or incomplete reuse evidence blocks the approval.
 - [ ] `promote.yml` and `promote-testing.yml` re-tag nothing before every artifact verified and the
   six are one release, and verify, compare and re-tag the digests their `resolve` job published,
   not the tag.
