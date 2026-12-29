@@ -19,12 +19,16 @@ environment changes this value. Never widen the trigger set to repair a failed e
 
 | Workflow under `.github/workflows/` | Events | Allowed data |
 | --- | --- | --- |
+| `base-images.yml` | `schedule`, `workflow_dispatch` | Verified base lock and its two Dockerfile pins (REQ-OPS-085) |
 | `dependabot-compose.yml` | `schedule`, `workflow_dispatch` | Independently checked Compose and generated pin substitutions |
 | `native-tool-updates.yml` | `schedule`, `workflow_dispatch` | Recomputed publisher pins and validated formatting changes |
 | `refresh-versions.yml` | `schedule`, `workflow_dispatch` | Version hint comments only |
 | `release-prepare.yml` | `workflow_dispatch` | Four paired CycloneDX reports for the requested version, changelog cut on the trusted runner |
 
-Only the writer receives `id-token: write`. The shared action verifies the protected ref, checkout,
+Only the writer runs in the maintenance environment with `id-token: write`. The
+[base-image signer](runtime-bases.md) uses OIDC independently for Cosign without that
+environment. The base policy also requires `ref_protected=true`. The shared maintenance
+action verifies the protected ref, checkout,
 App slug and current main tip. If main or a PR head moves, start a new run at the current tip.
 Retry a failed artifact transfer by rerunning **all** jobs together. The writer reads only
 artifacts of the same run and never executes the proposed toolchain.
@@ -41,7 +45,7 @@ A concurrent change fails publication and leaves the new tip intact.
 
 ## Cutover and recovery
 
-1. Confirm the installation scope, four policies, branch rule and client ID above. Compare
+1. Confirm the installation scope, five policies, branch rule and client ID above. Compare
    `gh api repos/krt-profit/basetool/rulesets` with the reviewed branch and tag settings. The
    maintenance App must have no bypass. Retain the owner's recovery route.
 2. Merge through the normal checks and queue. Check that the first successful protected
@@ -58,5 +62,5 @@ A concurrent change fails publication and leaves the new tip intact.
    through normal PR checks during recovery. Never grant the maintenance identity the
    release exception or copy a release credential into an update job.
 
-Monitor the four workflow conclusions and the first signed commit after each identity change.
+Monitor the five workflow conclusions and the first signed commit after each identity change.
 Review failed, missed and stale scheduled runs in Actions.

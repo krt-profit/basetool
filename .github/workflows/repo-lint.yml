@@ -120,6 +120,22 @@ jobs:
           python3 .github/scripts/native_reformat.py --selftest
           python3 .github/scripts/compose_proposal.py --selftest
 
+      - name: Test the runtime base policy and urgent patch drill
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_runtime_bases.py
+
+      - name: Install Cosign for the public base signatures
+        if: ${{ !cancelled() }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
+
+      - name: Verify the reviewed runtime base pair
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python3 .github/scripts/refresh_bases.py verify --base "$BASE"
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh
@@ -132,6 +148,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/ci-fail-before.py --selftest
 
+      - name: Check dependency review outcomes
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_dependency_review.py
+
       - name: gradle-input-paths / Self-test the input-path checker
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py --selftest
@@ -139,6 +159,15 @@ jobs:
       - name: gradle-input-paths / Check every build-script input path exists
         if: ${{ !cancelled() }}
         run: python3 scripts/check-gradle-input-paths.py
+
+      - name: Check workflow permissions and the merge queue handoff
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_gradle_cache.py
+          bash .github/scripts/test_take_over_build_cache.sh
+          python3 .github/scripts/test_sandbox_jobs.py
+          python3 .github/scripts/test_scan_jobs.py
 
       - name: node-tests / Self-test the Node test checker
         if: ${{ !cancelled() }}
@@ -299,6 +328,13 @@ jobs:
       - name: test-parts / Self-test the check of the test parts' results
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_test_parts.py --selftest
+
+      - name: Audit direct and nested action dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/test_action_policy.py
+          python3 .github/scripts/action_policy.py
 
       - name: jdk-pin / Self-test the JDK pin check
         if: ${{ !cancelled() }}

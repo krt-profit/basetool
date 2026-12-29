@@ -510,6 +510,8 @@ class Collection(unittest.TestCase):
         self.assertIn("collect", jobs["publish"]["needs"])
         self.assertNotIn("actions", jobs["publish"]["permissions"])
         self.assertEqual(images["evidence-scan"]["permissions"], {"contents": "read"})
+        self.assertEqual(images["evidence-scan"]["needs"], ["ref-guard", "plan"])
+        self.assertIn("github.event_name == 'push' && github.ref_type == 'tag'", images["evidence-scan"]["if"])
         self.assertCountEqual(images["evidence-scan"]["strategy"]["matrix"]["sbom"], MODULES)
         self.assertCountEqual(images["sign"]["strategy"]["matrix"]["module"], IMAGES)
 

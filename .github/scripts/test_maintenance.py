@@ -15,6 +15,7 @@ from maintenance_inputs import MODULES, check_catalog, check_pair, read_files, r
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
 MAINTENANCE = {
+    "base-images": "propose",
     "refresh-versions": "publish",
     "release-prepare": "prepare",
     "compose-maintenance": "publish",
@@ -142,6 +143,12 @@ class MaintenanceTest(unittest.TestCase):
                     self.assertNotIn("secrets.", text)
                     permissions = job.get("permissions", workflow.get("permissions"))
                     self.assertIsInstance(permissions, dict)
+                    if path.stem == "base-images" and name in ("build", "sign"):
+                        self.assertNotIn("environment", job)
+                        permissions = dict(permissions)
+                        self.assertEqual(permissions.pop("packages"), "write")
+                        if name == "sign":
+                            self.assertEqual(permissions.pop("id-token"), "write")
                     self.assertNotIn(
                         "write", [value for key, value in permissions.items() if key != "id-token"]
                     )

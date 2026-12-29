@@ -21,7 +21,11 @@ nothing() {
 find_run() {
   gh api --method GET "repos/${GH_REPO}/actions/workflows/ci.yml/runs" \
     -f event=merge_group -f head_sha="$sha" \
-    --jq '.workflow_runs[0] | select(. != null) | "\(.id) \(.conclusion // "pending")"'
+    | jq -er --arg repo "$GH_REPO" --arg sha "$sha" '
+      .workflow_runs[0]
+      | select(.repository.full_name == $repo and .event == "merge_group" and .head_sha == $sha)
+      | select(.id | type == "number")
+      | "\(.id) \(.conclusion // "pending")"'
 }
 
 # The queue merges on the last required check, a moment before that check's run is completed.

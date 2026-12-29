@@ -20,8 +20,10 @@ RUN set -eu; \
     echo "keycloak:x:0:root" >> /mnt/rootfs/etc/group; \
     echo "keycloak:x:1000:0:keycloak user:/opt/keycloak:/sbin/nologin" >> /mnt/rootfs/etc/passwd
 
-FROM scratch AS keycloak
+FROM scratch AS runtime-base
 COPY --from=rootfs /mnt/rootfs/ /
+
+FROM runtime-base AS keycloak
 COPY --from=jre /opt/java/openjdk /opt/java/openjdk
 COPY --from=dist --chown=1000:0 /opt/keycloak /opt/keycloak
 ENV JAVA_HOME=/opt/java/openjdk \

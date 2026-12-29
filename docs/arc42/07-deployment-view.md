@@ -364,13 +364,17 @@ binds the two platform manifests to each index before the checkout-free signing 
 [Publication](../deployment.md#release-index-verification) checks the selected digest
 against each destination after all six signatures and attestations succeed.
 
+The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
+references, to reviewed repositories at immutable revisions (ADR-0514).
+
 **Everything above starts at a push to `main`, and `main` is advanced only by the GitHub merge
 queue** (REQ-OPS-044, ADR-0246): a `merge_queue` rule in the `main` ruleset merges one pull request
 (merge commit) per group after building `main` plus the pull request, so the strict up-to-date policy is off and a
 PR is never behind. Every required check runs on the `merge_group` event — both CodeQL analyses
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
-run that writes the Gradle caches (REQ-OPS-074, ADR-0499). One PR per group keeps one merge commit per push, which the release and
+run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
+ADR-0499). One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
@@ -473,3 +477,9 @@ scripts, which is why the repository's no longer carry a Docker branch (OPS-SIMP
 release never reaches that host, and a way back that depended on today's scripts would not be one. It still holds a full copy of the
 production data and secrets as of that day; §11.6 carries it as an open risk until it is wiped and
 deleted.
+
+## Runtime base refresh
+
+The [base-image runbook](../runtime-bases.md) describes the two signed OS bases, the
+automated pin PR, age policy and rollback. [ADR-0517](../adr/0517-reviewed-runtime-bases.md)
+defines their boundary with the release pipeline.
