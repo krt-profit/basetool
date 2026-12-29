@@ -408,6 +408,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/check-promote-digest-pinning.py
 
+      - name: Check publication of the selected digest
+        if: ${{ !cancelled() }}
+        run: bash .github/actions/retag-verified-digest/retag.test.sh
+
       - name: one-release / Self-test the promotions' one-release gate
         if: ${{ !cancelled() }}
         run: bash .github/actions/verify-one-release/verify-one-release.test.sh

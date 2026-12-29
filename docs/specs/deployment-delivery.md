@@ -122,7 +122,8 @@ job holds `id-token: write` — a keyless `cosign verify` needs no OIDC token (a
   required reviewer configured on that environment gates the run before any `:stable` flip, and the
   run creates exactly one deployment record (no phantom "Inactive" badge on the repo home page).
 - [ ] The `promote` job cosign-verifies the resolved digest against the release-images identity
-  before re-tagging; an image not signed by our own release pipeline cannot be promoted.
+  before re-tagging. The shared promotion action requires the resolved digest and verifies both
+  the Buildx result and the destination tag against it. A mismatch fails the run.
 - [ ] Only the `resolve` job reads the version tag. `scan`, `host-scripts`, `verify`,
   `same-revision`, `promote` and `sync-testing` take each digest from its `digests` output
   (`retag-verified-digest` with `source-digest`); `scripts/check-promote-digest-pinning.py` fails
@@ -1948,6 +1949,7 @@ for why the missing-probe half is not redundant.
 - [ ] The comparison reads `org.opencontainers.image.revision`, never the image timestamp.
 - [ ] An unreadable or unknown revision leaves `:testing` untouched and emits a warning.
 - [ ] It cosign-verifies against the **same** release-images identity regexp as `promote.yml`.
+  The shared action checks the digest returned by Buildx and the destination tag (REQ-OPS-002).
 - [ ] Only its `resolve` job reads the version tag; `verify`, `same-revision` and `promote` take each
   digest from the `digests` output, and `same-revision` requires the six to be one release before
   `promote` re-tags any of them (REQ-OPS-036, `scripts/check-promote-digest-pinning.py`).
