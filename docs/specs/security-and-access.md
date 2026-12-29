@@ -2490,6 +2490,10 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
 | `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091). The aggregates of the stop ratings (REQ-TRADE-118); a member's own reports are theirs alone (REQ-TRADE-119), `POST …/ratings/reset` is `ADMIN` only (REQ-TRADE-120). The member's running flight and flight history are theirs alone; another member's id answers as an unknown one (REQ-TRADE-133, REQ-TRADE-150) |
 
+The applied markers at `/api/v1/catalogue/correction-markers/*` (REQ-P4K-108) describe shared
+catalogue records and revalidate. The markers of an owned blueprint stay under
+`/api/v1/personal-blueprints/**` and use `private, no-store`.
+
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
 `material-external-aliases`, `materials`, `missions`, `org-hierarchy`, `org-units`, `outposts`,

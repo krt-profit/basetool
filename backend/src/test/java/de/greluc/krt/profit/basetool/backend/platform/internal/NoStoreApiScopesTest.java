@@ -87,6 +87,7 @@ class NoStoreApiScopesTest {
         "/api/v1/blueprint-alias-reviews/00000000-0000-4000-8000-000000000000/decision",
         "/api/v1/blueprints/admin/defaults",
         "/api/v1/personal-blueprints/admin/00000000-0000-4000-8000-000000000000",
+        "/api/v1/personal-blueprints/00000000-0000-4000-8000-000000000000/correction-markers",
         "/api/v1/orders",
         "/api/v1/orders/00000000-0000-4000-8000-000000000000/item-blueprint-owners",
         "/api/v1/special-commands/00000000-0000-4000-8000-000000000000/members",
@@ -116,6 +117,7 @@ class NoStoreApiScopesTest {
         "/api/v1/org-units/active",
         "/api/v1/special-commands",
         "/api/v1/game-items",
+        "/api/v1/catalogue/correction-markers/ITEM",
         "/api/v1/exchange/catalog/locations",
         "/api/v1/terms/document",
         "/actuator/health",
@@ -212,6 +214,6 @@ class NoStoreApiScopesTest {
             "the number of no-store families. Raise it here when you add one, and add the path to"
                 + " sensitiveFamiliesMatch in the same change")
         .isEqualTo(45);
-    assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(30);
+    assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(31);
   }
 }
