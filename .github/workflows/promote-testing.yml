@@ -76,26 +76,9 @@ jobs:
         with:
           version: ${{ inputs.version }}
 
-  approve:
-    name: Record testing promotion
-    needs: [validate-inputs, resolve]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: testing
-    permissions: {}
-    steps:
-      - name: Record promotion
-        env:
-          VERSION: ${{ inputs.version }}
-          DIGESTS: ${{ needs.resolve.outputs.digests }}
-        run: |
-          echo "Digests of '${VERSION}' to promote:"
-          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
-          echo "Testing promotion of '${VERSION}' recorded — proceeding to verify and re-tag :testing."
-
   verify:
     name: Verify ${{ matrix.module }}
-    needs: [approve, resolve]
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -134,10 +117,11 @@ jobs:
     name: One release, six artifacts
     needs: [verify, resolve]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: read
+      attestations: read
 
     steps:
       - name: Log in to GHCR
@@ -158,9 +142,26 @@ jobs:
         with:
           digests: ${{ needs.resolve.outputs.digests }}
 
+  approve:
+    name: Record testing promotion
+    needs: [validate-inputs, resolve, same-revision]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: testing
+    permissions: {}
+    steps:
+      - name: Record promotion
+        env:
+          VERSION: ${{ inputs.version }}
+          DIGESTS: ${{ needs.resolve.outputs.digests }}
+        run: |
+          echo "Digests of '${VERSION}' to promote:"
+          jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"
+          echo "Testing promotion of '${VERSION}' recorded — proceeding to re-tag :testing."
+
   promote:
     name: Promote ${{ matrix.module }}
-    needs: [same-revision, resolve]
+    needs: [approve, same-revision, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
