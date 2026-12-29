@@ -74,6 +74,7 @@ public final class RouteSearch {
   private final BestRoutes candidates;
   private final BestRoutes answers;
   private final TradePairs tradePairs;
+  private final Shortlist deferredPairs;
   private final boolean rankByShip;
   private boolean cut;
 
@@ -124,6 +125,7 @@ public final class RouteSearch {
             ? new BestRoutes(effort.answers(), 1, ranking)
             : new BestRoutes(effort.finalists(), ORDERS_PER_FINALIST, ranking);
     this.answers = new BestRoutes(effort.answers(), 1, ranking);
+    this.deferredPairs = new Shortlist(effort.pairs());
     this.tradePairs =
         new TradePairs(market, clock, evaluator.pool().scu(), query.roundTrip(), this::isCut);
   }
@@ -217,8 +219,11 @@ public final class RouteSearch {
    */
   private void settle(int size, @NotNull BiConsumer<Integer, List<EvaluatedRoute>> progress) {
     for (EvaluatedRoute candidate : candidates.inOrder()) {
-      if (isCut() && !answers.inOrder().isEmpty()) {
-        break;
+      if (isCut() && !answers.isEmpty()) {
+        if (candidate.payable() && answers.improvedBy(candidate) && isBusy(candidate)) {
+          answers.offer(candidate);
+        }
+        continue;
       }
       if (settled.add(candidate.order())) {
         paid(candidate)
@@ -257,7 +262,7 @@ public final class RouteSearch {
         new EvaluatedRoute(StopOrder.EMPTY, List.of(), 0, 0, RouteGoal.NO_ANSWER, true), false);
     for (int stop : rules.required()) {
       Shortlist longer = new Shortlist(effort.width());
-      grow(shortlist, longer, (order, orders) -> rules.insert(order, stop, orders));
+      grow(List.of(shortlist), longer, (order, orders) -> rules.insert(order, stop, orders));
       shortlist = longer;
     }
     return shortlist;
@@ -270,7 +275,7 @@ public final class RouteSearch {
     for (int size = rules.required().size() + 1; size <= StopRules.SMALLEST_ROUTE; size++) {
       int width = size == StopRules.SMALLEST_ROUTE ? pairWidth() : Integer.MAX_VALUE;
       Shortlist longer = new Shortlist(width);
-      grow(shortlist, longer, rules::insertAny);
+      grow(List.of(shortlist), longer, rules::insertAny);
       shortlist = longer;
     }
     return shortlist;
@@ -284,9 +289,11 @@ public final class RouteSearch {
   @NotNull
   private Shortlist longer(@NotNull Shortlist twoShorter, @NotNull Shortlist shorter, int size) {
     Shortlist shortlist = new Shortlist(effort.width());
-    grow(shorter, shortlist, rules::insertAny);
+    List<Shortlist> seeds =
+        size == StopRules.SMALLEST_ROUTE + 1 ? List.of(shorter, deferredPairs) : List.of(shorter);
+    grow(seeds, shortlist, rules::insertAny);
     grow(
-        twoShorter,
+        List.of(twoShorter),
         shortlist,
         (order, longer) -> pairs.forEach(pair -> rules.insertPair(order, pair, longer)));
     shortlist.inOrder().stream()
@@ -303,12 +310,14 @@ public final class RouteSearch {
    * @param growth lists the longer orders of an order
    */
   private void grow(
-      @NotNull Shortlist shorter,
+      @NotNull List<Shortlist> shorter,
       @NotNull Shortlist shortlist,
       @NotNull BiConsumer<StopOrder, Consumer<StopOrder>> growth) {
     Set<StopOrder> longer = new LinkedHashSet<>();
-    for (EvaluatedRoute route : shorter.inOrder()) {
-      growth.accept(route.order(), longer::add);
+    for (Shortlist source : shorter) {
+      for (EvaluatedRoute route : source.inOrder()) {
+        growth.accept(route.order(), longer::add);
+      }
     }
     for (Prospect prospect : prospects(longer)) {
       double needed = Math.min(shortlist.threshold(), answerThreshold());
@@ -384,7 +393,14 @@ public final class RouteSearch {
   @NotNull
   private Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
     Optional<EvaluatedRoute> evaluated = evaluator.evaluate(order, needed);
-    if (rankByShip && order.size() <= EXACT_PROFIT_STOPS) {
+    if (order.size() == StopRules.SMALLEST_ROUTE) {
+      // A sale before this pair can fund a purchase that no ship can afford at the start.
+      evaluated
+          .filter(route -> !route.payable())
+          .ifPresent(route -> deferredPairs.offer(route, isBusy(route)));
+    }
+    if (order.size() == StopRules.SMALLEST_ROUTE
+        || (rankByShip && order.size() <= EXACT_PROFIT_STOPS)) {
       evaluated = evaluated.map(evaluator::payable);
     }
     evaluated
@@ -422,7 +438,7 @@ public final class RouteSearch {
     StopOrder busy = withoutIdleStops(route);
     boolean idle = busy.size() < route.order().size();
     if ((!idle || mayBecomeBusy(route)) && offered.add(route.order())) {
-      offer(route);
+      offer(route, idle);
     }
     if (idle
         && busy.size() >= StopRules.SMALLEST_ROUTE
@@ -441,12 +457,9 @@ public final class RouteSearch {
     return !route.payable() && goal.objective() != RouteObjective.MAX_PROFIT;
   }
 
-  /**
-   * Offers a route to the candidates. The common purse can reach a minimum profit that the ships
-   * miss with their own cash, so there each of them has to pay first.
-   */
-  private void offer(@NotNull EvaluatedRoute route) {
-    if (goal.minimumProfit() == 0) {
+  /** Checks the ships' budgets before a detour or a route with a minimum profit takes a place. */
+  private void offer(@NotNull EvaluatedRoute route, boolean idle) {
+    if (!idle && goal.minimumProfit() == 0) {
       candidates.offer(route);
     } else if (route.value() >= answerThreshold()) {
       paid(route)

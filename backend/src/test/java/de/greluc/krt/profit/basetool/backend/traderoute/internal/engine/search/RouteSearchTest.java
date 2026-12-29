@@ -217,6 +217,106 @@ class RouteSearchTest {
         .containsExactly(List.of(id(1), id(3)), List.of(id(1), id(4)));
   }
 
+  @NotNull
+  private static List<RoutePlan> hourlyConvoy(@NotNull HandMadeMarket market, int stops) {
+    RouteShip ship = RouteInstances.ship(10, 6_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), stops, false, RouteObjective.PROFIT_PER_HOUR);
+    return new RouteSearch(
+            query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false)
+        .run(_ -> {})
+        .routes();
+  }
+
+  @Test
+  void theOnlyAffordablePairSurvivesMoreProfitableTradesThatNoShipCanPayFor() {
+    HandMadeMarket trades = new HandMadeMarket();
+    int sellers = 7;
+    int affordableBuyer = 2 * sellers + 1;
+    for (int seller = 1; seller <= sellers; seller++) {
+      int buyer = seller + sellers;
+      trades.terminal(seller, seller, LoadingMode.AUTO_LOAD).sells(seller, 100, 10_000, 1);
+      trades.terminal(buyer, buyer, LoadingMode.AUTO_LOAD).buys(buyer, 100, 30_000, 1);
+    }
+    trades
+        .sells(1, 200, 5_000, 1)
+        .terminal(affordableBuyer, affordableBuyer, LoadingMode.AUTO_LOAD)
+        .buys(affordableBuyer, 200, 7_000, 1);
+
+    assertThat(hourlyConvoy(trades, 2))
+        .singleElement()
+        .satisfies(route -> {
+          assertThat(stops(route)).containsExactly(id(1), id(affordableBuyer));
+          assertThat(route.profit()).isEqualTo(200_000);
+        });
+  }
+
+  @Test
+  void idleDetoursAroundAnUnaffordableTradeLeaveRoomForTwoSuccessiveTrades() {
+    HandMadeMarket trades = new HandMadeMarket();
+    for (int stop = 1; stop <= 10; stop++) {
+      trades.terminal(stop, stop, LoadingMode.AUTO_LOAD);
+    }
+    trades.sells(1, 100, 10_000, 20);
+    for (int buyer = 2; buyer <= 4; buyer++) {
+      trades.buys(buyer, 100, 20_000, 20);
+    }
+    trades.sells(5, 200, 500, 20).buys(6, 200, 600, 20).sells(6, 300, 500, 20);
+    for (int buyer = 7; buyer <= 10; buyer++) {
+      trades.buys(buyer, 300, 600, 20);
+    }
+
+    assertThat(hourlyConvoy(trades, 3))
+        .first()
+        .satisfies(route -> {
+          assertThat(stops(route)).startsWith(id(5), id(6)).hasSize(3);
+          assertThat(route.profit()).isEqualTo(400_000);
+        });
+  }
+
+  @Test
+  void anEarlierSaleCanFundTheBestPairEvenWhenNeitherShipCanPayForItAtTheStart() {
+    HandMadeMarket market = new HandMadeMarket();
+    for (int stop = 1; stop <= 17; stop++) {
+      market.terminal(stop, stop, LoadingMode.AUTO_LOAD);
+    }
+    market.sells(1, 100, 600, 20).buys(2, 100, 1_000, 20);
+    market.sells(2, 200, 10_000, 20).buys(3, 200, 50_000, 20);
+    for (int seller = 4; seller <= 10; seller++) {
+      market.sells(seller, 300, 600, 20).buys(seller + 7, 300, 1_100, 20);
+    }
+    RouteShip ship = RouteInstances.ship(10, 6_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), 3, false, RouteObjective.MAX_PROFIT);
+
+    SearchResult result =
+        new RouteSearch(
+                query, market.snapshot(), HandMadeMarket.legs(), SearchEffort.THOROUGH, () -> false)
+            .run(_ -> {});
+
+    assertThat(result.routes())
+        .first()
+        .satisfies(route -> {
+          assertThat(stops(route)).containsExactly(id(1), id(2), id(3));
+          assertThat(route.profit()).isEqualTo(8_800_000);
+        });
+  }
+
+  @Test
+  void stoppingBeforeTheFinalRoundKeepsAnImprovementAlreadyPlannedByShip() {
+    RouteShip ship = RouteInstances.ship(400, 300_000L);
+    RouteQuery query =
+        RouteInstances.query(List.of(ship, ship), 3, false, RouteObjective.MAX_PROFIT);
+    AtomicInteger asked = new AtomicInteger();
+    SearchResult full = stoppedAfter(Integer.MAX_VALUE, query, asked);
+    int beforeTheFinalists = asked.getAndSet(0) - EFFORT.finalists();
+
+    SearchResult cut = stoppedAfter(beforeTheFinalists, query, asked);
+
+    assertThat(cut.complete()).isFalse();
+    assertThat(cut.routes().getFirst()).isEqualTo(full.routes().getFirst());
+  }
+
   @Test
   void aGivenRouteTheRequestForbidsDoesNotCount() {
     List<UUID> stops = stops(routes(free).getFirst());

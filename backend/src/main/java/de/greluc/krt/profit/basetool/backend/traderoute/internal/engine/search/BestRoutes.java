@@ -74,6 +74,16 @@ final class BestRoutes {
     }
   }
 
+  /** Whether the search still needs its first answer. */
+  boolean isEmpty() {
+    return routes.isEmpty();
+  }
+
+  /** Whether a route would become the first choice. */
+  boolean improvedBy(@NotNull EvaluatedRoute route) {
+    return routes.isEmpty() || ranking.compare(route, routes.getFirst()) < 0;
+  }
+
   /** Returns the value of the last route kept, or no value at all while there is room. */
   double threshold() {
     return routes.size() < capacity ? RouteGoal.NO_ANSWER : routes.getLast().value();

@@ -914,13 +914,17 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   capacity. When every ship can pay for its share of the best cargo of the combined hold, that cargo
   is divided by capacity instead, which loses nothing to rounding.
 - **Search** ([ADR-0506](../adr/0506-rank-short-convoy-routes-by-each-ships-budget.md)). The combined hold
-  and summed budgets give a first estimate. For maximum profit with at least one limited budget,
+  and summed budgets give a first estimate. Pairs are ranked by what the ships can pay.
+  To find a three-stop route the search also extends promising pairs whose pooled plan a ship
+  cannot pay at the start. A sale at an earlier stop may fund the purchase.
+  For maximum profit with at least one limited budget,
   the search compares orders of up to four stops by what each ship can pay before choosing the
   orders to extend and the candidates for answers. It extends an extra batch of starting pairs.
   Both decisions depend on the order length, regardless of the requested maximum.
 - Other orders use the pooled score for selection. For the fastest route and profit per hour,
-  a stop idle in the pooled plan stays eligible while a ship cannot pay its share and might trade
-  there. With a minimum profit, a route must meet it with each ship paying its own way to qualify.
+  a stop idle in the pooled plan stays eligible only when planning by ship finds a trade there or
+  the stop is required. With a minimum profit, a route must meet it with each ship paying its own
+  way to qualify.
   Candidates are ranked again by the exact per-ship plans. Only these plans are shown.
 - A stop order counts once even when several detours reduce to it. Dropping an idle stop leaves
   the shorter route eligible as an answer.
@@ -1020,7 +1024,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   stored is published with the next second unless a better one came.
 - A job ends at completion, at the **deadline** of 60 s (`traderoute.jobs.deadline`, web and
   exchange alike), or when the member stops it and keeps the best found so far. A route cut by the
-  deadline carries a hint.
+  deadline carries a hint. At a stop or deadline the search keeps a better candidate whose
+  per-ship plan is ready, without running another cargo calculation once it has an answer.
 
 **Acceptance**
 

@@ -22,7 +22,12 @@ cargo when each ship can already pay. Grow an extra batch of starting pairs, the
 batch of trade pairs. The default width for these pairs is 48. Later lengths keep the normal
 width. Choose by the length of the order being scored, regardless of the requested maximum.
 
-For longer orders and the other objectives the search keeps the pooled scoring of ADR-0474.
+For every objective, rank two-stop orders by what the ships can pay. For the third stop also
+extend a batch of pairs whose pooled plan a ship cannot pay. An earlier sale can fund that
+purchase. A pair enters the answer list only with a payable plan. For profit per hour and
+the fastest route, check detours that leave an optional stop idle in the pooled plan before
+they take a finalist slot. Otherwise a single unaffordable purchase with many possible detours
+could fill the list. Other orders keep the pooled scoring of ADR-0474.
 All answers still use each ship's budget. A candidate counts once even when several detours
 reduce to it. Shortening a candidate leaves the resulting route eligible for publication.
 
