@@ -118,6 +118,10 @@ jobs:
           python3 .github/scripts/test_gradle_cache.py
           bash .github/scripts/test_take_over_build_cache.sh
 
+      - name: Check sandbox validation and publication permissions
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_sandbox_jobs.py
+
       - name: logging-facade / Self-test the logging-facade checker
         if: ${{ !cancelled() }}
         run: scripts/check-logging-facade.test.sh

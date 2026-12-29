@@ -52,6 +52,8 @@ bump stored the same browsers again.
    request.
 8. **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`,
    a release tag and a change of the build definition build all of them for both architectures.
+   The same local action checks each image in either a read-only validation job or a publishing job.
+   Only protected `main` and a protected release tag verified on `main` may publish packages.
 
 ## Consequences
 
