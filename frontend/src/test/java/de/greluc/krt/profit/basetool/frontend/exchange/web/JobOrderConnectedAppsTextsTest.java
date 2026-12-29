@@ -51,8 +51,7 @@ class JobOrderConnectedAppsTextsTest {
   void theMembersUndoPageSaysBankRequestsAndJobOrdersAreNotUndoneAndAreSetRightInTheBasetool() {
     assertThat(text("connectedApps.undo.body", Locale.GERMAN))
         .endsWith(
-            " Bankanträge und Aufträge nimmt es nicht zurück; die änderst du selbst im"
-                + " Basetool.");
+            " Ausgenommen sind Bankanträge und Aufträge, die du selbst im Basetool korrigierst.");
     assertThat(text("connectedApps.undo.body", Locale.ENGLISH))
         .endsWith(
             " Bank requests and job orders are not undone; you change those yourself in the"

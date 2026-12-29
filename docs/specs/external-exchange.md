@@ -2012,6 +2012,8 @@ is short on both pages, so that it can be read on a phone:** at most two sentenc
 these two exceptions, and a list of at most four points. They name what others changed since, which
 shares end, what a loaner that goes takes along, and what the undo does not set back: notes,
 Materialbörse offers and sale proceeds. The member sees the period selector before the list.
+At 360 × 780 CSS pixels the last warning is visible without scrolling. On shorter screens the
+member can scroll through the warnings while the actions remain visible.
 When another undo is running and the browser loses focus on the disabled button, the selector
 takes focus in the open dialog. Neither page grows wider than a phone: an application's
 permissions and names without a blank wrap

@@ -191,17 +191,13 @@ class ConnectedAppsPageControllerMvcTest {
     UndoQuestion question = UndoQuestion.of(html, "ca-undo-modal");
     assertThat(question.lead())
         .isEqualTo(
-            "Setzt zurück, was diese Anwendung im gewählten Zeitraum für dich geändert"
-                + " hat, auch Raffinerieaufträge und das gemeinsame Lager deiner Einheiten."
-                + " Bankanträge und Aufträge nimmt es nicht zurück; die änderst du selbst im"
-                + " Basetool.");
+            "Setzt die Änderungen der App zurück, auch an Raffinerieaufträgen und im gemeinsamen Lager."
+                + " Ausgenommen sind Bankanträge und Aufträge, die du selbst im Basetool korrigierst.");
     assertThat(question.points())
         .containsExactly(
             "Was du oder andere danach geändert haben, bleibt.",
-            "Freigaben, die sie in dieser Zeit gestartet hat, enden. Bei Schiffen mit"
-                + " zurückgesetztem Typ enden auch deine.",
-            "Fällt ein Loaner weg, gehen auch deine eigenen Loadouts darauf und ihre Freigaben"
-                + " verloren. Sie kommen beim Rückgängigmachen nicht zurück.",
+            "Freigaben der App aus dieser Zeit enden. Bei zurückgesetztem Schiffstyp enden auch deine.",
+            "Fällt ein Loaner weg, sind alle Loadouts und Freigaben darauf endgültig verloren, auch deine.",
             "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück. Wähle ein"
                 + " wiederhergestelltes Loadout für den Einsatz erneut aus.");
   }

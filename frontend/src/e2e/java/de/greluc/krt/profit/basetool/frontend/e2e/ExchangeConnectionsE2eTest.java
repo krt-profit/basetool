@@ -67,6 +67,8 @@ class ExchangeConnectionsE2eTest {
   /** Provisions the stack for the whole run. */
   @RegisterExtension static final E2eStackExtension STACK = new E2eStackExtension();
 
+  private static final int TALL_PHONE_HEIGHT = 780;
+
   /** The member who connects; nothing else in the suite uses the account. */
   private static final String MEMBER = "test-exchange-2";
 
@@ -279,6 +281,11 @@ class ExchangeConnectionsE2eTest {
           page.locator("section.ca-app[data-client-id='" + CLIENT_ID + "'] [data-ca-undo]").click();
           assertThat(page.locator("#ca-undo-span"))
               .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
+          page.setViewportSize(PHONE_WIDTH, TALL_PHONE_HEIGHT);
+          page.evaluate("document.fonts.ready.then(() => true)");
+          assertThat(page.locator("#ca-undo-form li").last())
+              .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
+          page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
           page.getByTestId("ca-undo-submit").click();
           Locator result = page.getByTestId("ca-undo-result");
           assertThat(result).containsText(keptName);
