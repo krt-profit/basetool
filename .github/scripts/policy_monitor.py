@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import quote
 
@@ -58,7 +59,7 @@ def request(path):
 def collection(get, path, key):
     """Refuse a partial page before using any repository data."""
     data = get(path + "?per_page=100")
-    if len(data[key]) != data["total_count"]:
+    if type(data["total_count"]) is not int or len(data[key]) != data["total_count"]:
         raise ValueError("Incomplete page")
     return data[key]
 
@@ -99,22 +100,63 @@ def bypass_actors(rows):
     return [[row["id"], row["bypass_actors"]] for row in rows]
 
 
+def installation_grant(row):
+    """Validate the fields that contribute to one installation fingerprint."""
+    identifier = row["id"]
+    selection = row["repository_selection"]
+    suspended = row["suspended_at"]
+    permissions = row["permissions"]
+    if type(identifier) is not int or identifier <= 0 or selection not in ("all", "selected"):
+        raise ValueError("Invalid installation identity or scope")
+    if suspended is not None:
+        if not isinstance(suspended, str):
+            raise TypeError("Invalid suspension time")
+        timestamp = datetime.datetime.fromisoformat(suspended.replace("Z", "+00:00"))
+        if timestamp.tzinfo is None:
+            raise ValueError("Missing suspension time zone")
+    if not isinstance(permissions, dict) or any(
+        not key.strip() or level not in ("read", "write", "admin", "none")
+        for key, level in permissions.items()
+    ):
+        raise ValueError("Invalid installation permissions")
+    return [identifier, selection, suspended is None, permissions]
+
+
 def installations(get):
-    """Represent the approved installations without recording account names or event data."""
+    """Require one distinct installation per readable row."""
     rows = collection(get, "orgs/krt-profit/installations", "installations")
     if not isinstance(rows, list):
         raise TypeError("Invalid installation inventory")
-    return [
-        None
-        if row is None
-        else [
-            row["id"],
-            row["repository_selection"],
-            row["suspended_at"] is None,
-            row["permissions"],
-        ]
-        for row in rows
-    ]
+    grants = [installation_grant(row) if row is not None else None for row in rows]
+    ids = [grant[0] for grant in grants if grant is not None]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Duplicate installation")
+    return grants
+
+
+def check_installations(expected):
+    """Compare privately supplied administration IDs with visible grants and API coverage."""
+    try:
+        values = sys.stdin.read().split()
+        if not values or any(not item.isascii() or not item.isdecimal() for item in values):
+            raise ValueError("Missing or invalid IDs")
+        ids = {int(item) for item in values}
+        if 0 in ids or len(ids) != len(values):
+            raise ValueError("Invalid or repeated IDs")
+        grants = installations(request)
+    except ERRORS:
+        raise SystemExit("Installation comparison unavailable") from None
+    visible = [grant for grant in grants if grant is not None]
+    same = ids == {grant[0] for grant in visible}
+    complete = len(grants) == len(visible)
+    policy = "unknown"
+    if visible and expected:
+        policy = "match" if fingerprint(visible) == expected else "different"
+    print(f"admin_inventory={'match' if same else 'different'}")
+    print(f"visible_grants={policy}")
+    print(f"api_complete={str(complete).lower()}")
+    if not same or policy != "match" or not complete:
+        raise SystemExit(1)
 
 
 def environments(get):
@@ -221,21 +263,34 @@ def compare(expected, observed):
     return verdicts
 
 
+class PolicyParser(argparse.ArgumentParser):
+    """Keep accidental installation IDs out of command-line errors."""
+
+    def error(self, message):
+        self.exit(2, "Invalid policy monitor arguments. See --help.\n")
+
+
 def main():
     """Publish status only. Owner comparisons also require access to hidden bypass actors."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = PolicyParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--owner", action="store_true")
-    parser.add_argument("--candidate", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--candidate", action="store_true")
+    mode.add_argument("--check-installations", action="store_true")
     args = parser.parse_args()
+    if (args.candidate or args.check_installations) and (
+        not args.owner or os.environ.get("GITHUB_ACTIONS") == "true"
+    ):
+        parser.exit(2, "This mode requires a local owner review\n")
     if args.candidate:
-        if not args.owner or os.environ.get("GITHUB_ACTIONS") == "true":
-            parser.error("Candidate generation requires a local owner review")
         candidate = observe(request, owner=True)
         if set(candidate) != set(CATEGORIES) | {"actors"} or not all(candidate.values()):
-            parser.error("Missing evidence for owner review")
+            parser.exit(2, "Missing evidence for owner review\n")
         print(json.dumps(candidate, indent=2, sort_keys=True))
         return
     expected = json.loads(BASELINE.read_text(encoding="utf-8"))
+    if args.check_installations:
+        return check_installations(expected.get("installations"))
     observed = observe(request, owner=args.owner)
     results = compare(expected, observed)
     complete = "unknown" not in results.values() and observed.get("installations") is not None

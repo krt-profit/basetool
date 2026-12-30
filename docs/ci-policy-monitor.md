@@ -71,6 +71,25 @@ A partial match or a wholly unreadable response leaves the category unknown. Nei
 clear an active alarm. Check the owner inventory and resolve the missing data with GitHub.
 Require a fresh, complete match before closing the incident.
 
+## Reconcile a missing installation locally
+
+On a trusted checkout of main, open the organization's **Installed GitHub Apps** page
+as an owner. Take each numeric installation ID from its **Configure** link. Supply the
+IDs as whitespace-separated standard input to
+`python3 .github/scripts/policy_monitor.py --owner --check-installations`. Keep the
+input private and out of shell history, CI, issues and artifacts. Use all installed
+Apps and omit pending requests. Do not copy IDs from the API into this independent list.
+
+- `admin_inventory` compares the supplied IDs with the API's visible IDs.
+- `visible_grants` compares the readable set with the reviewed installation fingerprint.
+  A difference can also reflect an omitted grant. Inspect differences privately.
+- `api_complete` requires every reported row. A null record has no verifiable identity.
+
+Only two matches with complete coverage succeed. Invalid entries or repeated IDs stop
+the check. If both comparisons match but coverage is incomplete, report the discrepancy
+to GitHub privately. Do not infer the missing identity, approve a candidate or clear
+the alarm. This check cannot substitute for the protected observation.
+
 ## Alerts and recovery
 
 The deployment role installs `basetool-ci-metrics.timer`. It reads only public GitHub workflow
