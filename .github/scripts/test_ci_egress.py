@@ -162,6 +162,100 @@ class TrialTests(unittest.TestCase):
             policy.enforce(JOB, self.approved)
 
 
+class SetupRetryTests(unittest.TestCase):
+    """Simulate temporary and permanent setup errors without using a live resolver."""
+
+    def setUp(self):
+        self.hosts = list(policy.endpoints(JOB, ENV))
+        self.temporary = policy.socket.gaierror(policy.socket.EAI_AGAIN, OTHER)
+        self.valid = [(("192.0.2.1", 443),)]
+        self.enterContext(patch.object(ipaddress.IPv4Address, "is_global", True))
+        self.enterContext(patch.object(Path, "read_text", return_value="nameserver 192.0.2.53"))
+        self.enforce = self.enterContext(patch.object(policy, "enforce", return_value=False))
+        self.resolve = self.enterContext(patch.object(policy.socket, "getaddrinfo"))
+        self.kernel = self.enterContext(patch.object(policy, "kernel"))
+        self.output = self.enterContext(redirect_stdout(io.StringIO()))
+
+    def test_setup_retries_only_the_temporarily_failed_host(self):
+        self.resolve.side_effect = [self.valid, self.temporary] + [self.valid] * (
+            len(self.hosts) - 1
+        )
+        self.assertEqual(policy.start(JOB, ENV, UID), "report")
+        expected = [self.hosts[0], self.hosts[1], *self.hosts[1:]]
+        self.assertEqual(
+            self.resolve.call_args_list,
+            [call(host, 443, type=policy.socket.SOCK_STREAM) for host in expected],
+        )
+        self.assertEqual(self.kernel.call_count, 2)
+        self.assertEqual(self.output.getvalue(), "Egress setup retry resolver\n")
+
+    def test_two_temporary_errors_exhaust_the_job_budget(self):
+        for between in ([], [self.valid]):
+            with self.subTest(between=between):
+                self.resolve.reset_mock()
+                self.resolve.side_effect = [self.temporary, *between, self.temporary]
+                self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertEqual(self.resolve.call_count, 2 + len(between))
+                self.kernel.assert_not_called()
+        self.assertNotIn(OTHER, self.output.getvalue())
+
+    def test_invalid_or_permanent_results_never_broaden_grants(self):
+        for failure in (
+            policy.socket.gaierror(policy.socket.EAI_NONAME, OTHER),
+            [],
+            [(("2001:db8::1", 443),)],
+        ):
+            for prior in ([], [self.temporary]):
+                with self.subTest(failure=failure, prior=prior):
+                    self.resolve.reset_mock()
+                    self.resolve.side_effect = [*prior, failure]
+                    self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                    self.assertEqual(self.resolve.call_count, 1 + len(prior))
+                    self.kernel.assert_not_called()
+        self.assertNotIn(OTHER, self.output.getvalue())
+
+    def test_multicast_retry_answer_is_rejected(self):
+        self.resolve.side_effect = [self.temporary, self.valid]
+        with patch.object(ipaddress.IPv4Address, "is_multicast", True):
+            self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+        self.assertEqual(self.resolve.call_count, 2)
+        self.kernel.assert_not_called()
+
+    def test_timeout_cannot_delay_setup_or_install_partial_rules(self):
+        self.resolve.side_effect = self.temporary
+        with (
+            patch.object(policy.threading, "Thread") as thread,
+            patch.object(policy.queue, "SimpleQueue") as queue,
+        ):
+            queue.return_value.get.side_effect = policy.queue.Empty
+            self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+            self.assertTrue(thread.call_args.kwargs["daemon"])
+            thread.return_value.start.assert_called_once_with()
+            timeout = queue.return_value.get.call_args.kwargs["timeout"]
+            self.assertGreater(timeout, 0)
+            self.assertLessEqual(timeout, 3)
+        self.kernel.assert_not_called()
+        self.assertNotIn(OTHER, self.output.getvalue())
+
+    def test_late_answer_is_not_installed(self):
+        self.resolve.side_effect = [self.temporary, self.valid]
+        with patch.object(policy.time, "monotonic", side_effect=[0, 0, 4]):
+            self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+        self.assertEqual(self.resolve.call_count, 2)
+        self.kernel.assert_not_called()
+
+    def test_no_retry_during_enforcement_or_boundary_comparison(self):
+        self.enforce.return_value = True
+        self.resolve.side_effect = self.temporary
+        with self.assertRaises(policy.socket.gaierror):
+            policy.start(JOB, ENV, UID)
+        with patch.object(policy, "installed_services", return_value={}):
+            self.assertEqual(policy.dns_changes(JOB, ENV), "unavailable resolver")
+        self.assertEqual(self.resolve.call_count, 2)
+        self.kernel.assert_not_called()
+        self.assertEqual(self.output.getvalue(), "")
+
+
 class DnsTests(unittest.TestCase):
     """Use synthetic resolver answers and both private chain listings."""
 

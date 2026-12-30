@@ -5247,6 +5247,10 @@ and must send no telemetry to another service.
       destination category, IP family and port class. Keep cumulative enforcement counters
       intact. A missing interval, decreasing counter or unclassified packet disqualifies
       the entire trial (`test_interval_deltas_keep_earlier_unknown_traffic_and_redact_input`).
+- [ ] During report setup only, retry the same lookup once per job on `EAI_AGAIN`.
+      Wait at most three additional seconds. Preserve all address checks and reject
+      incomplete setup. Enforcement and boundary comparisons never retry
+      (`test_setup_retries_only_the_temporarily_failed_host`).
 - [ ] In report mode re-resolve only enrolled services through the runner resolver at
       each operation boundary. Compare with the installed grants in memory. Report only
       fixed service change counts and coarse failure categories. Bound the comparison

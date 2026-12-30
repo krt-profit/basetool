@@ -67,6 +67,13 @@ packet deltas, the summary and unexpected-traffic warnings remain available.
 Incomplete readings cannot earn a trial marker. Review anomalous
 windows before considering a new destination. A policy digest change invalidates old receipts.
 
+During report setup only, the first temporary resolver error (`EAI_AGAIN`) permits one
+repeat of that same lookup per job. The runner waits at most three additional seconds.
+`Egress setup retry resolver` indicates an attempt. A timeout, another lookup failure,
+a permanent error or an invalid answer leaves observation unavailable. The runner
+validates all results before installing either chain. Enforcement and boundary
+comparisons never retry. No service is added.
+
 In report mode each boundary also uses the runner resolver for the job's enrolled
 services. Compare the effective assignments with both installed chains in memory.
 `Egress DNS` reports distinct additions and removals by service relative to setup.
