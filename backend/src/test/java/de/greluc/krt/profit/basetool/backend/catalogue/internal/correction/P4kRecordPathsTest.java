@@ -150,6 +150,9 @@ class P4kRecordPathsTest {
 
     assertThat(P4kRecordPaths.target(P4kShopDto.class, path, 1).type()).isEqualTo(String.class);
     assertThat(P4kRecordPaths.read(shop, path, 1)).isEqualTo(new P4kRecordPaths.Located("i2"));
+    assertThat(P4kRecordPaths.address(shop, path, 1))
+        .isEqualTo(P4kRecordPaths.address(shop, P4kCorrectionPath.parse("itemGuids[1]"), null))
+        .isNotEqualTo(P4kRecordPaths.address(shop, path, 0));
     assertThat(corrected.itemGuids().value())
         .containsExactly(
             new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
@@ -183,6 +186,8 @@ class P4kRecordPathsTest {
 
     assertThat(P4kRecordPaths.read(corrected, byPosition, null))
         .isEqualTo(new P4kRecordPaths.Located(25));
+    assertThat(P4kRecordPaths.address(blueprint, bySlot, null))
+        .isEqualTo(P4kCorrectionPath.parse("tiers[1].optional[1].count").segments());
     assertThat(P4kRecordPaths.read(corrected, bySlot, null))
         .isEqualTo(new P4kRecordPaths.Located(7));
     assertThat(corrected.tiers()).first().isEqualTo(blueprint.tiers().getFirst());

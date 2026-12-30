@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintFamilies;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormalizer;
+import java.text.Normalizer;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -44,7 +45,7 @@ public class BlueprintVariantFamilyResolver implements BlueprintFamilies {
    * trimmed family key never has, so an atomic key can only ever equal another atomic key built
    * from the identical magazine name — never a (whitespace-trimmed) weapon family key.
    */
-  private static final String MAGAZINE_KEY_PREFIX = " mag:";
+  public static final String MAGAZINE_KEY_PREFIX = " mag:";
 
   /** A quoted cosmetic nickname: an ASCII double-quoted run (the normalizer folds curly quotes). */
   private static final Pattern QUOTED_NICKNAME = Pattern.compile("\"[^\"]*\"");
@@ -84,7 +85,7 @@ public class BlueprintVariantFamilyResolver implements BlueprintFamilies {
    */
   @NotNull
   public String familyKey(@Nullable String name) {
-    String normalized = normalizer.normalize(name);
+    String normalized = Normalizer.normalize(normalizer.normalize(name), Normalizer.Form.NFC);
     if (normalized.isEmpty()) {
       return "";
     }

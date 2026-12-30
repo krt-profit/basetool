@@ -59,6 +59,8 @@ class LiveSyncSectionMapParityTest {
         .containsExactlyInAnyOrder("catalogue", "loaners", "starmap");
     for (String module :
         List.of(
+            "/static/js/blueprint/blueprint-overview.js",
+            "/static/js/personalinventory/personal-inventory-blueprints-recipe.js",
             "/static/js/catalogue/material-detail.js",
             "/static/js/inventory/inventory-game-item.js",
             "/static/js/hangar/hangar-list.js")) {

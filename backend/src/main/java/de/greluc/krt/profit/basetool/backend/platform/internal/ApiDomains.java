@@ -85,6 +85,7 @@ public final class ApiDomains {
           Map.entry("BasetoolErrorController", "admin-system"),
           Map.entry("BlueprintController", "blueprint"),
           Map.entry("BlueprintProductController", "blueprint"),
+          Map.entry("CatalogueCorrectionMarkerController", "catalogue"),
           Map.entry("CityController", "catalogue"),
           Map.entry("ConnectedAppsController", "exchange"),
           Map.entry("DataExportController", "identity"),

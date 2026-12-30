@@ -71,22 +71,45 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public Map<UUID, List<CatalogueCorrection>> appliedCorrections(@NotNull Kind kind) {
-    List<P4kCorrection> live =
-        corrections.findByKindAndLiftedAtIsNullAndLastAppliedRunIdIsNotNull(p4kKind(kind));
+    List<P4kCorrection> live = corrections.findExchangeCandidates(p4kKind(kind));
+    List<P4kCorrection> applied = applied(live);
+    return byRecord(applied, builds(applied));
+  }
+
+  /**
+   * Reads the markers of a catalogue page without loading the builds used only by the exchange.
+   *
+   * @param live live candidates of one kind
+   * @return the effective markers by export GUID
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Map<UUID, List<CatalogueCorrection>> pageCorrections(@NotNull List<P4kCorrection> live) {
+    return byRecord(applied(live), Map.of());
+  }
+
+  @NotNull
+  @Unmodifiable
+  private List<P4kCorrection> applied(@NotNull List<P4kCorrection> live) {
     Set<Address> curated = new HashSet<>();
     live.stream()
         .filter(correction -> correction.getSource() == P4kCorrectionSource.CURATOR)
         .forEach(correction -> curated.add(Address.of(correction)));
-    List<P4kCorrection> applied =
-        live.stream()
-            .filter(correction ->
-                correction.getSource() == P4kCorrectionSource.CURATOR
-                    || !curated.contains(Address.of(correction)))
-            .filter(CatalogueCorrectionReaderService::replacesItsRawValue)
-            .filter(this::reachesNoGameText)
-            .sorted(BY_ADDRESS)
-            .toList();
-    Map<UUID, CatalogueCorrection.Build> builds = builds(applied);
+    return live.stream()
+        .filter(correction ->
+            correction.getSource() == P4kCorrectionSource.CURATOR
+                || !curated.contains(Address.of(correction)))
+        .filter(CatalogueCorrectionReaderService::replacesItsRawValue)
+        .filter(this::reachesNoGameText)
+        .sorted(BY_ADDRESS)
+        .toList();
+  }
+
+  @NotNull
+  @Unmodifiable
+  private Map<UUID, List<CatalogueCorrection>> byRecord(
+      @NotNull List<P4kCorrection> applied, @NotNull Map<UUID, CatalogueCorrection.Build> builds) {
     Map<UUID, List<CatalogueCorrection>> byRecord = new HashMap<>();
     for (P4kCorrection correction : applied) {
       JsonNode raw =
@@ -138,7 +161,9 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
    */
   private static boolean replacesItsRawValue(@NotNull P4kCorrection correction) {
     String seen = correction.getLastSeenRawValue();
-    return seen != null && !seen.equals(correction.getCorrectedValue());
+    return !correction.isReplacementPending()
+        && seen != null
+        && !seen.equals(correction.getCorrectedValue());
   }
 
   /**
@@ -163,7 +188,7 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
   }
 
   /**
-   * Reads the build of every run that last applied one of the corrections. *
+   * Reads the build of every run that last applied one of the corrections.
    *
    * @param applied the corrections
    * @return the builds by run id
@@ -206,6 +231,7 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
             && !correction.getRawValue().equals(correction.getLastSeenRawValue());
     return new CatalogueCorrection(
         correction.getFieldPath(),
+        Objects.requireNonNullElse(correction.getPlacementPath(), correction.getFieldPath()),
         correction.getListIndex(),
         raw,
         correction.getCreatedAt(),

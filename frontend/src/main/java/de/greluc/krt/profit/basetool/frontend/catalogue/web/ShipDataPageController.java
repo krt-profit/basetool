@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueCorrectionBackendClient.Kind;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.LoanerMatrixBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.ShipTypeLoanerBackendClient;
@@ -107,6 +108,8 @@ public class ShipDataPageController {
   /** Tells whether the viewer is an administrator, who alone sees the banner. */
   private final FrontendAuthHelperService authHelper;
 
+  private final CatalogueCorrectionMarkers markers;
+
   /**
    * Renders the ship catalogues together or one requested fragment (REQ-ADMIN-001). Only a full
    * page uses the error banner for a failed catalogue read.
@@ -182,11 +185,14 @@ public class ShipDataPageController {
    * @param paging the requested page, size and search
    */
   private void addShipTypePage(@NotNull Model model, @NotNull CatalogueListPaging paging) {
-    paging.addTo(
-        model,
-        "shipTypes",
-        listClient.shipTypes(paging.query(), paging.page(), paging.size()),
-        PATH);
+    PageResponse<ShipTypeDto> response =
+        listClient.shipTypes(paging.query(), paging.page(), paging.size());
+    paging.addTo(model, "shipTypes", response, PATH);
+    if (response != null && response.content() != null) {
+      model.addAttribute(
+          "correctionMarkers",
+          markers.records(Kind.SHIP, response.content().stream().map(ShipTypeDto::id).toList()));
+    }
     model.addAttribute(
         LOANERS,
         SectionFallback.load(

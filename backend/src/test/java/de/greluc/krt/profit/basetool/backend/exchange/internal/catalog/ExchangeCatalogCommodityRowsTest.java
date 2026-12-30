@@ -377,6 +377,7 @@ class ExchangeCatalogCommodityRowsTest {
   private static CatalogueCorrection correction(String path, JsonNode raw) {
     return new CatalogueCorrection(
         path,
+        path,
         null,
         raw,
         CORRECTED,

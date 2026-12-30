@@ -5146,6 +5146,20 @@ One correction per address and source is live (`uq_p4k_correction_live`); a lift
 with who lifted it and when. A changed reason or evidence keeps the earlier one in the
 correction's reason history (`p4k_correction_reason_history`) with who replaced it and when.
 
+A target change after an APPLY keeps the last applying run and the raw observation.
+`p4k_correction.replacement_pending` hides the marker until a run applies the replacement.
+Changing the reason alone updates a visible marker immediately. V804 identifies outstanding
+curator edits through the changed fields recorded after that run in the catalogue audit trail.
+The scmdb overlay updates its values within the APPLY itself.
+V805 checks the order and targets of retained correction reports. It compares steps
+within the same import run, record kind and GUID. The migration stages active corrections,
+relevant steps and their resolved paths in temporary tables that expire at commit.
+The upgrade test covers 2,500 steps across 1,250 items under a 30-second limit per statement.
+
+An applied target that contradicts the current replacement keeps its marker hidden even if the
+audit event has expired. Redacted values and a shared truncated prefix alone cannot
+establish such a mismatch. A fresh APPLY records the full observation.
+
 The author, the lifter and who replaced a reason outlive their accounts as catalogue acts: never
 merged, exported to the member as their own acts (`catalogueCorrectionsMade`,
 `catalogueCorrectionReasonsReplaced`, REQ-SEC-058) and set to the sentinel id three years after
@@ -5238,6 +5252,10 @@ nothing:
   and a stored correction of one opens the case.
 - **A `null` at a path that ends at a list entry**, which a stored correction may hold, reaches
   nothing.
+
+Resolve a selector against the record at that step. Use the original export entry at
+the resolved position for the raw value, accounting for removals in enclosing lists.
+The review case and report keep the correction's declared path.
 
 Each replaced value is a `CORRECTED` row of the run's change report with the field path and index,
 the raw and the corrected value; a game text's row carries neither value. A preview applies and
@@ -5443,7 +5461,9 @@ a review case `SCMDB_ENTRY_UNMAPPED`, among them a label of a blueprint that pro
 entry whose corrected record the export does not list rests, like a correction (REQ-P4K-094), and
 for a label that record is the produced item. `blueprintPools` and `contracts` entries are stored
 and counted only.
-On the same address a curator's correction wins (REQ-P4K-092); when the two values differ, a case
+A curator's correction wins at the same address (REQ-P4K-092), including when a selector
+and an index identify the same scalar. Preserve that resolved target when replaying the
+record without the displaced scmdb correction. When the two values differ, a case
 `SCMDB_CURATOR_DIFFERS` about the curator's correction opens. Both cases settle like the other
 correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`.
 
@@ -5504,7 +5524,7 @@ a peer's page follows without a reload.
 [ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
 #3108
 
-### REQ-P4K-108 — curators keep the corrections on their own page
+### REQ-P4K-108 — curators manage corrections and members see applied values
 
 `/admin/p4k-corrections` (`CATALOGUE_CORRECT`, palette and the tabs of the P4K import page) lists
 the live corrections, or the lifted ones, 25 per page, narrowed by source, kind, record GUID and
@@ -5519,21 +5539,65 @@ The import page links to it: a correction's review case opens its correction, a 
 the record's corrections, and any other change of a correctable record a new correction of that
 record. Each write updates the list in place and announces the section `corrections` of the room
 `catalogue-admin` after the commit (REQ-FE-015); a peer's page reloads its list, and a stale
-version shows the problem and the row's current state. Chips on member pages that mark a
-corrected value are not part of this page (#3100).
+version shows the problem and the row's current state.
+
+Item and material details, ship data, the blueprint overview and personal blueprints mark applied
+corrections with an expandable chip. Its tooltip and details identify the field, list index where
+applicable, raw value from the latest applying run, source and reason in the display language.
+Use the other language for a missing translation and identify an absent reason explicitly. The
+source is the catalogue curator or scmdb. The member sees neither the author nor an evidence URL.
+
+A marker belongs to the last run that saw the record. Resolve named selectors and list indices
+against the record at each applied step. If a later step replaces or removes the same field or
+an enclosing entry, keep both steps in the import report and suppress the superseded marker
+until another APPLY makes it effective. Removing a sibling leaves the marker in place.
+On upgrade, use the order of the retained `CORRECTED` report entries to identify earlier
+changes that a later step may have overwritten. Where a named selector or a shortened value
+makes the match ambiguous, defer the affected marker until the next APPLY. This includes
+a selector redirected to a different raw entry by a preceding removal, rename or replacement. The upgrade
+cannot reconstruct steps outside the retained reports.
+The raw value must be a JSON scalar,
+including JSON null. Apply the source precedence and active-value checks of
+[REQ-CATX-015](catalogue-exchange.md). A corrected display name may be marked on a member page.
+Its raw name stays inside the Basetool. Other game texts stay unmarked.
+On the inventory item page a catalogue refresh replaces the heading, manufacturer and
+browser title together with the markers. The page has a single heading after each swap.
+The overview groups the recipes by variant family (REQ-INV-012). Each corrected variant names
+its own recipe. The personal view matches the exact product of the selected entry.
+The shared family index keeps the original output spellings for products without a GUID.
+A name lookup reads only corrections for those spellings on the requested page.
+A failed lookup shows one warning for the
+affected section. The ordinary page permissions apply. Reads are batched by up to 100 local ids
+or product keys and disclose no ownership. They change no state.
+A product key contains 1–255 Unicode code points after the name is trimmed and NFC-normalized
+(REQ-API-024). A magazine family carries the additional literal prefix ` mag:`, including the
+leading space. The lookup and the response preserve that prefix. An ordinary name starting with
+`mag:` counts those four characters toward the limit.
+The personal blueprint editor reads a single owned row by its stable id, resolves its current
+product key and returns 404 for a foreign or missing row.
 
 **Acceptance**
 
 - [x] A curator creates, changes and lifts a correction without a reload; a peer's list follows.
 - [x] A link from a review case or a change opens the page on that correction or record.
 - [x] A member without `CATALOGUE_CORRECT` gets `403` on the page and every relay.
+- [x] Applied corrections appear on the corresponding member records and recipe variants.
+- [x] A catalogue update refreshes the markers in place. Pending, superseded and lifted
+  corrections do not label a record.
 
 **Enforced by:** `AdminP4kCorrectionsPageControllerMvcTest`, `AdminP4kImportPageControllerMvcTest`,
-`CatalogueAdminLiveSyncTest`, `LiveSyncSectionMapParityTest`, `P4kCorrectionsE2eTest` · **Code:**
+`CatalogueAdminLiveSyncTest`, `LiveSyncSectionMapParityTest`, `P4kCorrectionsE2eTest`,
+`CatalogueCorrectionMarkerControllerMvcTest`, `CatalogueCorrectionBackendClientTest`,
+`V804CorrectionReplacementsMigrationTest`, `P4kCorrectionOverlayTest`,
+`P4kItemPortImportTest`, `P4kResourceTypeImportTest`,
+`BlueprintOverviewPageControllerMvcTest`, `PersonalInventoryBlueprintsPageControllerMvcTest`,
+`CatalogueEnrichmentE2eTest` · **Code:**
 `AdminP4kCorrectionsPageController`, `AdminP4kCorrectionRelayController`,
 `P4kCorrectionBackendClient`, `p4k-corrections.js`,
-`p4k-corrections-link.js`, `CatalogueAdminLiveSync` · **ADR:**
-[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3093
+`p4k-corrections-link.js`, `CatalogueAdminLiveSync`, `CatalogueCorrectionMarkerService`,
+`CatalogueCorrectionMarkers`, `correction-markers.html` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3093, #2899
+
 ### REQ-P4K-100 — a fuel tank's capacity is stored per item and shown on its page
 
 The reduced catalogue of p4kx 0.5.3 lists the resource containers of every fuel tank in

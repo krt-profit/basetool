@@ -70,7 +70,7 @@ record ExchangeCatalogResourceTypePlacement(
     if (correction.index() != null) {
       return null;
     }
-    String path = correction.exportPath();
+    String path = correction.placementPath();
     if (VALIDATE.equals(path)) {
       return !publicOnly || type.validateDefaultCargoBox().unencrypted()
           ? TYPE + "/validateDefaultCargoBox"

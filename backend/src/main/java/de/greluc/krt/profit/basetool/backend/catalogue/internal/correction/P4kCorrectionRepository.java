@@ -45,13 +45,24 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   List<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtAscIdAsc();
 
   /**
-   * Reads the live corrections of a kind that an APPLY applied at least once, the candidates of the
-   * exchange's correction markers (REQ-CATX-015).
+   * Reads marker candidates, matching the latest record run for the kinds shared with scmdb.
    *
    * @param kind the kind
    * @return the corrections, in no particular order
    */
-  List<P4kCorrection> findByKindAndLiftedAtIsNullAndLastAppliedRunIdIsNotNull(P4kKind kind);
+  @Query(
+      """
+      SELECT c FROM P4kCorrection c
+      WHERE c.kind = :kind AND c.liftedAt IS NULL AND c.lastAppliedRunId IS NOT NULL
+        AND (c.placementPath IS NOT NULL OR c.fieldPath NOT LIKE '%[%')
+        AND (c.kind <> de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind.ITEM
+             OR EXISTS (SELECT i.id FROM GameItem i
+                        WHERE i.p4kUuid = c.recordGuid AND i.p4kSeenRunId = c.lastAppliedRunId))
+        AND (c.kind <> de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind.BLUEPRINT
+             OR EXISTS (SELECT b.id FROM Blueprint b
+                        WHERE b.p4kUuid = c.recordGuid AND b.p4kSeenRunId = c.lastAppliedRunId))
+      """)
+  List<P4kCorrection> findExchangeCandidates(@Param("kind") P4kKind kind);
 
   /**
    * Returns when any correction was last written: created, changed or lifted, each of which stamps

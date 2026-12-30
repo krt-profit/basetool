@@ -233,6 +233,7 @@ class ExchangeCatalogManufacturerRowsTest {
   private static CatalogueCorrection correction(String path) {
     return new CatalogueCorrection(
         path,
+        path,
         null,
         StringNode.valueOf("AEGIS"),
         CORRECTED,

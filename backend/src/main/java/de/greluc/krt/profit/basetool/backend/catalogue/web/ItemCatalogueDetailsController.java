@@ -34,9 +34,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/game-items")
 @RequiredArgsConstructor
-@PreAuthorize(
-    "hasAnyRole('" + Roles.ADMIN + "','" + Roles.LOGISTICIAN + "','" + Roles.KRT_MEMBER + "')")
+@PreAuthorize(ItemCatalogueDetailsController.ITEM_ACCESS)
 public class ItemCatalogueDetailsController {
+
+  /** The role gate shared by item details and their correction markers. */
+  static final String ITEM_ACCESS =
+      "hasAnyRole('" + Roles.ADMIN + "','" + Roles.LOGISTICIAN + "','" + Roles.KRT_MEMBER + "')";
+
   private final ItemCatalogueDetailsService service;
 
   /**

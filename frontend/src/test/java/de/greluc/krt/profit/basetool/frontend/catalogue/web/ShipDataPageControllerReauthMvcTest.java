@@ -54,7 +54,8 @@ class ShipDataPageControllerReauthMvcTest {
                 mock(CatalogueListBackendClient.class),
                 mock(LoanerMatrixBackendClient.class),
                 mock(ShipTypeLoanerBackendClient.class),
-                mock(FrontendAuthHelperService.class)));
+                mock(FrontendAuthHelperService.class),
+                mock(CatalogueCorrectionMarkers.class)));
     ReauthPageMvc.signInMember();
   }
 

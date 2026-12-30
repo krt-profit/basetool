@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendC
 import de.greluc.krt.profit.basetool.frontend.blueprint.web.AdminBlueprintsPageController;
 import de.greluc.krt.profit.basetool.frontend.blueprint.web.AdminDefaultBlueprintsPageController;
 import de.greluc.krt.profit.basetool.frontend.blueprint.web.PersonalInventoryBlueprintsPageController;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.client.PersonalInventoryBackendClient;
@@ -125,7 +126,8 @@ class TypeaheadQueryLoggingTest {
     ListAppender<ILoggingEvent> appender = capture(PersonalInventoryBlueprintsPageController.class);
 
     assertThat(
-            new PersonalInventoryBlueprintsPageController(new BlueprintBackendClient(client))
+            new PersonalInventoryBlueprintsPageController(
+                    new BlueprintBackendClient(client), mock(CatalogueCorrectionMarkers.class))
                 .search(FORGED_QUERY, 25))
         .isEmpty();
 

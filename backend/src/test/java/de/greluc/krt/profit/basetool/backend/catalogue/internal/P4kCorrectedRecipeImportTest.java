@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogBlueprintRows;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -71,6 +72,7 @@ class P4kCorrectedRecipeImportTest {
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private BlueprintRepository blueprintRepository;
+  @Autowired private ExchangeCatalogBlueprintRows exchange;
 
   private P4kImportRuns runs;
   private Blueprint blueprint;
@@ -411,6 +413,27 @@ class P4kCorrectedRecipeImportTest {
 
     assertStored(correction, runId);
     assertThat(quantities()).containsExactly(SCU, 0.02);
+  }
+
+  @Test
+  void aCorrectedCostMarksTheRecipeWhenItsTierBecomesFirst() {
+    secondTier();
+    String path = "tiers[1].mandatory.options[0].options[0].quantityScu";
+    correct(path, null, "0.09");
+    correct("tiers", 0, "null");
+
+    apply();
+
+    assertThat(quantities()).containsExactly(0.09, 0.02);
+    var row = P4kTestMemberRows.blueprint(exchange, ARMS);
+    assertThat(row.recipe()).isNotNull();
+    assertThat(row.corrections())
+        .singleElement()
+        .satisfies(marker -> {
+          assertThat(marker.exportPath()).isEqualTo(path);
+          assertThat(marker.pointer()).isEqualTo("/recipe");
+          assertThat(marker.raw().asDouble()).isEqualTo(SCU);
+        });
   }
 
   @Test

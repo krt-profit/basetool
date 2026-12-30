@@ -19,19 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionPath.Segment;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPartlyRead;
+import java.util.List;
 import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What a correction reaches in its record before the overlay changes it.
+ * A typed correction whose selectors are resolved at each application.
  *
  * @param correction the correction
  * @param path its parsed path
  * @param index its list index, or {@code null}
- * @param target the value's type, {@code null} when the correction reaches nothing
- * @param raw the raw value
+ * @param target the value's type, {@code null} for an invalid path or replacement
  * @param value the corrected value
  */
 record P4kPlannedCorrection(
@@ -39,7 +40,6 @@ record P4kPlannedCorrection(
     @NotNull P4kCorrectionPath path,
     @Nullable Integer index,
     P4kRecordPaths.@Nullable Target target,
-    @Nullable Object raw,
     @Nullable Object value) {
 
   /**
@@ -53,7 +53,7 @@ record P4kPlannedCorrection(
   @NotNull
   static P4kPlannedCorrection missing(
       @NotNull P4kCorrection correction, @NotNull P4kCorrectionPath path, @Nullable Integer index) {
-    return new P4kPlannedCorrection(correction, path, index, null, null, null);
+    return new P4kPlannedCorrection(correction, path, index, null, null);
   }
 
   /**
@@ -68,9 +68,10 @@ record P4kPlannedCorrection(
   /**
    * Tells whether the correction removes a list entry the catalogue names but does not give.
    *
+   * @param raw the value the export states for the addressed entry
    * @return {@code true} for the removal of a missing entry of a {@link P4kPartlyRead} part
    */
-  boolean removesUnread() {
+  boolean removesUnread(@Nullable Object raw) {
     return removal()
         && raw == null
         && P4kPartlyRead.class.isAssignableFrom(Objects.requireNonNull(target).holder());
@@ -96,21 +97,58 @@ record P4kPlannedCorrection(
   }
 
   /**
+   * The original export entry reached by a correction.
+   *
+   * @param address its positional path before any removals
+   * @param raw its value in the export, including a possible null
+   */
+  record Observation(@NotNull P4kCorrectionPath address, @Nullable Object raw) {}
+
+  /**
+   * A successful write and its original export entry.
+   *
+   * @param record the record after the write
+   * @param address the positional path immediately before the write
+   * @param observation the original export entry
+   * @param replacement the replacement with the export's origins
+   */
+  record Change(
+      @NotNull Record record,
+      @NotNull List<Segment> address,
+      @NotNull Observation observation,
+      @Nullable Object replacement) {}
+
+  /**
    * Applies the correction to its record.
    *
+   * @param raw the record in the export
    * @param record the record with the corrections before this one
-   * @return the corrected record, or {@code null} when the correction reaches nothing in it or the
-   *     record cannot hold the value
+   * @param effective tracks list shifts from earlier removals
+   * @return the change, or {@code null} when the correction reaches nothing in it or the record
+   *     cannot hold the value
    */
   @Nullable
-  Record applyTo(@NotNull Record record) {
-    if (target == null || P4kRecordPaths.read(record, path, index) == null) {
+  Change applyTo(
+      @NotNull Record raw, @NotNull Record record, @NotNull P4kEffectiveCorrections effective) {
+    if (target == null) {
+      return null;
+    }
+    List<Segment> address = P4kRecordPaths.address(record, path, index);
+    if (address == null) {
+      return null;
+    }
+    var original = new P4kCorrectionPath(effective.originalAddress(address));
+    P4kRecordPaths.Located located = P4kRecordPaths.read(raw, original, null);
+    if (located == null) {
       return null;
     }
     try {
-      return removal()
-          ? P4kRecordPaths.remove(record, path, Objects.requireNonNull(index))
-          : P4kRecordPaths.replace(record, path, index, value);
+      Object replacement = P4kCorrectedOrigins.carry(value, located.value());
+      Record next =
+          removal()
+              ? P4kRecordPaths.remove(record, path, Objects.requireNonNull(index))
+              : P4kRecordPaths.replace(record, path, index, replacement);
+      return new Change(next, address, new Observation(original, located.value()), replacement);
     } catch (IllegalArgumentException _) {
       return null;
     }

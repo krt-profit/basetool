@@ -250,6 +250,19 @@ await test('a successful write re-renders the named sections and broadcasts once
     assert.deepEqual(h.ui.successes, ['Saved']);
 });
 
+await test('a failed section refresh reports only the affected container', async () => {
+    const h = harness([], {}, ['frag-a']);
+    const config = declaration();
+    const unavailable = [];
+    for (const section of Object.values(config.sections)) {
+        section.onError = (container) => unavailable.push(container.id);
+    }
+    const sections = h.krtPageSections.create(config);
+    await sections.refresh(['a', 'b'], { broadcast: false });
+    assert.deepEqual(unavailable, ['a']);
+    assert.equal(h.elements['#b'].innerHTML, 'fresh frag-b');
+});
+
 await test('a 409 shows the conflict confirm and neither re-renders nor broadcasts', async () => {
     const h = harness([
         new Response('{"code":"OPTIMISTIC_LOCK","detail":"stale"}', {

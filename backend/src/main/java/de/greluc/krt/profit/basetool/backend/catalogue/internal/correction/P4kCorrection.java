@@ -144,11 +144,22 @@ public class P4kCorrection extends AbstractEntity<UUID> {
   @Nullable
   private UUID madeAgainstRunId;
 
+  /** The positional path of a selected field in the stored record. */
+  @OptimisticLock(excluded = true)
+  @Column(name = "placement_path", columnDefinition = "TEXT")
+  @Nullable
+  private String placementPath;
+
   /** The last run that applied the correction and saw its raw value. */
   @OptimisticLock(excluded = true)
   @Column(name = "last_applied_run_id")
   @Nullable
   private UUID lastAppliedRunId;
+
+  /** Whether an edited or superseded replacement still needs an APPLY that leaves it in effect. */
+  @OptimisticLock(excluded = true)
+  @Column(name = "replacement_pending", nullable = false)
+  private boolean replacementPending;
 
   /** When the correction was lifted, {@code null} while it is live. */
   @Column(name = "lifted_at")
@@ -169,6 +180,21 @@ public class P4kCorrection extends AbstractEntity<UUID> {
   @OrderColumn(name = "position")
   @NotNull
   private List<P4kCorrectionReasonVersion> reasonHistory = new ArrayList<>();
+
+  /**
+   * Replaces the target while retaining the last run and its observations.
+   *
+   * @param replacement the canonical JSON of the new target
+   * @return whether the target changed
+   */
+  public boolean replaceValue(@NotNull String replacement) {
+    if (replacement.equals(correctedValue)) {
+      return false;
+    }
+    correctedValue = replacement;
+    replacementPending = lastAppliedRunId != null;
+    return true;
+  }
 
   /**
    * Whether the correction is live.

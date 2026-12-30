@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogItemRows;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.HashMap;
 import java.util.List;
@@ -88,6 +89,7 @@ class P4kDefaultMountImportTest {
   @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private GameItemDefaultMountRepository mountRepository;
+  @Autowired private ExchangeCatalogItemRows exchange;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
   @Autowired private EntityManagerFactory entityManagerFactory;
 
@@ -269,6 +271,38 @@ class P4kDefaultMountImportTest {
 
     assertThat(stored(LASER)).isEqualTo(before);
     assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void anIndexedCountMarksItsVehicleAfterAnEmptyMountIsOmitted() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':0,'uneditable':0")
+            + ","
+            + vehicle(RELIANT, "'editable':1,'uneditable':3")
+            + "]}");
+    String path = "defaultMounts.vehicles[1].editable";
+    correct(path, "2");
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    var item = P4kTestMemberRows.item(exchange, LASER);
+    assertThat(item.defaultMounts())
+        .singleElement()
+        .satisfies(mount -> {
+          assertThat(mount.vehicleGuid()).isEqualTo(RELIANT);
+          assertThat(mount.editable()).isEqualTo(2);
+        });
+    assertThat(item.corrections())
+        .singleElement()
+        .satisfies(marker -> {
+          assertThat(marker.exportPath()).isEqualTo(path);
+          assertThat(marker.pointer()).isEqualTo("/defaultMounts/0/editable");
+          assertThat(marker.raw().asInt()).isEqualTo(1);
+        });
   }
 
   @Test

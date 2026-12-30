@@ -135,7 +135,8 @@ public class PersonalBlueprintOverviewService {
    */
   @NotNull
   public List<BlueprintOverviewOwnerDto> listOwnersForProduct(String familyKey) {
-    Set<String> productKeys = familyCatalog.familyIndex().getOrDefault(familyKey, Set.of());
+    Set<String> productKeys =
+        familyCatalog.familyIndex().productsByFamily().getOrDefault(familyKey, Set.of());
     if (productKeys.isEmpty()) {
       return List.of();
     }

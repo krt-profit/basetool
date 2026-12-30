@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.technical;
 
 import java.text.Normalizer;
 import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -91,6 +92,28 @@ public final class StringNormalization {
   @Contract(value = "null -> null", pure = true)
   public static @Nullable String trimToNull(@Nullable String value) {
     return (value == null || value.isBlank()) ? null : value.strip();
+  }
+
+  /**
+   * Normalizes an inbound key while preserving an exact optional prefix (REQ-API-024).
+   *
+   * @param value the raw key
+   * @param prefix the literal prefix to recognize before trimming
+   * @return the prefixed or ordinary key, or {@code null} for a missing or blank name
+   * @throws IllegalArgumentException if the normalized key exceeds the free-text limit
+   */
+  @Contract(value = "null, _ -> null", pure = true)
+  public static @Nullable String normalizePrefixedKey(
+      @Nullable String value, @NotNull String prefix) {
+    if (value == null) {
+      return null;
+    }
+    int offset = value.startsWith(prefix) ? prefix.length() : 0;
+    String name = normalize(value.substring(offset), MAX_FREE_TEXT_LENGTH - offset, true);
+    if (name == null || name.isBlank()) {
+      return null;
+    }
+    return offset == 0 ? name : prefix + name;
   }
 
   /**

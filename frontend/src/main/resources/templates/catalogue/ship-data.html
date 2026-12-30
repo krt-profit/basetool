@@ -65,6 +65,7 @@
 
         <div id="ship-types-results" class="card card--flush">
             <th:block th:fragment="shipTypesResults">
+            <th:block th:replace="~{catalogue/fragments/correction-markers :: unavailable(${correctionMarkers})}"></th:block>
             <th:block th:if="${loaners != null and !loaners.available()}">
                 <div th:replace="~{kernel/fragments/components :: alert('warning', 'shipdata.loaners.unavailable', null)}"></div>
             </th:block>
@@ -96,6 +97,7 @@
                                               th:text="#{catalogue.hidden}">Ausgeblendet</span>
                                     </span>
                                 </div>
+                                <th:block th:replace="~{catalogue/fragments/correction-markers :: markers(${correctionMarkers}, ${st.id})}"></th:block>
                             </td>
                             <td th:replace="~{catalogue/fragments/ship-data-loaners :: cell(${loaners}, ${st.id})}">Loaner</td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>

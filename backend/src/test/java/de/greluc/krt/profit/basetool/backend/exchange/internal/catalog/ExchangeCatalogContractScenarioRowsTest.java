@@ -294,6 +294,7 @@ class ExchangeCatalogContractScenarioRowsTest {
       String path, @Nullable Integer index, JsonNode raw) {
     return new CatalogueCorrection(
         path,
+        path,
         index,
         raw,
         CORRECTED,

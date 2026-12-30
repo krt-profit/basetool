@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.web;
 
+import static de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintVariantFamilyResolver.MAGAZINE_KEY_PREFIX;
+
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintOverviewService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
+import de.greluc.krt.profit.basetool.technical.PrefixPreservingStringEditor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -31,10 +34,13 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -57,6 +63,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PersonalBlueprintOverviewController {
 
   private final PersonalBlueprintOverviewService service;
+
+  @InitBinder("productKey")
+  static void bindProductKey(@NotNull WebDataBinder binder) {
+    binder.registerCustomEditor(
+        String.class, new PrefixPreservingStringEditor(MAGAZINE_KEY_PREFIX));
+  }
 
   /**
    * Lists the blueprints owned among the members of the caller's oversight org units, one row per

@@ -1678,6 +1678,13 @@ authoritative.
 Material details and ship summaries retain their existing access gates and add read-only
 source facts. These reads grant no editing permission and expose no third-party exchange surface.
 
+`GET /api/v1/catalogue/correction-markers/{kind}` requires the same item roles for `ITEM`
+and an authenticated caller for `MATERIAL` and `SHIP`.
+`POST /api/v1/blueprints/products/correction-markers` is an authenticated read by product
+or family key (REQ-INV-012). Both return corrections without authors, evidence or ownership data.
+`GET /api/v1/personal-blueprints/{id}/correction-markers` reads only the caller's own entry
+and returns 404 for a missing or foreign id (REQ-P4K-108).
+
 `GET /api/v1/ship-types/{id}/loadout` and its `/fitting-items` read serve a ship type's default
 loadout ports and the items each port takes by the fit rule (REQ-P4K-103) to the same audience:
 `ADMIN`, `LOGISTICIAN` and `KRT_MEMBER`. They are read-only.

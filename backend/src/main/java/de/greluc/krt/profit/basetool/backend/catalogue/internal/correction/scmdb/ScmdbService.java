@@ -161,6 +161,7 @@ public class ScmdbService {
         P4kCorrectionAudit.details(correction));
     audit(CatalogueAuditEventType.CATALOGUE_SCMDB_DISABLED, saved);
     adminLiveSync.scmdbChanged();
+    adminLiveSync.markerChanged(correction);
     return ScmdbDisableDto.of(saved);
   }
 

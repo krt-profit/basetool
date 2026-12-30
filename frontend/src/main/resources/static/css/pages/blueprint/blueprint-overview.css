@@ -1,6 +1,10 @@
 @layer base, components, page, utilities;
 
 @layer page {
+    main:not(:has([data-list-total])) [data-list-count-for='bp-overview-results'] {
+        display: none;
+    }
+
     .bpo-filter-form {
         margin: 0;
     }

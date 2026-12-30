@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprin
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintRecipeResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintService;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintUpdateRequest;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionMarkersDto;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
@@ -216,6 +217,25 @@ public class PersonalBlueprintController {
   })
   public PersonalBlueprintBulkDeleteResult deleteAll(@CurrentUserId UUID ownerUserId) {
     return new PersonalBlueprintBulkDeleteResult(service.deleteAllOwn(ownerUserId));
+  }
+
+  /**
+   * Reads the applied corrections of the recipes of one owned blueprint.
+   *
+   * @param id the owned-blueprint entry id
+   * @param ownerUserId the caller's user id
+   * @return the correction markers keyed by the owned entry id
+   */
+  @GetMapping("/{id}/correction-markers")
+  @Operation(summary = "Read the recipe corrections of an owned blueprint.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Markers keyed by owned entry id."),
+    @ApiResponse(responseCode = "401", description = "Authentication required."),
+    @ApiResponse(responseCode = "404", description = "Not found or not owned by caller.")
+  })
+  public CatalogueCorrectionMarkersDto ownedCorrectionMarkers(
+      @PathVariable UUID id, @CurrentUserId UUID ownerUserId) {
+    return service.correctionsForOwn(ownerUserId, id);
   }
 
   /**

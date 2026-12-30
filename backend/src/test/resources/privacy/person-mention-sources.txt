@@ -314,6 +314,7 @@ exempt-column|p4k_correction.corrected_value
 exempt-column|p4k_correction.field_path
 exempt-column|p4k_correction.kind
 exempt-column|p4k_correction.last_seen_raw_value
+exempt-column|p4k_correction.placement_path
 exempt-column|p4k_correction.raw_value
 exempt-column|p4k_correction.source
 exempt-column|p4k_import_job.error_message

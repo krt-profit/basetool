@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionMarkersDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -85,6 +86,7 @@ public class PersonalBlueprintService {
   private final PersonalBlueprintRepository repository;
   private final PersonalBlueprintMapper mapper;
   private final BlueprintProductService blueprintProductService;
+  private final BlueprintProductCorrections productCorrections;
   private final GameItemRepository gameItemRepository;
   private final DefaultBlueprintKeyService defaultBlueprintKeyService;
   private final AuditRecorder auditRecorder;
@@ -285,6 +287,23 @@ public class PersonalBlueprintService {
     }
     log.info("Cleared {} personal blueprint(s) for ownerUserId={}", removed, ownerUserId);
     return removed;
+  }
+
+  /**
+   * Reads the current product's recipe corrections under the stable owned-blueprint id.
+   *
+   * @param ownerUserId the caller's user id
+   * @param id the owned-blueprint entry id
+   * @return the markers keyed by entry id, empty for an uncorrected product
+   * @throws NotFoundException if the entry is missing or belongs to someone else
+   */
+  @NotNull
+  public CatalogueCorrectionMarkersDto correctionsForOwn(
+      @NotNull UUID ownerUserId, @NotNull UUID id) {
+    String key = loadOwn(ownerUserId, id).getProductKey();
+    var markers = productCorrections.markers(List.of(key)).byRecord().get(key);
+    return new CatalogueCorrectionMarkersDto(
+        markers == null ? Map.of() : Map.of(id.toString(), markers));
   }
 
   /**

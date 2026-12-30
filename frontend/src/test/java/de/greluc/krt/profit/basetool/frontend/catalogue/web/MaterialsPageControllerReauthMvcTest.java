@@ -42,7 +42,9 @@ class MaterialsPageControllerReauthMvcTest {
 
   @BeforeEach
   void setUp() {
-    mockMvc = ReauthPageMvc.standalone(new MaterialsPageController(client));
+    mockMvc =
+        ReauthPageMvc.standalone(
+            new MaterialsPageController(client, mock(CatalogueCorrectionMarkers.class)));
     ReauthPageMvc.signInMember();
   }
 

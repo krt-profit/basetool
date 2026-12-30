@@ -2490,6 +2490,10 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
 | `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091). The aggregates of the stop ratings (REQ-TRADE-118); a member's own reports are theirs alone (REQ-TRADE-119), `POST …/ratings/reset` is `ADMIN` only (REQ-TRADE-120). The member's running flight and flight history are theirs alone; another member's id answers as an unknown one (REQ-TRADE-133, REQ-TRADE-150) |
 
+The applied markers at `/api/v1/catalogue/correction-markers/*` (REQ-P4K-108) describe shared
+catalogue records and revalidate. The markers of an owned blueprint stay under
+`/api/v1/personal-blueprints/**` and use `private, no-store`.
+
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
 `material-external-aliases`, `materials`, `missions`, `org-hierarchy`, `org-units`, `outposts`,
@@ -5897,7 +5901,10 @@ searched `(area, table, column, idColumn, linkKind)`, and `exemptColumns()`,
 `exemptButMayHoldNames()` and `exemptTables()` name what is left out.
 `privacy.internal.PersonMentionRegistry` orders the union by area, table and column and refuses a
 column declared twice; `PersonMentionOwnershipTest` holds each source to the module that owns the
-tables it names. The notification module searches stored org-unit display names because a name
+tables it names. The catalogue excludes `p4k_correction.placement_path` alongside `field_path`.
+The importer derives this address from structured catalogue selectors and list positions.
+The reasons and evidence links of corrections remain searchable, including their history.
+The notification module searches stored org-unit display names because a name
 can remain in an inbox after the unit is renamed. The unit-kind and role-audience codes are
 exempt. It is a list rather than a reflection sweep
 because "every column of type text" would include ~200 columns of catalogue data synced from UEX and

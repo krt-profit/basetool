@@ -592,7 +592,15 @@ The two tables share the `catalogue` room and key. Focus in either table holds b
 Each waits independently for its local refresh, so updating the ship types cannot consume a
 change to the manufacturers. A successful local swap rechecks both tables for changes that
 arrived after the read started, including those held by focus on the replaced page link or
-toggle. Focus on another control still protects it. **Personal-inventory**
+toggle. Focus on another control still protects it.
+
+The `catalogue` room updates the applied correction markers (REQ-P4K-108) on item and material
+details, ship data and both member blueprint pages. The personal blueprint page refreshes
+the selected entry's markers by stable id and keeps the editor open. Changes to an applied
+correction are announced after commit. A lookup failure leaves the page usable and identifies
+the unavailable section.
+
+**Personal-inventory**
 add/edit/delete go through JSON twins that re-render the existing `#pi-results` list fragment.
 **Blueprints** note-edit returns the fresh blueprint from its twin so the master row (note + version
 + note-marker badge) and the detail pane are patched in place (the selection and the loaded recipe

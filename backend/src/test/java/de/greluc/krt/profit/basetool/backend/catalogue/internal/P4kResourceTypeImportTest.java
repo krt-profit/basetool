@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
@@ -55,6 +56,7 @@ class P4kResourceTypeImportTest {
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ResourceTypeRepository resourceTypeRepository;
+  @Autowired private P4kCorrectionRepository corrections;
 
   private P4kImportRuns runs;
 
@@ -98,6 +100,30 @@ class P4kResourceTypeImportTest {
                 P4kValueOrigin.UNENCRYPTED));
     assertThat(stored(TUNGSTEN).getCargoContainers().getFirst().entityClassGuid())
         .isEqualTo(UUID.fromString("deca4829-f365-4781-9a72-4657c7608848"));
+  }
+
+  @Test
+  void aMissingSlotCannotMoveMarkersToAnotherContainer() {
+    var removed =
+        corrections.saveAndFlush(
+            P4kTestCorrections.curators(
+                P4kKind.RESOURCE_TYPE, ORE_TUNGSTEN, "cargoContainers[0].slot", null, "null"));
+    var kept =
+        corrections.saveAndFlush(
+            P4kTestCorrections.curators(
+                P4kKind.RESOURCE_TYPE,
+                ORE_TUNGSTEN,
+                "cargoContainers[slot=oneSCU].entityClassGuid",
+                null,
+                "\"" + TUNGSTEN + "\""));
+
+    runs.apply(liveCatalogue(), true);
+
+    assertThat(stored(ORE_TUNGSTEN).getCargoContainers().get(2).entityClassGuid())
+        .isEqualTo(TUNGSTEN);
+    assertThat(corrections.findById(kept.getId()).orElseThrow().getPlacementPath())
+        .isEqualTo("cargoContainers[2].entityClassGuid");
+    assertThat(corrections.findById(removed.getId()).orElseThrow().getPlacementPath()).isNull();
   }
 
   @Test

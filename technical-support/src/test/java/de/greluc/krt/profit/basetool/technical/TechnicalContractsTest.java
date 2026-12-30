@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
+import java.text.Normalizer;
 import org.junit.jupiter.api.Test;
 
 /** Preserves the shared normalization and observation privacy contracts. */
@@ -38,6 +39,29 @@ class TechnicalContractsTest {
     assertNull(StringNormalization.normalize(null, 1, true));
     assertThrows(
         IllegalArgumentException.class, () -> StringNormalization.normalizeAndCap("long", 1));
+  }
+
+  @Test
+  void preservesOnlyAnExactPrefixWhenNormalizingKeys() {
+    String prefix = " tag:";
+    assertEquals(" tag:item", StringNormalization.normalizePrefixedKey(" tag: item ", prefix));
+    assertEquals("tag:item", StringNormalization.normalizePrefixedKey("tag:item ", prefix));
+    assertEquals("tag:item", StringNormalization.normalizePrefixedKey("  tag:item ", prefix));
+    assertNull(StringNormalization.normalizePrefixedKey(" tag:   ", prefix));
+    assertNull(StringNormalization.normalizePrefixedKey("  ", prefix));
+    assertNull(StringNormalization.normalizePrefixedKey(null, prefix));
+  }
+
+  @Test
+  void countsThePrefixTowardsTheKeyLimitAfterNfcNormalization() {
+    String prefix = " tag:";
+    String key =
+        prefix + "x".repeat(StringNormalization.MAX_FREE_TEXT_LENGTH - prefix.length() - 1);
+    String decomposed = Normalizer.normalize(key + "é", Normalizer.Form.NFD);
+    assertEquals(key + "é", StringNormalization.normalizePrefixedKey(decomposed, prefix));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> StringNormalization.normalizePrefixedKey(key + "éx", prefix));
   }
 
   @Test

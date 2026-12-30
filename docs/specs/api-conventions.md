@@ -1911,6 +1911,9 @@ through `GlobalBindingAdvice`, frontend and backend). The cap is the default fre
   the default.
 - A value beyond the cap answers `400` as an unreadable body; a value within the cap but beyond the
   field's `@Size` answers the ordinary validation error (REQ-API-003).
+- For keys with a literal prefix (REQ-INV-012), both paths match the prefix before trimming and
+  preserve it verbatim. They trim and NFC-normalize the remaining name and bind a blank name to
+  `null`. The complete normalized key, including the prefix, counts toward the free-text cap.
 
 A field the UI and the schema allow to be longer than the default — a 20 000-character mission
 description or material-exchange remark, a mission form's planning JSON, a staged connected-app
@@ -1927,10 +1930,13 @@ unreadable body.
 - [x] A bound form declaring a larger field binds text up to that maximum; a form without one, or a
   binder without a form, keeps the default (`GlobalBindingAdviceTest`).
 - [x] `capFor` raises the cap only for a larger declared maximum (`TechnicalContractsTest`).
+- [x] A key retains only an exact prefix and respects the cap after NFC normalization
+  (`TechnicalContractsTest`).
 
 **Enforced by:** `NormalizedStringDeserializerTest`, `GlobalBindingAdviceTest`,
 `TechnicalContractsTest`, `ExchangeMassChangeControllerTest` · **Code:**
-`NormalizedStringDeserializer`, `GlobalBindingAdvice`, `StringNormalization#capFor` · **Related:**
+`NormalizedStringDeserializer`, `GlobalBindingAdvice`, `StringNormalization#capFor`,
+`StringNormalization#normalizePrefixedKey` · **Related:**
 REQ-API-003, REQ-API-015, REQ-XCH-021
 
 ---

@@ -35,7 +35,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * <p>The scripts of {@link E2eStackSeed#SQL_SEEDS} belong to the stack base. Every other script is
  * applied by the test class that needs it, on top of that base; a script named {@code
- * <stem>-update.sql} also on top of {@code <stem>-seed.sql}, whose rows it changes.
+ * <stem>-update.sql} follows its seed, and {@code <stem>-cleanup.sql} follows both.
  */
 final class E2eSeedFiles {
 
@@ -47,6 +47,8 @@ final class E2eSeedFiles {
   private static final String UPDATE_SUFFIX = "-update.sql";
 
   private static final String SEED_SUFFIX = "-seed.sql";
+
+  private static final String CLEANUP_SUFFIX = "-cleanup.sql";
 
   private E2eSeedFiles() {}
 
@@ -83,20 +85,27 @@ final class E2eSeedFiles {
    *
    * @param name the script's file name, not one of the stack base
    * @param names every seed script's file name
-   * @return {@code <stem>-seed.sql} for a script {@code <stem>-update.sql} outside the stack base,
-   *     else nothing
-   * @throws AssertionError when an update script names a seed that does not exist
+   * @return the seed before an update, and the seed and update before a cleanup, in that order
+   * @throws AssertionError if a prerequisite is missing
    */
   static @NotNull @Unmodifiable List<String> appliedBefore(
       @NotNull String name, @NotNull Collection<String> names) {
-    if (!name.endsWith(UPDATE_SUFFIX)) {
+    boolean cleanup = name.endsWith(CLEANUP_SUFFIX);
+    if (!cleanup && !name.endsWith(UPDATE_SUFFIX)) {
       return List.of();
     }
-    String seed = name.substring(0, name.length() - UPDATE_SUFFIX.length()) + SEED_SUFFIX;
-    if (!names.contains(seed)) {
-      throw new AssertionError(
-          name + " changes the rows of " + seed + ", which is not in " + DIRECTORY);
+    String suffix = cleanup ? CLEANUP_SUFFIX : UPDATE_SUFFIX;
+    String stem = name.substring(0, name.length() - suffix.length());
+    List<String> prerequisites =
+        cleanup ? List.of(stem + SEED_SUFFIX, stem + UPDATE_SUFFIX) : List.of(stem + SEED_SUFFIX);
+    for (String script : prerequisites) {
+      if (!names.contains(script)) {
+        throw new AssertionError(
+            name + " changes the rows of " + script + ", which is not in " + DIRECTORY);
+      }
     }
-    return E2eStackSeed.SQL_SEEDS.contains(seed) ? List.of() : List.of(seed);
+    return prerequisites.stream()
+        .filter(script -> !E2eStackSeed.SQL_SEEDS.contains(script))
+        .toList();
   }
 }

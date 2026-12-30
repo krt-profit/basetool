@@ -27,18 +27,26 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewOwnerDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalBindingAdvice;
+import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -51,11 +59,13 @@ class BlueprintOverviewPageControllerTest {
       "/api/v1/personal-blueprints/overview?page={page}&size={size}";
 
   @Mock private BackendApiClient backendApiClient;
+  @Mock private CatalogueCorrectionMarkers markers;
   private BlueprintOverviewPageController controller;
 
   @BeforeEach
   void setUp() {
-    controller = new BlueprintOverviewPageController(new BlueprintBackendClient(backendApiClient));
+    controller =
+        new BlueprintOverviewPageController(new BlueprintBackendClient(backendApiClient), markers);
   }
 
   @Test
@@ -77,6 +87,7 @@ class BlueprintOverviewPageControllerTest {
     Object overview = model.getAttribute("overview");
     assertTrue(overview instanceof List<?> && ((List<?>) overview).size() == 1);
     assertEquals(page, model.getAttribute("overviewPage"));
+    verify(markers).products(List.of("aurora"));
     assertEquals(List.of(10, 50, 100), model.getAttribute("pageSizes"));
   }
 
@@ -127,6 +138,30 @@ class BlueprintOverviewPageControllerTest {
     assertEquals("blueprint/blueprint-overview", view);
     assertEquals("error.blueprintOverview.load", model.getAttribute("error"));
     assertTrue(((List<?>) model.getAttribute("overview")).isEmpty());
+  }
+
+  @Test
+  void owners_preservesMagazineFamilyKey() throws Exception {
+    try (var backend = BackendClientHarness.start()) {
+      backend.answerJson(
+          """
+          [{"ownerName":"Alpha","orgUnitMember":true}]
+          """);
+      var client = new BlueprintBackendClient(backend.backendApiClient());
+      MockMvcBuilders.standaloneSetup(new BlueprintOverviewPageController(client, markers))
+          .setControllerAdvice(new GlobalBindingAdvice())
+          .build()
+          .perform(
+              get(
+                  URI.create(
+                      "/blueprint-overview/owners?productKey=%20mag%3Acafe%CC%81%20magazine")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$[0].ownerName").value("Alpha"));
+
+      backend.expect(
+          "GET",
+          "/api/v1/personal-blueprints/overview/owners?productKey=%20mag%3Acaf%C3%A9%20magazine");
+    }
   }
 
   @Test

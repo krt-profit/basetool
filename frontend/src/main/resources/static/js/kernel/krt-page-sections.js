@@ -59,16 +59,16 @@ function allowedKeysOf(topicClass) {
 /**
  * Keeps the wired sections the server allows and reports the others.
  *
- * @param {Record<string, { container: string; fragmentValue?: string }>} wired the page's wiring
+ * @param {Record<string, KrtPageSection>} wired the page's wiring
  * @param {string[] | null} allowed the server's keys, null to keep every wired key
  * @param {string | undefined} topicClass the topic class, for the report
- * @returns {Record<string, { container: string; fragmentValue?: string }>} the allowed wiring
+ * @returns {Record<string, KrtPageSection>} the allowed wiring
  */
 function allowedWiring(wired, allowed, topicClass) {
     if (!allowed) {
         return wired;
     }
-    /** @type {Record<string, { container: string; fragmentValue?: string }>} */
+    /** @type {Record<string, KrtPageSection>} */
     const kept = {};
     Object.keys(wired).forEach((sectionKey) => {
         if (allowed.indexOf(sectionKey) === -1) {
@@ -144,6 +144,7 @@ function create(config) {
                     url,
                     container: section.container,
                     fragmentValue: section.fragmentValue,
+                    onError: section.onError,
                     history,
                     preserveScroll: true,
                     errorMessage: dict[(config.keys || {}).refreshErrorKey] || '',

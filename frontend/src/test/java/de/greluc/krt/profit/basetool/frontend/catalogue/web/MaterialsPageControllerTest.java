@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueCorrectionBackendClient.Kind;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialMatrixItemDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialPriceDto;
@@ -61,7 +62,8 @@ class MaterialsPageControllerTest {
   void listMaterials_ShouldAddMaterialsToModel() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
 
     MaterialPriceOverviewDto dto =
@@ -96,7 +98,8 @@ class MaterialsPageControllerTest {
   void listMaterials_ShouldHandleErrorAndAddEmptyListToModel() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
 
     when(backendApiClient.get(
@@ -116,10 +119,13 @@ class MaterialsPageControllerTest {
   @Test
   void getMaterialDetail_ShouldAddMaterialAndPricesToModel() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    var markers = mock(CatalogueCorrectionMarkers.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(new CatalogueBackendClient(backendApiClient), markers);
     Model model = new ConcurrentModel();
     UUID id = UUID.randomUUID();
+    var section = new CatalogueCorrectionMarkers.Page(true, Map.of());
+    when(markers.records(Kind.MATERIAL, List.of(id))).thenReturn(section);
 
     MaterialDto materialDto =
         new MaterialDto(
@@ -173,6 +179,7 @@ class MaterialsPageControllerTest {
     String viewName = controller.getMaterialDetail(id, model);
 
     assertEquals("catalogue/material-detail", viewName);
+    assertEquals(section, model.getAttribute("correctionMarkers"));
     MaterialDto material = (MaterialDto) model.getAttribute("material");
     assertNotNull(material);
     assertEquals("Gold", material.name());
@@ -197,7 +204,8 @@ class MaterialsPageControllerTest {
   void getMatrixOverview_addsUexAgeFromTheTerminalCatalogue() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenReturn(matrixPage());
@@ -243,7 +251,8 @@ class MaterialsPageControllerTest {
   void getMatrixOverview_withoutTerminalCatalogue_rendersWithoutUexAge() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenReturn(matrixPage());
@@ -259,7 +268,8 @@ class MaterialsPageControllerTest {
   void getMaterialDetail_ShouldHandleErrorAndAddEmptyDataToModel() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
     UUID id = UUID.randomUUID();
 
@@ -278,7 +288,8 @@ class MaterialsPageControllerTest {
   void getMatrixOverview_ShouldPopulateFilterLists() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
 
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
@@ -299,7 +310,8 @@ class MaterialsPageControllerTest {
   void getMatrixData_ShouldTagTerminalsWithPlanetCssClass() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
 
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenReturn(matrixPage());
@@ -324,7 +336,8 @@ class MaterialsPageControllerTest {
   void getMatrixData_ShouldReturnEmptyGridOnError() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
 
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenThrow(new RuntimeException("backend down"));
@@ -340,7 +353,8 @@ class MaterialsPageControllerTest {
   void getMatrixData_withFilters_relaysFilterParamsToBackendPageWalk() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
 
     when(backendApiClient.<PageResponse<MaterialMatrixItemDto>>get(
             anyString(), anyTypeRef(), any(Object[].class)))
@@ -367,7 +381,8 @@ class MaterialsPageControllerTest {
   void getMatrixData_withOnlyACategory_readsTheFilteredSlice() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     UUID categoryId = UUID.randomUUID();
     when(backendApiClient.<PageResponse<MaterialMatrixItemDto>>get(
             anyString(), anyTypeRef(), any(Object[].class)))
@@ -387,7 +402,8 @@ class MaterialsPageControllerTest {
   void getMatrixData_cellsCarryTheExpectedAndTheLastReportedPrices() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     MaterialMatrixItemDto averaged =
         new MaterialMatrixItemDto(
             UUID.randomUUID(),
@@ -430,7 +446,8 @@ class MaterialsPageControllerTest {
   void getMatrixOverview_whenTheCategoriesCannotBeRead_keepsTheOtherFilters() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenReturn(matrixPage());
@@ -448,7 +465,8 @@ class MaterialsPageControllerTest {
   void getMatrixOverview_ShouldHandleBackendError() {
     BackendApiClient backendApiClient = mock(BackendApiClient.class);
     MaterialsPageController controller =
-        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+        new MaterialsPageController(
+            new CatalogueBackendClient(backendApiClient), mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
 
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))

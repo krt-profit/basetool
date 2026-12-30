@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_BLUEPRINT;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -132,7 +134,8 @@ public interface PersonalBlueprintRepository extends JpaRepository<PersonalBluep
 
   /**
    * Projection variant of {@link #findAllByOwnerUserIdIn(Collection)} returning only owner and
-   * product name, for the family-grouping aggregations (REQ-DATA-003).
+   * product name for family grouping. A current GUID match takes precedence over the saved
+   * spelling.
    *
    * @param ownerUserIds the {@code app_user.id}s of the in-scope owners
    * @return one {@code (ownerUserId, productName)} projection per owned-blueprint row; never {@code
@@ -140,8 +143,19 @@ public interface PersonalBlueprintRepository extends JpaRepository<PersonalBluep
    */
   @Query(
       """
-      SELECT new de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOwnerProduct(b.ownerUserId, b.productName) FROM PersonalBlueprint b WHERE b.ownerUserId IN :ownerUserIds
-      """)
+      SELECT new de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOwnerProduct(
+          p.ownerUserId, COALESCE(product.outputName, p.productName))
+      FROM PersonalBlueprint p
+      LEFT JOIN (
+          SELECT CAST(b.producedItemGuid AS string) AS productKey,
+                 COALESCE(MIN(CASE WHEN\
+      """
+          + LISTED_BLUEPRINT
+          + "THEN b.outputName END), MIN(b.outputName)) AS outputName"
+          + " FROM Blueprint b WHERE b.scwikiDeletedAt IS NULL AND b.outputName IS NOT NULL"
+          + " AND b.producedItemGuid IS NOT NULL GROUP BY b.producedItemGuid"
+          + ") product ON product.productKey = p.productKey"
+          + " WHERE p.ownerUserId IN :ownerUserIds")
   List<BlueprintOwnerProduct> findOwnerProductByOwnerUserIdIn(
       @Param("ownerUserIds") Collection<UUID> ownerUserIds);
 
