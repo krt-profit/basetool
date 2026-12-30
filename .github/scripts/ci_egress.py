@@ -7,19 +7,24 @@ import http.client
 import ipaddress
 import json
 import os
+import queue
 import re
 import shlex
 import socket
 import subprocess
 import sys
+import threading
+import time
 import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
 
 REPO = "krt-profit/basetool"
-OBSERVATION_ERRORS = (OSError, ValueError, subprocess.SubprocessError)
+LOOKUP_ERRORS = (OSError, ValueError)
+OBSERVATION_ERRORS = (*LOOKUP_ERRORS, subprocess.SubprocessError)
 UNAVAILABLE = "::warning::Egress observation unavailable. This run cannot qualify for enforcement."
+SETUP_RETRY_SECONDS = 3
 CHAIN = "BASETOOL_EGRESS"
 TOOLS = ("/usr/sbin/iptables", "/usr/sbin/ip6tables")
 SERVICES = {
@@ -167,7 +172,7 @@ def endpoints(key, env):
     return hosts
 
 
-def destinations(key, env, resolvers):
+def destinations(key, env, resolvers, *, retry=False):
     """Resolve A and AAAA records afresh without broadening to an entire CDN."""
     targets = {}
     for line in resolvers.splitlines():
@@ -180,16 +185,55 @@ def destinations(key, env, resolvers):
                 targets[ip, proto, 53] = "dns"
     if not targets:
         raise ValueError("missing resolver")
-    for ip, group in resolve_services(key, env).items():
+    for ip, group in resolve_services(key, env, retry=retry).items():
         targets[ip, "tcp", 443] = group
     return targets
 
 
-def resolve_services(key, env):
+def lookup(host):
+    """Use the runner's stream resolver for an enrolled HTTPS service."""
+    return socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+
+
+def retry_lookup(host):
+    """Bound a blocking resolver retry to the lifetime of the setup process."""
+    print("Egress setup retry resolver")
+    deadline = time.monotonic() + SETUP_RETRY_SECONDS
+    result = queue.SimpleQueue()
+
+    def resolve():
+        try:
+            result.put(lookup(host))
+        except LOOKUP_ERRORS as error:
+            result.put(error)
+
+    # A blocked system lookup must not keep the one-shot setup process alive.
+    try:
+        threading.Thread(target=resolve, daemon=True).start()
+    except RuntimeError as error:
+        raise OSError("resolver unavailable") from error
+    try:
+        answers = result.get(timeout=max(0, deadline - time.monotonic()))
+    except queue.Empty as error:
+        raise TimeoutError("resolver retry timed out") from error
+    if time.monotonic() > deadline:
+        raise TimeoutError("late resolver result")
+    if isinstance(answers, LOOKUP_ERRORS):
+        raise answers
+    return answers
+
+
+def resolve_services(key, env, *, retry=False):
     """Use the same service precedence for shared addresses at every boundary."""
     targets = {}
     for host, group in endpoints(key, env).items():
-        answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        try:
+            answers = lookup(host)
+        except socket.gaierror as error:
+            if not retry or error.errno != socket.EAI_AGAIN:
+                raise
+            retry = False
+            answers = retry_lookup(host)
         if not answers:
             raise ValueError("missing DNS answers")
         for *_, addr in answers:
@@ -347,7 +391,7 @@ def start(key, env, uid):
     installed = []
     phase = "resolver"
     try:
-        targets = destinations(key, env, Path("/etc/resolv.conf").read_text())
+        targets = destinations(key, env, Path("/etc/resolv.conf").read_text(), retry=not block)
         phase = "rules"
         for version, tool in zip((4, 6), TOOLS):
             apply(tool, rules(version, targets, block, uid))
