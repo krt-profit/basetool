@@ -5360,7 +5360,8 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   when their fingerprint differs. A partial match cannot confirm recovery.
   Reject duplicate IDs and malformed grants before proposing a baseline. Allow an owner
   to compare privately supplied administration IDs locally against visible API IDs.
-  Report only agreement, visible grant comparison and coverage. Require all three for
+  Report agreement, visible grant comparison, coverage and any applicable UTC exception deadline.
+  Require both matches and complete coverage for
   success and keep this diagnostic separate from candidate generation and hosted checks
   (`test_owner_inventory_reconciles_visible_grants_without_clearing_gaps`,
   `test_untrustworthy_inventory_cannot_become_a_candidate`).
@@ -5372,7 +5373,14 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   (`test_release_proof_requires_reviewed_identity_and_exact_active_grant`,
   `test_visible_installations_during_incomplete_observations`,
   `test_release_evidence_coverage_is_independent_of_drift`).
-- [ ] Publish status and category only. Fail the workflow on changes or missing observations.
+- [ ] Publish only fixed statuses, categories and the approved exception deadline. Fail the
+  workflow on changes or missing observations except for the following bounded case.
+  From 2026-12-30 18:00 UTC inclusive until 2027-01-29 18:00 UTC exclusive, allow one null
+  in a count-checked six-row installation page with all five approved grants unchanged,
+  valid distinct identities, matching release proof and six other category matches.
+  Warn explicitly. Keep coverage incomplete, the local owner check unsuccessful and the
+  baseline unchanged. Require a fresh protected observation and independent owner comparison
+  inside the window before relying on this exception. Expire automatically without a new PR.
   Exercise each signal, partial responses, notification grouping and recovery offline.
 
 **Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
