@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -27,10 +28,13 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.ReducedMotion;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -48,6 +52,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * REQ-MAP-004, REQ-MAP-025).
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class StarmapMeasuringE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */
@@ -71,6 +76,8 @@ class StarmapMeasuringE2eTest {
   private static final int SIDEWAYS_HEIGHT = 375;
   private static final int TABLET_WIDTH = 1024;
   private static final int TABLET_HEIGHT = 768;
+
+  private static final Duration FOCUS_SCROLL_TIMEOUT = Duration.ofSeconds(5);
 
   private static Playwright playwright;
   private static Browser browser;
@@ -213,35 +220,51 @@ class StarmapMeasuringE2eTest {
       Assertions.assertTrue(end.y >= back.y + back.height, "the buttons stand in two rows");
 
       Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      Locator actions = page.locator(".measure__actions--chain");
       points.first().focus();
       for (int index = 1; index < points.count(); index++) {
+        Locator focused = points.nth(index);
         page.keyboard().press("Tab");
-        assertThat(points.nth(index)).isFocused();
-        BoundingBox point = points.nth(index).boundingBox();
-        double buttons = page.locator(".measure__actions--chain").boundingBox().y;
-        Assertions.assertTrue(point.y + point.height <= buttons, "point " + index);
+        assertThat(focused).isFocused();
+        await("measurement point " + index + " above the buttons")
+            .pollInSameThread()
+            .pollDelay(Duration.ZERO)
+            .atMost(FOCUS_SCROLL_TIMEOUT)
+            .until(() -> {
+              BoundingBox point = focused.boundingBox();
+              return point.y + point.height <= actions.boundingBox().y;
+            });
       }
     });
   }
 
   /**
-   * On a small phone held sideways the button that measures a planet itself can be pressed, as the
-   * first point and as a later one.
+   * Measures the planet itself from a small phone in landscape orientation (REQ-MAP-032).
+   *
+   * @param first whether the planet is the first point
+   * @param motion the browser's motion preference
    */
   @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void onAPhoneHeldSidewaysAPlanetItselfBecomesAPoint(boolean first) {
+  @CsvSource({"true, NO_PREFERENCE", "false, NO_PREFERENCE", "true, REDUCE", "false, REDUCE"})
+  void onAPhoneHeldSidewaysAPlanetItselfBecomesAPoint(
+      boolean first, @NotNull ReducedMotion motion) {
     onTheMap(page -> {
+      page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(motion));
       page.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
       row(page, SYSTEM).click();
       page.locator("#starmap-measure-toggle").click();
       if (!first) {
         row(page, WEST).click();
+        page.locator("[data-map-control='reset']").click();
       }
       row(page, PLANET).click();
       page.locator("[data-measure-do='body']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]"))
-          .hasCount(first ? 1 : 2);
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      assertThat(points).hasCount(first ? 1 : 2);
+      if (!first) {
+        assertThat(points.first()).hasAttribute("data-measure-of", WEST);
+      }
+      assertThat(points.last()).hasAttribute("data-measure-of", PLANET);
     });
   }
 

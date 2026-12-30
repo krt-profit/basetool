@@ -751,8 +751,9 @@ accepted this.
 - [x] On a phone of 812 and of 667 px height, the half-open sheet shows the first way and the end of a
   measurement, on a planet too; a point with the focus stands above the buttons, at 320 x 568 px as well
   (`StarmapMeasuringE2eTest`).
-- [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed, for the first
-  point and for a later one (`StarmapMeasuringE2eTest`).
+- [x] At 667 x 375 px the button measures the planet itself as the first or second point, with normal
+  and reduced motion. Resetting the view to bring the planet back into the list keeps the first point
+  (`StarmapMeasuringE2eTest`).
 - [x] In windows of 667 x 270, 568 x 320 and 320 x 480 px the newest point shows between the grip and the
   lower edge of the sheet once the sheet stands at its top, and every button of the measurement can be
   pressed (`StarmapMeasuringE2eTest`).
