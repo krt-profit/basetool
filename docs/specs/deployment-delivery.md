@@ -5247,6 +5247,10 @@ and must send no telemetry to another service.
       destination category, IP family and port class. Keep cumulative enforcement counters
       intact. A missing interval, decreasing counter or unclassified packet disqualifies
       the entire trial (`test_interval_deltas_keep_earlier_unknown_traffic_and_redact_input`).
+- [ ] Report setup failures by fixed category for resolver configuration, endpoint
+      validation, lookup failure, timeout, empty or rejected responses and rule installation.
+      Do not add queries or emit raw diagnostics
+      (`test_setup_failure_classes_are_fixed_and_need_no_new_lookups`).
 - [ ] During report setup only, retry the same lookup once per job on `EAI_AGAIN`.
       Wait at most three additional seconds. Preserve all address checks and reject
       incomplete setup. Enforcement and boundary comparisons never retry

@@ -176,6 +176,59 @@ class SetupRetryTests(unittest.TestCase):
         self.kernel = self.enterContext(patch.object(policy, "kernel"))
         self.output = self.enterContext(redirect_stdout(io.StringIO()))
 
+    def test_setup_failure_classes_are_fixed_and_need_no_new_lookups(self):
+        for answers, reason in (
+            ([self.temporary, self.temporary], "dns-temporary"),
+            ([policy.socket.gaierror(policy.socket.EAI_NONAME, OTHER)], "dns-name"),
+            ([policy.socket.gaierror(policy.socket.EAI_FAIL, OTHER)], "dns-other"),
+            ([OSError(OTHER)], "dns-system"),
+            ([self.temporary, TimeoutError(OTHER)], "dns-timeout"),
+            ([[]], "dns-empty"),
+            ([[((OTHER + "invalid", 443),)]], "dns-address"),
+            ([[(("2001:db8::1", 443),)]], "dns-address"),
+        ):
+            with self.subTest(reason=reason), redirect_stdout(io.StringIO()) as output:
+                self.resolve.reset_mock()
+                self.resolve.side_effect = answers
+                self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertEqual(self.resolve.call_count, len(answers))
+                self.kernel.assert_not_called()
+                prefix = "Egress setup retry resolver\n" if len(answers) == 2 else ""
+                self.assertEqual(
+                    output.getvalue(),
+                    f"{prefix}Egress setup unavailable {reason}\n{policy.UNAVAILABLE}\n",
+                )
+
+    def test_setup_input_failures_do_not_query_the_resolver(self):
+        for config, env, reason in (
+            ("nameserver invalid", ENV, "resolver-config"),
+            (
+                "nameserver 192.0.2.53",
+                dict(ENV, ACTIONS_RUNTIME_URL=f"https://{OTHER}"),
+                "endpoint",
+            ),
+        ):
+            with (
+                self.subTest(reason=reason),
+                patch.object(Path, "read_text", return_value=config),
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(policy.start(JOB, env, UID), "unavailable")
+                self.assertEqual(
+                    output.getvalue(), f"Egress setup unavailable {reason}\n{policy.UNAVAILABLE}\n"
+                )
+        self.resolve.assert_not_called()
+        self.kernel.assert_not_called()
+
+    def test_rule_timeout_is_not_reported_as_a_dns_timeout(self):
+        self.resolve.return_value = self.valid
+        self.kernel.side_effect = subprocess.TimeoutExpired(OTHER, 15)
+        self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+        self.assertEqual(self.resolve.call_count, len(self.hosts))
+        self.assertEqual(
+            self.output.getvalue(), f"Egress setup unavailable rules\n{policy.UNAVAILABLE}\n"
+        )
+
     def test_setup_retries_only_the_temporarily_failed_host(self):
         self.resolve.side_effect = [self.valid, self.temporary] + [self.valid] * (
             len(self.hosts) - 1

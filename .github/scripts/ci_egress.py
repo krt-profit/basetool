@@ -172,8 +172,24 @@ def endpoints(key, env):
     return hosts
 
 
-def destinations(key, env, resolvers, *, retry=False):
-    """Resolve A and AAAA records afresh without broadening to an entire CDN."""
+class InvalidResolver(ValueError):
+    """The runner's configured nameservers cannot be used."""
+
+
+class InvalidEndpoint(ValueError):
+    """An assigned Actions control endpoint failed validation."""
+
+
+class EmptyAnswer(ValueError):
+    """The resolver returned no addresses."""
+
+
+class InvalidAddress(ValueError):
+    """A service answer failed address validation."""
+
+
+def resolver_targets(resolvers):
+    """Build DNS grants for the configured nameservers."""
     targets = {}
     for line in resolvers.splitlines():
         fields = line.split()
@@ -185,6 +201,15 @@ def destinations(key, env, resolvers, *, retry=False):
                 targets[ip, proto, 53] = "dns"
     if not targets:
         raise ValueError("missing resolver")
+    return targets
+
+
+def destinations(key, env, resolvers, *, retry=False):
+    """Resolve A and AAAA records afresh without broadening to an entire CDN."""
+    try:
+        targets = resolver_targets(resolvers)
+    except ValueError as error:
+        raise InvalidResolver from error
     for ip, group in resolve_services(key, env, retry=retry).items():
         targets[ip, "tcp", 443] = group
     return targets
@@ -226,7 +251,11 @@ def retry_lookup(host):
 def resolve_services(key, env, *, retry=False):
     """Use the same service precedence for shared addresses at every boundary."""
     targets = {}
-    for host, group in endpoints(key, env).items():
+    try:
+        hosts = endpoints(key, env)
+    except ValueError as error:
+        raise InvalidEndpoint from error
+    for host, group in hosts.items():
         try:
             answers = lookup(host)
         except socket.gaierror as error:
@@ -235,11 +264,14 @@ def resolve_services(key, env, *, retry=False):
             retry = False
             answers = retry_lookup(host)
         if not answers:
-            raise ValueError("missing DNS answers")
+            raise EmptyAnswer
         for *_, addr in answers:
-            ip = ipaddress.ip_address(addr[0])
+            try:
+                ip = ipaddress.ip_address(addr[0])
+            except ValueError as error:
+                raise InvalidAddress from error
             if not ip.is_global or ip.is_multicast:
-                raise ValueError("unexpected service address")
+                raise InvalidAddress
             targets[ip] = group
     return targets
 
@@ -385,22 +417,40 @@ def remove(tools, uid):
         raise RuntimeError("guard cleanup failed")
 
 
+def resolution_failure(error):
+    """Classify setup failures without reporting resolver text or numeric codes."""
+    if isinstance(error, socket.gaierror):
+        return {socket.EAI_AGAIN: "dns-temporary", socket.EAI_NONAME: "dns-name"}.get(
+            error.errno, "dns-other"
+        )
+    if isinstance(error, TimeoutError):
+        return "dns-timeout"
+    return {
+        InvalidResolver: "resolver-config",
+        InvalidEndpoint: "endpoint",
+        EmptyAnswer: "dns-empty",
+        InvalidAddress: "dns-address",
+    }.get(type(error), "dns-system")
+
+
 def start(key, env, uid):
     """Only allow observation failures to continue without an active guard."""
     block = enforce(key, env)
     installed = []
-    phase = "resolver"
+    phase = "resolver-config"
     try:
-        targets = destinations(key, env, Path("/etc/resolv.conf").read_text(), retry=not block)
+        resolvers = Path("/etc/resolv.conf").read_text()
+        phase = None
+        targets = destinations(key, env, resolvers, retry=not block)
         phase = "rules"
         for version, tool in zip((4, 6), TOOLS):
             apply(tool, rules(version, targets, block, uid))
             installed.append(tool)
-    except OBSERVATION_ERRORS:
+    except OBSERVATION_ERRORS as error:
         remove(installed, uid)
         if block:
             raise
-        print(f"Egress setup unavailable {phase}")
+        print(f"Egress setup unavailable {phase or resolution_failure(error)}")
         print(UNAVAILABLE)
         return "unavailable"
     return "enforce" if block else "report"
