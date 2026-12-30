@@ -64,6 +64,13 @@ Preserve unrelated grants and fingerprints. After the setting and
 reviewed baseline agree, verify all seven categories on protected main. If access returns,
 investigate the grant and restore the approved permissions before confirming recovery.
 
+When a complete page contains null entries, compare the nonempty visible set separately.
+A difference flags installation drift and missing evidence together. An omitted installation
+can itself explain a difference. Investigate before attributing it to a specific permission.
+A partial match or a wholly unreadable response leaves the category unknown. Neither can
+clear an active alarm. Check the owner inventory and resolve the missing data with GitHub.
+Require a fresh, complete match before closing the incident.
+
 ## Alerts and recovery
 
 The deployment role installs `basetool-ci-metrics.timer`. It reads only public GitHub workflow
