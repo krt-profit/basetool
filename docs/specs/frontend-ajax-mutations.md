@@ -2569,6 +2569,11 @@ ADR-0165
 > `data-filter-transient` on the markup only marks that contract. Active filters are additionally
 > shown as `.filter-chips`.
 
+On opening and resizing, a desktop popover that would extend under the navigation rail or
+pinned sidebar aligns with its toggle's left edge. The reserved navigation width follows the
+current layout. The phone bottom sheet stays full width. `FilterPanelLayoutE2eTest` measures
+the material and system panels of the price overview.
+
 Every list page whose filter block carries **more than a single control** must render that block as
 a collapsible panel: the block gets `data-filter-panel="<page>"`, and the shared
 `fragments/components :: filterToggle` sits beside it in an `actions-bar` that also carries the

@@ -104,6 +104,26 @@ function setCollapsed(panel, collapsed) {
 const initializedPanels = new WeakSet();
 
 /**
+ * Keeps a desktop popover clear of the space reserved for the rail or pinned sidebar.
+ *
+ * @param {HTMLElement} panel the open filter panel
+ * @returns {void}
+ */
+function alignPanel(panel) {
+    panel.classList.remove('filter-popover__panel--start');
+    const start = Number.parseFloat(getComputedStyle(document.body).paddingLeft);
+    if (panel.getBoundingClientRect().left < start) {
+        panel.classList.add('filter-popover__panel--start');
+    }
+}
+
+window.addEventListener('resize', () => {
+    /** @type {NodeListOf<HTMLElement>} */
+    const open = document.querySelectorAll('[data-filter-panel]:not([hidden])');
+    open.forEach(alignPanel);
+});
+
+/**
  * Wires a transient panel and its toggle (REQ-FE-021).
  *
  * @param {HTMLElement} panel the panel element
@@ -119,10 +139,7 @@ function init(panel) {
         const collapsed = !panel.hidden;
         setCollapsed(panel, collapsed);
         if (collapsed) return;
-        panel.classList.remove('filter-popover__panel--start');
-        if (panel.getBoundingClientRect().left < 0) {
-            panel.classList.add('filter-popover__panel--start');
-        }
+        alignPanel(panel);
         const first = /** @type {HTMLElement | null} */ (
             panel.querySelector('input:not([type="hidden"]), select, textarea, button')
         );
