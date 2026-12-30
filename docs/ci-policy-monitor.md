@@ -16,7 +16,8 @@ of the main-only `policy-monitor` environment and a schedule or manual dispatch.
 release identities. Confirm these settings in GitHub when commissioning or rotating the App.
 
 The job compares a reviewed [.github/policy-baseline.json](../.github/policy-baseline.json)
-with fresh GitHub responses. It emits only status per category. No raw metadata, credentials,
+with fresh GitHub responses. It emits status per category and the approved deadline
+when the exception applies. No raw metadata, credentials,
 names, approval lists, incident details or response bodies belong in artifacts, logs or metrics.
 
 | Category | Owner verification |
@@ -51,7 +52,8 @@ incomplete. Recheck the App installation, endpoints and API availability before 
    A green PR alone cannot approve a setting or alter the remote baseline. After applying the
    authorized setting, dispatch the protected workflow. Require all seven checks, complete
    evidence and a new observation. At expiry remove temporary access, repeat the comparison
-   and confirm recovery. Pause affected publication while a discrepancy remains unexplained.
+   and confirm recovery. Pause affected publication while a discrepancy remains unexplained,
+   except under the narrow publication rule below.
 
 For a release App permission change, check the selected repository and the active tag job
 against the [identity runbook](ci-trust.md). Require Contents write and Metadata read only.
@@ -71,6 +73,39 @@ A partial match or a wholly unreadable response leaves the category unknown. Nei
 clear an active alarm. Check the owner inventory and resolve the missing data with GitHub.
 Require a fresh, complete match before closing the incident.
 
+## Temporary installation exception
+
+@greluc accepted the risk of one unidentified entry from 2026-12-30 18:00 UTC until
+2027-01-29 18:00 UTC (exclusive). Await GitHub's private response. Keep correspondence,
+installation IDs, request details and the owner record private. No permission changes
+or automatic extension are authorized.
+
+For a publication in that window, verify **all** of the following again at decision time.
+
+1. Check the latest fresh protected main run for the publication commit. It must succeed
+   with six successful category checks and **Apply installation exception**. The warning
+   identifies the deadline. The monitor requires a matching total, exactly one null and
+   the same five grants as both the original approval and the current baseline.
+2. Repeat the [owner comparison](#reconcile-a-missing-installation-locally) privately.
+   Require both matches and the same unexpired `exception_until` as the protected run.
+   The command still exits unsuccessfully for incomplete coverage.
+   Verify the repository selections and federation rules. Record the decision, run and
+   expiry privately. Recheck the deadline before publication even for an earlier passing run.
+3. Only this specific evidence gap may remain. Block on stale or failed observations,
+   another discrepancy, outstanding confirmed drift or any indication of unauthorized
+   access. All other release checks remain mandatory.
+
+The installation and completeness steps are skipped under the exception. The monitor
+still reports `installations=unknown` and `complete=false`. The collector keeps coverage
+unavailable and preserves confirmed installation alarms. Keep the missing evidence warning
+visible. A successful exception step cannot establish recovery.
+
+At expiry, apply the full evidence requirement immediately. Do not rely on an earlier run.
+If GitHub resolves the gap sooner, repeat the private comparison, require a fresh complete
+protected match and verify alert resolution. Withdraw the exception early by reviewed PR
+on resolution or new risk, removing the eligibility rule and workflow branch. Preserve
+the baseline and recognition of past runs in the collector.
+
 ## Reconcile a missing installation locally
 
 On a trusted checkout of main, open the organization's **Installed GitHub Apps** page
@@ -84,6 +119,8 @@ Apps and omit pending requests. Do not copy IDs from the API into this independe
 - `visible_grants` compares the readable set with the reviewed installation fingerprint.
   A difference can also reflect an omitted grant. Inspect differences privately.
 - `api_complete` requires every reported row. A null record has no verifiable identity.
+- `exception_until` appears only for both matches and the single approved gap in the
+  fixed window. Its absence disallows the exception. A complete inventory needs no exception.
 
 Only two matches with complete coverage succeed. Invalid entries or repeated IDs stop
 the check. If both comparisons match but coverage is incomplete, report the discrepancy

@@ -1,5 +1,10 @@
 # 11. Risks and technical debt
 
+**GitHub App inventory.** An unidentified installation record prevents complete verification
+of repository access. The [temporary exception](../ci-policy-monitor.md#temporary-installation-exception)
+requires independent review while awaiting a response from GitHub. Full evidence is mandatory at expiry.
+Close this risk only after a complete comparison and confirmed alert recovery.
+
 > **JobOrder scope limits:** [aUEC holdings](../specs/orders-auec.md) are manually reported order-purpose amounts. The workflow relies on the player to verify the in-game wallet and record actual transfers. [Optional Bank attribution](../specs/orders-auec-bank.md) has its own custody and reservation scope.
 
 Each item says what it costs and what closing it involves. Nothing here is a vague "could be

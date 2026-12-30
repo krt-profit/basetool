@@ -5,9 +5,10 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 import policy_monitor as monitor
 import yaml
@@ -47,13 +48,19 @@ def response(path):
             {
                 "name": "Verify repository policy",
                 "head_sha": "a" * 40,
-                "steps": [
-                    {"name": name, "conclusion": "success"}
-                    for name in [*names, "Require complete policy evidence"]
+                "steps": [{"name": name, "conclusion": "success"} for name in names]
+                + [
+                    {"name": "Apply installation exception", "conclusion": "skipped"},
+                    {"name": "Require complete policy evidence", "conclusion": "success"},
                 ],
             }
         ],
     }
+
+
+def policy_steps(data):
+    """Index the public checks from one synthetic observation."""
+    return {step["name"]: step for step in data["jobs"][0]["steps"]}
 
 
 class PolicyTest(unittest.TestCase):
@@ -88,6 +95,9 @@ class PolicyTest(unittest.TestCase):
             "suspended_at": None,
             "permissions": {"metadata": "read", "contents": "write"},
         }
+
+    def inventory(self):
+        return [dict(self.release_installation(), id=i) for i in range(1, 6)]
 
     def test_release_pull_request_access_and_recovery(self):
         installation = self.release_installation()
@@ -222,6 +232,7 @@ class PolicyTest(unittest.TestCase):
         for rows, admin, ui, policy, complete in (
             ([grant], "42", "match", "match", True),
             ([None, grant], "42", "match", "match", False),
+            ([None, grant, None], "42", "match", "match", False),
             ([grant, None], "42 43", "different", "match", False),
             ([changed, None], "42", "match", "different", False),
             ([grant], "43", "different", "match", True),
@@ -236,9 +247,12 @@ class PolicyTest(unittest.TestCase):
                 ) as read,
                 patch.object(monitor, "BASELINE") as baseline,
                 patch.object(sys, "stdin", StringIO(admin)),
+                patch.object(monitor, "APPROVED_INSTALLATIONS", expected["installations"]),
+                patch.object(monitor, "datetime") as clock,
                 redirect_stdout(StringIO()) as output,
             ):
                 baseline.read_text.return_value = json.dumps(expected)
+                clock.datetime.now.return_value = monitor.EXCEPTION_START
                 if complete and ui == policy == "match":
                     monitor.main()
                 else:
@@ -246,10 +260,10 @@ class PolicyTest(unittest.TestCase):
                         monitor.main()
                     self.assertEqual(stopped.exception.code, 1)
                 read.assert_called_once_with("orgs/krt-profit/installations?per_page=100")
-                self.assertEqual(
-                    output.getvalue(),
-                    f"admin_inventory={ui}\nvisible_grants={policy}\napi_complete={str(complete).lower()}\n",
-                )
+                status = f"admin_inventory={ui}\nvisible_grants={policy}\napi_complete={str(complete).lower()}\n"
+                if rows == [None, grant]:
+                    status += "exception_until=2027-01-29T18:00:00+00:00\n"
+                self.assertEqual(output.getvalue(), status)
 
     @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
     @patch.object(sys, "argv", ["policy_monitor.py", "--owner", "--candidate"])
@@ -319,7 +333,7 @@ class PolicyTest(unittest.TestCase):
             def get(path):
                 data = response(path)
                 if "jobs" in data:
-                    steps = {step["name"]: step for step in data["jobs"][0]["steps"]}
+                    steps = policy_steps(data)
                     steps["Check installations"]["conclusion"] = installation
                     steps["Require complete policy evidence"]["conclusion"] = coverage
                 else:
@@ -340,6 +354,128 @@ class PolicyTest(unittest.TestCase):
         recovered = metrics.collect(sample(4, "success", "success"), NOW, missing)
         self.assertIn('basetool_ci_policy_drift{category="installations"} 0', recovered)
         self.assertIn("policy_available 1", recovered)
+
+    def test_only_the_approved_gap_qualifies_for_thirty_days(self):
+        grants = self.inventory()
+
+        def observe(rows):
+            return monitor.observe(lambda path: self.policy_response(path, rows), owner=True)
+
+        expected = observe(grants)
+        changed = [*grants[1:], dict(grants[0], repository_selection="all")]
+        gap = observe([None, *grants])
+        start = datetime.fromisoformat("2026-12-30T18:00:00+00:00")
+        end = datetime.fromisoformat("2027-01-29T18:00:00+00:00")
+        tick = timedelta(microseconds=1)
+
+        def qualifies(snapshot, now=start, baseline=expected):
+            return monitor.installation_exception(
+                baseline, snapshot, monitor.compare(baseline, snapshot), now
+            )
+
+        with patch.object(monitor, "APPROVED_INSTALLATIONS", expected["installations"]):
+            self.assertFalse(qualifies(gap, start - tick))
+            self.assertTrue(qualifies(gap))
+            self.assertTrue(qualifies(observe([*reversed(grants), None]), end - tick))
+            self.assertFalse(qualifies(gap, end))
+            self.assertFalse(qualifies(gap, end + tick))
+            self.assertFalse(qualifies(gap, baseline=observe(changed)))
+            self.assertFalse(qualifies(gap, baseline={**expected, "installations": None}))
+            self.assertFalse(qualifies(observe([*changed, None]), baseline=observe(changed)))
+            for category in set(monitor.CATEGORIES) - {"installations"}:
+                for value in (None, "changed"):
+                    with self.subTest(category=category, value=value):
+                        self.assertFalse(qualifies({**gap, category: value}))
+            for rows in (
+                grants,
+                [None],
+                [None, None, *grants],
+                [None, *grants[1:]],
+                [None, *grants, dict(grants[0], id=99)],
+                [None, *grants, grants[0]],
+                [None, *changed],
+                [None, *grants[1:], dict(grants[0], permissions={})],
+                [None, *grants[1:], dict(grants[0], suspended_at=start.isoformat())],
+            ):
+                with self.subTest(rows=rows):
+                    self.assertFalse(qualifies(observe(rows)))
+
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": "output"})
+    @patch.object(sys, "argv", ["policy_monitor.py"])
+    def test_hosted_exception_never_claims_full_coverage(self):
+        rows = self.inventory()
+
+        def read(path):
+            result = self.policy_response(path, rows)
+            if path.startswith("orgs/"):
+                result["total_count"] = total
+            return result
+
+        total = len(rows)
+        expected = monitor.observe(read, owner=True)
+        rows.append(None)
+        for total, eligible in ((6, True), (7, False)):
+            with (
+                self.subTest(total=total),
+                patch.object(monitor, "request", read),
+                patch.object(monitor, "APPROVED_INSTALLATIONS", expected["installations"]),
+                patch.object(monitor, "BASELINE") as baseline,
+                patch.object(monitor, "datetime") as clock,
+                patch.object(Path, "open", mock_open()) as output,
+                redirect_stdout(StringIO()) as log,
+            ):
+                baseline.read_text.return_value = json.dumps(expected)
+                clock.datetime.now.return_value = monitor.EXCEPTION_START
+                monitor.main()
+                lines = "".join(c.args[0] for c in output().write.call_args_list)
+                self.assertIn("installations=unknown\n", lines)
+                self.assertIn("complete=false\n", lines)
+                self.assertEqual("exception_until=" in lines, eligible)
+                if eligible:
+                    self.assertIn("exception_until=2027-01-29T18:00:00+00:00\n", lines)
+                self.assertNotIn(expected["installations"], lines + log.getvalue())
+
+    def test_exception_preserves_missing_coverage_and_confirmed_drift(self):
+        def read(path):
+            data = response(path)
+            if "jobs" in data:
+                steps = policy_steps(data)
+                steps["Check installations"]["conclusion"] = "skipped"
+                steps["Apply installation exception"]["conclusion"] = "success"
+                steps["Require complete policy evidence"]["conclusion"] = "skipped"
+            return data
+
+        active = 'basetool_ci_policy_drift{category="installations"} 1'
+        result = metrics.collect(read, NOW, active)
+        self.assertIn("policy_available 0", result)
+        self.assertIn("policy_observed_timestamp_seconds 1767323045", result)
+        self.assertIn(active, result)
+        self.assertIn('category="actions"} 0', result)
+        self.assertNotIn('category="installations"', metrics.collect(read, NOW))
+        self.assertIn("policy_available 1", metrics.collect(response, NOW, active))
+
+        for step in (
+            "Check installations",
+            "Check actions",
+            "Require complete policy evidence",
+            "Apply installation exception",
+        ):
+
+            def inconsistent(path, name=step):
+                data = read(path)
+                if "jobs" in data:
+                    steps = policy_steps(data)
+                    steps[name]["conclusion"] = (
+                        "skipped"
+                        if name in {"Check actions", "Apply installation exception"}
+                        else "success"
+                    )
+                return data
+
+            with self.subTest(step=step):
+                self.assertEqual(
+                    metrics.collect(inconsistent, NOW), "basetool_ci_policy_available 0\n"
+                )
 
     def test_policy_removals_are_observations(self):
         expected = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))

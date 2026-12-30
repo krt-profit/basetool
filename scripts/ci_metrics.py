@@ -71,6 +71,24 @@ def jobs(read, run):
     return data["jobs"]
 
 
+def installation_exception(steps, checks, coverage):
+    """Recognize only a skipped installation check with explicit approval and no drift."""
+    exceptions = [row for row in steps if row["name"] == "Apply installation exception"]
+    if not exceptions:
+        return False
+    (exception,) = exceptions
+    if exception["conclusion"] != "success":
+        return False
+    (installation,) = [row for row in steps if row["name"] == "Check installations"]
+    if (
+        coverage["conclusion"] != "skipped"
+        or installation["conclusion"] != "skipped"
+        or checks != {key: 0 for key in POLICY_CHECKS if key != "installations"}
+    ):
+        raise ValueError("Inconsistent installation exception")
+    return True
+
+
 def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name, deferrable=None):
     """Distinguish a confirmed failure from an unavailable check in the same attempt."""
     run = latest(read, workflow, {"schedule", "workflow_dispatch"})
@@ -90,7 +108,8 @@ def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name, d
     complete = coverage["conclusion"] == "success" and len(checks) + int(deferred) == len(
         categories
     )
-    if (not complete or any(checks.values())) != (run["conclusion"] == "failure"):
+    waived = workflow == "policy-monitor" and installation_exception(job["steps"], checks, coverage)
+    if ((not complete and not waived) or any(checks.values())) != (run["conclusion"] == "failure"):
         raise ValueError("Inconsistent status")
     return observed_at(run, now), complete, checks
 

@@ -90,8 +90,18 @@ jobs:
           STATUS: ${{ steps.audit.outputs.releases }}
         run: test "$STATUS" = ok
 
+      - name: Apply installation exception
+        id: exception
+        if: ${{ success() && steps.audit.outputs.exception_until != '' }}
+        env:
+          DEADLINE: ${{ steps.audit.outputs.exception_until }}
+        run: |
+          set -euo pipefail
+          test "$(date -u +%s)" -lt "$(date -u -d "$DEADLINE" +%s)"
+          echo "::warning::Incomplete installation evidence. Owner exception expires at $DEADLINE. Recheck before publication."
+
       - name: Require complete policy evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.exception.outcome != 'success' }}
         env:
           COMPLETE: ${{ steps.audit.outputs.complete }}
         run: test "$COMPLETE" = true

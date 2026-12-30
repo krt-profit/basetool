@@ -21,6 +21,10 @@ CATEGORIES = (
     "environments",
     "releases",
 )
+# Freeze the approved grant set independently of future baseline edits.
+APPROVED_INSTALLATIONS = "d958e0acbddb846959f8f9c959a4fa4eb3706d9755dc79419f1da7e03a05963f"
+EXCEPTION_START = datetime.datetime(2026, 12, 30, 18, tzinfo=datetime.timezone.utc)
+EXCEPTION_END = EXCEPTION_START + datetime.timedelta(days=30)
 ERRORS = (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError)
 
 
@@ -134,6 +138,15 @@ def installations(get):
     return grants
 
 
+def approved_gap(expected, visible, missing, now):
+    """Match the owner's fixed approval independently of future inventory changes."""
+    return (
+        EXCEPTION_START <= now < EXCEPTION_END
+        and missing == 1
+        and expected == visible == APPROVED_INSTALLATIONS
+    )
+
+
 def check_installations(expected):
     """Compare privately supplied administration IDs with visible grants and API coverage."""
     try:
@@ -148,13 +161,19 @@ def check_installations(expected):
         raise SystemExit("Installation comparison unavailable") from None
     visible = [grant for grant in grants if grant is not None]
     same = ids == {grant[0] for grant in visible}
-    complete = len(grants) == len(visible)
+    missing = len(grants) - len(visible)
+    complete = missing == 0
+    digest = fingerprint(visible) if visible else None
     policy = "unknown"
-    if visible and expected:
-        policy = "match" if fingerprint(visible) == expected else "different"
+    if digest and expected:
+        policy = "match" if digest == expected else "different"
     print(f"admin_inventory={'match' if same else 'different'}")
     print(f"visible_grants={policy}")
     print(f"api_complete={str(complete).lower()}")
+    if same and approved_gap(
+        expected, digest, missing, datetime.datetime.now(datetime.timezone.utc)
+    ):
+        print(f"exception_until={EXCEPTION_END.isoformat()}")
     if not same or policy != "match" or not complete:
         raise SystemExit(1)
 
@@ -227,6 +246,7 @@ def observe(get, *, owner=False):
         if None in grants:
             visible = [grant for grant in grants if grant is not None]
             results["installations"] = None
+            results["missing_installations"] = grants.count(None)
             if visible:
                 results["visible_installations"] = fingerprint(visible)
         else:
@@ -261,6 +281,20 @@ def compare(expected, observed):
     elif "actors" in observed and observed["actors"] != expected["actors"]:
         verdicts["bypasses"] = "drift"
     return verdicts
+
+
+def installation_exception(expected, observed, verdicts, now):
+    """Allow only the reviewed coverage gap during the fixed REQ-OPS-086 window."""
+    return (
+        approved_gap(
+            expected.get("installations"),
+            observed.get("visible_installations"),
+            observed.get("missing_installations"),
+            now,
+        )
+        and verdicts["installations"] == "unknown"
+        and all(verdicts[key] == "ok" for key in CATEGORIES if key != "installations")
+    )
 
 
 class PolicyParser(argparse.ArgumentParser):
@@ -300,6 +334,10 @@ def main():
     if os.environ.get("GITHUB_ACTIONS") == "true":
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
             file.write(lines)
+            if installation_exception(
+                expected, observed, results, datetime.datetime.now(datetime.timezone.utc)
+            ):
+                file.write(f"exception_until={EXCEPTION_END.isoformat()}\n")
     elif set(results.values()) != {"ok"}:
         raise SystemExit(1)
 

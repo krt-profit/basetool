@@ -5360,12 +5360,24 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   when their fingerprint differs. A partial match cannot confirm recovery.
   Reject duplicate IDs and malformed grants before proposing a baseline. Allow an owner
   to compare privately supplied administration IDs locally against visible API IDs.
-  Report only agreement, visible grant comparison and coverage. Require all three for
+  Report only agreement, visible grant comparison, coverage and the exception deadline
+  when the current inventory qualifies. Require all three comparisons for
   success and keep this diagnostic separate from candidate generation and hosted checks
   (`test_owner_inventory_reconciles_visible_grants_without_clearing_gaps`,
   `test_untrustworthy_inventory_cannot_become_a_candidate`).
-- [ ] Publish status and category only. Fail the workflow on changes or missing observations.
+- [ ] Publish only status, category and the approved exception deadline when applicable.
+  Fail the workflow on changes or missing observations outside the exception below.
   Exercise each signal, partial responses, notification grouping and recovery offline.
+- [ ] The owner accepts one temporary exception for the missing installation record.
+  It runs from 2026-12-30 18:00 UTC inclusive to 2027-01-29 18:00 UTC exclusive (30 days).
+  Only a protected observation with exactly one null row, matching total, the five distinct
+  grants matching both the frozen approval and the current baseline, and six other matching
+  categories may pass with an explicit warning. Reject all other exceptions. Preserve
+  `installations=unknown`, `complete=false`, the owner checks and baseline requirements.
+  Check the deadline again at publication. No run, retry or baseline edit renews it.
+  Require the same deadline from a fresh private inventory comparison with both matches
+  and exactly one null at decision time. Require the [private owner review](../ci-policy-monitor.md#temporary-installation-exception)
+  before relying on this result. Any confirmed drift still blocks publication.
 
 **Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
 [ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
