@@ -21,10 +21,12 @@
 
     <section class="list-panel">
     <form id="bp-overview-filter-form" class="bpo-filter-form no-track" method="get" th:action="@{/blueprint-overview}"
-          th:if="${overviewPage != null and (overviewPage.totalElements() > 0 or search != null)}">
+          th:if="${overviewPage != null and (overviewPage.totalElements() > 0 or search != null or category != null)}">
         <div class="toolbar">
             <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('bp-overview-filter', 'search', ${search}, 'blueprintOverview.filter.placeholderPeople')}"></th:block>
+            <th:block th:replace="~{blueprint/fragments/category-filter :: categoryFilter(${category})}"></th:block>
         </div>
+        <th:block th:replace="~{kernel/fragments/components :: filterChips('bp-overview-filter-form')}"></th:block>
         <input type="hidden" name="size" th:value="${overviewPage.size()}">
     </form>
 
@@ -62,17 +64,16 @@
             </table>
         </div>
 
-        <th:block th:if="${#lists.isEmpty(overview) and search == null}">
+        <th:block th:if="${#lists.isEmpty(overview) and search == null and category == null}">
             <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.empty.title', textKey='blueprintOverview.empty')}"></th:block>
         </th:block>
-        <th:block th:if="${#lists.isEmpty(overview) and search != null}">
+        <th:block th:if="${#lists.isEmpty(overview) and (search != null or category != null)}">
             <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.filter.no_results.title', textKey='blueprintOverview.filter.no_results')}"></th:block>
         </th:block>
 
-        <th:block th:if="${overviewPage != null}"
-                  th:with="bpBase=${search != null ? '/blueprint-overview?search=' + #uris.escapeQueryParam(search) : '/blueprint-overview'}">
-            <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${overviewPage}, baseUrl=${bpBase})}"></th:block>
-            <nav th:replace="~{kernel/fragments/pagination :: pageSizePicker(pageResponse=${overviewPage}, baseUrl=${bpBase}, sizes=${pageSizes})}"></nav>
+        <th:block th:if="${overviewPage != null}">
+            <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${overviewPage}, baseUrl=${overviewBase})}"></th:block>
+            <nav th:replace="~{kernel/fragments/pagination :: pageSizePicker(pageResponse=${overviewPage}, baseUrl=${overviewBase}, sizes=${pageSizes})}"></nav>
         </th:block>
     </th:block>
     </div>

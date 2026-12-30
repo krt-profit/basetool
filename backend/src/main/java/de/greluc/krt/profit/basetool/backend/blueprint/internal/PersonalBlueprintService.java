@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutput;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
@@ -51,6 +53,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -109,7 +112,21 @@ public class PersonalBlueprintService {
             : repository.findAllByOwnerUserIdAndProductNameContainingIgnoreCase(
                 ownerUserId, query.trim(), pageable);
     Map<String, String> clientNames = clientNames(page.getContent());
-    return page.map(entity -> toResponse(entity, clientNames));
+    List<String> keys =
+        page.stream()
+            .filter(entity -> entity.getOutputItem() != null)
+            .map(PersonalBlueprint::getProductKey)
+            .toList();
+    Map<String, BlueprintCategory> categories =
+        keys.isEmpty()
+            ? Map.of()
+            : repository.findOutputsByOwnerUserIdAndProductKeyIn(ownerUserId, keys).stream()
+                .collect(Collectors.toMap(BlueprintOutput::productKey, BlueprintOutput::category));
+    return page.map(entity ->
+        toResponse(
+            entity,
+            clientNames,
+            categories.getOrDefault(entity.getProductKey(), BlueprintCategory.OTHER)));
   }
 
   /**
@@ -540,7 +557,19 @@ public class PersonalBlueprintService {
    */
   @NotNull
   private PersonalBlueprintResponse toResponse(@NotNull PersonalBlueprint entity) {
-    return toResponse(entity, clientNames(List.of(entity)));
+    var item = entity.getOutputItem();
+    BlueprintCategory category =
+        item == null
+            ? BlueprintCategory.OTHER
+            : new BlueprintOutput(
+                    entity.getProductKey(),
+                    entity.getProductName(),
+                    item.getWikiType(),
+                    item.getWikiSubType(),
+                    item.getClassification(),
+                    item.getKind())
+                .category();
+    return toResponse(entity, clientNames(List.of(entity)), category);
   }
 
   /**
@@ -549,17 +578,21 @@ public class PersonalBlueprintService {
    * (REQ-INV-054).
    *
    * @param entity the owned blueprint
+   * @param category category of the crafted item
    * @param clientNames display names by client id, holding every registered client of the entry
    * @return the response DTO
    */
   @NotNull
   private PersonalBlueprintResponse toResponse(
-      @NotNull PersonalBlueprint entity, @NotNull Map<String, String> clientNames) {
+      @NotNull PersonalBlueprint entity,
+      @NotNull Map<String, String> clientNames,
+      @NotNull BlueprintCategory category) {
     String clientId = entity.getSourceClientId();
     return mapper.toResponse(
         entity,
         !defaultBlueprintKeyService.isDefault(entity.getProductKey()),
-        clientId == null ? null : clientNames.get(clientId));
+        clientId == null ? null : clientNames.get(clientId),
+        category);
   }
 
   /**

@@ -56,7 +56,8 @@ class BlueprintOverviewPageControllerReauthMvcTest {
 
   @Test
   void anExpiredSessionOnTheOverviewPageRedirectsToLogin() throws Exception {
-    when(blueprintClient.overviewPage(anyInt(), anyInt(), any())).thenThrow(expiredSession());
+    when(blueprintClient.overviewPage(anyInt(), anyInt(), any(), any()))
+        .thenThrow(expiredSession());
 
     mockMvc.perform(get("/blueprint-overview")).andExpect(redirectsToLogin());
   }

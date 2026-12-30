@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.blueprint.client;
 
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCraftabilityDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportApplyRequest;
@@ -272,12 +273,24 @@ public class BlueprintBackendClient {
    * @param page the zero-based page index
    * @param size the page size
    * @param search the product-name fragment, or {@code null} for none
+   * @param category optional category of the crafted item
    * @return the page, or {@code null} when the backend sent no body
    */
   @Nullable
   public PageResponse<BlueprintOverviewEntryDto> overviewPage(
-      int page, int size, @Nullable String search) {
+      int page, int size, @Nullable String search, @Nullable BlueprintCategory category) {
     String uri = "/api/v1/personal-blueprints/overview?page={page}&size={size}";
+    if (category != null) {
+      return search != null
+          ? backendApiClient.get(
+              uri + "&category={category}&search={search}",
+              OVERVIEW_PAGE,
+              page,
+              size,
+              category,
+              search)
+          : backendApiClient.get(uri + "&category={category}", OVERVIEW_PAGE, page, size, category);
+    }
     return search != null
         ? backendApiClient.get(uri + "&search={search}", OVERVIEW_PAGE, page, size, search)
         : backendApiClient.get(uri, OVERVIEW_PAGE, page, size);

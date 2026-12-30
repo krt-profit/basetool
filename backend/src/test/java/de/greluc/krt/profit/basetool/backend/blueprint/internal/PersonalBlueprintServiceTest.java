@@ -39,6 +39,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
@@ -120,7 +121,20 @@ class PersonalBlueprintServiceTest {
   private static PersonalBlueprintResponse sampleResponse() {
     Instant now = Instant.parse("2026-01-01T00:00:00Z");
     return new PersonalBlueprintResponse(
-        UUID.randomUUID(), "k", "Name", null, null, null, true, 0L, now, now, null, null, null);
+        UUID.randomUUID(),
+        "k",
+        "Name",
+        null,
+        BlueprintCategory.OTHER,
+        null,
+        null,
+        true,
+        0L,
+        now,
+        now,
+        null,
+        null,
+        null);
   }
 
   @Test
@@ -128,7 +142,7 @@ class PersonalBlueprintServiceTest {
     PersonalBlueprint entity = PersonalBlueprint.builder().productKey("k").build();
     when(repository.findAllByOwnerUserId(eq(SUB), any()))
         .thenReturn(new PageImpl<>(List.of(entity)));
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     var page = service.listOwn(SUB, "  ", PageRequest.of(0, 10));
 
@@ -161,15 +175,15 @@ class PersonalBlueprintServiceTest {
         .thenReturn(new PageImpl<>(List.of(first, second, gone, none)));
     when(exchangeClientRepository.findDisplayNamesByClientIdIn(Set.of("versekit", "retired-tool")))
         .thenReturn(List.of(new ExchangeClientDisplayName("versekit", "VerseKit")));
-    when(mapper.toResponse(any(), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(any(), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     service.listOwn(SUB, null, PageRequest.of(0, 10));
 
     verify(exchangeClientRepository, times(1)).findDisplayNamesByClientIdIn(any());
-    verify(mapper).toResponse(first, true, "VerseKit");
-    verify(mapper).toResponse(second, true, "VerseKit");
-    verify(mapper).toResponse(gone, true, null);
-    verify(mapper).toResponse(none, true, null);
+    verify(mapper).toResponse(first, true, "VerseKit", BlueprintCategory.OTHER);
+    verify(mapper).toResponse(second, true, "VerseKit", BlueprintCategory.OTHER);
+    verify(mapper).toResponse(gone, true, null, BlueprintCategory.OTHER);
+    verify(mapper).toResponse(none, true, null, BlueprintCategory.OTHER);
   }
 
   @Test
@@ -177,12 +191,12 @@ class PersonalBlueprintServiceTest {
     PersonalBlueprint entity = PersonalBlueprint.builder().productKey("k").build();
     when(repository.findAllByOwnerUserId(eq(SUB), any()))
         .thenReturn(new PageImpl<>(List.of(entity)));
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     service.listOwn(SUB, null, PageRequest.of(0, 10));
 
     verifyNoInteractions(exchangeClientRepository);
-    verify(mapper).toResponse(entity, true, null);
+    verify(mapper).toResponse(entity, true, null, BlueprintCategory.OTHER);
   }
 
   @Test
@@ -201,11 +215,11 @@ class PersonalBlueprintServiceTest {
     when(repository.save(entity)).thenReturn(entity);
     when(exchangeClientRepository.findDisplayNamesByClientIdIn(Set.of("versekit")))
         .thenReturn(List.of(new ExchangeClientDisplayName("versekit", "VerseKit")));
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     service.update(SUB, id, new PersonalBlueprintUpdateRequest(null, "n", 1L));
 
-    verify(mapper).toResponse(entity, true, "VerseKit");
+    verify(mapper).toResponse(entity, true, "VerseKit", BlueprintCategory.OTHER);
   }
 
   @Test
@@ -214,7 +228,7 @@ class PersonalBlueprintServiceTest {
         .thenReturn(Optional.of(new ResolvedProduct("k", "Arclight Pistol", null)));
     when(repository.existsByOwnerUserIdAndProductKey(SUB, "k")).thenReturn(false);
     when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(mapper.toResponse(any(), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(any(), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     Instant acquired = Instant.parse("2026-02-03T00:00:00Z");
     service.add(SUB, new PersonalBlueprintCreateRequest("k", acquired, "note"));
@@ -245,7 +259,7 @@ class PersonalBlueprintServiceTest {
     when(repository.existsByOwnerUserIdAndProductKey(SUB, "k")).thenReturn(false);
     when(gameItemRepository.getCanonicalReferenceById(itemId)).thenReturn(ref);
     when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(mapper.toResponse(any(), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(any(), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     service.add(SUB, new PersonalBlueprintCreateRequest("k", null, null));
 
@@ -266,7 +280,7 @@ class PersonalBlueprintServiceTest {
         .thenReturn(Optional.of(new ResolvedProduct("k", "Arclight Pistol", null)));
     when(repository.existsByOwnerUserIdAndProductKey(SUB, "k")).thenReturn(false);
     when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-    when(mapper.toResponse(any(), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(any(), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     Logger logger = (Logger) LoggerFactory.getLogger(PersonalBlueprintService.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -347,7 +361,7 @@ class PersonalBlueprintServiceTest {
     entity.setVersion(3L);
     when(repository.findByIdAndOwnerUserId(id, SUB)).thenReturn(Optional.of(entity));
     when(repository.save(entity)).thenReturn(entity);
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     Instant acquired = Instant.parse("2026-03-04T00:00:00Z");
     service.update(SUB, id, new PersonalBlueprintUpdateRequest(acquired, "edited", 3L));
@@ -375,7 +389,7 @@ class PersonalBlueprintServiceTest {
     entity.setVersion(3L);
     when(repository.findByIdAndOwnerUserId(id, SUB)).thenReturn(Optional.of(entity));
     when(repository.save(entity)).thenReturn(entity);
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     service.update(SUB, id, new PersonalBlueprintUpdateRequest(acquired, "same", 3L));
 
@@ -527,7 +541,7 @@ class PersonalBlueprintServiceTest {
     entity.setVersion(5L);
     when(repository.findById(id)).thenReturn(Optional.of(entity));
     when(repository.save(entity)).thenReturn(entity);
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
 
     service.updateForUser(id, new PersonalBlueprintUpdateRequest(null, "edited", 5L));
 
@@ -551,7 +565,7 @@ class PersonalBlueprintServiceTest {
     entity.setVersion(5L);
     when(repository.findById(id)).thenReturn(Optional.of(entity));
     when(repository.save(entity)).thenReturn(entity);
-    when(mapper.toResponse(eq(entity), anyBoolean(), any())).thenReturn(sampleResponse());
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
     when(userService.currentActor()).thenReturn(ADMIN_ACTOR);
 
     service.updateForUser(id, new PersonalBlueprintUpdateRequest(null, "edited", 5L));

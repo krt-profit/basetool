@@ -81039,7 +81039,7 @@
     },
     "/api/v1/personal-blueprints/overview" : {
       "get" : {
-        "description" : "Paginated; the optional search matches the product name or the display name of an in-scope owner and filters before pagination, so it spans every entry, not just the requested page.",
+        "description" : "Paginated; the optional search matches the product name or the display name of an in-scope owner and filters before pagination, so it spans every entry, not just the requested page. Category filters whole variant families before paging.",
         "operationId" : "listAvailableBlueprints",
         "parameters" : [ {
           "in" : "query",
@@ -81070,6 +81070,14 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SIGHTS", "WEAPONS", "TOOLS", "QUANTUM_DRIVES", "ATTACHMENTS", "MAGAZINES", "ARMOR", "CLOTHING", "VEHICLE_WEAPONS", "COMPONENTS", "CONSUMABLES", "OTHER" ]
           }
         } ],
         "responses" : {
@@ -135943,6 +135951,10 @@
           "acquiredAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "SIGHTS", "WEAPONS", "TOOLS", "QUANTUM_DRIVES", "ATTACHMENTS", "MAGAZINES", "ARMOR", "CLOTHING", "VEHICLE_WEAPONS", "COMPONENTS", "CONSUMABLES", "OTHER" ]
           },
           "createdAt" : {
             "type" : "string",

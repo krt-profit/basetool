@@ -20,10 +20,12 @@
 package de.greluc.krt.profit.basetool.frontend.blueprint.web;
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.ListAddress;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,6 +70,7 @@ public class BlueprintOverviewPageController {
    * @param page zero-based page index, defaulted/clamped to 0
    * @param size requested page size; only {@link #PAGE_SIZES} are honoured
    * @param search optional case-insensitive product-name fragment
+   * @param category optional category of the crafted item
    * @param fragment {@code "results"} renders only the table + pagination fragment (REQ-FE-002)
    * @param model model populated with the page content, {@code overviewPage}, {@code search} and
    *     {@code pageSizes}
@@ -79,6 +82,7 @@ public class BlueprintOverviewPageController {
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String search,
+      @RequestParam(required = false) BlueprintCategory category,
       @RequestParam(required = false) String fragment,
       Model model) {
     int effectivePage = page == null || page < 0 ? 0 : page;
@@ -87,12 +91,20 @@ public class BlueprintOverviewPageController {
     if (!SectionFallback.run(
         log,
         "blueprint-overview",
-        () -> addOverviewPage(effectivePage, effectiveSize, trimmedSearch, model))) {
+        () -> addOverviewPage(effectivePage, effectiveSize, trimmedSearch, category, model))) {
       model.addAttribute("error", "error.blueprintOverview.load");
       model.addAttribute("overview", new ArrayList<BlueprintOverviewEntryDto>());
       model.addAttribute("overviewPage", null);
     }
     model.addAttribute("search", trimmedSearch);
+    model.addAttribute("category", category);
+    model.addAttribute("categories", BlueprintCategory.values());
+    model.addAttribute(
+        "overviewBase",
+        ListAddress.of("/blueprint-overview")
+            .with("search", trimmedSearch)
+            .with("category", category)
+            .toString());
     model.addAttribute("pageSizes", PAGE_SIZES);
     return "results".equals(fragment)
         ? "blueprint/blueprint-overview :: results"
@@ -123,10 +135,17 @@ public class BlueprintOverviewPageController {
    * @param page zero-based, already-clamped page index
    * @param size the whitelisted page size
    * @param search the trimmed product-name fragment, or {@code null} for no filter
+   * @param category optional category of the crafted item
    * @param model the model receiving {@code overview} and {@code overviewPage}
    */
-  private void addOverviewPage(int page, int size, @Nullable String search, @NotNull Model model) {
-    PageResponse<BlueprintOverviewEntryDto> res = blueprintClient.overviewPage(page, size, search);
+  private void addOverviewPage(
+      int page,
+      int size,
+      @Nullable String search,
+      @Nullable BlueprintCategory category,
+      @NotNull Model model) {
+    PageResponse<BlueprintOverviewEntryDto> res =
+        blueprintClient.overviewPage(page, size, search, category);
     List<BlueprintOverviewEntryDto> overview =
         res != null && res.content() != null ? new ArrayList<>(res.content()) : new ArrayList<>();
     model.addAttribute("overview", overview);

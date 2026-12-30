@@ -64,6 +64,7 @@
             <th:block th:replace="~{kernel/fragments/components :: segmented(name='bpScope', labelKey='personalInventory.blueprints.filter.scope', selected='',
                 options=${ {{value: '', labelKey: 'filter.all', count: blueprints.size()},
                             {value: 'craftable', labelKey: 'personalInventory.blueprints.craft.craftableLabel', count: '–'}} })}"></th:block>
+            <th:block th:replace="~{blueprint/fragments/category-filter :: categoryFilter(${null})}"></th:block>
             <span class="toolbar__spacer"></span>
             <span class="krt-bp-refinery">
                 <label class="krt-switch" for="krt-bp-refinery-toggle" th:title="#{personalInventory.blueprints.craft.refineryHint}">
@@ -73,6 +74,7 @@
                 <th:block th:replace="~{kernel/fragments/scu-hint :: fieldHint('personalInventory.blueprints.craft.refineryHint')}"></th:block>
             </span>
         </div>
+        <th:block th:replace="~{kernel/fragments/components :: filterChips('krt-bp-filter-form')}"></th:block>
     </form>
 
     <div id="krt-bp-list" th:data-live-sync-topic="${blueprintsLiveSyncTopic}">
@@ -94,6 +96,7 @@
                             th:each="bp : ${blueprints}"
                             th:attr="data-id=${bp.id},
                                      data-name=${bp.productName},
+                                     data-category=${bp.category},
                                      data-note=${bp.note},
                                      data-version=${bp.version},
                                      data-removable=${bp.removable},

@@ -298,6 +298,11 @@ function init(bar) {
 function scheduleAffectedBars(event) {
     const target = event.target;
     if (!(target instanceof Node)) return;
+    if (
+        (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) &&
+        ignored(target)
+    )
+        return;
     /** @type {NodeListOf<HTMLElement>} */
     const bars = document.querySelectorAll('[data-filter-chips-ready]');
     bars.forEach((bar) => {

@@ -27,6 +27,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutput;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOwnerProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.MemberBlueprintSharings;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
@@ -124,7 +126,7 @@ class PersonalBlueprintOverviewServiceTest {
         .thenReturn(
             List.of(op("Aurora MR", USER_1), op("Aurora MR", USER_2), op("Cutlass Black", USER_1)));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null);
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null, null);
 
     assertEquals(2, page.getTotalElements());
     assertEquals("Aurora MR", page.getContent().get(0).productName());
@@ -144,7 +146,7 @@ class PersonalBlueprintOverviewServiceTest {
         .thenReturn(
             List.of(op("Fresnel Energy LMG", USER_1), op("Fresnel \"Molten\" Energy LMG", USER_2)));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null);
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null, null);
 
     assertEquals(1, page.getTotalElements());
     BlueprintOverviewEntryDto row = page.getContent().get(0);
@@ -162,7 +164,7 @@ class PersonalBlueprintOverviewServiceTest {
     when(personalBlueprintRepository.findOwnerProductByOwnerUserIdIn(any()))
         .thenReturn(List.of(op("Aurora MR", USER_1)));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null);
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null, null);
 
     assertEquals(1, page.getTotalElements());
     verify(orgUnitMembershipRepository).findDistinctUserIdsByOrgUnitIdIn(Set.of(ORG_A));
@@ -173,11 +175,37 @@ class PersonalBlueprintOverviewServiceTest {
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(false, null, Set.of()));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null);
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null, null);
 
     assertTrue(page.getContent().isEmpty());
     assertEquals(0, page.getTotalElements());
     verify(personalBlueprintRepository, never()).findOwnerProductByOwnerUserIdIn(any());
+  }
+
+  @Test
+  void categoryCombinesWithSearchBeforePagingAndKeepsFamilyCounts() {
+    when(requestScopeResolver.currentOversightScope())
+        .thenReturn(new ScopePredicate(true, null, Set.of()));
+    Set<UUID> owners = Set.of(USER_1, USER_2);
+    when(personalBlueprintRepository.findAllDistinctOwnerUserIds()).thenReturn(owners);
+    when(personalBlueprintRepository.findOwnerProductByOwnerUserIdIn(owners))
+        .thenReturn(
+            List.of(
+                op("Alpha", USER_1), op("Atlas", USER_1), op("Atlas", USER_2), op("Echo", USER_2)));
+    when(personalBlueprintRepository.findOutputsByOwnerUserIdIn(owners))
+        .thenReturn(
+            List.of(
+                new BlueprintOutput("a", "Alpha", "WeaponPersonal", "Rifle", null, null),
+                new BlueprintOutput("b", "Atlas", "QuantumDrive", null, null, null),
+                new BlueprintOutput("c", "Echo", "QuantumDrive", null, null, null)));
+
+    var page =
+        service.listAvailableBlueprints(
+            PageRequest.of(0, 1), "a", BlueprintCategory.QUANTUM_DRIVES);
+
+    assertEquals(1, page.getTotalElements());
+    assertEquals("Atlas", page.getContent().getFirst().productName());
+    assertEquals(2, page.getContent().getFirst().ownerCount());
   }
 
   @Test
@@ -190,7 +218,7 @@ class PersonalBlueprintOverviewServiceTest {
 
     Page<BlueprintOverviewEntryDto> page =
         service.listAvailableBlueprints(
-            PageRequest.of(0, 50, Sort.by("productName").descending()), null);
+            PageRequest.of(0, 50, Sort.by("productName").descending()), null, null);
 
     assertEquals("Cutlass Black", page.getContent().get(0).productName());
     assertEquals("Aurora MR", page.getContent().get(1).productName());
@@ -206,7 +234,7 @@ class PersonalBlueprintOverviewServiceTest {
             List.of(op("Aurora MR", USER_1), op("Scattergun", USER_1), op("Caterpillar", USER_1)));
 
     Page<BlueprintOverviewEntryDto> page =
-        service.listAvailableBlueprints(PageRequest.of(0, 1, Sort.by("productName")), "CAT");
+        service.listAvailableBlueprints(PageRequest.of(0, 1, Sort.by("productName")), "CAT", null);
 
     assertEquals(2, page.getTotalElements());
     assertEquals(1, page.getContent().size());
@@ -229,7 +257,7 @@ class PersonalBlueprintOverviewServiceTest {
     when(userRepository.findAllById(any()))
         .thenReturn(List.of(user(USER_1, "Greluc"), user(USER_2, "Nyx")));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), "NYX");
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), "NYX", null);
 
     assertEquals(
         List.of("Cutlass Black", "Scattergun"),
@@ -249,7 +277,7 @@ class PersonalBlueprintOverviewServiceTest {
     when(userRepository.findAllById(nameLookup.capture()))
         .thenReturn(List.of(user(USER_1, "Alpha")));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), "bravo");
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), "bravo", null);
 
     assertTrue(page.getContent().isEmpty());
     Set<UUID> looked = new HashSet<>();
@@ -265,7 +293,7 @@ class PersonalBlueprintOverviewServiceTest {
     when(personalBlueprintRepository.findOwnerProductByOwnerUserIdIn(any()))
         .thenReturn(List.of(op("Aurora MR", USER_1)));
 
-    service.listAvailableBlueprints(byName(), "  ");
+    service.listAvailableBlueprints(byName(), "  ", null);
 
     verify(userRepository, never()).findAllById(any());
   }
@@ -364,7 +392,7 @@ class PersonalBlueprintOverviewServiceTest {
     when(personalBlueprintRepository.findOwnerProductByOwnerUserIdIn(ownerUserIds.capture()))
         .thenReturn(List.of(op("Aurora MR", USER_1), op("Aurora MR", USER_2)));
 
-    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null);
+    Page<BlueprintOverviewEntryDto> page = service.listAvailableBlueprints(byName(), null, null);
 
     assertEquals(1, page.getTotalElements());
     assertEquals(2L, page.getContent().get(0).ownerCount());

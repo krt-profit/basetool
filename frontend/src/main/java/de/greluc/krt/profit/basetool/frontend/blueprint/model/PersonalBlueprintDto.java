@@ -31,6 +31,7 @@ import java.util.UUID;
  * @param productKey normalized product key
  * @param productName canonical display name
  * @param outputItemId resolved output {@code game_item} id, or {@code null}
+ * @param category category of the crafted item
  * @param acquiredAt in-game acquisition time, or {@code null}
  * @param note free-form note, or {@code null}
  * @param removable whether the owner may delete this entry; {@code false} for an auto-granted
@@ -50,6 +51,7 @@ public record PersonalBlueprintDto(
     String productKey,
     String productName,
     UUID outputItemId,
+    BlueprintCategory category,
     Instant acquiredAt,
     String note,
     boolean removable,

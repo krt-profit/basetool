@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.DefaultBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.DefaultBlueprintRepository;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintService;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import java.util.List;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -53,6 +57,8 @@ class PersonalBlueprintRepositoryTest {
   private static final String DEFAULT_KEY = "test-default-blueprint";
 
   @Autowired private PersonalBlueprintRepository repository;
+  @Autowired private GameItemRepository items;
+  @Autowired private PersonalBlueprintService blueprints;
   @Autowired private DefaultBlueprintRepository defaultBlueprintRepository;
   @Autowired private UserRepository userRepository;
 
@@ -90,6 +96,38 @@ class PersonalBlueprintRepositoryTest {
 
     assertEquals(2, rows.size());
     assertTrue(rows.stream().allMatch(r -> Set.of(OWNER_A, OWNER_B).contains(r.getOwnerUserId())));
+  }
+
+  @Test
+  void personalListAndAvailabilityUseTheSameCraftedItemCategory() {
+    GameItem scope = new GameItem();
+    scope.setName("Glass");
+    scope.setWikiType("WeaponAttachment");
+    scope.setWikiSubType("IronSight");
+    PersonalBlueprint owned = bp(OWNER_A, "glass", "Glass");
+    owned.setOutputItem(items.save(scope));
+    repository.save(owned);
+
+    var page = blueprints.listOwn(OWNER_A, "glass", PageRequest.of(0, 10));
+    assertEquals(BlueprintCategory.SIGHTS, page.getContent().getFirst().category());
+    assertEquals(
+        BlueprintCategory.SIGHTS,
+        repository.findOutputsByOwnerUserIdIn(Set.of(OWNER_A)).getFirst().category());
+  }
+
+  @Test
+  void categoryProjectionIncludesUnresolvedProductsAndRespectsScopeAndPage() {
+    repository.save(bp(OWNER_A, "a", "Alpha"));
+    repository.save(bp(OWNER_A, "b", "Beta"));
+    repository.save(bp(OWNER_B, "c", "Gamma"));
+    var page = repository.findOutputsByOwnerUserIdAndProductKeyIn(OWNER_A, Set.of("a", "c"));
+    assertEquals(List.of("a"), page.stream().map(BlueprintOutput::productKey).toList());
+    assertEquals(BlueprintCategory.OTHER, page.getFirst().category());
+    assertEquals(
+        Set.of("a", "b"),
+        repository.findOutputsByOwnerUserIdIn(Set.of(OWNER_A)).stream()
+            .map(BlueprintOutput::productKey)
+            .collect(Collectors.toSet()));
   }
 
   @Test

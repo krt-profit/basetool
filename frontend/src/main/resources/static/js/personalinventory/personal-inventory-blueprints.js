@@ -290,7 +290,7 @@ function blueprintPageUrl() {
     return window.location.pathname + window.location.search;
 }
 
-const memberBlueprints = krtPageSections.create({
+export const memberBlueprints = krtPageSections.create({
     topicClass: 'BLUEPRINTS_OWN',
     sections: { list: { container: '#krt-bp-list', fragmentValue: 'list' } },
     pageUrl: blueprintPageUrl,

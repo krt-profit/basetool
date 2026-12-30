@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilitySlice;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilityYieldSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftableStockSource;
@@ -460,7 +461,20 @@ class BlueprintCraftabilityServiceTest {
 
   private static PersonalBlueprintResponse owned(String key, String name) {
     return new PersonalBlueprintResponse(
-        BP_ID, key, name, null, null, null, true, 0L, null, null, null, null, null);
+        BP_ID,
+        key,
+        name,
+        null,
+        BlueprintCategory.OTHER,
+        null,
+        null,
+        true,
+        0L,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
   /**

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
 import de.greluc.krt.profit.basetool.backend.platform.api.CentralMapperConfig;
@@ -41,11 +42,15 @@ public interface PersonalBlueprintMapper {
    * @param entity the owned blueprint
    * @param removable whether the owner may delete the entry ({@code false} for a default blueprint)
    * @param sourceClientName the registry display name of the entry's source client, or {@code null}
+   * @param category category of the crafted item
    * @return the response DTO
    */
   @Mapping(target = "outputItemId", source = "entity.outputItem.id")
   @Mapping(target = "removable", source = "removable")
   @Mapping(target = "sourceClientName", source = "sourceClientName")
   PersonalBlueprintResponse toResponse(
-      PersonalBlueprint entity, boolean removable, @Nullable String sourceClientName);
+      PersonalBlueprint entity,
+      boolean removable,
+      @Nullable String sourceClientName,
+      BlueprintCategory category);
 }

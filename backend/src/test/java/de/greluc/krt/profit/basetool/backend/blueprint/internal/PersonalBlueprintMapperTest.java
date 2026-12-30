@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
@@ -57,7 +58,8 @@ class PersonalBlueprintMapperTest {
             .build();
     entity.setVersion(4L);
 
-    PersonalBlueprintResponse response = mapper.toResponse(entity, false, null);
+    PersonalBlueprintResponse response =
+        mapper.toResponse(entity, false, null, BlueprintCategory.OTHER);
 
     assertEquals(id, response.id());
     assertEquals("arclight pistol", response.productKey());
@@ -79,7 +81,8 @@ class PersonalBlueprintMapperTest {
             .productName("Aril Core")
             .build();
 
-    PersonalBlueprintResponse response = mapper.toResponse(entity, true, null);
+    PersonalBlueprintResponse response =
+        mapper.toResponse(entity, true, null, BlueprintCategory.OTHER);
 
     assertNull(response.outputItemId());
     assertTrue(response.removable());
@@ -98,7 +101,8 @@ class PersonalBlueprintMapperTest {
     entity.setSource(BlueprintSource.LOG);
     entity.setSourceClientId("versekit");
 
-    PersonalBlueprintResponse response = mapper.toResponse(entity, true, "VerseKit");
+    PersonalBlueprintResponse response =
+        mapper.toResponse(entity, true, "VerseKit", BlueprintCategory.OTHER);
 
     assertEquals(BlueprintSource.LOG, response.source());
     assertEquals("versekit", response.sourceClientId());

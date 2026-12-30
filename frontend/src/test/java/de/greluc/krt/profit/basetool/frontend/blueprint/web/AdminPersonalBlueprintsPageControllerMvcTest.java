@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -124,6 +125,7 @@ class AdminPersonalBlueprintsPageControllerMvcTest {
             "arclight",
             "Arclight Pistol",
             UUID.randomUUID(),
+            BlueprintCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             "n",
             true,
@@ -222,6 +224,7 @@ class AdminPersonalBlueprintsPageControllerMvcTest {
             "arclight",
             "Arclight Pistol",
             UUID.randomUUID(),
+            BlueprintCategory.WEAPONS,
             null,
             "n",
             true,

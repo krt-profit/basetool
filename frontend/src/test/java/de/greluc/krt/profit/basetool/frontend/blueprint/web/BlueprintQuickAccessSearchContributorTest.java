@@ -55,18 +55,18 @@ class BlueprintQuickAccessSearchContributorTest {
   /** The overview's first page is read with the term and the limit, so the backend scopes it. */
   @Test
   void asksTheOverviewReadForTheFirstPage() {
-    when(blueprintClient.overviewPage(0, 5, "rifle"))
+    when(blueprintClient.overviewPage(0, 5, "rifle", null))
         .thenReturn(new PageResponse<>(List.of(), 0, 5, 0, 0, List.of()));
 
     contributor.results("rifle", 5);
 
-    verify(blueprintClient).overviewPage(0, 5, "rifle");
+    verify(blueprintClient).overviewPage(0, 5, "rifle", null);
   }
 
   /** Each product becomes a hit on the overview filtered to its name. */
   @Test
   void mapsProductsToFilteredOverviewHits() {
-    when(blueprintClient.overviewPage(0, 5, "rif"))
+    when(blueprintClient.overviewPage(0, 5, "rif", null))
         .thenReturn(
             new PageResponse<>(
                 List.of(new BlueprintOverviewEntryDto("k", "Rifle & Sons", 3)),
@@ -85,7 +85,7 @@ class BlueprintQuickAccessSearchContributorTest {
   /** A response without a body yields no hit. */
   @Test
   void noBodyYieldsNoHit() {
-    when(blueprintClient.overviewPage(0, 5, "x1")).thenReturn(null);
+    when(blueprintClient.overviewPage(0, 5, "x1", null)).thenReturn(null);
 
     assertThat(contributor.results("x1", 5)).isEmpty();
   }

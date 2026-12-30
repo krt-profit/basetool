@@ -2567,7 +2567,8 @@ ADR-0165
 > `components :: filterToggle` fragment and no stored preference (`krt.filterPanel.<name>`):
 > `krt-filter-panel.js` treats every `[data-filter-panel]` as the transient popover, so
 > `data-filter-transient` on the markup only marks that contract. Active filters are additionally
-> shown as `.filter-chips`.
+> shown as `.filter-chips`. Controls excluded from the chips, including search fields and
+> segmented controls, leave the chip buttons in place so they keep focus and receive clicks.
 
 On opening and resizing, a desktop popover that would extend under the navigation rail or
 pinned sidebar aligns with its toggle's left edge. The reserved navigation width follows the
