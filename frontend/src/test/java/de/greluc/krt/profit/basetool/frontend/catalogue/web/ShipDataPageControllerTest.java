@@ -62,7 +62,8 @@ class ShipDataPageControllerTest {
             new CatalogueListBackendClient(backendApiClient),
             new LoanerMatrixBackendClient(backendApiClient),
             new ShipTypeLoanerBackendClient(backendApiClient),
-            mock(FrontendAuthHelperService.class));
+            mock(FrontendAuthHelperService.class),
+            mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
 
     String view = controller.listData(null, null, null, null, model);
@@ -79,7 +80,8 @@ class ShipDataPageControllerTest {
             new CatalogueListBackendClient(backendApiClient),
             new LoanerMatrixBackendClient(backendApiClient),
             new ShipTypeLoanerBackendClient(backendApiClient),
-            mock(FrontendAuthHelperService.class));
+            mock(FrontendAuthHelperService.class),
+            mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
     ShipTypeDto cutlass = new ShipTypeDto(null, "Cutlass Black", null, null, null, false);
     PageResponse<ShipTypeDto> displayed =
@@ -121,7 +123,8 @@ class ShipDataPageControllerTest {
             new CatalogueListBackendClient(backendApiClient),
             new LoanerMatrixBackendClient(backendApiClient),
             new ShipTypeLoanerBackendClient(backendApiClient),
-            mock(FrontendAuthHelperService.class));
+            mock(FrontendAuthHelperService.class),
+            mock(CatalogueCorrectionMarkers.class));
     Model model = new ConcurrentModel();
 
     ManufacturerDto rsi = new ManufacturerDto(null, "RSI", "RSI", null, null, null, false);
@@ -165,7 +168,8 @@ class ShipDataPageControllerTest {
             new CatalogueListBackendClient(backendApiClient),
             new LoanerMatrixBackendClient(backendApiClient),
             new ShipTypeLoanerBackendClient(backendApiClient),
-            mock(FrontendAuthHelperService.class));
+            mock(FrontendAuthHelperService.class),
+            mock(CatalogueCorrectionMarkers.class));
     RedirectAttributes redirectAttributes = mock(RedirectAttributes.class);
 
     String view = controller.resetAllFitted(redirectAttributes);

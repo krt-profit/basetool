@@ -1212,7 +1212,7 @@ async function swap(opts, canApply) {
     try {
         if (canApply?.() === false) return false;
         if (html === null) {
-            await opts.onError?.();
+            await opts.onError?.(container);
             return false;
         }
         markPart(container, mark);

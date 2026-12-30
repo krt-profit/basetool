@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.mock;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.inventory.client.InventoryBackendClient;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.AggregatedInventoryDto;
@@ -89,7 +90,11 @@ class InventoryPageControllerTest {
     InventoryBackendClient inventoryClient = new InventoryBackendClient(backendApiClient);
     InventoryCatalogs catalogs = new InventoryCatalogs(inventoryClient);
     controller =
-        new InventoryPageController(inventoryClient, catalogs, mock(ItemPickerLabels.class));
+        new InventoryPageController(
+            inventoryClient,
+            catalogs,
+            mock(ItemPickerLabels.class),
+            mock(CatalogueCorrectionMarkers.class));
     listController = new InventoryListPageController(inventoryClient, catalogs);
     inputController =
         new InventoryInputPageController(

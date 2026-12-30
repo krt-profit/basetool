@@ -25,12 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeys;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIdNameRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormalizer;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintProductRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,13 +61,13 @@ class BlueprintVariantFamilyCatalogTest {
             blueprintRepository, new ProductKeys(new BlueprintNameNormalizer()), resolver);
   }
 
-  private static BlueprintProductRow row(String outputName) {
-    return new BlueprintProductRow(outputName, null, null, null, null, null);
+  private static BlueprintIdNameRow row(String outputName) {
+    return new BlueprintIdNameRow(UUID.randomUUID(), outputName, null, false);
   }
 
   @Test
   void groupsBaseAndVariantsIntoOneFamily_keepsMagazineAtomic_skipsNamelessRows() {
-    when(blueprintRepository.findActiveProductRows(""))
+    when(blueprintRepository.findActiveIdNameRows())
         .thenReturn(
             List.of(
                 row("Fresnel Energy LMG"),
@@ -76,7 +77,7 @@ class BlueprintVariantFamilyCatalogTest {
                 row(null),
                 row("   ")));
 
-    Map<String, Set<String>> index = catalog.familyIndex();
+    Map<String, Set<String>> index = catalog.familyIndex().productsByFamily();
 
     assertEquals(
         Set.of(
@@ -91,11 +92,15 @@ class BlueprintVariantFamilyCatalogTest {
 
   @Test
   void index_isDeeplyImmutable() {
-    when(blueprintRepository.findActiveProductRows("")).thenReturn(List.of(row("Aurora MR")));
+    when(blueprintRepository.findActiveIdNameRows()).thenReturn(List.of(row("Aurora MR")));
 
-    Map<String, Set<String>> index = catalog.familyIndex();
+    var snapshot = catalog.familyIndex();
+    var index = snapshot.productsByFamily();
+    var names = snapshot.outputNamesByProduct();
 
     assertThrows(UnsupportedOperationException.class, () -> index.put("x", Set.of()));
     assertThrows(UnsupportedOperationException.class, () -> index.get("aurora mr").add("intruder"));
+    assertThrows(UnsupportedOperationException.class, () -> names.put("x", Set.of()));
+    assertThrows(UnsupportedOperationException.class, () -> names.get("aurora mr").add("intruder"));
   }
 }

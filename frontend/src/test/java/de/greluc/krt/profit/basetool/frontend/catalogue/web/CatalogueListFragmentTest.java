@@ -77,7 +77,8 @@ class CatalogueListFragmentTest {
                 lists,
                 new LoanerMatrixBackendClient(client),
                 new ShipTypeLoanerBackendClient(client),
-                mock(FrontendAuthHelperService.class)));
+                mock(FrontendAuthHelperService.class),
+                mock(CatalogueCorrectionMarkers.class)));
   }
 
   @AfterEach

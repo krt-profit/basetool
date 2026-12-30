@@ -254,6 +254,7 @@ function visibleRows() {
  */
 function select(row, opts) {
     const options = opts || {};
+    const selectionChanged = activeRow !== row;
     if (activeRow) {
         activeRow.classList.remove('is-active');
         activeRow.setAttribute('aria-selected', 'false');
@@ -280,6 +281,7 @@ function select(row, opts) {
     history.replaceState(null, '', url);
 
     renderDetailHead(row);
+    loadCorrections(row, selectionChanged);
     activeCraftability = craftabilityById.get(attr(row, 'data-id')) || null;
     loadRecipe(attr(row, 'data-id'));
     renderCraftDetail(attr(row, 'data-id'));
@@ -327,6 +329,45 @@ function sourceChipText(source, clientId, clientName) {
     const client = clientName || clientId;
     const name = krtI18nText(i18n()[`source${source}`], `krtBlueprintsRecipeI18n.source${source}`);
     return client ? `${name} · ${client}` : name;
+}
+
+/**
+ * Loads only the selected entry's markers without consuming a pending recipe refresh.
+ *
+ * @param {HTMLElement} row the selected entry
+ * @param {boolean} selectionChanged whether to load even without a warning to retry
+ */
+function loadCorrections(row, selectionChanged) {
+    const section = catalogueUpdates?.sections.catalogue;
+    const panel = section && document.querySelector(section.container);
+    if (!section || !panel || (!selectionChanged && !panel.querySelector('.alert-warning'))) {
+        return;
+    }
+    const url = correctionsUrl();
+    if (url) {
+        panel.setAttribute('hidden', '');
+        void krtFetch.swap({ ...section, url }, () => activeRow === row);
+    }
+}
+
+/**
+ * Replaces stale markers with the localized warning for this request's panel.
+ *
+ * @param {Element} panel the corrections container
+ */
+function showCorrectionError(panel) {
+    panel.replaceChildren(el('div', 'alert alert-warning', panel.getAttribute('data-error')));
+    panel.removeAttribute('hidden');
+}
+
+/**
+ * Addresses the selected entry independently of its product key and the list filter.
+ *
+ * @returns {string | null} the fragment base URL, or null without a selection
+ */
+function correctionsUrl() {
+    const id = activeRow?.dataset.id;
+    return id ? `${window.location.pathname}?bp=${encodeURIComponent(id)}` : null;
 }
 
 /**
@@ -1550,14 +1591,31 @@ function init() {
         catalogueUpdates = krtPageSections.create({
             topicClass: 'CATALOGUE',
             topic: 'catalogue',
-            sections: { catalogue: { container: '#krt-bp-detail-recipe' } },
+            sections: {
+                catalogue: {
+                    container: '#krt-bp-corrections',
+                    fragmentValue: 'corrections',
+                    onError: showCorrectionError,
+                },
+            },
+            pageUrl: correctionsUrl,
             receiver: {
                 coalesceMs: 1500,
-                refresh() {
+                busyTest: () => !!recipeEl?.contains(document.activeElement),
+                async refresh(keys, run, canApply) {
                     catalogueGeneration++;
                     recipeCache.clear();
                     craftabilityById.clear();
-                    return memberBlueprints.refresh('list', { broadcast: false });
+                    const [shown] = await memberBlueprints.refresh(
+                        'list',
+                        { broadcast: false },
+                        () => canApply('catalogue'),
+                    );
+                    if (!shown && canApply('catalogue')) {
+                        void run(keys);
+                        if (activeRow) loadRecipe(attr(activeRow, 'data-id'));
+                        loadCraftability();
+                    }
                 },
             },
         });
@@ -1625,7 +1683,12 @@ if (document.readyState === 'loading') {
 
 document.addEventListener('krt:swapped', (e) => {
     const c = e.detail && e.detail.container;
-    if (c && (c.id === 'krt-bp-list' || c.querySelector('#krt-bp-md'))) {
+    if (c instanceof HTMLElement && c.id === 'krt-bp-corrections') {
+        const group = c.querySelector('[data-bp-correction]');
+        c.hidden =
+            !group?.childElementCount ||
+            group.getAttribute('data-bp-correction') !== activeRow?.dataset.id;
+    } else if (c && (c.id === 'krt-bp-list' || c.querySelector('#krt-bp-md'))) {
         activeRow = null;
         init();
     }

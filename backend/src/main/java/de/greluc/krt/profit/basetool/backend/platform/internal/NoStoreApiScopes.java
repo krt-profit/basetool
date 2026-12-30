@@ -103,6 +103,7 @@ public final class NoStoreApiScopes {
       List.of(
           "/api/v1/announcements/current/**",
           "/api/v1/blueprints/**",
+          "/api/v1/catalogue/correction-markers/*",
           "/api/v1/cities/**",
           "/api/v1/exchange/catalog/**",
           "/api/v1/frequency-types/**",

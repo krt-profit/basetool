@@ -331,8 +331,7 @@ class PersonalBlueprintOverviewServiceTest {
 
   @Test
   void owners_scoped_expandsFamilyAndListsVariantOwnersByDisplayNameSorted() {
-    when(familyCatalog.familyIndex())
-        .thenReturn(Map.of("custodian smg", Set.of("custodian smg", "custodian \"midnight\" smg")));
+    familyIndex(Map.of("custodian smg", Set.of("custodian smg", "custodian \"midnight\" smg")));
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(false, null, Set.of(ORG_A)));
     when(orgUnitMembershipRepository.findDistinctUserIdsByOrgUnitIdIn(Set.of(ORG_A)))
@@ -352,9 +351,14 @@ class PersonalBlueprintOverviewServiceTest {
         owners.stream().map(BlueprintOverviewOwnerDto::ownerName).toList());
   }
 
+  private void familyIndex(Map<String, Set<String>> families) {
+    when(familyCatalog.familyIndex())
+        .thenReturn(new BlueprintVariantFamilyCatalog.Index(families, Map.of()));
+  }
+
   @Test
   void owners_unknownFamily_returnsEmptyWithoutScopeOrQueries() {
-    when(familyCatalog.familyIndex()).thenReturn(Map.of());
+    familyIndex(Map.of());
 
     assertTrue(service.listOwnersForProduct("gone").isEmpty());
     verify(requestScopeResolver, never()).currentOversightScope();
@@ -365,7 +369,7 @@ class PersonalBlueprintOverviewServiceTest {
 
   @Test
   void owners_emptyOversight_returnsEmptyWithoutOwnerQueries() {
-    when(familyCatalog.familyIndex()).thenReturn(Map.of("aurora mr", Set.of("aurora mr")));
+    familyIndex(Map.of("aurora mr", Set.of("aurora mr")));
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(false, null, Set.of()));
 
@@ -377,7 +381,7 @@ class PersonalBlueprintOverviewServiceTest {
 
   @Test
   void owners_nobodyInScopeOwnsFamily_returnsEmpty() {
-    when(familyCatalog.familyIndex()).thenReturn(Map.of("aurora mr", Set.of("aurora mr")));
+    familyIndex(Map.of("aurora mr", Set.of("aurora mr")));
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(false, null, Set.of(ORG_A)));
     when(orgUnitMembershipRepository.findDistinctUserIdsByOrgUnitIdIn(Set.of(ORG_A)))
@@ -391,7 +395,7 @@ class PersonalBlueprintOverviewServiceTest {
 
   @Test
   void owners_adminAllScope_listsOwnersAcrossEveryOrgUnit_byFamilyProductKeys() {
-    when(familyCatalog.familyIndex()).thenReturn(Map.of("aurora mr", Set.of("aurora mr")));
+    familyIndex(Map.of("aurora mr", Set.of("aurora mr")));
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(true, null, Set.of()));
     when(personalBlueprintRepository.findAllByProductKeyIn(any()))
@@ -433,7 +437,7 @@ class PersonalBlueprintOverviewServiceTest {
 
   @Test
   void owners_globalSharerOutsideOversight_appearsInDrillDown() {
-    when(familyCatalog.familyIndex()).thenReturn(Map.of("aurora mr", Set.of("aurora mr")));
+    familyIndex(Map.of("aurora mr", Set.of("aurora mr")));
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(false, null, Set.of(ORG_A)));
     when(orgUnitMembershipRepository.findDistinctUserIdsByOrgUnitIdIn(Set.of(ORG_A)))

@@ -51,6 +51,7 @@ catalogue cannot classify a product, the eight exact starter names (REQ-INV-017)
 curated weapon, magazine or armor category in both lists. All remaining unclassified products
 appear under **Other**. The list reads these facts in bulk without
 loading recipes. Choosing a category narrows the search and craftability results immediately.
+Catalogue changes refresh the list and the selected recipe and corrections without a broadcast.
 The selection survives list swaps. A hidden selection moves to the first match or clears
 when no match remains. Removing the category chip keeps the other controls unchanged.
 

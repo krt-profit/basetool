@@ -27,7 +27,9 @@ identity is exposed as display name only) is documented on
 
 The list aggregates one row per **variant family** (`REQ-INV-015`): a base item and its cosmetic
 variants collapse onto one row whose owner count spans the whole family (magazines stay atomic), and
-the row's key is the family key. Expanding or collapsing a row must not perform work that scales with
+the row's key is the NFC-normalized family key. A live catalogue refresh replaces the rows
+and fetches fresh owners for the visible ones. Replies for detached rows are discarded.
+Expanding or collapsing a row must not perform work that scales with
 the size of the table, and the owners fetch must not perform work that scales with the number of
 users outside the requested family.
 
@@ -42,9 +44,12 @@ users outside the requested family.
   anzeigen" folds it again). The chips are read through the same per-row owners endpoint, only for
   rows that scroll into view (all at once where `IntersectionObserver` is missing), at most four
   requests at a time, and each row's answer is cached so expanding it costs no second request.
+- [x] Both owner endpoints preserve the row's full family key on the initial lookup and after a
+  live refresh. The literal prefix ` mag:` includes its leading space and identifies a magazine.
+  Without that space, `mag:` is part of an ordinary name. The name follows REQ-API-024.
 - [ ] The drill-down expands the row's family key to its concrete product keys **once** via the
   cached `BlueprintVariantFamilyCatalog` (a base plus its cosmetic variants — usually a handful),
-  rebuilt only on the periodic blueprint sync, so an expand click never rescans the blueprint master.
+  invalidated by blueprint sync and P4K APPLY, so an expand click never rescans the blueprint master.
 - [ ] For the admin "all org units" scope, the owners lookup queries by that **family product-key
   set alone** (`findAllByProductKeyIn`); it must not enumerate all distinct owner user ids first nor pass
   them back as an `IN` restriction.
@@ -57,10 +62,15 @@ users outside the requested family.
   `findOwnerProductByOwnerUserIdIn` projection — never the full `PersonalBlueprint` rows — so an admin
   all-scope view does not hydrate the entire `personal_blueprint` table (every column of every
   owner's blueprints) just to count owners per family (REQ-DATA-003). The item-order owner
-  drill-down (`JobOrderItemBlueprintOwnersService`) uses the same projection.
+  drill-down (`JobOrderItemBlueprintOwnersService`) and Exchange demand matching use the
+  same projection. Resolve the name by produced-item GUID when a matching recipe exists.
+  Prefer a listed recipe and use the first output name in catalogue order. Otherwise use
+  the saved spelling. A different product taking an old name cannot inherit the owner.
 
-**Enforced by:** `PersonalBlueprintOverviewServiceTest`, `JobOrderItemBlueprintOwnersServiceTest`,
-`PersonalBlueprintRepositoryTest`, `BlueprintVariantFamilyCatalogTest` · **Code:**
+**Enforced by:** `BlueprintOverviewPageControllerTest`, `PersonalBlueprintOverviewControllerTest`,
+`PersonalBlueprintOverviewServiceTest`, `JobOrderItemBlueprintOwnersServiceTest`,
+`PersonalBlueprintRepositoryTest`, `BlueprintVariantFamilyCatalogTest`,
+`CatalogueCorrectionMarkerControllerMvcTest` · **Code:**
 `PersonalBlueprintOverviewService`, `JobOrderItemBlueprintOwnersService`,
 `BlueprintVariantFamilyCatalog`, `frontend/src/main/resources/static/js/blueprint/blueprint-overview.js` ·
 **Issues:** #364
@@ -96,6 +106,8 @@ chooses between 10, 50 and 100 entries per page.
   the whole family. Category and search apply together before paging.
 - [x] Page links and the size picker preserve both `search` and `category`. Changing category
   returns to the first page in place. The filter remains available on an empty result.
+- [x] After a failed initial read the search form keeps its page size. A successful catalogue
+  refresh restores the rows and total without reloading the page. A failed read shows no total.
 
 **Enforced by:** `PersonalBlueprintOverviewServiceTest`,
 `BlueprintOverviewPageControllerTest`, `BlueprintOverviewPageControllerMvcTest` ·

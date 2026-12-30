@@ -299,7 +299,7 @@ interface KrtSwapOpts {
     /** Already-localized error toast when the response was redirected or not OK. */
     errorMessage?: string;
     /** Shows a local error for the current swap's HTTP or transport failure, except a session gate or abort. */
-    onError?: () => void;
+    onError?: (container: Element) => void;
 }
 
 /** Configuration for {@linkcode KrtPageSectionsApi.create}. */
@@ -522,6 +522,8 @@ interface KrtLiveSyncHandlers {
 interface KrtPageSection {
     container: string;
     fragmentValue?: string;
+    /** Shows a local error when this section's fragment cannot be read. */
+    onError?: KrtSwapOpts['onError'];
     signal?: boolean;
     /** Allows refreshing a section whose controls are outside any dialog. */
     refreshWhileModalOpen?: boolean;

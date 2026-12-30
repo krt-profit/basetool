@@ -19,38 +19,58 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.web;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductCorrections;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductCorrectionsRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintProductService;
-import de.greluc.krt.profit.basetool.backend.catalogue.web.BlueprintController;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionMarkersDto;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * User-facing type-ahead search over the SC Wiki blueprint products, de-duplicated to the
- * per-product unit of ownership. Open to any authenticated user; the admin detail view is {@link
- * BlueprintController}.
- */
+/** Member search and correction markers for blueprint products. */
 @RestController
 @RequestMapping("/api/v1/blueprints/products")
 @RequiredArgsConstructor
 @PreAuthorize("isAuthenticated()")
-@Tag(name = "Blueprint Products", description = "User-facing blueprint product search (#327).")
+@Tag(name = "Blueprint Products", description = "Product search and recipe correction markers.")
 @SecurityRequirement(name = "bearer-jwt")
 public class BlueprintProductController {
 
   private final BlueprintProductService blueprintProductService;
+  private final BlueprintProductCorrections corrections;
+
+  /**
+   * Reads corrections of the products and cosmetic variants on one overview page.
+   *
+   * @param request the family keys or product GUIDs of the rows
+   * @return markers per requested row key
+   */
+  @PostMapping("/correction-markers")
+  @Operation(summary = "Read the corrections of a page of blueprint products.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The markers by product key."),
+    @ApiResponse(responseCode = "400", description = "Invalid product keys or batch size.")
+  })
+  public CatalogueCorrectionMarkersDto productCorrectionMarkers(
+      @Valid @RequestBody @NotNull BlueprintProductCorrectionsRequest request) {
+    return corrections.overviewMarkers(request.productKeys());
+  }
 
   /**
    * Searches blueprint products by a case-insensitive product-name substring. Each result carries a

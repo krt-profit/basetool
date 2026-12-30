@@ -518,6 +518,20 @@ migrations are where things go subtly wrong.
   `V73__add_join_date_to_user.sql` must not touch the `mission` table; if a
   cross-table change is needed, that is a separate migration in the same PR.
 
+### P4K correction markers
+
+V804 flags targets edited since their last APPLY. V805 reads the ordered `CORRECTED` rows of that
+run for each record, including changes whose corrections have since been lifted. It sets
+`replacement_pending` on a live correction if a later step replaced or removed its target or
+an enclosing value. The report writes both index forms as `[n]`. Distinct fields and numeric positions
+stay separate unless intervening removals can shift a nested entry into the same position.
+The report lacks the positions of named selectors. A possible overlap waits for another APPLY.
+V804 also adds `placement_path`. V805 fills it only for selected fields whose retained report
+allows their position to be reused. A port replacement, an omitted container or a changed
+selector can leave the position uncertain until the next APPLY.
+The raw observations and import history stay intact
+([REQ-P4K-108](../../../../../../docs/specs/p4k-catalogue.md)).
+
 ## Performance / locking
 
 * `ALTER TABLE` on PostgreSQL acquires an `ACCESS EXCLUSIVE` lock for the

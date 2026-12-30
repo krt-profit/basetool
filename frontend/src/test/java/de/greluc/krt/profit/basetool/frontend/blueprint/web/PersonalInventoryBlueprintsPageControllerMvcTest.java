@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -40,11 +41,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.BlueprintProductCorrectionsRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.CatalogueCorrectionMarkerDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.CatalogueCorrectionMarkersDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +69,8 @@ import org.springframework.web.context.WebApplicationContext;
  */
 @SpringBootTest
 class PersonalInventoryBlueprintsPageControllerMvcTest {
+
+  private static final String OWNED_MARKERS = "/api/v1/personal-blueprints/{id}/correction-markers";
 
   private MockMvc mockMvc;
 
@@ -114,7 +121,80 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
         .andExpect(content().string(containsString("ID_PLACEHOLDER")))
         .andExpect(content().string(containsString("data-source=\"LOG\"")))
         .andExpect(content().string(containsString("data-source-client=\"versekit\"")))
-        .andExpect(content().string(containsString("data-source-client-name=\"VerseKit\"")));
+        .andExpect(content().string(containsString("data-source-client-name=\"VerseKit\"")))
+        .andExpect(content().string(containsString("id=\"krt-bp-corrections\"")))
+        .andExpect(content().string(containsString("data-id=\"" + bp.id() + "\"")));
+  }
+
+  @Test
+  @WithMockUser
+  void correctionRefreshReadsOnlyTheSelectedOwnedEntry() throws Exception {
+    UUID id = UUID.randomUUID();
+    var marker =
+        new CatalogueCorrectionMarkerDto(
+            "craftTimeSeconds",
+            null,
+            "75",
+            null,
+            "Faster assembly",
+            CatalogueCorrectionMarkerDto.Source.SCMDB,
+            UUID.randomUUID());
+    when(backendApiClient.get(OWNED_MARKERS, CatalogueCorrectionMarkersDto.class, id))
+        .thenReturn(new CatalogueCorrectionMarkersDto(Map.of(id.toString(), List.of(marker))));
+
+    mockMvc
+        .perform(
+            get("/personal-inventory/blueprints")
+                .param("fragment", "corrections")
+                .param("bp", id.toString())
+                .param("q", "unrelated"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-bp-correction=\"" + id + "\"")))
+        .andExpect(content().string(containsString("Faster assembly")))
+        .andExpect(content().string(not(containsString("krt-bp-master-rows"))))
+        .andExpect(content().string(not(containsString("krt-bp-detail-recipe"))));
+
+    verify(backendApiClient, never())
+        .get(startsWith("/api/v1/personal-blueprints?"), anyTypeRef(), any(Object[].class));
+  }
+
+  @Test
+  @WithMockUser
+  void aFailedCorrectionReadShowsOneWarningOnly() throws Exception {
+    UUID id = UUID.randomUUID();
+    when(backendApiClient.get(OWNED_MARKERS, CatalogueCorrectionMarkersDto.class, id))
+        .thenThrow(new IllegalStateException("Catalogue unavailable"));
+    String html =
+        mockMvc
+            .perform(
+                get("/personal-inventory/blueprints")
+                    .param("fragment", "corrections")
+                    .param("bp", id.toString())
+                    .param("lang", "en"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    org.assertj.core.api.Assertions.assertThat(html)
+        .containsOnlyOnce("Could not load catalogue corrections.")
+        .doesNotContain("catalogue-correction-marker", "krt-bp-master-rows");
+  }
+
+  @Test
+  @WithMockUser
+  void aCorrectionFragmentRequiresAnOwnedEntryId() throws Exception {
+    mockMvc
+        .perform(get("/personal-inventory/blueprints").param("fragment", "corrections"))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            get("/personal-inventory/blueprints")
+                .param("fragment", "corrections")
+                .param("bp", "invalid"))
+        .andExpect(status().isBadRequest());
+    verify(backendApiClient, never())
+        .get(startsWith("/api/v1/personal-blueprints"), anyTypeRef(), any(Object[].class));
   }
 
   @Test
@@ -197,6 +277,11 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
         .andExpect(model().attribute("blueprints", org.hamcrest.Matchers.hasSize(2)))
         .andExpect(content().string(containsString("Arclight Pistol")))
         .andExpect(content().string(containsString("Demeco LMG")));
+    verify(backendApiClient, never())
+        .post(
+            anyString(),
+            any(BlueprintProductCorrectionsRequest.class),
+            eq(CatalogueCorrectionMarkersDto.class));
   }
 
   @Test

@@ -29,8 +29,12 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Route;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -49,12 +53,15 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 class CatalogueEnrichmentE2eTest {
   @RegisterExtension static final E2eStackExtension STACK = new E2eStackExtension();
 
+  private static final String ADMIN = System.getProperty("e2e.username", "test-admin");
+  private static final String ADMIN_PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
   private static final String MEMBER = "test-member";
   private static final String MEMBER_PASSWORD = "test-member-pw";
   private static final String MATERIAL_ID = "0e2e0000-0000-4000-8000-000000009101";
   private static final String SHIP_TYPE_ID = "0e2e0000-0000-4000-8000-000000009201";
   private static final String ITEM_ID = "0e2e0000-0000-4000-8000-000000009301";
   private static final String PRODUCT_NAME = "E2E Catalogue Evidence Rifle";
+  private static final String CORRECTED_ITEM_NAME = "E2E Renamed Evidence Rifle";
   private static final String SHIP_NAME = "E2E Catalogue Ship " + UUID.randomUUID();
   private static Playwright playwright;
   private static Browser browser;
@@ -71,12 +78,7 @@ class CatalogueEnrichmentE2eTest {
     seeder = new BackendSeeder();
     String memberId = seeder.getUserId(MEMBER, MEMBER_PASSWORD);
     seeder.assignStaffelMembership(
-        System.getProperty("e2e.username", "test-admin"),
-        System.getProperty("e2e.password", "test-admin-pw"),
-        memberId,
-        "00000000-0000-0000-0000-000000000001",
-        false,
-        false);
+        ADMIN, ADMIN_PASSWORD, memberId, "00000000-0000-0000-0000-000000000001", false, false);
     seeder.seedSql("/catalogue-enrichment-e2e-seed.sql");
     seeder.seedShip(MEMBER, MEMBER_PASSWORD, SHIP_NAME, SHIP_TYPE_ID, "LTI");
     memberSession =
@@ -109,6 +111,7 @@ class CatalogueEnrichmentE2eTest {
    * Preserves source attribution, unknown relationships and empty recipes through a live refresh.
    */
   @Test
+  @Tag("browser-sensitive")
   void memberFactsAndRecipeFallback_refreshAfterCommittedSourceChangesWithoutReload() {
     try (BrowserContext context =
         browser.newContext(
@@ -130,8 +133,11 @@ class CatalogueEnrichmentE2eTest {
         mining.evaluate("node => node.setAttribute('data-source-snapshot', 'old')");
 
         E2eSupport.navigate(item, STACK.baseUrl() + "/inventory/game-item/" + ITEM_ID + "?lang=en");
+        assertItemHeading(item, PRODUCT_NAME);
         Locator details = item.getByTestId("item-wiki-catalogue");
         assertThat(details).containsText("E2E-BUILD-A");
+        Locator marker = details.getByTestId("catalogue-correction-marker");
+        assertThat(marker).hasCount(0);
         assertThat(item.getByTestId("item-catalogue-geometry")).containsText("0.0002");
         assertThat(details).containsText("No relationships reported.");
         assertThat(details).containsText("This relationship has not been loaded yet.");
@@ -162,23 +168,19 @@ class CatalogueEnrichmentE2eTest {
 
         List<Page> viewers = List.of(material, item, hangar, recipe);
         for (Page viewer : viewers) {
-          viewer.waitForCondition(() ->
-              Boolean.TRUE.equals(
-                  viewer.evaluate(
-                      "!!window.krtLiveSync?.subscribedTopics().includes('catalogue')")));
+          E2eSupport.awaitRooms(viewer, "catalogue");
           viewer.evaluate("window.__catalogueNoReload = true");
         }
         seeder.seedSql("/catalogue-enrichment-e2e-update.sql");
-        StringRedisTemplate messages = new StringRedisTemplate(redis);
-        Long receivers =
-            messages.convertAndSend(
-                "basetool:livesync:changed",
-                "{\"v\":1,\"origin\":\"catalogue-e2e-source\",\"topic\":\"catalogue\","
-                    + "\"sections\":[\"catalogue\"]}");
-        assertTrue(
-            receivers != null && receivers > 0, "the frontend must consume the source signal");
+        announceCatalogueChange();
 
-        assertThat(item.getByTestId("item-wiki-catalogue")).containsText("E2E-BUILD-B");
+        assertThat(details).containsText("E2E-BUILD-B");
+        assertThat(details).containsText("e2e_corrected_rifle");
+        assertItemHeading(item, CORRECTED_ITEM_NAME);
+        assertThat(marker).hasCount(2);
+        assertAppliedCorrection(details.locator("summary [title^='className']"));
+        assertThat(details.locator("summary [title^='name.en']"))
+            .hasAttribute("title", Pattern.compile(PRODUCT_NAME));
         assertThat(facts).containsText(Pattern.compile("Inventory: 1[.,]42 SCU"));
         assertThat(facts).containsText("E2E-BUILD-B");
         assertThat(recipe.locator("#krt-bp-detail-recipe")).containsText("E2E unlock mission");
@@ -204,7 +206,90 @@ class CatalogueEnrichmentE2eTest {
         E2eSupport.dump(hangar, "catalogue-enrichment-hangar");
         E2eSupport.dump(recipe, "catalogue-enrichment-recipe");
         throw failure;
+      } finally {
+        seeder.seedSql("/catalogue-enrichment-e2e-cleanup.sql");
       }
     }
+  }
+
+  /** A refreshed family reads its own owners even when a detached row answers late. */
+  @Test
+  @Tag("browser-sensitive")
+  void overviewRefreshReadsOwnersForEachNewRow() {
+    seeder.ensureIridiumMembership(ADMIN, ADMIN_PASSWORD);
+    Path session =
+        E2eSupport.authenticatedStorageState(browser, STACK.baseUrl(), ADMIN, ADMIN_PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(session))) {
+      Page page = context.newPage();
+      try {
+        List<Route> pending = new ArrayList<>();
+        page.route("**/blueprint-overview/owners?*", pending::add);
+        E2eSupport.navigate(
+            page,
+            STACK.baseUrl()
+                + "/blueprint-overview?search="
+                + URLEncoder.encode(PRODUCT_NAME, StandardCharsets.UTF_8));
+        E2eSupport.awaitRooms(page, "catalogue");
+        Locator owners = page.getByTestId("bp-overview-row").locator(".bpo-chips");
+        page.evaluate("window.__catalogueNoReload = true");
+        Route detached = nextOwnerRead(page, pending);
+
+        announceCatalogueChange();
+        answerOwner(nextOwnerRead(page, pending), "Current owner");
+        assertThat(owners).hasText("Current owner");
+        answerOwner(detached, "Former owner");
+
+        announceCatalogueChange();
+        answerOwner(nextOwnerRead(page, pending), "New owner");
+        assertThat(owners).hasText("New owner");
+        assertEquals(Boolean.TRUE, page.evaluate("window.__catalogueNoReload === true"));
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "catalogue-enrichment-overview");
+        throw failure;
+      }
+    }
+  }
+
+  private static Route nextOwnerRead(Page page, List<Route> pending) {
+    page.waitForCondition(() -> !pending.isEmpty());
+    return pending.removeFirst();
+  }
+
+  private static void answerOwner(Route route, String name) {
+    route.fulfill(
+        new Route.FulfillOptions()
+            .setContentType("application/json")
+            .setBody("[{\"ownerName\":\"" + name + "\"}]"));
+  }
+
+  private static void announceCatalogueChange() {
+    StringRedisTemplate messages = new StringRedisTemplate(redis);
+    Long receivers =
+        messages.convertAndSend(
+            "basetool:livesync:changed",
+            "{\"v\":1,\"origin\":\"catalogue-e2e-source\",\"topic\":\"catalogue\","
+                + "\"sections\":[\"catalogue\"]}");
+    assertTrue(receivers != null && receivers > 0, "the frontend must consume the source signal");
+  }
+
+  private static void assertItemHeading(Page page, String name) {
+    Locator heading = page.locator("main h1");
+    assertThat(heading).hasCount(1);
+    assertThat(heading).hasText(name);
+    assertThat(page).hasTitle(Pattern.compile("^" + name + " - .+"));
+  }
+
+  private static void assertAppliedCorrection(Locator marker) {
+    assertThat(marker).isVisible();
+    assertThat(marker).containsText("Corrected");
+    assertThat(marker).hasAttribute("title", Pattern.compile("className"));
+    assertThat(marker).hasAttribute("title", Pattern.compile("Catalogue curator"));
+    assertThat(marker).hasAttribute("title", Pattern.compile("e2e_current_raw_rifle"));
+    assertThat(marker).hasAttribute("title", Pattern.compile("The export lists the wrong class"));
+    assertThat(marker).not().hasAttribute("title", Pattern.compile("e2e_initial_raw_rifle"));
   }
 }

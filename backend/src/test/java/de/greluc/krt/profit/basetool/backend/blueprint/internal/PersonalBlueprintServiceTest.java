@@ -45,6 +45,9 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCrea
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionMarkerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionMarkersDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.api.IngestGatewayProperties;
@@ -62,6 +65,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -91,6 +95,7 @@ class PersonalBlueprintServiceTest {
   @Mock private PersonalBlueprintRepository repository;
   @Mock private PersonalBlueprintMapper mapper;
   @Mock private BlueprintProductService blueprintProductService;
+  @Mock private BlueprintProductCorrections productCorrections;
   @Mock private GameItemRepository gameItemRepository;
   @Mock private DefaultBlueprintKeyService defaultBlueprintKeyService;
   @Mock private AuditService auditService;
@@ -107,6 +112,7 @@ class PersonalBlueprintServiceTest {
             repository,
             mapper,
             blueprintProductService,
+            productCorrections,
             gameItemRepository,
             defaultBlueprintKeyService,
             auditService,
@@ -486,6 +492,33 @@ class PersonalBlueprintServiceTest {
     service.deleteAllOwn(SUB);
 
     verifyNoInteractions(auditService);
+  }
+
+  @Test
+  void aProductKeyUpgradeKeepsCorrectionsOnTheSameOwnedRow() {
+    UUID id = UUID.randomUUID();
+    PersonalBlueprint owned = PersonalBlueprint.builder().id(id).productKey("pistol").build();
+    when(repository.findByIdAndOwnerUserId(id, SUB)).thenReturn(Optional.of(owned));
+    when(productCorrections.markers(List.of("pistol")))
+        .thenReturn(new CatalogueCorrectionMarkersDto(Map.of()));
+    assertTrue(service.correctionsForOwn(SUB, id).byRecord().isEmpty());
+
+    String guid = UUID.randomUUID().toString();
+    owned.setProductKey(guid);
+    var markers =
+        List.of(
+            new CatalogueCorrectionMarkerDto(
+                "craftTimeSeconds",
+                null,
+                "75",
+                null,
+                "Assembly time",
+                CatalogueCorrection.Source.SCMDB,
+                UUID.randomUUID()));
+    when(productCorrections.markers(List.of(guid)))
+        .thenReturn(new CatalogueCorrectionMarkersDto(Map.of(guid, markers)));
+
+    assertEquals(Map.of(id.toString(), markers), service.correctionsForOwn(SUB, id).byRecord());
   }
 
   @Test

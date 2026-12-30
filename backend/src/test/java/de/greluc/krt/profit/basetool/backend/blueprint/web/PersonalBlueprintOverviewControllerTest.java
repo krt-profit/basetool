@@ -24,11 +24,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintOverviewService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
+import de.greluc.krt.profit.basetool.backend.platform.internal.GlobalBindingAdvice;
+import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +44,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Unit tests for {@link PersonalBlueprintOverviewController}: page-envelope wrapping and
@@ -76,6 +82,22 @@ class PersonalBlueprintOverviewControllerTest {
     controller.listAvailableBlueprints(0, 10, null, "aurora", null);
 
     verify(service).listAvailableBlueprints(any(), eq("aurora"), any());
+  }
+
+  @Test
+  void owners_preservesMagazineFamilyKey() throws Exception {
+    when(service.listOwnersForProduct(" mag:café magazine"))
+        .thenReturn(List.of(new BlueprintOverviewOwnerDto("Alpha", true)));
+
+    MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalBindingAdvice())
+        .build()
+        .perform(
+            get(
+                URI.create(
+                    "/api/v1/personal-blueprints/overview/owners?productKey=%20mag%3Acafe%CC%81%20magazine")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].ownerName").value("Alpha"));
   }
 
   @Test

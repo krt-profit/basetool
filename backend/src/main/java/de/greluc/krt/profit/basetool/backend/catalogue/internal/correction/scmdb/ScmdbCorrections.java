@@ -226,7 +226,7 @@ public class ScmdbCorrections {
   private void change(@NotNull P4kCorrection correction, @NotNull ScmdbMapping.Target target) {
     String note = note(target.entry().note());
     List<String> changed = new ArrayList<>(2);
-    if (!target.value().equals(correction.getCorrectedValue())) {
+    if (correction.replaceValue(target.value())) {
       changed.add("correctedValue");
     }
     if (!Objects.equals(note, correction.getReasonEn())) {
@@ -235,7 +235,6 @@ public class ScmdbCorrections {
     if (changed.isEmpty()) {
       return;
     }
-    correction.setCorrectedValue(target.value());
     correction.setReasonEn(note);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_CORRECTION_CHANGED,

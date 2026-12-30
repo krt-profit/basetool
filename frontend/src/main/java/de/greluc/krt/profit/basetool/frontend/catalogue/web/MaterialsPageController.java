@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueCorrectionBackendClient.Kind;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.MatrixFilter;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialMatrixItemDto;
@@ -158,6 +159,8 @@ public class MaterialsPageController {
 
   /** Reads the materials, their prices and the trade matrix. */
   private final CatalogueBackendClient catalogueClient;
+
+  private final CatalogueCorrectionMarkers markers;
 
   /**
    * Limits concurrent page-walks of uncached filtered matrix slices to three, so bursts of distinct
@@ -512,6 +515,10 @@ public class MaterialsPageController {
   private void addMaterialDetail(@NotNull UUID id, @NotNull Model model) {
     MaterialDto material = catalogueClient.material(id);
     model.addAttribute("material", material);
+    if (material != null) {
+      model.addAttribute(
+          "correctionMarkers", markers.records(Kind.MATERIAL, List.of(material.id())));
+    }
 
     CatalogPages.CompleteCatalog<MaterialPriceDto> prices =
         CatalogPages.fetchAll(page -> catalogueClient.materialPricePage(id, page));

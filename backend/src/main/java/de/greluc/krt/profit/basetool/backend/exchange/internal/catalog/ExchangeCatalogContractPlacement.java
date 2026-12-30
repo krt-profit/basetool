@@ -148,7 +148,7 @@ record ExchangeCatalogContractPlacement(
   @Nullable
   @Override
   public String pointer(@NotNull CatalogueCorrection correction) {
-    String path = correction.exportPath();
+    String path = correction.placementPath();
     if (LOCALITIES.equals(path)) {
       return publicOnly || correction.index() == null ? null : "/offer/localityGuids";
     }

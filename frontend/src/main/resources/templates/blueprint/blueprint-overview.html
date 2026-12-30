@@ -10,9 +10,7 @@
 <th:block th:fragment="pageContent">
 <main>
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='blueprints.availability', eyebrowKey='nav.group.logistics', titleText=#{blueprintOverview.title},
-        count=${overviewPage != null ? overviewPage.totalElements() : null}, countId='bp-overview-count', countFor='bp-overview-results')}"></th:block>
-
-    <div th:if="${error}" class="alert alert-danger" th:text="#{__${error}__}">Error</div>
+        count=${overviewPage != null ? overviewPage.totalElements() : ''}, countId='bp-overview-count', countFor='bp-overview-results')}"></th:block>
 
     <div th:if="${isAllSquadronsMode}" class="alert alert-info" data-testid="bp-overview-all-units"
          th:text="#{blueprintOverview.all_orgunits_notice}">Aggregation across all org units.</div>
@@ -20,18 +18,21 @@
          th:text="#{blueprintOverview.overseen_orgunits_notice}">You are seeing the blueprints of the members of every org unit you oversee.</div>
 
     <section class="list-panel">
-    <form id="bp-overview-filter-form" class="bpo-filter-form no-track" method="get" th:action="@{/blueprint-overview}"
-          th:if="${overviewPage != null and (overviewPage.totalElements() > 0 or search != null or category != null)}">
+    <form id="bp-overview-filter-form" class="bpo-filter-form no-track" method="get" th:action="@{/blueprint-overview}">
         <div class="toolbar">
             <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('bp-overview-filter', 'search', ${search}, 'blueprintOverview.filter.placeholderPeople')}"></th:block>
             <th:block th:replace="~{blueprint/fragments/category-filter :: categoryFilter(${category})}"></th:block>
         </div>
         <th:block th:replace="~{kernel/fragments/components :: filterChips('bp-overview-filter-form')}"></th:block>
-        <input type="hidden" name="size" th:value="${overviewPage.size()}">
+        <input type="hidden" name="size" th:value="${pageSize}">
     </form>
 
     <div id="bp-overview-results" class="card card--flush">
     <th:block th:fragment="results">
+        <th:block th:if="${error}">
+            <div th:replace="~{kernel/fragments/components :: alert('danger', ${error}, null)}"></div>
+        </th:block>
+        <th:block th:replace="~{catalogue/fragments/correction-markers :: unavailable(${correctionMarkers})}"></th:block>
         <div class="table-responsive" th:if="${!#lists.isEmpty(overview)}">
             <table class="data-table data-table--stack bpo-table">
                 <thead>
@@ -45,7 +46,10 @@
                 <th:block th:each="item, iter : ${overview}">
                 <tr class="bpo-row" data-testid="bp-overview-row"
                     th:attr="data-product-key=${item.productKey},data-owner-count=${item.ownerCount}">
-                    <td><span class="cell-title" th:text="${item.productName}">Blueprint</span></td>
+                    <td>
+                        <span class="cell-title" th:text="${item.productName}">Blueprint</span>
+                        <th:block th:replace="~{catalogue/fragments/correction-markers :: markers(${correctionMarkers}, ${item.productKey})}"></th:block>
+                    </td>
                     <td class="num" th:attr="data-label=#{blueprintOverview.column.count}">
                         <span class="bpo-count" th:text="${item.ownerCount}">0</span>
                     </td>
@@ -64,12 +68,14 @@
             </table>
         </div>
 
-        <th:block th:if="${#lists.isEmpty(overview) and search == null and category == null}">
-            <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.empty.title', textKey='blueprintOverview.empty')}"></th:block>
-        </th:block>
-        <th:block th:if="${#lists.isEmpty(overview) and (search != null or category != null)}">
-            <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.filter.no_results.title', textKey='blueprintOverview.filter.no_results')}"></th:block>
-        </th:block>
+        <div th:if="${overviewPage != null and #lists.isEmpty(overview)}" th:data-list-total="${overviewPage.totalElements()}">
+            <th:block th:if="${search == null and category == null}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.empty.title', textKey='blueprintOverview.empty')}"></th:block>
+            </th:block>
+            <th:block th:if="${search != null or category != null}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='blueprintOverview.filter.no_results.title', textKey='blueprintOverview.filter.no_results')}"></th:block>
+            </th:block>
+        </div>
 
         <th:block th:if="${overviewPage != null}">
             <th:block th:replace="~{kernel/fragments/components :: listFoot(pageResponse=${overviewPage}, baseUrl=${overviewBase})}"></th:block>

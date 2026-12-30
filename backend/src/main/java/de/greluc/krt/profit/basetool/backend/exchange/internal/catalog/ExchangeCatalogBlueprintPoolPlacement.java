@@ -66,7 +66,7 @@ record ExchangeCatalogBlueprintPoolPlacement(
     if (correction.index() != null) {
       return null;
     }
-    String path = correction.exportPath();
+    String path = correction.placementPath();
     if (TOTAL_WEIGHT.equals(path)) {
       return !publicOnly || pool.totalWeight().unencrypted() ? "/totalWeight" : null;
     }

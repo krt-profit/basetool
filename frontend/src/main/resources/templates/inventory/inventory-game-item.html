@@ -8,9 +8,11 @@
 </head>
 <body>
 <th:block th:fragment="pageContent">
-<main>
+<main id="inventory-game-item-results">
+    <th:block th:fragment="inventoryGameItemResults"
+              th:with="itemTitle=${gameItemName ?: #messages.msg('inventory.items.drilldown.title')}">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.inventory', eyebrowHref=@{/inventory(view='items')},
-        titleText=${gameItemName ?: #messages.msg('inventory.items.drilldown.title')},
+        titleText=${itemTitle},
         count=${inventoryGameItemPage != null ? inventoryGameItemPage.totalElements() : null},
         countId='inventory-game-item-count', countFor='inventory-game-item-results', actions=null)}"></th:block>
     <p class="cell-sub" th:if="${gameItemManufacturer != null}" data-testid="game-item-manufacturer">
@@ -18,8 +20,7 @@
         <span th:text="${gameItemManufacturer.displayName(#locale)}">Hersteller</span>
     </p>
 
-    <div id="inventory-game-item-results" class="card card--flush">
-        <th:block th:fragment="inventoryGameItemResults">
+    <div class="card card--flush" th:data-item-title="|${itemTitle} - ${appTitle}|">
         <div th:if="${error}" class="alert alert-danger drill-alert" role="alert" th:text="#{__${error}__}">Fehler</div>
         <th:block th:replace="~{catalogue/fragments/item-catalogue :: itemCatalogue(${itemCatalogue})}"></th:block>
 
@@ -56,8 +57,8 @@
             <nav th:replace="~{kernel/fragments/pagination :: pageSizePicker(pageResponse=${inventoryGameItemPage}, baseUrl=${itemBase}, sizes=${pageSizes})}"></nav>
             <nav th:replace="~{kernel/fragments/pagination :: pagination(pageResponse=${inventoryGameItemPage}, baseUrl=${itemBase})}"></nav>
         </div>
-        </th:block>
     </div>
+    </th:block>
 </main>
 </th:block>
 <th:block th:fragment="pageTail">

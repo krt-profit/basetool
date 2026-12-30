@@ -299,7 +299,17 @@ ADR-0454) whose corrected value the row delivers in its variant, ordered by expo
   port is found by its position in the export's `ports.ports` or by a unique `container`,
   `ordinal` or `name`; its `name`, `container`, `ordinal`, sizes and tag lists are marked, its
   `flags` only in `member`, its `types` not at all.
-- `exportPath`, `index` — the correction's address in the p4kx export.
+- `exportPath`, `index` — the correction's address in the p4kx export. To place the
+  pointer, use the internal position after list removals, ordering ports by container
+  and ordinal and excluding containers without a slot. The variant's filter applies
+  after that. A stored port uses the pair of container and ordinal so that retaining an
+  earlier port cannot move its marker. V804 stores the resolved path separately.
+  If V805 cannot establish
+  a selected field's position from the retained report, defer its Exchange marker until
+  the next APPLY. This includes reordered or unattested ports, positional cargo
+  container selectors (the report cannot prove which raw slots were present)
+  and mounts without a stable vehicle GUID. A promoted tier uses its stored position
+  for the recipe marker and retains its original export path.
 - `raw` — the value the latest applying import saw in the export, a plain JSON value; always the
   export's raw value, so for `grade` the export's integer while the row shows the letter.
 - `since` — when the correction was made.
@@ -312,7 +322,13 @@ import that applied the correction. The author is never delivered. Where a curat
 correct the same value, only the curator's correction is marked.
 
 A correction is marked only while the corrected value is in force: the latest applying import
-reached the path and saw a raw value other than the corrected one. A correction of a field the
+reached the path and saw a raw value other than the corrected one. An edited target has no marker
+until the next import applies it (REQ-P4K-091). A later replacement or removal of the same
+entry during that import suppresses the overwritten marker, even when the addresses use
+different selectors. The same deferral applies to ambiguous overlaps in retained import
+reports on upgrade (REQ-P4K-108). For items and blueprints the marker must belong
+to the run that last saw the record. Lifting a curator override cannot revive a displaced scmdb
+marker before another APPLY. A correction of a field the
 variant does not deliver — a loadout, a port or value the public variant withholds — is not
 marked, nor is a correction of a game text: corrected names, descriptions and port display names
 never leave the Basetool, and the display name `name` stays unmarked although `member` delivers

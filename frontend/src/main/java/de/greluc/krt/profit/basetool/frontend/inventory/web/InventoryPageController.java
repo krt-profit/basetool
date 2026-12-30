@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.frontend.inventory.web;
 
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueCorrectionBackendClient.Kind;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemCatalogueDetailsDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemCatalogueMetadata.Relationship;
+import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
 import de.greluc.krt.profit.basetool.frontend.inventory.client.InventoryBackendClient;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.AggregatedInventoryDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
@@ -87,6 +89,8 @@ public class InventoryPageController {
 
   /** Labels the item picker's search results with size, grade and class (REQ-INV-064). */
   private final ItemPickerLabels itemPickerLabels;
+
+  private final CatalogueCorrectionMarkers markers;
 
   /**
    * Renders the squadron-wide aggregated inventory view ({@code /inventory}); {@code view=items}
@@ -254,6 +258,8 @@ public class InventoryPageController {
     model.addAttribute("selectedGameItemId", gameItemId);
     var catalogue = catalogs.catalogueItem(gameItemId);
     model.addAttribute("itemCatalogue", catalogue.orElse(null));
+    catalogue.ifPresent(details ->
+        model.addAttribute("correctionMarkers", markers.records(Kind.ITEM, List.of(details.id()))));
     var metadata = catalogue.map(ItemCatalogueDetailsDto::wikiMetadata);
     model.addAttribute(
         "itemVariantsLoaded",

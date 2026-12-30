@@ -267,6 +267,9 @@ longer offers, and its hide hides the places through `LocationService` (REQ-P4K-
 applies the live ones to the parsed catalogue before `P4kReconcilers` reads it, which knows nothing
 of them, `P4kCorrectionRunSettlement` records what each did and settles its review cases, and
 `P4kCorrectionService` serves the curators' writes (REQ-P4K-091…095, ADR-0454).
+The catalogue supplies member pages with applied correction markers. The blueprint module
+reads corrected recipes through `catalogue.api.BlueprintCorrectionReader`. The overview groups
+by variant family and a personal entry resolves its exact product (REQ-INV-012, REQ-P4K-108).
 `catalogue.internal.correction.scmdb` reads scmdb's list for the imported build through
 `ScmdbDataClient`, the fourth outbound client, keeps the list in force (`ScmdbSync`), maps it onto
 `SCMDB` corrections at every APPLY before the overlay (`ScmdbCorrections`, `ScmdbMapper`) and serves

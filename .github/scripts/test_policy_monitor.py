@@ -4,6 +4,8 @@ import json
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -78,6 +80,37 @@ class PolicyTest(unittest.TestCase):
             ],
         )
 
+    @staticmethod
+    def release_installation():
+        return {
+            "id": 42,
+            "repository_selection": "selected",
+            "suspended_at": None,
+            "permissions": {"metadata": "read", "contents": "write"},
+        }
+
+    def test_release_pull_request_access_and_recovery(self):
+        installation = self.release_installation()
+        permissions = installation["permissions"]
+
+        def observe_installation():
+            rows = monitor.installations(
+                lambda _: {"total_count": 1, "installations": [installation]}
+            )
+            return {"installations": monitor.fingerprint(rows)}
+
+        expected = observe_installation()
+        for access in ("read", "write"):
+            with self.subTest(access=access):
+                permissions["pull_requests"] = access
+                self.assertEqual(
+                    monitor.compare(expected, observe_installation())["installations"], "drift"
+                )
+                del permissions["pull_requests"]
+                self.assertEqual(
+                    monitor.compare(expected, observe_installation())["installations"], "ok"
+                )
+
     def test_each_signal_and_recovery(self):
         baseline = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))
         self.assertEqual(set(baseline), set(monitor.CATEGORIES) | {"actors"})
@@ -119,35 +152,63 @@ class PolicyTest(unittest.TestCase):
             monitor.collection(lambda _: {"total_count": 2, "items": [{}]}, "path", "items")
         self.assertTrue(all(value == "unknown" for value in monitor.compare({}, {}).values()))
 
-    def test_policy_removals_are_observations(self):
-        def removed(path):
-            if "/rulesets?" in path:
-                return []
-            if "/environments?" in path:
-                return {
-                    "total_count": 1,
-                    "environments": [
-                        {
-                            "id": 1,
-                            "name": "release",
-                            "can_admins_bypass": True,
-                            "deployment_branch_policy": None,
-                            "protection_rules": [],
-                        }
-                    ],
-                }
-            if path.endswith("/actions/permissions"):
-                return {"enabled": True, "allowed_actions": "all"}
-            if path.endswith("/immutable-releases"):
-                return {"enabled": False}
-            if path.startswith("orgs/"):
-                return {"total_count": 0, "installations": []}
-            self.fail("Unexpected conditional endpoint")
+    def policy_response(self, path, installations=()):
+        if "/rulesets?" in path:
+            return []
+        if "/environments?" in path:
+            return {
+                "total_count": 1,
+                "environments": [
+                    {
+                        "id": 1,
+                        "name": "release",
+                        "can_admins_bypass": True,
+                        "deployment_branch_policy": None,
+                        "protection_rules": [],
+                    }
+                ],
+            }
+        if path.endswith("/actions/permissions"):
+            return {"enabled": True, "allowed_actions": "all"}
+        if path.endswith("/immutable-releases"):
+            return {"enabled": False}
+        if path.startswith("orgs/"):
+            return {"total_count": len(installations), "installations": list(installations)}
+        self.fail("Unexpected conditional endpoint")
 
+    def test_policy_removals_are_observations(self):
         expected = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))
         self.assertEqual(
-            set(monitor.compare(expected, monitor.observe(removed)).values()), {"drift"}
+            set(monitor.compare(expected, monitor.observe(self.policy_response)).values()),
+            {"drift"},
         )
+
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
+    @patch.object(sys, "argv", ["policy_monitor.py", "--owner", "--candidate"])
+    def test_release_baseline_requires_every_installation(self):
+        rows = [self.release_installation()]
+
+        def read(path):
+            return self.policy_response(path, rows)
+
+        with patch.object(monitor, "request", read):
+            with redirect_stdout(StringIO()) as complete:
+                monitor.main()
+            candidate = json.loads(complete.getvalue())
+            self.assertEqual(
+                candidate["installations"], monitor.fingerprint(monitor.installations(read))
+            )
+
+            rows.append(None)
+            with (
+                redirect_stdout(StringIO()) as output,
+                redirect_stderr(StringIO()) as error,
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                monitor.main()
+            self.assertEqual(stopped.exception.code, 2)
+            self.assertEqual(output.getvalue(), "")
+            self.assertIn("Missing evidence for owner review", error.getvalue())
 
     @patch("policy_monitor.subprocess.run")
     def test_disabled_immutable_releases(self, run):

@@ -64,6 +64,9 @@ public class P4kCorrectionRunSettlement {
       correction.setLastSeenRawValue(outcome.seenRaw());
       if (outcome.applied()) {
         correction.setLastAppliedRunId(runId);
+        correction.setPlacementPath(outcome.placementPath());
+        correction.setReplacementPending(
+            outcome.effect() == P4kCorrectionOverlay.Effect.SUPERSEDED);
         if (correction.getRawValue() == null) {
           correction.setRawValue(outcome.seenRaw());
         }
