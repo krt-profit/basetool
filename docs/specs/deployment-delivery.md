@@ -2915,6 +2915,10 @@ The repository settings enforce full SHAs and permit third-party repositories in
 Keep GitHub-owned platform features available. Check the [inventory](../action-policy.md)
 and compare the selected-actions settings before and after a policy change (ADR-0514).
 
+The Keycloak provider constrains transitive Parsson on the compile and test classpaths to a
+patched release. Keep it out of the provider runtime classpath and provider JAR. Verify that
+strict checksum validation rejects the superseded artifacts. See [dependency pins](../dependency-pins.md).
+
 The build verifies what it downloads, not only which version it asks for (SEC-15, 2026-09-23).
 `gradle/verification-metadata.xml` lists a **SHA-256 for every jar, POM and Gradle module file**
 the build resolves — the applications' runtime and test classpaths, the Gradle plugins, the tool
@@ -2982,6 +2986,9 @@ that has no entry at all, before it is used.
   a verification failure (2026-09-23).
 - [x] The full CI build (`build :frontend:compileE2eJava`) on the maintainer's Windows
   workstation with the warm cache.
+- [x] [`:keycloak-spi:checkParssonIsolation`](../../keycloak-spi/build.gradle.kts) runs with
+  `:keycloak-spi:check`. It rejects Parsson on the resolved runtime classpath and rejects
+  provider archives containing the Parsson package or a nested Parsson JAR.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
 - [x] `check_setup_java_pin.py` fails on a use of `actions/setup-java` outside `setup-jdk`, and in
