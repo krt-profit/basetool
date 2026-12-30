@@ -162,8 +162,139 @@ class TrialTests(unittest.TestCase):
             policy.enforce(JOB, self.approved)
 
 
+class DnsTests(unittest.TestCase):
+    """Use synthetic resolver answers and both private chain listings."""
+
+    def setUp(self):
+        self.key = "release-images/publish"
+        self.hosts = policy.endpoints(self.key, ENV)
+        self.answers = {host: [((f"192.0.2.{i}", 443),)] for i, host in enumerate(self.hosts, 1)}
+        self.answers["ghcr.io"].append((("2001:db8::1", 443),))
+        self.enterContext(patch.object(ipaddress.IPv4Address, "is_global", True))
+        self.enterContext(patch.object(ipaddress.IPv6Address, "is_global", True))
+        self.resolve = self.enterContext(
+            patch.object(
+                policy.socket,
+                "getaddrinfo",
+                side_effect=lambda host, *_a, **_kw: self.answers[host],
+            )
+        )
+        targets = policy.destinations(self.key, ENV, "nameserver 192.0.2.53")
+        self.resolve.reset_mock()
+        self.listings = [
+            "\n".join(policy.rules(version, targets, False, UID)[2:]) for version in (4, 6)
+        ]
+        self.kernel = self.enterContext(patch.object(policy, "kernel", side_effect=self.listings))
+
+    def test_only_enrolled_services_are_compared_with_both_installed_families(self):
+        self.listings[1] = (
+            self.listings[1]
+            .replace("::1 ", "::1/128 ")
+            .replace("--comment dst-registry", '--comment "dst-registry"')
+        )
+        self.assertEqual(policy.dns_changes(self.key, ENV), "unchanged")
+        self.assertEqual(
+            self.kernel.call_args_list,
+            [call(tool, "--wait", "5", "-S", policy.CHAIN) for tool in policy.TOOLS],
+        )
+        self.assertEqual([c.args[0] for c in self.resolve.call_args_list], list(self.hosts))
+
+    def test_changes_count_distinct_addresses_by_service_without_identifiers(self):
+        self.answers["ghcr.io"] = [((OTHER, 443),)] * 2
+        self.assertEqual(policy.dns_changes(self.key, ENV), "registry added=1 removed=2")
+
+    def test_incomplete_dns_or_policy_cannot_look_stable(self):
+        self.answers["ghcr.io"] = []
+        self.assertEqual(policy.dns_changes(self.key, ENV), "unavailable resolver")
+        self.kernel.side_effect = OSError(OTHER)
+        self.assertEqual(policy.dns_changes(self.key, ENV), "unavailable rules")
+
+    def test_malformed_rule_or_resolver_failure_cannot_disclose_values(self):
+        self.listings[0] = self.listings[0].replace("192.0.2.1 ", "192.0.2.1/24 ")
+        self.assertEqual(policy.dns_changes(self.key, ENV), "unavailable rules")
+        with patch.object(policy, "installed_services", return_value={}) as installed:
+            self.resolve.side_effect = OSError(OTHER)
+            self.assertEqual(policy.dns_changes(self.key, ENV), "unavailable resolver")
+            installed.assert_called_once_with()
+
+    def test_each_family_needs_a_complete_listing_even_without_service_grants(self):
+        for partial in ("", self.listings[1].rsplit("\n", 1)[0]):
+            self.kernel.side_effect = [self.listings[0], partial]
+            self.assertEqual(policy.dns_changes(self.key, ENV), "unavailable rules")
+        self.kernel.side_effect = [self.listings[0], "\n".join(policy.rules(6, {}, False, UID)[2:])]
+        self.assertEqual(policy.dns_changes(self.key, ENV), "registry added=1 removed=0")
+
+    def test_partial_report_invalidates_the_trial_but_keeps_counts_and_cleanup(self):
+        success = subprocess.CompletedProcess([], 0, stdout="unchanged\n")
+        with (
+            patch.object(policy, "counters", return_value={"registry": 1}),
+            patch.object(policy, "remove") as cleanup,
+            patch.object(
+                policy.subprocess,
+                "run",
+                side_effect=[subprocess.TimeoutExpired(OTHER, 15), success, success],
+            ),
+            patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary", GITHUB_ENV="env"),
+            patch.object(Path, "open", mock_open()) as files,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            os.environ.pop("CI_EGRESS_SNAPSHOT", None)
+            for index in (1, 2):
+                files().write.reset_mock()
+                policy.sample(self.key, "report", UID)
+                state = files().write.call_args_list[0].args[0]
+                self.assertTrue(state.startswith("CI_EGRESS_SNAPSHOT="))
+                self.assertNotIn(OTHER, state)
+                os.environ["CI_EGRESS_SNAPSHOT"] = state.split("=", 1)[1]
+                self.assertIn(f"Egress interval {index}", output.getvalue())
+            self.assertFalse(policy.finish(self.key, "report", UID))
+            cleanup.assert_called_once_with(policy.TOOLS, UID)
+            self.assertIn("Egress interval 3", output.getvalue())
+            self.assertIn("unavailable timeout", output.getvalue())
+            self.assertNotIn(OTHER, output.getvalue())
+
+    def test_unexpected_reader_output_is_discarded_and_cannot_qualify(self):
+        for result, eligible in (
+            ("registry added=1 removed=0, release added=0 removed=2", True),
+            ("unavailable resolver", False),
+            (f"unchanged\n{OTHER}", False),
+            ("", False),
+        ):
+            with (
+                self.subTest(result=result),
+                patch.object(
+                    policy.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, stdout=result),
+                ),
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(policy.observe_dns(), eligible)
+                self.assertNotIn(OTHER, output.getvalue())
+
+    def test_enforcement_never_requeries_dns(self):
+        with (
+            patch.object(policy, "counters", return_value={"registry": 1}),
+            patch.object(policy, "remove"),
+            patch.object(policy.subprocess, "run") as child,
+            patch.dict(
+                os.environ,
+                GITHUB_STEP_SUMMARY="summary",
+                CI_EGRESS_SNAPSHOT=NetworkTests.prior(self.key),
+            ),
+            patch.object(Path, "open", mock_open()),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertFalse(policy.finish(self.key, "enforce", UID))
+            child.assert_not_called()
+            self.resolve.assert_not_called()
+
+
 class NetworkTests(unittest.TestCase):
     """Replace every network and netfilter interaction with a local fixture."""
+
+    def setUp(self):
+        self.enterContext(patch.object(policy, "observe_dns", return_value=True))
 
     def test_fixed_service_groups_and_control_hosts_only(self):
         host = "example.actions.githubusercontent.com"
@@ -217,7 +348,7 @@ class NetworkTests(unittest.TestCase):
 
     @staticmethod
     def prior(key):
-        return json.dumps([policy.OPERATIONS[key] - 1, [0] * (len(policy.GROUPS) * 2)])
+        return json.dumps([policy.OPERATIONS[key] - 1, [0] * (len(policy.GROUPS) * 2), True])
 
     @staticmethod
     def report(key, counts):
@@ -384,7 +515,8 @@ class NetworkTests(unittest.TestCase):
         for state in (
             "null",
             "[]",
-            json.dumps([0, [0] * len(policy.GROUPS) * 2]),
+            json.dumps([0, [0] * len(policy.GROUPS) * 2, True]),
+            self.prior(JOB).replace("true", "1"),
             self.prior(JOB).replace("0", "9"),
         ):
             with (
