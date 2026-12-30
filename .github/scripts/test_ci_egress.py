@@ -201,7 +201,6 @@ class SetupRetryTests(unittest.TestCase):
         for service, answer, detail in (
             ("actions", OTHER + "invalid", "unknown malformed"),
             ("registry", "2001:db8::1", "ipv6 non-global"),
-            ("sigstore", "::1", "ipv6 loopback"),
             ("github", "::", "ipv6 unspecified"),
             ("tuf", "fe80::1", "ipv6 link-local"),
         ):
@@ -216,6 +215,74 @@ class SetupRetryTests(unittest.TestCase):
                     output.getvalue(),
                     f"Egress setup unavailable dns-address {service} {detail}\n{policy.UNAVAILABLE}\n",
                 )
+
+    def test_loopback_setup_checks_only_the_local_mapping_and_existing_answer(self):
+        host = policy.SERVICES["github"][0]
+        prior = self.hosts.index(host)
+        address = str(ipaddress.IPv4Address(0x7F000001))
+        alias = f"{address} localhost {host.upper()}. # alias\n"
+        local = [((address, 443),)]
+        for data, answers, detail in (
+            (alias, local * 2, "match answer=only"),
+            (f"invalid {host}\n" + alias, local, "match answer=only"),
+            (alias + f"invalid {host}\n", local, "match answer=only"),
+            (f"{address} other # {host}\n", local + self.valid, "absent answer=mixed"),
+            (f"{OTHER} {host}\n", self.valid + local, "absent answer=mixed"),
+            (alias, local + [((OTHER + "invalid", 443),)], "match answer=unknown"),
+        ):
+            with (
+                self.subTest(detail=detail),
+                patch.object(
+                    ipaddress.IPv4Address, "is_global", property(lambda ip: not ip.is_loopback)
+                ),
+                patch.object(Path, "open", mock_open(read_data=data.encode())) as hosts,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.resolve.reset_mock()
+                self.resolve.side_effect = [self.valid] * prior + [answers]
+                self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertEqual(self.resolve.call_count, prior + 1)
+                hosts.assert_called_once_with("rb")
+                self.kernel.assert_not_called()
+                self.assertEqual(
+                    output.getvalue(),
+                    f"Egress setup unavailable dns-address github ipv4 loopback hosts={detail}\n"
+                    f"{policy.UNAVAILABLE}\n",
+                )
+
+    def test_hosts_reader_bounds_input_and_discards_malformed_matches(self):
+        self.resolve.return_value = [(("::1", 443),)]
+        alias = self.hosts[0].encode()
+        with patch.object(policy, "MAX_HOSTS_BYTES", 128):
+            for data in (b"::1 " + alias + b"\n#" + b"x" * 128, b"invalid " + alias):
+                with (
+                    self.subTest(length=len(data)),
+                    patch.object(Path, "open", mock_open(read_data=data)) as hosts,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                    hosts.return_value.read.assert_called_once_with(129)
+                    self.assertEqual(
+                        output.getvalue(),
+                        "Egress setup unavailable dns-address actions ipv6 loopback hosts=unknown answer=only\n"
+                        f"{policy.UNAVAILABLE}\n",
+                    )
+        self.kernel.assert_not_called()
+
+    def test_unavailable_hosts_never_allows_loopback_or_changes_enforcement(self):
+        self.resolve.return_value = [(("::1", 443),)]
+        with patch.object(Path, "open", side_effect=OSError(OTHER)) as hosts:
+            self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+            self.assertEqual(
+                self.output.getvalue(),
+                "Egress setup unavailable dns-address actions ipv6 loopback hosts=unknown answer=only\n"
+                f"{policy.UNAVAILABLE}\n",
+            )
+            self.enforce.return_value = True
+            with self.assertRaises(policy.InvalidAddress):
+                policy.start(JOB, ENV, UID)
+            hosts.assert_called_once_with("rb")
+        self.kernel.assert_not_called()
 
     def test_setup_input_failures_do_not_query_the_resolver(self):
         for config, env, reason in (
@@ -371,7 +438,37 @@ class DnsTests(unittest.TestCase):
 
     def test_changes_count_distinct_addresses_by_service_without_identifiers(self):
         self.answers["ghcr.io"] = [((OTHER, 443),)] * 2
-        self.assertEqual(policy.dns_changes(self.key, ENV), "registry added=1 removed=2")
+        self.assertEqual(
+            policy.dns_changes(self.key, ENV),
+            "registry ipv4 added=1, registry ipv4 removed=1, registry ipv6 removed=1",
+        )
+
+    def test_reassignment_is_distinct_from_an_address_outside_the_snapshot(self):
+        self.answers["ghcr.io"] += self.answers["api.github.com"] * 2
+        self.assertEqual(policy.dns_changes(self.key, ENV), "github ipv4 to-registry=1")
+        self.assertEqual([call.args[0] for call in self.resolve.call_args_list], list(self.hosts))
+        self.assertEqual(self.kernel.call_count, 2)
+
+    def test_boundary_loopback_is_redacted_and_disqualifies_observation(self):
+        self.answers["api.github.com"].append((("::1", 443),))
+        with (
+            patch.object(ipaddress.IPv6Address, "is_global", False),
+            patch.object(Path, "open", mock_open(read_data=b"::1 api.github.com\n")),
+        ):
+            result = policy.dns_changes(self.key, ENV)
+        self.assertEqual(
+            result, "unavailable dns-address github ipv6 loopback hosts=match answer=mixed"
+        )
+        with (
+            patch.object(
+                policy.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=result),
+            ),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertFalse(policy.observe_dns())
+            self.assertEqual(output.getvalue(), f"Egress DNS · {result}\n")
 
     def test_incomplete_dns_or_policy_cannot_look_stable(self):
         self.answers["ghcr.io"] = []
@@ -392,7 +489,7 @@ class DnsTests(unittest.TestCase):
             self.kernel.side_effect = [self.listings[0], partial]
             self.assertEqual(policy.dns_changes(self.key, ENV), "unavailable rules")
         self.kernel.side_effect = [self.listings[0], "\n".join(policy.rules(6, {}, False, UID)[2:])]
-        self.assertEqual(policy.dns_changes(self.key, ENV), "registry added=1 removed=0")
+        self.assertEqual(policy.dns_changes(self.key, ENV), "registry ipv6 added=1")
 
     def test_partial_report_invalidates_the_trial_but_keeps_counts_and_cleanup(self):
         success = subprocess.CompletedProcess([], 0, stdout="unchanged\n")
@@ -425,7 +522,10 @@ class DnsTests(unittest.TestCase):
 
     def test_unexpected_reader_output_is_discarded_and_cannot_qualify(self):
         for result, eligible in (
-            ("registry added=1 removed=0, release added=0 removed=2", True),
+            ("registry ipv4 to-github=1, release ipv6 removed=2", True),
+            (f"registry ipv4 to-{OTHER}=1", False),
+            (f"unavailable dns-address github ipv4 loopback hosts={OTHER} answer=only", False),
+            ("registry ipv4 added=0", False),
             ("unavailable resolver", False),
             (f"unchanged\n{OTHER}", False),
             ("", False),

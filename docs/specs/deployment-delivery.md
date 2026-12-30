@@ -5254,13 +5254,21 @@ and must send no telemetry to another service.
       Do not add queries or emit raw diagnostics
       (`test_setup_failure_classes_are_fixed_and_need_no_new_lookups`,
       `test_rejected_answers_identify_only_service_family_and_reason`).
+- [ ] In report mode classify a rejected loopback answer at setup or a boundary by
+      exact local hosts-file match and response composition. Use only a bounded local
+      read and the existing answer. Preserve rejection even when the file is unavailable.
+      Never publish names, addresses or file contents. Keep enforcement independent of
+      the diagnostic (`test_loopback_setup_checks_only_the_local_mapping_and_existing_answer`,
+      `test_boundary_loopback_is_redacted_and_disqualifies_observation`).
 - [ ] During report setup only, retry the same lookup once per job on `EAI_AGAIN`.
       Wait at most three additional seconds. Preserve all address checks and reject
       incomplete setup. Enforcement and boundary comparisons never retry
       (`test_setup_retries_only_the_temporarily_failed_host`).
 - [ ] In report mode re-resolve only enrolled services through the runner resolver at
       each operation boundary. Compare with the installed grants in memory. Report only
-      fixed service change counts and coarse failure categories. Bound the comparison
+      fixed change counts by service and IP family and coarse failure categories.
+      Distinguish added and removed addresses from changes in service assignment
+      (`test_reassignment_is_distinct_from_an_address_outside_the_snapshot`). Bound the comparison
       time, reject incomplete trials, preserve cleanup and never expand grants or
       infer peer identity (`test_partial_report_invalidates_the_trial_but_keeps_counts_and_cleanup`).
 - [ ] Report by default. A separate per-job operator approval must identify a successful

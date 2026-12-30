@@ -25,6 +25,7 @@ LOOKUP_ERRORS = (OSError, ValueError)
 OBSERVATION_ERRORS = (*LOOKUP_ERRORS, subprocess.SubprocessError)
 UNAVAILABLE = "::warning::Egress observation unavailable. This run cannot qualify for enforcement."
 SETUP_RETRY_SECONDS = 3
+MAX_HOSTS_BYTES = 1024 * 1024
 CHAIN = "BASETOOL_EGRESS"
 TOOLS = ("/usr/sbin/iptables", "/usr/sbin/ip6tables")
 SERVICES = {
@@ -187,9 +188,10 @@ class EmptyAnswer(ValueError):
 class InvalidAddress(ValueError):
     """A service answer failed address validation."""
 
-    def __init__(self, group, address=None):
+    def __init__(self, group, address=None, *, detail=""):
+        self.has_loopback_detail = bool(detail)
         family = f"ipv{address.version}" if address is not None else "unknown"
-        super().__init__(f"dns-address {group} {family} {address_failure(address)}")
+        super().__init__(f"dns-address {group} {family} {address_failure(address)}{detail}")
 
 
 def address_failure(address):
@@ -205,6 +207,39 @@ def address_failure(address):
     if address.is_link_local:
         return "link-local"
     return "non-global"
+
+
+def hosts_mapping(host, address):
+    """Check for the exact loopback mapping in a bounded local hosts file."""
+    try:
+        with Path("/etc/hosts").open("rb") as source:
+            data = source.read(MAX_HOSTS_BYTES + 1)
+        if len(data) > MAX_HOSTS_BYTES:
+            return "unknown"
+        name = host.rstrip(".").lower().encode("ascii")
+        status = "absent"
+        for line in data.splitlines():
+            fields = line.partition(b"#")[0].lower().split()
+            if not any(alias.rstrip(b".") == name for alias in fields[1:]):
+                continue
+            try:
+                if ipaddress.ip_address(fields[0].decode("ascii")) == address:
+                    return "match"
+            except ValueError:
+                status = "unknown"
+        return status
+    except (OSError, ValueError):
+        return "unknown"
+
+
+def loopback_detail(host, address, answers):
+    """Summarize the same lookup without recording names or addresses."""
+    try:
+        kinds = {ipaddress.ip_address(addr[0]).is_loopback for *_, addr in answers}
+        answer = "mixed" if False in kinds else "only"
+    except (IndexError, TypeError, ValueError):
+        answer = "unknown"
+    return f" hosts={hosts_mapping(host, address)} answer={answer}"
 
 
 def resolver_targets(resolvers):
@@ -223,13 +258,13 @@ def resolver_targets(resolvers):
     return targets
 
 
-def destinations(key, env, resolvers, *, retry=False):
+def destinations(key, env, resolvers, *, report=False):
     """Resolve A and AAAA records afresh without broadening to an entire CDN."""
     try:
         targets = resolver_targets(resolvers)
     except ValueError as error:
         raise InvalidResolver from error
-    for ip, group in resolve_services(key, env, retry=retry).items():
+    for ip, group in resolve_services(key, env, report=report, retry=report).items():
         targets[ip, "tcp", 443] = group
     return targets
 
@@ -267,7 +302,7 @@ def retry_lookup(host):
     return answers
 
 
-def resolve_services(key, env, *, retry=False):
+def resolve_services(key, env, *, report, retry=False):
     """Use the same service precedence for shared addresses at every boundary."""
     targets = {}
     try:
@@ -290,7 +325,8 @@ def resolve_services(key, env, *, retry=False):
             except ValueError as error:
                 raise InvalidAddress(group) from error
             if not ip.is_global or ip.is_multicast:
-                raise InvalidAddress(group, ip)
+                detail = loopback_detail(host, ip, answers) if report and ip.is_loopback else ""
+                raise InvalidAddress(group, ip, detail=detail)
             targets[ip] = group
     return targets
 
@@ -334,16 +370,25 @@ def dns_changes(key, env):
     except OBSERVATION_ERRORS + (IndexError,):
         return "unavailable rules"
     try:
-        current = resolve_services(key, env)
+        current = resolve_services(key, env, report=True)
+    except InvalidAddress as error:
+        if error.has_loopback_detail:
+            return f"unavailable {error}"
+        return "unavailable resolver"
     except OBSERVATION_ERRORS:
         return "unavailable resolver"
-    added = Counter(group for _, group in current.items() - installed.items())
-    removed = Counter(group for _, group in installed.items() - current.items())
+    changes = Counter()
+    for ip, group in installed.items():
+        if ip not in current:
+            changes[group, ip.version, "removed"] += 1
+        elif current[ip] != group:
+            changes[group, ip.version, f"to-{current[ip]}"] += 1
+    for ip in current.keys() - installed.keys():
+        changes[current[ip], ip.version, "added"] += 1
     return (
         ", ".join(
-            f"{group} added={added[group]} removed={removed[group]}"
-            for group in SERVICES
-            if added[group] or removed[group]
+            f"{group} ipv{version} {kind}={count}"
+            for (group, version, kind), count in sorted(changes.items())
         )
         or "unchanged"
     )
@@ -363,13 +408,23 @@ def observe_dns():
         result = "unavailable timeout"
     except (OSError, subprocess.SubprocessError, UnicodeError):
         result = "unavailable reader"
-    change = rf"(?:{'|'.join(SERVICES)}) added=[0-9]+ removed=[0-9]+"
-    if result not in {
-        "unchanged",
-        "unavailable resolver",
-        "unavailable rules",
-        "unavailable timeout",
-    } and not all(re.fullmatch(change, entry) for entry in result.split(", ")):
+    service = rf"(?:{'|'.join(SERVICES)})"
+    change = rf"{service} ipv[46] (?:added|removed|to-{service})=[1-9][0-9]*"
+    loopback = (
+        rf"unavailable dns-address {service} ipv[46] loopback "
+        r"hosts=(?:match|absent|unknown) answer=(?:only|mixed|unknown)"
+    )
+    if (
+        result
+        not in {
+            "unchanged",
+            "unavailable resolver",
+            "unavailable rules",
+            "unavailable timeout",
+        }
+        and not re.fullmatch(loopback, result)
+        and not all(re.fullmatch(change, entry) for entry in result.split(", "))
+    ):
         result = "unavailable reader"
     print(f"Egress DNS · {result}")
     return not result.startswith("unavailable")
@@ -461,7 +516,7 @@ def start(key, env, uid):
     try:
         resolvers = Path("/etc/resolv.conf").read_text()
         phase = None
-        targets = destinations(key, env, resolvers, retry=not block)
+        targets = destinations(key, env, resolvers, report=not block)
         phase = "rules"
         for version, tool in zip((4, 6), TOOLS):
             apply(tool, rules(version, targets, block, uid))
