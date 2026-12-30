@@ -122,16 +122,72 @@ def installation_grant(row):
     return [identifier, selection, suspended is None, permissions]
 
 
-def installations(get):
-    """Require one distinct installation per readable row."""
+def installation_rows(get):
+    """Read one count-checked installation inventory."""
     rows = collection(get, "orgs/krt-profit/installations", "installations")
     if not isinstance(rows, list):
         raise TypeError("Invalid installation inventory")
+    return rows
+
+
+def release_binding(rows):
+    """Bind the reviewed client and installation to the exact active release grant."""
+    visible = [row for row in rows if row is not None]
+    for item in visible:
+        account = item.get("account")
+        if not isinstance(account, dict):
+            raise TypeError("Missing installation account")
+        fields = (
+            item.get("client_id"),
+            item.get("app_slug"),
+            item.get("target_type"),
+            account.get("login"),
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in fields):
+            raise ValueError("Incomplete installation identity")
+    matches = [row for row in visible if row["app_slug"] == "basetool-release"]
+    if not matches and None in rows:
+        raise ValueError("Release identity unavailable")
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    client = row["client_id"]
+    if (
+        sum(item["client_id"] == client for item in visible) != 1
+        or row["target_type"] != "Organization"
+        or row["account"]["login"] != "krt-profit"
+        or row["repository_selection"] != "selected"
+        or row["suspended_at"] is not None
+        or row["permissions"] != {"metadata": "read", "contents": "write"}
+    ):
+        return None
+    return fingerprint({"client": client, "installation": row["id"]})
+
+
+def installation_grants(rows):
+    """Require one distinct installation per readable row."""
     grants = [installation_grant(row) if row is not None else None for row in rows]
     ids = [grant[0] for grant in grants if grant is not None]
     if len(set(ids)) != len(ids):
         raise ValueError("Duplicate installation")
     return grants
+
+
+def observe_installations(rows):
+    """Preserve readable grants when the identity evidence is incomplete."""
+    grants = installation_grants(rows)
+    visible = [grant for grant in grants if grant is not None]
+    signature = fingerprint(visible)
+    partial = {"installations": None}
+    if visible:
+        partial["visible_installations"] = signature
+    try:
+        binding = release_binding(rows)
+    except (TypeError, ValueError):
+        return partial
+    if None in grants:
+        return {**partial, "release_app": binding}
+    return {"installations": signature, "release_app": binding}
 
 
 def check_installations(expected):
@@ -143,7 +199,7 @@ def check_installations(expected):
         ids = {int(item) for item in values}
         if 0 in ids or len(ids) != len(values):
             raise ValueError("Invalid or repeated IDs")
-        grants = installations(request)
+        grants = installation_grants(installation_rows(request))
     except ERRORS:
         raise SystemExit("Installation comparison unavailable") from None
     visible = [grant for grant in grants if grant is not None]
@@ -223,14 +279,7 @@ def observe(get, *, owner=False):
     except ERRORS:
         results["bypasses"] = None
     try:
-        grants = installations(get)
-        if None in grants:
-            visible = [grant for grant in grants if grant is not None]
-            results["installations"] = None
-            if visible:
-                results["visible_installations"] = fingerprint(visible)
-        else:
-            results["installations"] = fingerprint(grants)
+        results.update(observe_installations(installation_rows(get)))
     except ERRORS:
         results["installations"] = None
     for category, reader in (
@@ -245,6 +294,17 @@ def observe(get, *, owner=False):
     return results
 
 
+def release_matches(expected, observed):
+    """Require a reviewed identity and a match for the entire visible grant set."""
+    grants = observed.get("installations") or observed.get("visible_installations")
+    return bool(
+        grants
+        and grants == expected.get("installations")
+        and observed.get("release_app")
+        and observed["release_app"] == expected.get("release_app")
+    )
+
+
 def compare(expected, observed):
     """Report only fixed status categories and fail closed on missing values."""
     verdicts = {}
@@ -254,6 +314,11 @@ def compare(expected, observed):
         else:
             verdicts[key] = "ok" if observed[key] == expected[key] else "drift"
     visible = observed.get("visible_installations")
+    if not expected.get("release_app") or "release_app" not in observed:
+        if verdicts["installations"] == "ok":
+            verdicts["installations"] = "unknown"
+    elif observed["release_app"] != expected["release_app"]:
+        verdicts["installations"] = "drift"
     if visible and expected.get("installations") and visible != expected["installations"]:
         verdicts["installations"] = "drift"
     if not expected.get("actors"):
@@ -284,7 +349,9 @@ def main():
         parser.exit(2, "This mode requires a local owner review\n")
     if args.candidate:
         candidate = observe(request, owner=True)
-        if set(candidate) != set(CATEGORIES) | {"actors"} or not all(candidate.values()):
+        if set(candidate) != set(CATEGORIES) | {"actors", "release_app"} or not all(
+            candidate.values()
+        ):
             parser.exit(2, "Missing evidence for owner review\n")
         print(json.dumps(candidate, indent=2, sort_keys=True))
         return
@@ -293,8 +360,14 @@ def main():
         return check_installations(expected.get("installations"))
     observed = observe(request, owner=args.owner)
     results = compare(expected, observed)
-    complete = "unknown" not in results.values() and observed.get("installations") is not None
+    complete = (
+        "unknown" not in results.values()
+        and observed.get("installations") is not None
+        and bool(expected.get("release_app"))
+    )
     lines = "".join(f"{key}={status}\n" for key, status in results.items())
+    release = "ok" if release_matches(expected, observed) else "failed"
+    lines += f"release_app={release}\n"
     lines += f"complete={str(complete).lower()}\n"
     print(lines, end="")
     if os.environ.get("GITHUB_ACTIONS") == "true":

@@ -60,9 +60,29 @@ A missing or null row prevents candidate generation, even when the count matches
 An owner can model the intended grant offline from the independently approved inventory.
 Reproduce the prior fingerprint first, verify the API permission names and check each
 visible grant separately. Keep the observation incomplete until every row is available.
-Preserve unrelated grants and fingerprints. After the setting and
-reviewed baseline agree, verify all seven categories on protected main. If access returns,
-investigate the grant and restore the approved permissions before confirming recovery.
+Preserve unrelated grants and fingerprints. If access returns, investigate the grant and
+restore the approved permissions before confirming recovery.
+
+### Verify the release App cutover
+
+Confirm in organization administration that only this repository is selected. The API
+reports the selection mode without listing the selected repositories. Compare the client
+ID in the protected release tag job with the registered App. Bind that client and the
+numeric installation ID from the reviewed Configure link using the monitor's
+`fingerprint({"client": client_id, "installation": installation_id})` as `release_app`.
+Review identity changes separately. Never derive an approved identity from a partial response.
+
+After independent review and merge, require a fresh **Verify release App** success on
+protected main and successful ruleset, bypass, tag, Actions, environment and release checks.
+The App must be active, unique by slug and client, installed for this organization in
+selected mode and granted exactly Contents write and Metadata read. All visible grants
+must match the approved installation fingerprint. A changed grant set requires investigation.
+Record only the status and the protected run reference.
+
+This proves only the release identity cutover together with the administration check.
+A null entry still fails **Require complete policy evidence** and keeps the overall
+observation incomplete. Require all seven categories and full coverage before relying on
+the repository policy result or clearing an incident.
 
 When a complete page contains null entries, compare the nonempty visible set separately.
 A difference flags installation drift and missing evidence together. An omitted installation
