@@ -5323,6 +5323,8 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   Metadata read. Report any added pull request access as installation drift. The owner
   command must emit no candidate for a partial installation list, including a null row
   in an otherwise complete page (`test_release_baseline_requires_every_installation`).
+  Compare visible grants on a page containing null entries. Keep coverage incomplete even
+  when their fingerprint differs. A partial match cannot confirm recovery.
 - [ ] Publish status and category only. Fail the workflow on changes or missing observations.
   Exercise each signal, partial responses, notification grouping and recovery offline.
 

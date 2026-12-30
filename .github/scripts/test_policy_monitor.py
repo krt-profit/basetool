@@ -176,6 +176,70 @@ class PolicyTest(unittest.TestCase):
             return {"total_count": len(installations), "installations": list(installations)}
         self.fail("Unexpected conditional endpoint")
 
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
+    @patch.object(sys, "argv", ["policy_monitor.py"])
+    def test_visible_installations_during_incomplete_observations(self):
+        grant = self.release_installation()
+        rows = [grant]
+
+        def read(path):
+            return self.policy_response(path, rows)
+
+        expected = monitor.observe(read, owner=True)
+        for missing, changed, status, complete in (
+            (True, False, "unknown", False),
+            (True, True, "drift", False),
+            (False, True, "drift", True),
+            (False, False, "ok", True),
+        ):
+            rows[:] = [grant, None] if missing else [grant]
+            grant["permissions"]["contents"] = "read" if changed else "write"
+            with (
+                self.subTest(missing=missing, changed=changed),
+                patch.object(monitor, "request", read),
+                patch.object(monitor, "BASELINE") as baseline,
+                redirect_stdout(StringIO()) as output,
+            ):
+                baseline.read_text.return_value = json.dumps(expected)
+                if status == "ok":
+                    monitor.main()
+                else:
+                    with self.assertRaises(SystemExit) as stopped:
+                        monitor.main()
+                    self.assertEqual(stopped.exception.code, 1)
+                result = dict(line.split("=") for line in output.getvalue().splitlines())
+                self.assertEqual(set(result), set(monitor.CATEGORIES) | {"complete"})
+                self.assertEqual(result.pop("complete"), str(complete).lower())
+                self.assertEqual(result.pop("installations"), status)
+                self.assertEqual(set(result.values()), {"ok"})
+
+    def test_partial_installation_match_keeps_drift_until_complete_recovery(self):
+        def sample(day, installation, coverage):
+            def get(path):
+                data = response(path)
+                if "jobs" in data:
+                    steps = {step["name"]: step for step in data["jobs"][0]["steps"]}
+                    steps["Check installations"]["conclusion"] = installation
+                    steps["Require complete policy evidence"]["conclusion"] = coverage
+                else:
+                    run = data["workflow_runs"][0]
+                    run["created_at"] = f"2026-01-0{day}T03:04:05Z"
+                    run["conclusion"] = coverage
+                return data
+
+            return get
+
+        active = 'basetool_ci_policy_drift{category="installations"} 1'
+        drift = metrics.collect(sample(2, "failure", "failure"), NOW)
+        self.assertIn(active, drift)
+        self.assertIn("policy_available 0", drift)
+        missing = metrics.collect(sample(3, "skipped", "failure"), NOW, drift)
+        self.assertIn(active, missing)
+        self.assertIn("policy_available 0", missing)
+        recovered = metrics.collect(sample(4, "success", "success"), NOW, missing)
+        self.assertIn('basetool_ci_policy_drift{category="installations"} 0', recovered)
+        self.assertIn("policy_available 1", recovered)
+
     def test_policy_removals_are_observations(self):
         expected = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))
         self.assertEqual(

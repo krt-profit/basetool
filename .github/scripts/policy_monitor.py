@@ -102,8 +102,17 @@ def bypass_actors(rows):
 def installations(get):
     """Represent the approved installations without recording account names or event data."""
     rows = collection(get, "orgs/krt-profit/installations", "installations")
+    if not isinstance(rows, list):
+        raise TypeError("Invalid installation inventory")
     return [
-        [row["id"], row["repository_selection"], row["suspended_at"] is None, row["permissions"]]
+        None
+        if row is None
+        else [
+            row["id"],
+            row["repository_selection"],
+            row["suspended_at"] is None,
+            row["permissions"],
+        ]
         for row in rows
     ]
 
@@ -171,9 +180,19 @@ def observe(get, *, owner=False):
             results["actors"] = fingerprint(bypass_actors(rows))
     except ERRORS:
         results["bypasses"] = None
+    try:
+        grants = installations(get)
+        if None in grants:
+            visible = [grant for grant in grants if grant is not None]
+            results["installations"] = None
+            if visible:
+                results["visible_installations"] = fingerprint(visible)
+        else:
+            results["installations"] = fingerprint(grants)
+    except ERRORS:
+        results["installations"] = None
     for category, reader in (
         ("actions", actions),
-        ("installations", installations),
         ("environments", environments),
         ("releases", lambda read: read(REPO + "/immutable-releases")),
     ):
@@ -192,6 +211,9 @@ def compare(expected, observed):
             verdicts[key] = "unknown"
         else:
             verdicts[key] = "ok" if observed[key] == expected[key] else "drift"
+    visible = observed.get("visible_installations")
+    if visible and expected.get("installations") and visible != expected["installations"]:
+        verdicts["installations"] = "drift"
     if not expected.get("actors"):
         verdicts["bypasses"] = "unknown"
     elif "actors" in observed and observed["actors"] != expected["actors"]:
@@ -214,9 +236,11 @@ def main():
         print(json.dumps(candidate, indent=2, sort_keys=True))
         return
     expected = json.loads(BASELINE.read_text(encoding="utf-8"))
-    results = compare(expected, observe(request, owner=args.owner))
+    observed = observe(request, owner=args.owner)
+    results = compare(expected, observed)
+    complete = "unknown" not in results.values() and observed.get("installations") is not None
     lines = "".join(f"{key}={status}\n" for key, status in results.items())
-    lines += f"complete={str('unknown' not in results.values()).lower()}\n"
+    lines += f"complete={str(complete).lower()}\n"
     print(lines, end="")
     if os.environ.get("GITHUB_ACTIONS") == "true":
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:

@@ -5645,6 +5645,8 @@ The half-hourly public workflow collector publishes `basetool_ci_policy_availabl
 The Ops automation dashboard shows drift and evidence age. A partial response must not appear
 healthy. A failed write must not refresh the original observation time.
 Only a newer successful category observation clears a confirmed alarm, even during API outages.
+A partial installation inventory can raise drift and missing evidence together. A partial match
+must keep any existing installation alert active.
 
 - [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
   and a warning after five minutes with observations older than nine hours.
