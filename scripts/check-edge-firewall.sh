@@ -6,8 +6,7 @@ export MSYS2_ARG_CONV_EXCL='/CN='
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROLE_DIR="${REPO_ROOT}/ansible/roles/basetool_host"
 IMAGE="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(nginx\/nginx-unprivileged:[^[:space:]]*\).*/\1/p' "${REPO_ROOT}/docker-compose.yml" | head -1)"
-# Debian packages nft, Jinja2 and PyYAML, and its curl speaks HTTP/3.
-TOOLS_IMAGE="debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
+TOOLS_IMAGE="python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0"
 # Fedora's curl speaks HTTP/3 through ngtcp2. Debian's uses OpenSSL's QUIC client, which can send a
 # request referencing QPACK entries it never sends, so the request stalls.
 CLIENT_IMAGE="fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
@@ -63,11 +62,16 @@ docker network create "${NET}" >/dev/null
 NET_CREATED=true
 docker run -d --name "${HOST_C}" --network "${NET}" --cap-add NET_ADMIN --env DEBIAN_FRONTEND=noninteractive \
   -v "$(to_native "${ROLE_DIR}"):/role:ro" \
+  -v "$(to_native "${REPO_ROOT}/.github/requirements"):/ci/requirements:ro" \
+  -v "$(to_native "${REPO_ROOT}/.github/actions/setup-python-tools"):/ci/actions/setup-python-tools:ro" \
   -v "$(to_native "${REPO_ROOT}/scripts/render-edge-nft.py"):/render-edge-nft.py:ro" \
   --entrypoint sleep "${TOOLS_IMAGE}" 900 >/dev/null
-on_host sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables python3 python3-jinja2 python3-yaml curl ca-certificates util-linux >/dev/null' \
+on_host sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables curl ca-certificates util-linux >/dev/null' \
   || fail "the host container could not install its tools"
-on_host python3 -I /render-edge-nft.py /role/templates/basetool-edge.nft.j2 /role/defaults/main.yml /tmp/edge.nft \
+docker exec --user nobody "${HOST_C}" python3 -I /ci/actions/setup-python-tools/install.py edge /tmp/edge-tools \
+  || fail "the locked renderer could not be installed"
+docker exec --user nobody "${HOST_C}" /tmp/edge-tools/bin/python -I /render-edge-nft.py \
+  /role/templates/basetool-edge.nft.j2 /role/defaults/main.yml /tmp/edge.nft \
   >"${WORK}/manifest" || fail "the template does not render with the role's defaults"
 
 EDGE_UID="$(awk '$1 == "edge_uid" { print $2 }' "${WORK}/manifest")"

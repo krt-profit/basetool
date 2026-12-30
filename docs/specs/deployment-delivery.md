@@ -2912,6 +2912,8 @@ Respect Retry-After within the bounded pauses. Fail the audit if a delay cannot 
 Every third-party action path in the resolved graph must have explicit settings coverage.
 Review subpaths in `ACTION_PATHS` alongside repository changes before rendering the settings.
 The repository settings enforce full SHAs and permit third-party repositories individually.
+Maintenance proposals use the dedicated App. The inventory and the monitored settings exclude
+an external pull-request writer. Confirm the rollback configuration before retiring an approval.
 Keep GitHub-owned platform features available. Check the [inventory](../action-policy.md)
 and compare the selected-actions settings before and after a policy change (ADR-0514).
 
@@ -2964,6 +2966,12 @@ that has no entry at all, before it is used.
   cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
   lokitool archive and its runner image, the collections) are listed in [`dependency-pins.md`](../dependency-pins.md)
   with how each one moves.
+- **CI Python tooling uses a fresh environment.** Every PyYAML consumer, including Compose
+  generation and the edge test renderer, and the zizmor job use clean virtual environments
+  with wheel-only installs under `--require-hashes`. The CI tool installer checks CPython 3.14
+  against the lock policy, direct versions against their inputs and package locations against
+  the environment. Setup failure blocks consumers, including steps that normally keep running
+  after another check fails.
 - **`-sources.jar`, `-javadoc.jar` and the Gradle distribution's `gradle-<version>-src.zip` are
   trusted** by pattern: IDE downloads, never on a build classpath.
 - **The change that alters the graph carries the regenerated file**, produced by
@@ -2984,6 +2992,10 @@ that has no entry at all, before it is used.
   workstation with the warm cache.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
+- [x] `test_ci_tools.py` rejects a pre-existing tool directory, a shadowed PyYAML module and a
+  mismatched interpreter. It checks the lock inputs and requires successful tool setup for
+  all subsequent checks that can run after failure in Repository gates, Self-tests and
+  Container checks, as well as the zizmor scan.
 - [x] `check_setup_java_pin.py` fails on a use of `actions/setup-java` outside `setup-jdk`, and in
   it on a use without a checksum before it, with a vendor distribution, or without a literal
   `force-download: true`.
@@ -4287,6 +4299,14 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
   Windows on x86-64) carrying the SHA-256 the publisher states — the GitHub release asset `digest`,
   the release's `SHASUMS256.txt` on nodejs.org — never one computed from a download. A file without
   a published SHA-256 fails the run. The run's `./gradlew spotlessApply` verifies the Linux files.
+- **Authenticated evidence precedes each edit.** Both the proposal job and the independent
+  maintenance job validate release evidence before accepting the Linux and Windows digests.
+  Ruff and shfmt assets must match the published digest and GitHub's signed release attestation
+  for the expected repository and tag. Ruff also requires SLSA v1 provenance from its pinned
+  workflow identity. Node.js requires the signed checksum manifest verified by `gpgv` with a
+  commit- and digest-pinned active release keyring, matching the published manifest. A missing
+  or invalid proof fails the run. A manual checksum-only update requires a separate,
+  version-specific, time-limited owner-approved [exception](../dependency-pins.md#verifying-ci-tools).
 - **A reformat is a commit of its own.** Files `spotlessApply` changes after the bump form a second
   commit, and a third appends its hash to `.git-blame-ignore-revs`; the merge queue's merge commit
   keeps that hash on `main` (REQ-OPS-044). Every commit is GitHub-signed through
@@ -4302,6 +4322,11 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
   pin, refuses an asset without a digest, rewrites only the moved tools' catalog entries and
   components, proposes nothing on a second run, and finds each tool in the repository's catalog and
   metadata with the artifact names it writes.
+- [x] `test_native_release_evidence.py` covers both platforms, signer constraints, a changed
+  archive, an unapproved publisher, missing verifier or evidence, and a mismatched keyring or
+  manifest. A failed proposal leaves both Gradle files intact.
+- [x] Linux and Windows files for Ruff 0.17.8, shfmt 3.15.0 and Node.js 26.15.1 matched the
+  committed SHA-256 entries and the publisher-specific evidence on 2026-12-29.
 - [x] On 2026-11-17, against a catalog pinning Ruff 0.17.3, shfmt 3.14.0 and Node.js 26.12.1, the
   lookup proposed Ruff 0.17.4 (0.17.5 was five days old), shfmt 3.14.1 and Node.js 26.13.1, with
   the SHA-256 the committed, Gradle-verified entries carry for shfmt 3.14.1 and Node.js 26.13.1.
@@ -4313,6 +4338,7 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
 **Enforced by:** `.github/workflows/native-tool-updates.yml` ·
 `.github/scripts/native_tool_updates.py` (self-test in `repo-lint.yml`) · **Decision:**
 [ADR-0391](../adr/0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md)
+and [ADR-0515](../adr/0515-verify-ci-tool-origins.md)
 · **Related:** REQ-OPS-034, REQ-OPS-044, REQ-OPS-058
 
 ### REQ-OPS-060 — Python passes Ruff's lint, and CI fails on a finding

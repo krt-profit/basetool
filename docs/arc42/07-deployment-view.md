@@ -337,7 +337,9 @@ The job discards raw destination metadata with its VM
 ([ADR-0516](../adr/0516-runner-egress.md)).
 
 [ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
-proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks
+and [CI tool verification](../dependency-pins.md#verifying-ci-tools) for the Python environments
+and native release evidence.
 The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
 attested SBOMs to the verified tag and publishes only a complete draft. The read-only
 collector waits for the matching image run. The publisher separately attests the final

@@ -38,13 +38,16 @@ jobs:
           EXPECTED_HEAD: ${{ inputs.head }}
         run: python3 .github/scripts/compose_proposal.py prepare
 
+      - name: Install locked PyYAML
+        if: steps.proposal.outputs.pending == 'true'
+        uses: ./.github/actions/setup-python-tools
+        with:
+          profile: pyyaml
+
       - name: Regenerate and check the units, image constants and documented pins
         if: steps.proposal.outputs.pending == 'true'
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/compose-venv"
-          export PATH="$RUNNER_TEMP/compose-venv/bin:$PATH"
-          python3 -m pip install --disable-pip-version-check --require-hashes -r .github/requirements/pyyaml.txt
           python3 .github/scripts/dependabot_compose_followup.py sync-test-images
           python3 scripts/generate-quadlet.py
           bash scripts/check-monitoring-image-pins.sh --fix

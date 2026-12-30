@@ -37,6 +37,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
+
+import native_release_evidence as evidence
+from native_release_evidence import Fetch, UpdateError
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY / "scripts"))
@@ -57,12 +61,6 @@ XML_INDENT = "   "
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 SHASUMS_LINE = re.compile(r"([0-9a-f]{64}) [ *](\S+)")
-
-Fetch = Callable[[str], bytes]
-
-
-class UpdateError(Exception):
-    """A lookup or an edit that cannot produce a correct proposal."""
 
 
 @dataclass(frozen=True)
@@ -182,11 +180,13 @@ class NodeLine:
 
     def checksums(self, fetch: Fetch, release: Release) -> dict[str, str]:
         """Return the SHA-256 of each file ``SHASUMS256.txt`` of ``release`` lists."""
-        text = fetch(f"{NODE_DIST}/v{release.version}/SHASUMS256.txt").decode("utf-8")
+        text = evidence.node_manifest(fetch, f"{NODE_DIST}/v{release.version}/SHASUMS256.txt")
         checksums = {}
         for line in text.splitlines():
             match = SHASUMS_LINE.fullmatch(line.strip())
             if match:
+                if match.group(2) in checksums:
+                    raise UpdateError("duplicate filename in Node.js manifest")
                 checksums[match.group(2)] = match.group(1)
         return checksums
 
@@ -227,7 +227,7 @@ TOOLS = (
         label="Ruff",
         group="sh.astral",
         module="ruff",
-        source=GitHubReleases("astral-sh/ruff"),
+        source=GitHubReleases(evidence.RUFF),
         files=(
             (
                 "ruff-{version}-x86_64-unknown-linux-gnu.tar.gz",
@@ -242,7 +242,7 @@ TOOLS = (
         label="shfmt",
         group="cc.mvdan",
         module="shfmt",
-        source=GitHubReleases("mvdan/sh"),
+        source=GitHubReleases(evidence.SHFMT),
         files=(
             ("shfmt-{version}-linux_amd64", "shfmt_v{version}_linux_amd64"),
             ("shfmt-{version}-windows_amd64.exe", "shfmt_v{version}_windows_amd64.exe"),
@@ -368,13 +368,17 @@ def release_checksums(tool: Tool, fetch: Fetch, release: Release) -> dict[str, s
     :raises UpdateError: when the publisher states no SHA-256 for a supported platform's file
     """
     published = tool.source.checksums(fetch, release)
+    artifacts = tool.artifact_names(release.version)
     checksums = {}
-    for artifact, name in tool.artifact_names(release.version).items():
+    for artifact, name in artifacts.items():
         if name not in published:
             raise UpdateError(
                 f"{tool.label} {release.version} publishes no SHA-256 for {name} ({tool.source.origin})"
             )
         checksums[artifact] = published[name]
+    if isinstance(tool.source, GitHubReleases):
+        for name in artifacts.values():
+            evidence.github_asset(fetch, tool.source.repo, release.version, name, published[name])
     return checksums
 
 
@@ -455,9 +459,10 @@ def pull_request_body(bumps: Sequence[Bump]) -> str:
             "",
             (
                 "The checksums in `gradle/verification-metadata.xml` are the publishers' SHA-256 "
-                "digests: the GitHub release asset `digest` and nodejs.org `SHASUMS256.txt`. The "
-                "workflow's `./gradlew spotlessApply` verified the Linux files against them; the "
-                "Windows files are verified on the first Windows build."
+                "digests. Both jobs check GitHub release attestations for Ruff and shfmt, "
+                "Ruff's release workflow provenance and the Node.js manifest signature for "
+                "the tools being updated. Gradle also verifies the Linux files during "
+                "`spotlessApply` and the Windows files on a Windows build."
             ),
             "",
             (
@@ -557,6 +562,10 @@ def _fixture_fetch() -> dict[str, bytes]:
     return {
         f"{GITHUB_API}/repos/astral-sh/ruff/releases?per_page=100": json.dumps(ruff).encode(),
         f"{GITHUB_API}/repos/mvdan/sh/releases?per_page=100": json.dumps(shfmt).encode(),
+        **{
+            f"https://github.com/astral-sh/ruff/releases/download/0.18.0/{name}": f"0.18.0{name}".encode()
+            for name in ruff_files
+        },
         f"{NODE_DIST}/index.json": json.dumps(node_index).encode(),
         f"{NODE_DIST}/v26.14.0/SHASUMS256.txt": shasums.encode(),
     }
@@ -615,7 +624,11 @@ def _check_proposal(failures: list[str]) -> None:
         (root / "gradle").mkdir()
         (root / CATALOG).write_text(_FIXTURE_CATALOG, encoding="utf-8", newline="\n")
         (root / METADATA).write_text(_fixture_metadata(), encoding="utf-8", newline="\n")
-        with contextlib.redirect_stdout(io.StringIO()):
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(evidence, "_verify"),
+            patch.object(evidence, "node_manifest", lambda get, url: get(url).decode()),
+        ):
             bumps = propose(root, fetch, date(2026, 11, 17), DEFAULT_COOLDOWN_DAYS)
             catalog = (root / CATALOG).read_text(encoding="utf-8")
             metadata = (root / METADATA).read_text(encoding="utf-8")

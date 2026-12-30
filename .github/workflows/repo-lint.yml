@@ -60,16 +60,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: actionlint -color
 
-      - name: zizmor / Install zizmor
+      - name: zizmor / Install locked zizmor
+        id: tools
         if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          python3 -m pip install --disable-pip-version-check --quiet \
-            --require-hashes -r .github/requirements/zizmor.txt
-          zizmor --version
+        uses: ./.github/actions/setup-python-tools
+        with:
+          profile: zizmor
 
       - name: zizmor / Run zizmor
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
@@ -103,65 +102,65 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Ensure PyYAML
-        run: |
-          set -eu
-          if ! python3 -c "import yaml" >/dev/null 2>&1; then
-            pip3 install --disable-pip-version-check --require-hashes -r .github/requirements/pyyaml.txt
-          fi
-          python3 -c "import yaml; print('PyYAML', yaml.__version__)"
+      - name: Install locked PyYAML
+        id: tools
+        uses: ./.github/actions/setup-python-tools
+        with:
+          profile: pyyaml
 
       - name: Check maintenance isolation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/test_maintenance.py
+          python3 .github/scripts/test_ci_tools.py
+          python3 .github/scripts/test_native_release_evidence.py
           bash .github/scripts/test-refresh-versions.sh
           python3 .github/scripts/native_reformat.py --selftest
           python3 .github/scripts/compose_proposal.py --selftest
 
       - name: Test the runtime base policy and urgent patch drill
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/test_runtime_bases.py
 
       - name: Install Cosign for the public base signatures
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: v3.1.7
 
       - name: Verify the reviewed runtime base pair
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: python3 .github/scripts/refresh_bases.py verify --base "$BASE"
 
       - name: logging-facade / Self-test the logging-facade checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-logging-facade.test.sh
 
       - name: logging-facade / Check the logging facade
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-logging-facade.sh
 
       - name: fail-before / Self-test the fail-before check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/ci-fail-before.py --selftest
 
       - name: Check dependency review outcomes
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_dependency_review.py
 
       - name: gradle-input-paths / Self-test the input-path checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-gradle-input-paths.py --selftest
 
       - name: gradle-input-paths / Check every build-script input path exists
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-gradle-input-paths.py
 
       - name: Check workflow permissions and the merge queue handoff
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/test_gradle_cache.py
@@ -170,91 +169,91 @@ jobs:
           python3 .github/scripts/test_scan_jobs.py
 
       - name: node-tests / Self-test the Node test checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-node-tests.py --selftest
 
       - name: node-tests / Check that the build runs every Node test
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-node-tests.py
 
       - name: final-java-only / Self-test the preview and incubator checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-final-java-only.py --selftest
 
       - name: final-java-only / Check that only final Java features are used
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-final-java-only.py
 
       - name: test-sleeps / Self-test the fixed-wait checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-test-sleeps.py --selftest
 
       - name: test-sleeps / Check that tests wait for conditions, not for time
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-test-sleeps.py
 
       - name: pid1-reaping / Self-test the detector
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_pid1_reaping.py --selftest
 
       - name: pid1-reaping / Check PID-1 reaping invariant
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_pid1_reaping.py
 
       - name: e2e-gate-mirror / Self-test the gate-mirror checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_e2e_gate_mirror.py --selftest
 
       - name: e2e-gate-mirror / Check the e2e concurrency selector against its job gate
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_e2e_gate_mirror.py
 
       - name: quadlet-drift / Check the Quadlet units against the compose files
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/generate-quadlet.py --check
 
       - name: quadlet-drift / Self-test the Quadlet generator's translation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/generate-quadlet.test.sh
 
       - name: quadlet-drift / Self-test the Dependabot compose follow-up
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/dependabot_compose_followup.py --selftest
 
       - name: cache-janitor / Self-test the Gradle cache selection
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/prune_gradle_caches.py --selftest
 
       - name: native-tool-updates / Self-test the proposal and the tool table against the repository
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/native_tool_updates.py --selftest
 
       - name: ingest-audience / Self-test the ingest audience checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-ingest-audience.py --selftest
 
       - name: ingest-audience / Check no ingest config pairs expected-audiences with basetool-backend
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-ingest-audience.py
 
       - name: keycloak-version / Self-test the Keycloak version checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-keycloak-version.py --selftest
 
       - name: keycloak-version / Check the SPI compile version against the Keycloak image pins
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-keycloak-version.py
 
       - name: sandbox-realm / Self-test the sandbox realm builder
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/build-sandbox-realm.py --selftest
 
       - name: sandbox-realm / Check the committed sandbox realm against a fresh build
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/build-sandbox-realm.py --check
 
       - name: sandbox-scripts / Load the sandbox smoke and load scripts and self-test the smoke
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 scripts/sandbox-smoke.py --help >/dev/null
@@ -262,94 +261,94 @@ jobs:
           python3 scripts/sandbox-load.py --help >/dev/null
 
       - name: briefing-seed / Self-test the testing-system seed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/seed-briefing.py --selftest
 
       - name: briefing-seed / Self-test the seed's API contract check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-seed-api-contract.py --selftest
 
       - name: briefing-seed / Check the seed's API calls against the committed OpenAPI
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-seed-api-contract.py
 
       - name: briefing-seed / Self-test the testing-host database reset
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/testing-reset.test.sh
 
       - name: realm-reference / Self-test the realm export sanitizer
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/sanitize-realm-export.py --selftest
 
       - name: loki-rule-signatures / Self-test the signature matcher
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-loki-rule-signatures.py --selftest
 
       - name: loki-rule-signatures / Check the JVM-wording alerts against their recorded lines
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-loki-rule-signatures.py
 
       - name: object-layout-parity / Self-test the parity check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-object-layout-parity.py --selftest
 
       - name: object-layout-parity / Check the image layout against every JAVA_TOOL_OPTIONS
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-object-layout-parity.py
 
       - name: exchange-label / Self-test the exchange e2e-label check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_exchange_e2e_label.py --selftest
 
       - name: e2e-docs / Self-test inventory validation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_e2e_docs.py --selftest
 
       - name: e2e-docs / Check the E2E use-case index against the suite
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_e2e_docs.py
 
       - name: e2e-matrix / Self-test the matrix check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_e2e_matrix.py --selftest
 
       - name: e2e-matrix / Check that the E2E matrix runs the whole suite
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_e2e_matrix.py
 
       - name: ci-build-jobs / Self-test the build job check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_ci_build_jobs.py --selftest
 
       - name: ci-build-jobs / Check that the jobs of ci.yml run the whole build
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_ci_build_jobs.py
 
       - name: test-parts / Self-test the check of the test parts' results
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_test_parts.py --selftest
 
       - name: Audit direct and nested action dependencies
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/test_action_policy.py
           python3 .github/scripts/action_policy.py
 
       - name: jdk-pin / Self-test the JDK pin check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_setup_java_pin.py --selftest
 
       - name: jdk-pin / Check that CI installs only the pinned JDK archive
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_setup_java_pin.py
 
       - name: app-version / Self-test the version resolver
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/app_version.py --selftest
 
       - name: release-publish / Check release tags and immutable publication
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/test_release_tag.py
@@ -357,33 +356,33 @@ jobs:
           python3 .github/scripts/test_release_evidence.py
 
       - name: sbom-coverage / Self-test the module classification
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_sbom_coverage.py --selftest
 
       - name: sbom-coverage / Check SBOM coverage of every shipped module
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/check_sbom_coverage.py
 
       - name: adr-numbering / Fetch base branch tip
-        if: ${{ !cancelled() && (github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && (github.event_name == 'pull_request') }}
         env:
           BASE_REF: ${{ github.base_ref }}
         run: git fetch --no-tags origin "${BASE_REF}"
 
       - name: adr-numbering / Self-test the ADR numbering checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           chmod +x scripts/check-adr-numbering.sh scripts/check-adr-numbering.test.sh
           scripts/check-adr-numbering.test.sh
 
       - name: adr-numbering / Check ADR numbering
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           ADR_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.merge_group.base_sha || '' }}
         run: scripts/check-adr-numbering.sh
 
       - name: changelog-fragments / Self-test the fragment checker, the release cut and its consumers
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/check_changelog_fragments.py --selftest
@@ -392,89 +391,89 @@ jobs:
           python3 .claude/skills/release-notes/scripts/gather_changes.py --selftest
 
       - name: changelog-fragments / Check the changelog fragments and the closed [Unreleased] block
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           CHANGELOG_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.merge_group.base_sha || '' }}
         run: python3 .github/scripts/check_changelog_fragments.py --base "${CHANGELOG_BASE_REF}"
 
       - name: adr-registry / Self-test the ADR registry checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           chmod +x scripts/check-adr-registry.sh scripts/check-adr-registry.test.sh
           scripts/check-adr-registry.test.sh
 
       - name: adr-registry / Check the ADR registry
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-adr-registry.sh
 
       - name: agent-instructions / Self-test the size and skill-stub checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-agent-instructions.py --selftest
 
       - name: agent-instructions / Check the AGENTS.md sizes and the skill stubs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-agent-instructions.py
 
       - name: monitoring-image-pins / Self-test the image-pin checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-monitoring-image-pins.test.sh
 
       - name: monitoring-image-pins / Check documented monitoring image pins
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           chmod +x scripts/check-monitoring-image-pins.sh
           scripts/check-monitoring-image-pins.sh
 
       - name: grafana-dashboards / Self-test the dashboard checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           chmod +x scripts/check-grafana-dashboards.py scripts/check-grafana-dashboards.test.sh
           scripts/check-grafana-dashboards.test.sh
 
       - name: grafana-dashboards / Check provisioned Grafana dashboards
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-grafana-dashboards.py
 
       - name: alloy-log-masking / Self-test the masking checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           chmod +x scripts/check-alloy-log-masking.py scripts/check-alloy-log-masking.test.sh
           scripts/check-alloy-log-masking.test.sh
 
       - name: alloy-log-masking / Check the Alloy log-masking stages
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-alloy-log-masking.py
 
       - name: cosign-identity / Self-test the identity checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-cosign-identity.test.sh
 
       - name: cosign-identity / Check the cosign signer identity
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-cosign-identity.py
 
       - name: promote-digest-pinning / Self-test the pinning checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-promote-digest-pinning.test.sh
 
       - name: promote-digest-pinning / Check the promotions resolve the version once
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-promote-digest-pinning.py
 
       - name: Check publication of the selected digest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash .github/actions/retag-verified-digest/retag.test.sh
 
       - name: one-release / Self-test the promotions' one-release gate
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash .github/actions/verify-one-release/verify-one-release.test.sh
 
       - name: Test the GitHub provenance gate for stable and testing
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/actions/verify-one-release/test_provenance.py
 
       - name: ansible-lint / Check the playbook and role in the offline controller
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           bash ansible/controller.sh report
@@ -491,11 +490,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Ensure PyYAML for operational regression fixtures
-        run: |
-          if ! python3 -c "import yaml" >/dev/null 2>&1; then
-            pip3 install --disable-pip-version-check --require-hashes -r .github/requirements/pyyaml.txt
-          fi
+      - name: Install locked PyYAML
+        id: tools
+        uses: ./.github/actions/setup-python-tools
+        with:
+          profile: pyyaml
 
       - name: Set up Java and Gradle for the operational regression task
         uses: ./.github/actions/setup-jdk-gradle
@@ -503,76 +502,76 @@ jobs:
           cache-read-only: 'true'
 
       - name: audit-operations / Exercise operational audit regression scenarios
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           mkdir -p "${RUNNER_TEMP}/basetool-audit-operations"
           ./gradlew testAuditOperations -PauditOperationsScratch="${RUNNER_TEMP}/basetool-audit-operations"
 
       - name: main-cache / Check task serialization with and without configuration cache reuse
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/test_main_cache.py
 
       - name: conformance-selftest / Self-test the conformance suite
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-conformance.test.sh
 
       - name: pit-gate-selftest / Self-test the PIT completion gate
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-pit-result.test.sh
 
       - name: cgroup-metrics-selftest / Self-test the cgroup metrics collector
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/cgroup-container-metrics.test.sh
 
       - name: cert-expiry-selftest / Self-test the certificate expiry collector
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/cert-expiry-metrics.test.sh
 
       - name: edge-firewall-selftest / Self-test the edge firewall collector
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/edge-firewall-metrics.test.sh
 
       - name: textfile-writers / Every host unit that writes the textfile directory can create files in it
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/textfile-writers.test.sh
 
       - name: Test supply chain evidence and partial reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/test_verification_monitor.py
           python3 .github/scripts/test_verification_metrics.py
 
       - name: Test policy status and evidence collection
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/test_policy_monitor.py
 
       - name: host-updates-selftest / Self-test the host patch-state collector
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/host-updates-metrics.test.sh
 
       - name: host-scripts-selftest / Self-test the host script manifest and its parity with the role
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/host-scripts-manifest.test.sh
 
       - name: container-runtime-selftest / Self-test the container-runtime seam
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/container-runtime.test.sh
 
       - name: restic-repo-selftest / Self-test the backup's restic repository seam
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/restic-repo.test.sh
 
       - name: backup-store-expire-selftest / Self-test the backup store's monthly expiry
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/backup-store-expire.test.sh
 
       - name: render-env-d-selftest / Self-test the environment renderer
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/render-env-d.test.sh
 
       - name: render-env-d-selftest / Render the real templates against a synthetic complete .env
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -599,27 +598,27 @@ jobs:
           echo "none"
 
       - name: redis-acl / Self-test the Redis ACL renderer
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/render-redis-acl.py --selftest
 
       - name: internal-tls / Self-test the internal TLS minter
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/workstation/mint-internal-tls.test.sh
 
       - name: Check the hosted egress policy without changing the network
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/test_ci_egress.py
 
       - name: Check platform and release digest bindings
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/test_release_index.py
 
       - name: image-reuse-plan / Self-test the release reuse decision
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/image_reuse_plan.py --selftest
 
       - name: gradle-cache / Only workflows set up Gradle
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           if grep -rnE 'uses: (\./\.github/actions/setup-jdk-gradle|gradle/actions/setup-gradle)' \
             .github/actions --exclude-dir=setup-jdk-gradle; then
@@ -628,15 +627,15 @@ jobs:
           fi
 
       - name: sandbox-image-plan / Self-test the pull-request image selection
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/sandbox_image_plan.py --selftest
 
       - name: ci-superseded / Self-test the superseded main-push decision
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/ci-superseded.test.sh
 
       - name: pre-push-hook / Self-test the format and gitleaks gate of every push
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/pre-push-hook.test.sh
 
   container-checks:
@@ -649,30 +648,28 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Ensure PyYAML
-        run: |
-          set -eu
-          if ! python3 -c "import yaml" >/dev/null 2>&1; then
-            pip3 install --disable-pip-version-check --require-hashes -r .github/requirements/pyyaml.txt
-          fi
-          python3 -c "import yaml; print('PyYAML', yaml.__version__)"
+      - name: Install locked PyYAML
+        id: tools
+        uses: ./.github/actions/setup-python-tools
+        with:
+          profile: pyyaml
 
       - name: keycloak-issuer / Self-test the issuer checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           chmod +x scripts/check-keycloak-issuer.py scripts/check-keycloak-issuer.test.sh
           scripts/check-keycloak-issuer.test.sh
 
       - name: keycloak-issuer / Check the Keycloak issuer agrees across every stack
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-keycloak-issuer.py
 
       - name: prometheus-rules / Resolve the pinned Prometheus image
         id: prom-image
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           set -euo pipefail
-          image="$(python3 -c 'import yaml; print(yaml.safe_load(open("docker-compose.monitoring.yml", encoding="utf-8"))["services"]["prometheus"]["image"])')"
+          image="$(python3 -I -c 'import yaml; print(yaml.safe_load(open("docker-compose.monitoring.yml", encoding="utf-8"))["services"]["prometheus"]["image"])')"
           case "$image" in
             *@sha256:*) ;;
             *) echo "::error::prometheus image in docker-compose.monitoring.yml carries no digest: ${image}"; exit 1 ;;
@@ -681,7 +678,7 @@ jobs:
           echo "promtool from ${image}"
 
       - name: prometheus-rules / Check alert rule syntax
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           PROM_IMAGE: ${{ steps.prom-image.outputs.image }}
         run: |
@@ -690,15 +687,15 @@ jobs:
             "$PROM_IMAGE" -c 'promtool check rules alerts/*.yml'
 
       - name: prometheus-rules / Self-test the alert rule test cost check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-promtool-test-cost.test.sh
 
       - name: prometheus-rules / Keep the alert rule unit tests inside their budget
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 scripts/check-promtool-test-cost.py
 
       - name: prometheus-rules / Run alert rule unit tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         env:
           PROM_IMAGE: ${{ steps.prom-image.outputs.image }}
         run: |
@@ -720,31 +717,31 @@ jobs:
             fi' _ {}
 
       - name: monitoring-configs / Self-test the monitoring config checker
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-monitoring-configs.test.sh
 
       - name: Check synthetic CI notifications on loopback
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: python3 .github/scripts/test_ci_delivery.py
 
       - name: monitoring-configs / Check the Prometheus, Alertmanager, Alloy and Loki configs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: bash scripts/check-monitoring-configs.sh
 
       - name: edge-nginx / Check edge nginx configuration
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-edge-nginx.sh
 
       - name: edge-firewall / Check the edge's nft table in a kernel
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-edge-firewall.sh
 
       - name: acme-publish / Check acme certificate publishing
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-acme-publish.sh
 
       - name: loki-rules / Check Loki alerting rules
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: scripts/check-loki-rules.sh
 
   report:

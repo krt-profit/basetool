@@ -397,7 +397,9 @@ entry does no harm).
   into a commit of its own, listed in `.git-blame-ignore-revs`. Closing that pull
   request unmerged refuses its versions. A bump by hand, such as a new Node.js
   major line, takes both platforms' entries from those published digests too,
-  never from what `--write-verification-metadata` downloads.
+  never from what `--write-verification-metadata` downloads. The proposal and
+  publishing jobs must independently verify [release evidence](docs/dependency-pins.md#verifying-ci-tools)
+  before changing pins. Apply the same checks to manual updates.
 - **If CI still fails verification on a coordinate your machine never
   complained about**, the command ran on a warm cache somewhere; run it again as
   written, or in a Linux container, and commit what it adds.
@@ -460,7 +462,7 @@ all. Internal pull requests submit their own graph for comparison. Forks use man
 
 Tools a workflow installs outside Gradle are pinned by hash too: Python
 packages come from `--require-hashes` requirement files in
-[`.github/requirements/`](.github/requirements/) (zizmor, PyYAML,
+[`.github/requirements/`](.github/requirements/) (zizmor, PyYAML, Jinja2,
 ansible-core with ansible-lint), each compiled from the `<name>.in` beside it
 (the top-level pins, such as `ansible-core` plus `ansible-lint`) with
 `uv pip compile .github/requirements/<name>.in --universal --generate-hashes --python-version 3.14 --no-annotate -o .github/requirements/<name>.txt`.
