@@ -49,7 +49,7 @@ def response(path):
                 "head_sha": "a" * 40,
                 "steps": [
                     {"name": name, "conclusion": "success"}
-                    for name in [*names, "Require complete policy evidence"]
+                    for name in [*names, "Verify release App", "Require complete policy evidence"]
                 ],
             }
         ],
@@ -72,6 +72,13 @@ class PolicyTest(unittest.TestCase):
             {value for key, value in app.items() if key.startswith("permission-")}, {"read"}
         )
         self.assertEqual(monitor.CATEGORIES, metrics.POLICY_CHECKS)
+        proof, coverage = job["steps"][-2:]
+        self.assertEqual(proof["if"], "${{ !cancelled() && steps.audit.outcome == 'success' }}")
+        self.assertEqual(proof["env"], {"STATUS": "${{ steps.audit.outputs.release_app }}"})
+        self.assertEqual(proof["run"], 'test "$STATUS" = ok')
+        self.assertEqual(coverage["if"], "${{ !cancelled() }}")
+        self.assertEqual(coverage["env"], {"COMPLETE": "${{ steps.audit.outputs.complete }}"})
+        self.assertEqual(coverage["run"], 'test "$COMPLETE" = true')
         self.assertEqual(
             [step["name"] for step in job["steps"][3:]],
             [
@@ -84,20 +91,105 @@ class PolicyTest(unittest.TestCase):
     def release_installation():
         return {
             "id": 42,
+            "client_id": "test-client",
+            "app_slug": "basetool-release",
+            "target_type": "Organization",
+            "account": {"login": "krt-profit"},
             "repository_selection": "selected",
             "suspended_at": None,
             "permissions": {"metadata": "read", "contents": "write"},
         }
+
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
+    @patch.object(sys, "argv", ["policy_monitor.py"])
+    def test_release_proof_requires_reviewed_identity_and_exact_active_grant(self):
+        grant = self.release_installation()
+        expected = monitor.observe(lambda path: self.policy_response(path, [grant]), owner=True)
+        self.assertEqual(
+            expected["release_app"],
+            monitor.fingerprint({"client": "test-client", "installation": 42}),
+        )
+        for override in (
+            {"app_slug": "another-app"},
+            {"client_id": "other-client"},
+            {"id": 43},
+            {"account": {"login": "other-org"}},
+            {"target_type": "User"},
+            {"repository_selection": "all"},
+            {"suspended_at": "2026-01-01T00:00:00Z"},
+            {"permissions": {"metadata": "read", "contents": "write", "pull_requests": "read"}},
+            {"permissions": {"metadata": "read", "contents": "read"}},
+            {"permissions": {"metadata": "read", "contents": "write", "issues": "write"}},
+        ):
+            row = {**grant, **override}
+            for rows in ([row], [row, None]):
+                with self.subTest(change=override, size=len(rows)):
+                    self.assert_failed_release(rows, expected)
+        for rows in ([], [None], [grant, grant], [grant, dict(grant, id=43)], [grant, {}]):
+            self.assert_failed_release(rows, expected)
+        self.assert_failed_release([grant], {**expected, "release_app": None})
+        other = dict(grant, id=43, app_slug="other-app")
+        self.assert_failed_release([grant, other], expected)
+        self.assert_failed_release([grant, dict(other, client_id="other"), None], expected)
+
+    def test_release_identity_rejects_ambiguous_evidence_even_with_matching_grants(self):
+        grant = self.release_installation()
+        other = dict(grant, id=43, app_slug="other-app", client_id="other")
+        rows = [grant, other]
+        expected = monitor.observe(lambda path: self.policy_response(path, rows), owner=True)
+        for duplicate in ("app_slug", "client_id"):
+            invalid = [grant, {**other, duplicate: grant[duplicate]}, None]
+            observation = monitor.observe(
+                lambda path, rows=invalid: self.policy_response(path, rows)
+            )
+            self.assertEqual(expected["installations"], observation["visible_installations"])
+            self.assertIsNone(observation["release_app"])
+
+    def assert_failed_release(self, rows, expected):
+        with (
+            patch.object(monitor, "request", lambda path: self.policy_response(path, rows)),
+            patch.object(monitor, "BASELINE") as baseline,
+            redirect_stdout(StringIO()) as output,
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            baseline.read_text.return_value = json.dumps(expected)
+            monitor.main()
+        self.assertEqual(stopped.exception.code, 1)
+        result = dict(line.split("=") for line in output.getvalue().splitlines())
+        self.assertEqual(result["release_app"], "failed")
+        self.assertNotEqual(result["installations"], "ok")
+        self.assertNotIn("test-client", output.getvalue())
+        return result
+
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
+    @patch.object(sys, "argv", ["policy_monitor.py"])
+    def test_release_evidence_coverage_is_independent_of_drift(self):
+        grant = self.release_installation()
+        expected = monitor.observe(lambda path: self.policy_response(path, [grant]), owner=True)
+        for key in ("app_slug", "client_id", "account", "target_type"):
+            with self.subTest(field=key):
+                row = dict(grant)
+                del row[key]
+                result = self.assert_failed_release([row], expected)
+                self.assertEqual(result["complete"], "false")
+                self.assertEqual(result["installations"], "unknown")
+                row["permissions"] = {"contents": "read"}
+                result = self.assert_failed_release([row], expected)
+                self.assertEqual(result["complete"], "false")
+                self.assertEqual(result["installations"], "drift")
+        changed = dict(grant, client_id="other-client")
+        result = self.assert_failed_release([changed, None], expected)
+        self.assertEqual(result["complete"], "false")
+        self.assertEqual(result["installations"], "drift")
 
     def test_release_pull_request_access_and_recovery(self):
         installation = self.release_installation()
         permissions = installation["permissions"]
 
         def observe_installation():
-            rows = monitor.installations(
-                lambda _: {"total_count": 1, "installations": [installation]}
+            return monitor.observe(
+                lambda path: self.policy_response(path, [installation]), owner=True
             )
-            return {"installations": monitor.fingerprint(rows)}
 
         expected = observe_installation()
         for access in ("read", "write"):
@@ -113,7 +205,7 @@ class PolicyTest(unittest.TestCase):
 
     def test_each_signal_and_recovery(self):
         baseline = json.loads(monitor.BASELINE.read_text(encoding="utf-8"))
-        self.assertEqual(set(baseline), set(monitor.CATEGORIES) | {"actors"})
+        self.assertEqual(set(baseline), set(monitor.CATEGORIES) | {"actors", "release_app"})
         clean = metrics.collect(response, NOW)
         self.assertIn("basetool_ci_policy_available 1", clean)
         for key in monitor.CATEGORIES:
@@ -208,6 +300,7 @@ class PolicyTest(unittest.TestCase):
                         monitor.main()
                     self.assertEqual(stopped.exception.code, 1)
                 result = dict(line.split("=") for line in output.getvalue().splitlines())
+                self.assertEqual(result.pop("release_app"), "failed" if changed else "ok")
                 self.assertEqual(set(result), set(monitor.CATEGORIES) | {"complete"})
                 self.assertEqual(result.pop("complete"), str(complete).lower())
                 self.assertEqual(result.pop("installations"), status)
@@ -281,9 +374,9 @@ class PolicyTest(unittest.TestCase):
 
     def test_suspension_changes_the_grant(self):
         grant = self.release_installation()
-        active = monitor.installations(lambda _: self.policy_response("orgs/", [grant]))
+        active = monitor.installation_grants([grant])
         grant["suspended_at"] = "2026-01-01T12:00:00Z"
-        suspended = monitor.installations(lambda _: self.policy_response("orgs/", [grant]))
+        suspended = monitor.installation_grants([grant])
         self.assertNotEqual(monitor.fingerprint(active), monitor.fingerprint(suspended))
 
     def test_owner_comparison_rejects_bad_inputs_before_reading_github(self):
@@ -361,7 +454,7 @@ class PolicyTest(unittest.TestCase):
                 monitor.main()
             candidate = json.loads(complete.getvalue())
             self.assertEqual(
-                candidate["installations"], monitor.fingerprint(monitor.installations(read))
+                candidate["installations"], monitor.fingerprint(monitor.installation_grants(rows))
             )
 
             rows.append(None)

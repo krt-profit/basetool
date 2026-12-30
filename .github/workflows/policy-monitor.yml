@@ -90,6 +90,12 @@ jobs:
           STATUS: ${{ steps.audit.outputs.releases }}
         run: test "$STATUS" = ok
 
+      - name: Verify release App
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.audit.outputs.release_app }}
+        run: test "$STATUS" = ok
+
       - name: Require complete policy evidence
         if: ${{ !cancelled() }}
         env:

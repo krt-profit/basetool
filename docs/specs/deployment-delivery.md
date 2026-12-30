@@ -5364,6 +5364,14 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   success and keep this diagnostic separate from candidate generation and hosted checks
   (`test_owner_inventory_reconciles_visible_grants_without_clearing_gaps`,
   `test_untrustworthy_inventory_cannot_become_a_candidate`).
+- [ ] Verify the release App cutover separately from overall coverage on protected main.
+  Require a unique active organization installation with the reviewed client and installation
+  identity, selected repository mode, exactly the approved grant and a matching visible
+  inventory fingerprint. Confirm the selected repository separately in administration.
+  An unrelated null row still prevents complete evidence, recovery and candidate generation
+  (`test_release_proof_requires_reviewed_identity_and_exact_active_grant`,
+  `test_visible_installations_during_incomplete_observations`,
+  `test_release_evidence_coverage_is_independent_of_drift`).
 - [ ] Publish status and category only. Fail the workflow on changes or missing observations.
   Exercise each signal, partial responses, notification grouping and recovery offline.
 
