@@ -32,7 +32,8 @@ def guarded_steps(job):
     """Read the actual operations between policy installation and cleanup."""
     steps = job["steps"]
     positions = {step.get("id"): index for index, step in enumerate(steps)}
-    return steps[positions["egress"] + 1 : positions["egress_result"]]
+    operations = steps[positions["egress"] + 1 : positions["egress_result"]]
+    return [step for step in operations if step["name"] != "Measure the preceding egress interval"]
 
 
 class ReleaseTag(unittest.TestCase):

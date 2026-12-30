@@ -39,13 +39,31 @@ The key is the workflow file stem and job id. The
   Cosign once in each verify and promote job. The re-tag action only uses that binary.
   The policy comes from
   `raw.githubusercontent.com` at the workflow SHA, checked against a literal SHA-256
-  before both uses. The image and controller signers need no checkout. Artifact transfer
+  before each use. The image and controller signers need no checkout. Artifact transfer
   can use the results receiver and signed Azure Blob redirects outside the guard. Keep
   those redirects out of the allow list. Keep offline checks such as the controller test
   disconnected. Networked signing and publication cannot run offline.
 
 See [GitHub runner communication requirements](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#communication-requirements-for-github-hosted-runners)
 and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
+
+## Read an observation
+
+Number the guarded operations in workflow order, starting at one. Exclude the guard and
+measurement steps. Count a local runtime base deadline check and its immediately following
+registry write as a single operation. Each measurement prints the packet increments since the preceding
+boundary in that runner's step log. Cleanup reads the final interval. A conditional operation
+still has a measurement window when skipped. A window includes runner activity, so timing
+alone cannot attribute a connection to a particular process.
+
+The runner passes a bounded numeric snapshot to the next step. It contains the ordinal
+and counts by IPv4 or IPv6, fixed destination group and port class. HTTPS denotes TCP 443,
+DNS denotes TCP or UDP 53. Unmatched packets on those ports are `unclassifiedhttps` and
+`unclassifieddns`. The remaining unmatched packets use `other`. These classes describe
+ports, not the underlying protocol. In the final job summary `other` includes all three.
+No counter is reset. A failed sample invalidates subsequent intervals in the job.
+Incomplete readings cannot earn a trial marker. Review anomalous
+windows before considering a new destination. A policy digest change invalidates old receipts.
 
 ## Review and activate one job
 
@@ -61,7 +79,7 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
    verified draft. Existing tags and already complete releases do not qualify.
    The testing synchronization marker requires a successful tag move. If testing stays
    ahead of stable, wait for a normal promotion that updates testing.
-2. Compare the digest displayed by that step with the checked-in policy and the two
+2. Compare the digest displayed by that step with the checked-in policy and all
    workflow pins. Review the endpoint inventory and any changes to the job since the
    trial. Address a missing service through a new reviewed code change and repeat the
    trial. Never allow a whole provider range on the strength of a single observation.
@@ -80,7 +98,7 @@ and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
 5. Check the next authorized operation for `Egress enforce` and zero `other` packets.
    Treat a changed workflow or runner image as a reason to repeat the review. Before
    changing policy bytes, remove affected approvals and run a fresh observation. Update
-   both workflow pins and the trial marker for every job with the new LF file digest.
+   all workflow pins and the trial marker for every job with the new LF file digest.
 
 ## Detection and recovery
 
@@ -109,11 +127,11 @@ record and require fresh evidence before re-enabling.
 
 ## Limits and costs
 
-Each guarded job uses one small source fetch, two local checksum checks, a DNS snapshot,
-two private filter chains and local counter reads. Approved jobs add two public GitHub API
-requests per leg. Check rate limits and retention before depending on an old trial. There
-is no additional runner job, daemon or recurring agent. Measure wall time on the two
-policy steps in the first hosted trial. Matrix jobs incur the cost on every leg.
+Each guarded job uses one small source fetch, a DNS snapshot and two private filter chains.
+Each operation adds a checksum check and a local read of both counter sets. Approved jobs
+add two public GitHub API requests per leg. Check rate limits and retention before depending
+on an old trial. There is no additional runner job, daemon or recurring agent. Measure the
+guard and sampling steps in the first hosted trial. Matrix jobs incur the cost on every leg.
 
 Only new sockets of the runner UID on a disposable GitHub-hosted Linux runner are in
 scope. Docker daemon or forwarded container traffic, other users, pre-existing sessions,

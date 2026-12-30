@@ -5239,6 +5239,10 @@ and must send no telemetry to another service.
 
 **Acceptance**
 
+- [ ] Report packet deltas for each guarded operation in workflow order. Use only a fixed
+      destination category, IP family and port class. Keep cumulative enforcement counters
+      intact. A missing interval, decreasing counter or unclassified packet disqualifies
+      the entire trial (`test_interval_deltas_keep_earlier_unknown_traffic_and_redact_input`).
 - [ ] Report by default. A separate per-job operator approval must identify a successful
       main trial of the same policy with no unknown traffic. Signing and testing promotion
       require exactly one successful marker per expected module. Synchronizing testing
