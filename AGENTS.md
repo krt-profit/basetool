@@ -127,7 +127,7 @@ command against the host.** In short:
 - **`keycloak-spi`** — Keycloak provider JAR (Discord federation + the first-login membership gate); a plain library compiled against the Keycloak SPIs, emitting Java-21 bytecode, logging through `@JBossLog`.
 - **`keycloak-theme`** — the Keycloak login/account theme (FreeMarker, not a Gradle module).
 - **`logging-support`** — the one `LogSafe` + PII-masking layout/encoder; a plain library the three apps ship (ADR-0205). Log hygiene only — never domain code.
-- **`technical-support`** — shared normalization and observation-privacy algorithms (ADR-0366). Application bean and security wiring stays in each app.
+- **`technical-support`** — shared input normalization, decimal limits, exact integer binding and observation privacy (ADR-0366). Application bean and security wiring stays in each app.
 - **`tls-support`** — the internal mutual-TLS contract of the three apps: the TLS 1.3 / HTTP/2 client, each port's service allow-list and the container health probe (REQ-SEC-093, ADR-0439). No domain code.
 - **`test-support`** — shared test fixtures and checks for routing, Exchange relay parity, test contexts and infrastructure. Applications use it only on test classpaths.
 

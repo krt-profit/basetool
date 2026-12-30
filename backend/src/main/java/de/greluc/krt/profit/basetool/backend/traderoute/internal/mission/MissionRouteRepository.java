@@ -146,7 +146,8 @@ interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
           r.missionId,
           new de.greluc.krt.profit.basetool.backend.traderoute.api.MissionRouteOverview(
               r.id, r.name, r.content.title, r.content.shipCount, r.content.profit,
-              r.content.seconds, r.content.profitPerHour))
+              r.content.seconds, r.content.profitPerHour, r.content.cautiousProfit,
+              r.content.cautiousProfitPerHour))
       FROM MissionRoute r
       WHERE r.missionId IN :missionIds
       ORDER BY r.missionId, r.orderIndex, r.id

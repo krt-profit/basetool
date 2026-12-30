@@ -38,7 +38,6 @@ public interface OperationMapper {
    */
   @Mapping(target = "owningSquadron", source = "owningOrgUnit")
   @Mapping(target = "payoutPreliminary", ignore = true)
-  @Mapping(target = "withPayoutPreliminary", ignore = true)
   OperationDto toDto(Operation entity);
 
   /**

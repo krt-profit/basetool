@@ -30,10 +30,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param terminalId the terminal
  * @param commodityId the commodity
- * @param purchasePrice the price per SCU a member pays, or {@code null} when it is not sold there
+ * @param purchasePrice what a member pays per SCU, or {@code null} when it is not sold there
  * @param stock the SCU in stock, or {@code null} when unknown
  * @param stockGrade the inventory grade of the purchase side, 1 for empty to 7 for full
- * @param salePrice the price per SCU a member gets, or {@code null} when it is not bought there
+ * @param salePrice what a member gets per SCU, or {@code null} when it is not bought there
  * @param demand the SCU the terminal buys, or {@code null} when unknown
  * @param saleStock the SCU of the terminal's sell stock, or {@code null} when unknown
  * @param saleGrade the inventory grade of the sale side, 1 for empty to 7 for full
@@ -42,11 +42,54 @@ import org.jetbrains.annotations.Nullable;
 public record TradeOfferFacts(
     @NotNull UUID terminalId,
     @NotNull UUID commodityId,
-    @Nullable BigDecimal purchasePrice,
+    @Nullable TradePrice purchasePrice,
     @Nullable Long stock,
     @Nullable Integer stockGrade,
-    @Nullable BigDecimal salePrice,
+    @Nullable TradePrice salePrice,
     @Nullable Long demand,
     @Nullable Long saleStock,
     @Nullable Integer saleGrade,
-    @Nullable Instant reportedAt) {}
+    @Nullable Instant reportedAt) {
+
+  /**
+   * Reads a price row with the columns it stores.
+   *
+   * @param terminalId the terminal
+   * @param commodityId the commodity
+   * @param priceBuy the last reported purchase price
+   * @param priceBuyAvg UEX's average purchase price
+   * @param stock the SCU in stock
+   * @param stockGrade the inventory grade of the purchase side
+   * @param priceSell the last reported sale price
+   * @param priceSellAvg UEX's average sale price
+   * @param demand the SCU the terminal buys
+   * @param saleStock the SCU of the terminal's sell stock
+   * @param saleGrade the inventory grade of the sale side
+   * @param reportedAt when UEX's data was reported
+   */
+  public TradeOfferFacts(
+      @NotNull UUID terminalId,
+      @NotNull UUID commodityId,
+      @Nullable BigDecimal priceBuy,
+      @Nullable BigDecimal priceBuyAvg,
+      @Nullable Long stock,
+      @Nullable Integer stockGrade,
+      @Nullable BigDecimal priceSell,
+      @Nullable BigDecimal priceSellAvg,
+      @Nullable Long demand,
+      @Nullable Long saleStock,
+      @Nullable Integer saleGrade,
+      @Nullable Instant reportedAt) {
+    this(
+        terminalId,
+        commodityId,
+        TradePrice.of(priceBuy, priceBuyAvg),
+        stock,
+        stockGrade,
+        TradePrice.of(priceSell, priceSellAvg),
+        demand,
+        saleStock,
+        saleGrade,
+        reportedAt);
+  }
+}

@@ -265,12 +265,23 @@ that a later request overtook. The backend checks that the ship is the member's 
 state, judges it by the fit rule and computes. It writes nothing and records no audit event. Missions
 and the unit overview compute through the same service, by the access rules of their own surface.
 
-**Target:** 95 % of the answers take at most 300 ms on the server. This was never measured; a load
-test before the release checks it.
+**Target** — At least 95 % of the answers take at most 300 ms on the server.
+The [large-ship load test](../research/loadout-calculator-latency.md) checks both the server
+request and the calculation timer. The alert keeps the same 300 ms threshold.
+
+The editor reads the ship, catalogue, mounted parts and build from one repeatable-read
+snapshot. It reads the seven optional single-row component values together. The component reader batches
+all mounted item IDs. The reference calculation uses the same number of statements
+with twelve additional guns. No calculated result is cached.
 
 **Acceptance**
 
 - [x] An unsaved change is in the answer, and nothing is stored.
+- [x] The five largest eligible ship trees meet the server target with factory and edited loadouts.
+  The reference calculation uses at most 14 statements and the component reader at most four
+  (`LoadoutCalculationServiceTest`, `LoadoutItemValuesReaderTest`).
+- [x] A concurrent change to a component first appears in the next calculation
+  (`LoadoutCalculationIsolationTest`).
 - [x] A state for a ship of another member is refused.
 - [x] In a state with a part the fit rule refuses, the factory part counts in its place and is named.
 - [x] The editor, a mission and the unit overview show the same values for one saved loadout.

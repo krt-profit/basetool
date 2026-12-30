@@ -104,7 +104,7 @@ final class WholeBoxReference {
         loaded[landing][ship] = amounts(trades, TradeSide.PURCHASE, ship);
       }
       for (TradeLine line : trades) {
-        long value = line.scu() * line.offer().price();
+        long value = line.scu() * line.offer().cautiousPrice();
         profit += line.offer().side() == TradeSide.SALE ? value : -value;
       }
     }
@@ -161,8 +161,16 @@ final class WholeBoxReference {
       for (int to = from + 1; to < landings.size(); to++) {
         for (RouteOffer source : offers(landings.get(from), TradeSide.PURCHASE)) {
           for (RouteOffer sink : offers(landings.get(to), TradeSide.SALE)) {
-            if (source.commodityId().equals(sink.commodityId()) && sink.price() > source.price()) {
-              deals.add(new Deal(from, to, source.price() * BOX, sink.price() * BOX, source, sink));
+            if (source.commodityId().equals(sink.commodityId())
+                && sink.cautiousPrice() > source.cautiousPrice()) {
+              deals.add(
+                  new Deal(
+                      from,
+                      to,
+                      source.cautiousPrice() * BOX,
+                      sink.cautiousPrice() * BOX,
+                      source,
+                      sink));
             }
           }
         }

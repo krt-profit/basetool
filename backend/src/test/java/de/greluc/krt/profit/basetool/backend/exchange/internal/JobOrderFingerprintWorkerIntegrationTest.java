@@ -41,7 +41,10 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -170,12 +173,15 @@ class JobOrderFingerprintWorkerIntegrationTest {
     UUID order = materialOrder(JobOrderStatus.OPEN);
     drain(order);
     jdbc.update("UPDATE job_order SET comment = 'first' WHERE id = ?", order);
+    Duration age = Duration.ofMinutes(10);
+    Instant oldest = Instant.now().truncatedTo(ChronoUnit.SECONDS).minus(age);
     jdbc.update(
-        "UPDATE exchange_job_order_dirty SET marked_at = now() - INTERVAL '10 minutes'"
-            + " WHERE job_order_id = ?",
+        "UPDATE exchange_job_order_dirty SET marked_at = ? WHERE job_order_id = ?",
+        Timestamp.from(oldest),
         order);
     jdbc.update("UPDATE job_order SET comment = 'second' WHERE id = ?", order);
     JobOrderFingerprintRuns.keepOnlyMarksOf(jdbc, Set.of(order));
+    assertThat(marks.findOldestMarkedAt()).isEqualTo(oldest);
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
     ExchangeJobOrderBusinessGauges gauges = new ExchangeJobOrderBusinessGauges(marks);
     gauges.register(registry);
@@ -185,7 +191,7 @@ class JobOrderFingerprintWorkerIntegrationTest {
     assertThat(registry.get("basetool.exchange.job.order.dirty.count").gauge().value())
         .isEqualTo(1.0d);
     assertThat(registry.get("basetool.exchange.job.order.dirty.oldest.age").gauge().value())
-        .isGreaterThanOrEqualTo(600.0d);
+        .isGreaterThanOrEqualTo(age.toSeconds());
 
     drain(order);
     gauges.sample();

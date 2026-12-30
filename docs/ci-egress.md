@@ -1,0 +1,125 @@
+# Runner egress for signing and publication
+
+[REQ-OPS-084](specs/deployment-delivery.md#req-ops-084--limit-egress-during-signing-and-publication)
+and [ADR-0516](adr/0516-runner-egress.md) define the rollout boundary. With no
+`CI_EGRESS_APPROVALS` repository variable, the jobs **observe only**. A merge neither
+enables enforcement nor records any live trial. The local regression suite uses synthetic
+counters and addresses. A real successful workflow is required for activation.
+
+## Protected operations
+
+The key is the workflow file stem and job id. The
+[policy](../.github/scripts/ci_egress.py) owns the exact host inventory.
+
+| Job key | Extra destinations, beyond GitHub and Actions |
+| --- | --- |
+| `release-images/sign` (six legs), `ansible-controller/sign` | Registry and Sigstore |
+| `release-images/publish`, `promote/sync-testing` | Registry |
+| `promote/promote`, `promote-testing/promote` (six legs) | Registry and Sigstore TUF only |
+| `release-publish/publish` | Release assets and Sigstore |
+| `release-publish/tag` | None |
+| `base-images/sign` | Registry and Sigstore |
+| `base-images/propose` | Registry and Sigstore TUF only |
+
+- **GitHub and Actions.** The API and GitHub serve refs, attestations, App tokens and PRs.
+  Runner service and OIDC URLs contribute only the HTTPS hostname under
+  `actions.githubusercontent.com`. Existing connections and loopback remain available.
+  Direct DNS goes only to configured resolvers over TCP or UDP port 53.
+- **Registry.** GHCR and its package content host serve image indexes, manifests and
+  signatures. **Release assets** use GitHub uploads and the release asset CDN.
+- **Sigstore.** The public TUF CDN serves trust metadata. The separate `tuf` counter
+  can stay at zero when Cosign uses the installer's cache. Promotion and base proposals
+  may refresh that metadata. Both policies exclude the other Sigstore services.
+  Fulcio issues certificates.
+  Rekor receives transparency entries and the timestamp authority returns timestamps.
+  Review [current log shards](https://github.com/sigstore/rekor-tiles#readme) when a
+  destination changes. There is no automatic trust expansion.
+- **Acquisition.** The runner fetches pinned actions. Checkout, tool installation and
+  artifact downloads precede the protected operation. Both promotion workflows install
+  Cosign once in each verify and promote job. The re-tag action only uses that binary.
+  The policy comes from
+  `raw.githubusercontent.com` at the workflow SHA, checked against a literal SHA-256
+  before both uses. The image and controller signers need no checkout. Artifact transfer
+  can use the results receiver and signed Azure Blob redirects outside the guard. Keep
+  those redirects out of the allow list. Keep offline checks such as the controller test
+  disconnected. Networked signing and publication cannot run offline.
+
+See [GitHub runner communication requirements](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#communication-requirements-for-github-hosted-runners)
+and the [Sigstore security model](https://docs.sigstore.dev/about/security/).
+
+## Review and activate one job
+
+1. Inspect a successful run on `main` from the intended workflow. Use a normal authorized
+   operation. Do not cut a release or move a tag solely to test this policy. Check each
+   required job and matrix leg. Confirm that all expected steps actually ran, that no
+   `other` packets appeared and that the final **Clean egress trial** step succeeded.
+   All six release signers must fetch the raw index with Buildx and verify the attested
+   digest inside the guard on `main` and on release tags. Only a tag push stages and uploads
+   the proof after cleanup. A skipped publication or a read-only retry cannot establish
+   write-path coverage.
+   Tagging requires creation of the tag. Publication requires a completed write of the
+   verified draft. Existing tags and already complete releases do not qualify.
+   The testing synchronization marker requires a successful tag move. If testing stays
+   ahead of stable, wait for a normal promotion that updates testing.
+2. Compare the digest displayed by that step with the checked-in policy and the two
+   workflow pins. Review the endpoint inventory and any changes to the job since the
+   trial. Address a missing service through a new reviewed code change and repeat the
+   trial. Never allow a whole provider range on the strength of a single observation.
+3. Obtain explicit owner approval for the specific job. Independently record the
+   workflow/run URL, job, digest, review outcome, setting change and rollback owner.
+   Keep the evidence free of destinations, secrets and request data.
+4. In repository Actions variables, preserve the other entries of `CI_EGRESS_APPROVALS`
+   and add the reviewed pair. The JSON format is
+   `{"release-images/sign":"<64 lowercase hex characters>/<decimal run id>"}`.
+   Use the run id from the workflow URL. The new job checks the successful main run
+   and its latest attempt's job records against the policy. For image signing and
+   testing promotion it checks the exact job name and one successful marker each for
+   backend, frontend, ingest, keycloak, config and keycloak-spi. Duplicate or missing
+   modules fail the check. The API reads public records without tokens. Unavailable, expired,
+   incomplete or mismatched evidence stops an approved job before the protected step.
+5. Check the next authorized operation for `Egress enforce` and zero `other` packets.
+   Treat a changed workflow or runner image as a reason to repeat the review. Before
+   changing policy bytes, remove affected approvals and run a fresh observation. Update
+   both workflow pins and the trial marker for every job with the new LF file digest.
+
+## Detection and recovery
+
+The summary reports aggregate packet counts by fixed category. These are counts of new
+outbound packets, including retries. They cannot identify unique requests or prove a
+specific hostname on a shared address. A missing or malformed resolver, unavailable
+packet filtering or unreadable counters disqualify an observation. In report mode these
+conditions warn and allow the remaining steps to run after successful cleanup. Enforcement
+fails on any of them. A cleanup error fails the job in either mode.
+The reporter records neither request data nor raw destination addresses. There is no
+external monitoring service.
+Use the workflow status, warnings and job summary to investigate changes.
+
+In enforcement mode, the final rule rejects unknown new traffic. Any such packet also
+fails the guard even if the client retries successfully. Both private chains are removed
+by the cleanup step after success or failure. A partial installation removes the first
+chain if the second family fails. Runner disposal bounds the lifetime of a guard after
+an interruption. Never flush the runner's shared tables.
+
+For authorized rollback, remove only the affected entry from the repository variable,
+or remove the empty variable. Inspect the published state first. A failed operation may
+already have written a signature, tag or release. Follow the relevant recovery procedure
+and start a new approved run on a fresh VM. A settings change does not change an active
+job. Confirm `Egress report` before recording rollback complete. Retain the prior decision
+record and require fresh evidence before re-enabling.
+
+## Limits and costs
+
+Each guarded job uses one small source fetch, two local checksum checks, a DNS snapshot,
+two private filter chains and local counter reads. Approved jobs add two public GitHub API
+requests per leg. Check rate limits and retention before depending on an old trial. There
+is no additional runner job, daemon or recurring agent. Measure wall time on the two
+policy steps in the first hosted trial. Matrix jobs incur the cost on every leg.
+
+Only new sockets of the runner UID on a disposable GitHub-hosted Linux runner are in
+scope. Docker daemon or forwarded container traffic, other users, pre-existing sessions,
+setup and post-job hooks remain outside that boundary. Root can change the rules. DNS,
+loopback and shared CDN IPs also limit isolation. The policy neither inspects TLS nor
+authenticates peers. Preserve ordinary TLS validation, digest checks and signed provenance.
+A and AAAA answers are restricted to public destinations and captured once per job.
+A rotated address is reported or rejected until a new snapshot on a fresh runner. Do not
+add an automatic fallback to unrestricted access.

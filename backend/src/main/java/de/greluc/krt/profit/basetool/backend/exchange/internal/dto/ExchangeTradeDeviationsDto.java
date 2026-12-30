@@ -79,8 +79,9 @@ public record ExchangeTradeDeviationsDto(
    * @param kinds what is wrong with it
    * @param plannedScu the planned amount
    * @param offeredScu what the terminal takes or has now, or {@code null} when unknown
-   * @param price the price of one SCU
-   * @param priceHighlighted whether the price moved far enough for the web to highlight it
+   * @param price the expected price of one SCU
+   * @param lastPrice the last reported price of one SCU
+   * @param priceHighlighted whether one of the prices moved far enough for the web to highlight it
    */
   public record ExchangeTradeTradeDeviationDto(
       @NotNull ExchangeTradeNamedDto commodity,
@@ -89,6 +90,7 @@ public record ExchangeTradeDeviationsDto(
       int plannedScu,
       @Nullable Integer offeredScu,
       @NotNull ExchangeTradeDifferenceDto price,
+      @NotNull ExchangeTradeDifferenceDto lastPrice,
       boolean priceHighlighted) {}
 
   /**

@@ -5,6 +5,20 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-27
 
+- **Added: safety margin of trade routes.** A request may carry `safetyMarginPercent`, 0 to 25; left
+  out, it is 5. Routes, candidates and alternatives are chosen and ranked by prices that much worse
+  than expected. The results carry both: `cautious` beside the figures, `cautiousPrice` beside
+  `price`, `cautiousProfit` and `cautiousPlanned`
+  ([searching](resources/trade-routes.md#searching),
+  [the result](resources/trade-routes.md#the-result)).
+- **Changed: `capital` of a trade route is planned at the cautious prices.** The starting capital
+  lasts even when the purchases are dearer by the margin. Send `safetyMarginPercent: 0` for the
+  former figure.
+- **Added: `priceRange` of a trade.** Between which prices an offer moved since the last patch, as a
+  hint ([the result](resources/trade-routes.md#the-result)).
+- **Changed: `price` of a trade is the average, not the last reported price.** The latter is
+  `lastPrice` beside it, also in the deviations of an opened route
+  ([the result](resources/trade-routes.md#the-result)).
 - **New: trade routes with the member's loadouts.** With `exchange.loadouts.read` a hangar ship of a
   route counts with its active, its default or a stored loadout, the active one when `loadout` is left
   out. Jobs, saved routes and flights in which a stored loadout counts open with that scope, and

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
@@ -64,6 +65,29 @@ class RouteOffersTest {
                 FRESH),
             new RouteOffer(
                 TERMINAL, COMMODITY, TradeSide.SALE, 2000, 90, TradePriceAge.FRESH, true, FRESH));
+  }
+
+  @Test
+  void bothSidesCountWithTheAverageAndKeepTheLastReportedPrice() {
+    assertThat(offers.of(row("12", "11.505", 40L, 4, "20", "21.004", 90L, 70L, 2, FRESH)))
+        .extracting(RouteOffer::price, RouteOffer::cautiousPrice, RouteOffer::lastPrice)
+        .containsExactly(tuple(1151L, 1151L, 1200L), tuple(2100L, 2100L, 2000L));
+  }
+
+  @ParameterizedTest
+  @CsvSource({",", "0,0", "-1,-1"})
+  void withoutAnAverageTheLastReportedPriceCounts(
+      @Nullable String buyAverage, @Nullable String sellAverage) {
+    assertThat(offers.of(row("12", buyAverage, 40L, 4, "20", sellAverage, 90L, 70L, 2, FRESH)))
+        .extracting(RouteOffer::price, RouteOffer::lastPrice)
+        .containsExactly(tuple(1200L, 1200L), tuple(2000L, 2000L));
+  }
+
+  @ParameterizedTest
+  @CsvSource({",", "0,0", "-1,-1"})
+  void aSideWithoutAPositiveLastPriceIsNotTradedWhateverItsAverage(
+      @Nullable String buy, @Nullable String sell) {
+    assertThat(offers.of(row(buy, "11", 40L, 4, sell, "21", 90L, 70L, 2, FRESH))).isEmpty();
   }
 
   @Test
@@ -129,17 +153,38 @@ class RouteOffersTest {
       @Nullable Long sellStock,
       @Nullable Integer sellGrade,
       @Nullable Instant reportedAt) {
+    return row(buy, null, stock, buyGrade, sell, null, demand, sellStock, sellGrade, reportedAt);
+  }
+
+  private static List<TradeOfferFacts> row(
+      @Nullable String buy,
+      @Nullable String buyAverage,
+      @Nullable Long stock,
+      @Nullable Integer buyGrade,
+      @Nullable String sell,
+      @Nullable String sellAverage,
+      @Nullable Long demand,
+      @Nullable Long sellStock,
+      @Nullable Integer sellGrade,
+      @Nullable Instant reportedAt) {
     return List.of(
         new TradeOfferFacts(
             TERMINAL,
             COMMODITY,
-            buy == null ? null : new BigDecimal(buy),
+            decimal(buy),
+            decimal(buyAverage),
             stock,
             buyGrade,
-            sell == null ? null : new BigDecimal(sell),
+            decimal(sell),
+            decimal(sellAverage),
             demand,
             sellStock,
             sellGrade,
             reportedAt));
+  }
+
+  @Nullable
+  private static BigDecimal decimal(@Nullable String value) {
+    return value == null ? null : new BigDecimal(value);
   }
 }

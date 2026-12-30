@@ -48,6 +48,16 @@ test('the flight of the address opens over the page and names itself', async () 
     assert.match(text(), /flight\.money<1\.000 aUEC\|/);
 });
 
+test('the money line tells the cautious profit until every job is done', async () => {
+    const shown = async (cautiousPlanned) => {
+        const { text } = await openFlight(flight(['a', 'b'], { earned: 200, cautiousPlanned }));
+        return text();
+    };
+
+    assert.match(await shown(740), /flight\.money<1\.200 aUEC\|.*cautious<940 aUEC\|/s);
+    assert.doesNotMatch(await shown(1000), /cautious/);
+});
+
 test('the head names the stored route, and the kind of source where nobody knows its name', async () => {
     const heading = async (source) => {
         const { document } = await openFlight(flight(['a', 'b'], source));

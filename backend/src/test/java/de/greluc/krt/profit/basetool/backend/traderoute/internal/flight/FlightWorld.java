@@ -90,11 +90,22 @@ final class FlightWorld {
   /** Asks for one hauler with some starting capital. */
   @NotNull
   RouteRequest request(@Nullable Long capital) {
-    return requestOf(new RouteShipEntry(hauler, 1, null, null, 0, capital, null, null));
+    return request(capital, 0);
+  }
+
+  /** Asks for one hauler with the given capital and safety margin in percent. */
+  @NotNull
+  RouteRequest request(@Nullable Long capital, int margin) {
+    return requestOf(new RouteShipEntry(hauler, 1, null, null, 0, capital, null, null), margin);
   }
 
   @NotNull
   static RouteRequest requestOf(@NotNull RouteShipEntry ship) {
+    return requestOf(ship, 0);
+  }
+
+  @NotNull
+  private static RouteRequest requestOf(@NotNull RouteShipEntry ship, int margin) {
     return new RouteRequest(
         List.of(ship),
         null,
@@ -111,7 +122,8 @@ final class FlightWorld {
         null,
         null,
         null,
-        null);
+        null,
+        margin);
   }
 
   /** Plans the cargo of some terminals. */

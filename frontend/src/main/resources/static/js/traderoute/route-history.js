@@ -82,6 +82,17 @@ export class RouteHistory {
         return this.steps[this.at - this.dropped - 1] ?? null;
     }
 
+    /**
+     * Finds the job whose plan the shown step changed.
+     *
+     * @param {RouteJob | null} computed the job of the unedited route
+     * @returns {RouteJob | null} the previous job, or null when no earlier state is kept
+     */
+    previousJob(computed) {
+        if (!this.canUndo()) return null;
+        return this.steps[this.at - this.dropped - 2]?.job ?? computed;
+    }
+
     /** @returns {boolean} whether the oldest step dropped out with the last one */
     hasForgotten() {
         return this.dropped > 0 && this.at === this.length;

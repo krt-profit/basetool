@@ -457,7 +457,7 @@ either end.
 | [0388](0388-the-session-store-gets-a-redis-the-ingest-gateway-cannot-reach.md) | The session store gets a Redis the ingest gateway cannot reach | Accepted |
 | [0389](0389-the-ingest-gateway-runs-no-lua-in-redis.md) | The ingest gateway runs no Lua in Redis | Accepted |
 | [0390](0390-every-formatter-runs-from-spotless-and-a-pre-push-hook-holds-every-agent-to-it.md) | Every formatter runs from `spotlessApply`, and a pre-push hook holds every agent to it | Accepted |
-| [0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) | Native tool versions are proposed weekly from their publishers' digests | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) |
+| [0391](0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md) | Native tool versions are proposed weekly from their publishers' digests | Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) and [ADR-0515](0515-verify-ci-tool-origins.md) |
 | [0392](0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md) | The P4K import resolves ship identity conflicts itself | Accepted |
 | [0393](0393-p4k-item-cases-open-only-where-an-admin-can-decide.md) | P4K item cases open only where an admin can decide something | Accepted |
 | [0394](0394-the-p4k-import-resolves-manufacturer-families-and-borrowed-names-itself.md) | The P4K import resolves manufacturer families and borrowed names itself | Accepted |
@@ -484,7 +484,7 @@ either end.
 | [0415](0415-the-export-carries-the-members-own-acts-without-the-other-person.md) | The export carries the member's own acts, without the other person | Accepted |
 | [0416](0416-an-erasure-register-keeps-account-deletions-in-force.md) | An erasure register keeps account deletions in force | Accepted |
 | [0417](0417-the-json-columns-are-mapped-by-one-explicit-jackson-3-mapper.md) | The JSON columns are mapped by one explicit Jackson 3 mapper | Accepted |
-| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted |
+| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
 | [0419](0419-the-rsi-loaner-article-is-the-only-loaner-source.md) | The RSI loaner article is the only loaner source | Accepted |
 | [0420](0420-a-concept-ship-may-be-held-but-never-flown.md) | A concept ship may be held but never flown | Accepted · p4kx non-flight-ready dataset pending |
 | [0421](0421-loaners-are-system-managed-ship-rows.md) | Loaners are system-managed ship rows | Accepted |
@@ -506,7 +506,7 @@ either end.
 | [0437](0437-a-deposit-into-an-order-account-position-leaves-the-custodian-to-bank-staff.md) | A deposit into an order account position leaves the custodian to Bank staff | Accepted |
 | [0438](0438-personal-holders-reach-the-bank-only-through-accounts.md) | Personal holders reach the Bank only through accounts | Accepted |
 | [0439](0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md) | Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy | Accepted |
-| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted |
+| [0440](0440-a-release-is-what-one-release-images-run-published.md) | A release is what one release-images run published, proven by its signature | Accepted · amended by [ADR-0509](0509-verify-promotion-provenance.md) · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
 | [0441](0441-the-public-repository-names-no-private-infrastructure.md) | The public repository names no private infrastructure, and gitleaks rules hold the line | Accepted |
 | [0442](0442-every-internal-tls-handshake-prefers-the-hybrid-post-quantum-key-exchange.md) | Every internal TLS handshake prefers the hybrid post-quantum key exchange X25519MLKEM768 | Accepted |
 | [0443](0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) | Keycloak runs on an image of our own, on the Java 25 LTS | Accepted |
@@ -563,14 +563,22 @@ either end.
 | [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted · amended by [ADR-0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) |
 | [0500](0500-a-release-can-be-installed-without-starting-it.md) | A release can be installed without starting it, and the timer waits until it is applied | Accepted |
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
-| [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |
+| [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted · amended by [ADR-0521](0521-bounded-main-build.md) |
 | [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |
+| [0504](0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md) | Trade routes count with average prices and a margin, and show price ranges as a hint | Accepted |
 | [0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) | A page says from when its state is when it joins a live-sync room | Accepted |
 | [0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) | Rank short convoy routes by each ship's budget | Accepted |
 | [0507](0507-ci-trust-boundaries.md) | Separate dependency execution, maintenance and release tagging | Accepted |
 | [0508](0508-release-index-identity.md) | Verify the image index before signing and release tagging | Accepted |
+| [0509](0509-verify-promotion-provenance.md) | Verify release and origin attestations before approving promotion | Accepted |
 | [0512](0512-verified-ansible-controller.md) | Verify one Ansible controller for CI and host provisioning | Accepted |
 | [0513](0513-dependency-review-verdict.md) | Require an explicit dependency review verdict | Accepted |
 | [0514](0514-allow-individual-action-repositories.md) | Review individual action repositories and their transitive references | Accepted |
+| [0515](0515-verify-ci-tool-origins.md) | Verify CI tool origins before accepting updates | Accepted |
+| [0516](0516-runner-egress.md) | Review runner egress before enforcing destination limits | Accepted |
 | [0517](0517-reviewed-runtime-bases.md) | Review signed runtime bases as a pair | Accepted |
 | [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
+| [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted |
+| [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |
+| [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
+| [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |

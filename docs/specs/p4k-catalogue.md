@@ -4634,8 +4634,10 @@ rows; a missing digest rewrites the tree. A `complete` kind removes the digests 
 removes, and an item merge that repoints a tree's ports removes that tree's digest. Ports with
 `issues` and `unresolved` ports are counted in the change report, which counts every listed tree
 whether it was rewritten or not.
-`ship.fitted` stays as it is: the tree describes the type's default, not a member's ship. Ports, sizes, flags and the default item are fact
-values; no exchange route serves them yet (#2821 decides).
+`ship.fitted` stays independent of the ship type's default loadout. The exchange catalogue's
+`loadouts` domain serves the ports, sizes, flags and default items to member clients. The public
+variant includes only ports attested as `UNENCRYPTED` and omits the flags
+([REQ-CATX-025](catalogue-exchange.md)).
 
 The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship type, its parent, its
 place among its siblings, `types` as `Type` or `Type.SubType` per entry (the reduced catalogue

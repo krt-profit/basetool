@@ -227,8 +227,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
-`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
-whatever its switch: `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
+`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds six of them, which run
+whatever its switch: `uex_price_sync`, `uex_price_range_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
 `stop_rating_cleanup` and `traderoute_flight_cleanup` ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
@@ -331,10 +331,20 @@ is a signed provisioning tool. It runs outside the deployed application (ADR-051
 
 ## 7.5 Delivery
 
+Signing and publication on disposable hosted runners use the
+[reviewed egress policy](../ci-egress.md). Observation precedes per-job enforcement.
+The job discards raw destination metadata with its VM
+([ADR-0516](../adr/0516-runner-egress.md)).
+
 [ADR-0507](../adr/0507-ci-trust-boundaries.md) separates dependency execution, maintenance
-proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks.
+proposals and release tagging. See the [CI runbook](../ci-trust.md) for identities and checks
+and [CI tool verification](../dependency-pins.md#verifying-ci-tools) for the Python environments
+and native release evidence.
 The [immutable release procedure](../deployment.md#retrying-immutable-publication) binds the
-attested SBOMs to the verified tag and publishes only a complete draft.
+attested SBOMs to the verified tag and publishes only a complete draft. The read-only
+collector waits for the matching image run. The publisher separately attests the final
+[release evidence archive](../release-evidence.md), verifies its exact bytes before any
+draft write and retains it for offline recovery.
 
 ```
   git push ──► GitHub Actions ──► GHCR
@@ -362,6 +372,8 @@ same anchored signer identity (REQ-OPS-015). [ADR-0508](../adr/0508-release-inde
 binds the two platform manifests to each index before the checkout-free signing job.
 [Publication](../deployment.md#release-index-verification) checks the selected digest
 against each destination after all six signatures and attestations succeed.
+Both promotion workflows additionally verify GitHub build provenance for every origin
+and release commit before approval (ADR-0509). The host needs no GitHub credentials for this check.
 
 The [Actions inventory](../action-policy.md) limits workflow dependencies, including nested
 references, to reviewed repositories at immutable revisions (ADR-0514).
@@ -373,7 +385,9 @@ PR is never behind. Every required check runs on the `merge_group` event — bot
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
 run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
-ADR-0499). One PR per group keeps one merge commit per push, which the release and
+ADR-0499). The full cache build limits project concurrency and Gradle workers
+([ADR-0521](../adr/0521-bounded-main-build.md)).
+One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
@@ -419,8 +433,10 @@ from `scripts/host-companions.json`): every tick compares the host's copies with
 deployed release's, exports `basetool_host_scripts_drift`, and a release whose apply-path scripts
 (`deploy.sh`, `lib/*`, `render-env-d.py`) differ from the host's is refused before anything changes
 (`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
-before the approval and stops on a changed host script until the run confirms the role run
-(ADR-0418). Provider JARs are barred from the config bundle and get their own promotable,
+before the approval and stops on a changed host script until the operator confirms the role ran
+on both hosts. [ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md)
+allows operators to exclude a demonstrably inactive testing host for 1.31.0 only.
+Provider JARs are barred from the config bundle and get their own promotable,
 signed artifact (ADR-0055). The SPI's compile version and the Keycloak distribution it is loaded by
 are pinned in different files — the catalog's `keycloak` and the Keycloak server Dockerfile — and
 `repo-lint.yml` (`keycloak-version`) fails when they name different Keycloak lines or when the
@@ -488,3 +504,6 @@ defines their boundary with the release pipeline.
 A dedicated protected workflow compares GitHub settings using a read-only App. The host timer
 consumes only public conclusions through the node exporter textfile collector. See
 [ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).
+
+The [verification monitor](../ci-verification.md) uses the same public collector to report
+input changes, required checks and independent image evidence (ADR-0519).

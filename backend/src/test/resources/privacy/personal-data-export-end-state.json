@@ -1830,6 +1830,8 @@
       "profit" : 1500,
       "seconds" : null,
       "profit_per_hour" : null,
+      "cautious_profit" : 1350,
+      "cautious_profit_per_hour" : null,
       "created_at" : "<instant>",
       "updated_at" : "<instant>",
       "last_opened_at" : "<instant>",
@@ -1853,6 +1855,8 @@
       "profit" : 1500,
       "seconds" : null,
       "profit_per_hour" : null,
+      "cautious_profit" : 1350,
+      "cautious_profit_per_hour" : null,
       "created_at" : "<instant>"
     } ],
     "truncated" : false
@@ -1875,6 +1879,8 @@
       "profit" : 1500,
       "seconds" : null,
       "profit_per_hour" : null,
+      "cautious_profit" : 1350,
+      "cautious_profit_per_hour" : null,
       "created_at" : "<instant>",
       "updated_at" : "<instant>",
       "snapshot_at" : "<instant>"

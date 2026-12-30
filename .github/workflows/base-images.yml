@@ -187,8 +187,8 @@ jobs:
 
     steps:
       - *checkout
+
       - *cosign
-      - *login
 
       - name: Read all four platform records
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -196,11 +196,40 @@ jobs:
           pattern: base-*-${{ needs.plan.outputs.run }}
           path: ${{ runner.temp }}/platforms
 
+      - &egress-start
+        name: Load the pinned runner egress policy
+        id: egress
+        env:
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+          CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          curl -q --proto '=https' -fsS --max-time 25 --retry 2 -o "$policy" \
+            "https://raw.githubusercontent.com/krt-profit/basetool/$GITHUB_WORKFLOW_SHA/.github/scripts/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" start
+
+      - *login
+
       - name: Assemble, sign and verify each immutable subject
         env:
           BASE_RUN: ${{ needs.plan.outputs.run }}
           BASE_ISSUED: ${{ needs.plan.outputs.issued }}
         run: python3 .github/scripts/refresh_bases.py sign
+
+      - &egress-stop
+        name: Report destination counts and remove the egress policy
+        id: egress_result
+        if: ${{ always() && steps.egress.outputs.mode != '' }}
+        env:
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+          CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" finish
 
       - name: Save the signed candidate record
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -209,6 +238,10 @@ jobs:
           path: ${{ runner.temp }}/candidate.json
           if-no-files-found: error
           retention-days: 90
+
+      - name: Clean egress trial sign 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'
 
   propose:
     name: Propose the publicly readable pair
@@ -222,6 +255,7 @@ jobs:
 
     steps:
       - *checkout
+
       - *cosign
 
       - name: Download the signed pair
@@ -229,6 +263,8 @@ jobs:
         with:
           name: approved-inputs-${{ needs.plan.outputs.run }}
           path: ${{ runner.temp }}/inputs
+
+      - *egress-start
 
       - name: Verify the public base signatures without a package token
         env:
@@ -267,3 +303,9 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
             --title "$title" --body-file "$body" --assignee greluc \
             --label dependencies --label docker --label automated --label e2e
+
+      - *egress-stop
+
+      - name: Clean egress trial propose 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'

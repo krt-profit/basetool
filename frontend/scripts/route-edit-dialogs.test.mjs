@@ -208,6 +208,27 @@ for (const [name, [opening, reads, confirm]] of Object.entries(CONFIRMATIONS)) {
     });
 }
 
+test('alternatives explain both purchase and sale prices used for the profit', async () => {
+    const { page, arrive } = await planner();
+    await page.press(edit('alternatives', onStop(1) + PURCHASE));
+    const way = {
+        ...WAYS[0],
+        purchasePrice: 100,
+        cautiousPurchasePrice: 105,
+        salePrice: 120,
+        cautiousSalePrice: 114,
+        profit: 20,
+        cautiousProfit: 9,
+    };
+    await arrive('/alternatives', {
+        status: 202,
+        body: job([], { result: { alternatives: [way] } }),
+    });
+    const text = page.document.getElementById('route-other-way-list').textContent;
+    assert.match(text, /100 → 120 aUEC\/SCU/);
+    assert.match(text, /cautious<105 → 114 aUEC\/SCU/);
+});
+
 test('a report goes to the terminal its dialog names', async () => {
     const { page, arrive } = await planner();
     await page.press(edit('down', onStop(0)));

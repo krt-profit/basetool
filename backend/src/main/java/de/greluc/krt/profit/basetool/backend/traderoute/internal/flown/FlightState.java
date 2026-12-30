@@ -98,6 +98,17 @@ public record FlightState(
   }
 
   /**
+   * Books what was traded and, with the safety margin, what is still planned (REQ-TRADE-200).
+   *
+   * @return the books
+   */
+  @NotNull
+  public FlightLedger allCautious() {
+    return FlightLedger.ofAll(
+        FlownRoute.cautious(jobs, route.stops()), ships.size(), position.openStop());
+  }
+
+  /**
    * Counts the cash each ship has at hand, its starting capital with what its trades changed.
    *
    * @return hundredths of an aUEC per ship, {@code null} for a ship with unlimited cash

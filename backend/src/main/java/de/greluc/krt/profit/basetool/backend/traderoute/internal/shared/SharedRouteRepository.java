@@ -44,7 +44,8 @@ interface SharedRouteRepository extends JpaRepository<SharedRoute, UUID> {
       SELECT s.id AS id, s.name AS name, s.content.title AS title,
         s.content.stopCount AS stops, s.content.shipCount AS ships, s.content.profit AS profit,
         s.content.seconds AS seconds, s.content.profitPerHour AS profitPerHour,
-        s.createdAt AS sharedAt
+        s.content.cautiousProfit AS cautiousProfit,
+        s.content.cautiousProfitPerHour AS cautiousProfitPerHour, s.createdAt AS sharedAt
       FROM SharedRoute s WHERE s.userId = :userId ORDER BY s.createdAt DESC, s.id
       """)
   List<SharedRouteLine> findLines(@Param("userId") UUID userId);

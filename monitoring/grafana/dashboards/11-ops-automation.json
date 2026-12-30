@@ -645,6 +645,140 @@
           }
         }
       }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Verification failures",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "basetool_ci_verification_failed",
+          "legendFormat": "{{category}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unavailable",
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Verified release digests of six",
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "basetool_ci_release_verified_subjects",
+          "legendFormat": "Verified",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unavailable",
+          "min": 0,
+          "max": 6
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Verification age",
+      "gridPos": {
+        "x": 18,
+        "y": 40,
+        "w": 6,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - basetool_ci_verification_timestamp_seconds",
+          "legendFormat": "Seconds",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unavailable",
+          "min": 0,
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Verification evidence complete",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "basetool_ci_verification_available",
+          "legendFormat": "Complete",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unavailable",
+          "min": 0,
+          "max": 1,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Incomplete",
+                  "color": "orange"
+                },
+                "1": {
+                  "text": "Complete",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

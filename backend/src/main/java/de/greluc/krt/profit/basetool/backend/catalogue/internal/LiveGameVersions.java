@@ -1,0 +1,44 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+
+/** Reads the live game version from the price and price range runs (REQ-TRADE-199). */
+@Component
+@RequiredArgsConstructor
+public class LiveGameVersions {
+
+  private final ExternalSyncRunRepository runs;
+
+  /**
+   * Returns the version the last run named, whether it read every terminal or not.
+   *
+   * @return the version, {@link LiveGameVersion#UNKNOWN} before the first such run
+   */
+  @NotNull
+  public LiveGameVersion current() {
+    return runs.findLiveGameVersion()
+        .map(row -> new LiveGameVersion(row.getName(), row.getSeenAt()))
+        .orElse(LiveGameVersion.UNKNOWN);
+  }
+}

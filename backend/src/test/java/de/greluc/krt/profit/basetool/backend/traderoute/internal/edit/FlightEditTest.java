@@ -42,7 +42,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -115,6 +114,44 @@ class FlightEditTest {
     assertThat(cargo(route)).containsExactly("ore A>B 100", "gas B>D 100");
     assertThat(route.profit()).isEqualByComparingTo("25500");
     assertThat(route.lots().getFirst().salePrice()).isEqualByComparingTo("155");
+  }
+
+  @Test
+  void eachShipFundsItsNextPurchaseFromItsOwnSaleBeforeTheConvoyAddsUpThePeaks() {
+    world.ship(100, null).ship(40, null);
+    desk = new EditDesk(world, flight);
+    flight.start(desk.plan(convoy(5), "A", "B", "C"));
+    flight.tick(0, 0, "ore", PURCHASE, 100, 110);
+    flight.tick(1, 0, "ore", PURCHASE, 40, 95);
+    flight.at(1);
+    flight.tick(0, 1, "ore", SALE, 100, 250);
+
+    TradeRoute route = routeOf(replan());
+
+    assertThat(route.capital()).isEqualByComparingTo("17500");
+    assertThat(route.ships().getFirst().capital()).isEqualByComparingTo("11000");
+    assertThat(route.ships().getLast().capital()).isEqualByComparingTo("6500");
+    assertThat(route.ships().getFirst().profit()).isEqualByComparingTo("24000");
+    assertThat(route.ships().getLast().profit()).isEqualByComparingTo("6200");
+    assertThat(route.ships().getFirst().cautious().profit()).isEqualByComparingTo("21500");
+    assertThat(route.ships().getLast().cautious().profit()).isEqualByComparingTo("4900");
+    assertThat(route.profit()).isEqualByComparingTo("30200");
+    assertThat(route.cautious().profit()).isEqualByComparingTo("26400");
+  }
+
+  @Test
+  void aDeviatingPurchaseKeepsItsLastMarketReportWhenReplanned() {
+    start(false, "A", "B", "C");
+    var planned = flight.state().route().stops().getFirst().trades().getFirst();
+    flight.tick(0, 0, "ore", PURCHASE, 100, 110);
+    flight.at(1);
+
+    var bought = routeOf(replan()).stops().getFirst().trades().getFirst();
+
+    assertThat(bought.price()).isEqualByComparingTo("110");
+    assertThat(bought.cautiousPrice()).isEqualByComparingTo("110");
+    assertThat(bought.lastPrice()).isEqualByComparingTo(planned.lastPrice());
+    assertThat(bought.reportedAt()).isEqualTo(planned.reportedAt());
   }
 
   @Test
@@ -240,7 +277,7 @@ class FlightEditTest {
   void theShipsShareTheirStopButNotTheirTicks() {
     world.ship(100, null).ship(40, null);
     desk = new EditDesk(world, flight);
-    flight.start(desk.plan(convoy(100, 40), "A", "B"));
+    flight.start(desk.plan(convoy(0), "A", "B"));
     flight.tick(0, 0, "ore", PURCHASE, 50, 100);
 
     TradeRoute route = routeOf(replan());
@@ -462,8 +499,8 @@ class FlightEditTest {
     return RouteWorld.request(maxStops, roundTrip).withShips(List.of(ship(null)));
   }
 
-  private static RouteRequest convoy(int... holds) {
-    return route(3, false).withShips(Arrays.stream(holds).mapToObj(_ -> ship(null)).toList());
+  private static RouteRequest convoy(int margin) {
+    return RouteWorld.request(3, false, margin).withShips(List.of(ship(null), ship(null)));
   }
 
   private static RouteShipEntry ship(Long capital) {

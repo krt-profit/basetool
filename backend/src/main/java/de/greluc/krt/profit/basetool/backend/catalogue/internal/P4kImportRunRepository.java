@@ -70,6 +70,14 @@ public interface P4kImportRunRepository extends JpaRepository<P4kImportRun, UUID
   Optional<P4kImportRun> findFirstByOrderByAppliedAtDesc();
 
   /**
+   * Reads the current build without loading the import's completeness records.
+   *
+   * @return the last applied build version, or empty before the first run
+   */
+  @Query("SELECT r.buildVersion FROM P4kImportRun r ORDER BY r.appliedAt DESC LIMIT 1")
+  Optional<String> findLatestBuildVersion();
+
+  /**
    * Returns the newest run with one of some sweep outcomes for a kind, and every run after it.
    *
    * @param kind the kind

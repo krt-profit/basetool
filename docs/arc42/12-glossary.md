@@ -248,6 +248,10 @@ shows.
 | **Kaufseite / Verkaufsseite (buy side / sell side)** | Always from the member's view: on the buy side the member buys and the terminal sells. „Angebot“ stays the Materialbörse's term. |
 | **Lagerstufe (inventory grade)** | UEX's 0–7 stock band per side of a commodity at a terminal; 0 means the side is not traded. |
 | **frisch / veraltet / abgelaufen (fresh / stale / expired)** | A price's age band by UEX's report time: up to 7 days, up to 15 days, beyond. |
+| **Erwartungspreis (expected price)** | UEX's average of a side, or the last reported price without one (REQ-DATA-030). |
+| **Sicherheitsaufschlag (safety margin)** | The percentage by which a route takes every purchase dearer and every sale cheaper than expected; the member sets it (REQ-TRADE-200). |
+| **vorsichtig (cautious)** | A price, profit or profit per hour under the safety margin. |
+| **Schwankung (price range)** | The lowest to the highest price known since the last patch, at most a month back; a hint that enters no calculation (REQ-TRADE-199). |
 | **wahrscheinlich verfügbar (probably available)** | A fresh price row whose grade leaves room to buy or sell. |
 | **ausverkauft / keine Nachfrage (sold out / no demand)** | A planned commodity that can no longer be bought, or sold, at a stop. |
 | **Routenanfrage (route request)** | The ships, shape, filters and objective a member asks a route for. |

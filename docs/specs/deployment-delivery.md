@@ -990,9 +990,10 @@ blocking every deploy; it is logged loudly on every skipped verification.
 
 **Version compatibility.** cosign is not backward-compatible across majors: cosign 3.x verifies
 both 2.x and 3.x keyless signatures, but cosign 2.x **cannot** verify 3.x signatures. The CI and
-the host therefore run **one** pinned cosign release: `release-images.yml` and the
-`retag-verified-digest` action pass it to `sigstore/cosign-installer` as `cosign-release`, the host
-role installs the same release by sha256, and a bump moves all three together
+the host therefore run **one** pinned cosign release. Release Images, both promotion workflows,
+the release verification action, controller publisher, runtime bases, sandbox and repository
+checks pass it to `sigstore/cosign-installer` as `cosign-release`. The host role installs the same
+release by SHA-256. Update the pins together
 ([`dependency-pins.md`](../dependency-pins.md)). The host must never run a lower major than the CI
 signs with — otherwise the fail-closed gate blocks every deploy. Since 3.1.6, `cosign verify`
 accepts a new-format bundle only with the predicate type `cosign sign` writes
@@ -1054,7 +1055,8 @@ on a genuinely bad signature, which still aborts fail-closed.
 · `scripts/deploy.test.sh` (signature-gate self-tests, including the anchored identity) ·
 `.github/workflows/promote.yml` (pinned identity) · `scripts/check-cosign-identity.py` (repo-lint:
 every copy anchored and identical) · `.github/workflows/release-images.yml` (`ref-guard`,
-`COSIGN_RELEASE`) · `.github/actions/retag-verified-digest` (`cosign-release`) ·
+`COSIGN_RELEASE`) · `.github/workflows/promote-testing.yml` · `.github/actions/verify-one-release` ·
+`.github/workflows/ansible-controller.yml` · `.github/actions/retag-verified-digest` (verification) ·
 `ansible/roles/basetool_host/tasks/15-cosign.yml` · **Runbook:** `docs/deployment.md` → *Signature verification (cosign)* · **Decision:** ADR-0075
 
 ### REQ-OPS-016 — Deploy host runtime hardening
@@ -2007,8 +2009,8 @@ for why the missing-probe half is not redundant.
 
 Every artifact this project publishes carries a **SLSA build provenance attestation in GitHub's
 attestation store**, binding the artifact's digest to the workflow, the run and the source commit:
-the three app images, the `basetool-config` and `basetool-keycloak-spi` bundles, and the CycloneDX
-SBOM files attached to the GitHub Release. This is **in addition to**, never instead of, the
+the four service images, both bundles, every CycloneDX SBOM attached to the GitHub Release
+and the final release evidence ZIP (REQ-OPS-088). This complements the
 in-registry provenance — the buildx `mode=max` attestation manifest and the cosign keyless
 signature — which REQ-OPS-015 continues to gate on.
 
@@ -2045,10 +2047,10 @@ fail-closed, exactly as REQ-OPS-015 specifies.
 
 - [ ] Each `sign` cell attests the **manifest digest** it just signed — the subject is a digest, never a tag, so every tag pointing at that
   digest (including a later `:stable` promotion) is covered by one attestation.
-- [ ] `release-publish.yml` attests **every** SBOM asset it uploads -- the set REQ-OPS-025 defines,
-  not a hardcoded count -- **before** creating a draft or uploading a file, so no published asset is
-  ever downloadable in an unattested window. A verified, complete immutable release needs no new
-  attestation when its workflow is retried.
+- [ ] `release-publish.yml` attests the inventory and **every** SBOM (REQ-OPS-025). It packages
+  their signed evidence once, attests the final ZIP separately and verifies that attestation
+  **before** creating or changing any draft. Upload the exact verified bytes. A verified,
+  complete immutable release needs no new attestation when its workflow is retried.
 - [ ] `push-to-registry` is `false` at every call site.
 - [ ] The attestation runs on a reuse run too (REQ-OPS-021), so every digest a release tag points
   at was attested by the run that applied the tag, not only by the run that built it.
@@ -2120,7 +2122,7 @@ that is not production — gating it would make the bypass routine and wear it o
   (REQ-OPS-085). The final promotion scan remains mandatory subject to the recorded bypass above.
 - [ ] The `scan` matrix covers `backend`, `frontend`, `ingest` and `keycloak`.
 - [ ] The `scan` job runs on `needs: resolve` and `approve` runs on
-  `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
+  `needs: [validate-inputs, resolve, same-revision, scan, host-scripts]`, so a reviewer is only asked about the
   listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
   to both. `release-images.yml` sets `limit-severities-for-sarif`, so its SARIF carries no finding
@@ -2905,11 +2907,19 @@ there.
 
 Every direct or nested Actions dependency uses a full commit SHA from a reviewed repository.
 The repository gate rejects unlisted repositories, missing local or remote manifests and mutable references.
+Serialize public manifest reads. On HTTP 429 allow at most two retries across the entire graph.
+Respect Retry-After within the bounded pauses. Fail the audit if a delay cannot be honored.
 Every third-party action path in the resolved graph must have explicit settings coverage.
 Review subpaths in `ACTION_PATHS` alongside repository changes before rendering the settings.
 The repository settings enforce full SHAs and permit third-party repositories individually.
+Maintenance proposals use the dedicated App. The inventory and the monitored settings exclude
+an external pull-request writer. Confirm the rollback configuration before retiring an approval.
 Keep GitHub-owned platform features available. Check the [inventory](../action-policy.md)
 and compare the selected-actions settings before and after a policy change (ADR-0514).
+
+The Keycloak provider constrains transitive Parsson on the compile and test classpaths to a
+patched release. Keep it out of the provider runtime classpath and provider JAR. Verify that
+strict checksum validation rejects the superseded artifacts. See [dependency pins](../dependency-pins.md).
 
 The build verifies what it downloads, not only which version it asks for (SEC-15, 2026-09-23).
 `gradle/verification-metadata.xml` lists a **SHA-256 for every jar, POM and Gradle module file**
@@ -2918,6 +2928,10 @@ configurations (Checkstyle, SpotBugs, PIT, JaCoCo, Spotless) and the Node.js
 archive the frontend's linters run on — and Gradle refuses an artifact whose bytes do not match, or
 that has no entry at all, before it is used.
 
+- Review refreshVersions proposals on a separate branch. Change the selected catalog entries,
+  regenerate their verification metadata and record deferrals in the
+  [dependency pins](../dependency-pins.md). Keep MapStruct annotations and the processor on the
+  same version and verify that generated mappers still populate the intended DTO fields.
 - **Strict everywhere a product is built**: CI, the E2E and PIT workflows, the three image builds
   (`docker/app/Dockerfile` copies `gradle/`; verified strict on an empty cache in all three builds
   on 2026-09-23) and the release workflows run in the default strict mode.
@@ -2956,6 +2970,12 @@ that has no entry at all, before it is used.
   cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
   lokitool archive and its runner image, the collections) are listed in [`dependency-pins.md`](../dependency-pins.md)
   with how each one moves.
+- **CI Python tooling uses a fresh environment.** Every PyYAML consumer, including Compose
+  generation and the edge test renderer, and the zizmor job use clean virtual environments
+  with wheel-only installs under `--require-hashes`. The CI tool installer checks CPython 3.14
+  against the lock policy, direct versions against their inputs and package locations against
+  the environment. Setup failure blocks consumers, including steps that normally keep running
+  after another check fails.
 - **`-sources.jar`, `-javadoc.jar` and the Gradle distribution's `gradle-<version>-src.zip` are
   trusted** by pattern: IDE downloads, never on a build classpath.
 - **The change that alters the graph carries the regenerated file**, produced by
@@ -2974,8 +2994,15 @@ that has no entry at all, before it is used.
   a verification failure (2026-09-23).
 - [x] The full CI build (`build :frontend:compileE2eJava`) on the maintainer's Windows
   workstation with the warm cache.
+- [x] [`:keycloak-spi:checkParssonIsolation`](../../keycloak-spi/build.gradle.kts) runs with
+  `:keycloak-spi:check`. It rejects Parsson on the resolved runtime classpath and rejects
+  provider archives containing the Parsson package or a nested Parsson JAR.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
+- [x] `test_ci_tools.py` rejects a pre-existing tool directory, a shadowed PyYAML module and a
+  mismatched interpreter. It checks the lock inputs and requires successful tool setup for
+  all subsequent checks that can run after failure in Repository gates, Self-tests and
+  Container checks, as well as the zizmor scan.
 - [x] `check_setup_java_pin.py` fails on a use of `actions/setup-java` outside `setup-jdk`, and in
   it on a use without a checksum before it, with a vendor distribution, or without a literal
   `force-download: true`.
@@ -3085,6 +3112,14 @@ images' labels. The deployed-release record `last-deployed.digests` carries the 
 its sixth field when the target has one. Break-glass: `BASETOOL_REQUIRE_ONE_RELEASE=false`,
 announced in the log.
 
+Before requesting either environment approval, the promotion jobs require both platform labels
+to agree and verify GitHub SLSA build provenance for each digest under the release-images identity
+on main or a version tag. Match the repository, exact subject and immutable source revision.
+Fetch every page of the digest's attestations and verify the resulting JSON Lines bundle.
+For a reused digest require both its build revision and the release revision. Config and provider
+bundles must originate from the selected release. Absent or invalid evidence blocks promotion.
+These additional checks run in GitHub Actions only (ADR-0509).
+
 The host makes one `cosign verify` per artifact whose label differs from the candidate, without a
 retry: the same digest passed the signature gate seconds earlier, and a transient failure reads as
 "not one release yet", which the next tick retries. The workflows retry three times, because they
@@ -3104,6 +3139,8 @@ once, because the wait would never end.
 
 **Acceptance**
 
+- [ ] Both promotion paths report six verified subjects before approval. A missing attestation,
+  unavailable store, mismatched source or incomplete reuse evidence blocks the approval.
 - [ ] `promote.yml` and `promote-testing.yml` re-tag nothing before every artifact verified and the
   six are one release, and verify, compare and re-tag the digests their `resolve` job published,
   not the tag.
@@ -3544,8 +3581,10 @@ after the apps, and the promotion failed.
   host scripts*): every file under `/opt/basetool/scripts` against the tag, byte-exact, and every
   installed companion of `scripts/host-companions.json` through the host's
   `host_companions.py --inspect` (ordering drop-ins normalized as below), and a mismatch blocks the
-  promotion until `--tags deploy,scripts` has been run from that tag (an owner-approved
-  production write).
+  promotion until `--tags deploy,scripts` has been run from that tag. For differing collectors,
+  also run the applicable `--tags observability` or `--tags updates` and repeat the comparison.
+  The summary names both collector tags when it shows the role commands. Production writes
+  require the owner's approval.
 - **The stable promotion stops on a change.** Before the approval, `promote.yml`'s `host-scripts` job
   reads `/config/host-scripts.sha256` from `basetool-config:stable` and from the promoted version and
   runs `scripts/host-scripts-manifest.sh compare`, which prints one `changed|added|removed <path>` line
@@ -3553,8 +3592,19 @@ after the apps, and the promotion failed.
   empty or malformed). On 1 or 2 the job names the files and the role commands for production and
   testing in the run summary and fails, unless the run was dispatched with
   `host_scripts_installed: true`, the operator's confirmation that the role ran from the version's tag
-  on both hosts; with it the job warns and the approval record repeats it. A path that only leaves the
-  release is named and does not stop it. `promote-testing.yml` does not compare (ADR-0418).
+  on both hosts. With confirmation the job warns and the approval record repeats the scope. A path
+  that only leaves the release is named and does not stop it. `promote-testing.yml` does not compare
+  (ADR-0418).
+- **Inactive testing host for 1.31.0 only** (ADR-0522). The separate
+  `testing_inactive_1_31_0` confirmation defaults to false. Before resolving images, reject it
+  unless the exact version is `1.31.0` and `host_scripts_installed` is true. With both confirmations
+  the operator attests that the role ran from the tag on production, its scripts and companions
+  match, and the deployment record contains evidence that testing is inactive. The job summary
+  and approval record state production only and the testing exclusion. List role commands for
+  production only in this case. The comparison and all other gates still run. The owner still
+  checks the signed publication evidence under REQ-OPS-088. The testing tags
+  can still advance. Prevent both automatic and manual deployment there until its scripts, key,
+  backup and storage-place check are ready.
 - **Bootstrap.** A host whose `deploy.sh` lacks this check cannot guard itself; its first install comes
   through the role, and the mandatory step is the protection until then (ADR-0247).
 
@@ -3580,14 +3630,18 @@ after the apps, and the promotion failed.
   added path, and 2 for a malformed, unsafe, empty or missing manifest; it names every path once,
   sorted, and reads what `generate` writes. `promote.yml` runs it on both config images and its
   approval needs the `host-scripts` job.
+- [x] `host-scripts-manifest.test.sh` exercises the default two-host confirmation, the exact
+  1.31.0 exception, rejection of other tags and missing production confirmation, and the
+  scope recorded in the summary and approval.
 
 **Enforced by:** `scripts/deploy.sh` (`check_host_scripts_applied`, `assert_host_scripts_current_or_die`) ·
 `scripts/host-scripts-manifest.sh` · `scripts/host-scripts.list` · `docker/config/Dockerfile` ·
 `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`host-scripts`) ·
 `monitoring/prometheus/alerts/ops-automation.yml` ·
-`scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh` · **Decision:**
+`scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh`, `scripts/test_promotion_hosts.py` · **Decision:**
 [ADR-0247](../adr/0247-a-release-carries-the-hashes-of-the-host-scripts-and-the-host-checks-them.md),
-[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) ·
+[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md),
+[ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md) ·
 **Runbook:** `docs/deployment.md` → *Before a promotion: the host scripts* · **Related:** REQ-OPS-001,
 REQ-OPS-007, REQ-OPS-036, REQ-OBS-014
 
@@ -4012,6 +4066,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
   without submitting another graph. On pushes and manual runs the graph is required.
+  Each distinct `main` tip produced by a push keeps its own submission, even when a newer
+  commit arrives before the upload. A PR can still supersede its own earlier checks. Manual and
+  merge-group runs cannot displace the push for the same commit.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
@@ -4067,6 +4124,8 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
+- [x] `check_dependency_review.py` checks separate groups for three successive main commits,
+  dispatch and merge group isolation, supersession within one PR and the exact comparison SHAs.
 - [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
@@ -4247,6 +4306,14 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
   Windows on x86-64) carrying the SHA-256 the publisher states — the GitHub release asset `digest`,
   the release's `SHASUMS256.txt` on nodejs.org — never one computed from a download. A file without
   a published SHA-256 fails the run. The run's `./gradlew spotlessApply` verifies the Linux files.
+- **Authenticated evidence precedes each edit.** Both the proposal job and the independent
+  maintenance job validate release evidence before accepting the Linux and Windows digests.
+  Ruff and shfmt assets must match the published digest and GitHub's signed release attestation
+  for the expected repository and tag. Ruff also requires SLSA v1 provenance from its pinned
+  workflow identity. Node.js requires the signed checksum manifest verified by `gpgv` with a
+  commit- and digest-pinned active release keyring, matching the published manifest. A missing
+  or invalid proof fails the run. A manual checksum-only update requires a separate,
+  version-specific, time-limited owner-approved [exception](../dependency-pins.md#verifying-ci-tools).
 - **A reformat is a commit of its own.** Files `spotlessApply` changes after the bump form a second
   commit, and a third appends its hash to `.git-blame-ignore-revs`; the merge queue's merge commit
   keeps that hash on `main` (REQ-OPS-044). Every commit is GitHub-signed through
@@ -4262,6 +4329,11 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
   pin, refuses an asset without a digest, rewrites only the moved tools' catalog entries and
   components, proposes nothing on a second run, and finds each tool in the repository's catalog and
   metadata with the artifact names it writes.
+- [x] `test_native_release_evidence.py` covers both platforms, signer constraints, a changed
+  archive, an unapproved publisher, missing verifier or evidence, and a mismatched keyring or
+  manifest. A failed proposal leaves both Gradle files intact.
+- [x] Linux and Windows files for Ruff 0.17.8, shfmt 3.15.0 and Node.js 26.15.1 matched the
+  committed SHA-256 entries and the publisher-specific evidence on 2026-12-29.
 - [x] On 2026-11-17, against a catalog pinning Ruff 0.17.3, shfmt 3.14.0 and Node.js 26.12.1, the
   lookup proposed Ruff 0.17.4 (0.17.5 was five days old), shfmt 3.14.1 and Node.js 26.13.1, with
   the SHA-256 the committed, Gradle-verified entries carry for shfmt 3.14.1 and Node.js 26.13.1.
@@ -4273,6 +4345,7 @@ proposes their bumps, so the formatters every agent runs do not fall behind (ADR
 **Enforced by:** `.github/workflows/native-tool-updates.yml` ·
 `.github/scripts/native_tool_updates.py` (self-test in `repo-lint.yml`) · **Decision:**
 [ADR-0391](../adr/0391-native-tool-versions-are-proposed-weekly-from-their-publishers-digests.md)
+and [ADR-0515](../adr/0515-verify-ci-tool-origins.md)
 · **Related:** REQ-OPS-034, REQ-OPS-044, REQ-OPS-058
 
 ### REQ-OPS-060 — Python passes Ruff's lint, and CI fails on a finding
@@ -4909,7 +4982,11 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
   successful merge-group run of the same commit uploaded and runs the full `./gradlew build`.
   The lookup checks the repository, event and commit again before downloading any artifact. Without
-  such a run it builds everything itself, for which this job alone may take 60 minutes.
+  such a run it builds everything itself. Only the protected cache job may take 120 minutes.
+  Even with a partial cache, its full build runs projects sequentially with at most two Gradle
+  workers. Split jobs keep their own limits. Each resource sample reports only elapsed seconds,
+  available memory, free swap, free workspace capacity and the kernel OOM kill count where
+  available. Missing observations cannot change the build result (ADR-0521).
 - **Only the protected `main` push writes the Gradle caches** and receives `GRADLE_ENCRYPTION_KEY`
   for encrypted configuration-cache entries. Other jobs can read dependencies and task outputs
   without receiving the key. A job that disables the cache neither restores nor saves it. The workflow
@@ -4922,6 +4999,10 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
+- **The frontend license test reads the actual boot archive.** Its archive input to the test
+  cache is the sorted list of packaged `BOOT-INF/lib/*.jar` names, retaining duplicates. Build
+  timestamps and archive paths do not change that list. Normal test classes, classpath and
+  resource inputs still participate in the cache key (ADR-0423).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
   Changes under `docker/app/` select all three application sandboxes, and a change to the
@@ -4939,11 +5020,15 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   results or no execution data.
 - [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
   count together.
+- [x] `scripts/check-frontend-test-cache.py` reuses the license test across archive metadata
+  changes and detects both unexpected and missing libraries in rebuilt archives.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
 - [x] The cache tests check every workflow's Gradle setup and reject handoffs from a pull request,
   another repository, another commit or a failed merge group.
+- [x] Cache tests check the time limits, the worker cap, the unmodified split build arguments and
+  the Gradle result on both success and failure, including when observations are unavailable.
 - [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
 - [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
   group ran.
@@ -4951,14 +5036,17 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
 `.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` ·
-`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` · `build-logic`
+`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` ·
+`.github/scripts/main-cache.init.gradle.kts` · `.github/scripts/test_main_cache.py` ·
+`.github/scripts/build_resources.py` · `build-logic`
 (`basetool.test-parts-conventions`) ·
 `backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·
 `.github/actions/cache-playwright-browsers` · `.github/scripts/prune_gradle_caches.py` ·
 `.github/scripts/sandbox_image_plan.py` · **Decision:**
 [ADR-0499](../adr/0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md),
-[ADR-0502](../adr/0502-the-backends-tests-run-in-two-parallel-jobs.md) ·
+[ADR-0502](../adr/0502-the-backends-tests-run-in-two-parallel-jobs.md),
+[ADR-0521](../adr/0521-bounded-main-build.md) ·
 **Related:** REQ-OPS-027, REQ-OPS-041, REQ-OPS-044, REQ-OPS-049, REQ-OPS-054, REQ-OPS-066
 
 ### REQ-OPS-075 — A release can be installed without starting it
@@ -5141,6 +5229,43 @@ configs must agree on their source revision. New builds must name the current co
 [tag publication tests](../../.github/actions/retag-verified-digest/retag.test.sh).
 See [ADR-0508](../adr/0508-release-index-identity.md).
 
+### REQ-OPS-084 — Limit egress during signing and publication
+
+Use a job-specific destination policy for image and controller signing, runtime base
+signing and proposals, release tagging, publication and promotion.
+Fetch pinned tools and inputs before the protected operation.
+Keep raw destinations local. The policy must collect no payloads, arguments or headers
+and must send no telemetry to another service.
+
+**Acceptance**
+
+- [ ] Report by default. A separate per-job operator approval must identify a successful
+      main trial of the same policy with no unknown traffic. Signing and testing promotion
+      require exactly one successful marker per expected module. Synchronizing testing
+      requires a successful tag move. Creating a release tag and publishing a verified
+      draft each require their own completed write. A skipped write cannot qualify.
+- [ ] Verify the raw index against the attested digest during each protected signing
+      step on `main` and tags. Require a successful read and check for the trial marker.
+      Only release tag pushes stage and upload index evidence after cleanup.
+- [ ] Install the pinned Cosign release once per promotion job, before the guard or
+      verify-only operation. Allow promotion and base proposals to refresh cached TUF
+      metadata without granting either job access to signing services. Base proposals
+      verify signatures and can qualify without signing traffic.
+- [ ] Restrict new runner-user connections on both IP families to the reviewed destinations
+      and necessary local services when approved. A missing proof or failed installation
+      then stops the protected operation.
+- [ ] Exercise allowed and unexpected destinations, missing instrumentation, incomplete
+      evidence and rollback offline. Require a valid resolver and readable counters for
+      both IP families. In report mode, warn on missing observation data and disqualify
+      the trial. In enforcement mode, fail the job. Always request cleanup, even after a
+      failed step. A cleanup error is fatal in either mode.
+- [ ] Publish only bounded category counts and status. Record activation and rollback
+      separately from a code change.
+
+**Enforced by** [runner policy](../../.github/scripts/ci_egress.py) and
+[offline fixtures](../../.github/scripts/test_ci_egress.py) in Repo lint.
+See [ADR-0516](../adr/0516-runner-egress.md) and the [runbook](../ci-egress.md).
+
 ### REQ-OPS-085 — Reviewed, signed runtime bases
 
 **Status:** Accepted
@@ -5190,6 +5315,82 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
 
 **Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
 [ADR-0518](../adr/0518-repository-policy-monitor.md) and [operating procedure](../ci-policy-monitor.md).
+
+### REQ-OPS-087 — Check supply chain evidence independently
+
+A scheduled read-only workflow on protected main checks new download origins, same-version
+checksum drift, required PR verdicts, base freshness, release asset coverage and provenance for
+six image indexes. A manual dispatch has the same scope. The workflow loads no PR code.
+
+- [ ] Check the preceding 24 hours of first-parent transitions and refuse incomplete history.
+  Compare active, non-draft main PRs with the required Actions checks at their current head.
+- [ ] Keep checks limited to conclusions and category identifiers. Missing observations,
+  failed verifications and fewer than six verified subjects never count as complete success.
+- [ ] Verify and exercise each signal, including missing and restored evidence, without host
+  credentials. The [runbook](../ci-verification.md) defines thresholds, owner and recovery.
+
+**Related** REQ-OPS-086, REQ-OBS-032 and ADR-0519.
+
+### REQ-OPS-088 — Retain and restore signed public release evidence
+
+The release owner keeps a public `release-evidence.zip` beside the eight SBOMs on each
+immutable GitHub Release for its entire lifetime and at least three years after publication.
+Only the protected publication workflow writes these assets. Record retirement separately
+after both limits expire and all preservation holds clear. Require explicit owner approval.
+
+**Acceptance**
+
+- [ ] Bind the approved source commit and tag object, workflow and tool revisions, dependency
+      manifests, BOM pairs, scan summaries, six OCI index digests and GitHub signatures to a
+      signed inventory. Export only approved public files. Exclude credentials, private data,
+      raw scan reports and logs.
+- [ ] Include the JDK and Buildx setup actions that declare tool revisions. Before reducing
+      a Trivy report, require the exact module BOM path and the pinned scanner version.
+      Accept zero findings for an empty provider inventory. Check the version again on restore.
+- [ ] Wait for the successful matching release tag push using a separate read-only collector.
+      Accept fresh proofs only after successful upload and download. A failed transfer allows
+      only recovery of a verified archive. Apply the same rule to a truncated release listing.
+      Keep every other prerequisite mandatory.
+      Check each approved base inventory and SBOM against the pins when present. Verify the
+      image evidence before attesting the inventory and verify the whole archive before writing.
+- [ ] Verify and reuse any existing signed archive on retry. If fresh collection fails, the
+      writer must verify an existing archive even when the reader cannot see the draft.
+      Reject unexpected files, missing proof, altered bytes, wrong coordinates or untrusted
+      signers. Monitor both workflow results.
+- [ ] Restore an earlier release offline using independent trusted Git coordinates and trust
+      roots. Record the original evidence digest and outcome, distinguishing fixtures from
+      actual historical drills.
+
+**Enforced by** [Release · Publish](../../.github/workflows/release-publish.yml),
+[Release Images](../../.github/workflows/release-images.yml) and
+[the recovery exercise](../../.github/scripts/test_release_evidence.py).
+See [ADR-0520](../adr/0520-immutable-release-evidence.md),
+[the runbook](../release-evidence.md), REQ-OPS-023, REQ-OPS-025 and REQ-OPS-078.
+
+### REQ-OPS-089 — Rehearse a supply chain incident and stopped rebuild
+
+**Status:** Accepted
+
+The repository owner follows the [incident runbook](../supply-chain-response.md) for a registry
+outage, suspect dependency, signing identity concern or missing release evidence. Pause affected
+publication, preserve sanitised evidence, trace consumers, review access, rebuild from verified
+inputs and check rollback compatibility. Require recorded decisions for a controlled candidate,
+publication and deployment. Missing evidence keeps the affected operation on hold. The
+[production approval rules](../agents/production-host-access.md) apply to every write.
+
+**Acceptance**
+
+- [x] Exercise the four cases with synthetic evidence at least quarterly and after material changes
+  to signing, deployment or retention. Record decisions, outcomes, gaps, owners and next due date
+  in the [exercise record](../supply-chain-rehearsal.md).
+- [x] On a simulated provisioned host without an installed release, each failed check prevents
+  recording a release or starting services. A recovered set requires signature verification of all
+  six digests before stopped installation. The deployment hold remains until recovery.
+- [x] Include an interrupted pull and verify restoration of the previous pins and configuration.
+  Keep the live restore drill and the production authorisation boundary separate.
+
+**Enforced by:** `scripts/deploy.test.sh` in `deploy-script.yml` and the operator exercise record.
+**Related:** REQ-OPS-015, REQ-OPS-045, REQ-OPS-075.
 
 ## Open questions
 

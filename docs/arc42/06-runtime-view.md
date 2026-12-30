@@ -602,9 +602,13 @@ Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
    while the socket is down (REQ-TRADE-041, REQ-TRADE-183).
 4. **The end.** The job ends at completion, at the 60-second deadline or on "stop"; the outcome
    counts in the route-job metrics and writes no audit row (REQ-TRADE-175).
-5. **New data.** After the next price sync the room `traderoutes-data` makes the open page show "new
+5. **The price ranges.** They are read when an answer is written and enter no computation, so a stored
+   or cached route shows today's (REQ-TRADE-199). Leaving a stop or completing the flight at its
+   last stop updates the anonymous daily range in the same transaction.
+6. **New data.** After the next price sync the room `traderoutes-data` makes the open page show "new
    prices – check route"; the route changes only on the member's click (REQ-TRADE-008,
    REQ-TRADE-186).
 
 Authority: [`trade-routes.md`](../specs/trade-routes.md),
-[ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md).
+[ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md),
+[ADR-0504](../adr/0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md).

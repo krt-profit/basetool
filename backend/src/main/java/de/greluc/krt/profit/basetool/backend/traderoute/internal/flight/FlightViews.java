@@ -119,6 +119,7 @@ class FlightViews {
             concealed),
         RouteDescriber.money(state.done().earned()),
         RouteDescriber.money(state.all().planned()),
+        RouteDescriber.money(state.allCautious().planned()),
         RouteDescriber.money(state.done().aboardCost()),
         steps.undoable(flight),
         steps.repeatable(flight),

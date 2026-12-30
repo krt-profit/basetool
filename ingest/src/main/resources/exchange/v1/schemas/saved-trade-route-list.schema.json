@@ -131,6 +131,17 @@
               "null"
             ],
             "description": "The profit per hour; null when withheld or without a duration."
+          },
+          "cautious": {
+            "oneOf": [
+              {
+                "$ref": "trade-route-job.schema.json#/$defs/cautious"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it earns with the safety margin of its request; null when withheld."
           }
         },
         "required": [
@@ -146,7 +157,8 @@
           "figuresWithheld",
           "profit",
           "duration",
-          "profitPerHour"
+          "profitPerHour",
+          "cautious"
         ]
       },
       "description": "The routes; a member keeps at most 50."

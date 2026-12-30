@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
@@ -105,7 +106,7 @@ class RouteRequestResolverTest {
               new TradeOfferFacts(
                   TERMINALS.getFirst(),
                   COMMODITY,
-                  BigDecimal.TEN,
+                  TradePrice.of(BigDecimal.TEN, null),
                   5L,
                   4,
                   null,
@@ -166,6 +167,19 @@ class RouteRequestResolverTest {
     assertThat(
             resolver(10).resolve(new Draft().plannedRuns(3).build(), MEMBER).query().plannedRuns())
         .isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("the offers are planned with the request's safety margin, a fresh form's 5 percent")
+  void theOffersArePlannedWithTheSafetyMargin() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).snapshot().offers())
+        .singleElement()
+        .returns(1_000L, RouteOffer::price)
+        .returns(1_050L, RouteOffer::cautiousPrice);
+    assertThat(
+            resolver(10).resolve(new Draft().safetyMargin(0).build(), MEMBER).snapshot().offers())
+        .singleElement()
+        .returns(1_000L, RouteOffer::cautiousPrice);
   }
 
   @Test
@@ -482,6 +496,7 @@ class RouteRequestResolverTest {
     private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
     private @Nullable Integer plannedRuns;
     private @Nullable RouteStopTimes stopTimes;
+    private @Nullable Integer safetyMargin;
 
     Draft start(UUID terminal) {
       start = terminal;
@@ -549,6 +564,11 @@ class RouteRequestResolverTest {
       return this;
     }
 
+    Draft safetyMargin(int percent) {
+      safetyMargin = percent;
+      return this;
+    }
+
     RouteRequest build() {
       return new RouteRequest(
           List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
@@ -566,7 +586,8 @@ class RouteRequestResolverTest {
           offers,
           avoided,
           plannedRuns,
-          stopTimes);
+          stopTimes,
+          safetyMargin);
     }
 
     @Override

@@ -1,0 +1,10 @@
+{
+  "ships": [
+    {
+      "shipType": {
+        "uexId": 18
+      }
+    }
+  ],
+  "safetyMarginPercent": 26
+}

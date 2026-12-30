@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoLot;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -26,26 +27,27 @@ import org.jetbrains.annotations.NotNull;
  * A trade that can join a route whose other cargo stays (REQ-TRADE-060).
  *
  * @param commodityId the commodity
- * @param buyStop the landing it is bought at, counted from zero in flying order
- * @param sellStop the landing it is sold at
- * @param scu how much all ships carry together
- * @param purchasePrice the price per SCU paid, in hundredths of an aUEC
- * @param salePrice the price per SCU received, in hundredths of an aUEC
+ * @param cautious the cargo of all ships together with the safety margin
+ * @param expected the same cargo at the expected prices
  */
 public record ExtraTrade(
-    @NotNull UUID commodityId,
-    int buyStop,
-    int sellStop,
-    int scu,
-    long purchasePrice,
-    long salePrice) {
+    @NotNull UUID commodityId, @NotNull CargoLot cautious, @NotNull CargoLot expected) {
 
   /**
-   * Returns what the trade adds.
+   * Returns the landing it is bought at.
    *
-   * @return hundredths of an aUEC
+   * @return its number, counted from zero in flying order
    */
-  public long profit() {
-    return (salePrice - purchasePrice) * scu;
+  public int buyStop() {
+    return expected.buyStop();
+  }
+
+  /**
+   * Returns the landing it is sold at.
+   *
+   * @return its number, counted from zero in flying order
+   */
+  public int sellStop() {
+    return expected.sellStop();
   }
 }

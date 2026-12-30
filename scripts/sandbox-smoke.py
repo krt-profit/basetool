@@ -44,6 +44,7 @@ ITEM_ORDER = "5a4d0000-0000-4000-8000-000000002202"
 SQUADRON_ORDER = "5a4d0000-0000-4000-8000-000000002203"
 AUEC_ORDER = "5a4d0000-0000-4000-8000-000000002204"
 CLOSED_ORDER = "5a4d0000-0000-4000-8000-000000002205"
+ESCORT_LOADOUT = "5a4d0000-0000-4000-8000-000000002521"
 # aUEC the seed hands over to sandbox-logistician on AUEC_ORDER.
 SEEDED_HANDOVER = 100000
 EXAMPLES = ROOT / "docs" / "exchange" / "examples" / "v1"
@@ -419,7 +420,7 @@ class Smoke:
         routes = change_set_routes()
         unrouted = unrouted_fixture_folders(routes)
         self.step(
-            "every change-set fixture folder has a route in the Exchange contract",
+            "every change-set fixture folder has a concrete Exchange route",
             not unrouted,
             ", ".join(unrouted),
         )
@@ -457,23 +458,27 @@ def change_set_routes() -> dict[str, str]:
         body = operations.get("post", {}).get("requestBody", {})
         ref = body.get("content", {}).get("application/json", {}).get("schema", {}).get("$ref", "")
         if CHANGE_SET_DEFS in ref:
-            routes[ref.split(CHANGE_SET_DEFS, 1)[1]] = path
+            kind = ref.split(CHANGE_SET_DEFS, 1)[1]
+            routes[kind] = (
+                path.replace("{id}", ESCORT_LOADOUT, 1) if kind == "loadoutNoteChangeSet" else path
+            )
     return routes
 
 
 def unrouted_fixture_folders(routes: dict[str, str]) -> list[str]:
-    """Names the change-set fixture folders whose kind no route takes.
+    """Names the change-set fixture folders without a concrete request path.
 
     Args:
         routes: the Exchange path of each change-set kind.
 
     Returns:
-        the name of each `change-set--<kind>` folder of the conformance examples without a route.
+        the folders with missing routes or unbound path parameters.
     """
+    bound = {kind for kind, path in routes.items() if path and "{" not in path and "}" not in path}
     return [
         folder.name
         for folder in sorted(EXAMPLES.glob("change-set--*"))
-        if folder.name.split("--", 1)[1] not in routes
+        if folder.name.split("--", 1)[1] not in bound
     ]
 
 
@@ -604,6 +609,9 @@ def selftest() -> int:
     )
     routes = change_set_routes()
     without_ships = {kind: path for kind, path in routes.items() if kind != "shipChangeSet"}
+    notes = routes.get("loadoutNoteChangeSet", "")
+    expected_notes = f"/exchange/v1/me/loadouts/{ESCORT_LOADOUT}/notes/changes"
+    unbound = dict(routes, shipChangeSet="/exchange/v1/me/ships/{id}/changes")
     cases = [
         ("the seeded snapshot passes", job_order_problems(seeded), None),
         ("a missing order is named", job_order_problems([item, auec, closed]), MATERIAL_ORDER),
@@ -644,6 +652,16 @@ def selftest() -> int:
             "writes",
         ),
         ("every change-set fixture folder has a route", unrouted_fixture_folders(routes), None),
+        (
+            "loadout notes target the seeded escort loadout",
+            [] if notes == expected_notes else [notes],
+            None,
+        ),
+        (
+            "a route with an unbound path parameter is rejected",
+            unrouted_fixture_folders(unbound),
+            "change-set--shipChangeSet",
+        ),
         (
             "a change-set fixture folder without a route is named",
             unrouted_fixture_folders(without_ships),

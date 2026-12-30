@@ -1,0 +1,162 @@
+rule_files:
+  - ../alerts/ci-verification.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: Verification failures by category and recovery
+    interval: 1m
+    input_series:
+      - series: 'basetool_ci_verification_failed{category="origins"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="checksums"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="required"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="bases"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="archive"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="publication"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="backend"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="frontend"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="ingest"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="keycloak"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="config"}'
+        values: "1x8 0x4"
+      - series: 'basetool_ci_verification_failed{category="keycloak-spi"}'
+        values: "1x8 0x4"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: CiVerificationFailed
+        exp_alerts:
+          - exp_labels:
+              category: "origins"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in origins"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "checksums"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in checksums"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "required"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in required"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "bases"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in bases"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "archive"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in archive"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "publication"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in publication"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "backend"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in backend"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "frontend"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in frontend"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "ingest"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in ingest"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "keycloak"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in keycloak"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "config"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in config"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+          - exp_labels:
+              category: "keycloak-spi"
+              severity: critical
+            exp_annotations:
+              summary: "Supply chain verification failed in keycloak-spi"
+              description: "Owner must pause the affected publication and inspect the protected observation. See docs/ci-verification.md."
+      - eval_time: 11m
+        alertname: CiVerificationFailed
+        exp_alerts: []
+  - name: Missing, partial and restored observations
+    interval: 1m
+    input_series:
+      - series: 'basetool_ci_verification_available'
+        values: "0x48 1x4"
+      - series: 'basetool_ci_verification_timestamp_seconds'
+        values: "_x48 2880x4"
+      - series: 'basetool_ci_release_verified_subjects'
+        values: "5x48 6x4"
+    alert_rule_test:
+      - eval_time: 47m
+        alertname: CiVerificationMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Supply chain evidence is incomplete"
+              description: "Owner must restore workflow, registry and collector access. See docs/ci-verification.md."
+      - eval_time: 52m
+        alertname: CiVerificationMissing
+        exp_alerts: []
+  - name: Collector absent
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 47m
+        alertname: CiVerificationMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Supply chain evidence is incomplete"
+              description: "Owner must restore workflow, registry and collector access. See docs/ci-verification.md."
+  - name: Observation expiration and recovery
+    interval: 1m
+    input_series:
+      - series: 'basetool_ci_verification_timestamp_seconds'
+        values: "-32400x8 540x4"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: CiVerificationStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Supply chain observation is over nine hours old"
+              description: "Owner must investigate the schedule and request a fresh main observation. See docs/ci-verification.md."
+      - eval_time: 11m
+        alertname: CiVerificationStale
+        exp_alerts: []

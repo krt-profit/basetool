@@ -1,6 +1,6 @@
 # ADR-0502 — The backend's tests run in two parallel jobs
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by [ADR-0521](0521-bounded-main-build.md)
 - **Date:** 2026-12-26
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-074, REQ-OPS-066, REQ-OPS-041 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · amends [ADR-0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) · [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md)

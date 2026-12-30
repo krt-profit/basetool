@@ -32,4 +32,12 @@ public interface CatalogueFreshnessReader {
    */
   @NotNull
   Optional<CatalogueFreshness> latestApplied();
+
+  /**
+   * Reads just the build version for callers that need no import metadata.
+   *
+   * @return the build of the last applied run, or empty before the first import
+   */
+  @NotNull
+  Optional<String> latestBuildVersion();
 }

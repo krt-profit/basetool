@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flown;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * @param actual what was traded, or {@code null} while the job is not ticked
  */
 public record FlownTrade(
-    @NotNull Key key, int plannedScu, long plannedPrice, @Nullable Actual actual) {
+    @NotNull Key key, int plannedScu, @With long plannedPrice, @Nullable Actual actual) {
 
   /**
    * Tells whether the job is done.

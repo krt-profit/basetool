@@ -1,6 +1,6 @@
 # ADR-0391 — Native tool versions are proposed weekly from their publishers' digests
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by [ADR-0507](0507-ci-trust-boundaries.md) and [ADR-0515](0515-verify-ci-tool-origins.md)
 - **Date:** 2026-11-17
 - **Deciders:** @greluc
 - **Related:** REQ-OPS-059 · REQ-OPS-058 · REQ-OPS-044 · REQ-OPS-034 · ADR-0390 · ADR-0208 ·

@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncAggregate;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunStatus;
@@ -90,8 +91,7 @@ class LoanerMatrixOverviewServiceTest {
     assertThat(overview.lastRead().status()).isEqualTo("SUCCESS");
     assertThat(overview.nextReadAt())
         .isEqualTo(
-            schedule.regularNext(
-                new LoanerMatrixSchedule.LastAttempt(run.getId(), run.getStartedAt())));
+            schedule.regularNext(new AttemptSchedule.LastAttempt(run.getId(), run.getStartedAt())));
     assertThat(overview.revisionCount()).isEqualTo(1);
     assertThat(overview.revisions())
         .containsExactly(new LoanerRevisionHistoryDto(revision, null, null, false));

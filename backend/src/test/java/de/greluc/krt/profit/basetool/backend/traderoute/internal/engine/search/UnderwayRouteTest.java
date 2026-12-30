@@ -66,6 +66,17 @@ class UnderwayRouteTest {
   }
 
   @Test
+  void cargoAboardKeepsWhatItCostWhateverTheSafetyMargin() {
+    HandMadeMarket market = stops().buys(2, ORE, 150, 500).safetyMargin(10);
+
+    RoutePlan plan = editor(market, query(ship(40, null)), aboard(ORE, 30, 100), 1, 2).replan();
+
+    assertThat(plan.lots()).containsExactly(lot(ORE, 0, 2, 30, 100, 150));
+    assertThat(plan.profit()).isEqualTo(30 * (135 - 100) * 100);
+    assertThat(plan.expectedProfit()).isEqualTo(30 * (150 - 100) * 100);
+  }
+
+  @Test
   void theLandingOfTheCargoAboardTakesNoTimeAndTradesNothing() {
     HandMadeMarket market = stops().buys(2, ORE, 150, 500);
 

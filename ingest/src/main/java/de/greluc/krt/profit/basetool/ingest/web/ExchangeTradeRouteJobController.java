@@ -75,11 +75,11 @@ public class ExchangeTradeRouteJobController {
   @PostMapping("/search")
   @PreAuthorize("isAuthenticated()")
   public @NotNull ResponseEntity<?> search(
-      @NotNull @RequestBody JsonNode body,
+      @NotNull @RequestBody TradeRouteJobBody.Search body,
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return start("/search", REQUEST_SCHEMA, body, request, acceptLanguage);
+    return start("/search", REQUEST_SCHEMA, body.input(), request, acceptLanguage);
   }
 
   /**
@@ -129,11 +129,11 @@ public class ExchangeTradeRouteJobController {
   @PostMapping("/replan")
   @PreAuthorize("isAuthenticated()")
   public @NotNull ResponseEntity<?> replan(
-      @NotNull @RequestBody JsonNode body,
+      @NotNull @RequestBody TradeRouteJobBody.Step body,
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return start("/replan", STEP_SCHEMA + "replan", body, request, acceptLanguage);
+    return start("/replan", STEP_SCHEMA + "replan", body.input(), request, acceptLanguage);
   }
 
   /**
@@ -147,11 +147,11 @@ public class ExchangeTradeRouteJobController {
   @PostMapping("/optimise")
   @PreAuthorize("isAuthenticated()")
   public @NotNull ResponseEntity<?> optimise(
-      @NotNull @RequestBody JsonNode body,
+      @NotNull @RequestBody TradeRouteJobBody.Step body,
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return start("/optimise", STEP_SCHEMA + "optimise", body, request, acceptLanguage);
+    return start("/optimise", STEP_SCHEMA + "optimise", body.input(), request, acceptLanguage);
   }
 
   /**
@@ -165,11 +165,11 @@ public class ExchangeTradeRouteJobController {
   @PostMapping("/candidates")
   @PreAuthorize("isAuthenticated()")
   public @NotNull ResponseEntity<?> candidates(
-      @NotNull @RequestBody JsonNode body,
+      @NotNull @RequestBody TradeRouteJobBody.Step body,
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return start("/candidates", STEP_SCHEMA + "candidates", body, request, acceptLanguage);
+    return start("/candidates", STEP_SCHEMA + "candidates", body.input(), request, acceptLanguage);
   }
 
   /**
@@ -183,11 +183,12 @@ public class ExchangeTradeRouteJobController {
   @PostMapping("/alternatives")
   @PreAuthorize("isAuthenticated()")
   public @NotNull ResponseEntity<?> alternatives(
-      @NotNull @RequestBody JsonNode body,
+      @NotNull @RequestBody TradeRouteJobBody.Step body,
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return start("/alternatives", STEP_SCHEMA + "alternatives", body, request, acceptLanguage);
+    return start(
+        "/alternatives", STEP_SCHEMA + "alternatives", body.input(), request, acceptLanguage);
   }
 
   /**
@@ -229,6 +230,17 @@ public class ExchangeTradeRouteJobController {
         ? invalidId()
         : paced(
             responses.command(BACKEND_JOBS + "/" + id + STOP, JOB_SCHEMA, request, acceptLanguage));
+  }
+
+  private @NotNull ResponseEntity<?> start(
+      @NotNull String kind,
+      @NotNull String requestSchema,
+      @NotNull TradeRouteJobBody body,
+      @NotNull HttpServletRequest request,
+      @Nullable String acceptLanguage) {
+    return body.violation() == null
+        ? start(kind, requestSchema, body.tree(), request, acceptLanguage)
+        : responses.schemaInvalid(List.of(body.violation()));
   }
 
   private @NotNull ResponseEntity<?> start(

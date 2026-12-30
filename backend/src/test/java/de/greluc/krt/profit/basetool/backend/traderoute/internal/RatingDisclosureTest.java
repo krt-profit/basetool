@@ -35,7 +35,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -154,7 +153,7 @@ class RatingDisclosureTest {
   }
 
   private TradeRouteCandidate candidate() {
-    TradeRouteFigures figures = new TradeRouteFigures(BigDecimal.TEN, null, null, List.of());
+    TradeRouteFigures figures = TradeRouteFigures.of(route);
     return new TradeRouteCandidate(
         route.stops().getFirst(), 1, figures, false, true, null, List.of(), List.of(), 0, false);
   }

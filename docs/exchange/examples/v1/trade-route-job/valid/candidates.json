@@ -81,7 +81,8 @@
       ],
       "starSystems": []
     },
-    "plannedRuns": 3
+    "plannedRuns": 3,
+    "safetyMarginPercent": 5
   },
   "ships": [
     {
@@ -113,7 +114,16 @@
         "profitPerShip": [
           44000,
           44000
-        ]
+        ],
+        "cautiousProfitPerShip": [
+          19800,
+          19800
+        ],
+        "cautious": {
+          "profit": 39600,
+          "revenue": 501600,
+          "profitPerHour": 57951
+        }
       },
       "upToHere": [
         {
@@ -156,6 +166,14 @@
                   110
                 ],
                 "price": 2400,
+                "cautiousPrice": 2280,
+                "lastPrice": 2450,
+                "priceRange": {
+                  "state": "UNKNOWN",
+                  "low": null,
+                  "high": null,
+                  "beforePatch": false
+                },
                 "offeredScu": null,
                 "priceAge": "FRESH",
                 "priceReportedAt": "2026-12-20T18:00:00Z",
@@ -180,7 +198,16 @@
             "profitPerShip": [
               44000,
               44000
-            ]
+            ],
+            "cautiousProfitPerShip": [
+              19800,
+              19800
+            ],
+            "cautious": {
+              "profit": 39600,
+              "revenue": 501600,
+              "profitPerHour": 57951
+            }
           },
           "overTimeLimit": false,
           "reachesMinimumProfit": true,
@@ -201,6 +228,7 @@
               }
             ],
             "profit": 12000,
+            "cautiousProfit": 3400,
             "seconds": 900,
             "estimated": true
           },
@@ -279,6 +307,14 @@
                   110
                 ],
                 "price": 2400,
+                "cautiousPrice": 2280,
+                "lastPrice": 2450,
+                "priceRange": {
+                  "state": "UNKNOWN",
+                  "low": null,
+                  "high": null,
+                  "beforePatch": false
+                },
                 "offeredScu": null,
                 "priceAge": "FRESH",
                 "priceReportedAt": "2026-12-20T18:00:00Z",
@@ -303,7 +339,16 @@
             "profitPerShip": [
               44000,
               44000
-            ]
+            ],
+            "cautiousProfitPerShip": [
+              19800,
+              19800
+            ],
+            "cautious": {
+              "profit": 39600,
+              "revenue": 501600,
+              "profitPerHour": 57951
+            }
           },
           "overTimeLimit": false,
           "reachesMinimumProfit": true,
@@ -324,6 +369,7 @@
               }
             ],
             "profit": 12000,
+            "cautiousProfit": 3400,
             "seconds": 900,
             "estimated": true
           },

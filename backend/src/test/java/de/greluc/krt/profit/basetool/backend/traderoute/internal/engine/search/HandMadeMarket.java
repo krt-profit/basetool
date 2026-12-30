@@ -49,6 +49,7 @@ final class HandMadeMarket {
   private final Map<UUID, RouteCommodity> commodities = new HashMap<>();
   private final List<RouteOffer> offers = new ArrayList<>();
   private LoadingRules loading = loading(new BoxRate(0, Map.of(1, 0.0)));
+  private int safetyMargin;
 
   /** Automatic loading takes 100 s and 1 s per SCU, a dock 300 s. */
   private static LoadingRules loading(BoxRate fee) {
@@ -64,6 +65,12 @@ final class HandMadeMarket {
   /** Lets the terminals ask for automatic loading. */
   HandMadeMarket asks(BoxRate fee) {
     loading = loading(fee);
+    return this;
+  }
+
+  /** Lets routes be planned with a safety margin in percent. */
+  HandMadeMarket safetyMargin(int percent) {
+    safetyMargin = percent;
     return this;
   }
 
@@ -121,7 +128,13 @@ final class HandMadeMarket {
 
   RouteSnapshot snapshot() {
     return new RouteSnapshot(
-        Set.of(), terminals, Set.of(), commodities, loading, offers, RouteRatings.NONE);
+        Set.of(),
+        terminals,
+        Set.of(),
+        commodities,
+        loading,
+        offers.stream().map(offer -> offer.withSafetyMargin(safetyMargin)).toList(),
+        RouteRatings.NONE);
   }
 
   static LegTimes legs() {

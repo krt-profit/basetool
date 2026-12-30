@@ -80,6 +80,20 @@ jobs:
     permissions: {}
 
     steps:
+      - &egress-start
+        name: Load the pinned runner egress policy
+        id: egress
+        env:
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+          CI_EGRESS_APPROVALS: ${{ vars.CI_EGRESS_APPROVALS }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          curl -q --proto '=https' -fsS --max-time 25 --retry 2 -o "$policy" \
+            "https://raw.githubusercontent.com/krt-profit/basetool/$GITHUB_WORKFLOW_SHA/.github/scripts/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" start
+
       - name: Refuse to start without the release App's key
         env:
           HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
@@ -115,6 +129,7 @@ jobs:
           ' <<< "$matches")
           if [[ "$target" == '"absent"' ]]; then
             target=$(gh api --method POST "$git_api/refs" -f "ref=$ref" -f "sha=$MERGE_SHA")
+            echo "created=true" >> "$GITHUB_OUTPUT"
           fi
           jq -e --arg ref "$ref" '.ref == $ref' <<< "$target" >/dev/null
           object=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' <<< "$target")
@@ -129,9 +144,65 @@ jobs:
           fi
           echo "object=$object" >> "$GITHUB_OUTPUT"
 
+      - &egress-stop
+        name: Report destination counts and remove the egress policy
+        id: egress_result
+        if: ${{ always() && steps.egress.outputs.mode != '' }}
+        env:
+          POLICY_HASH: 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+          CI_EGRESS_MODE: ${{ steps.egress.outputs.mode }}
+        run: |
+          set -euo pipefail
+          policy="$RUNNER_TEMP/ci_egress.py"
+          printf '%s  %s\n' "$POLICY_HASH" "$policy" | sha256sum --check --status
+          python3 -I "$policy" finish
+
+      - name: Clean egress trial tag 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' && steps.tag.outputs.created == 'true' }}
+        run: echo 'Review this trial before enabling enforcement.'
+
+  collect:
+    name: Collect public release evidence
+    needs: [detect, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      staged: ${{ steps.handoff.outcome == 'success' }}
+    steps:
+      - name: Checkout the approved revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Wait for the approved tag workflow and select the public evidence
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: python3 .github/scripts/collect_evidence.py
+
+      - name: Hand off only the selected evidence
+        id: handoff
+        if: steps.collect.outputs.staged == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-proofs
+          path: ${{ runner.temp }}/proofs
+          overwrite: true
+          retention-days: 35
+          if-no-files-found: error
+
   publish:
     name: Publish the release and attest its assets
-    needs: [detect, tag]
+    needs: [detect, tag, collect]
+    if: >-
+      ${{ !cancelled() && needs.detect.result == 'success' &&
+      needs.tag.result == 'success' && needs.collect.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -183,18 +254,37 @@ jobs:
             --version "${VERSION}" --registry "${REGISTRY}" --owner "${IMAGE_OWNER}" > "$body"
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch this run's staged release evidence
+        id: fetch
+        if: needs.collect.outputs.staged == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-proofs
+          path: ${{ runner.temp }}/proofs
+
+      - name: Obtain the independent Sigstore trust roots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation trusted-root > "$RUNNER_TEMP/trusted-root.jsonl"
+
+      - *egress-start
+
       - name: Verify the tag and release state
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
+          STAGED: ${{ steps.fetch.outcome == 'success' }}
         run: python3 .github/scripts/publish_release.py plan
 
       - name: Attest the release assets
-        if: steps.plan.outputs.target != 'complete'
+        id: provenance
+        if: steps.plan.outputs.attest == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: |
+            release-evidence.json
             backend/docs/backend-bom.json
             backend/docs/backend-bom.xml
             frontend/docs/frontend-bom.json
@@ -204,10 +294,31 @@ jobs:
             keycloak-spi/docs/keycloak-spi-bom.json
             keycloak-spi/docs/keycloak-spi-bom.xml
 
+      - name: Verify the inventory and stage its final archive
+        if: steps.plan.outputs.attest == 'true'
+        env:
+          PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
+        run: python3 .github/scripts/publish_release.py stage
+
+      - name: Attest the exact archive for publication
+        id: package
+        if: steps.plan.outputs.target != 'complete'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ runner.temp }}/release-evidence.zip
+
       - name: Publish and verify the complete draft
+        id: release_write
         if: steps.plan.outputs.target != 'complete'
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ steps.notes.outputs.path }}
           DRAFT_TARGET: ${{ steps.plan.outputs.target }}
+          ZIP_PROVENANCE: ${{ steps.package.outputs.bundle-path }}
         run: python3 .github/scripts/publish_release.py publish
+
+      - *egress-stop
+
+      - name: Clean egress trial publish 204d60621a13627b122e5ca745fd3172ebee211a9d8a090de1d36842bafd3b7b
+        if: ${{ success() && steps.egress_result.outputs.clean == 'true' && steps.release_write.outcome == 'success' }}
+        run: echo 'Review this trial before enabling enforcement.'

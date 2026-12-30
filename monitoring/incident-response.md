@@ -2,6 +2,9 @@
 
 Look up the alert and its rule description in the [generated catalogue](alerts.md). The notes below add site-specific checks, recovery procedures and exceptions. For service-account commands, inhibition, notification timing and production access, see the [monitoring runbook](README.md#alert-response-runbook-alert--first-actions).
 
+For registry outages, unexpected dependency or signing changes and missing release evidence,
+follow [supply chain incident response](../docs/supply-chain-response.md) before retrying.
+
 ## Targets, host and databases
 
 ### TargetDown
@@ -251,6 +254,10 @@ A UEX/SC-Wiki catalogue sync has not succeeded in >48h. Check `/admin/sync-repor
 ### TradeRoutePriceSyncStale
 
 The hourly UEX commodity price job (`uex_price_sync`, REQ-TRADE-002) has had no complete run for more than 3 hours, or none since a start longer ago than that, while the UEX scheduler is on. The stored prices stay; `/materials` and the route tool show them with their age. Open the UEX tab of `/admin/sync-reports` and read the latest `COMMODITY_PRICE` attempt: `FAILED` points to the UEX read (correlate with `ExternalFetchErrors{source="uex"}`), `PARTIAL` to an empty or cut-off price list, a price without a commodity or terminal id, or rows that could not be stored (backend log). A price of a terminal the catalogue lacks does not hold the run back: it is skipped, and the report names the terminal („Terminal nicht im Katalog“) until the daily sweep adds it. The job waits for a running UEX or SC Wiki sweep on the shared sync lock, so a sweep that hangs holds it back too (`CatalogueAttemptRunningTooLong`). Correct the cause; the next run follows within the hour.
+
+### TradeRoutePriceRangeSyncStale
+
+The read of UEX's price ranges (`uex_price_range_sync`, REQ-TRADE-198) has had no complete run for more than 15 hours, or none since a start longer ago than that, while the UEX scheduler is on. It runs every five to seven hours and again within the hour after an incomplete run, so several runs in a row failed. Only the hints on how far a price moved are affected: the stored ranges stay, and no price, search or profit depends on them. Open the UEX tab of `/admin/sync-reports` and read the latest `COMMODITY_PRICE_RANGE` attempt: `PARTIAL` without a stored row points to `/game_versions` or to empty answers of `/commodities_prices`, `PARTIAL` with stored rows to single calls of it that failed or came back empty (the backend log names their terminals at `UEX sent no price ranges`; correlate with `ExternalFetchErrors{source="uex"}`, which stays quiet for an empty answer), `FAILED` to the database. After a patch the terminals that were not read keep the mark "before the patch" until they are read or reported again. The job waits for a running UEX or SC Wiki sweep on the shared sync lock, so a sweep that hangs holds it back too (`CatalogueAttemptRunningTooLong`). Correct the cause; the next run follows within the hour.
 
 ### TradeRouteSnapshotStale
 
@@ -1059,3 +1066,9 @@ The dead-man's switch — it **always** fires and routes only to the external he
 The repository owner follows [policy monitoring](../docs/ci-policy-monitor.md#alerts-and-recovery).
 Pause affected publication on unexplained drift. Restore complete fresh evidence and confirm
 the resolved notification before clearing the incident.
+
+### CiVerificationFailed / CiVerificationMissing / CiVerificationStale
+
+The repository owner follows [supply chain verification](../docs/ci-verification.md#response).
+Pause the affected publication, separate missing evidence from rejected subjects and require
+a complete new result before clearing the incident.

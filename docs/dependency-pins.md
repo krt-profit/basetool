@@ -14,11 +14,13 @@ Use this record to decide whether to move a dependency or drop an override. The 
 
 [Dependabot](../.github/dependabot.yml) covers Actions, Docker/Compose images, npm and the locked Python requirements (uv compiles each adjacent `.in` using the flags in the lockfile). Keycloak's library and image move together. refreshVersions proposes Gradle updates; [native tool updates](../.github/workflows/native-tool-updates.yml) handle `ruff`, `shfmt` and `node`. Verify the catalog against Maven Central and the plugin portal on a full sweep because refreshVersions can miss plugin, BOM and catalog entries.
 
+Use the final MapStruct 1.7.0 release in preference to its Beta1, Beta2 and RC1 proposals. Keep the runtime annotations and the processor on one catalog version.
+
 ## Held behind upstream
 
 | Entry | Reason | Revisit when |
 | --- | --- | --- |
-| `mapstruct` | Use the stable line; the candidate upgrade is a beta. | 1.7.0 final is released. |
+| `resteasy` | Keep the stable Keycloak-compatible line. Both 8.0.0.Alpha1 and 8.0.0.Alpha2 are previews. | A stable release is compatible with the Keycloak runtime. |
 | `postgres:` image major (`docker-compose.yml`, `docker-compose.sandbox.yml`, `TestImages.POSTGRES`, the backend's Testcontainers URL) | Major upgrades use a dedicated dump-and-restore release, normally starting with the first minor. Keycloak must also list the major for its database. Digest refreshes continue. [Upgrade procedure](postgres-major-upgrade.md) | 19.1 is released. |
 | Pinned JWKS and userinfo HTTP clients | Spring Security's JWKS builder and `DefaultOAuth2UserService` accept only `RestOperations` for the custom TLS client. The frontend's ID-token JWKS and userinfo clients and the ingest's JWKS decoder use `RestTemplate` despite its removal warning (REQ-SEC-024/-087; #3564, #3565). The backend, whose `compileJava` fails on any warning (ADR-0444), fetches its JWK set through `RestClientJwkSetSource` behind Nimbus's cache instead. | Spring Security ships a `RestClient` successor ([spring-security#19027](https://github.com/spring-projects/spring-security/issues/19027)); the backend then moves back to Spring Security's builder and drops `RestClientJwkSetSource`. |
 
@@ -38,7 +40,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | --- | --- | --- | --- |
 | `jackson-2-bom.version` and `jackson-bom.version` Boot BOM properties (`build-logic`, `basetool.dependency-management-conventions`, values from `jackson2` and `jackson3`) | Override both BOM properties where the dependency-management plugin applies, including support modules. Constraints conflict with the BOM's strict entries; Gradle properties alone are overwritten. Jackson 3 ships in all apps, Jackson 2 only in the backend. | CVE-2026-68497 (GHSA-q4xh-88c3-wmh7), CVE-2026-19032 (GHSA-wjgm-6hv5-3cvf), CVE-2026-83557 (GHSA-gx83-3vf8-gh7j); Dependabot #20, #23, #26; CVE-2026-91776 (GHSA-wv8q-qhhj-9h54), CVE-2026-91777 (GHSA-cxp5-3px4-pw24); Dependabot #33, #35, #36, #37; jackson-core CVE-2026-89425 (GHSA-7hhh-6rmp-j9qf), CVE-2026-89407 (GHSA-p6pp-m3f8-5c89), fixed in 2.21.7 and 3.1.7 | The Boot BOM manages ≥ 2.22.3 and ≥ 3.2.3. |
 | `springdocOpenapi` | Caps the per-locale OpenAPI cache under `Accept-Language` and prevents header leakage between requests. | — (not named individually) | Never go below 3.1.1. |
-| `protobuf` (keycloak-spi, `platform(libs.protobuf.bom)`) | The Maven graph the SPI compiles and tests against resolves protobuf-java 3.25.1 through Keycloak → vertx-grpc, and that graph is what the dependency submission and Dependabot read; without the floor the scan reports CVE-2024-7254. The floor follows the 4.x line the Keycloak image runs (26.8.4 ships protobuf-java 4.35.0 with grpc 1.81.0). The SPI JAR excludes the dependency. | CVE-2024-7254, Dependabot #12 | `keycloak` resolves protobuf-java ≥ 3.25.5 on its own. |
+| `protobuf` (keycloak-spi, `platform(libs.protobuf.bom)`) | The Maven graph the SPI compiles and tests against resolves protobuf-java 3.25.1 through Keycloak → vertx-grpc, and that graph is what the dependency submission and Dependabot read; without the floor the scan reports CVE-2024-7254. Skip 5.38.0-RC1. The floor follows the 4.x line the Keycloak image runs (26.8.4 ships protobuf-java 4.35.0 with grpc 1.81.0). The SPI JAR excludes the dependency. | CVE-2024-7254, Dependabot #12 | `keycloak` resolves protobuf-java ≥ 3.25.5 on its own. |
 | `jackson2Plugins` (`buildscript` constraint on jackson-databind in the root and the frontend, and a constraint of `build-logic/build.gradle.kts`) | Align Jackson 2 for CycloneDX, node-gradle and OpenAPI Generator on the root and frontend build classpaths with `jackson2`. | CVE-2026-68497, CVE-2026-19032, CVE-2026-83557; Dependabot #22, #25, #28; CVE-2026-91776, CVE-2026-91777; Dependabot #34, #38; CVE-2026-89425, CVE-2026-89407 (jackson-core 2.22.3) | These plugins bring jackson-databind ≥ 2.22.3 themselves. |
 | `jackson3` (`buildscript` constraint in the frontend, and a constraint of `build-logic/build.gradle.kts`) | Boot's buildpack plugin brings Jackson 3 onto the build classpath. Keep aligned with the runtime BOM override. | CVE-2026-68497, CVE-2026-19032, CVE-2026-83557; Dependabot #20, #23, #26; CVE-2026-91776, CVE-2026-91777; Dependabot #35, #37; CVE-2026-89425, CVE-2026-89407 (jackson-core 3.1.7) | `springBoot` brings tools.jackson ≥ 3.2.3 itself, with the Boot bump that drops `jackson-bom.version`. |
 | `handlebars` (frontend `buildscript` constraint) | OpenAPI Generator brings Handlebars onto the build classpath; generation uses Mustache. `handlebars-jackson2` stays at its last release, which has no advisory. | CVE-2026-55760, Dependabot #15 | `openapiGenerator` brings handlebars ≥ 4.5.2 itself. |
@@ -46,6 +48,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `commonsLang3` (a constraint of `build-logic/build.gradle.kts` and the frontend `buildscript`; the backend and ingest `buildscript` blocks are gone) | Boot buildpack → commons-compress requests a vulnerable version. Match the root and frontend build classpaths so the submitted dependency graph describes the version actually loaded; OpenAPI Generator's Handlebars requests its own version on the frontend classpath. | CVE-2025-48924, GHSA-j288-q9x7-2f5v, Dependabot #19 | `springBoot` brings commons-lang3 ≥ 3.18.0 itself (commons-compress 1.28.0 does). |
 | `overrides` in `.github/tools/markdownlint/package.json` (`katex`) | markdownlint → micromark-extension-math pulls a vulnerable KaTeX. Regenerate its lockfile with `npm install --package-lock-only`. Keep markdownlint-cli's globbing path clear of cli2 → micromatch → braces (GHSA-vfj7-8cjw-p6xm, stack exhaustion on nested patterns). | GHSA-238p-pmpm-9mq7 (CVE-2026-103923), Dependabot #48; GHSA-r4xh-jqrq-34v2, Dependabot #49; js-yaml `maxTotalMergeKeys` (5.0.0–5.4.0); GHSA-gfr2-rv44-r23c (CVE-2026-111758), Dependabot #53; GHSA-vfgh-jcmw-g37q (CVE-2026-111766), Dependabot #52; GHSA-g3hv-75wg-m249 (minimatch `< 11.0.1`) | markdownlint-cli brings katex ≥ 0.18.2 itself. |
 | `guava` (a constraint of `build-logic/build.gradle.kts`, the frontend `buildscript` and every declarable configuration of `basetool.java-conventions`) | Align Guava on the build and Keycloak classpaths; retain the backend's explicit dependency. | GHSA-xxph-c9ww-hj94 | Every tool and Keycloak bring guava ≥ 33.7.2-jre themselves; the backend's own dependency stays. |
+| `parsson` (keycloak-spi, dependency constraints) | Keycloak services bring in Parsson through JBoss Log Manager. Constrain the existing compile and test paths to the patched 1.1.x line. The provider JAR contains no Parsson classes. | [CVE-2026-9563](https://github.com/advisories/GHSA-q86x-4w7f-8hrm) | Remove when all three provider compile and test configurations independently select a patched release (at least 1.1.8) or drop Parsson. |
 | `opentelemetry` (keycloak-spi, `platform(libs.opentelemetry.bom)`) | Override Keycloak's Quarkus-managed OpenTelemetry for compilation and tests; the provider JAR does not embed it. Applications follow Boot. | CVE-2026-118259 (GHSA-ccrj-gw8r-854m) | `keycloak` resolves opentelemetry ≥ 1.67.0 on its own. |
 | `overrides` in `frontend/package.json` (`glob`) | Keeps HTMLHint's glob on its newest major; htmlhint 1.9.2 asks for `^13.0.6`, the v13-legacy line. The htmlhint command line calls `globStream`, which glob 15 dropped, so `lintHtml` runs HTMLHint through its library API ([`scripts/lint-html.mjs`](../frontend/scripts/lint-html.mjs)) and never starts that command line; run `lintHtml` and `testLintHtml`. Frontend lint tooling only. | GHSA-3g3m-2fjr-6pw4 (glob 9.0.0–13.0.6 and 14.0.0–14.0.1) | htmlhint asks for glob ≥ 15 itself. |
 | `overrides` in `frontend/package.json` (`htmlparser2`) | postcss-html 2.0.1 asks for htmlparser2 `^9.1.0`, which brings the vulnerable domutils 3. htmlparser2 12 uses domutils 4. Stylelint reads the inline styles of the templates through it; run `lintCssInline`. Frontend lint tooling only. | GHSA-42h4-gpjh-8xhf, Dependabot #72; GHSA-qx47-vpjg-465w, Dependabot #71; GHSA-pvqx-4ghw-x6gp, Dependabot #68 | postcss-html asks for htmlparser2 ≥ 11 itself. |
@@ -54,7 +57,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 
 | Entry | Reason | Revisit when |
 | --- | --- | --- |
-| `junit` (keycloak-spi only) | The SPI uses plain Gradle with no Boot BOM. Keep all modules on the same JUnit line. | Move together with the Boot bump that moves the managed JUnit. |
+| `junit` (keycloak-spi only) | The SPI uses plain Gradle with no Boot BOM. Keep all modules on the same JUnit line as Boot and skip the 6.2.0-M1 preview. | Move together with the Boot bump that moves the managed JUnit. |
 | `mockito` (keycloak-spi only) | The SPI has its own Mockito catalog pin. Its Byte Buddy must read the toolchain's class files without the experimental flag; the apps use Boot-managed Mockito. | Keep it at the newest release; its Byte Buddy must read the class-file version of the toolchain. |
 | `test-support`, `logging-support`, `technical-support`, `tls-support` | The Spring library convention imports the apps' Boot BOM and overrides; other dependencies use the catalog. | Review when changing the shared library convention. |
 | Java toolchain, the JDK of [`setup-jdk`](../.github/actions/setup-jdk/action.yml) and the `eclipse-temurin:27-*-alpine` images | Use the newest stable JDK within its six-month support window. [ADR-0398](adr/0398-the-stack-leaves-the-java-25-lts-for-java-27.md) | JDK 28 ships (March 2027) and a Spring Boot release supports it; Java 29 (LTS) follows in September 2027. |
@@ -81,7 +84,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `HADOLINT_VERSION`, `HADOLINT_SHA256` | [Repo lint](../.github/workflows/repo-lint.yml) | The `hadolint-linux-x86_64` release asset and its SHA-256 from the release's `checksums.sha256`. |
 | `GITLEAKS_VERSION`, `GITLEAKS_SHA256` | [Commit gates](../.github/workflows/commit-gates.yml) | The `gitleaks_<version>_linux_x64.tar.gz` release asset and its SHA-256 from the release's checksums file. |
 | `REDOC_VERSION`, `REDOC_INTEGRITY` | [Exchange docs](../.github/workflows/exchange-docs.yml) | The `redoc` npm tarball, fetched with `npm pack`; the integrity is its registry `dist.integrity` (sha512). `check_exchange_reference_render.py` opens the built page in the workflow, so a release that no longer renders fails the pull request. |
-| `COSIGN_RELEASE` | [Release](../.github/workflows/release-images.yml), [retag action](../.github/actions/retag-verified-digest/action.yml), [verify action](../.github/actions/verify-one-release/action.yml), [controller publisher](../.github/workflows/ansible-controller.yml), [host role](../ansible/roles/basetool_host/defaults/main.yml) | Passed as `cosign-release` to `sigstore/cosign-installer`, which verifies that release's signature with its own bootstrap cosign. Dependabot bumps the installer, never this value. Update all Cosign pins together. The host takes the `cosign-linux-amd64` SHA-256 from the release's `cosign_checksums.txt`. |
+| `COSIGN_RELEASE` | [Release](../.github/workflows/release-images.yml), [stable promotion](../.github/workflows/promote.yml), [testing promotion](../.github/workflows/promote-testing.yml), [verify action](../.github/actions/verify-one-release/action.yml), [controller publisher](../.github/workflows/ansible-controller.yml), [runtime bases](../.github/workflows/base-images.yml), [sandbox](../.github/workflows/sandbox-images.yml), [repository checks](../.github/workflows/repo-lint.yml), [host role](../ansible/roles/basetool_host/defaults/main.yml) | Passed as `cosign-release` to `sigstore/cosign-installer`, which verifies that release's signature with its own bootstrap cosign. Dependabot bumps the installer, never this value. Update all Cosign pins together. The host takes the `cosign-linux-amd64` SHA-256 from the release's `cosign_checksums.txt`. |
 | `LOKITOOL_VERSION`, `LOKITOOL_SHA256` | [Loki rule checker](../scripts/check-loki-rules.sh), [monitoring Compose](../docker-compose.monitoring.yml) | The `lokitool-linux-amd64.zip` asset of the grafana/loki release and its SHA-256 from the release's `SHA256SUMS`. Keep the version equal to the `grafana/loki` image in `docker-compose.monitoring.yml`, so the rules are linted with the LogQL parser the server runs. lokitool replaced the archived cortex-tools; `grafana/mimirtool` lints Mimir rules only. |
 | `RUNNER_IMAGE` | [Loki rule checker](../scripts/check-loki-rules.sh) | The sealed container (`--network none`) lokitool runs in. Re-resolve the `alpine:3` index digest with `docker buildx imagetools inspect`. |
 | `TEMURIN_VERSION`, `TEMURIN_LINUX_X64_SHA256` | [Setup action](../.github/actions/setup-jdk/action.yml) | The `OpenJDK27U-jdk_x64_linux_hotspot_<version>.tar.gz` asset of the adoptium/temurin27-binaries release. Moves by hand with the `eclipse-temurin:27-*-alpine` digests: [moving the JDK of CI](#moving-the-jdk-of-ci) (REQ-OPS-034, ADR-0208 Amendment 3). |
@@ -111,6 +114,46 @@ and ansible-lint 26.11.1. Update this combination with the lock and the pinned b
 4. After merge, check the signed image digest and the build attestation in the publisher run.
    Use the digest with the same controller input files. For rollback, select the reviewed
    earlier checkout with its corresponding signed digest.
+
+### Verifying CI tools
+
+**Python.** Change the reviewed direct pin in the relevant [input](../.github/requirements/)
+and rerun the exact `uv pip compile` command from its lock header. Review the resolved versions
+and wheel hashes together. Run the [installer](../.github/actions/setup-python-tools/install.py)
+with CPython 3.14, a profile (`pyyaml`, `zizmor` or `edge`) and a new destination. Run
+`.github/scripts/test_ci_tools.py` with that environment's Python for the `pyyaml` profile.
+The edge test uses an unprivileged user in its pinned [Python image](../scripts/check-edge-firewall.sh)
+and combines the PyYAML and Jinja2 locks. Move the image index digest, the setup action's
+interpreter, the runtime assertion and all affected lock headers together on a minor upgrade.
+Review a new `actions/setup-python` commit before replacing its full SHA.
+
+**Native tools.** Use a clean checkout and a signed-in GitHub CLI with
+[`gh release verify-asset`](https://cli.github.com/manual/gh_release_verify-asset) and
+[`gh attestation verify`](https://cli.github.com/manual/gh_attestation_verify), plus `gpgv`.
+Run `python3 .github/scripts/native_tool_updates.py --selftest` and
+`python3 .github/scripts/test_native_release_evidence.py`. Run
+`python3 .github/scripts/native_tool_updates.py propose` in the update worktree.
+Review the release notes, both platform digests and the catalog diff before running Gradle.
+Apply the same checks to a manual move, including a Node.js major change.
+
+| Publisher | Required evidence for Linux and Windows x86-64 |
+| --- | --- |
+| Ruff | Match both archives against their published digests and the tagged GitHub release attestation. Require SLSA v1 provenance from `astral-sh/ruff/.github/workflows/release.yml`. |
+| shfmt | Match both binaries against their published digests and the signed GitHub release attestation for the exact `mvdan/sh` tag. This proves release membership only. |
+| Node.js | Verify `SHASUMS256.txt.asc` with `gpgv` and the pinned active keyring. Compare the authenticated text with `SHASUMS256.txt` before using its platform digests. |
+
+For a Node.js key rotation, compare the [active release keys](https://github.com/nodejs/release-keys)
+and their fingerprints with the [Node.js release team](https://github.com/nodejs/node#release-keys).
+Check additions and removals, then pin the reviewed commit and keyring SHA-256 together in
+[`native_release_evidence.py`](../.github/scripts/native_release_evidence.py). Repeat the
+signature check on a current release. If a signer cannot be confirmed, keep the current pins.
+
+When evidence is missing, inspect the failing job and retry transient errors. The weekly
+updater has no checksum-only switch. A checksum from the same channel alone requires a
+separate owner-approved exception before a manual update. Record the tool, version,
+platform digests, missing evidence, compensating checks, reviewer and expiry in the decision
+and link it from the pin change. An exception never weakens subsequent automatic updates.
+JDK changes follow the separate [Temurin procedure](#moving-the-jdk-of-ci).
 
 ### Moving the JDK of CI
 

@@ -280,7 +280,10 @@ The [CI workflow](.github/workflows/ci.yml) runs `./gradlew build --continue
 three parallel jobs (the backend with its tests in two parts, and everything else) and one that checks
 the parts' completeness and coverage, whose verdict is the check *Build, Test & Lint*; on
 `main` in one job that takes over the merge group's build cache and writes the caches every other run
-reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. See the
+reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. Its
+full build serializes projects, uses at most two Gradle workers and has a 120-minute job budget.
+The job log samples available memory, free swap and disk space in KiB and the cumulative kernel
+OOM kill count every minute. A value of `-1` indicates an unavailable counter. See the
 [cache handoff and credential procedure](#gradle-cache-access). The build includes Spotless, Checkstyle,
 SpotBugs, the frontend asset linters and JS type check, the full JUnit
 suite, and the JaCoCo coverage report. Reports are uploaded as workflow
@@ -394,7 +397,9 @@ entry does no harm).
   into a commit of its own, listed in `.git-blame-ignore-revs`. Closing that pull
   request unmerged refuses its versions. A bump by hand, such as a new Node.js
   major line, takes both platforms' entries from those published digests too,
-  never from what `--write-verification-metadata` downloads.
+  never from what `--write-verification-metadata` downloads. The proposal and
+  publishing jobs must independently verify [release evidence](docs/dependency-pins.md#verifying-ci-tools)
+  before changing pins. Apply the same checks to manual updates.
 - **If CI still fails verification on a coordinate your machine never
   complained about**, the command ran on a warm cache somewhere; run it again as
   written, or in a Linux container, and commit what it adds.
@@ -457,7 +462,7 @@ all. Internal pull requests submit their own graph for comparison. Forks use man
 
 Tools a workflow installs outside Gradle are pinned by hash too: Python
 packages come from `--require-hashes` requirement files in
-[`.github/requirements/`](.github/requirements/) (zizmor, PyYAML,
+[`.github/requirements/`](.github/requirements/) (zizmor, PyYAML, Jinja2,
 ansible-core with ansible-lint), each compiled from the `<name>.in` beside it
 (the top-level pins, such as `ansible-core` plus `ansible-lint`) with
 `uv pip compile .github/requirements/<name>.in --universal --generate-hashes --python-version 3.14 --no-annotate -o .github/requirements/<name>.txt`.
@@ -554,6 +559,11 @@ runs both. Internal pull requests, forks and manual runs can restore task output
 configuration-cache key. The merge queue uploads only the task outputs it added. The protected
 `main` push checks the repository, event, commit and successful conclusion before consuming them.
 Read the takeover count or the full-build notice in that job. A cache miss requires no intervention.
+
+Run `python3 scripts/check-frontend-test-cache.py` when changing the frontend boot archive or
+the license test inputs. The probe uses the wrapper, a temporary frontend build directory and a
+separate cache. It expects a cache hit after changing only archive metadata, then verifies that
+missing and extra libraries fail the real license assertion. The regular test reports stay in place.
 
 **Moving the key is a separate owner operation.** Removing input references limits normal job use.
 A repository secret remains available to other workflows that request it. To enforce isolation

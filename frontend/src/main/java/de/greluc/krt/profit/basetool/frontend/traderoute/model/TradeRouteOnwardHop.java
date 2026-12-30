@@ -33,7 +33,8 @@ import java.util.UUID;
  * @param terminalName that terminal's name
  * @param placeName the name of its place, or {@code null} when nothing states one
  * @param cargo what it carries, the largest amount first
- * @param profit what it earns
+ * @param profit what it is expected to earn
+ * @param cautiousProfit what it earns with the safety margin
  * @param seconds how long it takes, or {@code null} when that is unknown
  */
 @DtoMirror
@@ -43,6 +44,7 @@ public record TradeRouteOnwardHop(
     String placeName,
     List<Cargo> cargo,
     BigDecimal profit,
+    BigDecimal cautiousProfit,
     Double seconds) {
 
   /**

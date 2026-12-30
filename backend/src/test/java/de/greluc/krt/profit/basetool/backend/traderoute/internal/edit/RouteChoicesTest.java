@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
@@ -187,14 +188,13 @@ class RouteChoicesTest {
   @Test
   void aForcedTerminalWithNothingButExpiredPricesSaysSo() {
     Instant expired = RouteWorld.NOW.minus(Duration.ofDays(16));
+    TradePrice ten = TradePrice.of(BigDecimal.TEN, null);
     world
         .terminals("G")
         .reports(
-            new TradeOfferFacts(
-                id("G"), id("ore"), null, null, null, BigDecimal.TEN, 500L, null, 3, expired))
+            new TradeOfferFacts(id("G"), id("ore"), null, null, null, ten, 500L, null, 3, expired))
         .reports(
-            new TradeOfferFacts(
-                id("F"), id("gas"), null, null, null, BigDecimal.TEN, 500L, null, 3, expired));
+            new TradeOfferFacts(id("F"), id("gas"), null, null, null, ten, 500L, null, 3, expired));
     EditDesk later = new EditDesk(world);
     RouteRequest forcing = three.withForcedTerminalIds(Set.of(id("F"), id("G")));
     RouteEdit edit = EditDesk.onto(later.plan(forcing, "A", "B"));

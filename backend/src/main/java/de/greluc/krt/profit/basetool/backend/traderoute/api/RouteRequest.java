@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.kernel.DtoConstraints;
 import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import de.greluc.krt.profit.basetool.technical.ExactIntegerDeserializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -41,6 +42,7 @@ import java.util.stream.Stream;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * A request for a trade route (REQ-TRADE-017, REQ-TRADE-020 to REQ-TRADE-026). Only the ship list
@@ -63,6 +65,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param avoided the jump connections and star systems the route must not take
  * @param plannedRuns how often the route is to be flown on today's stock, once when left out
  * @param stopTimes the stop times to compute with, or {@code null} for the member's own
+ * @param safetyMarginPercent how much dearer purchases and cheaper sales are planned, in percent of
+ *     the expected price (REQ-TRADE-200)
  */
 public record RouteRequest(
     @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
@@ -83,7 +87,11 @@ public record RouteRequest(
     @Valid RouteOfferFilters offers,
     @With @Valid RouteAvoidances avoided,
     @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns,
-    @With @Nullable @Valid RouteStopTimes stopTimes) {
+    @With @Nullable @Valid RouteStopTimes stopTimes,
+    @Min(0)
+        @Max(RouteRequestLimits.MAX_SAFETY_MARGIN_PERCENT)
+        @JsonDeserialize(using = ExactIntegerDeserializer.class)
+        Integer safetyMarginPercent) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
@@ -94,6 +102,10 @@ public record RouteRequest(
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
     avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
     plannedRuns = plannedRuns == null ? 1 : plannedRuns;
+    safetyMarginPercent =
+        safetyMarginPercent == null
+            ? RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT
+            : safetyMarginPercent;
   }
 
   /**
@@ -120,7 +132,8 @@ public record RouteRequest(
         RouteOfferFilters.DEFAULT,
         RouteAvoidances.DEFAULT,
         1,
-        null);
+        null,
+        RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT);
   }
 
   /**
