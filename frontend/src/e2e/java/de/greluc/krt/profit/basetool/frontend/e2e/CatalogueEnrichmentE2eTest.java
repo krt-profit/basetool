@@ -165,6 +165,9 @@ class CatalogueEnrichmentE2eTest {
         assertThat(recipe.locator("#krt-bp-detail-recipe")).containsText("E2E unlock mission");
         assertThat(recipe.locator("#krt-bp-detail-recipe .krt-bp-recipe-empty"))
             .hasText("No recipe data available.");
+        Locator search = recipe.locator("#krt-bp-q");
+        search.focus();
+        assertThat(search).isFocused();
 
         List<Page> viewers = List.of(material, item, hangar, recipe);
         for (Page viewer : viewers) {
@@ -186,6 +189,7 @@ class CatalogueEnrichmentE2eTest {
         assertThat(recipe.locator("#krt-bp-detail-recipe")).containsText("E2E unlock mission");
         assertThat(recipe.locator("#krt-bp-detail-recipe")).containsText("E2E-BUILD-B");
         assertThat(recipe.locator("#krt-bp-detail-recipe .krt-bp-recipe-empty")).isVisible();
+        assertThat(search).isFocused();
         assertThat(material.getByTestId("material-wiki-mining"))
             .not()
             .hasAttribute("data-source-snapshot", "old");

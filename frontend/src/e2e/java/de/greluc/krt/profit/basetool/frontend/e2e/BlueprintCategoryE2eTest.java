@@ -113,12 +113,17 @@ class BlueprintCategoryE2eTest {
       pill.click();
       page.waitForCondition(() -> pending.get() != null);
       row.focus();
-      pending
-          .get()
-          .fulfill(
-              new Route.FulfillOptions().setContentType("text/html").setBody("<p>Updated</p>"));
+      var updated =
+          new Route.FulfillOptions().setContentType("text/html").setBody("<p>Updated</p>");
+      pending.getAndSet(null).fulfill(updated);
       assertThat(pill).isVisible();
       assertThat(row).isFocused();
+      page.locator("#krt-bp-q").focus();
+      pill.click();
+      page.waitForCondition(() -> pending.get() != null);
+      pending.get().fulfill(updated);
+      assertThat(page.locator("#krt-bp-list")).hasText("Updated");
+      assertThat(pill).isHidden();
     }
   }
 
