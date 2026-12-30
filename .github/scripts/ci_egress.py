@@ -187,6 +187,25 @@ class EmptyAnswer(ValueError):
 class InvalidAddress(ValueError):
     """A service answer failed address validation."""
 
+    def __init__(self, group, address=None):
+        family = f"ipv{address.version}" if address is not None else "unknown"
+        super().__init__(f"dns-address {group} {family} {address_failure(address)}")
+
+
+def address_failure(address):
+    """Distinguish rejected answers using only fixed classes."""
+    if address is None:
+        return "malformed"
+    if address.is_multicast:
+        return "multicast"
+    if address.is_unspecified:
+        return "unspecified"
+    if address.is_loopback:
+        return "loopback"
+    if address.is_link_local:
+        return "link-local"
+    return "non-global"
+
 
 def resolver_targets(resolvers):
     """Build DNS grants for the configured nameservers."""
@@ -269,9 +288,9 @@ def resolve_services(key, env, *, retry=False):
             try:
                 ip = ipaddress.ip_address(addr[0])
             except ValueError as error:
-                raise InvalidAddress from error
+                raise InvalidAddress(group) from error
             if not ip.is_global or ip.is_multicast:
-                raise InvalidAddress
+                raise InvalidAddress(group, ip)
             targets[ip] = group
     return targets
 
@@ -423,13 +442,14 @@ def resolution_failure(error):
         return {socket.EAI_AGAIN: "dns-temporary", socket.EAI_NONAME: "dns-name"}.get(
             error.errno, "dns-other"
         )
+    if isinstance(error, InvalidAddress):
+        return str(error)
     if isinstance(error, TimeoutError):
         return "dns-timeout"
     return {
         InvalidResolver: "resolver-config",
         InvalidEndpoint: "endpoint",
         EmptyAnswer: "dns-empty",
-        InvalidAddress: "dns-address",
     }.get(type(error), "dns-system")
 
 
