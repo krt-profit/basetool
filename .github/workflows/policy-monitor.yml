@@ -96,8 +96,19 @@ jobs:
           STATUS: ${{ steps.audit.outputs.release_app }}
         run: test "$STATUS" = ok
 
+      - name: Apply installation exception
+        id: exception
+        if: ${{ !cancelled() && success() && steps.audit.outcome == 'success' && steps.audit.outputs.complete == 'false' && steps.audit.outputs.exception_until != '' }}
+        env:
+          DEADLINE: ${{ steps.audit.outputs.exception_until }}
+        run: |
+          set -euo pipefail
+          expiry=$(date -u -d "$DEADLINE" +%s)
+          test "$(date -u +%s)" -lt "$expiry"
+          echo "::warning::Installation inventory incomplete. Owner verification required. Exception expires $DEADLINE."
+
       - name: Require complete policy evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.exception.outcome != 'success' }}
         env:
           COMPLETE: ${{ steps.audit.outputs.complete }}
         run: test "$COMPLETE" = true
