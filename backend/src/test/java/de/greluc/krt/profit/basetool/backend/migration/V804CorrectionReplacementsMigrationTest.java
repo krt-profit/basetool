@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.jetbrains.annotations.NotNull;
@@ -57,6 +58,54 @@ class V804CorrectionReplacementsMigrationTest {
             postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     migrateTo("799");
     jdbc = new JdbcTemplate(source);
+  }
+
+  @Test
+  void matchesLargeReportsWithinTheStatementBudget() {
+    UUID run = importRun();
+    int items = 1_250;
+    jdbc.update(
+        """
+        WITH items AS MATERIALIZED (
+            SELECT gen_random_uuid() AS guid FROM generate_series(1, ?)
+        ), corrections AS (
+            INSERT INTO p4k_correction (id, created_at, updated_at, kind, record_guid, field_path,
+                       source, corrected_value, last_seen_raw_value, reason_de, reason_en,
+                       created_by, last_applied_run_id)
+            SELECT gen_random_uuid(), now(), now(), 'ITEM', guid, path,
+                   'CURATOR', '2', '1', 'Grund.', 'Reason.', ?, ?
+            FROM items CROSS JOIN (VALUES ('grade'), ('ports.ports[0].maxSize')) AS fields(path)
+            RETURNING record_guid, field_path, last_applied_run_id
+        )
+        INSERT INTO p4k_import_change (id, run_id, kind, guid, change_type, field_name,
+                                       position, old_value, new_value)
+        SELECT gen_random_uuid(), last_applied_run_id, 'ITEM', record_guid, 'CORRECTED', field_path,
+               row_number() OVER (ORDER BY record_guid, field_path) - 1, '1',
+               CASE field_path WHEN 'grade' THEN '3' ELSE '2' END
+        FROM corrections
+        """,
+        items,
+        curator,
+        run);
+    jdbc.execute("ANALYZE p4k_correction");
+    jdbc.execute("ANALYZE p4k_import_change");
+    Properties options = new Properties();
+    options.setProperty("options", "-c statement_timeout=30s");
+    source.setConnectionProperties(options);
+
+    migrateTo("805");
+
+    assertThat(
+            jdbc.queryForMap(
+                """
+                SELECT count(*) FILTER (WHERE field_path = 'grade' AND replacement_pending
+                                             AND placement_path IS NULL) AS pending,
+                       count(*) FILTER (WHERE field_path = 'ports.ports[0].maxSize'
+                                             AND NOT replacement_pending AND placement_path = field_path) AS placed
+                FROM p4k_correction
+                """))
+        .containsEntry("pending", (long) items)
+        .containsEntry("placed", (long) items);
   }
 
   @Test

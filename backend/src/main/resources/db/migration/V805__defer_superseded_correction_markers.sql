@@ -1,35 +1,26 @@
-WITH RECURSIVE live AS (
+-- Analyze the retained report separately so the recursive joins see the actual input size.
+CREATE TEMPORARY TABLE _v805_live ON COMMIT DROP AS
     SELECT id, last_applied_run_id AS run_id, kind, record_guid AS guid, source, field_path,
            field_path || COALESCE('[' || list_index || ']', '') AS field_name,
            corrected_value
     FROM p4k_correction
-    WHERE last_applied_run_id IS NOT NULL AND lifted_at IS NULL AND NOT replacement_pending
-), steps AS MATERIALIZED (
+    WHERE last_applied_run_id IS NOT NULL AND lifted_at IS NULL AND NOT replacement_pending;
+ANALYZE _v805_live;
+
+CREATE TEMPORARY TABLE _v805_steps ON COMMIT DROP AS
     SELECT run_id, kind, guid, position, field_name, old_value, new_value
     FROM p4k_import_change
-    JOIN (SELECT DISTINCT run_id, kind, guid FROM live) AS records USING (run_id, kind, guid)
-    WHERE change_type = 'CORRECTED'
-), observations AS (
-    SELECT live.id, run_id, kind, guid, field_name, steps.position,
-           -- Game texts omit both values. The report cuts JSON at 255 Java UTF-16 code units.
-           ((steps.old_value IS NULL AND steps.new_value IS NULL)
-            OR steps.new_value = live.corrected_value
-            OR (starts_with(live.corrected_value, steps.new_value)
-                AND length(steps.new_value)
-                    + regexp_count(steps.new_value COLLATE "C", '[^\u0001-\uFFFF]') = 255)
-           ) AS possible_match
-    FROM live
-    JOIN steps USING (run_id, kind, guid, field_name)
-), targets AS (
-    SELECT id, bool_or(possible_match) AS matched
-    FROM observations
-    GROUP BY id
-), parsed AS (
+    JOIN (SELECT DISTINCT run_id, kind, guid FROM _v805_live) AS records USING (run_id, kind, guid)
+    WHERE change_type = 'CORRECTED';
+ANALYZE _v805_steps;
+
+CREATE TEMPORARY TABLE _v805_paths ON COMMIT DROP AS
+WITH RECURSIVE parsed AS (
     SELECT run_id, kind, guid, position, field_name, new_value, address.*,
            max(position) FILTER (WHERE new_value = 'null' AND right(field_name, 1) = ']')
                OVER (PARTITION BY run_id, kind, guid ORDER BY position
                      GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS previous_removal
-    FROM steps
+    FROM _v805_steps
     CROSS JOIN LATERAL (
         SELECT count(*)::integer AS path_length,
                array_agg(part[1] ORDER BY depth) AS components,
@@ -57,7 +48,7 @@ WITH RECURSIVE live AS (
     FROM rewound AS candidate
     JOIN parsed AS removed USING (run_id, kind, guid)
     WHERE removed.position = candidate.previous_removal
-), ambiguous AS (
+), ambiguous AS MATERIALIZED (
     -- The report cannot equate a named parent with the position of a nested removal.
     SELECT DISTINCT target.run_id, target.kind, target.guid, target.position
     FROM parsed AS target JOIN parsed AS removed USING (run_id, kind, guid)
@@ -66,25 +57,43 @@ WITH RECURSIVE live AS (
       AND removed.indices[removed.path_length] <= target.indices[removed.path_length]
       AND (array_to_string(removed.selector_keys, '') <> ''
            OR array_to_string(target.selector_keys[1:removed.path_length - 1], '') <> '')
-), paths AS (
-    SELECT run_id, kind, guid, position, field_name, path_length, parsed.components,
-           COALESCE(new_value = 'null' AND right(field_name, 1) = ']', FALSE) AS removal,
-           CASE WHEN ambiguous.position IS NULL THEN rewound.indices END AS indices,
-           selector_keys, selector_values,
-           ambiguous.position IS NOT NULL OR rewound.indices IS DISTINCT FROM parsed.indices AS shifted
-    FROM parsed JOIN rewound USING (run_id, kind, guid, position)
-    LEFT JOIN ambiguous USING (run_id, kind, guid, position)
-    WHERE rewound.previous_removal IS NULL
+)
+SELECT run_id, kind, guid, position, field_name, path_length, parsed.components,
+       COALESCE(new_value = 'null' AND right(field_name, 1) = ']', FALSE) AS removal,
+       CASE WHEN ambiguous.position IS NULL THEN rewound.indices END AS indices,
+       selector_keys, selector_values,
+       ambiguous.position IS NOT NULL OR rewound.indices IS DISTINCT FROM parsed.indices AS shifted
+FROM parsed JOIN rewound USING (run_id, kind, guid, position)
+LEFT JOIN ambiguous USING (run_id, kind, guid, position)
+WHERE rewound.previous_removal IS NULL;
+CREATE INDEX ON _v805_paths (run_id, kind, guid, position);
+ANALYZE _v805_paths;
+
+WITH observations AS (
+    SELECT live.id, run_id, kind, guid, field_name, steps.position,
+           -- Game texts omit both values. The report cuts JSON at 255 Java UTF-16 code units.
+           ((steps.old_value IS NULL AND steps.new_value IS NULL)
+            OR steps.new_value = live.corrected_value
+            OR (starts_with(live.corrected_value, steps.new_value)
+                AND length(steps.new_value)
+                    + regexp_count(steps.new_value COLLATE "C", '[^\u0001-\uFFFF]') = 255)
+           ) AS possible_match
+    FROM _v805_live AS live
+    JOIN _v805_steps AS steps USING (run_id, kind, guid, field_name)
+), targets AS (
+    SELECT id, bool_or(possible_match) AS matched
+    FROM observations
+    GROUP BY id
 ), redirected AS (
     -- A shifted or renamed selector can reach an entry whose original raw value is absent.
     SELECT observations.id
-    FROM observations JOIN paths USING (run_id, kind, guid, field_name, position)
+    FROM observations JOIN _v805_paths AS paths USING (run_id, kind, guid, field_name, position)
     WHERE observations.possible_match AND paths.shifted
     UNION
     SELECT observations.id
     FROM observations
-    JOIN paths AS selected USING (run_id, kind, guid, field_name, position)
-    JOIN paths AS prior USING (run_id, kind, guid)
+    JOIN _v805_paths AS selected USING (run_id, kind, guid, field_name, position)
+    JOIN _v805_paths AS prior USING (run_id, kind, guid)
     CROSS JOIN LATERAL generate_subscripts(selected.selector_keys, 1) AS selector(depth)
     WHERE observations.possible_match AND prior.position < selected.position
       AND selected.selector_keys[depth] IS NOT NULL
@@ -97,8 +106,8 @@ WITH RECURSIVE live AS (
 ), superseded AS (
     SELECT DISTINCT observations.id
     FROM observations
-    JOIN paths AS earlier USING (run_id, kind, guid, field_name, position)
-    JOIN paths AS later USING (run_id, kind, guid)
+    JOIN _v805_paths AS earlier USING (run_id, kind, guid, field_name, position)
+    JOIN _v805_paths AS later USING (run_id, kind, guid)
     WHERE observations.possible_match AND later.position > earlier.position
       AND later.components = earlier.components[1:later.path_length]
       -- A later removal at the same depth always consumes another entry.
@@ -112,7 +121,7 @@ WITH RECURSIVE live AS (
               AND earlier.selector_values[depth] <> later.selector_values[depth]
               AND NOT EXISTS (
                   SELECT 1
-                  FROM paths AS mutation
+                  FROM _v805_paths AS mutation
                   WHERE (mutation.run_id, mutation.kind, mutation.guid) =
                         (earlier.run_id, earlier.kind, earlier.guid)
                     AND mutation.position >= earlier.position AND mutation.position < later.position
@@ -124,7 +133,7 @@ WITH RECURSIVE live AS (
       )
 ), uncertain AS (
     SELECT DISTINCT live.id
-    FROM live JOIN steps USING (run_id, kind, guid)
+    FROM _v805_live AS live JOIN _v805_steps AS steps USING (run_id, kind, guid)
     WHERE live.field_path LIKE '%[%'
       AND split_part(split_part(steps.field_name, '[', 1), '.', 1)
           = split_part(split_part(live.field_path, '[', 1), '.', 1)
@@ -149,7 +158,7 @@ WITH RECURSIVE live AS (
     SELECT live.id, (source = 'CURATOR' AND NOT targets.matched)
                     OR superseded.id IS NOT NULL OR redirected.id IS NOT NULL AS pending,
            CASE WHEN field_path LIKE '%[%' AND uncertain.id IS NULL THEN field_path END AS placement
-    FROM live
+    FROM _v805_live AS live
     JOIN targets USING (id)
     LEFT JOIN superseded USING (id)
     LEFT JOIN redirected USING (id)

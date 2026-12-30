@@ -5151,8 +5151,12 @@ A target change after an APPLY keeps the last applying run and the raw observati
 Changing the reason alone updates a visible marker immediately. V804 identifies outstanding
 curator edits through the changed fields recorded after that run in the catalogue audit trail.
 The scmdb overlay updates its values within the APPLY itself.
-V805 checks the order and targets of retained correction reports. An applied
-target that contradicts the current replacement keeps its marker hidden even if the
+V805 checks the order and targets of retained correction reports. It compares steps
+within the same import run, record kind and GUID. The migration stages active corrections,
+relevant steps and their resolved paths in temporary tables that expire at commit.
+The upgrade test covers 2,500 steps across 1,250 items under a 30-second limit per statement.
+
+An applied target that contradicts the current replacement keeps its marker hidden even if the
 audit event has expired. Redacted values and a shared truncated prefix alone cannot
 establish such a mismatch. A fresh APPLY records the full observation.
 
