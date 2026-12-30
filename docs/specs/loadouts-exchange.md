@@ -544,6 +544,8 @@ answers none of them with a `500`. The published documents state every limit.
 **Acceptance**
 
 - [x] The contract test pins every schema, and `:frontend:checkExchangeDocs` passes with the new pages.
+- [x] Crafted qualities in the write, loadout and feed examples retain their original recipe positions
+  through the backend's conversion in both directions (REQ-P4K-027). *`ExchangeLoadoutQualityFixturesTest`*
 
 #### REQ-LXCH-013 — The exchange's counters cover loadouts
 
