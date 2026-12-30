@@ -46,8 +46,10 @@ navigation with a back button in the pane.
 
 The category of each output comes from its catalogue type, subtype, classification and kind.
 Sights, magazines and other attachments are distinct, as are personal weapons, tools, quantum
-drives, vehicle weapons, other vehicle components, armor, clothing and consumables. Unresolved
-and unclassified outputs remain under **Other**. The list reads these facts in bulk without
+drives, vehicle weapons, other vehicle components, armor, clothing and consumables. When the
+catalogue cannot classify a product, the eight exact starter names (REQ-INV-017) retain their
+curated weapon, magazine or armor category in both lists. All remaining unclassified products
+appear under **Other**. The list reads these facts in bulk without
 loading recipes. Choosing a category narrows the search and craftability results immediately.
 The selection survives list swaps. A hidden selection moves to the first match or clears
 when no match remains. Removing the category chip keeps the other controls unchanged.

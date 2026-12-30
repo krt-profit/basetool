@@ -151,6 +151,19 @@ class PersonalBlueprintServiceTest {
   }
 
   @Test
+  void starterWithoutCatalogueLinkKeepsItsKnownCategory() {
+    PersonalBlueprint entity =
+        PersonalBlueprint.builder().productKey("p4-ar rifle").productName("P4-AR Rifle").build();
+    when(repository.findAllByOwnerUserId(eq(SUB), any()))
+        .thenReturn(new PageImpl<>(List.of(entity)));
+    when(mapper.toResponse(eq(entity), anyBoolean(), any(), any())).thenReturn(sampleResponse());
+
+    service.listOwn(SUB, null, PageRequest.of(0, 10));
+
+    verify(mapper).toResponse(eq(entity), anyBoolean(), any(), eq(BlueprintCategory.WEAPONS));
+  }
+
+  @Test
   void listOwn_withQuery_usesNameContainsFilter() {
     when(repository.findAllByOwnerUserIdAndProductNameContainingIgnoreCase(
             eq(SUB), eq("arc"), any()))

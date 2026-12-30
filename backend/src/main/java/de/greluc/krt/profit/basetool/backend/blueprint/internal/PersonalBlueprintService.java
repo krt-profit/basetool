@@ -592,7 +592,7 @@ public class PersonalBlueprintService {
         entity,
         !defaultBlueprintKeyService.isDefault(entity.getProductKey()),
         clientId == null ? null : clientNames.get(clientId),
-        category);
+        DefaultBlueprintCatalog.categoryFor(entity.getProductName(), category));
   }
 
   /**

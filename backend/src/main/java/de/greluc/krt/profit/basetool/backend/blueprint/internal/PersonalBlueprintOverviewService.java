@@ -113,7 +113,9 @@ public class PersonalBlueprintOverviewService {
     if (category != null) {
       Set<String> matchingFamilies =
           personalBlueprintRepository.findOutputsByOwnerUserIdIn(ownerUserIds).stream()
-              .filter(output -> output.category() == category)
+              .filter(output ->
+                  DefaultBlueprintCatalog.categoryFor(output.productName(), output.category())
+                      == category)
               .map(output -> familyResolver.familyKey(output.productName()))
               .collect(Collectors.toSet());
       byKey.keySet().retainAll(matchingFamilies);

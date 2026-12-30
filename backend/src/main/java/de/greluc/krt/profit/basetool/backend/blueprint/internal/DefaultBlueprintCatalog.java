@@ -19,30 +19,42 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
-import java.util.List;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import java.util.Map;
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-/**
- * The blueprint products every Star Citizen account starts with unlocked (REQ-INV-016), used only
- * as the one-time seed of the admin-managed {@code default_blueprint} table (REQ-INV-017).
- *
- * <p>Names are the display spellings of the external blueprint manager (scmbd.net).
- */
+/** Curated starter products for the one-time seed and catalogue-independent filtering. */
 public final class DefaultBlueprintCatalog {
 
-  /**
-   * Display names of the default starter blueprints (scmbd.net spelling). Insertion order is
-   * irrelevant — identity is the product key.
-   */
-  public static final List<String> STARTER_PRODUCT_NAMES =
-      List.of(
-          "S-38 Magazine (20 cap)",
-          "P4-AR Magazine (40 cap)",
-          "Field Recon Suit Arms",
-          "Field Recon Suit Core",
-          "Field Recon Suit Helmet",
-          "Field Recon Suit Legs",
-          "S-38 Pistol",
-          "P4-AR Rifle");
+  private static final Map<String, BlueprintCategory> STARTERS =
+      Map.of(
+          "S-38 Magazine (20 cap)", BlueprintCategory.MAGAZINES,
+          "P4-AR Magazine (40 cap)", BlueprintCategory.MAGAZINES,
+          "Field Recon Suit Arms", BlueprintCategory.ARMOR,
+          "Field Recon Suit Core", BlueprintCategory.ARMOR,
+          "Field Recon Suit Helmet", BlueprintCategory.ARMOR,
+          "Field Recon Suit Legs", BlueprintCategory.ARMOR,
+          "S-38 Pistol", BlueprintCategory.WEAPONS,
+          "P4-AR Rifle", BlueprintCategory.WEAPONS);
+
+  /** Starter display names in the external blueprint manager's spelling (REQ-INV-017). */
+  static final Set<String> STARTER_PRODUCT_NAMES = STARTERS.keySet();
 
   private DefaultBlueprintCatalog() {}
+
+  /**
+   * Supplies a curated category only for an unclassified starter product.
+   *
+   * @param productName exact display name
+   * @param category category derived from the catalogue
+   * @return the effective filter category
+   */
+  static @NotNull BlueprintCategory categoryFor(
+      @Nullable String productName, @NotNull BlueprintCategory category) {
+    return category == BlueprintCategory.OTHER && productName != null
+        ? STARTERS.getOrDefault(productName, category)
+        : category;
+  }
 }

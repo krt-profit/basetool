@@ -183,6 +183,37 @@ class PersonalBlueprintOverviewServiceTest {
   }
 
   @Test
+  void startersUseCuratedCategoriesOnlyWhenTheCatalogueCannotClassifyThem() {
+    when(requestScopeResolver.currentOversightScope())
+        .thenReturn(new ScopePredicate(true, null, Set.of()));
+    Set<UUID> owners = Set.of(USER_1);
+    when(personalBlueprintRepository.findAllDistinctOwnerUserIds()).thenReturn(owners);
+    var products =
+        List.of(
+            new BlueprintOutput("a", "S-38 Pistol", null, null, null, null),
+            new BlueprintOutput("b", "S-38 Magazine (20 cap)", null, null, null, null),
+            new BlueprintOutput("c", "Field Recon Suit Arms", null, null, null, null),
+            new BlueprintOutput("d", "P4-AR Rifle", "Tool", null, null, null),
+            new BlueprintOutput("e", "Unknown Rifle", null, null, null, null));
+    when(personalBlueprintRepository.findOwnerProductByOwnerUserIdIn(owners))
+        .thenReturn(products.stream().map(p -> op(p.productName(), USER_1)).toList());
+    when(personalBlueprintRepository.findOutputsByOwnerUserIdIn(owners)).thenReturn(products);
+
+    for (var category :
+        List.of(
+            BlueprintCategory.WEAPONS,
+            BlueprintCategory.MAGAZINES,
+            BlueprintCategory.ARMOR,
+            BlueprintCategory.TOOLS,
+            BlueprintCategory.OTHER)) {
+      assertEquals(
+          1,
+          service.listAvailableBlueprints(byName(), null, category).getTotalElements(),
+          category.name());
+    }
+  }
+
+  @Test
   void categoryCombinesWithSearchBeforePagingAndKeepsFamilyCounts() {
     when(requestScopeResolver.currentOversightScope())
         .thenReturn(new ScopePredicate(true, null, Set.of()));
