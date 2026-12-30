@@ -8,6 +8,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -179,13 +180,104 @@ def destinations(key, env, resolvers):
                 targets[ip, proto, 53] = "dns"
     if not targets:
         raise ValueError("missing resolver")
+    for ip, group in resolve_services(key, env).items():
+        targets[ip, "tcp", 443] = group
+    return targets
+
+
+def resolve_services(key, env):
+    """Use the same service precedence for shared addresses at every boundary."""
+    targets = {}
     for host, group in endpoints(key, env).items():
-        for *_, addr in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
+        answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        if not answers:
+            raise ValueError("missing DNS answers")
+        for *_, addr in answers:
             ip = ipaddress.ip_address(addr[0])
             if not ip.is_global or ip.is_multicast:
                 raise ValueError("unexpected service address")
-            targets[ip, "tcp", 443] = group
+            targets[ip] = group
     return targets
+
+
+def installed_services():
+    """Read host-specific HTTPS grants from the two private chains in memory."""
+    services = {}
+    for version, tool in zip((4, 6), TOOLS):
+        listing = kernel(tool, "--wait", "5", "-S", CHAIN)
+        lines = listing.splitlines()
+        terminal = ["--comment", "dst-other", "-j", "RETURN"]
+        if not lines or shlex.split(lines[-1])[-4:] != terminal:
+            raise ValueError("incomplete private chain")
+        for line in lines[:-1]:
+            fields = shlex.split(line)
+            if "--dport" not in fields:
+                continue
+            if fields[fields.index("--dport") + 1] != "443" or fields[-2:] != ["-j", "RETURN"]:
+                continue
+            label = fields[fields.index("--comment") + 1]
+            group = label.removeprefix("dst-")
+            address = ipaddress.ip_interface(fields[fields.index("-d") + 1])
+            if (
+                not label.startswith("dst-")
+                or group not in SERVICES
+                or address.version != version
+                or address.network.num_addresses != 1
+                or address.ip in services
+            ):
+                raise ValueError("invalid service rule")
+            services[address.ip] = group
+    if not services:
+        raise ValueError("missing service rules")
+    return services
+
+
+def dns_changes(key, env):
+    """Compare effective service assignments without retaining either address set."""
+    try:
+        installed = installed_services()
+    except OBSERVATION_ERRORS + (IndexError,):
+        return "unavailable rules"
+    try:
+        current = resolve_services(key, env)
+    except OBSERVATION_ERRORS:
+        return "unavailable resolver"
+    added = Counter(group for _, group in current.items() - installed.items())
+    removed = Counter(group for _, group in installed.items() - current.items())
+    return (
+        ", ".join(
+            f"{group} added={added[group]} removed={removed[group]}"
+            for group in SERVICES
+            if added[group] or removed[group]
+        )
+        or "unchanged"
+    )
+
+
+def observe_dns():
+    """Bound the entire diagnostic including blocking system resolver calls."""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", __file__, "dns"],
+            check=True,
+            text=True,
+            capture_output=True,
+            timeout=15,
+        ).stdout.strip()
+    except subprocess.TimeoutExpired:
+        result = "unavailable timeout"
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        result = "unavailable reader"
+    change = rf"(?:{'|'.join(SERVICES)}) added=[0-9]+ removed=[0-9]+"
+    if result not in {
+        "unchanged",
+        "unavailable resolver",
+        "unavailable rules",
+        "unavailable timeout",
+    } and not all(re.fullmatch(change, entry) for entry in result.split(", ")):
+        result = "unavailable reader"
+    print(f"Egress DNS · {result}")
+    return not result.startswith("unavailable")
 
 
 def rules(version, targets, block, uid):
@@ -253,8 +345,10 @@ def start(key, env, uid):
     """Only allow observation failures to continue without an active guard."""
     block = enforce(key, env)
     installed = []
+    phase = "resolver"
     try:
         targets = destinations(key, env, Path("/etc/resolv.conf").read_text())
+        phase = "rules"
         for version, tool in zip((4, 6), TOOLS):
             apply(tool, rules(version, targets, block, uid))
             installed.append(tool)
@@ -262,6 +356,7 @@ def start(key, env, uid):
         remove(installed, uid)
         if block:
             raise
+        print(f"Egress setup unavailable {phase}")
         print(UNAVAILABLE)
         return "unavailable"
     return "enforce" if block else "report"
@@ -291,17 +386,19 @@ def counters(tool, uid):
     return counts
 
 
-def observe_interval(key, uid, *, final):
+def observe_interval(key, uid, mode, *, final):
     """Report differences between cumulative snapshots without resetting enforcement counters."""
+    available = mode != "report" or observe_dns()
     families = [counters(tool, uid) for tool in TOOLS]
     values = [counts.get(group, 0) for counts in families for group in GROUPS]
     previous = os.environ.get("CI_EGRESS_SNAPSHOT")
-    state = json.loads(previous) if previous is not None else [0, [0] * len(values)]
-    if not isinstance(state, list) or len(state) != 2:
+    state = json.loads(previous) if previous is not None else [0, [0] * len(values), True]
+    if not isinstance(state, list) or len(state) != 3:
         raise ValueError("invalid interval state")
-    index, before = state
+    index, before, complete = state
     if (
-        type(index) is not int
+        type(complete) is not bool
+        or type(index) is not int
         or not 0 <= index < OPERATIONS[key]
         or final != (index + 1 == OPERATIONS[key])
         or not isinstance(before, list)
@@ -317,14 +414,17 @@ def observe_interval(key, uid, *, final):
         for label, value, prior in zip(labels, values, before)
         if value > prior
     )
+    complete = complete and available
     if not final:
-        save_interval([index + 1, values])
+        save_interval([index + 1, values, complete])
+    if not available:
+        print(UNAVAILABLE)
     print(f"Egress interval {index + 1} · {delta or 'no new packets'}")
     total = Counter()
     for counts in families:
         total.update(counts)
     total["other"] += total.pop("unclassifiedhttps", 0) + total.pop("unclassifieddns", 0)
-    return total
+    return total, complete
 
 
 def port_class(group):
@@ -347,11 +447,12 @@ def sample(key, mode, uid):
     if mode not in {"report", "enforce"}:
         raise ValueError("invalid mode")
     try:
-        observe_interval(key, uid, final=False)
+        observe_interval(key, uid, mode, final=False)
     except OBSERVATION_ERRORS:
         if mode != "report":
             raise
         save_interval(None)
+        print("Egress unavailable interval")
         print(UNAVAILABLE)
 
 
@@ -362,10 +463,11 @@ def finish(key, mode, uid):
     if mode not in {"report", "enforce"}:
         raise ValueError("invalid mode")
     try:
-        counts = observe_interval(key, uid, final=True)
+        counts, complete = observe_interval(key, uid, mode, final=True)
     except OBSERVATION_ERRORS:
         if mode == "enforce":
             raise
+        print("Egress unavailable interval")
         print(UNAVAILABLE)
         return False
     finally:
@@ -383,7 +485,7 @@ def finish(key, mode, uid):
     if not all(counts[group] for group in required if group != "tuf"):
         print("::warning::Incomplete egress trial. Exercise every required service.")
         return False
-    return mode == "report"
+    return mode == "report" and complete
 
 
 def main(action, env):
@@ -392,6 +494,9 @@ def main(action, env):
     uid = os.getuid()
     if not uid:
         raise ValueError("unexpected root runner")
+    if action == "dns" and env["CI_EGRESS_MODE"] == "report":
+        print(dns_changes(key, env))
+        return
     with Path(env["GITHUB_OUTPUT"]).open("a") as out:
         if action == "start":
             print(f"mode={start(key, env, uid)}", file=out)

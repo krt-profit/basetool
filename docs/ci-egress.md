@@ -61,9 +61,26 @@ and counts by IPv4 or IPv6, fixed destination group and port class. HTTPS denote
 DNS denotes TCP or UDP 53. Unmatched packets on those ports are `unclassifiedhttps` and
 `unclassifieddns`. The remaining unmatched packets use `other`. These classes describe
 ports, not the underlying protocol. In the final job summary `other` includes all three.
-No counter is reset. A failed sample invalidates subsequent intervals in the job.
+No counter is reset. Missing packet evidence invalidates later intervals. A failed
+DNS comparison clears a separate completeness flag for the rest of the job. Valid
+packet deltas, the summary and unexpected-traffic warnings remain available.
 Incomplete readings cannot earn a trial marker. Review anomalous
 windows before considering a new destination. A policy digest change invalidates old receipts.
+
+In report mode each boundary also uses the runner resolver for the job's enrolled
+services. Compare the effective assignments with both installed chains in memory.
+`Egress DNS` reports distinct additions and removals by service relative to setup.
+Shared addresses follow the same last-service precedence as the installed rules.
+A reassignment counts as a removal and an addition. Repeated changes are relative
+to the original rules, so do not sum them across intervals. Diagnostic DNS packets
+can contribute to the interval's DNS counters.
+
+The comparison never updates the rules. Even a change during an anomalous window
+cannot identify a packet's destination. An unchanged set cannot exclude a transient
+answer. A setup failure identifies resolution or rule installation. An unavailable
+comparison identifies the resolver, rule reader, timeout or child process. An
+unavailable interval identifies incomplete packet evidence. Check these categories
+before repeating the trial. Keep the existing approval unset while evidence is missing.
 
 ## Review and activate one job
 
@@ -128,7 +145,8 @@ record and require fresh evidence before re-enabling.
 ## Limits and costs
 
 Each guarded job uses one small source fetch, a DNS snapshot and two private filter chains.
-Each operation adds a checksum check and a local read of both counter sets. Approved jobs
+Each operation adds a checksum check and a local read of both counter sets. Report mode
+allows up to 15 seconds per boundary for the isolated resolver and rule comparison. Approved jobs
 add two public GitHub API requests per leg. Check rate limits and retention before depending
 on an old trial. There is no additional runner job, daemon or recurring agent. Measure the
 guard and sampling steps in the first hosted trial. Matrix jobs incur the cost on every leg.
@@ -138,6 +156,6 @@ scope. Docker daemon or forwarded container traffic, other users, pre-existing s
 setup and post-job hooks remain outside that boundary. Root can change the rules. DNS,
 loopback and shared CDN IPs also limit isolation. The policy neither inspects TLS nor
 authenticates peers. Preserve ordinary TLS validation, digest checks and signed provenance.
-A and AAAA answers are restricted to public destinations and captured once per job.
+Only public A and AAAA answers from the initial snapshot determine the job's grants.
 A rotated address is reported or rejected until a new snapshot on a fresh runner. Do not
 add an automatic fallback to unrestricted access.
