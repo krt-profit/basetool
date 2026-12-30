@@ -26,6 +26,9 @@ OBSERVATION_ERRORS = (*LOOKUP_ERRORS, subprocess.SubprocessError)
 UNAVAILABLE = "::warning::Egress observation unavailable. This run cannot qualify for enforcement."
 SETUP_RETRY_SECONDS = 3
 MAX_HOSTS_BYTES = 1024 * 1024
+MAX_RESOLVER_BYTES = 64 * 1024
+CACHE_READ_SECONDS = 1
+RESOLVED_STUBS = {"127.0.0.53", "127.0.0.54"}
 CHAIN = "BASETOOL_EGRESS"
 TOOLS = ("/usr/sbin/iptables", "/usr/sbin/ip6tables")
 SERVICES = {
@@ -258,13 +261,131 @@ def resolver_targets(resolvers):
     return targets
 
 
+def resolver_file(path):
+    """Bound a local configuration read without forwarding file contents."""
+    with Path(path).open("rb") as source:
+        data = source.read(MAX_RESOLVER_BYTES + 1)
+    if len(data) > MAX_RESOLVER_BYTES:
+        raise ValueError("Oversized resolver configuration")
+    return data.decode("ascii")
+
+
+def name_sources():
+    """Summarize common NSS hosts sequences without inferring which source answered."""
+    try:
+        lines = resolver_file("/etc/nsswitch.conf").splitlines()
+    except (OSError, ValueError):
+        return "unknown"
+    rows = [line.partition("#")[0].split() for line in lines]
+    sources = [row[1:] for row in rows if row[:1] == ["hosts:"]]
+    if len(sources) != 1:
+        return "unknown"
+    return {
+        ("files", "dns"): "files-dns",
+        ("files", "resolve", "[!UNAVAIL=return]", "dns"): "files-resolve-dns",
+        ("files", "resolve"): "files-resolve",
+        ("dns",): "dns",
+    }.get(tuple(sources[0]), "other")
+
+
+def nameserver_class(targets):
+    """Classify configured addresses without identifying any server."""
+    kinds = {
+        "stub" if str(ip) in RESOLVED_STUBS else "loopback" if ip.is_loopback else "nonloopback"
+        for ip, _, _ in targets
+    }
+    return kinds.pop() if len(kinds) == 1 else "mixed"
+
+
+def report_resolver(resolvers, targets, env):
+    """Report only fixed configuration classes during observation setup."""
+    servers = nameserver_class(targets)
+    try:
+        upstream = resolver_file("/run/systemd/resolve/resolv.conf")
+        uplink = nameserver_class(resolver_targets(upstream))
+    except (OSError, ValueError):
+        uplink = "unknown"
+    search = "implicit"
+    ndots = "default-or-lower"
+    for line in resolvers.splitlines():
+        fields = re.split(r"[#;]", line, maxsplit=1)[0].split()
+        if fields and fields[0] in ("search", "domain") and len(fields) > 1:
+            search = "explicit"
+        if fields[:1] == ["options"]:
+            for option in fields[1:]:
+                if option.startswith("ndots:"):
+                    value = option.removeprefix("ndots:")
+                    if not re.fullmatch(r"[0-9]{1,2}", value):
+                        ndots = "unknown"
+                    else:
+                        ndots = "raised" if int(value) > 1 else "default-or-lower"
+    overrides = "present" if "RES_OPTIONS" in env or "LOCALDOMAIN" in env else "absent"
+    print(
+        f"Egress resolver nss={name_sources()} servers={servers} uplink={uplink} "
+        f"search={search} ndots={ndots} overrides={overrides}"
+    )
+
+
+def cache_statistics():
+    """Read only machine-wide hit and miss counts without activating a resolver."""
+    try:
+        result = subprocess.run(
+            [
+                "/usr/bin/busctl",
+                "--system",
+                "--auto-start=no",
+                "call",
+                "org.freedesktop.resolve1",
+                "/org/freedesktop/resolve1",
+                "org.freedesktop.DBus.Properties",
+                "Get",
+                "ss",
+                "org.freedesktop.resolve1.Manager",
+                "CacheStatistics",
+            ],
+            check=True,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            env={"LC_ALL": "C"},
+            timeout=CACHE_READ_SECONDS,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.fullmatch(rb"v \(ttt\) [0-9]{1,20} ([0-9]{1,20}) ([0-9]{1,20})\n?", result.stdout)
+    return (int(match[1]), int(match[2])) if match else None
+
+
+def cache_activity(before):
+    """Classify changes in shared cache counters, including resets."""
+    after = cache_statistics() if before is not None else None
+    if after is None or any(end < start for start, end in zip(before, after)):
+        return "unknown"
+    hits, misses = (end > start for start, end in zip(before, after))
+    if hits and misses:
+        return "both"
+    if hits:
+        return "hit-only"
+    return "miss-only" if misses else "none"
+
+
+def observed_github_lookup(host):
+    """Bracket an existing setup lookup with read-only local statistics."""
+    before = cache_statistics()
+    try:
+        return lookup(host)
+    finally:
+        print(f"Egress resolver github cache={cache_activity(before)}")
+
+
 def destinations(key, env, resolvers, *, report=False):
     """Resolve A and AAAA records afresh without broadening to an entire CDN."""
     try:
         targets = resolver_targets(resolvers)
     except ValueError as error:
         raise InvalidResolver from error
-    for ip, group in resolve_services(key, env, report=report, retry=report).items():
+    if report:
+        report_resolver(resolvers, targets, env)
+    for ip, group in resolve_services(key, env, report=report, setup=True).items():
         targets[ip, "tcp", 443] = group
     return targets
 
@@ -302,16 +423,20 @@ def retry_lookup(host):
     return answers
 
 
-def resolve_services(key, env, *, report, retry=False):
+def resolve_services(key, env, *, report, setup=False):
     """Use the same service precedence for shared addresses at every boundary."""
     targets = {}
     try:
         hosts = endpoints(key, env)
     except ValueError as error:
         raise InvalidEndpoint from error
+    retry = report and setup
     for host, group in hosts.items():
         try:
-            answers = lookup(host)
+            if report and setup and group == "github":
+                answers = observed_github_lookup(host)
+            else:
+                answers = lookup(host)
         except socket.gaierror as error:
             if not retry or error.errno != socket.EAI_AGAIN:
                 raise

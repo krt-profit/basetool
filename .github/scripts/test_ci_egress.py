@@ -162,10 +162,140 @@ class TrialTests(unittest.TestCase):
             policy.enforce(JOB, self.approved)
 
 
+class ResolverContextTests(unittest.TestCase):
+    """Observe the normal setup path without contacting DNS or a system bus."""
+
+    def setUp(self):
+        self.files = {
+            "/etc/nsswitch.conf": b"hosts: files dns # private\n",
+            "/run/systemd/resolve/resolv.conf": b"nameserver 192.0.2.53\n",
+            "/etc/hosts": b"::1 localhost\n",
+        }
+        self.enterContext(patch.object(Path, "open", autospec=True, side_effect=self.read))
+        self.config = self.enterContext(
+            patch.object(
+                Path,
+                "read_text",
+                return_value="nameserver 127.0.0.53\nsearch private.test\noptions ndots:5",
+            )
+        )
+        self.enforce = self.enterContext(patch.object(policy, "enforce", return_value=False))
+        self.bus = self.enterContext(patch.object(policy.subprocess, "run"))
+        self.kernel = self.enterContext(patch.object(policy, "kernel"))
+        self.resolve = self.enterContext(patch.object(policy.socket, "getaddrinfo"))
+        self.enterContext(patch.object(ipaddress.IPv4Address, "is_global", True))
+        self.valid = [(("192.0.2.1", 443),)]
+        self.resolve.return_value = self.valid
+        self.out = self.enterContext(redirect_stdout(io.StringIO()))
+
+    def read(self, path, mode):
+        self.assertEqual(mode, "rb")
+        return io.BytesIO(self.files[path.as_posix()])
+
+    @staticmethod
+    def stats(hits, misses):
+        return subprocess.CompletedProcess([], 0, stdout=f"v (ttt) 321 {hits} {misses}\n".encode())
+
+    def test_setup_classifies_existing_lookup_without_changing_rejection(self):
+        hosts = list(policy.endpoints(JOB, ENV))
+        prior = hosts.index(policy.SERVICES["github"][0])
+        self.resolve.side_effect = [self.valid] * prior + [[(("::1", 443),)]]
+        self.bus.side_effect = [self.stats(450, 98), self.stats(451, 98)]
+        self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+        self.assertEqual([c.args[0] for c in self.resolve.call_args_list], hosts[: prior + 1])
+        self.kernel.assert_not_called()
+        self.assertEqual(
+            self.out.getvalue(),
+            "Egress resolver nss=files-dns servers=stub uplink=nonloopback search=explicit ndots=raised overrides=absent\n"
+            "Egress resolver github cache=hit-only\n"
+            "Egress setup unavailable dns-address github ipv6 loopback hosts=absent answer=only\n"
+            f"{policy.UNAVAILABLE}\n",
+        )
+        self.assertEqual(self.bus.call_count, 2)
+        for probe in self.bus.call_args_list:
+            command = probe.args[0]
+            self.assertEqual(command[0], "/usr/bin/busctl")
+            self.assertIn("--auto-start=no", command)
+            self.assertEqual(
+                command[-4:], ["Get", "ss", "org.freedesktop.resolve1.Manager", "CacheStatistics"]
+            )
+            self.assertLessEqual(probe.kwargs["timeout"], 1)
+            self.assertEqual(probe.kwargs["env"], {"LC_ALL": "C"})
+
+    def test_normal_setup_reports_controls_without_repeating_queries(self):
+        self.files["/etc/nsswitch.conf"] = b"hosts: files resolve [!UNAVAIL=return] dns\n"
+        self.bus.side_effect = [
+            self.stats(1, 2),
+            self.stats(1, 3),
+            self.stats(1, 3),
+            self.stats(2, 4),
+        ]
+        self.assertEqual(policy.start(JOB, dict(ENV, RES_OPTIONS=OTHER), UID), "report")
+        self.assertEqual(self.resolve.call_count, len(policy.endpoints(JOB, ENV)))
+        self.assertEqual(self.kernel.call_count, 2)
+        self.assertEqual(
+            self.out.getvalue(),
+            "Egress resolver nss=files-resolve-dns servers=stub uplink=nonloopback search=explicit ndots=raised overrides=present\n"
+            "Egress resolver github cache=miss-only\n"
+            "Egress resolver github cache=both\n",
+        )
+
+    def test_missing_local_evidence_is_never_a_cache_hit_or_a_grant(self):
+        self.files["/etc/nsswitch.conf"] = b"hosts: files private-module dns"
+        self.files["/run/systemd/resolve/resolv.conf"] = b"nameserver invalid"
+        self.bus.side_effect = [
+            subprocess.TimeoutExpired(OTHER, 1),
+            self.stats(3, 5),
+            self.stats(2, 6),
+        ]
+        self.assertEqual(policy.start(JOB, ENV, UID), "report")
+        self.assertEqual(self.out.getvalue().count("cache=unknown"), 2)
+        self.assertIn("nss=other servers=stub uplink=unknown", self.out.getvalue())
+        self.assertNotIn(OTHER, self.out.getvalue())
+        self.assertNotIn("private", self.out.getvalue())
+        self.assertEqual(self.resolve.call_count, len(policy.endpoints(JOB, ENV)))
+
+    def test_cache_activity_covers_only_the_first_attempt(self):
+        hosts = list(policy.endpoints(JOB, ENV))
+        prior = hosts.index(policy.SERVICES["github"][0])
+        attempts = [self.valid] * len(hosts)
+        attempts.insert(prior, policy.socket.gaierror(policy.socket.EAI_AGAIN, OTHER))
+        self.resolve.side_effect = attempts
+        self.bus.side_effect = [
+            self.stats(1, 2),
+            self.stats(1, 2),
+            subprocess.CompletedProcess([], 0, stdout=b"unexpected private output"),
+        ]
+        self.files["/etc/nsswitch.conf"] = b"x" * (policy.MAX_RESOLVER_BYTES + 1)
+        self.config.return_value = "nameserver 192.0.2.53"
+        self.assertEqual(policy.start(JOB, ENV, UID), "report")
+        self.assertEqual(self.resolve.call_count, len(hosts) + 1)
+        self.assertEqual(
+            self.out.getvalue().splitlines(),
+            [
+                "Egress resolver nss=unknown servers=nonloopback uplink=nonloopback search=implicit ndots=default-or-lower overrides=absent",
+                "Egress resolver github cache=none",
+                "Egress setup retry resolver",
+                "Egress resolver github cache=unknown",
+            ],
+        )
+
+    def test_enforcement_and_boundaries_do_not_inspect_resolver_context(self):
+        self.enforce.return_value = True
+        self.files.clear()
+        self.assertEqual(policy.start(JOB, ENV, UID), "enforce")
+        with patch.object(policy, "installed_services", return_value={}):
+            self.assertIn("added=", policy.dns_changes(JOB, ENV))
+        self.bus.assert_not_called()
+        self.assertEqual(self.out.getvalue(), "")
+
+
 class SetupRetryTests(unittest.TestCase):
     """Simulate temporary and permanent setup errors without using a live resolver."""
 
     def setUp(self):
+        self.enterContext(patch.object(policy, "report_resolver"))
+        self.enterContext(patch.object(policy, "observed_github_lookup", policy.lookup))
         self.hosts = list(policy.endpoints(JOB, ENV))
         self.temporary = policy.socket.gaierror(policy.socket.EAI_AGAIN, OTHER)
         self.valid = [(("192.0.2.1", 443),)]
@@ -565,6 +695,8 @@ class NetworkTests(unittest.TestCase):
 
     def setUp(self):
         self.enterContext(patch.object(policy, "observe_dns", return_value=True))
+        self.enterContext(patch.object(policy, "report_resolver"))
+        self.enterContext(patch.object(policy, "observed_github_lookup", policy.lookup))
 
     def test_fixed_service_groups_and_control_hosts_only(self):
         host = "example.actions.githubusercontent.com"
