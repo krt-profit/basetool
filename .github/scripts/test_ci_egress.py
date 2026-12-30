@@ -210,7 +210,14 @@ class NetworkTests(unittest.TestCase):
                         self.assertIn(f"-d {ip} -p tcp --dport 443", "\n".join(rules))
                         self.assertNotIn(OTHER, "\n".join(rules))
                         self.assertTrue(rules[-1].endswith(f"dst-other -j {verdict}"))
-                        self.assertEqual(any("-p udp --dport 53" in r for r in rules), version == 4)
+                        self.assertEqual(
+                            any("-p udp --dport 53" in r and "dst-dns" in r for r in rules),
+                            version == 4,
+                        )
+
+    @staticmethod
+    def prior(key):
+        return json.dumps([policy.OPERATIONS[key] - 1, [0] * (len(policy.GROUPS) * 2)])
 
     @staticmethod
     def report(key, counts):
@@ -219,7 +226,11 @@ class NetworkTests(unittest.TestCase):
             patch.object(policy, "counters", return_value=counts),
             patch.object(policy, "remove"),
             patch.object(Path, "open", mock_open()),
-            patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+            patch.dict(
+                os.environ,
+                GITHUB_STEP_SUMMARY="summary",
+                CI_EGRESS_SNAPSHOT=NetworkTests.prior(key),
+            ),
             redirect_stdout(io.StringIO()),
         ):
             return policy.finish(key, "report", UID)
@@ -306,14 +317,114 @@ class NetworkTests(unittest.TestCase):
                     self.assertNotIn("-F OUTPUT", operation.kwargs["changes"])
                 self.assertIn(f"-X {policy.CHAIN}", kernel.call_args.kwargs["changes"])
 
+    def test_transient_failure_does_not_combine_operation_windows(self):
+        job = "ansible-controller/sign"
+        with (
+            patch.object(policy, "counters", side_effect=[OSError, {}, {}, {}, {}]),
+            patch.dict(os.environ, GITHUB_ENV="env"),
+            patch.object(Path, "open", mock_open()) as files,
+            patch.object(policy, "remove") as cleanup,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            os.environ.pop("CI_EGRESS_SNAPSHOT", None)
+            for _ in range(2):
+                policy.sample(job, "report", UID)
+                for entry in files().write.call_args_list:
+                    if entry.args[0].startswith("CI_EGRESS_SNAPSHOT="):
+                        os.environ["CI_EGRESS_SNAPSHOT"] = entry.args[0].split("=", 1)[1]
+            self.assertFalse(policy.finish(job, "report", UID))
+            cleanup.assert_called_once_with(policy.TOOLS, UID)
+            self.assertNotIn("Egress interval", output.getvalue())
+
+    def test_both_unclassified_dns_counters_are_required(self):
+        partial = (
+            "1 0 /* dst-unclassifiedhttps */\n2 0 /* dst-unclassifieddns */\n7 0 /* dst-other */\n"
+        )
+        complete = partial + "3 0 /* dst-unclassifieddns */\n"
+        with patch.object(policy, "kernel", side_effect=[None, partial, None, complete]):
+            with self.assertRaises(ValueError):
+                policy.counters(policy.TOOLS[0], UID)
+            totals = policy.counters(policy.TOOLS[0], UID)
+            self.assertEqual(totals, {"unclassifieddns": 5, "unclassifiedhttps": 1, "other": 1})
+
+    def test_interval_deltas_keep_earlier_unknown_traffic_and_redact_input(self):
+        job = "base-images/sign"
+        snapshot = (
+            f"2 0 {OTHER} /* dst-registry */\n"
+            "1 0 /* dst-unclassifiedhttps */\n"
+            "0 0 /* dst-unclassifieddns */\n"
+            "0 0 /* dst-unclassifieddns */\n"
+            "1 0 /* dst-other */\n"
+        )
+        later = snapshot.replace("2 0", "5 0")
+        with (
+            patch.object(
+                policy,
+                "kernel",
+                side_effect=[None, snapshot, None, snapshot, None, later, None, snapshot],
+            ),
+            patch.dict(os.environ, GITHUB_ENV="env", GITHUB_STEP_SUMMARY="summary"),
+            patch.object(Path, "open", mock_open()) as files,
+            patch.object(policy, "remove") as cleanup,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            os.environ.pop("CI_EGRESS_SNAPSHOT", None)
+            policy.sample(job, "report", UID)
+            state = files().write.call_args_list[0].args[0]
+            self.assertNotIn(OTHER, state)
+            self.assertIn("ipv6/unclassifiedhttps/https=1", output.getvalue())
+            os.environ["CI_EGRESS_SNAPSHOT"] = state.split("=", 1)[1]
+            self.assertFalse(policy.finish(job, "report", UID))
+            cleanup.assert_called_once_with(policy.TOOLS, UID)
+            self.assertNotIn(OTHER, output.getvalue())
+            self.assertIn("Egress interval 2 · ipv4/registry/https=3\n", output.getvalue())
+            self.assertIn("Unexpected egress observed", output.getvalue())
+
+    def test_missing_or_decreasing_intervals_prevent_a_clean_trial(self):
+        for state in (
+            "null",
+            "[]",
+            json.dumps([0, [0] * len(policy.GROUPS) * 2]),
+            self.prior(JOB).replace("0", "9"),
+        ):
+            with (
+                self.subTest(state=state),
+                patch.dict(os.environ, CI_EGRESS_SNAPSHOT=state),
+                patch.object(policy, "counters", return_value={"registry": 1, "sigstore": 1}),
+                patch.object(policy, "remove") as cleanup,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertFalse(policy.finish(JOB, "report", UID))
+                self.assertIn(policy.UNAVAILABLE, output.getvalue())
+                with self.assertRaises(ValueError):
+                    policy.finish(JOB, "enforce", UID)
+                self.assertEqual(cleanup.call_count, 2)
+
+    def test_unclassified_port_counters_cannot_change_the_verdict(self):
+        for version in (4, 6):
+            for block in (False, True):
+                rules = policy.rules(version, {}, block, UID)
+                for protocol, port, kind in (
+                    ("tcp", 443, "https"),
+                    ("tcp", 53, "dns"),
+                    ("udp", 53, "dns"),
+                ):
+                    self.assertIn(
+                        f"-A {policy.CHAIN} -p {protocol} --dport {port} -m comment --comment dst-unclassified{kind}",
+                        rules[:-1],
+                    )
+                self.assertTrue(rules[-1].endswith("-j REJECT" if block else "-j RETURN"))
+
     def test_unknown_traffic_is_reported_or_blocked_without_publishing_addresses(self):
         for other, mode in ((0, "report"), (3, "report"), (0, "enforce"), (3, "enforce")):
             output = io.StringIO()
-            snapshot = f"1 0 {OTHER} /* dst-sigstore */\n2 0 /* dst-registry */\n{other} 0 /* dst-other */\n"
+            snapshot = f"1 0 {OTHER} /* dst-sigstore */\n2 0 /* dst-registry */\n0 0 /* dst-unclassifiedhttps */\n0 0 /* dst-unclassifieddns */\n0 0 /* dst-unclassifieddns */\n{other} 0 /* dst-other */\n"
             with (
                 patch.object(policy, "kernel", return_value=snapshot) as kernel,
                 patch.object(Path, "open", mock_open()) as summary,
-                patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+                patch.dict(
+                    os.environ, GITHUB_STEP_SUMMARY="summary", CI_EGRESS_SNAPSHOT=self.prior(JOB)
+                ),
                 redirect_stdout(output),
             ):
                 if other and mode == "enforce":
@@ -380,6 +491,30 @@ class WiringTests(unittest.TestCase):
             steps[-1]["if"],
             "${{ success() && steps.egress_result.outputs.clean == 'true' && steps.move_testing.outcome == 'success' }}",
         )
+
+    def test_each_operation_has_an_interval_with_the_same_pinned_reader(self):
+        reader = None
+        for key in policy.JOBS:
+            source, job = key.split("/")
+            steps = workflow(source)["jobs"][job]["steps"]
+            indices = {step.get("id"): i for i, step in enumerate(steps)}
+            interval = steps[indices["egress"] + 1 : indices["egress_result"]]
+            interval = [
+                step
+                for step in interval
+                if step.get("name") != "Require a valid runtime base deadline"
+            ]
+            samples = interval[1::2]
+            self.assertTrue(samples, key)
+            self.assertEqual(len(interval), 2 * policy.OPERATIONS[key] - 1)
+            reader = reader or samples[0]
+            self.assertTrue(all(step == reader for step in samples), key)
+            self.assertNotIn(reader, interval[::2])
+            self.assertEqual(reader["env"]["POLICY_HASH"], DIGEST)
+            self.assertIn('python3 -I "$policy" sample', reader["run"])
+            self.assertLess(
+                reader["run"].index("sha256sum --check"), reader["run"].index("python3 -I")
+            )
 
     def test_pinned_policy_order_and_cleanup(self):
         bootstrap = None

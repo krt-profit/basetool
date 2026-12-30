@@ -58,6 +58,23 @@ JOBS = {
 }
 
 
+OPERATIONS = {
+    "ansible-controller/sign": 3,
+    "release-images/sign": 4,
+    "release-images/publish": 3,
+    "release-publish/tag": 3,
+    "release-publish/publish": 5,
+    "promote/promote": 7,
+    "promote/sync-testing": 4,
+    "promote-testing/promote": 2,
+    "base-images/sign": 2,
+    "base-images/propose": 3,
+}
+PORT_CLASSES = (("tcp", 443, "https"), ("tcp", 53, "dns"), ("udp", 53, "dns"))
+UNKNOWN = ("unclassifiedhttps", "unclassifieddns", "other")
+GROUPS = (*SERVICES, "dns", *UNKNOWN)
+
+
 def job_key(env):
     """Require a hosted disposable Linux VM and an enrolled workflow/job pair."""
     expected = {
@@ -185,6 +202,11 @@ def rules(version, targets, block, uid):
                 f"-A {CHAIN} -d {ip} -p {proto} --dport {port} "
                 f"-m comment --comment dst-{group} -j RETURN"
             )
+    # Count unmatched port classes without terminating the chain or changing the verdict.
+    for proto, port, kind in PORT_CLASSES:
+        lines.append(
+            f"-A {CHAIN} -p {proto} --dport {port} -m comment --comment dst-unclassified{kind}"
+        )
     verdict = "REJECT" if block else "RETURN"
     lines.append(f"-A {CHAIN} -m comment --comment dst-other -j {verdict}")
     return lines
@@ -250,13 +272,87 @@ def counters(tool, uid):
     kernel(tool, "--wait", "5", "-C", "OUTPUT", "-m", "owner", "--uid-owner", str(uid), "-j", CHAIN)
     data = kernel(tool, "--wait", "5", "-xnvL", CHAIN)
     counts = Counter()
+    expected = Counter(f"unclassified{kind}" for _, _, kind in PORT_CLASSES)
+    expected["other"] = 1
     for line in data.splitlines():
         match = re.search(r"/\* dst-([a-z]+) \*/", line)
-        if match and match[1] in {*SERVICES, "dns", "other"}:
-            counts[match[1]] += int(line.split()[0])
-    if "other" not in counts:
+        if match and match[1] in GROUPS:
+            packets = int(line.split()[0])
+            if packets < 0:
+                raise ValueError("invalid packet count")
+            counts[match[1]] += packets
+            if match[1] in expected:
+                expected[match[1]] -= 1
+    if any(expected.values()):
         raise ValueError("unavailable counters")
+    counts["other"] -= counts["unclassifiedhttps"] + counts["unclassifieddns"]
+    if counts["other"] < 0:
+        raise ValueError("inconsistent packet counts")
     return counts
+
+
+def observe_interval(key, uid, *, final):
+    """Report differences between cumulative snapshots without resetting enforcement counters."""
+    families = [counters(tool, uid) for tool in TOOLS]
+    values = [counts.get(group, 0) for counts in families for group in GROUPS]
+    previous = os.environ.get("CI_EGRESS_SNAPSHOT")
+    state = json.loads(previous) if previous is not None else [0, [0] * len(values)]
+    if not isinstance(state, list) or len(state) != 2:
+        raise ValueError("invalid interval state")
+    index, before = state
+    if (
+        type(index) is not int
+        or not 0 <= index < OPERATIONS[key]
+        or final != (index + 1 == OPERATIONS[key])
+        or not isinstance(before, list)
+        or len(before) != len(values)
+        or any(type(n) is not int or not 0 <= n <= value for n, value in zip(before, values))
+    ):
+        raise ValueError("incomplete egress intervals")
+    labels = [
+        f"{family}/{group}/{port_class(group)}" for family in ("ipv4", "ipv6") for group in GROUPS
+    ]
+    delta = ", ".join(
+        f"{label}={value - prior}"
+        for label, value, prior in zip(labels, values, before)
+        if value > prior
+    )
+    if not final:
+        save_interval([index + 1, values])
+    print(f"Egress interval {index + 1} · {delta or 'no new packets'}")
+    total = Counter()
+    for counts in families:
+        total.update(counts)
+    total["other"] += total.pop("unclassifiedhttps", 0) + total.pop("unclassifieddns", 0)
+    return total
+
+
+def port_class(group):
+    """Return a fixed destination port class, independent of packet contents."""
+    if group in {"dns", "unclassifieddns"}:
+        return "dns"
+    return "other" if group == "other" else "https"
+
+
+def save_interval(state):
+    """A null snapshot invalidates all later intervals in this job."""
+    with Path(os.environ["GITHUB_ENV"]).open("a") as out:
+        print("CI_EGRESS_SNAPSHOT=" + json.dumps(state), file=out)
+
+
+def sample(key, mode, uid):
+    """Missing report samples invalidate the trial without interrupting publication."""
+    if mode == "unavailable":
+        return
+    if mode not in {"report", "enforce"}:
+        raise ValueError("invalid mode")
+    try:
+        observe_interval(key, uid, final=False)
+    except OBSERVATION_ERRORS:
+        if mode != "report":
+            raise
+        save_interval(None)
+        print(UNAVAILABLE)
 
 
 def finish(key, mode, uid):
@@ -265,10 +361,8 @@ def finish(key, mode, uid):
         return False
     if mode not in {"report", "enforce"}:
         raise ValueError("invalid mode")
-    counts = Counter()
     try:
-        for tool in TOOLS:
-            counts.update(counters(tool, uid))
+        counts = observe_interval(key, uid, final=True)
     except OBSERVATION_ERRORS:
         if mode == "enforce":
             raise
@@ -301,6 +395,8 @@ def main(action, env):
     with Path(env["GITHUB_OUTPUT"]).open("a") as out:
         if action == "start":
             print(f"mode={start(key, env, uid)}", file=out)
+        elif action == "sample":
+            sample(key, env["CI_EGRESS_MODE"], uid)
         elif action == "finish":
             clean = finish(key, env["CI_EGRESS_MODE"], uid)
             print(f"clean={str(clean).lower()}", file=out)
