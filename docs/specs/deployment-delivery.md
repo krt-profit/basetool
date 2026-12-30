@@ -2907,6 +2907,8 @@ there.
 
 Every direct or nested Actions dependency uses a full commit SHA from a reviewed repository.
 The repository gate rejects unlisted repositories, missing local or remote manifests and mutable references.
+Serialize public manifest reads. On HTTP 429 allow at most two retries across the entire graph.
+Respect Retry-After within the bounded pauses. Fail the audit if a delay cannot be honored.
 Every third-party action path in the resolved graph must have explicit settings coverage.
 Review subpaths in `ACTION_PATHS` alongside repository changes before rendering the settings.
 The repository settings enforce full SHAs and permit third-party repositories individually.
@@ -2922,6 +2924,10 @@ configurations (Checkstyle, SpotBugs, PIT, JaCoCo, Spotless) and the Node.js
 archive the frontend's linters run on — and Gradle refuses an artifact whose bytes do not match, or
 that has no entry at all, before it is used.
 
+- Review refreshVersions proposals on a separate branch. Change the selected catalog entries,
+  regenerate their verification metadata and record deferrals in the
+  [dependency pins](../dependency-pins.md). Keep MapStruct annotations and the processor on the
+  same version and verify that generated mappers still populate the intended DTO fields.
 - **Strict everywhere a product is built**: CI, the E2E and PIT workflows, the three image builds
   (`docker/app/Dockerfile` copies `gradle/`; verified strict on an empty cache in all three builds
   on 2026-09-23) and the release workflows run in the default strict mode.
@@ -3568,8 +3574,10 @@ after the apps, and the promotion failed.
   host scripts*): every file under `/opt/basetool/scripts` against the tag, byte-exact, and every
   installed companion of `scripts/host-companions.json` through the host's
   `host_companions.py --inspect` (ordering drop-ins normalized as below), and a mismatch blocks the
-  promotion until `--tags deploy,scripts` has been run from that tag (an owner-approved
-  production write).
+  promotion until `--tags deploy,scripts` has been run from that tag. For differing collectors,
+  also run the applicable `--tags observability` or `--tags updates` and repeat the comparison.
+  The summary names both collector tags when it shows the role commands. Production writes
+  require the owner's approval.
 - **The stable promotion stops on a change.** Before the approval, `promote.yml`'s `host-scripts` job
   reads `/config/host-scripts.sha256` from `basetool-config:stable` and from the promoted version and
   runs `scripts/host-scripts-manifest.sh compare`, which prints one `changed|added|removed <path>` line
@@ -3577,8 +3585,19 @@ after the apps, and the promotion failed.
   empty or malformed). On 1 or 2 the job names the files and the role commands for production and
   testing in the run summary and fails, unless the run was dispatched with
   `host_scripts_installed: true`, the operator's confirmation that the role ran from the version's tag
-  on both hosts; with it the job warns and the approval record repeats it. A path that only leaves the
-  release is named and does not stop it. `promote-testing.yml` does not compare (ADR-0418).
+  on both hosts. With confirmation the job warns and the approval record repeats the scope. A path
+  that only leaves the release is named and does not stop it. `promote-testing.yml` does not compare
+  (ADR-0418).
+- **Inactive testing host for 1.31.0 only** (ADR-0522). The separate
+  `testing_inactive_1_31_0` confirmation defaults to false. Before resolving images, reject it
+  unless the exact version is `1.31.0` and `host_scripts_installed` is true. With both confirmations
+  the operator attests that the role ran from the tag on production, its scripts and companions
+  match, and the deployment record contains evidence that testing is inactive. The job summary
+  and approval record state production only and the testing exclusion. List role commands for
+  production only in this case. The comparison and all other gates still run. The owner still
+  checks the signed publication evidence under REQ-OPS-088. The testing tags
+  can still advance. Prevent both automatic and manual deployment there until its scripts, key,
+  backup and storage-place check are ready.
 - **Bootstrap.** A host whose `deploy.sh` lacks this check cannot guard itself; its first install comes
   through the role, and the mandatory step is the protection until then (ADR-0247).
 
@@ -3604,14 +3623,18 @@ after the apps, and the promotion failed.
   added path, and 2 for a malformed, unsafe, empty or missing manifest; it names every path once,
   sorted, and reads what `generate` writes. `promote.yml` runs it on both config images and its
   approval needs the `host-scripts` job.
+- [x] `host-scripts-manifest.test.sh` exercises the default two-host confirmation, the exact
+  1.31.0 exception, rejection of other tags and missing production confirmation, and the
+  scope recorded in the summary and approval.
 
 **Enforced by:** `scripts/deploy.sh` (`check_host_scripts_applied`, `assert_host_scripts_current_or_die`) ·
 `scripts/host-scripts-manifest.sh` · `scripts/host-scripts.list` · `docker/config/Dockerfile` ·
 `.github/workflows/release-images.yml` · `.github/workflows/promote.yml` (`host-scripts`) ·
 `monitoring/prometheus/alerts/ops-automation.yml` ·
-`scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh` · **Decision:**
+`scripts/deploy.test.sh`, `scripts/host-scripts-manifest.test.sh`, `scripts/test_promotion_hosts.py` · **Decision:**
 [ADR-0247](../adr/0247-a-release-carries-the-hashes-of-the-host-scripts-and-the-host-checks-them.md),
-[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) ·
+[ADR-0418](../adr/0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md),
+[ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md) ·
 **Runbook:** `docs/deployment.md` → *Before a promotion: the host scripts* · **Related:** REQ-OPS-001,
 REQ-OPS-007, REQ-OPS-036, REQ-OBS-014
 
@@ -4036,6 +4059,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   warnings even after a successful preliminary comparison. Unexpected skips,
   cancellation and failure block the PR. A merge group explicitly acknowledges the PR-level gate
   without submitting another graph. On pushes and manual runs the graph is required.
+  Each distinct `main` tip produced by a push keeps its own submission, even when a newer
+  commit arrives before the upload. A PR can still supersede its own earlier checks. Manual and
+  merge-group runs cannot displace the push for the same commit.
 - **The full scan.** `vulnerability-scan.yml` runs daily, on `workflow_dispatch`, and on pushes to
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
@@ -4091,6 +4117,8 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   applies to the exit code with SARIF output.
 - [x] A local Trivy 0.70.0 run over the four SBOMs with these settings exits 0, and exits 1 on the
   MEDIUM finding of the backend SBOM once MEDIUM is included.
+- [x] `check_dependency_review.py` checks separate groups for three successive main commits,
+  dispatch and merge group isolation, supersession within one PR and the exact comparison SHAs.
 - [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
 - [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
@@ -4947,7 +4975,11 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **A push to `main` takes over the merge group's work.** It restores the build-cache entries the
   successful merge-group run of the same commit uploaded and runs the full `./gradlew build`.
   The lookup checks the repository, event and commit again before downloading any artifact. Without
-  such a run it builds everything itself, for which this job alone may take 60 minutes.
+  such a run it builds everything itself. Only the protected cache job may take 120 minutes.
+  Even with a partial cache, its full build runs projects sequentially with at most two Gradle
+  workers. Split jobs keep their own limits. Each resource sample reports only elapsed seconds,
+  available memory, free swap, free workspace capacity and the kernel OOM kill count where
+  available. Missing observations cannot change the build result (ADR-0521).
 - **Only the protected `main` push writes the Gradle caches** and receives `GRADLE_ENCRYPTION_KEY`
   for encrypted configuration-cache entries. Other jobs can read dependencies and task outputs
   without receiving the key. A job that disables the cache neither restores nor saves it. The workflow
@@ -4960,6 +4992,10 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 - **What a pull request and its merge group already checked is not repeated on the push.** Repo Lint
   runs nightly instead and opens an issue when it fails; the vulnerability scan runs daily and on a
   push that changes a dependency file (REQ-OPS-054).
+- **The frontend license test reads the actual boot archive.** Its archive input to the test
+  cache is the sorted list of packaged `BOOT-INF/lib/*.jar` names, retaining duplicates. Build
+  timestamps and archive paths do not change that list. Normal test classes, classpath and
+  resource inputs still participate in the cache key (ADR-0423).
 - **A pull request builds only the sandbox images its files go into, for amd64.** A push to `main`, a
   release tag and a change of the build definition build all of them for both architectures.
   Changes under `docker/app/` select all three application sandboxes, and a change to the
@@ -4977,11 +5013,15 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   results or no execution data.
 - [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
   count together.
+- [x] `scripts/check-frontend-test-cache.py` reuses the license test across archive metadata
+  changes and detects both unexpected and missing libraries in rebuilt archives.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.
 - [x] `prune_gradle_caches.py --selftest` drops the home entry of a job that no longer writes one.
 - [x] The cache tests check every workflow's Gradle setup and reject handoffs from a pull request,
   another repository, another commit or a failed merge group.
+- [x] Cache tests check the time limits, the worker cap, the unmodified split build arguments and
+  the Gradle result on both success and failure, including when observations are unavailable.
 - [ ] A pull request whose backend build fails has a failed `Build, Test & Lint`.
 - [ ] The push run after a queued merge reports the entries it took over and runs no test the merge
   group ran.
@@ -4989,14 +5029,17 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
 
 **Enforced by:** `.github/workflows/ci.yml` · `.github/actions/gradle-checks` ·
 `.github/scripts/check_ci_build_jobs.py` · `.github/scripts/check_test_parts.py` ·
-`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` · `build-logic`
+`.github/scripts/test_gradle_cache.py` · `.github/scripts/test_take_over_build_cache.sh` ·
+`.github/scripts/main-cache.init.gradle.kts` · `.github/scripts/test_main_cache.py` ·
+`.github/scripts/build_resources.py` · `build-logic`
 (`basetool.test-parts-conventions`) ·
 `backend/src/test/resources/META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter` ·
 `.github/scripts/take_over_build_cache.sh` · `.github/actions/setup-jdk-gradle` ·
 `.github/actions/cache-playwright-browsers` · `.github/scripts/prune_gradle_caches.py` ·
 `.github/scripts/sandbox_image_plan.py` · **Decision:**
 [ADR-0499](../adr/0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md),
-[ADR-0502](../adr/0502-the-backends-tests-run-in-two-parallel-jobs.md) ·
+[ADR-0502](../adr/0502-the-backends-tests-run-in-two-parallel-jobs.md),
+[ADR-0521](../adr/0521-bounded-main-build.md) ·
 **Related:** REQ-OPS-027, REQ-OPS-041, REQ-OPS-044, REQ-OPS-049, REQ-OPS-054, REQ-OPS-066
 
 ### REQ-OPS-075 — A release can be installed without starting it

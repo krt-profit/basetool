@@ -48,6 +48,24 @@ tests:
         alertname: LoadoutCalculatorSlow
         exp_alerts: []
 
+  - name: silent - exactly 95 percent complete within 300 ms
+    interval: 1m
+    input_series:
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.2"}'
+        values: "0+80x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.3"}'
+        values: "0+95x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="0.5"}'
+        values: "0+100x60"
+      - series: 'basetool_loadout_calculation_seconds_bucket{job="basetool-backend",outcome="succeeded",le="+Inf"}'
+        values: "0+100x60"
+      - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="succeeded"}'
+        values: "0+100x60"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: LoadoutCalculatorSlow
+        exp_alerts: []
+
   - name: silent - every calculation is slow, but 19.5 in 15 minutes are too few to judge, whatever is refused
     interval: 1m
     input_series:

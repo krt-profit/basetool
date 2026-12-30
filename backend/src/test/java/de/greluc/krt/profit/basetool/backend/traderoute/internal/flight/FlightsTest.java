@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
@@ -56,6 +57,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.assertj.core.groups.Tuple;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -116,6 +119,39 @@ class FlightsTest {
   }
 
   @Test
+  void theSafetyMarginCountsOnlyForWhatIsStillToBeTraded() {
+    MemberFlight flight = world.flying(world.request(null, 10), a, c);
+
+    assertThat(flight.planned()).isEqualByComparingTo("7000");
+    assertThat(flight.cautiousPlanned()).isEqualByComparingTo("4300");
+    assertThat(flight.route().cautious().profit()).isEqualByComparingTo("4300");
+
+    FlightLoadingJob bought = job(flight, 0, ore, TradeSide.PURCHASE);
+    MemberFlight asPlanned = world.tick(flight, bought);
+
+    assertThat(asPlanned.planned()).isEqualByComparingTo("7000");
+    assertThat(asPlanned.cautiousPlanned()).isEqualByComparingTo("5300");
+
+    MemberFlight open = world.untick(asPlanned, job(asPlanned, 0, ore, TradeSide.PURCHASE));
+    MemberFlight less = world.tick(open, job(open, 0, ore, TradeSide.PURCHASE), 60, "100");
+
+    assertThat(less.planned()).isEqualByComparingTo("5400");
+    assertThat(less.cautiousPlanned()).isEqualByComparingTo("3860");
+    TradeRoute route = less.route();
+    assertThat(route.profit()).isEqualByComparingTo("5400");
+    assertThat(route.capital()).isEqualByComparingTo("8200");
+    assertThat(route.cautious().profit()).isEqualByComparingTo("3860");
+    assertThat(route.cautious().revenue()).isEqualByComparingTo("12060");
+    assertThat(route.ships())
+        .singleElement()
+        .satisfies(ship -> assertThat(ship.cautious()).isEqualTo(route.cautious()))
+        .satisfies(ship -> assertThat(ship.capital()).isEqualTo(route.capital()));
+    assertThat(route.stops().getFirst().trades())
+        .extracting(trade -> trade.cautiousPrice().stripTrailingZeros().toPlainString())
+        .containsExactlyInAnyOrder("100", "55");
+  }
+
+  @Test
   void aSecondFlightNeedsTheNameOfTheFirst_whichEndsAsAbandoned() {
     MemberFlight first = world.flying(a, c);
     UUID job = world.planned(world.request(null), a, b).id();
@@ -150,6 +186,58 @@ class FlightsTest {
     refuses(TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID, () -> step(flight, 2, 1));
     refuses(TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID, () -> step(flight, 2, 3));
     isStale(() -> step(flight, 0, 1));
+  }
+
+  @Test
+  void leavingAStopHandsOnThePricesOtherThanPlanned() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight cheaper = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE), 60, "90.5");
+    MemberFlight both = world.tick(cheaper, job(cheaper, 0, gas, TradeSide.PURCHASE));
+    double counted = memberReports("counted");
+
+    assertThat(memberPrices()).isEmpty();
+
+    MemberFlight leg = world.on(both, 1);
+
+    assertThat(memberPrices()).containsExactly(tuple(a, ore, "BUY", "90.5", "90.5"));
+    assertThat(memberReports("counted")).isEqualTo(counted + 1);
+
+    MemberFlight arrived = world.on(leg, 1);
+    MemberFlight sold = world.tick(arrived, job(arrived, 1, ore, TradeSide.SALE), 60, "160");
+
+    assertThat(memberPrices()).hasSize(1);
+    assertThat(memberReports("counted")).isEqualTo(counted + 1);
+
+    ending.finish(world.owner, sold.id(), sold.routeCounter());
+
+    assertThat(memberPrices())
+        .containsExactlyInAnyOrder(
+            tuple(a, ore, "BUY", "90.5", "90.5"), tuple(c, ore, "SELL", "160", "160"));
+    assertThat(memberReports("counted")).isEqualTo(counted + 2);
+  }
+
+  @Test
+  void abandoningAtTheLastStopDoesNotContributeItsPrices() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight bought = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE));
+    MemberFlight arrived = world.on(bought, 2);
+    MemberFlight sold = world.tick(arrived, job(arrived, 1, ore, TradeSide.SALE), 100, "160");
+
+    ending.abandon(world.owner, sold.id(), sold.routeCounter());
+
+    assertThat(memberPrices()).isEmpty();
+  }
+
+  @Test
+  void aPriceFarFromTheLastKnownOneIsCountedButNotHandedOn() {
+    MemberFlight flight = world.flying(a, c);
+    MemberFlight ticked = world.tick(flight, job(flight, 0, ore, TradeSide.PURCHASE), 100, "60");
+    double leftOut = memberReports("out_of_bounds");
+
+    world.on(ticked, 1);
+
+    assertThat(memberPrices()).isEmpty();
+    assertThat(memberReports("out_of_bounds")).isEqualTo(leftOut + 1);
   }
 
   @Test
@@ -817,5 +905,31 @@ class FlightsTest {
 
   private static void isStale(ThrowingCallable call) {
     assertThatThrownBy(call).isInstanceOf(ObjectOptimisticLockingFailureException.class);
+  }
+
+  /** Lists terminal, commodity, side, lowest and highest price of what members handed on. */
+  private List<Tuple> memberPrices() {
+    return jdbc.query(
+        "SELECT p.terminal_id, p.material_id, d.side, d.lowest, d.highest"
+            + " FROM trade_price_member_day d JOIN material_price p ON p.id = d.material_price_id"
+            + " WHERE p.terminal_id IN (?, ?)",
+        (row, _) ->
+            tuple(
+                row.getObject("terminal_id", UUID.class),
+                row.getObject("material_id", UUID.class),
+                row.getString("side"),
+                row.getBigDecimal("lowest").stripTrailingZeros().toPlainString(),
+                row.getBigDecimal("highest").stripTrailingZeros().toPlainString()),
+        a,
+        c);
+  }
+
+  private double memberReports(@NotNull String outcome) {
+    return context
+        .getBean(MeterRegistry.class)
+        .get("basetool.trade.price.member.reports")
+        .tag("outcome", outcome)
+        .counter()
+        .count();
   }
 }

@@ -139,6 +139,8 @@ class UnitRouteOpeningTest {
         BigDecimal.ONE,
         null,
         null,
+        BigDecimal.ONE,
+        null,
         0,
         storedVersion,
         Instant.EPOCH);

@@ -55,7 +55,12 @@
           "ORBIT_DISTANCE"
         ]
       },
-      "profitPerHour": 128780
+      "profitPerHour": 128780,
+      "cautious": {
+        "profit": 39600,
+        "revenue": 501600,
+        "profitPerHour": 57951
+      }
     }
   ]
 }

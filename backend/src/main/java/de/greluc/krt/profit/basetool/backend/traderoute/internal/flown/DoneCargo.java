@@ -68,7 +68,7 @@ final class DoneCargo {
     return state.route().stops().get(stop).trades().stream()
         .filter(trade -> isDoneAt(stop, trade.commodityId(), trade.side()))
         .map(trade ->
-            trade.withAmounts(
+            trade.traded(
                 amountsAt(stop, trade.commodityId(), trade.side()),
                 priceAt(stop, trade.commodityId(), trade.side())))
         .toList();
@@ -83,8 +83,7 @@ final class DoneCargo {
           planned.stream()
               .filter(done::isLike)
               .findFirst()
-              .map(
-                  more -> more.withAmounts(sum(done.scuPerShip(), more.scuPerShip()), more.price()))
+              .map(more -> more.withAmounts(sum(done.scuPerShip(), more.scuPerShip())))
               .orElse(done));
     }
     planned.stream().filter(more -> trades.stream().noneMatch(more::isLike)).forEach(trades::add);

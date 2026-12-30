@@ -120,11 +120,9 @@ public abstract class JobOrderMapper {
       expression = "java(authority.get(jobOrder.getId()).canEditAsRequester())")
   @Mapping(target = "canCancel", expression = "java(authority.get(jobOrder.getId()).canCancel())")
   @Mapping(target = "canReopen", expression = "java(authority.get(jobOrder.getId()).canReopen())")
-  @Mapping(target = "withAssignees", ignore = true)
   @Mapping(
       target = "canManageAssignees",
       expression = "java(authority.get(jobOrder.getId()).canEdit())")
-  @Mapping(target = "withCanManageAssignees", ignore = true)
   @Mapping(target = "canSeeBlueprintOwners", ignore = true)
   @Mapping(
       target = "createdClient",

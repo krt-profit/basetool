@@ -112,11 +112,14 @@ final class LoadoutResolver {
    */
   private @NotNull List<ResolvedSlot> level(
       @NotNull List<LoadoutPort> ports, @Nullable String parentPath, boolean parentShown) {
+    if (ports.isEmpty()) {
+      return List.of();
+    }
     List<ResolvedSlot> resolved = new ArrayList<>(ports.size());
     for (LoadoutPort port : ports) {
       resolved.add(slot(port, port.path(parentPath), parentShown && port.shown()));
     }
-    return resolved;
+    return List.copyOf(resolved);
   }
 
   /**

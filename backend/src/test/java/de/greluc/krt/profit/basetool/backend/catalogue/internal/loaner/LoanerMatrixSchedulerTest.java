@@ -26,6 +26,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptTrigger;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
@@ -81,7 +83,7 @@ class LoanerMatrixSchedulerTest {
             new LoanerMatrixReadResultDto(
                 LoanerMatrixReadOutcome.NEW_REVISION, UUID.randomUUID(), "stamp", 52));
 
-    scheduler.readIfDue();
+    fire();
 
     verify(reader).read();
     assertThat(executions(MetricNames.OUTCOME_SUCCESS)).isEqualTo(1);
@@ -91,10 +93,10 @@ class LoanerMatrixSchedulerTest {
   void aFiringAfterAReadNowMovedTheReadReadsNothing() {
     when(attempts.lastAttempt())
         .thenReturn(
-            new LoanerMatrixSchedule.LastAttempt(
+            new AttemptSchedule.LastAttempt(
                 UUID.randomUUID(), Instant.now().minus(Duration.ofHours(1))));
 
-    scheduler.readIfDue();
+    fire();
 
     verify(reader, never()).read();
     assertThat(executions(MetricNames.OUTCOME_SUCCESS)).isZero();
@@ -105,7 +107,7 @@ class LoanerMatrixSchedulerTest {
     when(attempts.lastAttempt()).thenReturn(null);
     when(reader.read()).thenThrow(new LoanerArticleReadException("down", null));
 
-    assertThatCode(scheduler::readIfDue).doesNotThrowAnyException();
+    assertThatCode(this::fire).doesNotThrowAnyException();
 
     assertThat(executions(MetricNames.OUTCOME_FAILURE)).isEqualTo(1);
   }
@@ -128,7 +130,7 @@ class LoanerMatrixSchedulerTest {
                     }));
     assertThat(held.await(5, TimeUnit.SECONDS)).as("the other sync holds the lock").isTrue();
 
-    Thread firing = Thread.ofVirtual().start(scheduler::readIfDue);
+    Thread firing = Thread.ofVirtual().start(this::fire);
 
     verify(reader, after(200).never()).read();
     release.countDown();
@@ -145,17 +147,16 @@ class LoanerMatrixSchedulerTest {
 
     assertThat(registrar.getTriggerTaskList()).hasSize(1);
     assertThat(registrar.getTriggerTaskList().getFirst().getTrigger())
-        .isInstanceOf(LoanerMatrixReadTrigger.class);
+        .isInstanceOf(AttemptTrigger.class);
   }
 
   @Test
   void theTriggerPlacesTheReadFromTheLastAttemptOnTheSchedulersClock() {
-    LoanerMatrixSchedule.LastAttempt last =
-        new LoanerMatrixSchedule.LastAttempt(
-            UUID.randomUUID(), Instant.parse("2026-11-20T08:00:00Z"));
+    AttemptSchedule.LastAttempt last =
+        new AttemptSchedule.LastAttempt(UUID.randomUUID(), Instant.parse("2026-11-20T08:00:00Z"));
     when(attempts.lastAttempt()).thenReturn(last);
-    LoanerMatrixReadTrigger trigger =
-        new LoanerMatrixReadTrigger(schedule, attempts, RandomGenerator.getDefault());
+    AttemptTrigger trigger =
+        new AttemptTrigger(schedule, attempts::lastAttempt, RandomGenerator.getDefault());
 
     Instant next =
         trigger.nextExecution(
@@ -176,6 +177,12 @@ class LoanerMatrixSchedulerTest {
                 .gauge()
                 .value())
         .isEqualTo(1.0);
+  }
+
+  private void fire() {
+    ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
+    scheduler.configureTasks(registrar);
+    registrar.getTriggerTaskList().getFirst().getRunnable().run();
   }
 
   /**

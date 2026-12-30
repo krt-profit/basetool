@@ -25,6 +25,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { addressPart } from '/js/traderoute/route-address.js';
+import { besideExpected } from '/js/traderoute/route-cautious.js';
 import { estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -41,13 +42,15 @@ export function operationRoutes(missions) {
     const columns = ['mission', 'route', 'ships', 'profit', 'duration', 'rate'].map((key) =>
         routeText(`operation.column.${key}`),
     );
-    const cells = (/** @type {ApiDto<'MissionRouteOverview'>} */ route) =>
-        [
+    const cells = (/** @type {ApiDto<'MissionRouteOverview'>} */ route) => {
+        const careful = besideExpected(route.profit, route.cautiousProfit);
+        return [
             route.ships,
-            money(route.profit),
+            krtHtml`${money(route.profit)}${careful && krtHtml`<span class="cell-sub">${careful}</span>`}`,
             estimatedDuration(route.seconds),
             estimatedRate(route.profitPerHour),
         ].map((value, index) => krtHtml`<td data-label="${columns[index + 2]}">${value}</td>`);
+    };
     return krtHtml`<table class="data-table data-table--stack"><thead><tr>${columns.map(
         (name) => krtHtml`<th scope="col">${name}</th>`,
     )}</tr></thead><tbody>${missions.flatMap(({ missionId, missionName, routes = [] }) =>

@@ -118,8 +118,10 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
   @Query(
       """
       SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts(
-          p.terminal.id, p.material.id, p.priceBuy, p.scuBuy, p.inventoryGradeBuy,
-          p.priceSell, p.scuSell, p.scuSellStock, p.inventoryGradeSell, p.dateModified)
+          p.terminal.id, p.material.id,
+          p.priceBuy, p.priceBuyAvg, p.scuBuy, p.inventoryGradeBuy,
+          p.priceSell, p.priceSellAvg, p.scuSell, p.scuSellStock, p.inventoryGradeSell,
+          p.dateModified)
       FROM MaterialPrice p
       WHERE p.priceBuy IS NOT NULL OR p.priceSell IS NOT NULL
       ORDER BY p.terminal.id, p.material.id

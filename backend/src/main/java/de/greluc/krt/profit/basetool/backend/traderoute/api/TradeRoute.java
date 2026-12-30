@@ -35,11 +35,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * flying order; amounts are aUEC and durations seconds.
  *
  * @param title its stops as one line of text (REQ-TRADE-079)
- * @param profit what all ships earn together
+ * @param profit what all ships are expected to earn together
  * @param seconds the duration, or {@code null} with a leg of unknown time
  * @param profitPerHour the profit per hour, or {@code null} without a duration
- * @param capital the cash all ships need at the start together
- * @param revenue what all ships sell for
+ * @param capital the cash all ships need at the start together, at the cautious prices
+ * @param revenue what all ships are expected to sell for
+ * @param cautious what they earn with the safety margin, as expected when a stored route lacks it
  * @param runsCovered how often today's stock and known demand cover the route, or {@code null}
  *     without data (REQ-TRADE-036)
  * @param oldestPriceAt when the oldest price it uses was reported, or {@code null} without cargo
@@ -63,6 +64,7 @@ public record TradeRoute(
     @Nullable BigDecimal profitPerHour,
     @NotNull BigDecimal capital,
     @NotNull BigDecimal revenue,
+    CautiousEarnings cautious,
     @Nullable Integer runsCovered,
     @Nullable Instant oldestPriceAt,
     @With boolean estimated,
@@ -76,8 +78,9 @@ public record TradeRoute(
     @NotNull @Unmodifiable Set<UUID> missingForcedTerminalIds,
     @With @Nullable TradeRouteChange change) {
 
-  /** Copies the collections. */
+  /** Copies the collections and fills in the cautious earnings a stored route lacks. */
   public TradeRoute {
+    cautious = cautious == null ? new CautiousEarnings(profit, revenue, profitPerHour) : cautious;
     stops = List.copyOf(stops);
     legs = List.copyOf(legs);
     lots = List.copyOf(lots);

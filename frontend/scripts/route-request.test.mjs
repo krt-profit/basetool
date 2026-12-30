@@ -39,6 +39,7 @@ const {
     isStored,
     computedRoute,
     keyOf,
+    marginOf,
     readForm,
     readWork,
     requestSummary,
@@ -62,6 +63,7 @@ const {
         'isStored',
         'computedRoute',
         'keyOf',
+        'marginOf',
         'readForm',
         'readWork',
         'requestSummary',
@@ -280,4 +282,33 @@ test('a storage that refuses leaves a fresh form', () => {
 
     assert.deepEqual(readForm(refusing), freshDraft());
     assert.equal(readWork(refusing, 50), null);
+});
+
+test('a fresh form plans with five percent of safety margin, and zero stays zero', () => {
+    assert.equal(freshDraft().safetyMarginPercent, 5);
+    assert.equal(draftOf({ maxStops: 4 }).safetyMarginPercent, 5);
+    assert.equal(draftOf({ safetyMarginPercent: 0 }).safetyMarginPercent, 0);
+    assert.equal(draftOf({ safetyMarginPercent: 12 }).safetyMarginPercent, 12);
+    assert.equal(sameDraft(draftOf({ safetyMarginPercent: 0 }), freshDraft()), false);
+
+    const kept = storage();
+    storeForm(kept, draftOf({ safetyMarginPercent: 0 }));
+    assert.equal(readForm(kept).safetyMarginPercent, 0);
+});
+
+test('the margin of a request that names none is the one of a fresh form', () => {
+    assert.equal(marginOf({}), 5);
+    assert.equal(marginOf(null), 5);
+    assert.equal(marginOf({ safetyMarginPercent: 0 }), 0);
+});
+
+test('the summary names the margin only when it is not the usual one', () => {
+    const summed = (safetyMarginPercent) => {
+        const draft = draftOf({ safetyMarginPercent });
+        return [groupSummary('offers', draft, choices), requestSummary(draft, choices)];
+    };
+
+    for (const text of summed(5)) assert.doesNotMatch(text, /summary\.margin/);
+    for (const text of summed(0)) assert.match(text, /summary\.margin<0\|/);
+    for (const text of summed(10)) assert.match(text, /summary\.margin<10\|/);
 });

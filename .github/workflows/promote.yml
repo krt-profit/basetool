@@ -17,10 +17,17 @@ on:
         type: boolean
       host_scripts_installed:
         description: >-
-          Confirm that the basetool_host role ran from this version's tag with
-          --tags deploy,scripts on production and testing. Needed only when the
-          host-scripts job reports that this version changes a host script against
-          :stable; without it that job stops the promotion before the approval.
+          Confirm the tagged basetool_host role ran with --tags deploy,scripts and
+          the host checks passed on production and testing. The separate 1.31.0
+          inactive-host confirmation limits this to production.
+        required: false
+        default: false
+        type: boolean
+      testing_inactive_1_31_0:
+        description: >-
+          For 1.31.0 only, confirm documented evidence that testing is inactive
+          and blocked from automatic and manual deployment until prepared.
+          Requires host_scripts_installed. The testing tags can still advance.
         required: false
         default: false
         type: boolean
@@ -42,6 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
+    outputs:
+      host_confirmation: ${{ steps.hosts.outputs.confirmation }}
     steps:
       - name: Refuse a run from any ref other than main
         if: ${{ github.ref != 'refs/heads/main' }}
@@ -62,6 +71,26 @@ jobs:
         run: |
           echo "::error::version input is empty."
           exit 1
+
+      - name: Validate the host script confirmation
+        id: hosts
+        env:
+          VERSION: ${{ inputs.version }}
+          CONFIRMED: ${{ inputs.host_scripts_installed }}
+          TESTING_INACTIVE: ${{ inputs.testing_inactive_1_31_0 }}
+        run: |
+          set -euo pipefail
+          confirmation=''
+          if [ "${TESTING_INACTIVE}" = "true" ]; then
+            if [ "${VERSION}" != "1.31.0" ] || [ "${CONFIRMED}" != "true" ]; then
+              echo "::error::testing_inactive_1_31_0 requires version=1.31.0 and host_scripts_installed=true."
+              exit 1
+            fi
+            confirmation="Operator confirmed host scripts on production only (host_scripts_installed=true) and documented inactive testing (testing_inactive_1_31_0=true)."
+          elif [ "${CONFIRMED}" = "true" ]; then
+            confirmation="Operator confirmed host scripts on production and testing (host_scripts_installed=true)."
+          fi
+          echo "confirmation=${confirmation}" >> "$GITHUB_OUTPUT"
 
   resolve:
     name: Resolve the release's six digests
@@ -169,7 +198,7 @@ jobs:
 
   host-scripts:
     name: Host scripts against stable
-    needs: resolve
+    needs: [validate-inputs, resolve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -195,7 +224,8 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/basetool-config
           VERSION: ${{ inputs.version }}
           DIGEST: ${{ fromJSON(needs.resolve.outputs.digests).config }}
-          CONFIRMED: ${{ inputs.host_scripts_installed }}
+          HOST_CONFIRMATION: ${{ needs.validate-inputs.outputs.host_confirmation }}
+          TESTING_INACTIVE: ${{ inputs.testing_inactive_1_31_0 }}
         run: |
           set -euo pipefail
 
@@ -219,7 +249,7 @@ jobs:
             echo "### Host scripts against \`stable\`"
             echo ""
             case "${rc}" in
-              0) echo "\`${VERSION}\` installs no changed or new host script; no role run is needed." ;;
+              0) echo "\`${VERSION}\` adds or changes no host scripts compared with stable. The manual host checks still apply." ;;
               1) echo "\`${VERSION}\` changes host scripts against \`stable\`. Each host's \`deploy.sh\` refuses or warns until the role has installed them." ;;
               *) echo "The host-script manifests of \`stable\` and \`${VERSION}\` could not be read or compared, so a needed role run cannot be ruled out." ;;
             esac
@@ -231,31 +261,37 @@ jobs:
             fi
             if [ "${rc}" -ne 0 ]; then
               echo ""
-              echo "From the ansible directory with the matching signed CONTROLLER_DIGEST, run the role from a checkout of \`${revision:-the tag of ${VERSION}}\` on production, and on testing unless \`:testing\` is already ahead of this version:"
+              echo "Run the role from the ansible directory of \`${revision:-the tag of ${VERSION}}\` with the matching signed CONTROLLER_DIGEST."
+              echo "If a collector differs, also run the matching role tag (\`--tags observability\` or \`--tags updates\`) on the same hosts. Repeat the file check before confirming."
+              if [ "${TESTING_INACTIVE}" != "true" ]; then
+                echo "If \`:testing\` is ahead, stop and check its target before running the role. Do not downgrade its scripts."
+              fi
               echo ""
               echo '```bash'
               echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit production --tags deploy,scripts --check --diff"
               echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit production --tags deploy,scripts"
-              echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit testing --tags deploy,scripts --check --diff"
-              echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit testing --tags deploy,scripts"
+              if [ "${TESTING_INACTIVE}" != "true" ]; then
+                echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit testing --tags deploy,scripts --check --diff"
+                echo "bash controller.sh playbook \"\$CONTROLLER_DIGEST\" --limit testing --tags deploy,scripts"
+              fi
               echo '```'
               echo ""
-              if [ "${CONFIRMED}" = "true" ]; then
-                echo "Confirmed with \`host_scripts_installed: true\`."
-              else
-                echo "Then dispatch this workflow again with \`host_scripts_installed: true\`."
-              fi
+            fi
+            if [ -n "${HOST_CONFIRMATION}" ]; then
+              echo "${HOST_CONFIRMATION}"
+            elif [ "${rc}" -ne 0 ]; then
+              echo "Dispatch again with \`host_scripts_installed: true\` after the role run and host checks."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${rc}" -eq 0 ]; then
             exit 0
           fi
-          if [ "${CONFIRMED}" = "true" ]; then
-            echo "::warning::'${VERSION}' changes host scripts against stable; promoting on the confirmation that the role installed them (host_scripts_installed=true)."
+          if [ -n "${HOST_CONFIRMATION}" ]; then
+            echo "::warning::Host scripts changed or could not be compared for '${VERSION}'. ${HOST_CONFIRMATION}"
             exit 0
           fi
-          echo "::error::'${VERSION}' changes host scripts against stable, or they could not be compared. Run the role from its tag with --tags deploy,scripts on production and testing, then dispatch again with host_scripts_installed=true (docs/deployment.md, Before a promotion: the host scripts)."
+          echo "::error::Host scripts changed or could not be compared for '${VERSION}'. Complete the role run and host checks in docs/deployment.md before confirming host_scripts_installed=true."
           exit 1
 
   verify:
@@ -343,13 +379,13 @@ jobs:
           VERSION: ${{ inputs.version }}
           DIGESTS: ${{ needs.resolve.outputs.digests }}
           BYPASS: ${{ inputs.allow_vulnerable }}
-          HOST_SCRIPTS_CONFIRMED: ${{ inputs.host_scripts_installed }}
+          HOST_CONFIRMATION: ${{ needs.validate-inputs.outputs.host_confirmation }}
         run: |
           if [ "${BYPASS}" = "true" ]; then
             echo "::warning::Vulnerability gate BYPASSED for '${VERSION}' (allow_vulnerable=true) — this image may carry fixed HIGH/CRITICAL findings."
           fi
-          if [ "${HOST_SCRIPTS_CONFIRMED}" = "true" ]; then
-            echo "Host scripts of '${VERSION}' confirmed installed on both hosts (host_scripts_installed=true)."
+          if [ -n "${HOST_CONFIRMATION}" ]; then
+            echo "'${VERSION}' — ${HOST_CONFIRMATION}"
           fi
           echo "Approved digests of '${VERSION}':"
           jq -r 'to_entries[] | "  basetool-\(.key)@\(.value)"' <<<"${DIGESTS}"

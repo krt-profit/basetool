@@ -34,6 +34,8 @@ import java.util.UUID;
  * @param profit the aUEC the plan earns
  * @param seconds how long the plan takes, or {@code null} when unknown
  * @param profitPerHour the plan's profit per hour, or {@code null} without a duration
+ * @param cautiousProfit the plan's profit with the safety margin (REQ-TRADE-200)
+ * @param cautiousProfitPerHour that profit per hour, or {@code null} when unknown
  */
 @DtoMirror
 public record MissionRouteOverview(
@@ -43,4 +45,6 @@ public record MissionRouteOverview(
     int ships,
     BigDecimal profit,
     Double seconds,
-    BigDecimal profitPerHour) {}
+    BigDecimal profitPerHour,
+    BigDecimal cautiousProfit,
+    BigDecimal cautiousProfitPerHour) {}

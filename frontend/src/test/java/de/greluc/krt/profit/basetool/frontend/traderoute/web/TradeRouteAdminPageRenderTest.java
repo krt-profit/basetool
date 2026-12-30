@@ -82,6 +82,8 @@ class TradeRouteAdminPageRenderTest {
         .thenReturn(
             List.of(
                 new TradeDataJob("uex_price_sync", 3_600, true, STARTED, STARTED, "PARTIAL", 2_120),
+                new TradeDataJob(
+                    "uex_price_range_sync", 21_600, true, STARTED, STARTED, "SUCCESS", 1_894),
                 new TradeDataJob("uex_distance_sync", 0, false, null, null, null, 0),
                 new TradeDataJob(
                     "uex_jump_point_sync", 86_400, true, STARTED, STARTED, "FAILED", 0),
@@ -129,17 +131,23 @@ class TradeRouteAdminPageRenderTest {
         .contains("2954-06-15T12:00:00Z")
         .contains("Teilweise \u00fcbernommen")
         .contains("2.120 gespeichert");
+    assertThat(row(page, "uex_price_range_sync"))
+        .contains("Preisspannen")
+        .contains("alle 6 Stunden")
+        .contains("1.894 gespeichert");
     assertThat(row(page, "uex_distance_sync"))
         .contains("Entfernungen")
         .contains("Abgeschaltet")
         .contains("Noch kein Lauf")
-        .doesNotContain("Minuten");
+        .doesNotContain("Minuten")
+        .doesNotContain("Stunden");
     assertThat(row(page, "uex_jump_point_sync"))
         .contains("Fehlgeschlagen")
         .doesNotContain("chip--data")
         .doesNotContain("0 gespeichert");
     assertThat(row(page, "stop_rating_cleanup"))
         .contains("Abgelaufene Bewertungen l\u00f6schen")
+        .contains("alle 24 Stunden")
         .contains("Erfolgreich")
         .contains("7 gel\u00f6scht");
     assertThat(row(page, "traderoute_flight_cleanup"))

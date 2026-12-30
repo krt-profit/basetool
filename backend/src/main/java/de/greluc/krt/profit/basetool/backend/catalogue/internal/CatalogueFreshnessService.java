@@ -41,6 +41,13 @@ class CatalogueFreshnessService implements CatalogueFreshnessReader {
   @NotNull
   @Override
   @Transactional(readOnly = true)
+  public Optional<String> latestBuildVersion() {
+    return runs.findLatestBuildVersion();
+  }
+
+  @NotNull
+  @Override
+  @Transactional(readOnly = true)
   public Optional<CatalogueFreshness> latestApplied() {
     return runs.findFirstByOrderByAppliedAtDesc().map(this::freshnessOf);
   }

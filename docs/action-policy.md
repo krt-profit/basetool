@@ -6,6 +6,15 @@ workflows and composite definitions, then load only bounded public YAML from the
 commits. A nested action receives the same checks as a direct reference. Script strings and
 action arguments do not add dependencies. An incomplete lookup fails the gate.
 
+## Throttled manifest reads
+
+The audit fetches one pinned manifest at a time. HTTP 429 pauses the whole traversal, including
+nested references. The first retry allows up to 60 seconds and the second up to 120 seconds.
+A Retry-After delay in seconds or an HTTP date determines the wait within each limit. Without
+that header the audit waits the full interval. An invalid or excessive delay or a third 429
+fails the gate. Wait for the upstream limit to clear before rerunning the failed check. Keep
+the pins, inventory and repository settings unchanged.
+
 ## Review and activation
 
 1. In the locked CI Python environment run `python3 .github/scripts/action_policy.py` and review

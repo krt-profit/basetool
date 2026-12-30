@@ -27,11 +27,13 @@ stands, and what was earned. Without a flight it is `404 TRADE_ROUTE_NO_FLIGHT`.
   and `ship` points into `route.stops` and `ships`.
 - `pricesChanged` says that newer prices wait. Nothing is planned anew by itself. `dataAt` tells when
   the prices of the plan were last synced; it is absent once newer ones wait.
-- `earned` counts the ticked sales, `planned` the sales still to come, `aboardValue` what the cargo
-  aboard cost, all in whole aUEC.
+- `earned` counts the ticked sales, `planned` the sales still to come, `cautiousPlanned` the same
+  with the safety margin of the request, `aboardValue` what the cargo aboard cost, all in whole
+  aUEC.
 
 The answer carries a strong `ETag` over its whole content. Poll with `If-None-Match`; while nothing
-changed the answer is `304` without a body. A price sync moves `dataAt` and with it the `ETag`.
+changed the answer is `304` without a body. A price sync moves `dataAt` and with it the `ETag`, and
+so does a new `priceRange`.
 
 `GET /exchange/v1/trade-routes/flight/history` lists the ended flights, the last ended first. A
 member keeps the last 100, for 90 days. No entry holds a time of a stop, a leg or the route.

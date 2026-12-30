@@ -227,8 +227,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
-`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
-whatever its switch: `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
+`ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds six of them, which run
+whatever its switch: `uex_price_sync`, `uex_price_range_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
 `stop_rating_cleanup` and `traderoute_flight_cleanup` ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
@@ -385,7 +385,9 @@ PR is never behind. Every required check runs on the `merge_group` event — bot
 without an upload, and DCO and gitleaks over the group's commit range (ADR-0315); the E2E suite never
 runs in a group. The push to `main` that follows takes over the group's build cache and is the one
 run that writes the Gradle caches and receives the configuration-cache encryption key (REQ-OPS-074,
-ADR-0499). One PR per group keeps one merge commit per push, which the release and
+ADR-0499). The full cache build limits project concurrency and Gradle workers
+([ADR-0521](../adr/0521-bounded-main-build.md)).
+One PR per group keeps one merge commit per push, which the release and
 image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
@@ -431,8 +433,10 @@ from `scripts/host-companions.json`): every tick compares the host's copies with
 deployed release's, exports `basetool_host_scripts_drift`, and a release whose apply-path scripts
 (`deploy.sh`, `lib/*`, `render-env-d.py`) differ from the host's is refused before anything changes
 (`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
-before the approval and stops on a changed host script until the run confirms the role run
-(ADR-0418). Provider JARs are barred from the config bundle and get their own promotable,
+before the approval and stops on a changed host script until the operator confirms the role ran
+on both hosts. [ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md)
+allows operators to exclude a demonstrably inactive testing host for 1.31.0 only.
+Provider JARs are barred from the config bundle and get their own promotable,
 signed artifact (ADR-0055). The SPI's compile version and the Keycloak distribution it is loaded by
 are pinned in different files — the catalog's `keycloak` and the Keycloak server Dockerfile — and
 `repo-lint.yml` (`keycloak-version`) fails when they name different Keycloak lines or when the

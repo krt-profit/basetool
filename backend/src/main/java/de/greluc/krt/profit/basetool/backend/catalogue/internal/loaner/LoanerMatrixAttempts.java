@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRunRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncSourceSystem;
@@ -54,10 +55,10 @@ public class LoanerMatrixAttempts {
    *
    * @return the newest attempt's id and start, or {@code null} before the first read
    */
-  public LoanerMatrixSchedule.@Nullable LastAttempt lastAttempt() {
+  public AttemptSchedule.@Nullable LastAttempt lastAttempt() {
     ExternalSyncRun latest = latest();
     return latest == null
         ? null
-        : new LoanerMatrixSchedule.LastAttempt(latest.getId(), latest.getStartedAt());
+        : new AttemptSchedule.LastAttempt(latest.getId(), latest.getStartedAt());
   }
 }

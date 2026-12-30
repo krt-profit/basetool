@@ -1361,6 +1361,7 @@ trade-route-flight.schema.json#/$defs/shipState/properties/cash FACT_VALUE
 trade-route-flight.schema.json#/$defs/shipState/properties/gone FACT_VALUE
 trade-route-flight.schema.json#/$defs/shipState/properties/valuesChanged FACT_VALUE
 trade-route-flight.schema.json#/properties/aboardValue FACT_VALUE
+trade-route-flight.schema.json#/properties/cautiousPlanned FACT_VALUE
 trade-route-flight.schema.json#/properties/dataAt FACT_VALUE
 trade-route-flight.schema.json#/properties/dataVersion IDENTIFIER
 trade-route-flight.schema.json#/properties/earned FACT_VALUE
@@ -1377,6 +1378,9 @@ trade-route-flight.schema.json#/properties/step FACT_VALUE
 trade-route-flight.schema.json#/properties/stepCounter FACT_VALUE
 trade-route-flight.schema.json#/properties/undoSteps FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/buyStop FACT_VALUE
+trade-route-job.schema.json#/$defs/alternative/properties/cautiousProfit FACT_VALUE
+trade-route-job.schema.json#/$defs/alternative/properties/cautiousPurchasePrice FACT_VALUE
+trade-route-job.schema.json#/$defs/alternative/properties/cautiousSalePrice FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/purchasePrice FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/salePrice FACT_VALUE
@@ -1386,6 +1390,9 @@ trade-route-job.schema.json#/$defs/candidate/properties/changedLines FACT_VALUE
 trade-route-job.schema.json#/$defs/candidate/properties/overTimeLimit FACT_VALUE
 trade-route-job.schema.json#/$defs/candidate/properties/rank FACT_VALUE
 trade-route-job.schema.json#/$defs/candidate/properties/reachesMinimumProfit FACT_VALUE
+trade-route-job.schema.json#/$defs/cautious/properties/profit FACT_VALUE
+trade-route-job.schema.json#/$defs/cautious/properties/profitPerHour FACT_VALUE
+trade-route-job.schema.json#/$defs/cautious/properties/revenue FACT_VALUE
 trade-route-job.schema.json#/$defs/change/properties/keptPlan FACT_VALUE
 trade-route-job.schema.json#/$defs/changeLine/properties/scuAfter FACT_VALUE
 trade-route-job.schema.json#/$defs/changeLine/properties/scuBefore FACT_VALUE
@@ -1436,9 +1443,14 @@ trade-route-job.schema.json#/$defs/named/properties/bt IDENTIFIER
 trade-route-job.schema.json#/$defs/named/properties/name SHORT_NAME
 trade-route-job.schema.json#/$defs/named/properties/uexId IDENTIFIER
 trade-route-job.schema.json#/$defs/onward/properties/cargo/items/properties/scu FACT_VALUE
+trade-route-job.schema.json#/$defs/onward/properties/cautiousProfit FACT_VALUE
 trade-route-job.schema.json#/$defs/onward/properties/estimated FACT_VALUE
 trade-route-job.schema.json#/$defs/onward/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/onward/properties/seconds FACT_VALUE
+trade-route-job.schema.json#/$defs/priceRange/properties/beforePatch FACT_VALUE
+trade-route-job.schema.json#/$defs/priceRange/properties/high FACT_VALUE
+trade-route-job.schema.json#/$defs/priceRange/properties/low FACT_VALUE
+trade-route-job.schema.json#/$defs/priceRange/properties/state FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/ageDays FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/distribution/items/properties/percent FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/distribution/items/properties/value FACT_VALUE
@@ -1470,6 +1482,8 @@ trade-route-job.schema.json#/$defs/stop/properties/locationKind FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/overheadSeconds FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/starSystemName SHORT_NAME
 trade-route-job.schema.json#/$defs/stop/properties/surchargeSeconds FACT_VALUE
+trade-route-job.schema.json#/$defs/trade/properties/cautiousPrice FACT_VALUE
+trade-route-job.schema.json#/$defs/trade/properties/lastPrice FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/likely FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/offeredScu FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/price FACT_VALUE
@@ -1519,6 +1533,7 @@ trade-route-request.schema.json#/properties/minimumProfit FACT_VALUE
 trade-route-request.schema.json#/properties/objective FACT_VALUE
 trade-route-request.schema.json#/properties/plannedRuns FACT_VALUE
 trade-route-request.schema.json#/properties/roundTrip FACT_VALUE
+trade-route-request.schema.json#/properties/safetyMarginPercent FACT_VALUE
 trade-route-request.schema.json#/properties/timeLimitMinutes FACT_VALUE
 trade-route-settings.schema.json#/$defs/minutes/properties/city FACT_VALUE
 trade-route-settings.schema.json#/$defs/minutes/properties/other FACT_VALUE

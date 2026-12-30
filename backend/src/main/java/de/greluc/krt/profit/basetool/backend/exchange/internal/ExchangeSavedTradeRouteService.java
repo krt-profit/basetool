@@ -221,7 +221,8 @@ public class ExchangeSavedTradeRouteService {
         !shown,
         shown ? TradeRouteMapper.auec(route.profit()) : null,
         shown ? TradeRouteMapper.duration(route, saved.ships()) : null,
-        shown ? TradeRouteMapper.auecOrNull(route.profitPerHour()) : null);
+        shown ? TradeRouteMapper.auecOrNull(route.profitPerHour()) : null,
+        shown ? TradeRouteMapper.cautious(route.cautious()) : null);
   }
 
   @NotNull

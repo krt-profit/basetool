@@ -37,6 +37,28 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.orphan.sweep.skipped";
 
   /**
+   * Gauge {@code basetool_uex_price_ranges} — tags {@link #TAG_SIDE} and {@link #TAG_STATE}: the
+   * priced sides by what UEX's price range tells about them (REQ-TRADE-179).
+   */
+  public static final String PRICE_RANGES = "basetool.uex.price.ranges";
+
+  /**
+   * Counter {@code basetool_trade_price_member_reports_total} — tag {@code outcome} ({@link
+   * #MEMBER_PRICE_COUNTED} or {@link #MEMBER_PRICE_OUT_OF_BOUNDS}): the prices members entered in a
+   * flight other than planned (REQ-TRADE-199).
+   */
+  public static final String MEMBER_PRICE_REPORTS = "basetool.trade.price.member.reports";
+
+  /** {@code outcome} of {@link #MEMBER_PRICE_REPORTS}: the price widens a range. */
+  public static final String MEMBER_PRICE_COUNTED = "counted";
+
+  /** {@code outcome} of {@link #MEMBER_PRICE_REPORTS}: too far from the last known price. */
+  public static final String MEMBER_PRICE_OUT_OF_BOUNDS = "out_of_bounds";
+
+  /** Tag of the side of a price: {@code buy} or {@code sell}, as the member sees it. */
+  public static final String TAG_SIDE = "side";
+
+  /**
    * Untagged counter of items whose SC Wiki {@code class} or P4K {@code itemClass} is no {@link
    * ShipComponentClass} (REQ-OBS-023).
    */

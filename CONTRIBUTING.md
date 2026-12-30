@@ -280,7 +280,10 @@ The [CI workflow](.github/workflows/ci.yml) runs `./gradlew build --continue
 three parallel jobs (the backend with its tests in two parts, and everything else) and one that checks
 the parts' completeness and coverage, whose verdict is the check *Build, Test & Lint*; on
 `main` in one job that takes over the merge group's build cache and writes the caches every other run
-reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. See the
+reads (REQ-OPS-074). Only that protected push receives the Gradle configuration-cache key. Its
+full build serializes projects, uses at most two Gradle workers and has a 120-minute job budget.
+The job log samples available memory, free swap and disk space in KiB and the cumulative kernel
+OOM kill count every minute. A value of `-1` indicates an unavailable counter. See the
 [cache handoff and credential procedure](#gradle-cache-access). The build includes Spotless, Checkstyle,
 SpotBugs, the frontend asset linters and JS type check, the full JUnit
 suite, and the JaCoCo coverage report. Reports are uploaded as workflow
@@ -556,6 +559,11 @@ runs both. Internal pull requests, forks and manual runs can restore task output
 configuration-cache key. The merge queue uploads only the task outputs it added. The protected
 `main` push checks the repository, event, commit and successful conclusion before consuming them.
 Read the takeover count or the full-build notice in that job. A cache miss requires no intervention.
+
+Run `python3 scripts/check-frontend-test-cache.py` when changing the frontend boot archive or
+the license test inputs. The probe uses the wrapper, a temporary frontend build directory and a
+separate cache. It expects a cache hit after changing only archive metadata, then verifies that
+missing and extra libraries fail the real license assertion. The regular test reports stay in place.
 
 **Moving the key is a separate owner operation.** Removing input references limits normal job use.
 A repository secret remains available to other workflows that request it. To enforce isolation

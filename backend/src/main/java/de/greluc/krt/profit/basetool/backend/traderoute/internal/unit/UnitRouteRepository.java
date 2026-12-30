@@ -44,8 +44,8 @@ interface UnitRouteRepository extends JpaRepository<UnitRoute, UUID> {
         r.id, o, r.contributorId,
         COALESCE(NULLIF(TRIM(u.displayName), ''), u.username), r.name, r.note,
         r.content.title, r.content.stopCount, r.content.shipCount, r.content.profit,
-        r.content.seconds, r.content.profitPerHour, r.labelVersion, r.contentVersion,
-        r.snapshotAt)
+        r.content.seconds, r.content.profitPerHour, r.content.cautiousProfit,
+        r.content.cautiousProfitPerHour, r.labelVersion, r.contentVersion, r.snapshotAt)
       FROM UnitRoute r JOIN r.owningOrgUnit o LEFT JOIN User u ON u.id = r.contributorId
       """;
 

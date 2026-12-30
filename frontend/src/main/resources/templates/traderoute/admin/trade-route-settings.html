@@ -60,7 +60,7 @@
                         <tr th:each="job : ${jobs}" th:data-job="${job.job()}">
                             <td th:text="#{${'traderoute.admin.job.' + job.job()}}">Rohstoffpreise</td>
                             <td th:attr="data-label=#{traderoute.admin.job.interval}"
-                                th:text="${job.intervalSeconds() == 0} ? '–' : #{traderoute.admin.job.interval.minutes(${job.intervalMinutes()})}">alle 60 Minuten</td>
+                                th:text="${job.intervalSeconds() == 0} ? '–' : (${job.lastsHours()} ? #{traderoute.admin.job.interval.hours(${job.intervalHours()})} : #{traderoute.admin.job.interval.minutes(${job.intervalMinutes()})})">alle 60 Minuten</td>
                             <td th:attr="data-label=#{traderoute.admin.job.status}">
                                 <span class="chip" th:classappend="${job.enabled()} ? 'chip--success' : 'chip--off'"
                                       th:text="${job.enabled()} ? #{traderoute.admin.job.active} : #{traderoute.admin.job.inactive}">Aktiv</span>

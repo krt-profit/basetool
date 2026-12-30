@@ -107,4 +107,26 @@ public class MaterialPrice extends AbstractEntity<UUID> {
   @Nullable private Integer inventoryGradeSell;
 
   @Nullable private Instant dateModified;
+
+  /**
+   * UEX's lowest price of the last month where the member buys, in aUEC per SCU (REQ-TRADE-198).
+   */
+  @Nullable private BigDecimal rangeBuyLow;
+
+  /** UEX's highest price of the last month where the member buys, in aUEC per SCU. */
+  @Nullable private BigDecimal rangeBuyHigh;
+
+  /** UEX's lowest price of the last month where the member sells, in aUEC per SCU. */
+  @Nullable private BigDecimal rangeSellLow;
+
+  /** UEX's highest price of the last month where the member sells, in aUEC per SCU. */
+  @Nullable private BigDecimal rangeSellHigh;
+
+  /** The game version of the row's last report, as UEX names it. */
+  @Column(length = 32)
+  @Nullable
+  private String gameVersion;
+
+  /** The earliest report of {@link #gameVersion} known here. */
+  @Nullable private Instant gameVersionSince;
 }
