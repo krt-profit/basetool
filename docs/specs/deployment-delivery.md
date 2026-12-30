@@ -5338,6 +5338,12 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   in an otherwise complete page (`test_release_baseline_requires_every_installation`).
   Compare visible grants on a page containing null entries. Keep coverage incomplete even
   when their fingerprint differs. A partial match cannot confirm recovery.
+  Reject duplicate IDs and malformed grants before proposing a baseline. Allow an owner
+  to compare privately supplied administration IDs locally against visible API IDs.
+  Report only agreement, visible grant comparison and coverage. Require all three for
+  success and keep this diagnostic separate from candidate generation and hosted checks
+  (`test_owner_inventory_reconciles_visible_grants_without_clearing_gaps`,
+  `test_untrustworthy_inventory_cannot_become_a_candidate`).
 - [ ] Publish status and category only. Fail the workflow on changes or missing observations.
   Exercise each signal, partial responses, notification grouping and recovery offline.
 

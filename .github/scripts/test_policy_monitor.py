@@ -213,6 +213,107 @@ class PolicyTest(unittest.TestCase):
                 self.assertEqual(result.pop("installations"), status)
                 self.assertEqual(set(result.values()), {"ok"})
 
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
+    @patch.object(sys, "argv", ["policy_monitor.py", "--owner", "--check-installations"])
+    def test_owner_inventory_reconciles_visible_grants_without_clearing_gaps(self):
+        grant = self.release_installation()
+        changed = dict(grant, repository_selection="all")
+        expected = monitor.observe(lambda path: self.policy_response(path, [grant]), owner=True)
+        for rows, admin, ui, policy, complete in (
+            ([grant], "42", "match", "match", True),
+            ([None, grant], "42", "match", "match", False),
+            ([grant, None], "42 43", "different", "match", False),
+            ([changed, None], "42", "match", "different", False),
+            ([grant], "43", "different", "match", True),
+            ([None], "42", "different", "unknown", False),
+        ):
+            with (
+                self.subTest(ui=ui, policy=policy, complete=complete),
+                patch.object(
+                    monitor,
+                    "request",
+                    return_value={"installations": rows, "total_count": len(rows)},
+                ) as read,
+                patch.object(monitor, "BASELINE") as baseline,
+                patch.object(sys, "stdin", StringIO(admin)),
+                redirect_stdout(StringIO()) as output,
+            ):
+                baseline.read_text.return_value = json.dumps(expected)
+                if complete and ui == policy == "match":
+                    monitor.main()
+                else:
+                    with self.assertRaises(SystemExit) as stopped:
+                        monitor.main()
+                    self.assertEqual(stopped.exception.code, 1)
+                read.assert_called_once_with("orgs/krt-profit/installations?per_page=100")
+                self.assertEqual(
+                    output.getvalue(),
+                    f"admin_inventory={ui}\nvisible_grants={policy}\napi_complete={str(complete).lower()}\n",
+                )
+
+    @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
+    @patch.object(sys, "argv", ["policy_monitor.py", "--owner", "--candidate"])
+    def test_untrustworthy_inventory_cannot_become_a_candidate(self):
+        grant = self.release_installation()
+        for rows in (
+            [grant, grant],
+            [dict(grant, id=True)],
+            [dict(grant, id=0)],
+            [dict(grant, permissions=None)],
+            [dict(grant, permissions={"metadata": None})],
+            [dict(grant, suspended_at=False)],
+            [dict(grant, suspended_at="2026-01-01")],
+            [dict(grant, suspended_at="2026-01-01T12:00:00")],
+            [dict(grant, repository_selection=None)],
+        ):
+            with (
+                self.subTest(rows=rows),
+                patch.object(
+                    monitor, "request", lambda path, rows=rows: self.policy_response(path, rows)
+                ),
+                redirect_stdout(StringIO()) as output,
+                redirect_stderr(StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as stopped:
+                    monitor.main()
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertEqual(output.getvalue(), "")
+
+    def test_suspension_changes_the_grant(self):
+        grant = self.release_installation()
+        active = monitor.installations(lambda _: self.policy_response("orgs/", [grant]))
+        grant["suspended_at"] = "2026-01-01T12:00:00Z"
+        suspended = monitor.installations(lambda _: self.policy_response("orgs/", [grant]))
+        self.assertNotEqual(monitor.fingerprint(active), monitor.fingerprint(suspended))
+
+    def test_owner_comparison_rejects_bad_inputs_before_reading_github(self):
+        for actions, args, data in (
+            ("true", ["--owner"], "42"),
+            ("false", [], "42"),
+            ("false", ["--owner", "--candidate"], "42"),
+            ("false", ["--owner"], ""),
+            ("false", ["--owner"], "42 042"),
+            ("false", ["--owner"], "0"),
+            ("false", ["--owner"], "private-input"),
+            ("false", ["--owner", "424242"], ""),
+        ):
+            with (
+                self.subTest(actions=actions, args=args, data=data),
+                patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": actions}),
+                patch.object(sys, "argv", ["policy_monitor.py", "--check-installations", *args]),
+                patch.object(sys, "stdin", StringIO(data)),
+                patch.object(monitor, "request") as read,
+                redirect_stdout(StringIO()) as output,
+                redirect_stderr(StringIO()) as errors,
+            ):
+                with self.assertRaises(SystemExit) as stopped:
+                    monitor.main()
+                self.assertNotEqual(stopped.exception.code, 0)
+                self.assertEqual(output.getvalue(), "")
+                self.assertNotIn("private-input", errors.getvalue())
+                self.assertNotIn("424242", errors.getvalue())
+                read.assert_not_called()
+
     def test_partial_installation_match_keeps_drift_until_complete_recovery(self):
         def sample(day, installation, coverage):
             def get(path):
