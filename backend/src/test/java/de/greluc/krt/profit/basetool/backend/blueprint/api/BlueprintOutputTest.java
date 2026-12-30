@@ -52,7 +52,11 @@ class BlueprintOutputTest {
     ",,,,OTHER"
   })
   void classifiesOutput(
-      String type, String subtype, String path, GameItemKind kind, BlueprintCategory expected) {
+      String type,
+      String subtype,
+      String path,
+      GameItemKind kind,
+      BlueprintOutputCategory expected) {
     assertEquals(
         expected, new BlueprintOutput("id", "Product", type, subtype, path, kind).category());
   }

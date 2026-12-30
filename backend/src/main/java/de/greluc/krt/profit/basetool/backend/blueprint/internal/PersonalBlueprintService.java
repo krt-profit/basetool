@@ -23,8 +23,8 @@ import de.greluc.krt.profit.basetool.backend.admin.api.events.HangarNotices;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutput;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
@@ -119,7 +119,7 @@ public class PersonalBlueprintService {
             .filter(entity -> entity.getOutputItem() != null)
             .map(PersonalBlueprint::getProductKey)
             .toList();
-    Map<String, BlueprintCategory> categories =
+    Map<String, BlueprintOutputCategory> categories =
         keys.isEmpty()
             ? Map.of()
             : repository.findOutputsByOwnerUserIdAndProductKeyIn(ownerUserId, keys).stream()
@@ -128,7 +128,7 @@ public class PersonalBlueprintService {
         toResponse(
             entity,
             clientNames,
-            categories.getOrDefault(entity.getProductKey(), BlueprintCategory.OTHER)));
+            categories.getOrDefault(entity.getProductKey(), BlueprintOutputCategory.OTHER)));
   }
 
   /**
@@ -577,9 +577,9 @@ public class PersonalBlueprintService {
   @NotNull
   private PersonalBlueprintResponse toResponse(@NotNull PersonalBlueprint entity) {
     var item = entity.getOutputItem();
-    BlueprintCategory category =
+    BlueprintOutputCategory category =
         item == null
-            ? BlueprintCategory.OTHER
+            ? BlueprintOutputCategory.OTHER
             : new BlueprintOutput(
                     entity.getProductKey(),
                     entity.getProductName(),
@@ -605,7 +605,7 @@ public class PersonalBlueprintService {
   private PersonalBlueprintResponse toResponse(
       @NotNull PersonalBlueprint entity,
       @NotNull Map<String, String> clientNames,
-      @NotNull BlueprintCategory category) {
+      @NotNull BlueprintOutputCategory category) {
     String clientId = entity.getSourceClientId();
     return mapper.toResponse(
         entity,

@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
 import de.greluc.krt.profit.basetool.backend.platform.api.CentralMapperConfig;
@@ -52,5 +52,5 @@ public interface PersonalBlueprintMapper {
       PersonalBlueprint entity,
       boolean removable,
       @Nullable String sourceClientName,
-      BlueprintCategory category);
+      BlueprintOutputCategory category);
 }

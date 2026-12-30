@@ -45,6 +45,8 @@ no-selection states use `.empty-state`. On viewports ≤1024px the layout collap
 navigation with a back button in the pane.
 
 The category of each output comes from its catalogue type, subtype, classification and kind.
+Both lists use the same output categories (`BlueprintOutputCategory`) independently of the
+recipe's own P4K category (`BlueprintCategory`, REQ-P4K-027).
 Sights, magazines and other attachments are distinct, as are personal weapons, tools, quantum
 drives, vehicle weapons, other vehicle components, armor, clothing and consumables. Explicit catalogue types
 identify gadgets, ground vehicle missile launchers, food, drinks, bottles and other consumables

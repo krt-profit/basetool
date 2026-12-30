@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBulkDeleteResultDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -81,7 +81,7 @@ class PersonalBlueprintWriteAjaxControllerTest {
             "key",
             "Quantum Drive",
             null,
-            BlueprintCategory.QUANTUM_DRIVES,
+            BlueprintOutputCategory.QUANTUM_DRIVES,
             null,
             "updated note",
             true,

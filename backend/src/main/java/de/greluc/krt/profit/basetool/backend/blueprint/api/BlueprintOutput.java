@@ -47,20 +47,20 @@ public record BlueprintOutput(
    *
    * @return the matching filter category, including unresolved products under other
    */
-  public @NotNull BlueprintCategory category() {
+  public @NotNull BlueprintOutputCategory category() {
     String path = classification == null ? "" : classification;
     if ("WeaponAttachment".equals(type)
         || path.startsWith("FPS.WeaponAttachment.")
         || kind == GameItemKind.WEAPON_ATTACHMENT) {
       return switch (subType) {
-        case "IronSight", "Sight", "Scope", "Optic", "Optics" -> BlueprintCategory.SIGHTS;
-        case "Magazine" -> BlueprintCategory.MAGAZINES;
+        case "IronSight", "Sight", "Scope", "Optic", "Optics" -> BlueprintOutputCategory.SIGHTS;
+        case "Magazine" -> BlueprintOutputCategory.MAGAZINES;
         case null, default ->
             switch (path) {
               case "FPS.WeaponAttachment.Optics", "FPS.WeaponAttachment.IronSight" ->
-                  BlueprintCategory.SIGHTS;
-              case "FPS.WeaponAttachment.Magazine" -> BlueprintCategory.MAGAZINES;
-              default -> BlueprintCategory.ATTACHMENTS;
+                  BlueprintOutputCategory.SIGHTS;
+              case "FPS.WeaponAttachment.Magazine" -> BlueprintOutputCategory.MAGAZINES;
+              default -> BlueprintOutputCategory.ATTACHMENTS;
             };
       };
     }
@@ -70,23 +70,23 @@ public record BlueprintOutput(
         || "Tool".equals(type)
         || path.startsWith("FPS.Tool")
         || path.startsWith("FPS.Gadget")) {
-      return BlueprintCategory.TOOLS;
+      return BlueprintOutputCategory.TOOLS;
     }
     if ("WeaponPersonal".equals(type) || path.startsWith("FPS.Weapon.")) {
-      return BlueprintCategory.WEAPONS;
+      return BlueprintOutputCategory.WEAPONS;
     }
     if ((type != null && type.startsWith("Char_Armor_")) || path.startsWith("FPS.Armor")) {
-      return BlueprintCategory.ARMOR;
+      return BlueprintOutputCategory.ARMOR;
     }
     if ((type != null && type.startsWith("Char_Clothing_")) || path.startsWith("FPS.Clothing")) {
-      return BlueprintCategory.CLOTHING;
+      return BlueprintOutputCategory.CLOTHING;
     }
     return switch (ShipComponentType.fromWikiType(type)) {
-      case QUANTUM_DRIVE -> BlueprintCategory.QUANTUM_DRIVES;
+      case QUANTUM_DRIVE -> BlueprintOutputCategory.QUANTUM_DRIVES;
       case WEAPON_GUN, MISSILE, MISSILE_LAUNCHER, BOMB, BOMB_LAUNCHER, TURRET, EMP ->
-          BlueprintCategory.VEHICLE_WEAPONS;
+          BlueprintOutputCategory.VEHICLE_WEAPONS;
       case null -> fallback(path);
-      default -> BlueprintCategory.COMPONENTS;
+      default -> BlueprintOutputCategory.COMPONENTS;
     };
   }
 
@@ -98,32 +98,32 @@ public record BlueprintOutput(
     };
   }
 
-  private @NotNull BlueprintCategory fallback(@NotNull String path) {
+  private @NotNull BlueprintOutputCategory fallback(@NotNull String path) {
     if ("GroundVehicleMissileLauncher".equals(type)) {
-      return BlueprintCategory.VEHICLE_WEAPONS;
+      return BlueprintOutputCategory.VEHICLE_WEAPONS;
     }
     if (isConsumable() || path.startsWith("FPS.Consumable")) {
-      return BlueprintCategory.CONSUMABLES;
+      return BlueprintOutputCategory.CONSUMABLES;
     }
     if (path.endsWith(".QuantumDrive")) {
-      return BlueprintCategory.QUANTUM_DRIVES;
+      return BlueprintOutputCategory.QUANTUM_DRIVES;
     }
     if (path.startsWith("Ship.Weapon.")) {
-      return BlueprintCategory.VEHICLE_WEAPONS;
+      return BlueprintOutputCategory.VEHICLE_WEAPONS;
     }
     if (path.startsWith("Ship.")) {
-      return BlueprintCategory.COMPONENTS;
+      return BlueprintOutputCategory.COMPONENTS;
     }
     return switch (kind) {
-      case WEAPON -> BlueprintCategory.WEAPONS;
-      case WEAPON_ATTACHMENT -> BlueprintCategory.ATTACHMENTS;
-      case VEHICLE_WEAPON -> BlueprintCategory.VEHICLE_WEAPONS;
-      case VEHICLE_ITEM -> BlueprintCategory.COMPONENTS;
-      case ARMOR -> BlueprintCategory.ARMOR;
-      case CLOTHING -> BlueprintCategory.CLOTHING;
-      case FOOD -> BlueprintCategory.CONSUMABLES;
-      case null -> BlueprintCategory.OTHER;
-      case GENERIC -> BlueprintCategory.OTHER;
+      case WEAPON -> BlueprintOutputCategory.WEAPONS;
+      case WEAPON_ATTACHMENT -> BlueprintOutputCategory.ATTACHMENTS;
+      case VEHICLE_WEAPON -> BlueprintOutputCategory.VEHICLE_WEAPONS;
+      case VEHICLE_ITEM -> BlueprintOutputCategory.COMPONENTS;
+      case ARMOR -> BlueprintOutputCategory.ARMOR;
+      case CLOTHING -> BlueprintOutputCategory.CLOTHING;
+      case FOOD -> BlueprintOutputCategory.CONSUMABLES;
+      case null -> BlueprintOutputCategory.OTHER;
+      case GENERIC -> BlueprintOutputCategory.OTHER;
     };
   }
 }

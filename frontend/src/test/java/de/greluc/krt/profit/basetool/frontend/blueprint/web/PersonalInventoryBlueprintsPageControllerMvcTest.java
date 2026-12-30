@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.BlueprintProductCorrectionsRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.CatalogueCorrectionMarkerDto;
@@ -96,7 +96,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             "note",
             true,
@@ -206,7 +206,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             null,
             null,
             true,
@@ -237,7 +237,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             null,
             true,
@@ -253,7 +253,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "demeco lmg",
             "Demeco LMG",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             null,
             true,
@@ -293,7 +293,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             null,
             true,
@@ -325,7 +325,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             null,
             true,
@@ -369,7 +369,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             null,
             true,
@@ -433,7 +433,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             null,
             true,
@@ -487,7 +487,7 @@ class PersonalInventoryBlueprintsPageControllerMvcTest {
             "arclight pistol",
             "Arclight Pistol",
             null,
-            BlueprintCategory.WEAPONS,
+            BlueprintOutputCategory.WEAPONS,
             Instant.parse("2026-01-01T00:00:00Z"),
             "note",
             true,

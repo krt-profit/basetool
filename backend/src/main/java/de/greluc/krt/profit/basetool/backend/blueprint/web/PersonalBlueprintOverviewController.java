@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.web;
 
 import static de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintVariantFamilyResolver.MAGAZINE_KEY_PREFIX;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintOverviewService;
@@ -102,7 +102,7 @@ public class PersonalBlueprintOverviewController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort,
       @RequestParam(required = false) String search,
-      @RequestParam(required = false) BlueprintCategory category) {
+      @RequestParam(required = false) BlueprintOutputCategory category) {
     Pageable pageable =
         PaginationUtil.createPageRequest(
             page,

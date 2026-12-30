@@ -21,9 +21,9 @@ package de.greluc.krt.profit.basetool.frontend.blueprint.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportApplyRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportResolutionDto;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.DefaultBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintUpdateRequest;
@@ -180,8 +180,8 @@ class BlueprintBackendClientTest {
     assertThat(client.blueprintPage(25, 3, "omni")).isNotNull();
     assertThat(client.blueprintPage(25, 0, null)).isNotNull();
 
-    assertThat(client.overviewPage(0, 10, "A&B", BlueprintCategory.SIGHTS)).isNotNull();
-    assertThat(client.overviewPage(0, 50, null, BlueprintCategory.TOOLS)).isNotNull();
+    assertThat(client.overviewPage(0, 10, "A&B", BlueprintOutputCategory.SIGHTS)).isNotNull();
+    assertThat(client.overviewPage(0, 50, null, BlueprintOutputCategory.TOOLS)).isNotNull();
 
     backend.expect("GET", "/api/v1/personal-blueprints/overview?page=1&size=50&search=Aurora%20MR");
     backend.expect("GET", "/api/v1/personal-blueprints/overview?page=0&size=10");

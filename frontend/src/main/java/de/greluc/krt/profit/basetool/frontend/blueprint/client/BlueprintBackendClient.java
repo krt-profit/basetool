@@ -19,12 +19,12 @@
 
 package de.greluc.krt.profit.basetool.frontend.blueprint.client;
 
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCraftabilityDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportApplyRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportPreviewDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportResultDto;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintProductDto;
@@ -278,7 +278,7 @@ public class BlueprintBackendClient {
    */
   @Nullable
   public PageResponse<BlueprintOverviewEntryDto> overviewPage(
-      int page, int size, @Nullable String search, @Nullable BlueprintCategory category) {
+      int page, int size, @Nullable String search, @Nullable BlueprintOutputCategory category) {
     String uri = "/api/v1/personal-blueprints/overview?page={page}&size={size}";
     if (category != null) {
       return search != null

@@ -25,8 +25,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintImportApplyRequest;
@@ -70,7 +70,7 @@ class AdminPersonalBlueprintControllerTest {
         "k",
         "Name",
         null,
-        BlueprintCategory.OTHER,
+        BlueprintOutputCategory.OTHER,
         null,
         null,
         true,

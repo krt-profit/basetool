@@ -28,7 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilitySlice;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilityYieldSource;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftableStockSource;
@@ -465,7 +465,7 @@ class BlueprintCraftabilityServiceTest {
         key,
         name,
         null,
-        BlueprintCategory.OTHER,
+        BlueprintOutputCategory.OTHER,
         null,
         null,
         true,

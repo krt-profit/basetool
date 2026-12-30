@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOwnerProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.MemberBlueprintSharings;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
@@ -91,7 +91,9 @@ public class PersonalBlueprintOverviewService {
    */
   @NotNull
   public Page<BlueprintOverviewEntryDto> listAvailableBlueprints(
-      @NotNull Pageable pageable, @Nullable String search, @Nullable BlueprintCategory category) {
+      @NotNull Pageable pageable,
+      @Nullable String search,
+      @Nullable BlueprintOutputCategory category) {
     Set<UUID> ownerUserIds = inScopeOwnerUserIds();
     if (ownerUserIds.isEmpty()) {
       return ListPages.page(List.of(), pageable);

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.blueprint.web;
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCategory;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.web.CatalogueCorrectionMarkers;
@@ -98,7 +98,7 @@ public class BlueprintOverviewPageController {
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String search,
-      @RequestParam(required = false) BlueprintCategory category,
+      @RequestParam(required = false) BlueprintOutputCategory category,
       @RequestParam(required = false) String fragment,
       Model model) {
     int effectivePage = page == null || page < 0 ? 0 : page;
@@ -114,7 +114,7 @@ public class BlueprintOverviewPageController {
     }
     model.addAttribute("search", trimmedSearch);
     model.addAttribute("category", category);
-    model.addAttribute("categories", BlueprintCategory.values());
+    model.addAttribute("categories", BlueprintOutputCategory.values());
     model.addAttribute(
         "overviewBase",
         ListAddress.of("/blueprint-overview")
@@ -159,7 +159,7 @@ public class BlueprintOverviewPageController {
       int page,
       int size,
       @Nullable String search,
-      @Nullable BlueprintCategory category,
+      @Nullable BlueprintOutputCategory category,
       @NotNull Model model) {
     PageResponse<BlueprintOverviewEntryDto> res =
         blueprintClient.overviewPage(page, size, search, category);

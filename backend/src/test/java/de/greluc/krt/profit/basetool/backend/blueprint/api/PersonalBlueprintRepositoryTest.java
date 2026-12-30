@@ -109,9 +109,9 @@ class PersonalBlueprintRepositoryTest {
     repository.save(owned);
 
     var page = blueprints.listOwn(OWNER_A, "glass", PageRequest.of(0, 10));
-    assertEquals(BlueprintCategory.SIGHTS, page.getContent().getFirst().category());
+    assertEquals(BlueprintOutputCategory.SIGHTS, page.getContent().getFirst().category());
     assertEquals(
-        BlueprintCategory.SIGHTS,
+        BlueprintOutputCategory.SIGHTS,
         repository.findOutputsByOwnerUserIdIn(Set.of(OWNER_A)).getFirst().category());
   }
 
@@ -122,7 +122,7 @@ class PersonalBlueprintRepositoryTest {
     repository.save(bp(OWNER_B, "c", "Gamma"));
     var page = repository.findOutputsByOwnerUserIdAndProductKeyIn(OWNER_A, Set.of("a", "c"));
     assertEquals(List.of("a"), page.stream().map(BlueprintOutput::productKey).toList());
-    assertEquals(BlueprintCategory.OTHER, page.getFirst().category());
+    assertEquals(BlueprintOutputCategory.OTHER, page.getFirst().category());
     assertEquals(
         Set.of("a", "b"),
         repository.findOutputsByOwnerUserIdIn(Set.of(OWNER_A)).stream()

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.api;
 
 /** Filter categories for crafted products. */
-public enum BlueprintCategory {
+public enum BlueprintOutputCategory {
   /** Sights. */
   SIGHTS,
   /** Weapons. */

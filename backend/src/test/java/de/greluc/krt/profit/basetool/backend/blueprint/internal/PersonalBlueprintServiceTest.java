@@ -39,7 +39,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.BlueprintAuditEventType;
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
@@ -131,7 +131,7 @@ class PersonalBlueprintServiceTest {
         "k",
         "Name",
         null,
-        BlueprintCategory.OTHER,
+        BlueprintOutputCategory.OTHER,
         null,
         null,
         true,
@@ -166,7 +166,7 @@ class PersonalBlueprintServiceTest {
 
     service.listOwn(SUB, null, PageRequest.of(0, 10));
 
-    verify(mapper).toResponse(eq(entity), anyBoolean(), any(), eq(BlueprintCategory.WEAPONS));
+    verify(mapper).toResponse(eq(entity), anyBoolean(), any(), eq(BlueprintOutputCategory.WEAPONS));
   }
 
   @Test
@@ -199,10 +199,10 @@ class PersonalBlueprintServiceTest {
     service.listOwn(SUB, null, PageRequest.of(0, 10));
 
     verify(exchangeClientRepository, times(1)).findDisplayNamesByClientIdIn(any());
-    verify(mapper).toResponse(first, true, "VerseKit", BlueprintCategory.OTHER);
-    verify(mapper).toResponse(second, true, "VerseKit", BlueprintCategory.OTHER);
-    verify(mapper).toResponse(gone, true, null, BlueprintCategory.OTHER);
-    verify(mapper).toResponse(none, true, null, BlueprintCategory.OTHER);
+    verify(mapper).toResponse(first, true, "VerseKit", BlueprintOutputCategory.OTHER);
+    verify(mapper).toResponse(second, true, "VerseKit", BlueprintOutputCategory.OTHER);
+    verify(mapper).toResponse(gone, true, null, BlueprintOutputCategory.OTHER);
+    verify(mapper).toResponse(none, true, null, BlueprintOutputCategory.OTHER);
   }
 
   @Test
@@ -215,7 +215,7 @@ class PersonalBlueprintServiceTest {
     service.listOwn(SUB, null, PageRequest.of(0, 10));
 
     verifyNoInteractions(exchangeClientRepository);
-    verify(mapper).toResponse(entity, true, null, BlueprintCategory.OTHER);
+    verify(mapper).toResponse(entity, true, null, BlueprintOutputCategory.OTHER);
   }
 
   @Test
@@ -238,7 +238,7 @@ class PersonalBlueprintServiceTest {
 
     service.update(SUB, id, new PersonalBlueprintUpdateRequest(null, "n", 1L));
 
-    verify(mapper).toResponse(entity, true, "VerseKit", BlueprintCategory.OTHER);
+    verify(mapper).toResponse(entity, true, "VerseKit", BlueprintOutputCategory.OTHER);
   }
 
   @Test

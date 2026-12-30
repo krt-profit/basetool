@@ -23,7 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 
 /** Filter categories for crafted products. */
 @DtoMirror
-public enum BlueprintCategory {
+public enum BlueprintOutputCategory {
   /** Sights. */
   SIGHTS,
   /** Weapons. */

@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -28,16 +28,16 @@ import org.jetbrains.annotations.Nullable;
 /** Curated starter products for the one-time seed and catalogue-independent filtering. */
 public final class DefaultBlueprintCatalog {
 
-  private static final Map<String, BlueprintCategory> STARTERS =
+  private static final Map<String, BlueprintOutputCategory> STARTERS =
       Map.of(
-          "S-38 Magazine (20 cap)", BlueprintCategory.MAGAZINES,
-          "P4-AR Magazine (40 cap)", BlueprintCategory.MAGAZINES,
-          "Field Recon Suit Arms", BlueprintCategory.ARMOR,
-          "Field Recon Suit Core", BlueprintCategory.ARMOR,
-          "Field Recon Suit Helmet", BlueprintCategory.ARMOR,
-          "Field Recon Suit Legs", BlueprintCategory.ARMOR,
-          "S-38 Pistol", BlueprintCategory.WEAPONS,
-          "P4-AR Rifle", BlueprintCategory.WEAPONS);
+          "S-38 Magazine (20 cap)", BlueprintOutputCategory.MAGAZINES,
+          "P4-AR Magazine (40 cap)", BlueprintOutputCategory.MAGAZINES,
+          "Field Recon Suit Arms", BlueprintOutputCategory.ARMOR,
+          "Field Recon Suit Core", BlueprintOutputCategory.ARMOR,
+          "Field Recon Suit Helmet", BlueprintOutputCategory.ARMOR,
+          "Field Recon Suit Legs", BlueprintOutputCategory.ARMOR,
+          "S-38 Pistol", BlueprintOutputCategory.WEAPONS,
+          "P4-AR Rifle", BlueprintOutputCategory.WEAPONS);
 
   /** Starter display names in the external blueprint manager's spelling (REQ-INV-017). */
   static final Set<String> STARTER_PRODUCT_NAMES = STARTERS.keySet();
@@ -51,9 +51,9 @@ public final class DefaultBlueprintCatalog {
    * @param category category derived from the catalogue
    * @return the effective filter category
    */
-  static @NotNull BlueprintCategory categoryFor(
-      @Nullable String productName, @NotNull BlueprintCategory category) {
-    return category == BlueprintCategory.OTHER && productName != null
+  static @NotNull BlueprintOutputCategory categoryFor(
+      @Nullable String productName, @NotNull BlueprintOutputCategory category) {
+    return category == BlueprintOutputCategory.OTHER && productName != null
         ? STARTERS.getOrDefault(productName, category)
         : category;
   }

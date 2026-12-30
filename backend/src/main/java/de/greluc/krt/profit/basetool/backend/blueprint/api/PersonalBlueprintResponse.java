@@ -46,7 +46,7 @@ public record PersonalBlueprintResponse(
     String productKey,
     String productName,
     UUID outputItemId,
-    BlueprintCategory category,
+    BlueprintOutputCategory category,
     Instant acquiredAt,
     String note,
     boolean removable,

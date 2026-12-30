@@ -27,8 +27,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutput;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOwnerProduct;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.MemberBlueprintSharings;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
@@ -201,11 +201,11 @@ class PersonalBlueprintOverviewServiceTest {
 
     for (var category :
         List.of(
-            BlueprintCategory.WEAPONS,
-            BlueprintCategory.MAGAZINES,
-            BlueprintCategory.ARMOR,
-            BlueprintCategory.TOOLS,
-            BlueprintCategory.OTHER)) {
+            BlueprintOutputCategory.WEAPONS,
+            BlueprintOutputCategory.MAGAZINES,
+            BlueprintOutputCategory.ARMOR,
+            BlueprintOutputCategory.TOOLS,
+            BlueprintOutputCategory.OTHER)) {
       assertEquals(
           1,
           service.listAvailableBlueprints(byName(), null, category).getTotalElements(),
@@ -232,7 +232,7 @@ class PersonalBlueprintOverviewServiceTest {
 
     var page =
         service.listAvailableBlueprints(
-            PageRequest.of(0, 1), "a", BlueprintCategory.QUANTUM_DRIVES);
+            PageRequest.of(0, 1), "a", BlueprintOutputCategory.QUANTUM_DRIVES);
 
     assertEquals(1, page.getTotalElements());
     assertEquals("Atlas", page.getContent().getFirst().productName());
