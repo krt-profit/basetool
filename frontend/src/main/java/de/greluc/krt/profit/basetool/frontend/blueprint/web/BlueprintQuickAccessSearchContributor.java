@@ -64,7 +64,8 @@ public class BlueprintQuickAccessSearchContributor implements QuickAccessSearchC
    */
   @Override
   public @NotNull List<QuickAccessHit> results(@NotNull String query, int limit) {
-    PageResponse<BlueprintOverviewEntryDto> page = blueprintClient.overviewPage(0, limit, query);
+    PageResponse<BlueprintOverviewEntryDto> page =
+        blueprintClient.overviewPage(0, limit, query, null);
     if (page == null || page.content() == null) {
       return List.of();
     }

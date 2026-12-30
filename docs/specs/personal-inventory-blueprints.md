@@ -30,18 +30,36 @@ something is staged, and a successful add closes the dialog. The PI tabs (Items 
 as a `.tab-nav`, both with a `.tab-count`.
 
 Below the tabs one toolbar carries the page's **only** search („In meinen Blueprints suchen …", an
-instant client-side row filter over the owned set), the segment **„Alle n · Craftbar n"** and, on
+instant client-side row filter over the owned set), the segment **„Alle n · Craftbar n"**, a
+category filter (REQ-FE-021) and, on
 the right, the `.krt-switch` **„Raffinerie einrechnen"** with its explanation as `title` and `.scu-hint`
 (REQ-INV-048). Submitting the search re-applies the client filter; a `?q=` in the address still
 narrows the server render. The collection renders as `.master-detail`, as frameless panes inside
 the list panel (`.master-detail--panes`, REQ-UI-007): left a `.master-list`, one
 `.master-row` per blueprint (a craft-status dot, product name, ✎ marker when a note exists, the
-craftable count „3×"); right a permanent `.detail-pane`. When the search and the segment hide every
+craftable count „3×"); right a permanent `.detail-pane`. When the active filters hide every
 row, an `.empty-state` „Keine Treffer" stands in the list. The active row syncs with a `?bp={id}`
 URL parameter (deeplink); without one the first visible row is selected. ↑/↓/Home/End move the
 selection (listbox semantics: `role="listbox"`/`option`, `aria-selected`). Empty collection and
 no-selection states use `.empty-state`. On viewports ≤1024px the layout collapses to list → detail
 navigation with a back button in the pane.
+
+The category of each output comes from its catalogue type, subtype, classification and kind.
+Both lists use the same output categories (`BlueprintOutputCategory`) independently of the
+recipe's own P4K category (`BlueprintCategory`, REQ-P4K-027).
+Sights, magazines and other attachments are distinct, as are personal weapons, tools, quantum
+drives, vehicle weapons, other vehicle components, armor, clothing and consumables. Explicit catalogue types
+identify gadgets, ground vehicle missile launchers, food, drinks, bottles and other consumables
+even for generic items. When the catalogue cannot classify a product, the eight exact starter
+names (REQ-INV-017) retain their
+curated weapon, magazine or armor category in both lists. All remaining unclassified products
+appear under **Other**. The list reads these facts in bulk without
+loading recipes. Choosing a category narrows the search and craftability results immediately.
+Catalogue changes refresh the list and the selected recipe and corrections without a broadcast.
+A focused list defers the swap, including when focus enters during the read. The selection
+survives list swaps. With a saved craftability filter, the page waits for fresh counts before
+selecting a linked row. A hidden selection moves to the first match or clears
+when no match remains. Removing the category chip keeps the other controls unchanged.
 
 The list loads the caller's **complete** owned set in one render — there is **no** server-side page
 cap (issue #823). The page controller pages the backend in chunks and concatenates until the last

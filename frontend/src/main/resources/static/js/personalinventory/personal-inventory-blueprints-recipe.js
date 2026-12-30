@@ -31,6 +31,8 @@ let mdEl = null;
 let rowsEl = null;
 /** @type {HTMLInputElement | null} */
 let filterInput = null;
+/** @type {HTMLSelectElement | null} */
+let categoryFilter = null;
 /** @type {HTMLElement | null} */
 let detailEmpty = null;
 /** @type {HTMLElement | null} */
@@ -109,6 +111,7 @@ const recipeCache = new Map();
 /** @type {KrtPageSections | null} */
 let catalogueUpdates = null;
 let catalogueGeneration = 0;
+let craftabilityPending = false;
 
 const craftabilityById = new Map();
 /** @type {HTMLElement | null} */
@@ -250,9 +253,6 @@ function visibleRows() {
  * @param {{ focus?: boolean, showDetail?: boolean }} [opts] focus the row; reveal the detail pane
  */
 function select(row, opts) {
-    if (!row) {
-        return;
-    }
     const options = opts || {};
     const selectionChanged = activeRow !== row;
     if (activeRow) {
@@ -260,7 +260,16 @@ function select(row, opts) {
         activeRow.setAttribute('aria-selected', 'false');
         activeRow.tabIndex = -1;
     }
-    activeRow = row;
+    activeRow = row ?? null;
+    const url = new URL(window.location.href);
+    if (!row) {
+        url.searchParams.delete('bp');
+        history.replaceState(null, '', url);
+        if (detailContent) detailContent.hidden = true;
+        if (detailEmpty) detailEmpty.hidden = false;
+        mdEl?.classList.remove('is-detail');
+        return;
+    }
     row.classList.add('is-active');
     row.setAttribute('aria-selected', 'true');
     row.tabIndex = 0;
@@ -268,11 +277,8 @@ function select(row, opts) {
         row.focus();
     }
 
-    try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('bp', attr(row, 'data-id'));
-        history.replaceState(null, '', url);
-    } catch (_e) {}
+    url.searchParams.set('bp', attr(row, 'data-id'));
+    history.replaceState(null, '', url);
 
     renderDetailHead(row);
     loadCorrections(row, selectionChanged);
@@ -332,9 +338,13 @@ function sourceChipText(source, clientId, clientName) {
  * @param {boolean} selectionChanged whether to load even without a warning to retry
  */
 function loadCorrections(row, selectionChanged) {
-    const section = catalogueUpdates?.sections.catalogue;
-    const panel = section && document.querySelector(section.container);
-    if (!section || !panel || (!selectionChanged && !panel.querySelector('.alert-warning'))) {
+    const section = {
+        container: '#krt-bp-corrections',
+        fragmentValue: 'corrections',
+        onError: showCorrectionError,
+    };
+    const panel = document.querySelector(section.container);
+    if (!panel || (!selectionChanged && !panel.querySelector('.alert-warning'))) {
         return;
     }
     const url = correctionsUrl();
@@ -457,7 +467,7 @@ function loadRecipe(id) {
                 return;
             }
             if (!recipe) {
-                showError();
+                showError(id);
                 return;
             }
             recipeCache.set(id, recipe);
@@ -467,14 +477,19 @@ function loadRecipe(id) {
         })
         .catch(() => {
             if (generation === catalogueGeneration) {
-                showError();
+                showError(id);
             }
         });
 }
 
-/** Replaces the recipe pane with the load error. */
-function showError() {
-    if (!recipeEl) {
+/**
+ * Shows a recipe error only while its row remains selected.
+ *
+ * @param {string} id requested blueprint id
+ * @returns {void}
+ */
+function showError(id) {
+    if (!recipeEl || activeRow?.dataset.id !== id) {
         return;
     }
     clear(recipeEl);
@@ -993,7 +1008,7 @@ function fmtAmount(value, quantityType) {
     return fmtScu(value);
 }
 
-function loadCraftability() {
+function loadCraftability(showLinkedDetail = false) {
     const url = endpoints().craftability;
     if (!url) {
         return;
@@ -1008,6 +1023,7 @@ function loadCraftability() {
             if (generation !== catalogueGeneration) {
                 return;
             }
+            craftabilityPending = false;
             craftabilityById.clear();
             if (Array.isArray(list)) {
                 list.forEach((c) => {
@@ -1017,7 +1033,7 @@ function loadCraftability() {
                 });
             }
             decorateRows();
-            applyClientFilter();
+            reconcileSelection(showLinkedDetail);
             if (activeRow) {
                 const id = attr(activeRow, 'data-id');
                 activeCraftability = craftabilityById.get(id) || null;
@@ -1025,13 +1041,8 @@ function loadCraftability() {
                 if (recipeCache.has(id)) {
                     renderRecipe(recipeCache.get(id), id);
                 }
-            } else if (visibleRows().length > 0) {
-                select(visibleRows()[0], {
-                    showDetail: !window.matchMedia('(width <= 1024px)').matches,
-                });
             }
-        })
-        .catch(() => {});
+        });
 }
 
 /**
@@ -1461,22 +1472,48 @@ function isRowCraftable(id) {
 }
 
 function applyClientFilter() {
-    if (!rowsEl) {
+    reconcileSelection(false);
+}
+
+/** @param {boolean} showLinkedDetail whether a linked row should open the mobile detail pane */
+function reconcileSelection(showLinkedDetail) {
+    const first = filterRows();
+    if (craftableOnly && craftabilityPending) {
+        if (filterEmptyEl) filterEmptyEl.hidden = true;
         return;
     }
+    if (activeRow && !activeRow.hidden) return;
+    const wanted = new URLSearchParams(window.location.search).get('bp');
+    const linked = wanted && rows().find((row) => !row.hidden && row.dataset.id === wanted);
+    select(linked || first, { showDetail: !!linked && showLinkedDetail });
+}
+
+/**
+ * Applies the three toolbar filters in one pass.
+ *
+ * @returns {HTMLElement | null} first matching blueprint
+ */
+function filterRows() {
+    if (!rowsEl) {
+        return null;
+    }
     const q = filterInput ? (filterInput.value || '').trim().toLowerCase() : '';
-    let shown = 0;
+    const category = categoryFilter?.value || '';
+    /** @type {HTMLElement | null} */
+    let first = null;
     rows().forEach((r) => {
         const matchesSearch = q === '' || attr(r, 'data-name').toLowerCase().indexOf(q) !== -1;
         const matchesCraft = !craftableOnly || isRowCraftable(attr(r, 'data-id'));
-        r.hidden = !(matchesSearch && matchesCraft);
+        const matchesCategory = !category || r.dataset.category === category;
+        r.hidden = !(matchesSearch && matchesCraft && matchesCategory);
         if (!r.hidden) {
-            shown++;
+            first ??= r;
         }
     });
     if (filterEmptyEl) {
-        filterEmptyEl.hidden = shown > 0;
+        filterEmptyEl.hidden = first !== null;
     }
+    return first;
 }
 
 /**
@@ -1534,6 +1571,8 @@ function wireToolbar() {
             scope.dataset.wired = '1';
         }
     });
+    categoryFilter = document.querySelector('#blueprint-category');
+    categoryFilter?.addEventListener('change', applyClientFilter);
     if (filterInput && !filterInput.dataset.wired) {
         filterInput.dataset.wired = '1';
         filterInput.addEventListener('input', applyClientFilter);
@@ -1548,12 +1587,17 @@ function wireToolbar() {
 }
 
 function init() {
+    const showLinkedDetail = !mdEl || mdEl.classList.contains('is-detail');
     mdEl = document.getElementById('krt-bp-md');
     wireToolbar();
+    catalogueGeneration++;
+    recipeCache.clear();
+    craftabilityById.clear();
+    rowsEl = document.getElementById('krt-bp-master-rows');
     if (!mdEl) {
+        if (document.getElementById('krt-bp-list')) select(null);
         return;
     }
-    rowsEl = document.getElementById('krt-bp-master-rows');
     filterEmptyEl = document.getElementById('krt-bp-filter-empty');
     detailEmpty = document.getElementById('krt-bp-detail-empty');
     detailContent = document.getElementById('krt-bp-detail-content');
@@ -1566,25 +1610,22 @@ function init() {
             topicClass: 'CATALOGUE',
             topic: 'catalogue',
             sections: {
-                catalogue: {
-                    container: '#krt-bp-corrections',
-                    fragmentValue: 'corrections',
-                    onError: showCorrectionError,
-                },
+                catalogue: { container: '#krt-bp-list', fragmentValue: 'list' },
             },
-            pageUrl: correctionsUrl,
+            pageUrl: () => window.location.pathname + window.location.search,
             receiver: {
                 coalesceMs: 1500,
-                busyTest: () => !!recipeEl?.contains(document.activeElement),
-                refresh(keys, run) {
-                    void run(keys);
-                    catalogueGeneration++;
-                    recipeCache.clear();
-                    craftabilityById.clear();
-                    if (activeRow) {
-                        loadRecipe(attr(activeRow, 'data-id'));
+                async refresh(keys, run, canApply) {
+                    const [shown] = await run(keys);
+                    if (!shown && canApply('catalogue')) {
+                        catalogueGeneration++;
+                        recipeCache.clear();
+                        if (activeRow) {
+                            loadCorrections(activeRow, true);
+                            loadRecipe(attr(activeRow, 'data-id'));
+                        }
+                        loadCraftability();
                     }
-                    loadCraftability();
                 },
             },
         });
@@ -1616,32 +1657,9 @@ function init() {
             }
         });
     }
-    applyClientFilter();
-
-    /** @type {HTMLElement | null | undefined} */
-    let initial = null;
-    let fromDeeplink = false;
-    try {
-        const wanted = new URLSearchParams(window.location.search).get('bp');
-        if (wanted && rowsEl) {
-            initial = rows().find((r) => {
-                return attr(r, 'data-id') === wanted;
-            });
-            fromDeeplink = initial != null;
-        }
-    } catch (_e) {}
-    if (!initial) {
-        initial = visibleRows()[0] || null;
-    }
-    if (initial) {
-        const mobile = window.matchMedia('(width <= 1024px)').matches;
-        select(initial, { showDetail: fromDeeplink || !mobile });
-        if (!fromDeeplink && mobile) {
-            mdEl.classList.remove('is-detail');
-        }
-    }
-
-    loadCraftability();
+    craftabilityPending = !!endpoints().craftability;
+    reconcileSelection(showLinkedDetail);
+    loadCraftability(showLinkedDetail);
 }
 
 if (document.readyState === 'loading') {

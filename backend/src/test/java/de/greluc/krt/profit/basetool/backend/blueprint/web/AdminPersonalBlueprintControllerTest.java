@@ -26,6 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintImportPreviewDto;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintImportApplyRequest;
@@ -65,7 +66,20 @@ class AdminPersonalBlueprintControllerTest {
   private static PersonalBlueprintResponse sample() {
     Instant now = Instant.parse("2026-01-01T00:00:00Z");
     return new PersonalBlueprintResponse(
-        UUID.randomUUID(), "k", "Name", null, null, null, true, 0L, now, now, null, null, null);
+        UUID.randomUUID(),
+        "k",
+        "Name",
+        null,
+        BlueprintOutputCategory.OTHER,
+        null,
+        null,
+        true,
+        0L,
+        now,
+        now,
+        null,
+        null,
+        null);
   }
 
   @Test

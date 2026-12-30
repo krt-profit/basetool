@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.client.BlueprintBackendClient;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintCraftabilityDto;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintProductDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchResultDto;
@@ -142,6 +143,7 @@ public class PersonalInventoryBlueprintsPageController {
     if ("list".equalsIgnoreCase(fragment)) {
       return "blueprint/personal-inventory-blueprints :: blueprintList";
     }
+    model.addAttribute("categories", BlueprintOutputCategory.values());
     model.addAttribute("itemCount", countItems());
     return "blueprint/personal-inventory-blueprints";
   }

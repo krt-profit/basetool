@@ -40,14 +40,14 @@ Ein Admin arbeitet den Bericht eines P4K-Imports durch; eine neue Quellversion w
 ### Quellanreicherung live (`CatalogueEnrichmentE2eTest`, REQ-DATA-037)
 
 7. In vier Tabs die Material-Detailseite, die Item-Detailseite (`/inventory/game-item/{id}`), den Hangar und die Blaupausen-Seite öffnen; warten, bis jede das Thema `catalogue` abonniert hat.
-8. Eine geänderte Quellversion seeden (`catalogue-enrichment-e2e-update.sql`) und das Signal `basetool:livesync:changed` mit dem Thema `catalogue` über Redis senden.
+8. Nach der Rezeptauswahl den Fokus in die Suche außerhalb der Blaupausenliste setzen. Eine geänderte Quellversion seeden (`catalogue-enrichment-e2e-update.sql`) und das Signal `basetool:livesync:changed` mit dem Thema `catalogue` über Redis senden.
 
 ## Erwartetes Ergebnis
 
 - **Importbericht:** Listen und Vorschauen aktualisieren sich in place; Gruppen- und Verknüpfungsaktionen laufen über eine Vorschau, die erst ihre Bestätigung ausführt.
 - **Korrekturen:** Anlegen, Ändern und Aufheben aktualisieren die Liste in place; die aufgehobene Korrektur erscheint unter dem Filter als „Aufgehoben“ — ohne Reload.
 - **Anreicherung vor der Änderung:** Die Seiten zeigen die Quellangaben samt Build, unbekannte und noch nicht geladene Beziehungen als solche, Quell-Markup als Text, aus dem SC Wiki abgeleitete UEX-Angaben als keine unabhängige Preisbestätigung und ein leeres Rezept mit seinem Leerzustand.
-- **Nach dem Signal:** Alle vier Seiten zeigen den neuen Build und die neuen Werte in place — ohne Reload und ohne Fehler-Toast.
+- **Nach dem Signal:** Alle vier Seiten zeigen den neuen Build und die neuen Werte in place — ohne Reload und ohne Fehler-Toast. Der Fokus bleibt in der Suche. Den Fall einer fokussierten Zeile mit zurückgestellter Aktualisierung prüft [UC-41](UC-41-profil-blaupausen.md).
 
 ## Sonderfälle & Lehren
 

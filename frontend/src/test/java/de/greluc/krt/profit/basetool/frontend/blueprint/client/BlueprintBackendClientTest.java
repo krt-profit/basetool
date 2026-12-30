@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportApplyRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintImportResolutionDto;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.DefaultBlueprintCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintUpdateRequest;
@@ -171,17 +172,25 @@ class BlueprintBackendClientTest {
     backend.answerJson(EMPTY_PAGE);
     backend.answerJson(EMPTY_PAGE);
 
-    assertThat(client.overviewPage(1, 50, "Aurora MR")).isNotNull();
-    assertThat(client.overviewPage(0, 10, null)).isNotNull();
+    backend.answerJson(EMPTY_PAGE);
+    backend.answerJson(EMPTY_PAGE);
+    assertThat(client.overviewPage(1, 50, "Aurora MR", null)).isNotNull();
+    assertThat(client.overviewPage(0, 10, null, null)).isNotNull();
     assertThat(client.overviewOwners("aurora_mr")).isEmpty();
     assertThat(client.blueprintPage(25, 3, "omni")).isNotNull();
     assertThat(client.blueprintPage(25, 0, null)).isNotNull();
+
+    assertThat(client.overviewPage(0, 10, "A&B", BlueprintOutputCategory.SIGHTS)).isNotNull();
+    assertThat(client.overviewPage(0, 50, null, BlueprintOutputCategory.TOOLS)).isNotNull();
 
     backend.expect("GET", "/api/v1/personal-blueprints/overview?page=1&size=50&search=Aurora%20MR");
     backend.expect("GET", "/api/v1/personal-blueprints/overview?page=0&size=10");
     backend.expect("GET", "/api/v1/personal-blueprints/overview/owners?productKey=aurora_mr");
     backend.expect("GET", "/api/v1/blueprints?size=25&page=3&sort=outputName,asc&search=omni");
     backend.expect("GET", "/api/v1/blueprints?size=25&page=0&sort=outputName,asc");
+    backend.expect(
+        "GET", "/api/v1/personal-blueprints/overview?page=0&size=10&category=SIGHTS&search=A%26B");
+    backend.expect("GET", "/api/v1/personal-blueprints/overview?page=0&size=50&category=TOOLS");
   }
 
   @Test

@@ -39,6 +39,8 @@ function sourceOf(bar) {
     return id ? document.getElementById(id) : null;
 }
 
+const excludedControls = '[data-filter-chip-ignore], [data-filter-ignore], input[type="search"]';
+
 /**
  * Whether a control takes no part in the chips: a button input, a search field, a segmented
  * control, anything marked `data-filter-chip-ignore` / `data-filter-ignore`, and a hidden input
@@ -49,10 +51,10 @@ function sourceOf(bar) {
  */
 function ignored(control) {
     if (control.disabled || !control.name) return true;
-    if (control.closest('[data-filter-chip-ignore], [data-filter-ignore]')) return true;
+    if (control.closest(excludedControls)) return true;
     const type = (control.getAttribute('type') || '').toLowerCase();
     if (type === 'hidden') return !control.hasAttribute('data-chip-label');
-    return ['submit', 'button', 'reset', 'search'].indexOf(type) >= 0;
+    return ['submit', 'button', 'reset'].indexOf(type) >= 0;
 }
 
 /**
@@ -297,7 +299,7 @@ function init(bar) {
  */
 function scheduleAffectedBars(event) {
     const target = event.target;
-    if (!(target instanceof Node)) return;
+    if (!(target instanceof Element) || target.closest(excludedControls)) return;
     /** @type {NodeListOf<HTMLElement>} */
     const bars = document.querySelectorAll('[data-filter-chips-ready]');
     bars.forEach((bar) => {

@@ -1439,7 +1439,8 @@ active unit or sole option preselected.
   everything below it, an OL member every unit, admins all of them or the pinned one
   (`RequestScopeResolver.currentOversightScope()`, narrower than the
   membership union of the normal lists). Members who opted into global blueprint sharing are also included (REQ-INV-018). Owners are delivered only as a
-  display name, never as sub/email.
+  display name, never as sub/email. The category filter selects families within this scope.
+  The same filter in personal inventory covers only the caller's own blueprints.
 
 ### 4.1 Bereichsleitung & Organisationsleitung — cascading responsibility (epic #692)
 

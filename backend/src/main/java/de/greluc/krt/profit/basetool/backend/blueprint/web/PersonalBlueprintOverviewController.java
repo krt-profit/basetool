@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.web;
 
 import static de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintVariantFamilyResolver.MAGAZINE_KEY_PREFIX;
 
+import de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutputCategory;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewEntryDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.BlueprintOverviewOwnerDto;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintOverviewService;
@@ -79,6 +80,7 @@ public class PersonalBlueprintOverviewController {
    * @param size optional page size
    * @param sort optional sort expression over the whitelisted product-name field
    * @param search optional case-insensitive product-name or owner-name fragment
+   * @param category optional category of the crafted item
    * @return the paged availability list
    */
   @GetMapping
@@ -87,7 +89,7 @@ public class PersonalBlueprintOverviewController {
       description =
           "Paginated; the optional search matches the product name or the display name of an"
               + " in-scope owner and filters before pagination, so it spans every entry, not just"
-              + " the requested page.")
+              + " the requested page. Category filters whole variant families before paging.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Paginated list of available blueprints."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
@@ -99,7 +101,8 @@ public class PersonalBlueprintOverviewController {
       @RequestParam(required = false) Integer page,
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort,
-      @RequestParam(required = false) String search) {
+      @RequestParam(required = false) String search,
+      @RequestParam(required = false) BlueprintOutputCategory category) {
     Pageable pageable =
         PaginationUtil.createPageRequest(
             page,
@@ -107,7 +110,8 @@ public class PersonalBlueprintOverviewController {
             sort,
             PersonalBlueprintOverviewService.SORTABLE_FIELDS,
             PersonalBlueprintOverviewService.DEFAULT_SORT_FIELD);
-    Page<BlueprintOverviewEntryDto> result = service.listAvailableBlueprints(pageable, search);
+    Page<BlueprintOverviewEntryDto> result =
+        service.listAvailableBlueprints(pageable, search, category);
     return PageResponse.of(result);
   }
 

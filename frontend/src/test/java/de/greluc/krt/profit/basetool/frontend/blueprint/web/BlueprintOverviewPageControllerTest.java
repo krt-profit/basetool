@@ -81,7 +81,7 @@ class BlueprintOverviewPageControllerTest {
     when(backendApiClient.get(eq(OVERVIEW_URI), anyTypeRef(), eq(0), eq(50))).thenReturn(page);
 
     Model model = new ExtendedModelMap();
-    String view = controller.view(null, null, null, null, model);
+    String view = controller.view(null, null, null, null, null, model);
 
     assertEquals("blueprint/blueprint-overview", view);
     Object overview = model.getAttribute("overview");
@@ -96,7 +96,7 @@ class BlueprintOverviewPageControllerTest {
     when(backendApiClient.get(eq(OVERVIEW_URI), anyTypeRef(), eq(2), eq(50)))
         .thenReturn(new PageResponse<BlueprintOverviewEntryDto>(List.of(), 2, 50, 0, 0, List.of()));
 
-    controller.view(2, 1000, null, null, new ExtendedModelMap());
+    controller.view(2, 1000, null, null, null, new ExtendedModelMap());
 
     verify(backendApiClient).get(eq(OVERVIEW_URI), anyTypeRef(), eq(2), eq(50));
   }
@@ -108,7 +108,7 @@ class BlueprintOverviewPageControllerTest {
         .thenReturn(new PageResponse<BlueprintOverviewEntryDto>(List.of(), 0, 10, 0, 0, List.of()));
 
     Model model = new ExtendedModelMap();
-    controller.view(0, 10, "  Aurora  ", null, model);
+    controller.view(0, 10, "  Aurora  ", null, null, model);
 
     verify(backendApiClient)
         .get(eq(OVERVIEW_URI + "&search={search}"), anyTypeRef(), eq(0), eq(10), eq("Aurora"));
@@ -121,7 +121,7 @@ class BlueprintOverviewPageControllerTest {
         .thenReturn(new PageResponse<BlueprintOverviewEntryDto>(List.of(), 0, 50, 0, 0, List.of()));
 
     Model model = new ExtendedModelMap();
-    String view = controller.view(null, null, null, "results", model);
+    String view = controller.view(null, null, null, null, "results", model);
 
     assertEquals("blueprint/blueprint-overview :: results", view);
     assertEquals(List.of(10, 50, 100), model.getAttribute("pageSizes"));
@@ -133,7 +133,7 @@ class BlueprintOverviewPageControllerTest {
         .thenThrow(new RuntimeException("boom"));
 
     Model model = new ExtendedModelMap();
-    String view = controller.view(null, null, null, null, model);
+    String view = controller.view(null, null, null, null, null, model);
 
     assertEquals("blueprint/blueprint-overview", view);
     assertEquals("error.blueprintOverview.load", model.getAttribute("error"));

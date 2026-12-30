@@ -42,6 +42,34 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PersonalBlueprintRepository extends JpaRepository<PersonalBlueprint, UUID> {
 
+  /** Narrow projection that keeps unresolved products visible without fetching item metadata. */
+  String OUTPUTS =
+      """
+      SELECT DISTINCT new de.greluc.krt.profit.basetool.backend.blueprint.api.BlueprintOutput(
+        b.productKey, b.productName, i.wikiType, i.wikiSubType, i.classification, i.kind)
+      FROM PersonalBlueprint b LEFT JOIN b.outputItem i
+      """;
+
+  /**
+   * Reads the output classifications for one page of personal blueprints.
+   *
+   * @param ownerUserId the owner
+   * @param keys product keys on the page
+   * @return the owner's matching products
+   */
+  @Query(OUTPUTS + "WHERE b.ownerUserId = :ownerUserId AND b.productKey IN :keys")
+  List<BlueprintOutput> findOutputsByOwnerUserIdAndProductKeyIn(
+      UUID ownerUserId, Collection<String> keys);
+
+  /**
+   * Reads distinct products for the availability category filter.
+   *
+   * @param ownerUserIds the in-scope owners
+   * @return their distinct products and catalogue classifications
+   */
+  @Query(OUTPUTS + "WHERE b.ownerUserId IN :ownerUserIds")
+  List<BlueprintOutput> findOutputsByOwnerUserIdIn(Collection<UUID> ownerUserIds);
+
   /**
    * Page of the blueprints owned by one user.
    *

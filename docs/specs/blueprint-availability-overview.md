@@ -100,8 +100,12 @@ chooses between 10, 50 and 100 entries per page.
   in-scope owners contains the term (case-insensitive), so a leader can find a person; the
   names it reads are those of the owners the list already counts, never anyone outside the
   caller's oversight scope, and without a search term no owner name is read.
-- [ ] Paging and re-sizing never drop an active search: every generated page-nav and
-  size-picker link carries the `search` parameter along.
+- [x] The optional `category` filter uses the [personal collection's categories](personal-inventory-blueprints.md#req-inv-008--master-detail-structure-deeplink-and-page-head).
+  One additional projection of distinct scoped products, only when filtering, matches a
+  family if any in-scope variant belongs to the category. Counts and drill-downs still cover
+  the whole family. Category and search apply together before paging.
+- [x] Page links and the size picker preserve both `search` and `category`. Changing category
+  returns to the first page in place. The filter remains available on an empty result.
 - [x] After a failed initial read the search form keeps its page size. A successful catalogue
   refresh restores the rows and total without reloading the page. A failed read shows no total.
 

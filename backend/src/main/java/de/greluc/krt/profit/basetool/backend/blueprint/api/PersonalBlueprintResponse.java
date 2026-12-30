@@ -29,6 +29,7 @@ import java.util.UUID;
  * @param productKey product identity, a produced-item GUID or a fallback name key
  * @param productName display name of the owned product
  * @param outputItemId resolved output {@code game_item} id, or {@code null}
+ * @param category category of the crafted item
  * @param acquiredAt optional in-game acquisition time
  * @param note optional free-form note
  * @param removable {@code false} for an auto-granted default blueprint (REQ-INV-016)
@@ -45,6 +46,7 @@ public record PersonalBlueprintResponse(
     String productKey,
     String productName,
     UUID outputItemId,
+    BlueprintOutputCategory category,
     Instant acquiredAt,
     String note,
     boolean removable,

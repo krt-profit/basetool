@@ -295,6 +295,10 @@ function buildSearchUrl(form) {
     if (search) {
         params.set('search', search);
     }
+    const category = new FormData(form).get('category');
+    if (typeof category === 'string' && category) {
+        params.set('category', category);
+    }
     const fromUrl = new URLSearchParams(window.location.search).get('size');
     const hidden = /** @type {HTMLInputElement | null} */ (
         form.querySelector('input[name="size"]')
@@ -340,6 +344,7 @@ function wireFilter() {
         }
         swapResults(buildSearchUrl(form));
     });
+    form.querySelector('[name="category"]')?.addEventListener('change', () => form.requestSubmit());
     const input = form.querySelector('input[type="search"]');
     if (input) {
         input.addEventListener('input', () => {

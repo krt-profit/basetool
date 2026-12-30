@@ -238,6 +238,29 @@ class BlueprintOverviewPageControllerMvcTest {
 
   @Test
   @WithMockUser
+  void categoryAndSearchSurvivePagingAndEmptyResults() throws Exception {
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(page(0, 10, 25), page(0, 10, 0));
+    mockMvc
+        .perform(get("/blueprint-overview").param("category", "SIGHTS").param("search", "Fox+"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(containsString("search=Fox%2B&amp;category=SIGHTS&amp;page=1&amp;size=10")))
+        .andExpect(
+            content()
+                .string(
+                    containsString("search=Fox%2B&amp;category=SIGHTS&amp;page=0&amp;size=50")));
+    mockMvc
+        .perform(get("/blueprint-overview").param("category", "SIGHTS").locale(Locale.GERMAN))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"blueprint-category\"")))
+        .andExpect(
+            content().string(containsString("value=\"SIGHTS\" selected=\"selected\">Visiere")));
+  }
+
+  @Test
+  @WithMockUser
   void view_fragmentResults_rendersOnlyTableFragment() throws Exception {
     when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(0, 50, 120));

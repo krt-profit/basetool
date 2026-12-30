@@ -1,0 +1,13 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="categoryFilter(selected)">
+    <th:block th:replace="~{kernel/fragments/components :: filterPopover(panelId='blueprint-filter-panel', panelName='blueprints',
+            testid='blueprint-filter-toggle', body=~{blueprint/fragments/category-filter :: categoryField})}"></th:block>
+</th:block>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="categoryField" class="form-group">
+    <label for="blueprint-category" th:text="#{filter.category}"></label>
+    <select id="blueprint-category" name="category" class="krt-select">
+        <option value="" th:text="#{filter.category.all}"></option>
+        <option th:each="option : ${categories}" th:value="${option.name()}" th:selected="${option == selected}"
+                th:text="#{${'personalInventory.blueprints.category.' + option.name()}}"></option>
+    </select>
+</div>
