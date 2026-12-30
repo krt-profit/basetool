@@ -26,6 +26,8 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.WebSocketRoute;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +43,10 @@ class BlueprintCategoryE2eTest {
       <link rel="stylesheet" href="/css/kernel/styles.css">
       <link rel="stylesheet" href="/css/kernel/filters.css">
       <link rel="stylesheet" href="/css/personalinventory/personal-inventory.css">
+      <script src="/js/kernel/krt-client-error.js"></script>
+      <script>
+      window.krtBlueprintsRecipeI18n = {craftableLabel:'Craftbar',notEvaluated:'Offen',countTemplate:'{0}x'};
+      </script>
       <script type="module" src="/js/kernel/krt-filter-panel.js"></script>
       <script type="module" src="/js/kernel/krt-filter-chips.js"></script>
       <script type="module" src="/js/personalinventory/personal-inventory-blueprints-recipe.js"></script>
@@ -65,6 +71,100 @@ class BlueprintCategoryE2eTest {
       </div><div id="krt-bp-filter-empty" hidden>Keine Treffer</div></div></div></div>
       </section></main></body></html>
       """;
+
+  @Test
+  void catalogueChangeDefersListReplacementWhenFocusMovesDuringTheRead() {
+    try (Playwright playwright = Playwright.create();
+        Browser browser = E2eSupport.launchBrowser(playwright, false);
+        BrowserContext context = browser.newContext()) {
+      context.route(
+          "https://collection.test/**", route -> StaticFixtureServer.serve(route, COLLECTION));
+      Page page = context.newPage();
+      page.setDefaultTimeout(7500);
+      page.addInitScript("window.krtLiveSyncI18n = {updatesAvailable:'Refresh'};");
+      var socket = new AtomicReference<WebSocketRoute>();
+      var pending = new AtomicReference<Route>();
+      page.routeWebSocket(
+          "wss://collection.test/ws/sync",
+          ws ->
+              ws.onMessage(frame -> {
+                ws.send(
+                    """
+                    {"type":"subscribed","topic":"catalogue","missed":false}
+                    """);
+                socket.set(ws);
+              }));
+      page.route("**/*fragment=list*", pending::set);
+      page.navigate("https://collection.test/");
+      page.waitForCondition(() -> socket.get() != null);
+      var row = page.locator("[data-id=b]");
+      row.focus();
+      socket
+          .get()
+          .send(
+              """
+              {"type":"changed","topic":"catalogue","sections":["catalogue"]}
+              """);
+      var pill = page.locator("#krt-livesync-pill");
+      assertThat(pill).isVisible();
+      assertThat(row).isFocused();
+      org.junit.jupiter.api.Assertions.assertNull(pending.get());
+      page.locator("#krt-bp-q").focus();
+      pill.click();
+      page.waitForCondition(() -> pending.get() != null);
+      row.focus();
+      pending
+          .get()
+          .fulfill(
+              new Route.FulfillOptions().setContentType("text/html").setBody("<p>Updated</p>"));
+      assertThat(pill).isVisible();
+      assertThat(row).isFocused();
+    }
+  }
+
+  @Test
+  void savedCraftableFilterPreservesLinkedSelectionUntilFreshCountsRuleItOut() {
+    try (Playwright playwright = Playwright.create();
+        Browser browser = E2eSupport.launchBrowser(playwright, false);
+        BrowserContext context = browser.newContext()) {
+      context.route(
+          "https://collection.test/**", route -> StaticFixtureServer.serve(route, COLLECTION));
+      Page page = context.newPage();
+      page.addInitScript(
+          """
+          window.krtBlueprintsEndpoints = {craftability:'/craftability'};
+          localStorage.setItem('personal_blueprints_toggles', JSON.stringify({craftable:true}));
+          """);
+      String endpoint = "https://collection.test/craftability?*";
+      page.route(
+          endpoint,
+          route ->
+              route.fulfill(
+                  new Route.FulfillOptions()
+                      .setContentType("application/json")
+                      .setBody(
+                          """
+                          [{"blueprintId":"b","recipeResolved":true,"hasResourceIngredients":true,"craftable":1,"craftableWithRefinery":1},
+                           {"blueprintId":"c","recipeResolved":true,"hasResourceIngredients":true,"craftable":1,"craftableWithRefinery":1}]
+                          """)));
+      page.navigate("https://collection.test/?bp=c");
+      assertThat(page.locator("[data-id=c]")).hasAttribute("data-craft", "ok");
+      assertThat(page.locator(".master-row:visible")).hasCount(2);
+      assertThat(page.locator("[data-id=c].is-active")).isVisible();
+      assertThat(page).hasURL("https://collection.test/?bp=c");
+      page.unroute(endpoint);
+      page.route(
+          endpoint,
+          route ->
+              route.fulfill(
+                  new Route.FulfillOptions().setContentType("application/json").setBody("[]")));
+      page.reload();
+      assertThat(page.locator("[data-id=c]")).hasAttribute("data-craft", "na");
+      assertThat(page.locator("#krt-bp-filter-empty")).isVisible();
+      assertThat(page.locator(".master-row.is-active")).hasCount(0);
+      assertThat(page).hasURL("https://collection.test/");
+    }
+  }
 
   @Test
   void availabilityCategoryRestartsPagingInPlaceKeepingSearchAndSize() {
@@ -136,7 +236,6 @@ class BlueprintCategoryE2eTest {
           """
           () => {
             window.krtBlueprintsEndpoints = {craftability:'/craftability'};
-            window.krtBlueprintsRecipeI18n = {craftableLabel:'Craftbar',notEvaluated:'Offen',countTemplate:'{0}x'};
             const container = document.getElementById('krt-bp-list');
             const copy = container.firstElementChild.cloneNode(true);
             copy.querySelectorAll('.master-row').forEach(row => row.hidden = false);
@@ -146,6 +245,7 @@ class BlueprintCategoryE2eTest {
           """);
       assertThat(page.locator(".master-row:visible")).hasCount(1);
       assertThat(page.locator("[data-id=c]")).isVisible();
+      assertThat(page.locator("[data-id=b]")).hasAttribute("data-craft", "ok");
       page.locator("input[value=craftable]").check();
       assertThat(page.locator("#krt-bp-filter-empty")).isVisible();
       page.locator("#krt-bp-q").fill("");

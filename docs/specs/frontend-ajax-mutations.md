@@ -2577,6 +2577,7 @@ ADR-0165
 > `data-filter-transient` on the markup only marks that contract. Active filters are additionally
 > shown as `.filter-chips`. Controls excluded from the chips, including search fields and
 > segmented controls, leave the chip buttons in place so they keep focus and receive clicks.
+> Visible date and time inputs still update the chip for their shared hidden timestamp.
 
 On opening and resizing, a desktop popover that would extend under the navigation rail or
 pinned sidebar aligns with its toggle's left edge. The reserved navigation width follows the

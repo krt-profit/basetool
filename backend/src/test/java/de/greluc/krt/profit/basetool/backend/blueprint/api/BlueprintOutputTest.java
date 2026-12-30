@@ -34,13 +34,21 @@ class BlueprintOutputTest {
     "WeaponAttachment,Barrel,,WEAPON_ATTACHMENT,ATTACHMENTS",
     ",,FPS.WeaponAttachment.Optics,GENERIC,SIGHTS",
     "WeaponPersonal,Gadget,,WEAPON,TOOLS",
+    "Gadget,,,GENERIC,TOOLS",
     "WeaponPersonal,Rifle,,GENERIC,WEAPONS",
     "QuantumDrive,,,VEHICLE_ITEM,QUANTUM_DRIVES",
     "WeaponGun,,,VEHICLE_ITEM,VEHICLE_WEAPONS",
+    "GroundVehicleMissileLauncher,,,GENERIC,VEHICLE_WEAPONS",
     "Cooler,,,GENERIC,COMPONENTS",
     "Char_Armor_Helmet,,,GENERIC,ARMOR",
     ",,FPS.Clothing.Hat,,CLOTHING",
     ",,,FOOD,CONSUMABLES",
+    "FPS_Consumable,,,GENERIC,CONSUMABLES",
+    "Food,,,GENERIC,CONSUMABLES",
+    "Drink,,,GENERIC,CONSUMABLES",
+    "Bottle,,,GENERIC,CONSUMABLES",
+    "Misc,Consumable,,GENERIC,CONSUMABLES",
+    ",,FPS.Consumable.Food,GENERIC,CONSUMABLES",
     ",,,,OTHER"
   })
   void classifiesOutput(

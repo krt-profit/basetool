@@ -25,9 +25,11 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.BoundingBox;
 import java.io.IOException;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -35,6 +37,37 @@ import org.junit.jupiter.params.provider.CsvSource;
 @Tag("e2e")
 @Tag("browser-sensitive")
 class FilterPanelLayoutE2eTest {
+  @Test
+  void splitDateAndTimeKeepTheHiddenFilterChipCurrent() {
+    String html =
+        """
+        <!doctype html><html lang="en"><head>
+        <script type="module" src="/js/kernel/krt-filter-chips.js"></script>
+        </head><body>
+        <form id="filters"><div class="datetime-split-group">
+        <input type="hidden" name="start" data-chip-label="From">
+        <input type="date" class="date-part"><input type="time" class="time-part">
+        </div></form>
+        <div data-filter-chips data-filter-form="filters" hidden></div></body></html>
+        """;
+    try (Playwright playwright = Playwright.create();
+        Browser browser = E2eSupport.launchBrowser(playwright, false);
+        BrowserContext context =
+            browser.newContext(new Browser.NewContextOptions().setTimezoneId("UTC"))) {
+      context.route("https://filters.test/**", route -> StaticFixtureServer.serve(route, html));
+      Page page = context.newPage();
+      page.navigate("https://filters.test/");
+      page.locator(".date-part").fill("2026-12-30");
+      page.locator(".time-part").fill("12:30");
+      var chip = page.locator(".filter-chip");
+      PlaywrightAssertions.assertThat(chip).containsText("12:30");
+      page.locator(".time-part").fill("14:20");
+      PlaywrightAssertions.assertThat(chip).containsText("14:20");
+      page.locator(".date-part").fill("");
+      PlaywrightAssertions.assertThat(chip).hasCount(0);
+    }
+  }
+
   @ParameterizedTest
   @CsvSource({"pinned,1280", "pinned,1100", "pinned,2560", "rail,1440", "drawer,820", "drawer,375"})
   void dropdownClearsNavigation(String mode, int width) throws IOException {

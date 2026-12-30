@@ -46,13 +46,17 @@ navigation with a back button in the pane.
 
 The category of each output comes from its catalogue type, subtype, classification and kind.
 Sights, magazines and other attachments are distinct, as are personal weapons, tools, quantum
-drives, vehicle weapons, other vehicle components, armor, clothing and consumables. When the
-catalogue cannot classify a product, the eight exact starter names (REQ-INV-017) retain their
+drives, vehicle weapons, other vehicle components, armor, clothing and consumables. Explicit catalogue types
+identify gadgets, ground vehicle missile launchers, food, drinks, bottles and other consumables
+even for generic items. When the catalogue cannot classify a product, the eight exact starter
+names (REQ-INV-017) retain their
 curated weapon, magazine or armor category in both lists. All remaining unclassified products
 appear under **Other**. The list reads these facts in bulk without
 loading recipes. Choosing a category narrows the search and craftability results immediately.
 Catalogue changes refresh the list and the selected recipe and corrections without a broadcast.
-The selection survives list swaps. A hidden selection moves to the first match or clears
+A focused list defers the swap, including when focus enters during the read. The selection
+survives list swaps. With a saved craftability filter, the page waits for fresh counts before
+selecting a linked row. A hidden selection moves to the first match or clears
 when no match remains. Removing the category chip keeps the other controls unchanged.
 
 The list loads the caller's **complete** owned set in one render — there is **no** server-side page

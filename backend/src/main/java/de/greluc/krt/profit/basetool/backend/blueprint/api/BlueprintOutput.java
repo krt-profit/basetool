@@ -64,7 +64,8 @@ public record BlueprintOutput(
             };
       };
     }
-    if ("Gadget".equals(subType)
+    if ("Gadget".equals(type)
+        || "Gadget".equals(subType)
         || "Tool".equals(subType)
         || "Tool".equals(type)
         || path.startsWith("FPS.Tool")
@@ -89,7 +90,21 @@ public record BlueprintOutput(
     };
   }
 
+  private boolean isConsumable() {
+    return switch (type) {
+      case "FPS_Consumable", "Food", "Drink", "Bottle" -> true;
+      case "Misc" -> "Consumable".equals(subType);
+      case null, default -> false;
+    };
+  }
+
   private @NotNull BlueprintCategory fallback(@NotNull String path) {
+    if ("GroundVehicleMissileLauncher".equals(type)) {
+      return BlueprintCategory.VEHICLE_WEAPONS;
+    }
+    if (isConsumable() || path.startsWith("FPS.Consumable")) {
+      return BlueprintCategory.CONSUMABLES;
+    }
     if (path.endsWith(".QuantumDrive")) {
       return BlueprintCategory.QUANTUM_DRIVES;
     }

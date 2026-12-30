@@ -4,7 +4,7 @@
 |----------------|--------|
 | **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e`  |
-| **Testklasse** | [`ProfileDescriptionInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileDescriptionInPlaceE2eTest.java) · [`ProfilePayoutPreferenceInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfilePayoutPreferenceInPlaceE2eTest.java) · [`ProfileBlueprintSharingInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileBlueprintSharingInPlaceE2eTest.java) · [`ProfileNameWithholdingInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileNameWithholdingInPlaceE2eTest.java) · [`DefaultBlueprintsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DefaultBlueprintsE2eTest.java) · [`ProfileRsiHandleInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileRsiHandleInPlaceE2eTest.java) · [`PersonalBlueprintBatchFailureE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PersonalBlueprintBatchFailureE2eTest.java) |
+| **Testklasse** | [`ProfileDescriptionInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileDescriptionInPlaceE2eTest.java) · [`ProfilePayoutPreferenceInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfilePayoutPreferenceInPlaceE2eTest.java) · [`ProfileBlueprintSharingInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileBlueprintSharingInPlaceE2eTest.java) · [`ProfileNameWithholdingInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileNameWithholdingInPlaceE2eTest.java) · [`DefaultBlueprintsE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DefaultBlueprintsE2eTest.java) · [`ProfileRsiHandleInPlaceE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ProfileRsiHandleInPlaceE2eTest.java) · [`PersonalBlueprintBatchFailureE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PersonalBlueprintBatchFailureE2eTest.java) · [`BlueprintCategoryE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/BlueprintCategoryE2eTest.java) |
 | **Spec**       | [`frontend-ajax-mutations.md`](../specs/frontend-ajax-mutations.md) (REQ-FE-001/-004) · [`personal-inventory-blueprints.md`](../specs/personal-inventory-blueprints.md) (REQ-INV-016/-017/-018) · [`external-exchange.md`](../specs/external-exchange.md) (REQ-XCH-044) · [`security-and-access.md`](../specs/security-and-access.md) (REQ-SEC-072) |
 
 ## Akteur
@@ -39,8 +39,15 @@ Der Nutzer speichert Angaben auf `/profile` oder öffnet seine Blaupausen; ein A
 
 8. Auf `/personal-inventory/blueprints` eine Blaupause vormerken und den Stapel absenden; eine Playwright-Route lehnt `…/blueprints/add-selected` mit `application/problem+json` ab.
 
+### Kategorien und Auswahl (lokale Testseite)
+
+Eine Kategorie mit Suche und „Craftbar“ kombinieren, die Liste austauschen und einen Direktlink
+mit gespeichertem „Craftbar“ öffnen. Bei einer Katalogänderung vor und während des Ladens eine
+Zeile fokussieren. In der Verfügbarkeitsübersicht auf einer Folgeseite die Kategorie wechseln.
+
 ## Erwartetes Ergebnis
 
+- Die Auswahl bleibt bis zur Auswertung der Bestände erhalten. Eine fokussierte Liste wartet auf Bestätigung. In der Übersicht beginnt die gefilterte Suche auf Seite eins.
 - **Beschreibung:** Beide Speichervorgänge zeigen einen Erfolgs-Toast ohne Reload; der zweite gelingt trotz verfälschtem Token über ein transparentes `GET /csrf` und genau einen Wiederholungsversuch (`krtCsrf.refresh()`).
 - **Präferenz und Freigabe:** Beide Speichervorgänge zeigen einen Erfolgs-Toast, keinen Fehler- oder Konflikt-Toast und keinen Reload-Bestätigungsdialog; der Marker überlebt, und das Backend hält den zweiten Wert.
 - **Namen zurückhalten:** Alle drei Speichervorgänge gelingen in place ohne Konflikt; nach dem Neuladen steht der Schalter auf dem zuletzt gespeicherten Wert. Der Test stellt den Ausgangswert am Ende wieder her.

@@ -1,4 +1,3 @@
-import { memberBlueprints } from '/js/personalinventory/personal-inventory-blueprints.js';
 import { renderBlueprintMetadata } from '/js/personalinventory/personal-inventory-blueprint-metadata.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { safeSameOriginUrl } from '/js/kernel/safe-url.js';
@@ -112,6 +111,7 @@ const recipeCache = new Map();
 /** @type {KrtPageSections | null} */
 let catalogueUpdates = null;
 let catalogueGeneration = 0;
+let craftabilityPending = false;
 
 const craftabilityById = new Map();
 /** @type {HTMLElement | null} */
@@ -338,9 +338,13 @@ function sourceChipText(source, clientId, clientName) {
  * @param {boolean} selectionChanged whether to load even without a warning to retry
  */
 function loadCorrections(row, selectionChanged) {
-    const section = catalogueUpdates?.sections.catalogue;
-    const panel = section && document.querySelector(section.container);
-    if (!section || !panel || (!selectionChanged && !panel.querySelector('.alert-warning'))) {
+    const section = {
+        container: '#krt-bp-corrections',
+        fragmentValue: 'corrections',
+        onError: showCorrectionError,
+    };
+    const panel = document.querySelector(section.container);
+    if (!panel || (!selectionChanged && !panel.querySelector('.alert-warning'))) {
         return;
     }
     const url = correctionsUrl();
@@ -1004,7 +1008,7 @@ function fmtAmount(value, quantityType) {
     return fmtScu(value);
 }
 
-function loadCraftability() {
+function loadCraftability(showLinkedDetail = false) {
     const url = endpoints().craftability;
     if (!url) {
         return;
@@ -1019,6 +1023,7 @@ function loadCraftability() {
             if (generation !== catalogueGeneration) {
                 return;
             }
+            craftabilityPending = false;
             craftabilityById.clear();
             if (Array.isArray(list)) {
                 list.forEach((c) => {
@@ -1028,7 +1033,7 @@ function loadCraftability() {
                 });
             }
             decorateRows();
-            applyClientFilter();
+            reconcileSelection(showLinkedDetail);
             if (activeRow) {
                 const id = attr(activeRow, 'data-id');
                 activeCraftability = craftabilityById.get(id) || null;
@@ -1037,8 +1042,7 @@ function loadCraftability() {
                     renderRecipe(recipeCache.get(id), id);
                 }
             }
-        })
-        .catch(() => {});
+        });
 }
 
 /**
@@ -1468,10 +1472,20 @@ function isRowCraftable(id) {
 }
 
 function applyClientFilter() {
+    reconcileSelection(false);
+}
+
+/** @param {boolean} showLinkedDetail whether a linked row should open the mobile detail pane */
+function reconcileSelection(showLinkedDetail) {
     const first = filterRows();
-    if (activeRow?.hidden || (!activeRow && first)) {
-        select(first);
+    if (craftableOnly && craftabilityPending) {
+        if (filterEmptyEl) filterEmptyEl.hidden = true;
+        return;
     }
+    if (activeRow && !activeRow.hidden) return;
+    const wanted = new URLSearchParams(window.location.search).get('bp');
+    const linked = wanted && rows().find((row) => !row.hidden && row.dataset.id === wanted);
+    select(linked || first, { showDetail: !!linked && showLinkedDetail });
 }
 
 /**
@@ -1576,10 +1590,14 @@ function init() {
     const showLinkedDetail = !mdEl || mdEl.classList.contains('is-detail');
     mdEl = document.getElementById('krt-bp-md');
     wireToolbar();
+    catalogueGeneration++;
+    recipeCache.clear();
+    craftabilityById.clear();
+    rowsEl = document.getElementById('krt-bp-master-rows');
     if (!mdEl) {
+        if (document.getElementById('krt-bp-list')) select(null);
         return;
     }
-    rowsEl = document.getElementById('krt-bp-master-rows');
     filterEmptyEl = document.getElementById('krt-bp-filter-empty');
     detailEmpty = document.getElementById('krt-bp-detail-empty');
     detailContent = document.getElementById('krt-bp-detail-content');
@@ -1592,28 +1610,20 @@ function init() {
             topicClass: 'CATALOGUE',
             topic: 'catalogue',
             sections: {
-                catalogue: {
-                    container: '#krt-bp-corrections',
-                    fragmentValue: 'corrections',
-                    onError: showCorrectionError,
-                },
+                catalogue: { container: '#krt-bp-list', fragmentValue: 'list' },
             },
-            pageUrl: correctionsUrl,
+            pageUrl: () => window.location.pathname + window.location.search,
             receiver: {
                 coalesceMs: 1500,
-                busyTest: () => !!recipeEl?.contains(document.activeElement),
                 async refresh(keys, run, canApply) {
-                    catalogueGeneration++;
-                    recipeCache.clear();
-                    craftabilityById.clear();
-                    const [shown] = await memberBlueprints.refresh(
-                        'list',
-                        { broadcast: false },
-                        () => canApply('catalogue'),
-                    );
+                    const [shown] = await run(keys);
                     if (!shown && canApply('catalogue')) {
-                        void run(keys);
-                        if (activeRow) loadRecipe(attr(activeRow, 'data-id'));
+                        catalogueGeneration++;
+                        recipeCache.clear();
+                        if (activeRow) {
+                            loadCorrections(activeRow, true);
+                            loadRecipe(attr(activeRow, 'data-id'));
+                        }
                         loadCraftability();
                     }
                 },
@@ -1647,32 +1657,9 @@ function init() {
             }
         });
     }
-    const first = filterRows();
-
-    /** @type {HTMLElement | null | undefined} */
-    let initial = null;
-    let fromDeeplink = false;
-    try {
-        const wanted = new URLSearchParams(window.location.search).get('bp');
-        if (wanted && rowsEl) {
-            initial = rows().find((r) => {
-                return attr(r, 'data-id') === wanted && !r.hidden;
-            });
-            fromDeeplink = initial != null && showLinkedDetail;
-        }
-    } catch (_e) {}
-    if (!initial) {
-        initial = first;
-    }
-    if (initial) {
-        const mobile = window.matchMedia('(width <= 1024px)').matches;
-        select(initial, { showDetail: fromDeeplink || !mobile });
-        if (!fromDeeplink && mobile) {
-            mdEl.classList.remove('is-detail');
-        }
-    }
-
-    loadCraftability();
+    craftabilityPending = !!endpoints().craftability;
+    reconcileSelection(showLinkedDetail);
+    loadCraftability(showLinkedDetail);
 }
 
 if (document.readyState === 'loading') {
