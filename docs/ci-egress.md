@@ -78,9 +78,13 @@ In report mode each boundary also uses the runner resolver for the job's enrolle
 services. Compare the effective assignments with both installed chains in memory.
 `Egress DNS` reports distinct additions and removals by service relative to setup.
 Shared addresses follow the same last-service precedence as the installed rules.
-A reassignment counts as a removal and an addition. Repeated changes are relative
-to the original rules, so do not sum them across intervals. Diagnostic DNS packets
-can contribute to the interval's DNS counters.
+Each count names a service class and IP family. `added` counts addresses absent from
+the initial grants. `removed` counts addresses absent from the current answers.
+A `to-<service>` count records an address present in both sets whose effective class
+changed. This address is already covered by the installed HTTPS rules. Only additions
+represent addresses outside the initial set. Compare the family with the packet
+counters. Each comparison is relative to setup, so do not sum across intervals.
+Diagnostic DNS packets can contribute to the interval's DNS counters.
 
 The comparison never updates the rules. Even a change during an anomalous window
 cannot identify a packet's destination. An unchanged set cannot exclude a transient
@@ -105,6 +109,24 @@ and either `ipv4`, `ipv6` or `unknown` for malformed input. Reasons are `malform
 `multicast`, `unspecified`, `loopback`, `link-local` and the remaining `non-global` answers.
 The service class describes the lookup. It cannot attribute an unclassified packet.
 No extra lookup is made. Reject the entire answer set even if some entries are valid.
+
+### Investigating loopback answers
+
+In observation mode a first rejected loopback address at setup or a measurement
+boundary includes two fixed fields. In both cases the job cannot qualify.
+
+- `hosts=match` means the same name or alias and loopback address occur together
+  in the runner's local `/etc/hosts`. `absent` means no such match was found.
+  `unknown` covers an unreadable file, a file larger than 1 MiB or an unparseable
+  matching record with no exact match elsewhere. No file contents are logged.
+- `answer=only` means all entries in the same resolver response were loopback.
+  `mixed` indicates at least one other kind of address. `unknown` means the
+  remaining answer could not be classified. No additional lookup is performed.
+
+A match is a local explanation to investigate. It does not show which source the
+system resolver selected. An absent mapping does not prove a remote DNS response.
+Keep the rejection in place and compare subsequent normal runs. Enforcement never
+reads the hosts file for this diagnostic.
 
 An unavailable boundary comparison identifies the resolver, rule reader, timeout or child process. An
 unavailable interval identifies incomplete packet evidence. Check these categories
