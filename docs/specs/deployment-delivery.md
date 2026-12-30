@@ -5260,6 +5260,15 @@ and must send no telemetry to another service.
       Never publish names, addresses or file contents. Keep enforcement independent of
       the diagnostic (`test_loopback_setup_checks_only_the_local_mapping_and_existing_answer`,
       `test_boundary_loopback_is_redacted_and_disqualifies_observation`).
+- [ ] At report setup, classify local resolver configuration and bracket only the
+      first attempt for each enrolled GitHub lookup with optional local cache statistics.
+      Use fixed classes, bound additional file reads and set a one-second timeout per
+      statistics read. Never activate services, add DNS queries, grant access from
+      diagnostic data or infer upstream filtering from shared counters. Missing
+      evidence stays unknown. Keep enforcement and boundary checks independent
+      (`test_setup_classifies_existing_lookup_without_changing_rejection`,
+      `test_cache_activity_covers_only_the_first_attempt`,
+      `test_enforcement_and_boundaries_do_not_inspect_resolver_context`).
 - [ ] During report setup only, retry the same lookup once per job on `EAI_AGAIN`.
       Wait at most three additional seconds. Preserve all address checks and reject
       incomplete setup. Enforcement and boundary comparisons never retry

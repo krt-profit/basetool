@@ -128,6 +128,33 @@ system resolver selected. An absent mapping does not prove a remote DNS response
 Keep the rejection in place and compare subsequent normal runs. Enforcement never
 reads the hosts file for this diagnostic.
 
+### Interpret runner DNS evidence
+
+At report setup, compare the resolver profile of rejected runs with successful controls.
+`nss` describes the configured hosts lookup order. `servers` describes the resolver list
+in `/etc/resolv.conf`. A `stub` means a standard systemd-resolved stub address. A local
+resolver address is normal and distinct from a loopback **answer** for a remote service.
+`uplink` classifies the [systemd-resolved server list](https://man7.org/linux/man-pages/man8/systemd-resolved.service.8.html).
+Neither list identifies the server that answered. Both optional files (the server list
+and `/etc/nsswitch.conf`) have a 64 KiB limit each. `search` indicates an explicit search
+or domain directive, `ndots=raised` a threshold above one, and `overrides` the presence of
+resolver environment settings. No values or names are logged.
+
+Each `github cache` line covers only the first attempt for one enrolled GitHub lookup,
+before that lookup’s retry marker, if any. The probe reads [shared cache statistics](https://man7.org/linux/man-pages/man5/org.freedesktop.resolve1.5.html)
+over the local system bus without service activation, cache changes or additional DNS
+queries. Each read has a one-second timeout, at most four reads per setup.
+`hit-only`, `miss-only`, `both` and `none` describe increases in the two counters.
+Unavailable, malformed or decreasing counters give `unknown`. Other processes and
+multiple address families can contribute. A miss does not prove a request left the runner.
+A hit cannot establish where a cached answer originated.
+
+[GitHub documents local hosts-file filtering](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners).
+`hosts=absent` excludes only an exact local mapping at inspection time. Even with
+`files-dns`, a stub, a non-loopback uplink and a cache miss, an upstream filter remains
+a hypothesis. Request provider confirmation for affected runs before attributing the
+answer. Do not retry via an alternate resolver or accept loopback destinations.
+
 An unavailable boundary comparison identifies the resolver, rule reader, timeout or child process. An
 unavailable interval identifies incomplete packet evidence. Check these categories
 before repeating the trial. Keep the existing approval unset while evidence is missing.
