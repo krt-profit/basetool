@@ -5249,8 +5249,11 @@ and must send no telemetry to another service.
       the entire trial (`test_interval_deltas_keep_earlier_unknown_traffic_and_redact_input`).
 - [ ] Report setup failures by fixed category for resolver configuration, endpoint
       validation, lookup failure, timeout, empty or rejected responses and rule installation.
+      Classify the first rejected address by enrolled service, family and fixed reason in
+      report mode. Reject mixed answers before installing rules. Keep enforcement strict.
       Do not add queries or emit raw diagnostics
-      (`test_setup_failure_classes_are_fixed_and_need_no_new_lookups`).
+      (`test_setup_failure_classes_are_fixed_and_need_no_new_lookups`,
+      `test_rejected_answers_identify_only_service_family_and_reason`).
 - [ ] During report setup only, retry the same lookup once per job on `EAI_AGAIN`.
       Wait at most three additional seconds. Preserve all address checks and reject
       incomplete setup. Enforcement and boundary comparisons never retry

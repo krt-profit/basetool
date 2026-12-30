@@ -97,8 +97,14 @@ operation without extra queries or raw error text.
 | `dns-timeout` | A lookup timed out or its retry missed the deadline. |
 | `dns-system` | A different lookup or worker error occurred. |
 | `dns-empty` | A lookup returned no addresses. |
-| `dns-address` | An address was invalid, non-global or multicast. |
+| `dns-address` | A rejected answer, followed by service class, address family and reason. |
 | `rules` | Installing the rules failed. |
+
+For a rejected setup answer, the first failure identifies the enrolled service class
+and either `ipv4`, `ipv6` or `unknown` for malformed input. Reasons are `malformed`,
+`multicast`, `unspecified`, `loopback`, `link-local` and the remaining `non-global` answers.
+The service class describes the lookup. It cannot attribute an unclassified packet.
+No extra lookup is made. Reject the entire answer set even if some entries are valid.
 
 An unavailable boundary comparison identifies the resolver, rule reader, timeout or child process. An
 unavailable interval identifies incomplete packet evidence. Check these categories

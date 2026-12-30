@@ -184,8 +184,6 @@ class SetupRetryTests(unittest.TestCase):
             ([OSError(OTHER)], "dns-system"),
             ([self.temporary, TimeoutError(OTHER)], "dns-timeout"),
             ([[]], "dns-empty"),
-            ([[((OTHER + "invalid", 443),)]], "dns-address"),
-            ([[(("2001:db8::1", 443),)]], "dns-address"),
         ):
             with self.subTest(reason=reason), redirect_stdout(io.StringIO()) as output:
                 self.resolve.reset_mock()
@@ -197,6 +195,26 @@ class SetupRetryTests(unittest.TestCase):
                 self.assertEqual(
                     output.getvalue(),
                     f"{prefix}Egress setup unavailable {reason}\n{policy.UNAVAILABLE}\n",
+                )
+
+    def test_rejected_answers_identify_only_service_family_and_reason(self):
+        for service, answer, detail in (
+            ("actions", OTHER + "invalid", "unknown malformed"),
+            ("registry", "2001:db8::1", "ipv6 non-global"),
+            ("sigstore", "::1", "ipv6 loopback"),
+            ("github", "::", "ipv6 unspecified"),
+            ("tuf", "fe80::1", "ipv6 link-local"),
+        ):
+            with self.subTest(service=service), redirect_stdout(io.StringIO()) as output:
+                prior = self.hosts.index(policy.SERVICES[service][0])
+                self.resolve.reset_mock()
+                self.resolve.side_effect = [self.valid] * prior + [[*self.valid, ((answer, 443),)]]
+                self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
+                self.assertEqual(self.resolve.call_count, prior + 1)
+                self.kernel.assert_not_called()
+                self.assertEqual(
+                    output.getvalue(),
+                    f"Egress setup unavailable dns-address {service} {detail}\n{policy.UNAVAILABLE}\n",
                 )
 
     def test_setup_input_failures_do_not_query_the_resolver(self):
@@ -273,6 +291,11 @@ class SetupRetryTests(unittest.TestCase):
             self.assertEqual(policy.start(JOB, ENV, UID), "unavailable")
         self.assertEqual(self.resolve.call_count, 2)
         self.kernel.assert_not_called()
+        self.assertEqual(
+            self.output.getvalue(),
+            "Egress setup retry resolver\n"
+            f"Egress setup unavailable dns-address actions ipv4 multicast\n{policy.UNAVAILABLE}\n",
+        )
 
     def test_timeout_cannot_delay_setup_or_install_partial_rules(self):
         self.resolve.side_effect = self.temporary
