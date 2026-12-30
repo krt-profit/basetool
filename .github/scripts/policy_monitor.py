@@ -411,9 +411,9 @@ def main():
     if (
         all(results[key] == "ok" for key in CATEGORIES if key != "installations")
         and results["installations"] == "unknown"
+        and (deadline := exception_deadline(expected, observed))
     ):
-        if deadline := exception_deadline(expected, observed):
-            lines += f"exception_until={deadline}\n"
+        lines += f"exception_until={deadline}\n"
     print(lines, end="")
     if os.environ.get("GITHUB_ACTIONS") == "true":
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
