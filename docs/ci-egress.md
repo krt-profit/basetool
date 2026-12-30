@@ -84,8 +84,23 @@ can contribute to the interval's DNS counters.
 
 The comparison never updates the rules. Even a change during an anomalous window
 cannot identify a packet's destination. An unchanged set cannot exclude a transient
-answer. A setup failure identifies resolution or rule installation. An unavailable
-comparison identifies the resolver, rule reader, timeout or child process. An
+answer. The `Egress setup unavailable` line reports one fixed reason from the failed
+operation without extra queries or raw error text.
+
+| Reason | Meaning |
+| --- | --- |
+| `resolver-config` | Reading or parsing the runner nameservers failed. |
+| `endpoint` | An assigned control URL failed validation. |
+| `dns-temporary` | The resolver returned `EAI_AGAIN` after the job's retry was spent. |
+| `dns-name` | The resolver returned `EAI_NONAME`. |
+| `dns-other` | The resolver returned another address lookup error. |
+| `dns-timeout` | A lookup timed out or its retry missed the deadline. |
+| `dns-system` | A different lookup or worker error occurred. |
+| `dns-empty` | A lookup returned no addresses. |
+| `dns-address` | An address was invalid, non-global or multicast. |
+| `rules` | Installing the rules failed. |
+
+An unavailable boundary comparison identifies the resolver, rule reader, timeout or child process. An
 unavailable interval identifies incomplete packet evidence. Check these categories
 before repeating the trial. Keep the existing approval unset while evidence is missing.
 
