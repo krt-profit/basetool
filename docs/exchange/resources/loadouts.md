@@ -42,7 +42,7 @@ An entry of `slots`:
 | `itemBt` | The part. Without it the member left the slot explicitly empty. |
 | `acquisition` | How the member got the part: `PURCHASED`, `CRAFTED`, `PLEDGE`, `LOOTED` or `UNKNOWN`. |
 | `blueprintGuid` | The blueprint a crafted part was made from, when the member named one. |
-| `qualities` | `[{position, quality}]` of a crafted part. A recipe position that is not named has quality 500. |
+| `qualities` | `[{position, quality}]` for a [crafted part](#crafted-qualities). An omitted position has quality 500. |
 | `status` | How the entry stands against the current Build. |
 
 | `status` | Meaning |
@@ -80,6 +80,38 @@ is, nothing in it is judged, and no entry has a `status`. It wakes up by itself.
   "assignments": []
 }
 ```
+
+## Crafted qualities
+
+For a `CRAFTED` part, send up to 64 entries in `qualities`. Each needs both a recipe position and a
+quality. This array sets quality 870 on the first option of the mandatory cost in tier 0.
+
+```json
+[
+  {
+    "position": {
+      "tierIndex": 0,
+      "slotPath": [
+        {"type": "mandatory"},
+        {"type": "option", "index": 0}
+      ]
+    },
+    "quality": 870
+  }
+]
+```
+
+All indices start at zero. Use the original tier for `tierIndex`. Start `slotPath` with
+`mandatory` without an index or `optional` with the index of the optional cost. For each step
+down the recipe, append an `option` with its index within the parent cost.
+
+Reuse a `position` from the feed only for the same crafted part and blueprint. Drop the qualities
+when replacing the part or changing its acquisition. The Exchange catalogue flattens the recipe.
+The order of `recipe.groups` and the group `key` cannot tell you the path. Only add a new quality
+if you know the original path, for example from the game files.
+
+Use an integer from 0 to 1000. The default of 500 reads back as an omitted entry. Send each
+position at most once. If the recipe offers a choice between ingredients, omit `qualities`.
 
 ## Reading the loadouts — `GET /exchange/v1/me/loadouts`
 

@@ -23,7 +23,10 @@
                 "tierIndex": 0,
                 "slotPath": [
                   {
-                    "type": "mandatory",
+                    "type": "mandatory"
+                  },
+                  {
+                    "type": "option",
                     "index": 0
                   }
                 ]
