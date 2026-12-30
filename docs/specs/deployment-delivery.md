@@ -5281,6 +5281,9 @@ reject a return to bootstrap. Retain the previous verified pair for review-based
   CRITICAL findings, upstream input changes, explicit urgent dispatch, bootstrap or weekly
   renewal. Target a review PR within 24 hours of a critical fix becoming available. Require
   owner review and the usual merge checks. No autonomous merge, release or deployment.
+- The daily probe and platform scans share one pinned `aquasecurity/setup-trivy` step
+  (REQ-OPS-034). Install the same explicit Trivy version in both jobs using the default
+  installation directory with binary caching disabled.
 - Verify nonempty package inventories, CycloneDX SBOMs and clean fixed HIGH/CRITICAL scans
   per platform. Bind their checksums, both image indexes, the four exact platform digests,
   build revision and issue time in the signed record. Verify the protected main workflow
