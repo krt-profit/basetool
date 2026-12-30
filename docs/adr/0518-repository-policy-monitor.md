@@ -16,6 +16,12 @@ fingerprints with a reviewed baseline and expose only a fixed set of conclusions
 freshness independently through public run status and the existing node exporter path.
 Require a ruleset administrator to review hidden bypasses and the associated revisions.
 
+The owner permits the [temporary installation exception](../ci-policy-monitor.md#temporary-installation-exception)
+in REQ-OPS-086. The independently reviewed inventory matches every visible grant, but GitHub
+returns one additional null record. Separate the bounded workflow decision from evidence
+coverage. Require an independent owner check for publication. Keep the missing evidence
+warning and any existing installation alarm until a complete observation resolves them.
+
 ## Consequences
 
 The App can see installation metadata across the organization. Repository access remains

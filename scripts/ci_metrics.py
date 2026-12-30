@@ -71,6 +71,34 @@ def jobs(read, run):
     return data["jobs"]
 
 
+def installation_exception(steps, coverage, checks, conclusion):
+    """Recognize only a successful warning with six matches and both evidence gaps explicit."""
+
+    def outcomes(name):
+        return [step["conclusion"] for step in steps if step["name"] == name]
+
+    marker = outcomes("Apply installation exception")
+    if marker in ([], ["skipped"]):
+        return False
+    if (
+        marker == ["failure"]
+        and conclusion == "failure"
+        and coverage["conclusion"] == "failure"
+        and outcomes("Check installations") == ["skipped"]
+    ):
+        return False
+    if not (
+        marker == ["success"]
+        and conclusion == "success"
+        and coverage["conclusion"] == "skipped"
+        and outcomes("Verify release App") == ["success"]
+        and outcomes("Check installations") == ["skipped"]
+        and checks == {key: 0 for key in POLICY_CHECKS if key != "installations"}
+    ):
+        raise ValueError("Inconsistent installation exception")
+    return True
+
+
 def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name, deferrable=None):
     """Distinguish a confirmed failure from an unavailable check in the same attempt."""
     run = latest(read, workflow, {"schedule", "workflow_dispatch"})
@@ -90,6 +118,10 @@ def verdicts(read, now, workflow, job_name, prefix, categories, coverage_name, d
     complete = coverage["conclusion"] == "success" and len(checks) + int(deferred) == len(
         categories
     )
+    if workflow == "policy-monitor" and installation_exception(
+        job["steps"], coverage, checks, run["conclusion"]
+    ):
+        return observed_at(run, now), False, checks
     if (not complete or any(checks.values())) != (run["conclusion"] == "failure"):
         raise ValueError("Inconsistent status")
     return observed_at(run, now), complete, checks

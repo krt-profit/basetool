@@ -80,9 +80,9 @@ must match the approved installation fingerprint. A changed grant set requires i
 Record only the status and the protected run reference.
 
 This proves only the release identity cutover together with the administration check.
-A null entry still fails **Require complete policy evidence** and keeps the overall
-observation incomplete. Require all seven categories and full coverage before relying on
-the repository policy result or clearing an incident.
+A null entry keeps the overall observation incomplete. Require all seven categories and
+full coverage for recovery. Only the temporary installation exception below permits a
+successful workflow with incomplete coverage.
 
 When a complete page contains null entries, compare the nonempty visible set separately.
 A difference flags installation drift and missing evidence together. An omitted installation
@@ -109,6 +109,32 @@ Only two matches with complete coverage succeed. Invalid entries or repeated IDs
 the check. If both comparisons match but coverage is incomplete, report the discrepancy
 to GitHub privately. Do not infer the missing identity, approve a candidate or clear
 the alarm. This check cannot substitute for the protected observation.
+
+## Temporary installation exception
+
+The repository owner approved one case from **2026-12-30 18:00 UTC inclusive** until
+**2027-01-29 18:00 UTC exclusive**. GitHub reports six records including one null.
+The other five must have distinct valid identities in the organization and match the
+approved installation fingerprint. The release identity and every other category must
+pass. No change to privileges, baseline, signing rules or other checks is authorized.
+
+Before relying on the exception for publication, complete these steps inside the window.
+
+1. Dispatch a fresh protected main run. Require six successful category checks,
+   **Verify release App**, **Apply installation exception** and its expiry warning.
+   The installation and completeness checks must be skipped. Reject stale or reused runs.
+2. Repeat the [independent owner comparison](#reconcile-a-missing-installation-locally).
+   Require both matches, `api_complete=false` and `exception_until=2027-01-29T18:00:00Z`.
+   Exit 1 remains mandatory. Verify actual repository selections and federation constraints
+   independently. Record the decision, run and deadline privately.
+3. Recheck the deadline at publication. Stop on any other gap, confirmed drift, suspected
+   unauthorized access or expiry. A successful workflow alone cannot authorize publication.
+
+The collector keeps the timestamp and six known results, with `basetool_ci_policy_available 0`.
+The warning and any confirmed installation alarm persist. A complete matching observation
+uses the regular checks immediately. After expiry the monitor automatically fails on missing
+evidence. Dispatch again and require complete recovery. To revoke early remove the exception
+by reviewed PR and repeat the protected check. Never renew through a baseline update.
 
 ## Alerts and recovery
 

@@ -5646,7 +5646,9 @@ The Ops automation dashboard shows drift and evidence age. A partial response mu
 healthy. A failed write must not refresh the original observation time.
 Only a newer successful category observation clears a confirmed alarm, even during API outages.
 A partial installation inventory can raise drift and missing evidence together. A partial match
-must keep any existing installation alert active.
+must keep any existing installation alert active. A successful policy run under the temporary
+installation exception retains its original timestamp and the six observed categories. Keep
+availability at zero and the missing evidence warning active until complete evidence returns.
 
 - [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
   and a warning after five minutes with observations older than nine hours.
