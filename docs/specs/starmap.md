@@ -756,7 +756,8 @@ accepted this.
   (`StarmapMeasuringE2eTest`).
 - [x] In windows of 667 x 270, 568 x 320 and 320 x 480 px the newest point shows between the grip and the
   lower edge of the sheet once the sheet stands at its top, and every button of the measurement can be
-  pressed (`StarmapMeasuringE2eTest`).
+  pressed. After a link opens the planet, measuring it records that planet as the first point
+  (`StarmapMeasuringE2eTest`).
 - [x] The list of points stays where the member scrolls it while values are due, by keyboard as well
   (`starmap-measure.test.mjs`).
 - [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).

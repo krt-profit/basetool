@@ -302,9 +302,12 @@ class StarmapMeasuringE2eTest {
       assertThat(page.locator("#starmap-measure")).isHidden();
 
       E2eSupport.navigate(page, STACK.baseUrl() + "/starmap?object=" + PLANET);
+      assertThat(page.locator("#starmap-crumbs [aria-current]"))
+          .hasAttribute("data-map-level", PLANET);
       page.locator("#starmap-measure-toggle").click();
       page.locator("[data-measure-do='body']").click();
       assertThat(points).hasCount(1);
+      assertThat(points).hasAttribute("data-measure-of", PLANET);
     });
   }
 
