@@ -2,6 +2,1159 @@
 
 ## [Unreleased]
 
+## [v1.31.0](https://github.com/krt-profit/basetool/releases/tag/v1.31.0) - 2026-12-31
+
+### Added
+
+- Blueprint recipe: each projectile fire mode shows its base alpha, theoretical damage per second
+  and flight distance from the P4K catalogue.
+
+- Blueprint recipe: a new block shows the crafted item's values with every ingredient quality
+  combined, by the same formula as VerseKit (p4kx formula v1), including each fire mode's alpha
+  and DPS; toggles choose which option and optional ingredients count.
+
+- **Blueprint-Pools aus dem P4K.** Der P4K-Import übernimmt die Blueprint-Pools mit ihren Slots,
+  ihrem Gesamtgewicht und den Aufträgen, die aus ihnen ziehen (Migration V523). Der Importbericht
+  zählt sie als eigene Art.
+
+- **P4K-Korrekturen.** Die neue Seite „P4K-Korrekturen“ listet alle Korrekturen der P4K-Daten mit
+  Filtern nach Quelle, Typ, Datensatz und Feld; Kuratoren legen dort Korrekturen an, ändern und heben
+  sie auf, ohne die Seite neu zu laden. Review-Fälle und Zeilen des Änderungsberichts verlinken
+  direkt auf die passende Korrektur; das scmdb-Panel ist vom P4K-Import auf diese Seite umgezogen.
+
+- **Aufträge aus dem P4K.** Der P4K-Import übernimmt alle Aufträge, Unteraufträge und
+  Auftragsszenarien mit Titel, Beschreibung, Regeln, Abholorten, Belohnungen und Ruf-Anforderungen,
+  auch noch nicht veröffentlichte mit ihren Kennzeichen (Migration V526). Der Importbericht zählt
+  sie als eigene Arten.
+
+- **UEX-Fraktionen am P4K-Ruf.** Der P4K-Import verknüpft jede Fraktion (Ruf) über ihren Namen,
+  sonst über den Namen ihrer Spielfraktion, mit einer UEX-Fraktion; mehrdeutige oder fehlende
+  Treffer öffnen einen Prüffall. Die neue Admin-Seite „Fraktionen“ setzt, löst oder übergibt eine
+  Verknüpfung von Hand; eine Verknüpfung von Hand übersteht jeden Import und wird protokolliert.
+
+- **Exchange: Spielkatalog für verbundene Anwendungen.** Zugelassene Anwendungen können den
+  Spielkatalog jetzt bereichsweise als versionierte Schnappschüsse lesen, zuerst die Hersteller
+  (Berechtigung `exchange.catalog.manufacturers.read`) und die Gegenstände mit ihren Werten,
+  Standard-Ausrüstung und Standard-Halterungen (Berechtigung `exchange.catalog.items.read`). Die Freigabe zeigt dafür eine gemeinsame
+  Zeile „Den Spielkatalog des Basetools lesen“.
+
+- **P4K-Import: Werte von Schilden, Quantenantrieben und Rüstungen.** Der Import speichert jetzt
+  Regeneration, Resistenzen und Absorption je Schadensart von Schilden, Sprungweite, Spool- und
+  Kalibrierwerte von Quantenantrieben sowie Schwellen und Obergrenzen je Schadensart von
+  Rüstungen; der Spielkatalog liefert sie in den Werten der Gegenstände mit.
+
+- **P4K-Import: Verbrauch, Leistungsbereiche und Fahrzeugpanzerung.** Der Import speichert jetzt
+  den Strom-, Kühlmittel-, Treibstoff- und Quantentreibstoffverbrauch von Komponenten samt ihren
+  Leistungsbereichen sowie Signaturen, Schadensmultiplikatoren, Durchschlagsschutz und Ablenkung
+  von Fahrzeugpanzerungen; der Spielkatalog liefert sie in den Werten der Gegenstände mit.
+
+- **P4K-Import: Anschlüsse aus der Gegenstandsdefinition.** Der Import speichert jetzt je Gegenstand
+  die Anschlüsse, die seine Definition festlegt, mit Größen, Typen, Tags und Anzeigenamen; der
+  Spielkatalog liefert sie ohne Anzeigenamen zusammen mit den Tags der Gegenstände mit.
+
+- Katalog-Exchange: Eigene Limits für die Katalogdomänen – 60 Anfragen pro Minute je Mitglied, 600 je Client und 10 Übertragungen pro Mitglied, Domäne und Tag; erneutes Lesen einer Version am selben Tag, der Einstieg und `304` sind frei, `resolve` von Items zählt je 500 Referenzen.
+
+- Verbundene Anwendungen: Administratoren können die drei Katalog-Limits je Client überschreiben; das Service-Dokument nennt sie unter `limits`.
+
+- **Exchange: korrigierte Katalogwerte sind markiert.** Jede Zeile des Spielkatalogs nennt in
+  `corrections` die gelieferten Werte, die Kuratoren oder scmdb korrigiert haben, mit dem Rohwert
+  der Spieldateien; Mitglieder sehen zusätzlich Begründung, Beleg, Quelle und bestätigenden Build.
+
+- Katalog-Exchange: Jeder Katalogabruf wird mit einer Zeile `catalog read` protokolliert – unter einem Pseudonym des Mitglieds (HMAC der Konto-ID), nie unter der Konto-ID selbst – und je Client, Domäne und Ergebnis gezählt; das Exchange-Dashboard zeigt die neue Zeile „Catalogue requests“.
+
+- Monitoring: Der Alarm `ExchangeCatalogLimitSustained` meldet einen Client, der zwei Stunden lang dauerhaft an die Katalog-Limits stößt; das Runbook nennt die Abschaltwege.
+
+- Konfiguration: Neue Umgebungsvariable `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` (mindestens 32 Zeichen, `openssl rand -hex 32`); unter `prod` startet das Ingest-Gateway ohne sie nicht.
+
+- Datenschutz: Verarbeitungstätigkeit A13 „Katalogschnittstelle“ und ein Absatz zu Katalogabrufen in Abschnitt 13 der Datenschutzerklärung.
+
+- **Exchange: öffentlicher Spielkatalog ohne Anmeldung.** Der Gateway kann die öffentliche
+  Variante des Spielkatalogs unter `/catalog/v1/public/` ohne Token ausliefern, damit Anwendungen
+  ihn auch für Nutzer ohne Basetool-Konto laden. Die Route ist standardmäßig und in Produktion
+  abgeschaltet (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`).
+
+- **Exchange: Grenzen für den öffentlichen Spielkatalog.** Der Gateway begrenzt die öffentliche
+  Route je Netz auf 120 Anfragen pro Minute, insgesamt auf 1200 pro Minute und auf 50 Abrufe je
+  Netz, Katalogbereich und UTC-Tag; ein `304` zählt nicht. Der Tageszähler liegt in Redis unter
+  einem täglich wechselnden Pseudonym, nie unter der IP-Adresse; neue Umgebungsvariable
+  `BASETOOL_INGEST_PUBLIC_CATALOG_PSEUDONYM_KEY`. Metriken, Alarme und ein Dashboard-Bereich
+  überwachen die Route.
+
+- **Exchange: Blaupausen und Rohstoffe im Spielkatalog.** Zugelassene Anwendungen können jetzt
+  auch die Blaupausen mit Herstellungswerten, Rezept und Zerlege-Erträgen sowie die Blaupausen-Pools
+  (Berechtigung `exchange.catalog.blueprints.read`) und die Rohstoffe und Waren mit Typ, Dichte,
+  Ressourcentyp samt Frachtkisten, Raffinierziel und Ressourcengruppen (Berechtigung
+  `exchange.catalog.commodities.read`) als versionierte Schnappschüsse lesen. Ihre öffentliche
+  Variante liefert auch die öffentliche Katalog-Route `/catalog/v1/public/` ohne Token aus.
+
+- **P4K-Import: Ressourcentypen.** Der Import übernimmt die Ressourcentypen des P4K-Katalogs mit
+  ihren Standard-Frachtkisten je Größe (Migration V536); Importbericht und Korrekturseite führen
+  sie als eigene Art.
+
+- **Exchange: Aufträge und Fraktionen im Spielkatalog.** Zugelassene Anwendungen können jetzt
+  auch die Aufträge mit Regeln, Abklingzeiten, Orten, Ortsabfragen und Belohnungen sowie die
+  Auftragsszenarien mit ihren Stufen (Berechtigung `exchange.catalog.contracts.read`) und die
+  Fraktionen mit Verbündeten, Feinden, Rufbereichen, Rängen, Perks und Spielfraktionen
+  (Berechtigung `exchange.catalog.factions.read`) als versionierte Schnappschüsse lesen.
+  Mitglieder erhalten dazu die englischen Anzeigenamen; Beschreibungen werden nie geliefert.
+  Die öffentliche Variante der Fraktionen enthält die unverschlüsselt belegten Werte. Die
+  öffentliche Variante aller drei liefert auch die öffentliche Katalog-Route `/catalog/v1/public/`
+  ohne Token aus.
+
+- **Exchange: Schiffe und Standardausrüstungen im Spielkatalog.** Zugelassene Anwendungen können
+  jetzt die Schiffs- und Fahrzeugtypen mit Hersteller, Fahrzeugart, Variantengruppe, Werten,
+  Frachtraum, Tags und passenden Lackierungen (Berechtigung `exchange.catalog.ships.read`) und
+  ihre Standardausrüstungen (Berechtigung `exchange.catalog.loadouts.read`) als versionierte
+  Schnappschüsse lesen. Mitglieder erhalten dazu den englischen Anzeigenamen, die Rolle und die
+  Karriere; die öffentliche Variante enthält nur die unverschlüsselt belegten Werte. Die
+  öffentliche Variante beider liefert auch die öffentliche Katalog-Route `/catalog/v1/public/`
+  ohne Token aus.
+
+- **Exchange: Sternenkarte und Shops im Spielkatalog.** Zugelassene Anwendungen können jetzt die
+  Objekte der Sternenkarte mit Typ, Elternobjekt, Sternensystem, Position und Lager
+  (Berechtigung `exchange.catalog.starmap.read`) und die Shops mit Ort, Art, Marke, Objekt der
+  Sternenkarte und Artikelliste (Berechtigung `exchange.catalog.shops.read`) als versionierte
+  Schnappschüsse lesen. Mitglieder erhalten zur Sternenkarte den englischen Anzeigenamen; die
+  Shops gibt es nur für Mitglieder und ohne Preise. Die öffentliche Variante der Sternenkarte
+  liefert auch die öffentliche Katalog-Route `/catalog/v1/public/` ohne Token aus.
+
+- Monitoring: Das Edge-Zugriffsprotokoll führt den Cache-Status; das Exchange-Dashboard zeigt für den öffentlichen Katalog die Trefferquote des Seiten-Caches und die Seitenantworten nach Cache-Status.
+
+- **Sprungpunkte.** Das Basetool holt täglich die Sprungverbindungen zwischen den Sternsystemen von UEX. Der Lauf steht in der Verwaltung unter den Sync-Berichten.
+
+- **P4K-Import.** Der Import übernimmt für jeden Port eines Ausstattungsbaums, ob der Port wechselbar
+  und sichtbar ist. Kennzeichen, die p4kx nicht deutet, stehen je Lauf einmal im Änderungsbericht.
+
+- **P4K-Import.** Nennt ein Port eine Art, die das Basetool noch keinem Ausstattungsslot zugeordnet
+  hat, steht sie mit der Zahl der Ports im Änderungsbericht.
+
+- **P4K-Import.** Der Import speichert zu jedem Frachtraster die Kapazität, die passenden
+  Containergrößen und ob es nur abgebautes Material aufnimmt.
+
+- **P4K-Import.** Der Import speichert den Schaden von Raketen, Torpedos und Bomben je Schadensart, die
+  Zeiten von Salven und Ladeschüssen und die Einheit der erzeugten Energie und Kühlung.
+
+- **P4K-Import.** Der Import speichert die EM- und IR-Signatur jedes Bauteils und die Energiepools
+  jedes Schiffs.
+
+- **P4K-Import.** Der Import speichert die Geschwindigkeiten und Drehraten jeder Flugsteuerung.
+
+- **P4K-Import.** Der Import speichert zu jedem Schritt einer Abfolge die Pause mit ihrer Einheit
+  und die Wiederholungen.
+
+- **P4K-Import.** Der Import speichert je Feuermodus Durchschlag, Schadensabfall, Hitze und
+  Anlaufzeit und je Turm, ob der Pilot ihn abfeuern kann.
+
+- **P4K-Import.** Der Import speichert die Werte der fest verbauten Teile von Spielerschiffen, die
+  kein eigener Gegenstand sind. Sie stehen im Änderungsbericht als „Werksteile ohne Gegenstand“.
+
+- **Entfernungen zwischen Umlaufbahnen.** Das Basetool holt täglich die Entfernungen zwischen den Umlaufbahnen von UEX. Der Lauf steht in der Verwaltung unter den Sync-Berichten.
+
+- **Stopp-Grenzen für Handelsrouten einstellbar (Betrieb):** `traderoute.limits.search` und
+  `traderoute.limits.route` legen fest, wie viele Stopps eine Routensuche plant und wie viele eine
+  Route höchstens hat (Standard je 10). Der Start schlägt fehl, wenn die Suchgrenze über der
+  Routengrenze liegt.
+
+- **Hangar:** „Meine Schiffe" lässt sich nach dem Ort filtern; Liste, Zähler und Einsatzbereitschaft folgen, und der Browser merkt sich die Auswahl.
+
+- **Mein Inventar:** Die Einträge lassen sich nach dem Ort filtern, auch zusammen mit der Suche; zur Wahl stehen die Orte der eigenen Einträge.
+
+- **Raffinerie:** Die Auftragsliste lässt sich nach dem Ort filtern; die Zähler der Ansichten folgen.
+
+- Die Sternenkarten-Verwaltung zeigt die UEX-Städte und -Raumstationen, die noch auf ein Kartenobjekt warten, und meldet, wenn ein Ort länger als sieben Tage ohne Lagerort bleibt.
+
+- **P4K-Import.** Der Import speichert zu jedem Objekt der Sternenkarte die Quantenreise-Radien und
+  ob es Ziel, Hindernis oder für Quantenreisen gesperrt ist.
+
+- **P4K-Import.** Der Import speichert die Ladezeiten und die Gebühren der automatischen Verladung je
+  Kistengröße.
+
+- **P4K-Import.** Der Import speichert je Schiffstyp die Frachtkapazität ohne reine Erzladeflächen und
+  ob sie vollständig angegeben ist.
+
+- **P4K-Import.** Der Import speichert zu jedem Sprungtor die Größe des größten Schiffs, das hindurch
+  passt.
+
+- **Open-Source-Lizenzen:** Die Seite nennt three.js, die Bibliothek der 3D-Ansicht der Sternenkarte.
+
+- **P4K-Import.** Der Import speichert zu den Objekten der Sternenkarte die Ausstattung, die
+  Beschreibung, bei Himmelskörpern den Radius, die Kennung der Fraktion und die Rechtsprechung mit
+  ihrem Namen. Diesen Namen zeigt die Sternenkarte vor dem von UEX.
+
+- **P4K-Import.** Der Import speichert das Kartensymbol jedes Objekts der Sternenkarte. Daran erkennt
+  die Sternenkarte Landezonen und Stationen; dafür braucht es nach dem Update einen neuen P4K-Import.
+
+- **Geometrie der Sternenkarte.** Das Backend hält Positionen, Hindernisse und Sprungverbindungen im Speicher und liest sie nach jeder Änderung neu ein. `travel.geometry.max-age` (Standard 15 Minuten) begrenzt ihr Alter.
+
+- **Sternenkarte (Admin):** Ein Lagerort lässt sich auf ein anderes Sternenkarten-Objekt verschieben:
+  Verknüpfe seine Stadt oder Raumstation neu und bestätige den Umzug. Bestände und Schiffe ziehen mit.
+  Auf Wunsch wechselt nur die Stadt oder Raumstation, und der Lagerort bleibt, wo er ist.
+
+- **Sternenkarte (Admin):** Bevor ein Lagerort durch eine Verknüpfung eine Stadt oder Raumstation
+  übernimmt, fragt das Basetool nach und nennt den Lagerort.
+
+- **Sternenkarte (Admin):** Zeigt die Seite noch den Stand vor einem Umzug, lehnt das Basetool eine
+  Änderung an dem Objekt ab und lädt die Liste neu, statt das falsche Objekt zu ändern. Während ein
+  Import oder Abgleich läuft, lassen sich Verknüpfungen nicht ändern.
+
+- **Entfernungen und Flugzeiten.** Das Backend berechnet Strecken zwischen Orten der Sternenkarte und die Flugzeit mit einem Quantenantrieb. `travel.time.alignment` (Standard 10 Sekunden) ist der Zuschlag je Sprung für Ausrichten und Kalibrieren.
+
+- **Umwege um Himmelskörper.** Eine Strecke, die durch einen Planeten oder Mond führen würde, geht über den kürzesten Weg aus Quantenzielen daran vorbei.
+
+- **Wege zwischen Sternensystemen.** Das Backend sucht den schnellsten Weg durch die Sprungtunnel, auch an gemiedenen Verbindungen und Systemen vorbei und nicht durch Tunnel, die für das größte Schiff zu klein sind. `travel.time.crossing` (Standard 5 Minuten) ist die Dauer eines Tunnels.
+
+- **Die Sternenkarte ist da**, im Menü unter *Einsatz & Flotte*: Sie zeichnet alle Systeme mit ihren
+  Sprungverbindungen, Planeten, Monden und Orten, listet daneben die Orte nach Himmelskörper und passt
+  sich an Desktop, Tablet und Handy an.
+
+- Auf der Sternenkarte geht man mit Maus, Finger, Tastatur oder den Knöpfen in Systeme, Planeten und
+  Monde hinein und wieder hinaus. Das Sternenfeld im Hintergrund lässt sich im Kartenmenü ausschalten.
+
+- Im Kartenmenü der Sternenkarte wählt man zwischen der Aufsicht und dem Schema, einem Baum ohne
+  Entfernungen, in dem auch volle Planeten lesbar bleiben.
+
+- Die Sternenkarte hat eine 3D-Ansicht: Planeten und Monde lassen sich drehen, Orte auf der Rückseite
+  nennt die Liste. Sie wird erst geladen, wenn man sie wählt, und braucht WebGL 2.
+
+- Ist auf der Sternenkarte neben einem Planeten, einem Mond oder dem Stern kein Platz, steht der Name
+  etwas entfernt, und eine dünne Linie verbindet beide. Beim Bewegen der Karte bleiben die Namen
+  der Himmelskörper meist sichtbar.
+
+- Die Sternenkarte hat eine Suche über alle Systeme. Sie findet Orte nach deutschem und englischem
+  Namen, UEX-Name und -Code sowie nach ihren Terminals und Läden.
+
+- Ein Ort auf der Sternenkarte zeigt seine Details: Lage, Waffenruhe, Überwachung und Fraktion, seine
+  Ausrüstung mit der Herkunft jeder Angabe, die Raffinerieausbeute und die Beschreibung des Spiels.
+
+- Die Orte der Sternenkarte lassen sich nach Art und Ausrüstung filtern. Die Filter gelten für alle
+  Systeme, stehen als Chips auf der Karte und werden je Browser gemerkt.
+
+- Die Sternenkarte findet alle Orte, die eine Ware kaufen oder verkaufen oder einen Gegenstand führen,
+  den besten Preis zuerst und mit dem Alter des Preises.
+
+- *Nur Orte mit Bestand* zeigt auf der Sternenkarte allein die Orte, an denen eigener Bestand oder
+  Bestand der Einheit liegt.
+
+- *Über Hurston* in der Ortsliste zählt, was auf einem Himmelskörper oder in einem System liegt, und
+  nennt dort die besten Preise einer Ware. Ein Tipp auf eine Zahl filtert die Karte.
+
+- Der Reiter *Handel* eines Ortes nennt je Warenterminal Verladung, größte Kiste und die Preise mit
+  Angebot, Nachfrage und Alter. Ein abgelaufener Preis bleibt gedämpft stehen.
+
+- Der Reiter *Läden* zeigt die Läden eines Ortes und ihre Artikel mit Preis und Alter, durchsuchbar und
+  seitenweise geladen. Neu: `starmap.shops.old-after-days` (30) legt fest, ab wann ein Preis als alt gilt.
+
+- Der Reiter *Bestand* zeigt, was an einem Ort liegt: das eigene Lager, Inventar, die eigenen Schiffe
+  und Raffinerieaufträge sowie Lager und Aufträge der Einheit. Man sieht dort nur, was auch die
+  jeweilige Seite zeigt; ein Link führt gefiltert dorthin.
+
+- Zwei Ebenen im Kartenmenü, *Mein Bestand* und *Bestand der Einheit*, markieren die Orte, Monde und
+  Planeten mit Bestand. Neu: `STARMAP_FILTER_BUDGET` (120) begrenzt solche Abfragen je Mitglied und
+  Minute.
+
+- Die Adresse der Sternenkarte nennt Ort, Reiter und Filter und lässt sich so als Link teilen; Zurück
+  führt zum vorigen Ort.
+
+- Die offene Sternenkarte bleibt aktuell: Preise und Bestand ändern sich an Ort und Stelle, neue
+  Kartendaten holt der Knopf *Neue Kartendaten zeigen*. Ein Tipp zählt auch, wenn sich die Liste im
+  selben Moment ändert.
+
+- Der Schnellzugriff findet Orte der Sternenkarte, auch über ihre Terminals und Läden (`ort:`), und
+  öffnet die Karte dort.
+
+- Hinter Ortsnamen in Lager, Hangar, Inventar, Raffinerie, Aufträgen, Einsätzen, Beschaffung und
+  Materialpreisen steht ein Kartensymbol, das den Ort auf der Sternenkarte öffnet. Die Materialseite
+  führt zu allen Verkaufs- und Kauforten auf der Karte.
+
+- Sternenkarte: Das Backend misst Entfernung und Flugzeit über 2 bis 10 Messpunkte, auch über
+  Systemgrenzen und auf Wunsch um gemiedene Verbindungen herum.
+
+- Neue Umgebungsvariablen `STARMAP_MEASURE_BUDGET` (Standard `60`): Messungen je Mitglied und Minute,
+  und `STARMAP_MEASURE_MAX_POINTS` (Standard und Höchstwert `10`): Punkte je Messung.
+
+- **Verwaltung, Sternenkarte:** Für Planeten und Monde lässt sich die Oberfläche einstellen (Gestein, Eis,
+  Wüste, Gas, Stadt, gemäßigt, vulkanisch). Die bekannten Planeten und Monde haben schon eine.
+
+- **Release installieren, ohne es zu starten.** `deploy.sh --install-only` richtet eine Version auf dem
+  Server vollständig ein und startet nichts. So lassen sich bei einer Wiederherstellung zuerst die
+  Datenbanken zurückspielen; bis `deploy.sh --reapply` die Version startet, warten Deploy-Timer und
+  Container-Aufräumjob, und `deploy.sh` lehnt jeden anderen Start ab. Nur ein Neustart des Servers
+  startet die Dienste trotzdem. Die Anleitung zur Wiederherstellung (`docs/backup.md`) nutzt das, findet
+  die passende Version zu einer Sicherung und prüft das Löschregister, bevor sie die Datenbank ersetzt.
+
+- Auf der Sternenkarte misst man Entfernungen: *Messen* oder *Von hier messen* beginnt eine Kette aus
+  zwei bis zehn Orten, Lagrange-Punkten oder Himmelskörpern. Karte und Liste zeigen den geflogenen Weg
+  je Abschnitt und gesamt, daneben die Luftlinie, wo sie abweicht. Die Kette übersteht ein Neuladen,
+  und kein Filter blendet ihre Punkte aus.
+
+- Beim Messen auf der Sternenkarte wählt man ein eigenes Schiff oder einen Schiffstyp und bei Bedarf
+  einen anderen Quantenantrieb. Dann steht die Flugzeit ohne Start und Landung dabei.
+
+- *Gemiedenes beachten* führt die Messung um gemiedene Sprungverbindungen und Systeme herum und zeigt
+  den Umweg mit der zusätzlichen Zeit.
+
+- Beim Messen auf der Sternenkarte endet der Weg zu einem Planeten oder Mond an der Oberfläche. Aus dem
+  Orbit ist das die Höhe. Zu einem Stern gibt es nur die Entfernung.
+
+- **Hangar:** Werkbank- und Bergbau-Speicher eines Schiffs stehen als eigene Angaben neben der
+  Fracht. Der Exchange-Katalog `ships` liefert dazu `installedScu`, `craftingScu` und `miningScu`.
+
+- **Loadout-Rechner (Backend):** Das Basetool berechnet auf Anfrage, was ein Loadout ergibt: Schaden je Waffe und gesamt, Raketen, Schilde, Energie, Kühlung, Laderaum sowie Flug-, Quantenflug- und Signaturwerte je Teil. Fehlt zu einem Teil ein Wert, ist die Summe unvollständig und nennt das Teil. Es wird nichts gespeichert.
+
+- **Loadout-Rechner:** Der Schaden pro Sekunde einer Waffe, die eine Abfolge feuert, rechnet mit den Pausen aus den Spieldaten statt mit der Feuerrate eines Schritts. Er bleibt eine Schätzung und fehlt, solange eine Pause fehlt oder null ist.
+
+- **Loadout-Rechner (Backend):** Fest verbaute Teile zählen mit, auch wenn sie kein eigener Gegenstand sind. Teile, die der Export einbaut, aber nicht beschreibt, gelten als ohne Verbrauch; die Summe ist dann als Annahme gekennzeichnet.
+
+- **Loadout-Rechner (Backend):** Der Schaden steht zusätzlich getrennt nach Waffengruppen: was der Pilot abfeuert und jeder Turm mit eigener Bedienung für sich. Ohne eigene Zuordnung gilt eine Vorgabe aus den Spieldaten.
+
+- **Loadout-Rechner:** Als Frachtraum zählt nur der normale Laderaum, nicht der Speicher von Werkbänken und für Bergbau. Baust du ein anderes Frachtmodul ein, bleibt der Wert unvollständig und nennt das Teil, weil die Spieldaten dessen Zweck nicht angeben.
+
+- **Loadouts bearbeiten:** Auf der Loadout-Seite wählst du je Slot ein passendes Teil aus einer durchsuchbaren und sortierbaren Liste, leerst Slots, setzt sie auf Standard zurück und legst Lackierung und Waffenzuordnung fest. Die Werte rechnen sofort mit, gespeichert wird alles zusammen. Hat eine andere Seite das Loadout inzwischen geändert, bleiben deine Änderungen erhalten.
+
+- **Herkunft, Qualität und Notizen im Loadout:** Zu jedem Teil sagst du, wie du es bekommen hast, und bei hergestellten Teilen die Qualität je Rezeptposition; gleiche Slots änderst du mit „Alle ändern" auf einmal. Jeder Slot kann eine private Notiz tragen, und Einträge samt Notiz lassen sich auf einen anderen Slot übertragen.
+
+- **Werte vergleichen und melden:** Die Werte eines Loadouts vergleichst du mit dem Standard-Loadout, einem anderen Loadout desselben Schiffstyps oder demselben Loadout ohne Fertigungsqualität. Der Schaden steht auch je Schütze und Schadensart da. Zeigt das Spiel etwas anderes, meldest du es mit „Wert stimmt nicht"; melden drei Mitglieder dieselbe Abweichung, trägt der Wert den Hinweis „Strittig".
+
+- **Schiff löschen oder umstellen:** Bevor du ein Schiff löschst oder den Hangar leerst, siehst du, wie viele Loadouts mitgehen. Änderst du den Typ eines Schiffs mit Loadouts, sagt dir eine Rückfrage, was mit ihnen passiert.
+
+- **Ausrüstung im Loadout:** Ein Loadout speichert je Slot ein Teil, einen leeren Slot oder das Werksteil und dazu eine Lackierung. Neue und geänderte Teile werden gegen den Slot geprüft, und alles Übrige folgt der Werksausrüstung. Passt ein Teil nach einem Spiel-Update nicht mehr, bleibt es markiert stehen und das Werksteil zählt.
+
+- **Herkunft und Qualität im Loadout:** Zu jedem Teil lässt sich festhalten, ob es gekauft, hergestellt, mit echtem Geld erworben oder erbeutet ist, und bei hergestellten Teilen die Qualität je Rezeptposition. Ein Loadout bucht nichts.
+
+- **Waffenzuordnung im Loadout:** Für jede oberste Waffenhalterung kannst du festlegen, ob der Pilot sie bedient oder ob sie eine eigene Gruppe ist. Punktverteidigung ist immer eine eigene Gruppe.
+
+- **Teile im Loadout umziehen:** Tauschst du ein Teil mit Unter-Slots, wandern die passenden Teile darunter mit. Ein Eintrag lässt sich samt Notiz und allem darunter auf einen anderen Slot übertragen; was dort nicht passt, bleibt und wird genannt.
+
+- **Loadouts folgen ihrem Schiff:** Änderst du den Typ eines Schiffs, bleiben seine Loadouts erhalten und nur die Aktiv-Markierung entfällt. Mit einem gelöschten Schiff gehen auch seine Loadouts; macht eine verbundene Anwendung das Löschen rückgängig, kommen sie ohne die Notizen zurück.
+
+- **Private Notizen im Loadout:** Jeder Slot eines Loadouts kann eine private Notiz tragen, die nur du liest. Sie bleibt, wenn du das Teil tauschst, und geht mit in deinen Datenexport.
+
+- **Loadouts.** Verschwindet ein Schiff aus deinem Hangar, ohne dass du es selbst entfernt hast, und gehen dabei Loadouts verloren, bekommst du eine Meldung mit den Schiffen und der Zahl der Loadouts. Das gilt zum Beispiel für einen Patchwechsel oder einen ausgelaufenen Loaner. Du kannst die Meldung im Profil abschalten.
+
+- **Loadouts im Mitglieder-Hangar (Admin):** Zu jedem Schiff eines Mitglieds steht, wie viele Loadouts es hat und welches aktiv ist. Ein Fenster zeigt sie zum Lesen, mit „Nur Abweichungen vom Standard“ und einem Vergleich mit dem Standard-Loadout. Ein Loadout lässt sich dort löschen und eine Freigabe beenden, das Mitglied wird benachrichtigt. Private Notizen bleiben unsichtbar.
+
+- **Geteilte Loadouts:** Die Ansicht hinter einem Code zeigt je Slot alle Werte des Teils, listet auf Wunsch nur Abweichungen vom Standard und vergleicht die Werte mit dem Standard-Loadout.
+
+- **Loadout-Seite je Schiff:** Eine eigene Seite zeigt das Standard-Loadout und deine Loadouts eines Schiffs mit allen Slots, Teilen und berechneten Werten. Dort legst du Loadouts an, kopierst, benennst und löschst sie und markierst eines als aktiv. Geschätzte und unvollständige Werte sind mit ihrem Grund gekennzeichnet. In „Meine Schiffe" führt jede Zeile dorthin, nennt das aktive Loadout und zeigt „Loadout prüfen", wenn etwas nicht mehr passt.
+
+- Patchwechsel: Die Option „Aktive Loadouts zurücksetzen“ nimmt allen vor der Live-Zeit markierten Loadouts die Aktiv-Markierung (beim Full Wipe voreingestellt). Betroffene Mitglieder bekommen eine Mitteilung, die Loadouts bleiben erhalten.
+
+- Administratoren können ein Mitglied für das Teilen per Code sperren. Die Sperre beendet alle geteilten Loadouts und Routen; das Mitglied wird über Sperre und Aufhebung benachrichtigt.
+
+- Loadouts lassen sich im Editor per Code teilen. Wer den Code hat, sieht das Loadout immer im aktuellen Stand, ohne Name des Besitzers, Herkunft, Qualitäten und Notizen, kann es mit dem Standard-Loadout oder einem eigenen Loadout desselben Schiffstyps vergleichen und auf ein eigenes Schiff übernehmen. Die Freigabe endet, wenn der Besitzer sie beendet, das Loadout, sein Schiff oder das Konto gelöscht oder der Schiffstyp geändert wird.
+
+- Ein geteiltes Loadout lässt sich melden. Geschlossene Meldungen werden nach 90 Tagen gelöscht (`APP_LOADOUTS_REPORT_RETENTION_MAX_AGE`, höchstens `APP_LOADOUTS_REPORTS_PER_HOUR` Meldungen je Stunde und Mitglied).
+
+- Neue Admin-Seite „Loadout-Meldungen“: gemeldete Loadouts, gemeldete Werte und Teilen-Sperren an einem Ort.
+
+- **Code öffnen:** „Meine Schiffe“ und die Seite „Signal verloren“ nehmen einen Code entgegen und öffnen das geteilte Loadout.
+
+- **Veraltete Loadouts:** Loadouts mit Teilen oder einer Lackierung, die nach einem Import der Spieldaten nicht mehr passen, und mit Qualitäten eines geänderten Rezepts sind markiert, ebenso ihr Schiff. Betroffene Mitglieder bekommen je Import höchstens eine Mitteilung, die sich stummschalten lässt.
+
+- **Loadouts der Einheit:** Wer in der Einheit eines Schiffs Offiziersrechte hat, liest dessen aktives Loadout mit Teilen, Qualitäten und Werten. Name, Notizen, Herkunft und Erkul-Link bleiben beim Besitzer.
+
+- **Loadouts für Hangar-Schiffe:** Je Schiff lassen sich bis zu zehn Loadouts mit eigenem Namen und einem Link zu erkul.games anlegen, kopieren und löschen, und eines davon lässt sich als aktiv markieren. Datenexport, Personensuche und Datenschutzerklärung nennen sie, und das Audit-Protokoll hat dafür den Reiter „Loadouts“.
+
+- **Monitoring.** Das Dashboard „Loadouts" zeigt Dauer und Fehler des Loadout-Rechners, die Loadouts nach Zustand und die Teilen-Codes. Fünf Warnungen melden einen langsamen oder fehlerhaften Rechner, Meldungen, die zu lange offen bleiben, Schiffswaffen mit mehreren Feuermodi und unbekannte Slot-Typen aus dem P4K-Import.
+
+- Hangar: Wer ein Loadout löscht, das für noch laufende oder geplante Einsätze gewählt ist, sieht diese Einsätze vorher
+  in der Rückfrage. Dort zählt danach wieder das aktive Loadout.
+
+- **Loadouts im Einsatz:** Leitung und Teilnehmer sehen bis zum Ende des Einsatzes im neuen Tab „Loadouts“ und in der Crew-Planung, was die zugeteilten Schiffe leisten. Ein Klick öffnet Teile, Qualitäten und Werte.
+
+- **Mein Loadout für diesen Einsatz:** Der Besitzer eines zugeteilten Schiffs wählt an dessen Einheit, welches Loadout im Einsatz zählt. Name, Notizen und Herkunft sieht nur er selbst.
+
+- **P4K-Import.** Mit „neue Items und Schiffe anlegen" legt der Import jetzt auch benannte
+  Schiffsmodule an, die in einen Slot eines Spielerschiffs passen, etwa die Frachtmodule der
+  Retaliator.
+
+- **Handelsrouten: Flüge auf dem Server.** Position, gehandelte Mengen und Preise, Meldungen und Bearbeitungsschritte eines
+  Flugs sind auf jedem Gerät gleich. Der Flug nennt das Gerät der letzten Änderung, und ein Schritt, der verspätet oder
+  doppelt ankommt, ändert nichts mehr. Neue Einstellungen für den Betrieb: `traderoute.flight.*`.
+
+- **Handelsrouten: geflogene Route behalten.** Eine geflogene Route ersetzt die gespeicherte oder die Einheitsroute, aus der
+  sie kam, oder wird eine neue. Gespeichert wird ein Plan zu heutigen Preisen, nie, was wirklich gekauft wurde.
+
+- **Handelsrouten: Ende eines Einsatzflugs.** Wer den Einsatz verwaltet, kann den gemeinsamen Flug beenden oder in den Plan
+  zurückschreiben. Mit dem Einsatz endet auch der Flug.
+
+- **Verbundene Anwendungen: Handelsrouten berechnen.** Eine freigegebene Anwendung rechnet mit dem Recht
+  `exchange.traderoutes.plan` Routen für dich wie das Werkzeug selbst, solange es eingeschaltet ist. Noch hat keine Anwendung
+  eines der neuen Rechte.
+
+- **Verbundene Anwendungen: gespeicherte Routen.** Eine Anwendung liest deine gespeicherten Routen und kann sie mit
+  `exchange.traderoutes.write` anlegen, umbenennen, ersetzen und löschen. Eine Route mit einem Hangarschiff oder Loadout, das
+  sie nicht lesen darf, sieht sie nur in der Liste, ohne Zahlen.
+
+- **Verbundene Anwendungen: Routen öffnen und bearbeiten.** Eine Anwendung öffnet eine gespeicherte oder per Code geteilte
+  Route, plant sie neu, optimiert sie und fragt nach weiteren Stopps und mehr Fracht.
+
+- **Verbundene Anwendungen: Stopps bewerten.** Eine Anwendung liest die gemeinsamen Bewertungen und kann mit
+  `exchange.stopratings.write` deine eigenen Meldungen abgeben und löschen.
+
+- **Verbundene Anwendungen: Route fliegen.** Mit `exchange.traderoutes.fly` startet, führt und beendet eine Anwendung deinen
+  Flug und liest deine beendeten Flüge. Es ist derselbe Flug wie auf der Website, und ein laufender wird nie ersetzt.
+
+- **Stopp-Bewertungen erst ab mehreren Mitgliedern.** Der gemeinsame Wert erscheint ab drei Mitgliedern, die Verteilung der
+  Meldungen ab fünf; ziehen Mitglieder ihre Meldung zurück, verschwinden beide wieder. Das gilt auch für Admins.
+
+- **Datenschutzerklärung: Handelsrouten, Bewertungen und Flüge.** Sie nennt, was gespeichert wird, wer es sieht und wann es
+  gelöscht wird.
+
+- **Handelsrouten: Flugansicht.** Eine laufende Route lässt sich auf der Routenseite als Vollbild öffnen: Stopp
+  oder Weg, Umwege und die nächsten Stopps, auf jedem deiner Geräte auf demselben Stand. Ladeaufträge hakst du
+  mit einem Tipp ab; weichen Menge oder Preis ab, plant das Basetool den Rest neu und zeigt, was sich ändert.
+  Hat sich die Ausrüstung eines Schiffs geändert, übernimmst du die neuen Werte auf Wunsch.
+
+- **Handelsrouten: Losfliegen.** Jede gezeigte Route – gerechnet, gespeichert, geteilt oder aus der Einheit –
+  startet mit „Losfliegen“ einen Flug. Solange er läuft, steht er auf jeder Seite unter der Kopfzeile, mit
+  „Fortsetzen“ zurück in die Flugansicht.
+
+- **Handelsrouten: Meine Flüge.** Beendete Flüge stehen 90 Tage lang im neuen Tab der Seite „Routen“ und sind nur
+  für dich sichtbar. Du kannst sie ansehen, mit aktuellen Preisen nochmal fliegen, als Route speichern oder löschen.
+
+- **Handelsrouten: Route anpassen.** Während des Flugs lassen sich alle Stopps nach dem aktuellen verschieben,
+  entfernen, einfügen und festhalten. „Rückgängig“ und „Wiederholen“ gelten auf jedem deiner Geräte, bis du den
+  nächsten Ladeauftrag abhakst.
+
+- **Handelsrouten: Weiterfliegen.** Am letzten Stopp hängst du den nächsten an oder schließt die Route ab. Das Ende
+  zeigt den Verdienst neben dem Plan vom Start, und „Ab hier weiterbauen“ beginnt dort die nächste Route.
+
+- **Handelsrouten: Geflogene Route speichern.** Unter „Route anpassen“ lässt sich die Route des Flugs in die
+  gespeicherte oder die Einheitsroute zurückschreiben, aus der er gestartet ist, oder als neue speichern.
+
+- **Handelsrouten: Einsatzflug.** Im Tab „Routen“ eines Einsatzes fliegt die Flotte ihre Route gemeinsam: Jeder
+  hakt seine Ladeaufträge ab, alle sehen denselben Stand, und wer den Einsatz sehen darf, schaut live zu oder
+  fliegt die Route als eigene Kopie.
+
+- **Handelsrouten (Betrieb).** Route-Berechnungen laufen als Jobs über das gemeinsame Redis. Vor dem Update muss dessen Zugriffsliste neu erzeugt und geladen werden; abschalten lässt sich das Redis für Routen mit `APP_TRADEROUTE_JOBS_REDIS_ENABLED`. Das Backend wartet auf eine Antwort von Redis höchstens 2 Sekunden (`SPRING_DATA_REDIS_TIMEOUT`, `SPRING_DATA_REDIS_CONNECT_TIMEOUT`).
+
+- **Handel.** Preis-Übersicht und Profitberechnung lassen sich nach einer Material-Kategorie
+  filtern; Unterkategorien zählen mit. Die Profitberechnung gruppiert ihre Ergebnisse nach
+  Kategorie, abschaltbar über „Nach Kategorie gruppieren". Beides merkt sich der Browser.
+
+- **Handelsrouten speichern.** Ein Mitglied kann bis zu 50 berechnete Routen mit Name und Notiz
+  speichern, umbenennen, durch eine neue Berechnung ersetzen und löschen.
+
+- **Gespeicherte Handelsrouten öffnen.** Eine gespeicherte Route wird mit den
+  heutigen Preisen neu gerechnet. Die Antwort stellt Gewinn, Dauer und Preise alt neben neu und
+  nennt, was nicht mehr geht: ausverkauft, keine Nachfrage, Terminal oder Hangarschiff weg.
+
+- **Handelsrouten teilen.** Eine berechnete oder gespeicherte Route lässt sich per
+  Code teilen. Geteilt wird eine feste Kopie: Schiffe reisen als Typ mit ihrem Laderaum und Antrieb
+  mit, nie als dein Hangarschiff. Wer den Code öffnet, rechnet die Route mit heutigen Preisen und den
+  eigenen Haltezeiten neu. Du kannst jeden Code jederzeit widerrufen.
+
+- **Stopps bewerten.** Mitglieder melden, wie gefährlich ein Ort ist, wie fehlerhaft
+  ein Terminal arbeitet und ob eine Ware wirklich da war. Alle sehen nur die Zusammenfassung, nie
+  wer gemeldet hat. Routensuchen können Stopps nach diesen Werten ausschließen, sobald genug
+  Mitglieder gemeldet haben. Alte Meldungen verlieren an Gewicht und fallen dann weg.
+
+- **Handelsrouten einschalten.** Unter *Administration → Betrieb → Handelsrouten* schaltest du den
+  Routenplaner ein und aus und siehst, wann die Jobs für Preise, Entfernungen und Sprungpunkte
+  zuletzt liefen und wann abgelaufene Bewertungen und Flüge aufgeräumt wurden. Nach dem Update ist er
+  aus. Schaltet ein anderer Admin um, zeigt es die offene Seite von selbst
+  (Administration).
+
+- **Audit-Log.** Handelsrouten haben einen eigenen Bereich mit Filter und Export.
+
+- **Handelsrouten.** Der neue Routenplaner unter Handel sucht für bis zu zehn Schiffe die beste
+  Route mit bis zu zehn Stopps, nach Gewinn pro Stunde, höchstem Gewinn oder kürzester Dauer, und
+  zeigt Fracht, Preise, Flugzeiten und Umwege je Stopp.
+
+- **Handelsrouten.** Berechnete Routen lassen sich speichern, umbenennen und über einen Code oder
+  Link teilen. Beim Öffnen zeigt die Seite, was sich seit dem Speichern geändert hat. Das
+  Startkapital reist weder beim Teilen noch in einen Einsatz mit. Wem ein Admin das Teilen gesperrt
+  hat, dem sagt es der Dialog.
+
+- **Handelsrouten in Einheiten.** Mitglieder legen Routen in die Liste ihrer Einheit. Offiziere und
+  Einsatzleiter pflegen alle Einträge, jedes Mitglied seine eigenen.
+
+- **Handelsrouten in Einsätzen.** Ein Einsatz hat einen Tab „Routen“ für bis zu zehn Routen mit
+  eigener Flotte und eigenen Stoppzeiten. Der gespeicherte Plan ist das Briefing; ändert er sich,
+  bekommt die Flotte eine Benachrichtigung. Nach dem Einsatz zeigen die Routen weiter den Plan von
+  damals. Die Operation zeigt die Routen ihrer Einsätze.
+
+- **Handelsrouten.** Fliegt ein Hangar-Schiff mit einem Loadout, sagt die Route, wenn das gewählte
+  Loadout fehlt, wenn ein Werksteil einspringt und wenn Antrieb oder Frachtraum geschätzt sind.
+
+- **Handelsrouten: Preisspannen.** Zu jedem Rohstoffpreis liest das Basetool etwa alle sechs Stunden bei UEX, zwischen
+  welchen Preisen er im letzten Monat lag, und hält die stündlich gelesenen Preise 30 Tage lang fest. Nach einem Patch
+  beginnt beides neu. Neue Einstellungen für den Betrieb: `traderoute.price-ranges.*`.
+
+- **Handelsrouten.** Ein vom Plan abweichender Preis kann beim Verlassen des Stopps oder beim Abschließen des
+  Flugs am letzten Stopp die gemeinsame Preisspanne erweitern. Er zählt anonym für 30 Tage, wenn er höchstens
+  25 % vom zuletzt gemeldeten Preis abweicht.
+
+- **Monitoring der Handelsrouten.** Neues Grafana-Dashboard „Trade routes“, Kennzahlen zu
+  Routen-Jobs, Datenalter und Preisen sowie vier Alarme, die nur bei eingeschaltetem Routenplaner
+  auslösen (Betrieb).
+
+- **Handelsrouten: Sicherheitsaufschlag.** Die Suche plant jede Route vorsichtig: Der Einkauf kostet 5 % mehr und der
+  Verkauf bringt 5 % weniger als erwartet. Danach wählt und sortiert sie, und das Startkapital reicht auch dann.
+  Du stellst den Aufschlag unter „Daten & Bewertungen“ von 0 bis 25 % ein und siehst beide Gewinne nebeneinander.
+  Jeder Stopp zeigt den erwarteten, den zuletzt gemeldeten und den vorsichtigen Preis und, wo bekannt, die Schwankung.
+  Die Datenauskunft nennt zu jeder gespeicherten Route beide Gewinne.
+
+- **Handelsrouten: Durchschnittspreis.** Routen rechnen mit dem Durchschnittspreis von UEX statt mit dem letzten
+  gemeldeten Preis. Nach einem Patch zählt überall im Basetool der letzte Preis, bis ein neuer gemeldet ist.
+
+- **Verbundene Anwendungen: Sicherheitsaufschlag und Preisspannen.** Eine Anwendung, die Handelsrouten rechnet, kann den
+  Aufschlag wählen und bekommt zu jeder Route auch den vorsichtigen Gewinn und zu jedem Preis die Spanne.
+
+- Gespeicherte Routen, Einheitsrouten und Einsatzrouten lassen sich auf der Sternenkarte öffnen. Sie
+  zeigt die Stopps mit Nummern, den geflogenen Weg, Warnungen und eine Kurzliste. *Route schließen*
+  beendet die Ansicht, *Zur Route* führt zurück.
+
+- Hinter den Ortsnamen der Routen- und Bewertungsseiten führt das Kartensymbol zum Ort auf der Sternenkarte.
+
+- Berechnete und geteilte Routen öffnen sich mit *Auf der Sternenkarte* so, wie die Seite sie zeigt, auch
+  mit Bearbeitungen. Auf der Karte wechselt man zwischen Alternativen oder den Routen eines Einsatzes.
+
+- Der eigene Flug und der laufende Flug einer Einsatzroute lassen sich mit *Auf der Sternenkarte* auf der
+  Karte verfolgen: Geflogene Etappen sind gedämpft, ein Schiff steht am aktuellen Stopp oder auf der
+  aktuellen Etappe. Die Flugansicht zeigt dazu kleine Karten.
+
+- *Angekommen*, *Zurück* und *Stopp erledigt* gibt es im Flug auch auf der Sternenkarte, bei einer
+  Einsatzroute für die Crews und die Leitung. Sind noch Ladeaufträge offen, öffnet sich die Flugansicht
+  über der Karte.
+
+- Neben jeder Route zeigt eine kleine Sternenkarte den Weg: im Ergebnis des Routenplaners, auf der Seite
+  einer Route und im Plan einer Einsatzroute, mit einem Feld je Sternensystem. Ein Klick öffnet die
+  Sternenkarte dort mit der Route.
+
+- Die Ortsdetails der Sternenkarte zeigen die Bewertungen der Mitglieder: die Gefahr am Ort und unter
+  *Handel* Bugs und Verfügbarkeit. *Melden* und der Link zur Seite des Ortes stehen direkt dabei.
+
+- **Verbundene Anwendungen: Steckplätze im Katalog.** Eine Anwendung erfährt aus dem Katalog der Schiffe und Teile, welche Anschlüsse ein Loadout als Steckplatz anbietet und welcher Art sie sind.
+
+- **Verbundene Anwendungen: Rechte für Loadouts.** Eine Anwendung kann vier neue Rechte beantragen: deine Loadouts lesen, sie ändern, deine privaten Notizen dazu lesen und ändern und Loadouts per Freigabecode teilen. Noch hat keine Anwendung eines davon.
+
+- **Datenaustausch: deine Loadouts.** Eine verbundene Anwendung mit der Berechtigung, deine Loadouts zu
+  lesen, erhält sie mit Slots, Lackierung und Waffenzuordnung und erfährt, welche Teile nach einem Patch
+  nicht mehr passen. Deine privaten Notizen und der Teilen-Code brauchen eigene Berechtigungen.
+
+- **Datenaustausch: Loadouts ändern.** Eine verbundene Anwendung mit der Berechtigung, deine Loadouts zu
+  ändern, legt sie an, ändert einzelne Slots, setzt das aktive und löscht sie. Unter „Verbundene
+  Anwendungen" siehst du jede Änderung und kannst sie rückgängig machen; löscht sie viele Loadouts auf
+  einmal, fragt das Basetool dich vorher.
+
+- **Datenaustausch: private Notizen zu Loadouts.** Eine verbundene Anwendung mit der Berechtigung für
+  deine privaten Notizen liest, schreibt und löscht sie. Löscht sie viele auf einmal, fragt das Basetool
+  dich vorher; rückgängig machen lässt sich eine geänderte oder gelöschte Notiz nicht.
+
+- **Datenaustausch: Loadouts teilen.** Eine verbundene Anwendung mit der Berechtigung zum Teilen startet und
+  beendet die Freigabe deiner Loadouts, öffnet Freigabe-Codes und übernimmt ein geteiltes Loadout auf dein
+  Schiff. Unter „Verbundene Anwendungen" siehst du, wie viele Freigaben sie gestartet hat; machst du ihre
+  Änderungen rückgängig, enden sie. Ein Loadout, das du selbst geteilt oder für einen offenen Einsatz
+  gewählt hast, bleibt dabei stehen.
+
+- **Verbundene Anwendungen: Handelsrouten mit deinen Loadouts.** Darf eine Anwendung deine Loadouts lesen,
+  rechnet sie Routen mit dem aktiven, dem Standard- oder einem gespeicherten Loadout und öffnet auch Routen
+  und Flüge, in denen eines zählt. Ohne dieses Recht gilt weiter das Standard-Loadout.
+
+- **Katalog.** Bei Gegenständen, Materialien, Schiffen und Blaupausen siehst du, welche Angaben
+  korrigiert wurden. Klappe den Hinweis auf, um Feld, ursprünglichen Wert, Quelle und Grund zu sehen.
+
+- **Blueprints.** Unter „Meine Blueprints“ und „Blueprint-Verfügbarkeit“ kannst du die Suche auf eine Kategorie wie Visiere, Waffen, Werkzeuge oder Quantenantriebe eingrenzen.
+
+### Changed
+
+- **Lagerort-Vorschläge.** Die Sternenkarten-Verwaltung schlägt jetzt auch Lagerorte vor, die das
+  Spiel in der Sternenkarte versteckt, etwa die Onyx Facilities; sie tragen den Hinweis „in der
+  Sternenkarte versteckt“ und lassen sich wie jeder Vorschlag anlegen. Lager innerhalb eines anderen
+  Ortes mit eigenem Lager (Kliniken, Krankenhäuser) werden nicht mehr vorgeschlagen.
+
+- **P4K-Import.** Die Importliste zeigt den Build jeder Vorschau und markiert einen, der schon
+  angewendet oder älter als der angewendete ist. Das Anwenden läuft jetzt über einen Dialog; den
+  bereits angewendeten Build wendet er nur mit dem Haken „Gleichen Build trotzdem erneut anwenden“
+  erneut an, einen älteren gar nicht.
+
+- **Materialien.** Ressourcengruppe und raffiniertes Material eines Materials aus den Spieldaten sind
+  in der Materialverwaltung nur noch lesbar; „Korrigieren“ öffnet dafür eine P4K-Korrektur. Die
+  bisherigen manuellen Übersteuerungen wurden in Korrekturen übernommen, und die Zuweisung einer
+  Ressourcengruppe im P4K-Review legt ebenfalls eine Korrektur an.
+
+- **Abhängigkeiten.** Spring Boot 4.2.1, Flyway 13.15, Playwright 1.66, Error Prone 2.54,
+  Node.js 26.15.1 sowie neu gebaute Basis-Images für Keycloak, den Edge-Proxy und die Prüfwerkzeuge.
+  Keine Änderung an Oberfläche oder Konfiguration.
+
+- Katalog-Exchange: Ein `resolve` von Blaupausen, Materialien oder Schiffstypen zählt jetzt wie der von Items gegen das tägliche Übertragungslimit seiner Katalogdomäne – je angefangene 500 Referenzen eine Übertragung.
+
+- **Lagerorte.** Eine neue UEX-Stadt oder -Raumstation bekommt nicht mehr von selbst einen Lagerort.
+  Sie steht in der Sternenkarten-Verwaltung als Vorschlag, auch ohne Spielerlager im Spiel, und wird
+  zum Lagerort, sobald ein Admin sie bestätigt. Den gepflegten Namen eines Lagerorts ändert UEX nicht
+  mehr; die Orte-Verwaltung zeigt einen abweichenden UEX-Namen daneben.
+
+- **Lagerorte:** Kommt die UEX-Stadt oder -Raumstation erst später zu einem Lagerort oder ersetzt UEX
+  sie durch einen neuen Eintrag, übernimmt der Lagerort sie samt ihrer Raffinerie.
+
+- Sternenkarte (Admin): Die Verknüpfung einer Stadt oder Raumstation mit Lagerort bleibt bei jedem
+  P4K-Import bestehen und lässt sich nicht mehr lösen; würde der Import sie ändern, entsteht ein
+  Prüffall.
+
+- **Lagerorte:** Ein Lagerort und sein Ort auf der Starmap sind jetzt derselbe Eintrag. Bestände,
+  Schiffe und Raffinerieaufträge bleiben an ihrem Ort. Lässt sich ein Lagerort beim Update keinem
+  Ort eindeutig zuordnen, startet das Backend nicht und nennt die betroffenen Einträge.
+
+- **P4K-Import:** Bekommt eine Stadt oder Raumstation im Spiel eine neue Kennung, folgt ihr Lagerort
+  automatisch. Bestände, Schiffe und Aufträge bleiben an ihrem Ort. Steht nicht zweifelsfrei fest,
+  welches neue Objekt es ist, bleibt alles, wie es war, und der Import legt einen Prüffall an.
+  Das gilt auch, wenn der Mengenschutz den Import zurückhält, in dem die neue Kennung zuerst steht.
+
+- **P4K-Import:** Verschwindet der Ort eines Lagerorts aus dem Spiel, entsteht dafür ein eigener Prüffall,
+  auch wenn ein Admin den Lagerort ohne Spielerlager schon behalten hatte.
+
+- **Quantenantrieb einer Handelsroute.** Eine Routenanfrage lehnt einen gewählten Antrieb ab, der nicht in das Schiff passt. Fehlen dem Werksantrieb Werte, rechnet das Backend mit dem Median seiner Größe und kennzeichnet das als Schätzung.
+
+- **Datensicherung.** Die verschlüsselten Sicherungen liegen jetzt auf einem eigenen Server des
+  Betreibers, der vom Tool aus kein Löschen zulässt. Abgelaufene Sicherungen entfernt er selbst; die
+  Datenschutzerklärung (Abschnitt 17) nennt die neuen Fristen, eine gelöschte Angabe bleibt weiterhin
+  höchstens etwa sechs Monate in Sicherungen.
+
+- **P4K-Import.** Der Bericht führt die üblichen Kennwörter der Anschlüsse nicht mehr auf, sondern nur
+  noch unbekannte.
+
+- **Handelsrouten: Umweg nach Zeit.** Steht ein Planet oder Mond im Weg, nimmt die Route mit bekanntem Schiff den schnellsten Weg seines Antriebs statt des kürzesten. Ohne Schiff bleibt es der kürzeste.
+
+- **Handelsrouten: ausgemusterte Quantenantriebe** lassen sich nicht mehr wählen. Steckt einer in einem gespeicherten
+  Loadout, zählt der Serienantrieb, und das Ergebnis weist darauf hin.
+
+- **Fankit-Hinweis.** Der Markenhinweis von Cloud Imperium steht nur noch einmal da. Das Logo „Made By
+  The Community“ steht jetzt neben dem Absatz und ist so hoch wie er; auf dem Handy steht es oben
+  neben dem Text.
+
+- Die Admin-Seite *Sternenkarte* heißt jetzt *Sternenkarte verwalten*.
+
+- Läden, die nicht mit UEX verknüpft sind, heißen auf der Artikelseite jetzt lesbar:
+  „TammanyAndSons" statt „TammanyAndSons_Lorville".
+
+- **Deploy-Fehlermeldungen treffen genauer.** Lässt sich das Keycloak-Image einer Version einmal nicht
+  abfragen, wartet `deploy.sh` und meldet erst nach 15 Minuten einen Fehler. Die Meldung endet von selbst,
+  sobald die laufende Version wieder in Ordnung ist; der Fehler einer anderen Version bleibt gemeldet.
+  `deploy.sh --reapply` endet mit einem Fehler, wenn gerade ein anderer Lauf aktiv ist.
+
+- **Schalter im Seitenkopf.** Eingeschaltete Knöpfe wie *Bearbeiten* bei einer Mission oder *Als
+  Startseite* sind jetzt deutlich hervorgehoben. *Als Startseite*, der Stern und *Admin-Modus* heißen
+  ein- und ausgeschaltet gleich.
+
+- **Alle Seiten:** In niedrigen Fenstern, zum Beispiel auf einem quer gehaltenen Handy, scrollt die
+  Fußzeile mit der Seite, statt unten Platz zu belegen. Auf der Sternenkarte sind Karte, Knöpfe und
+  Ortsliste dort sofort ganz zu sehen.
+
+- **P4K-Import.** Der Import liest nur noch den Basetool-Katalog von p4kx 0.5.7 oder neuer; ältere
+  Exporte lehnt die Prüfung ab. Der Teil des Katalogs im Speicher darf jetzt 512.000.000 Byte
+  umfassen (`krt.p4k-import.held-limit-bytes`).
+
+- **Baupläne.** Ändert die Qualität der Zutaten die Feuerrate einer Schiffswaffe, tragen die Feuerrate
+  und die daraus berechnete DPS jetzt die Marke „geschätzt" mit der Annahme dahinter. Die Zahlen
+  selbst bleiben gleich.
+
+- **Loadout-Slots.** Schild, Kühler, Kraftwerk, Radar, Quantenantrieb und Flugsteuerung erscheinen
+  jetzt auch dann als Slot eines Schiffs, wenn die Spieldaten sie als verborgen führen.
+
+- **Baupläne.** Waffen, die eine Abfolge feuern, zeigen jetzt die „DPS der Abfolge" mit den Pausen aus
+  den Spieldaten, also denselben Wert wie der Loadout-Rechner. Sie ist als „geschätzt" markiert und
+  fehlt, solange eine Pause fehlt oder ein Schritt eine Salve feuert.
+
+- **Materialpreise vollständiger.** Die Preislisten zeigen ein Terminal auch dann, wenn dort eine
+  Ware gehandelt wird, UEX aber gerade keinen Preis nennt. Bisher erschien so ein Terminal nur bei
+  leerem Lager.
+
+- **Materialpreise jede Stunde.** Das Basetool holt die Rohstoffpreise jetzt stündlich von UEX statt
+  einmal am Tag. `traderoute.prices.interval` stellt den Abstand ein (Betrieb).
+
+- **Seite nicht gefunden.** Eine Adresse, die es nicht gibt, zeigt als Titel „Signal verloren“ statt
+  „Systemstörung“ (Fehlerseite).
+
+- **Materialpreise: UEX-Durchschnitt statt letzter Meldung.** Gewinnberechnung, geschätzter Verkaufswert in „Mein Lager",
+  die Kennzahlen der Materialseite und die Karten der Materialliste rechnen je Terminal mit dem Durchschnittspreis von UEX.
+  Fehlt er, zählt der letzte gemeldete Preis. Die Preistabelle der Materialseite zeigt weiter den letzten gemeldeten Preis.
+
+- **Preis-Übersicht: Durchschnittspreis in den Zellen.** Auch der Ring für den besten Preis und die Spanne folgen ihm. Den
+  letzten gemeldeten Preis nennt ein Hinweis an der Zelle, auch per Tastatur (Pfeiltasten) erreichbar.
+
+- **Karte: Warenfilter nach Durchschnittspreis.** Die Ortsliste und „Beste Preise“ eines Gebiets ordnen nach dem
+  Durchschnittspreis von UEX. Weicht der letzte gemeldete Preis ab, steht er mit seinem Alter darunter.
+
+- **Verbundene Anwendungen:** Die Rückfrage vor dem Zurücknehmen ist kürzer: zwei Sätze und eine Liste mit vier Punkten statt eines langen Absatzes. Das gilt auch für die Rücknahme bei allen Mitgliedern in der Administration.
+
+- **Freigabe von 1.31.0.** Das Betriebsteam kann einen nachweislich inaktiven Testserver gesondert
+  ausnehmen. Die Prüfung der Skripte auf dem Produktionsserver bleibt Pflicht.
+
+- **Loadout-Editor.** Beim Wechsel eines Bauteils berechnet der Editor die Schiffswerte mit weniger
+  Datenbankabfragen. Ausrüstung und Spielversion stammen aus demselben Datenstand.
+
+### Deprecated
+
+- **Verbundene Anwendungen: Katalog-Scopes für Auflösung und Lagerorte.** `catalog/locations`
+  verlangt `exchange.catalog.starmap.read`, `catalog/resolve` den Lese-Scope der Katalogdomäne
+  seiner `kind`. Bis zum Ende der Übergangsfrist (`BASETOOL_EXCHANGE_SCOPE_TRANSITION_END`,
+  Standard 90 Tage) reicht weiter jeder Exchange-Scope; jede solche Nutzung wird je Client gezählt
+  und im Service-Dokument als Deprecation mit Enddatum angekündigt, danach folgt
+  `403 SCOPE_MISSING`.
+
+### Fixed
+
+- **SC-Wiki-Abgleich der Schiffe.** Eine Edition, die das SC Wiki neben ihrem Basisschiff führt und
+  die nur über den UEX-Alias ihres Klassennamens auf den Schiffstyp der Basis zeigt (S-65 Stingray
+  BALLISTIC), gilt jetzt als von der Basis abgedeckt. Der Abgleich bleibt dadurch vollständig, statt
+  jeden Lauf als unvollständig abzubrechen.
+
+- **P4K-Import.** FireStorm Kinetics, MaxOx, Preacher Armament und Trident Attack Systems verlieren
+  beim nächsten Anwenden die von Aegis Dynamics geliehene Beschreibung und den deutschen Namen; ein
+  abweichender, selbst gepflegter Text bleibt. Bestätigt als P4K-Wert wird bei ihnen nur noch das
+  Kürzel.
+
+- **Suchfelder.** Eine Such-Auswahl für Material, Item oder Ort zeigt nur noch die Treffer des
+  zuletzt eingegebenen Begriffs. Eine verspätete Antwort auf eine frühere Suche ersetzt die Liste
+  nicht mehr, sodass ein Klick auf einen Treffer nicht mehr verloren geht.
+
+- **Sternenkarte (Verwaltung):** Wird ein Lagerort umbenannt, ausgeblendet oder gelöscht, aktualisiert sich die Seite jetzt auch bei anderen Admins von selbst.
+
+- **Ladebalken:** Einsätze, Operationen und Raffinerie-Aufträge zeigen ihren Ladebalken wieder,
+  während eine Liste neu lädt.
+
+- **Bank, Anfrage bestätigen:** Halter und Ziel-Halter erscheinen nur noch, wenn die Anfrage sie
+  nennt; leere Zeilen und Hinweise, die gerade nicht gelten, sind ausgeblendet.
+
+- **Anmeldung mit Discord.** Auf der Seite „Diese Seite ist nicht mehr gültig“ führt der
+  Sprachwechsel jetzt zur Anmeldung in der gewählten Sprache. Nach einem bereits benutzten
+  Discord-Link endete er bisher auf einer Fehlerseite.
+
+- **Hangar, Mein Inventar, Raffinerie, Handelspartner, Schiffsdaten und die Verwaltung der Materialien
+  und Lagerorte:** Eine Suche mit `+` bleibt beim Blättern und beim Wechsel der Seitengröße erhalten.
+
+- **Hangar:** „Home-Location für alle setzen" nennt auch bei gefilterter Liste die Zahl aller
+  Schiffe, die es verschiebt. Ein Filter ohne Treffer sperrt die Aktion und „Hangar leeren" nicht mehr.
+
+- **P4K-Import.** Platzhalter aus den Spieldateien wie „$%/3.0_N/A“ oder „TRANSLATION NOT FOUND“
+  gelten nicht mehr als Text; bereits gespeicherte Beschreibungen dieser Art werden entfernt.
+
+- **P4K-Import.** Die Vorschau meldet unbekannte Steckplatz-Werte auch bei Schiffen, die erst der
+  Import anlegt.
+
+- **P4K-Import.** Die Vorschau meldet unvollständig gelesene Loadouts auch bei Schiffen, die erst der
+  Import anlegt.
+
+- **P4K-Import.** Fehlt eine Werteliste im Export oder ist sie leer, entfernt der Import die
+  gespeicherten Werte nicht mehr, sondern meldet das in Vorschau und Bericht. Fallen mehr als 5 %
+  einer Werteliste weg, muss man das beim Übernehmen bestätigen.
+
+- **Einsatzfrequenzen.** Auch für die festen Frequenztypen prüft der Server jetzt den Wertebereich von
+  0 bis 999,99 mit höchstens zwei Nachkommastellen, wie bereits bei den eigenen Frequenzen.
+
+- **P4K-Import.** Einen Wert, den p4kx nicht lesen konnte, löscht der Import nicht mehr: Der
+  gespeicherte Wert bleibt, und Vorschau und Bericht nennen ihn. Das gilt für Sternenkarte, Items,
+  Feuermodi, Frachtgitter und Standardmontagen.
+
+- **P4K-Import.** Einen Katalog mit dem Zeichen `\u0000` in einem Text lehnt der Upload mit einer
+  klaren Meldung ab, statt mitten im Import abzubrechen.
+
+- **Handelsrouten: Orte ohne eigene Position.** Zwei Außenposten, von denen nur der Mond bekannt ist, gelten nicht mehr als derselbe Ort. Eine Position, die vom Himmelskörper stammt, macht die Strecke zur Schätzung.
+
+- **Mein Ruf.** Nach der Auswahl einer Rufstufe wartet die Ansicht nicht mehr auf den nächsten
+  Mausklick, bis sie sich aktualisiert und das Speichern bestätigt. Das gilt auch für andere Listen,
+  die sich nach einer Auswahl im Dropdown neu laden.
+
+- **Mein Ruf: Rufstufen in der richtigen Reihenfolge.** Bei Wikelo Emporium standen die Stufen
+  verkehrt herum, sodass „New Customer“ als höchste Stufe erschien. Auswahl, Stufenanzeige und der
+  Filter unter „Org-Einheit“ beginnen jetzt mit der niedrigsten Stufe, ebenso die Leitern im
+  Exchange-Katalog `factions`; eingetragene Stände bleiben erhalten.
+
+- **P4K-Import.** Eine Korrektur an einem Wert, den p4kx nicht lesen konnte, übernimmt der Import
+  jetzt auch bei Item-Werten, Feuermodi, Standardmontagen und Anschlüssen. Bisher meldete er sie als
+  angewendet und behielt den alten Wert. Ist nicht eindeutig, welcher Eintrag gemeint ist, ändert er
+  nichts und legt einen Prüffall an.
+
+- **P4K-Korrekturen.** Bei den Standardmontagen eines Items lässt sich eine einzelne Anzahl
+  korrigieren. Bisher ging nur der ganze Eintrag.
+
+- **P4K-Import.** Eine Korrektur bricht Vorschau und Import nicht mehr ab, auch wenn sie einen
+  Listeneintrag ohne Wert oder mit einem unzulässigen Wert hinterlässt. Unzulässige Werte lehnt schon
+  die Eingabe ab und nennt das Feld.
+
+- **P4K-Import.** Mehrere Korrekturen an einem Item wertet der Import gemeinsam aus, unabhängig davon,
+  in welcher Reihenfolge sie angelegt wurden. Der Prüffall sagt jetzt, dass die Korrektur in diesem
+  Import nicht angewandt wurde, statt das Feld für verschwunden zu erklären.
+
+- **P4K-Import.** Kann p4kx nicht lesen, zu welchem Datensatz eine Zeile gehört, entfernt der Import
+  nichts, was diese Zeile genannt haben könnte. Vorschau und Bericht nennen die Liste und die Anzahl
+  solcher Zeilen.
+
+- **P4K-Import.** Item-Werte, Feuermodi, Item-Fakten, Standardmontagen und Anschlüsse entfernt der
+  Import erst nach Bestätigung, wenn mehr als 5 % einer Werteliste wegfallen; Vorschau und Bericht
+  zeigen das wie bei den übrigen Wertelisten.
+
+- **P4K-Import.** Hat der Import Einträge zurückgehalten, weil mehr als 5 % wegfallen würden, bleibt
+  es beim erneuten Anwenden derselben Datei dabei. Bisher zählten die inzwischen neu angelegten
+  Einträge mit, und der zweite Lauf konnte ohne Bestätigung entfernen. Das endet erst mit der
+  Bestätigung oder mit einem Import, der alle Einträge beurteilen konnte; Bericht und Dialog zeigen
+  es an. Die Bestätigung gilt nur für das, was die Vorschau genannt hat, nur bis zu der gezeigten
+  Anzahl und nur, solange seit dieser Vorschau kein Import angewendet wurde.
+
+- **Spielkatalog.** Ein Wert, den der aktuelle Export nicht bestätigt, gilt nicht mehr als
+  unverschlüsselt belegt und fehlt im öffentlichen Katalog, bis ein Import ihn wieder bestätigt.
+
+- **SC-Wiki-Sync.** Platzhalter aus den Spieldateien wie „TRANSLATION NOT FOUND“ schreibt auch der
+  Wiki-Sync nicht mehr als Beschreibung. Fehlt im Wiki die deutsche Beschreibung eines Schiffs,
+  bleibt die gespeicherte erhalten. „PLACEHOLDER“, „PH“ und „TBD“ werden kein Item-Name mehr.
+
+- **P4K-Import.** Einen Wert, den p4kx nicht lesen konnte, behält der Import jetzt auch bei Aufträgen,
+  Shops, Lackierungen, Fraktionen, Ruf, Blueprint-Pools, Ressourcentypen und Blueprints und nennt
+  ihn in Vorschau und Bericht, ebenso bei Schiffswerten. Solange kein Import ihn bestätigt, fehlt er
+  im öffentlichen Katalog.
+
+- **P4K-Import.** Würde ein Import mehr als 5 % der gespeicherten Loadouts, Shop-Sortimente,
+  Lackierungen je Schiff oder Schiffsvarianten entfernen, braucht das jetzt den Haken „Markierung
+  trotzdem anwenden“, wie bei den Item-Werten. Vorschau und Bericht nennen die Zahl.
+
+- **P4K-Import.** Hat ein Datensatz keine lesbare GUID oder keinen lesbaren Klassennamen,
+  markiert der Import in dieser Art nichts mehr als entfernt. Items, Schiffe und Loadouts, die ein
+  unvollständiger Export nicht nennt, fehlen im öffentlichen Katalog, bis ein Import sie wieder
+  bestätigt.
+
+- **P4K-Import.** Kann p4kx eine Zutat eines Blueprints nicht lesen, behält der Import das ganze
+  Rezept und die Rückgabe beim Zerlegen und meldet beides, statt die Zutat wegzulassen. Liefert eine
+  Korrektur den fehlenden Wert, übernimmt der Import das Rezept; fehlt noch ein weiterer, öffnet die
+  Korrektur einen Prüffall. Ein so ergänztes Rezept steht nicht im öffentlichen Katalog.
+
+- **P4K-Import.** Kennt der Import eine Zutaten-Art eines Rezepts noch nicht, behält er das
+  gespeicherte Rezept und nennt den Blueprint im Bericht. Ein neuer Blueprint bleibt dann ohne Rezept.
+
+- **P4K-Import.** Ein unbrauchbarer Wert in einer Liste, einem Loadout, den Item-Werten, der
+  Versicherung eines Schiffs oder den RSI-Store-Daten, ein zu langer Text oder eine unbrauchbare Zahl
+  bricht den Import nicht mehr ab und ersetzt nichts: Der gespeicherte Wert bleibt, und der Bericht
+  nennt das Feld. Fehlt ein Feld tief in einem Wert ganz, gilt es weiter als leer.
+
+- **P4K-Import.** Kann der Import einen Namen, eine Beschreibung oder ein Kürzel nicht lesen, nennt der
+  Bericht auch das, bei Schiffen, Items und ihren Anschlüssen, Materialien, Herstellern und
+  Himmelskörpern gleichermaßen.
+  Bisher blieb der gespeicherte Text ohne Hinweis stehen.
+
+- **P4K-Import.** Ist der Name eines neuen Datensatzes länger als erlaubt oder der eines neuen
+  Schiffs, Items oder Herstellers unlesbar, legt der Import ihn nicht an und meldet ihn. Ein anderer
+  zu langer Text fehlt dann nur in der neuen Zeile.
+
+- **P4K-Import.** Hat ein Frachtgitter, seine Halterung am Schiff oder die Größe eines Containers
+  einen unbrauchbaren Wert, bleiben die gespeicherten Frachtgitter und Containergrößen stehen, und der
+  Bericht nennt das Feld. Bisher gingen Werte des Gitters ohne Hinweis verloren.
+
+- **P4K-Import.** Ein Item, dessen Angabe zur Spielbarkeit der Import nicht lesen kann oder nicht kennt,
+  wird nicht mehr ausgeblendet, sondern gemeldet. Ist die Itemliste des Shops unlesbar, der es
+  verkauft, oder das Produkt des Blueprints, der es herstellt, bleibt es ebenfalls sichtbar.
+
+- **P4K-Import.** Solange eine Zutat eines Blueprints oder der Rohstofftyp eines Materials unlesbar ist,
+  löscht und blendet der Import keine Materialien mehr aus, die davon abhängen, und meldet die Stelle.
+
+- **P4K-Import.** Ein Wort, das der Import noch nicht kennt, etwa eine neue Art von Loadout, Frachtraum
+  oder Waffenmodus, entfernt keine gespeicherten Daten mehr, sondern steht im Bericht.
+
+- **P4K-Import.** Eine Korrektur mit einer unbekannten Zutaten-Art öffnet einen Prüffall, statt die
+  Zutat stillschweigend wegzulassen.
+
+- **P4K-Import.** Viele Korrekturen an Items mit unlesbaren Listen bremsen den Import nicht mehr aus.
+
+- **Sternenkarte (Admin):** Aktionen und Einstellungen der Listen sind auf jeder Bildschirmgröße
+  erreichbar. Auf dem Handy steht vor Typ, System, Sichtbarkeit, Einstellung und verknüpftem Objekt,
+  was der Wert bedeutet.
+
+- **Sternenkarte (Admin):** Ist der Name eines neuen Lagerorts schon vergeben, steht das am Namensfeld,
+  und deine Eingaben bleiben erhalten. Der Dialog zeigt Klassenname und System des Objekts.
+
+- **Sternenkarte (Admin):** Die Suche nach Objekten und nach UEX-Orten ignoriert Leerzeichen: „Area 18“
+  findet „Area18“.
+
+- **Sternenkarte (Admin):** Fehlt einem Objekt im Verknüpfungsdialog der Typ oder das System, steht dort
+  kein loses Trennzeichen mehr.
+
+- **Verknüpfungsdialoge (Admin):** Bei Sternenkarte, Shops und Fraktionen stehen Name und technischer Name
+  jetzt in getrennten Zeilen.
+
+- Admin P4K-Import: Ein fehlgeschlagener Lauf nennt seinen Grund auf Deutsch und Englisch und den nächsten Schritt. Hat ein Neustart des Servers einen Lauf erst nach dem Speichern unterbrochen, heißt er „Angewendet, Nacharbeit offen“ statt „Fehlgeschlagen“.
+
+- Admin P4K-Import: Eine Vorschau lässt sich nicht mehr zweimal gleichzeitig anwenden. Antwortet der Server zu spät, schließt sich der Dialog mit einem Hinweis, und die Liste zeigt den Lauf, sobald er angelegt ist. Läufe, Prüfliste und Hinweis aktualisieren sich danach auch, wenn er sehr schnell fertig war oder die Liste zwischendurch nicht zu laden war.
+
+- Admin P4K-Import und P4K-Korrekturen auf dem Smartphone: Grund und Zustand in der Prüfliste sind getrennt, leere Build-Zeilen entfallen, und die Filterfelder der Korrekturen haben volle Breite und Abstand zum Rand.
+
+- Offene Lagerseiten aktualisieren sich jetzt auch nach dem Einbuchen, der Übergabe eines Auftrags,
+  einer gelieferten Beschaffung und einer angenommenen Spende von selbst.
+
+- Offene Lagerseiten und Sternenkarten zeigen auch von selbst, wenn das geteilte Lager eines Mitglieds
+  mit der ersten Einheit in diese wechselt oder mit der letzten herausfällt.
+
+- Auswahlfelder mit Suche (Nutzer, Material, Artikel, Orte) sagen jetzt, wenn die Suche fehlschlägt,
+  statt „Keine passenden Nutzer" zu melden.
+
+- **P4K-Import.** Kann p4kx nicht lesen, ob ein Ort im Spiel ein Lager hat, meldet der Import das Lager
+  nicht mehr als entfallen und schließt auch keinen offenen Prüffall dazu.
+
+- **P4K-Import.** Kann p4kx den Namen eines Kartenobjekts nicht lesen, steht das im Bericht.
+
+- **P4K-Import.** Lehnt das Basetool eine Aktion an einem Prüffall ab, nennt die Meldung alle möglichen
+  Gründe. Lässt sich die Prüfliste nicht laden, steht das dort statt „Import fehlgeschlagen“.
+
+- **P4K-Import.** Ein Katalog, dessen Prüfung länger als fünf Sekunden dauert, meldet beim Hochladen
+  keinen Fehler mehr. Bleibt die Antwort auf einen Upload oder das Anwenden aus, sagt die Seite, dass
+  der Import trotzdem angelegt sein kann, und sucht ihn bis zu zwei Minuten lang in der Liste; so
+  lange lässt sie keinen zweiten Upload zu.
+
+- **Exchange-API-Referenz.** Die Referenz auf der Entwicklerseite blieb in jedem Browser leer; sie
+  zeigt die Schnittstelle wieder an.
+
+- **Logging.** Beim Einbuchen ins Lager, beim Speichern der Risikoklassen und beim Sortieren der
+  Frequenztypen schreibt das Basetool keine Warnung `HV000271` mehr ins Log. Die Prüfung der
+  Eingaben bleibt unverändert.
+
+- **Stammdaten:** Ändert ein Admin Stammdaten, während die alte Fassung gerade geladen wird, bleibt diese nicht mehr stundenlang stehen.
+
+- **Konten zusammenführen:** Nahmen beide Konten am selben Einsatz teil, gingen die Einnahmen und Ausgaben des aufgelösten Kontos dort verloren, und ein Platz in der Besatzung brach das Zusammenführen ab. Beides geht jetzt auf das Konto über, das bleibt, ebenso Einsatzleitung, geplanter Job und Kommentar, wenn sie dort fehlen.
+
+- **Konten zusammenführen:** Waren beide Konten im selben Einsatz eingecheckt, werden die Zeiten verbunden. Liegt eine Lücke dazwischen, bleibt die längere Zeit.
+
+- **Konten zusammenführen:** Wer in einer Operation schon ausgezahlt war, gilt danach weiter als ausgezahlt. Haben beide Konten Anteil an einer Operation mit Auszahlungen, wird das Zusammenführen mit einem Hinweis abgelehnt, bis die Auszahlungen dort zurückgenommen sind.
+
+- **Datenbank.** Ein Schreibvorgang, dessen Eintrag gerade ein anderer Vorgang sperrt, wartet
+  höchstens 25 Sekunden und wird dann abgebrochen, statt beliebig lange eine Datenbankverbindung zu
+  belegen (`APP_DB_LOCK_TIMEOUT_MS`). Der Wert muss unter `APP_DB_QUERY_TIMEOUT_MS` liegen, sonst
+  startet das Backend nicht.
+
+- **Konten zusammenführen:** Haben beide Konten in einer noch offenen Operation verschiedene Auszahlungsarten, gilt danach für die ganze Operation die des Kontos, das bleibt. Vorher machte eine Spende des aufgelösten Kontos die gesamte Auszahlung zur Spende.
+
+- **Konten zusammenführen:** Beim Vergleich der Zeiten zählt wie bei der Auszahlung nur noch, was zwischen Beginn und Ende des Einsatzes liegt. Vorher konnte ein fehlender oder später Check-out die richtige Zeit verdrängen.
+
+- **Konten zusammenführen:** Alle Gründe, aus denen das Zusammenführen abgelehnt wird, erscheinen jetzt auf Deutsch und Englisch.
+
+- **Registrierungen:** Ist über eine Registrierung schon entschieden, erscheint der Hinweis darauf jetzt auf Deutsch und Englisch.
+
+- **Geldzusagen in Aufträgen.** Enter im Feld für den Betrag speichert jetzt die Zusage. Bisher beendete es sie.
+
+- **Rückfragen.** Jede Rückfrage öffnet jetzt mit „Abbrechen“, „Zurück“ oder „Später“ als ausgewähltem Knopf, auch beim Stornieren einer Buchung. Ebenso öffnen Fenster, die eine fertige Menge vorschlagen, etwa beim Ausbuchen, beim Einlagern einer Ausbeute oder beim Annehmen einer Spende. Zweimal schnell Enter löscht und bucht also nichts mehr. Fehlt noch eine Pflichtangabe, ist stattdessen das erste Feld ausgewählt. Bei mehreren offenen Fenstern reagiert nur das oberste auf die Tastatur.
+
+- **P4K-Import:** Ein Bauplan, dessen Item mit einem gleichnamigen zusammengefasst ist, wird jetzt diesem Item zugeordnet, statt zu fehlen; tragen mehrere Items den Namen, bekommt ihn ein sichtbares vor einem ausgeblendeten, und eine bestehende Zuordnung bleibt. Der erste Import nach dem Update meldet deshalb einmalig neue Baupläne. Doppelte Baupläne entfallen; weicht ein Bauplan in Zutaten oder Bauzeit ab, nennt der Bericht den Konflikt mit den anderen Bauplänen des Items. Auch ein schon gespeicherter doppelter Bauplan steht jetzt im Bericht.
+
+- **P4K-Import:** Tragen zwei Baupläne oder zwei Aufträge im Export dieselbe Nummer, bleiben die gespeicherten Werte stehen und der Bericht zählt die Einträge, statt Werte zu vertauschen.
+
+- **P4K-Import:** Ist der Anzeigename eines Steckplatzes kein gültiger Textschlüssel, bleibt die gespeicherte Ausstattung stehen und der Bericht nennt den Wert, statt den Schlüssel still zu löschen.
+
+- **P4K-Import:** Die Vorschau zählt Kopien eines Items, das derselbe Import erst anlegt, nicht mehr als neue Items. Auch bei den Konzeptschiffen zeigt sie jetzt dieselben Zeilen wie das Anwenden, wenn der Import ein Schiff oder einen Hersteller neu anlegt oder ein Schiff seine Spieldaten-ID bekommt.
+
+- **P4K-Import:** Die Anzahlen in der Liste der Importe, im Dialog zum Anwenden und im Bericht haben jetzt Tausendertrennzeichen.
+
+- **P4K-Import:** Die Vorschau erkennt auch Verweise auf Items und Schiffe, die derselbe Import erst anlegt, etwa die Belohnung einer Ruf-Liste, und meldet dann dieselben Änderungen wie das Anwenden.
+
+- **P4K-Import:** Die Vorschau rechnet bei Pledge-Schiffen, verschwundenen Einträgen und Konzeptschiff-Vorgaben mit den Werten, die der Import erst setzt, etwa einem neuen Herstellerkürzel oder einem zusammengeführten Schiff, und meldet damit dasselbe wie das Anwenden.
+
+- **P4K-Import:** Die Vorschau zeigt auch die Prüffälle zu Rohstoffgruppen, die erst durch den Import entstehen, und zählt jeden doppelt aufgeführten Eintrag nur einmal. Vorschau und Anwenden übernehmen dabei beide den ersten, und der Bericht nennt die Anzahl der übrigen. Bisher galt bei Herstellern, Items, Schiffen, Rohstoffen, Rohstoffgruppen, Bauplänen und Bauplan-Kategorien der letzte.
+
+- **P4K-Import:** Die Vorschau zeigt geänderte Bauplan-Rezepte, neue Shop-Standorte, Shops an einem umgezogenen Lagerort und umbenannte Fraktionen so, wie das Anwenden sie übernimmt.
+
+- **P4K-Import:** Das Anwenden bricht nicht mehr ab, wenn ein Schiff, ein Hersteller oder ein Rohstoff den Namen übernimmt, den ein anderer Eintrag im selben Import abgibt.
+
+- **Navigation:** Wird eine Änderung am Menü gespeichert, das Menü aber nicht neu geladen, sagt das Basetool das jetzt und behält das angezeigte Menü. Bisher blieb es stumm, der volle Reset meldete trotzdem Erfolg, und die nächste Änderung wurde fälschlich mit „In einem anderen Fenster geändert“ abgewiesen.
+
+- **Favoriten:** Wer eine Seite als Favorit markierte und gleich danach die Favoriten umsortierte, verlor die neue Markierung ohne Hinweis; ein gerade entfernter Favorit kam zurück. Beide Änderungen bleiben jetzt erhalten.
+
+- **Frachtkapazität:** Der P4K-Import übernimmt nur noch den normalen Frachtraum. Bei Schiffen mit
+  Werkbank oder Fabricator war die Kapazität zu hoch, bei der Clipper etwa 14 statt 12 SCU.
+  Container-Größen zählen nur noch für Frachtgitter. Ist nur die Gesamtsumme bekannt, gilt die
+  Kapazität als unbekannt, und die Handelsroute nennt das als Grund, wenn sie das Schiff ablehnt.
+
+- **Verbundene Anwendungen.** Bucht eine Anwendung Material in das Lager einer Einheit ein und geht die Antwort unterwegs verloren, wird die wiederholte Anfrage nicht noch einmal gebucht. Die Anwendung bekommt das Ergebnis der ersten Buchung.
+
+- **Keine falsche Rückfrage mehr, wenn ein Eintrag gerade belegt ist.** Hält ein anderer Vorgang einen Eintrag zu lange fest, sagt das Basetool nur noch, dass er gerade an anderer Stelle bearbeitet wird und du es gleich noch einmal versuchen kannst. Es behauptet nicht mehr, jemand sei schneller gewesen, und deine Eingaben bleiben stehen.
+
+- **Ein belegter Eintrag gilt nicht mehr als Ablehnung oder Ausfall.** War ein Auftrag gerade belegt, während das Basetool das Ergebnis einer ersetzten Bankbuchung nachprüfte, hieß es, der Geldvorgang sei abgelehnt; jetzt bleibt er offen und lässt sich erneut prüfen. Im Profil erscheint nicht mehr der Hinweis, das Basetool sei nicht erreichbar.
+
+- **Hinweis auf fremde Änderungen auch bei Materialien, Lagernotizen und Einsatzzeiten.** Hat jemand den Eintrag inzwischen geändert, fragt das Basetool dort jetzt, ob es die aktuellen Werte laden soll. Bisher kam nur eine allgemeine Fehlermeldung.
+
+- Änderst du ein Schiff, während ein neuer Patch eingetragen wird, bekommst du nach kurzer Zeit eine klare Meldung, statt dass die Seite hängt und das Schiff später doch oder doppelt im Hangar steht. Das gilt auch, wenn du ein Schiff einer Einsatz-Einheit zuweist, ein Loadout änderst oder ein geteiltes Loadout übernimmst.
+
+- Gleicht eine verbundene Anwendung Schiffe ab oder ändern sich deine Leihschiffe, während du im Hangar mehrere Schiffe auf einmal änderst, bricht keiner der beiden Vorgänge mehr mit einem Fehler ab.
+
+- **Eingaben auf allen Seiten.** Eine Aktualisierung der Seite wartet jetzt, bis das Wort fertig ist, das deine Tastatur gerade zusammensetzt, und bricht es nicht mehr ab.
+
+- **Bedienung mit der Tastatur.** Nach einer Rückfrage oder einem Fenster springt der Fokus auf allen Seiten dorthin zurück, wo du warst, auch wenn sich die Seite inzwischen aktualisiert hat.
+
+- **Ungespeicherte Eingaben.** Hast du „Verlassen“ gewählt und die Seite bleibt trotzdem offen, zum Beispiel nach einem Download, fragt sie beim nächsten Mal wieder nach.
+
+- Lager: Lässt sich eine Notiz nicht speichern, nennt die Meldung jetzt den Grund, statt immer von einem zu langen Text zu sprechen.
+
+- **Live-Aktualisierung:** Der Hinweis „Aktualisierungen verfügbar“ verschwindet jetzt, sobald die Seite den Abschnitt selbst neu geladen hat.
+
+- Der Hinweis zu neuen Aktualisierungen verdeckt den Speichern-Knopf am Seitenende nicht mehr.
+
+- Meldet eine verbundene Anwendung Schiffe oder Lagerbestand, während gerade ein Patchwechsel
+  eingetragen wird, bekommt sie eine klare Absage (`PESSIMISTIC_LOCK`) und kann dieselbe Anfrage
+  gleich wiederholen. Bisher kam ein Serverfehler, der offen ließ, ob etwas gespeichert wurde.
+
+- **Baupläne.** Bei „Werte bei den gewählten Qualitäten" nennt jede Zeile eines Feuermodus mit mehreren
+  Munitionsarten jetzt ihre eigene Munition statt immer der ersten.
+
+- **Item-Aufträge.** Führt der Katalogabgleich gerade zwei doppelte Einträge desselben Items
+  zusammen, lässt er einer Produktionsbuchung jetzt den Vortritt und versucht es kurz danach
+  erneut. Bisher konnte die Buchung dabei mit einem Fehler abbrechen.
+
+- **Lager, Materialbörse, Versorgung und Ankauf.** Wer genau dann ein Item neu einträgt, bekommt
+  jetzt den zusammengeführten Eintrag statt einer Fehlermeldung. Ist das Item länger gesperrt, etwa
+  durch einen laufenden P4K-Import, kommt nach kurzer Zeit die Bitte um einen neuen Versuch, und
+  gespeichert ist nichts. Das gilt auch für Spenden, Item-Aufträge und Loadouts.
+
+- **Anwendung verbinden:** Will sich eine Anwendung mit deinem Konto verbinden, siehst du auf der Zustimmungsseite immer ganz oben, welche es ist, und darunter die Warnung mit dem Code. Bei Anwendungen mit vielen Rechten war dieser Teil bisher am Handy und oft auch am PC abgeschnitten. Die Warnung ist jetzt auch besser lesbar.
+
+- **Anmeldung:** Auch die Anmeldeseite wird in niedrigen Fenstern oben nicht mehr abgeschnitten. Damit „Anmelden“ und „Discord“ möglichst im Bild bleiben, sind die Abstände dort kleiner.
+
+- **Benachrichtigungen.** „Operation abgeschlossen“ schreibt „Einsätze“ wieder richtig.
+
+- **Gewinnrechner.** Zwei Kategorien mit gleichem Namen landen nicht mehr in einer gemeinsamen Gruppe.
+
+- **Tabs am Handy.** Einsatz, Auftrag, Operation, Bankkonto, Mitglied und Leitung zeigen den geöffneten Tab
+  jetzt auch dann, wenn er in der Leiste weiter rechts liegt.
+
+- **Hangar.** Die Anzahl der Schiffe eines Typs bricht auf Handy und Tablet nicht mehr mitten in der Zahl um.
+
+- **Formulare.** Der Löschknopf einer Zeile ragt beim Auftrag, beim Einbuchen ins Lager und beim Raffinerieauftrag nicht mehr über das Formular hinaus.
+
+- **Loaner-Matrix.** Ist die Datenbank kurz nicht erreichbar, endet der wöchentliche Abruf der Loaner-Matrix nicht mehr
+  bis zum nächsten Neustart des Servers.
+
+- Ein Bereich einer Seite aktualisiert sich auch dann weiter, wenn du einen Link daraus weggezogen (Safari)
+  oder die Maustaste außerhalb des Fensters losgelassen hast (Firefox). Bisher blieb er bis zum nächsten
+  Klick stehen.
+
+- **Änderungen beim Öffnen einer Seite.** Ändert jemand etwas, während deine Seite noch lädt, zeigt sie jetzt den neuen
+  Stand. Bisher blieb der alte stehen, bis du neu geladen hast oder die nächste Änderung kam.
+
+- **Katalog.** Wenn Materialien, Orte, Schiffstypen oder Hersteller nicht geladen werden können,
+  bleiben die angezeigten Einträge und die Seitenadresse erhalten.
+
+- **Auftragsgeld und Missionsvorlagen.** Nach einer Geldbereitstellung oder dem Löschen einer Missionsvorlage
+  zeigt die Seite den neuen Stand auch dann sofort an, wenn gleichzeitig eine Live-Aktualisierung eintrifft.
+
+- **Schiffsdaten.** Beim Ein- oder Ausblenden eines Schiffstyps oder Herstellers bleiben gleichzeitige
+  Änderungen in der jeweils anderen Tabelle sichtbar. Die Herstellersuche bleibt erhalten.
+
+- **Katalogsuche.** Live-Aktualisierungen lassen die gewählte Seite oder Suche in der Schiffsliste bestehen. Fehlgeschlagene Suchen im Katalog kannst du mit derselben Eingabe wiederholen.
+
+- **Handelsrouten.** Bei der Neuplanung im Flug senken Verkaufserlöse den Kapitalbedarf des
+  jeweiligen Schiffs. Ein abweichender Handelspreis lässt die letzte UEX-Preismeldung unverändert.
+
+- **Handelsrouten.** Die Routenansicht und Exchange runden das benötigte Startkapital je Schiff
+  auf volle aUEC auf. Dadurch reicht der angezeigte Betrag für die geplanten Käufe aus.
+
+- **Handelsrouten.** Der Sicherheitsaufschlag muss zwischen 0 und 25 Prozent liegen. Das Basetool weist Bruchteile auch bei Anfragen verbundener Anwendungen zurück.
+
+- **Handelsrouten.** Bei knappem Startkapital findet die Suche häufiger die gewinnstärkste
+  Route für den Konvoi. Beim Optimieren bleibt auch die schnellste Route ohne unnötigen Zwischenstopp verfügbar.
+
+- **Große Änderung bestätigen.** Die Seite zeigt für jede Art von Daten, welche Änderungen du später zurücknehmen kannst. Entfernt eine Anwendung Einträge, steht dort „entfernen“ statt „ändern“.
+
+- **Bestätigungslinks.** Umfangreiche Änderungen verbundener Anwendungen laufen spätestens 30 Minuten nach ihrer Bereitstellung ab. Bereits vor dem Update geöffnete Bestätigungen verfallen beim Wechsel. Prüfe zuerst den aktuellen Stand und fordere nur noch fehlende Änderungen erneut an.
+
+- **Gemeinsames Lager.** Unter „Verbundene Anwendungen“ erkennst du an verständlichen Namen, was eine App zuletzt im Lager geändert hat.
+
+- **Verbundene Anwendungen.** Bei einer großen Rücknahme wartet die Seite auch über HTTP/1.1 bis zu 80 Sekunden auf das Ergebnis. So siehst du auch bei vielen Loadouts, welche Änderungen zurückgenommen wurden.
+
+- **Loadout-Freigaben.** Der Dialog zum Beenden einer Freigabe nennt die richtige Aktion. Bei der Rücknahme von App-Änderungen siehst du den Zeitraum auf dem Handy sofort. Die Admin-Vorschau erhält den Fokus und zeigt Zeiten in der Seitensprache.
+
+- **Datenschutz.** Abschnitt 13 erklärt die gemeinsame Zustimmung zu App-Rechten, das Beenden von Freigaben im Hangar und die Grenzen der Rücknahme unter „Verbundene Anwendungen“.
+
+- **Verbundene Anwendungen am Handy:** Lange Rechte und lange Namen brechen um. Bisher wurde die Seite dadurch breiter als der Bildschirm, und „Zurücknehmen“ ließ sich nicht antippen.
+
+- **Verbundene Anwendungen:** Nach dem Zurücknehmen springt die Tastatur- und Vorlese-Position zum Ergebnis statt an den Anfang der Seite.
+
+- **Verbundene Anwendungen:** Trifft deine Bestätigung vieler Änderungen auf eine andere, gerade laufende Änderung, bleibt die Rückfrage erhalten, und du kannst sie noch einmal bestätigen. Bisher galt sie danach als abgelaufen.
+
+- **Verbundene Anwendungen:** Wer die Änderungen einer Anwendung zweimal zugleich zurücknimmt, bekommt ein entferntes Schiff nur einmal zurück. Läuft die erste Rücknahme nach einer halben Sekunde noch, wird die zweite mit einem Hinweis abgelehnt und ändert nichts. Kommt keine Antwort, sagt die Seite, dass das Ergebnis offen ist, und bietet das Neuladen an.
+
+- **Verbundene Anwendungen:** Wurde ein Gegenstand oder Material inzwischen mit einem anderen zusammengefasst, zeigen die Liste der Änderungen und das Ergebnis der Rücknahme jetzt den heutigen Namen statt „(ohne Namen)“.
+
+- **Datenaustausch: Rückgängig nach mehreren Änderungen auf einmal.** Hat eine verbundene Anwendung denselben
+  Eintrag in einem Schritt mehrmals geändert, stellt „Rückgängig" zuverlässig den Stand vor der ersten
+  Änderung wieder her.
+
+- **Loadouts.** Hangar und Einsätze aktualisieren sich auch, wenn eine verbundene Anwendung ein geteiltes Loadout übernimmt oder du ihre Änderungen rückgängig machst.
+
+- **Hangar.** Wenn sich beim Filtern oder Blättern ein Loadout ändert, bleibt die gewählte Ansicht auch im Mitgliederhangar und in der Einheitenübersicht erhalten.
+
+- **Hangar.** Beim Wiederherstellen eines Entwurfs bleibt der gewählte Schiffstyp auch bei mehreren angebotenen Typen erhalten.
+
+- **Datenaustausch: Loadouts rückgängig machen.** Machst du die Änderungen einer verbundenen Anwendung
+  rückgängig, kommen auch ersetzte und umbenannte Loadouts und die Aktiv-Markierung zurück, auch in mehreren
+  Schritten nacheinander. Ein gelöschtes
+  Schiff kehrt mit seinen Loadouts so zurück, wie sie vor der ersten Änderung der Anwendung waren. Teile
+  und Lackierungen, die es im Katalog nicht mehr gibt, nennt die Seite je Loadout. Ein Schiff, das die
+  Anwendung angelegt hat, bleibt stehen, wenn du daran eigene Loadouts oder Notizen hast.
+  Fällt dabei ein Loaner weg, erfährst du, welche Loadouts mit ihm gelöscht wurden. Ist ein Loadout
+  wieder da, aber nicht mehr aktiv, steht das ebenfalls da.
+
+- **Datenaustausch: Massenänderungen.** Kürzt eine verbundene Anwendung einen Lagerposten in mehreren
+  Schritten derselben Übertragung, zählt der Schutz vor Massenänderungen das wie eine einzige Kürzung.
+
+- **Anmeldung:** Die Anmeldeseite spricht dich mit „du“ an wie der Rest des Basetools. Beim Verbinden einer Anwendung steht die Überschrift nur einmal da. Die Sprachauswahl lässt sich auf dem Handy leichter antippen.
+
+- **Exchange-Sandbox.** Der Smoke-Test für Loadout-Notizen verwendet das vorbereitete Loadout
+  „Sandbox Escort“. Gültige Beispiele scheitern nicht mehr am Platzhalter in der Adresse.
+
+- **Blaupausen.** Auch nach einer Live-Aktualisierung des Katalogs siehst du bei Magazinen,
+  wer sie herstellen kann. Nach einer Umbenennung bleibt die Zuordnung zum richtigen Produkt erhalten.
+
+- **Katalog und Exchange.** Auch nach dem Verschieben eines Listeneintrags zeigt der Hinweis
+  auf den korrigierten Wert. Haben zwei Quellen denselben Wert korrigiert, gilt die Korrektur
+  des Katalogteams.
+
+- **Preis-Übersicht.** Die angeheftete Navigation verdeckt die Auswahllisten für Materialien und Systeme nicht mehr.
+
+- The Exchange loadout example puts the option index on the correct recipe step so clients can submit crafted qualities.
+
+### Security
+
+- **Anmeldedienst.** Keycloak 26.8.4 schließt rund 60 Sicherheitslücken, darunter mehrere
+  Kontoübernahmen und Rechteausweitungen. Keine Änderung an Anmeldung oder Konfiguration.
+
+- **Schiffe in Einsätzen.** Ein Einsatz gibt von einem Schiff nur noch Typ, Besitzer und die
+  Loaner-Marke weiter. Name, Versicherung, Ort, Fitted-Status und Einheit gingen bisher unsichtbar an
+  alle mit, die den Einsatz sehen dürfen; die Datenschutzerklärung nennt jetzt, was sichtbar ist.
+
+- **Beträge.** Zahlen mit sehr großen Exponenten werden bei Bankbuchungen, Einsatzfinanzen,
+  Lagerverkäufen und der Überweisungsgebühr sofort abgelehnt, statt den Server lange zu
+  beschäftigen. Ein Verkaufsbetrag hat höchstens 15 Stellen vor und 4 nach dem Komma, die
+  Überweisungsgebühr höchstens 4 Nachkommastellen.
+
+- **Zahleneingaben.** Das Basetool lehnt Dezimalzahlen mit extrem großen oder kleinen Exponenten
+  jetzt an zentraler Stelle ab, bevor es mit ihnen rechnet. Das gilt für Formulare, Anfragen,
+  Preise in hochgeladenen Hangar-Dateien und die Preise von UEX und dem SC Wiki; normale Beträge
+  sind nicht betroffen.
+
+- **Überweisungsgebühr.** Der Server nimmt nur noch einen Satz von 0 bis unter 100 % mit höchstens
+  vier Nachkommastellen an. Die Einstellungsseite nennt bei einem ungültigen Satz jetzt den
+  erlaubten Bereich.
+
+- **Kontolöschung:** Wird ein Konto gelöscht, während gerade eine Anfrage von ihm läuft, endet sein Zugriff mit der nächsten Anfrage und nicht erst nach bis zu fünf Minuten.
+
+- **Rollen und Konten:** Ein Rollenentzug, eine Kontolöschung und eine Kontosperre gelten sofort, sobald sie im Basetool gespeichert sind, auch wenn der Anmeldedienst gerade langsam antwortet.
+
+- **Protokolle.** Lehnt die Datenbank eine Anweisung ab, stehen deren Werte nicht mehr im Protokoll
+  des Backends.
+
+- Verify the full Ansible collection set offline and require a signed controller for provisioning.
+
+- Block dependency review when a required graph or advisory result is missing.
+
+- Separate automated dependency proposals from the authority to tag releases.
+
+- Require verified build and release provenance before approving a promotion to testing or production.
+
+- **Release images.** CI verifies both image architectures and signs all six release digests before applying release tags. Promotions fail if the registry returns a different digest.
+
+- The runtime base pipeline proposes signed, scanned Alpine and UBI updates for review. New publications reject expired base pins.
+
+- Immutable releases include signed dependency evidence and image manifests for offline verification.
+
+- **CI monitoring.** Operations receives alerts for repository policy drift and missing or stale checks. The protected monitor uses a dedicated read-only GitHub App. Until 29 January 2027 at 18:00 UTC, one verified inventory gap can pass with a warning while coverage remains incomplete.
+
+- **Supply chain monitoring.** Operations can see failed checks, missing evidence and verified image coverage separately.
+
 ## [v1.30.4](https://github.com/krt-profit/basetool/releases/tag/v1.30.4) - 2026-12-19
 
 ### Changed
