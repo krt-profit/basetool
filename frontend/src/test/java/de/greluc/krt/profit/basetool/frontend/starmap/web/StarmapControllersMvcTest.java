@@ -70,6 +70,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSe
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
 import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -120,7 +121,7 @@ class StarmapControllersMvcTest {
 
   @MockitoBean private BackendApiClient backendApiClient;
 
-  @MockitoBean private TradeRouteFeatureState routeTool;
+  @Autowired private TradeRouteFeatureState routeTool;
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
@@ -206,14 +207,20 @@ class StarmapControllersMvcTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void aMemberOpensTheMapWithTheCurrentRouteSwitch(boolean enabled) throws Exception {
-    when(routeTool.enabled()).thenReturn(enabled);
+    routeTool.evict();
+    when(backendApiClient.get("/api/v1/trade-routes/state", TradeRouteStateResponse.class))
+        .thenReturn(new TradeRouteStateResponse(enabled, 1, 1));
 
-    mockMvc
-        .perform(
-            get("/starmap")
-                .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_KRT_MEMBER"))))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("data-ratings-enabled=\"" + enabled + "\"")));
+    try {
+      mockMvc
+          .perform(
+              get("/starmap")
+                  .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_KRT_MEMBER"))))
+          .andExpect(status().isOk())
+          .andExpect(content().string(containsString("data-ratings-enabled=\"" + enabled + "\"")));
+    } finally {
+      routeTool.evict();
+    }
   }
 
   @Test
