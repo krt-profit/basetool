@@ -68,13 +68,52 @@ tests:
         alertname: BulkheadNearSaturation
         exp_alerts: []
 
+  - name: silent - all four public catalogue slots are free
+    interval: 1m
+    input_series:
+      - series: 'resilience4j_bulkhead_available_concurrent_calls{application="basetool-ingest", name="catalogPublic"}'
+        values: "4x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BulkheadNearSaturation
+        exp_alerts: []
+
+  - name: public catalogue warns after ten minutes with at most one free slot and clears at two
+    interval: 1m
+    input_series:
+      - series: 'resilience4j_bulkhead_available_concurrent_calls{application="basetool-ingest", name="catalogPublic"}'
+        values: "2x10 1x4 0x4 1 2"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BulkheadNearSaturation
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: BulkheadNearSaturation
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: BulkheadNearSaturation
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: basetool-ingest
+              name: catalogPublic
+            exp_annotations:
+              summary: "Bulkhead near saturation (basetool-ingest/catalogPublic)"
+              description: "The public catalogue has had at most one of four slots free for 10 minutes. Check backend latency and public catalogue traffic. A full pool refuses new reads with 503 RELAY_BUSY."
+      - eval_time: 22m
+        alertname: BulkheadNearSaturation
+        exp_alerts: []
+
   - name: fires - another bulkhead near saturation still alerts
     interval: 1m
     input_series:
       - series: 'resilience4j_bulkhead_available_concurrent_calls{application="basetool-frontend", name="backendApi"}'
-        values: "2x30"
+        values: "5x10 4x10"
     alert_rule_test:
-      - eval_time: 20m
+      - eval_time: 10m
+        alertname: BulkheadNearSaturation
+        exp_alerts: []
+      - eval_time: 21m
         alertname: BulkheadNearSaturation
         exp_alerts:
           - exp_labels:
