@@ -11,19 +11,19 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`BackendAuthFailureSpike`](prometheus/alerts/apps.yml#L15) | Rejected-token spike on backend (possible JWT brute force) | [Notes](incident-response.md#backendauthfailurespike) |
 | [`BackendUnauthenticatedFlood`](prometheus/alerts/apps.yml#L24) | Sustained flood of credential-less requests on backend | — |
 | [`BulkheadNearSaturation`](prometheus/alerts/apps.yml#L151) | Bulkhead near saturation ({{ $labels.application }}/{{ $labels.name }}) | [Notes](incident-response.md#bulkheadnearsaturation) |
-| [`CacheHitRatioLow`](prometheus/alerts/apps.yml#L273) | Cache hit ratio &lt;50% ({{ $labels.application }}/{{ $labels.cache }}) | [Notes](incident-response.md#cachesizeevictionshigh--cachehitratiolow) |
-| [`CacheSizeEvictionsHigh`](prometheus/alerts/apps.yml#L264) | Cache at size cap evicting live entries ({{ $labels.application }}/{{ $labels.cache }}) | [Notes](incident-response.md#cachesizeevictionshigh--cachehitratiolow) |
+| [`CacheHitRatioLow`](prometheus/alerts/apps.yml#L283) | Cache hit ratio &lt;50% ({{ $labels.application }}/{{ $labels.cache }}) | [Notes](incident-response.md#cachesizeevictionshigh--cachehitratiolow) |
+| [`CacheSizeEvictionsHigh`](prometheus/alerts/apps.yml#L274) | Cache at size cap evicting live entries ({{ $labels.application }}/{{ $labels.cache }}) | [Notes](incident-response.md#cachesizeevictionshigh--cachehitratiolow) |
 | [`CircuitBreakerOpen`](prometheus/alerts/apps.yml#L142) | Circuit breaker OPEN ({{ $labels.application }}/{{ $labels.name }}) | [Notes](incident-response.md#circuitbreakeropen) |
-| [`DatabaseLoginOwnsSchema`](prometheus/alerts/apps.yml#L253) | The backend serves requests with a database login that may change its schema | [Notes](incident-response.md#databaseloginownsschema) |
-| [`DatabaseLoginSuperuser`](prometheus/alerts/apps.yml#L244) | The backend logs in to its database as a PostgreSQL superuser | [Notes](incident-response.md#databaseloginsuperuser) |
+| [`DatabaseLoginOwnsSchema`](prometheus/alerts/apps.yml#L263) | The backend serves requests with a database login that may change its schema | [Notes](incident-response.md#databaseloginownsschema) |
+| [`DatabaseLoginSuperuser`](prometheus/alerts/apps.yml#L254) | The backend logs in to its database as a PostgreSQL superuser | [Notes](incident-response.md#databaseloginsuperuser) |
 | [`ExchangeDpopProofLimitSustained`](prometheus/alerts/apps.yml#L68) | Exchange members keep hitting the DPoP proof cap | — |
 | [`ExchangeDpopProofsFailing`](prometheus/alerts/apps.yml#L51) | Exchange DPoP proofs keep failing on ingest | [Notes](incident-response.md#exchangedpopproofsfailing) |
-| [`FrontendBackendFanoutHigh`](prometheus/alerts/apps.yml#L221) | Frontend-&gt;backend fan-out ratio high (read amplification) | [Notes](incident-response.md#frontendbackendfanouthigh) |
+| [`FrontendBackendFanoutHigh`](prometheus/alerts/apps.yml#L231) | Frontend-&gt;backend fan-out ratio high (read amplification) | [Notes](incident-response.md#frontendbackendfanouthigh) |
 | [`HikariConnectionTimeouts`](prometheus/alerts/apps.yml#L97) | HikariCP connection-acquire timeouts ({{ $labels.application }}) | [Notes](incident-response.md#hikaripoolpending--hikariconnectiontimeouts) |
 | [`HikariPoolPending`](prometheus/alerts/apps.yml#L88) | HikariCP has pending connection requests ({{ $labels.application }}) | [Notes](incident-response.md#hikaripoolpending--hikariconnectiontimeouts) |
 | [`Http5xxRateHigh`](prometheus/alerts/apps.yml#L4) | 5xx rate &gt;1% ({{ $labels.application }}) | [Notes](incident-response.md#http5xxratehigh--httplatencyp95high--logbackerrorspike) |
-| [`HttpLatencyP95High`](prometheus/alerts/apps.yml#L169) | p95 request latency &gt;2s ({{ $labels.application }}) | [Notes](incident-response.md#http5xxratehigh--httplatencyp95high--logbackerrorspike) |
-| [`HttpUriTagCapNear`](prometheus/alerts/apps.yml#L232) | {{ $labels.meter }} uri tags near the cap ({{ $labels.application }}) | [Notes](incident-response.md#httpuritagcapnear) |
+| [`HttpLatencyP95High`](prometheus/alerts/apps.yml#L179) | p95 request latency &gt;2s ({{ $labels.application }}) | [Notes](incident-response.md#http5xxratehigh--httplatencyp95high--logbackerrorspike) |
+| [`HttpUriTagCapNear`](prometheus/alerts/apps.yml#L242) | {{ $labels.meter }} uri tags near the cap ({{ $labels.application }}) | [Notes](incident-response.md#httpuritagcapnear) |
 | [`IngestAuthFailureSpike`](prometheus/alerts/apps.yml#L33) | Rejected-token spike on ingest (possible JWT brute force) | [Notes](incident-response.md#ingestauthfailurespike) |
 | [`IngestDpopReplayCacheFull`](prometheus/alerts/apps.yml#L60) | The ingest DPoP replay cache is full | [Notes](incident-response.md#ingestdpopreplaycachefull) |
 | [`IngestUnauthenticatedFlood`](prometheus/alerts/apps.yml#L42) | Sustained flood of credential-less requests on ingest | — |
@@ -32,11 +32,11 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`JvmHeapHigh`](prometheus/alerts/apps.yml#L77) | JVM heap &gt;90% ({{ $labels.application }}) | [Notes](incident-response.md#jvmheaphigh--jvmgcoverheadhigh) |
 | [`JvmThreadsHigh`](prometheus/alerts/apps.yml#L115) | JVM live threads &gt;80% of the pids cap ({{ $labels.application }}) | [Notes](incident-response.md#jvmthreadshigh) |
 | [`LogbackErrorSpike`](prometheus/alerts/apps.yml#L133) | ERROR log spike ({{ $labels.application }}) | [Notes](incident-response.md#http5xxratehigh--httplatencyp95high--logbackerrorspike) |
-| [`NavigationEndpointsErroring`](prometheus/alerts/apps.yml#L189) | Navigation preference and dashboard endpoints answering 5xx | [Notes](incident-response.md#navigationendpointserroring) |
-| [`QuickAccessSearchSlow`](prometheus/alerts/apps.yml#L179) | Quick-access search p95 &gt;1s | — |
-| [`RetryRateElevated`](prometheus/alerts/apps.yml#L160) | Backend-call retry rate elevated ({{ $labels.application }}) | [Notes](incident-response.md#retryrateelevated--backendcallfailuresustained) |
-| [`StarmapErrors`](prometheus/alerts/apps.yml#L200) | Starmap answering 5xx | — |
-| [`StarmapSlow`](prometheus/alerts/apps.yml#L211) | Starmap p95 &gt;1s | — |
+| [`NavigationEndpointsErroring`](prometheus/alerts/apps.yml#L199) | Navigation preference and dashboard endpoints answering 5xx | [Notes](incident-response.md#navigationendpointserroring) |
+| [`QuickAccessSearchSlow`](prometheus/alerts/apps.yml#L189) | Quick-access search p95 &gt;1s | — |
+| [`RetryRateElevated`](prometheus/alerts/apps.yml#L170) | Backend-call retry rate elevated ({{ $labels.application }}) | [Notes](incident-response.md#retryrateelevated--backendcallfailuresustained) |
+| [`StarmapErrors`](prometheus/alerts/apps.yml#L210) | Starmap answering 5xx | — |
+| [`StarmapSlow`](prometheus/alerts/apps.yml#L221) | Starmap p95 &gt;1s | — |
 
 ## [prometheus/alerts/business.yml](prometheus/alerts/business.yml)
 

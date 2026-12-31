@@ -149,13 +149,23 @@ groups:
           description: "Resilience4j circuit breaker {{ $labels.name }} in {{ $labels.application }} is open — a downstream dependency is failing. In basetool-ingest, exchange is the exchange relay's."
 
       - alert: BulkheadNearSaturation
-        expr: resilience4j_bulkhead_available_concurrent_calls{name!="exchangeLargeChangeSets"} < 5
+        expr: |-
+          resilience4j_bulkhead_available_concurrent_calls{name!~"exchangeLargeChangeSets|catalogPublic"} < 5
+          or resilience4j_bulkhead_available_concurrent_calls{name="catalogPublic"} <= 1
         for: 10m
         labels:
           severity: warning
         annotations:
           summary: "Bulkhead near saturation ({{ $labels.application }}/{{ $labels.name }})"
-          description: "The {{ $labels.name }} bulkhead in {{ $labels.application }} has had fewer than 5 free concurrent-call slots for 10 minutes — the parallel backend fan-out is about to queue and slow page renders. Check backend latency and concurrent load."
+          description: >-
+            {{ if eq $labels.name "catalogPublic" -}}
+            The public catalogue has had at most one of four slots free for 10 minutes.
+            Check backend latency and public catalogue traffic. A full pool refuses new reads with 503 RELAY_BUSY.
+            {{- else -}}
+            The {{ $labels.name }} bulkhead in {{ $labels.application }} has had fewer than 5 free concurrent-call
+            slots for 10 minutes — the parallel backend fan-out is about to queue and slow page renders.
+            Check backend latency and concurrent load.
+            {{- end }}
 
       - alert: RetryRateElevated
         expr: sum by (application) (rate(resilience4j_retry_calls_total{kind="successful_with_retry"}[5m])) > 0.2

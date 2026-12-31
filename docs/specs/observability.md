@@ -2136,6 +2136,9 @@ reports.
   (`successful_with_retry` > 0.2/s for 10m) — that fire before `circuit_open` / `bulkhead_full`, i.e.
   before users fail; plus a backend-call resilience row on `03-spring-apps.json` and a
   frontend-usage row (`basetool_active_sessions`, `basetool_mission_presence_missions`) on `07`.
+  The gateway's four-slot `catalogPublic` bulkhead uses a threshold of at most one free slot
+  for 10 minutes (REQ-OBS-027). The separate `ExchangeLargeChangeSetsBusy` alert covers
+  `exchangeLargeChangeSets`.
 - Read-amplification fan-out (#1128): a derived panel on `03-spring-apps.json` plots the
   frontend→backend fan-out ratio —
   `sum(rate(http_client_requests_seconds_count{application="basetool-frontend"}[5m])) /
@@ -2406,7 +2409,7 @@ reports.
   `resilience4j_bulkhead_{available,max_allowed}_concurrent_calls`, which the gateway binds itself
   (`Resilience4jMetricsConfig`, as the frontend does). `CircuitBreakerOpen` covers it by its `name`
   label *(the extractor relay's `backend` breaker is removed since 2026-09-28)*;
-  `BulkheadNearSaturation` leaves the four-slot bulkhead out, and `ExchangeLargeChangeSetsBusy`
+  `BulkheadNearSaturation` leaves `exchangeLargeChangeSets` out, and `ExchangeLargeChangeSetsBusy`
   (warning) fires instead when more than 30 sets are refused `relay_busy` in 15 minutes for
   15 minutes (`exchange_relay_capacity_alerts_test.yml`). The Exchange dashboard's *Relay
   capacity* row shows the slots in use, the busy refusals and any breaker that is not closed.
@@ -5467,6 +5470,8 @@ note in `monitoring/incident-response.md`:
   switch as the second lever, an edge restart to empty its page cache.
 - **`CataloguePublicCapSustained`**: `rate_limited` and `quota_exceeded` together above 100 in an
   hour, for 2 hours.
+- **`BulkheadNearSaturation`** (REQ-OBS-011) warns when at least three of the four
+  `catalogPublic` slots stay occupied for 10 minutes. Two free slots clear the alert.
 - **`CataloguePublicBudgetExhausted`**: any `busy` answer within 10 minutes.
 - **`CataloguePublicCapUnavailable`**: any `unavailable` answer within 10 minutes.
 
@@ -5487,6 +5492,8 @@ cache's hit ratio and page answers by cache status.
 **Enforced by:** `PublicCatalogMetricsTest`, `PublicCatalogAccessLogFilterTest`,
 `PublicCatalogRouteTest`, `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/catalog_public_route_alerts_test.yml`,
+`monitoring/prometheus/alerts/apps.yml`,
+`monitoring/prometheus/tests/exchange_relay_capacity_alerts_test.yml`,
 `monitoring/prometheus/prometheus.yml` (`blackbox-public-catalog-off`),
 `monitoring/grafana/dashboards/15-exchange.json`, `scripts/check-edge-nginx.sh` · **Related:**
 REQ-CATX-016, REQ-CATX-017, REQ-OBS-006,

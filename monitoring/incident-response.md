@@ -662,7 +662,11 @@ A Resilience4j circuit breaker (`application` / `name` labels — the frontend's
 
 ### BulkheadNearSaturation
 
-A bulkhead (`name` label) has had fewer than 5 free slots for 10 minutes; in the frontend, page renders are about to queue behind the parallel backend fan-out. Check backend latency and concurrent load. The gateway's `exchangeLargeChangeSets` bulkhead is left out: it has four slots by design and alerts as **ExchangeLargeChangeSetsBusy**.
+Check the `name` label and backend latency. The warning requires 10 minutes of sustained load.
+
+- `catalogPublic` has at most one of four slots free. Check the *Public catalogue* row on the Exchange dashboard. At full capacity the gateway refuses new reads with `503 RELAY_BUSY`. **CataloguePublicBudgetExhausted** separately tracks the route's per-minute request budget (`503 PUBLIC_CATALOG_BUSY`).
+- `exchangeLargeChangeSets` has its own **ExchangeLargeChangeSetsBusy** alert and is excluded here.
+- Other bulkheads have fewer than five free slots. In the frontend, check concurrent load and page render times.
 
 ### PurchasingSettlementOverdue
 
