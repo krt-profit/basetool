@@ -4045,8 +4045,9 @@ pull requests never conflict over the changelog (ADR-0306).
   and that a malformed fragment changes nothing.
 - [x] `create_signed_commit.py --selftest` covers deletions in `fileChanges`;
   `gather_changes.py --selftest` covers the fragments at the window end.
-- [x] `test_release_preview.py` exercises preparation at the limit and one character over and
-  verifies that publication keeps every entry and the complete footer.
+- [x] `repo-lint.yml` runs `test_release_preview.py` through `python3` without requiring execute
+  permission. The test exercises preparation at the limit and one character over and verifies
+  that publication keeps every entry and the complete footer.
 
 **Enforced by:** `.github/scripts/check_changelog_fragments.py` (`repo-lint.yml`, `repo-gates`) ·
 `.github/scripts/cut_release.py` · `.github/scripts/create_signed_commit.py` (`--delete`) ·
