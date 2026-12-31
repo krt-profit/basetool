@@ -553,6 +553,8 @@ Two phases, PR-based; no hand-pushed tag, no tag ever moved.
    `1.9.3`). It cuts `[Unreleased]` into a dated CHANGELOG section, folds the fragments of `changelog.d/`
    into it and deletes them (REQ-OPS-051), regenerates the CycloneDX SBOMs
    (`*/docs/*-bom.{json,xml}` — release-only artefacts), and opens a `chore(release): vX.Y.Z` PR.
+   If the full description exceeds GitHub's limit, follow the preview link to the release branch
+   and review the complete version section in `CHANGELOG.md`. Publication uses that entire section.
    The SBOMs are always a fresh generation: both SBOM tasks are untracked in the build conventions (`build-logic`) and
    the step passes `--no-build-cache`, so a restored Gradle cache cannot hand back an older
    component list, and each module's `verifyCyclonedxBom` fails the run unless its BOM lists

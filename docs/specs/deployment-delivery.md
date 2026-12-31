@@ -4031,6 +4031,9 @@ pull requests never conflict over the changelog (ADR-0306).
   nothing when one is malformed.
 - **The release notes see the fragments.** `gather_changes.py` prints the fragments present at the
   window end as their own source, so notes written ahead of a release miss no entry.
+- **The release PR fits GitHub's description limit.** Include the merge instructions and artifact
+  footer in the 65,536-character budget. If the full preview exceeds it, replace only the changelog
+  section with a link to the complete file on the release branch. Keep the published notes intact.
 
 **Acceptance**
 
@@ -4042,6 +4045,8 @@ pull requests never conflict over the changelog (ADR-0306).
   and that a malformed fragment changes nothing.
 - [x] `create_signed_commit.py --selftest` covers deletions in `fileChanges`;
   `gather_changes.py --selftest` covers the fragments at the window end.
+- [x] `test_release_preview.py` exercises preparation at the limit and one character over and
+  verifies that publication keeps every entry and the complete footer.
 
 **Enforced by:** `.github/scripts/check_changelog_fragments.py` (`repo-lint.yml`, `repo-gates`) ·
 `.github/scripts/cut_release.py` · `.github/scripts/create_signed_commit.py` (`--delete`) ·
