@@ -605,6 +605,7 @@ services:
       start
       --proxy-headers xforwarded
       --cache=local
+      --server-async-bootstrap=false
       --http-enabled=false
       --https-port=18443
       --https-key-store-file=/run/secrets/keystore.p12

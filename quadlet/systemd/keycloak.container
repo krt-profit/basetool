@@ -28,7 +28,7 @@ Volume=/etc/basetool/secrets/tls/ca.crt:/run/secrets/internal-ca.crt:ro
 Volume=/etc/basetool/secrets/tls/db-keycloak-owner.crt:/run/secrets/db-client.crt:ro
 Volume=/etc/basetool/secrets/tls/db-keycloak-owner.key:/run/secrets/db-client.key:ro
 EnvironmentFile=/etc/basetool/env.d/keycloak.env
-Exec=start --proxy-headers xforwarded --cache=local --http-enabled=false --https-port=18443 --https-key-store-file=/run/secrets/keystore.p12 --https-protocols=TLSv1.3 --https-client-auth=required --https-trust-store-file=/run/secrets/internal-truststore.p12 --db-tls-mode=verify-server --db-tls-trust-store-file=/run/secrets/internal-ca.crt --log=console,file --log-file=/var/log/keycloak/keycloak.log
+Exec=start --proxy-headers xforwarded --cache=local --server-async-bootstrap=false --http-enabled=false --https-port=18443 --https-key-store-file=/run/secrets/keystore.p12 --https-protocols=TLSv1.3 --https-client-auth=required --https-trust-store-file=/run/secrets/internal-truststore.p12 --db-tls-mode=verify-server --db-tls-trust-store-file=/run/secrets/internal-ca.crt --log=console,file --log-file=/var/log/keycloak/keycloak.log
 
 HealthCmd=exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx32m -Xss512k -cp /opt/keycloak/providers/keycloak-spi.jar de.greluc.krt.profit.basetool.keycloak.spi.health.ManagementHealthProbe https://localhost:9000/health/ready
 HealthInterval=10s

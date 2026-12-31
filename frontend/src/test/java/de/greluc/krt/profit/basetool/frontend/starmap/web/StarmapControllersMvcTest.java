@@ -70,6 +70,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSe
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
+import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -87,6 +88,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -117,6 +119,8 @@ class StarmapControllersMvcTest {
   @Autowired private WebApplicationContext context;
 
   @MockitoBean private BackendApiClient backendApiClient;
+
+  @MockitoBean private TradeRouteFeatureState routeTool;
 
   @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
 
@@ -190,12 +194,26 @@ class StarmapControllersMvcTest {
 
     assertThat(page)
         .contains("id=\"starmap-route\"", "id=\"starmap-route-title\"", "krtRouteI18n")
+        .doesNotContain("data-ratings-enabled=")
         .contains("id=\"rating-report-modal\"")
         .containsSubsequence("src=\"/js/traderoute/starmap-route", "src=\"/js/starmap/starmap")
         .doesNotContain("??");
     assertThat(PageStylesheets.linkedCss(page))
         .as("the styles of the report dialog")
         .contains(".route-set {", ".rating-asks {", ".rating-ask > select {", ".rating-own {");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aMemberOpensTheMapWithTheCurrentRouteSwitch(boolean enabled) throws Exception {
+    when(routeTool.enabled()).thenReturn(enabled);
+
+    mockMvc
+        .perform(
+            get("/starmap")
+                .with(oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_KRT_MEMBER"))))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-ratings-enabled=\"" + enabled + "\"")));
   }
 
   @Test

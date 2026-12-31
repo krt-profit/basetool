@@ -57,6 +57,7 @@ const SETUP = `window.reports = [];
 window.krtRouteI18n = new Proxy({}, { get: (_t, key) => \`\${String(key)}<{0}|{1}>\` });`;
 
 const RATINGS = '/api/proxy/trade-routes/ratings';
+const STATE = '/api/proxy/trade-routes/state';
 const BODY = 'starmap-details-body';
 const HEAD = 'starmap-details-head';
 
@@ -83,7 +84,7 @@ const ANSWER = {
 const refused = (status) => Promise.reject(Object.assign(new Error('refused'), { status }));
 
 /** Opens the page over a market and an outpost without a terminal. */
-const openMarket = ({ readRoute, ...options }) =>
+const openMarket = ({ readRoute, readState = () => Promise.resolve(true), ...options }) =>
     open({
         scripts: [SETUP, VIEW],
         overview: () => OVERVIEW,
@@ -113,7 +114,7 @@ const openMarket = ({ readRoute, ...options }) =>
                       }
                     : {},
             ),
-        readRoute,
+        readRoute: (url) => (url === STATE ? readState() : readRoute(url)),
         readObject: (id) => Promise.resolve({ id, systemId: 'stanton' }),
         address: '?object=market&tab=trade',
         ...options,
@@ -121,6 +122,14 @@ const openMarket = ({ readRoute, ...options }) =>
 
 /** The requests for ratings. */
 const reads = (page) => page.asked.filter((url) => url.startsWith(RATINGS));
+
+/** Opens a map whose route switch was off or unavailable when rendered. */
+const inactive = (element) => {
+    element('starmap-route').dataset.ratingsEnabled = 'false';
+};
+
+/** What the page shows of the ratings. */
+const shown = (page) => page.element(HEAD).markup + page.element(BODY).markup;
 
 {
     const page = await openMarket({ readRoute: () => Promise.resolve(ANSWER) });
@@ -155,14 +164,97 @@ const reads = (page) => page.asked.filter((url) => url.startsWith(RATINGS));
     assert.equal(reads(page).length, before + 2, 'new data shows by itself');
 }
 
-for (const status of [403, 404]) {
-    const page = await openMarket({ readRoute: () => refused(status) });
-    assert.doesNotMatch(page.element(HEAD).markup + page.element(BODY).markup, /rating\./);
-    assert.match(page.element(BODY).markup, /Gold/, 'the prices stand as before');
-    const asked = reads(page).length;
+test('a map without the required role never joins the ratings room', async () => {
+    const page = await openMarket({
+        prepare: (element) => {
+            delete element('starmap-route').dataset.ratingsEnabled;
+        },
+        readRoute: () => Promise.resolve(ANSWER),
+    });
+    page.tabShown(true);
+    await page.rest();
+    assert.equal(page.rooms.has('traderoutes-data'), false);
+    assert.equal(page.asked.includes(STATE), false);
+    assert.deepEqual(reads(page), []);
+    assert.match(page.element(BODY).markup, /Gold/);
+});
+
+test('a map opened without the tool checks the switch before asking for ratings', async () => {
+    let enabled = false;
+    const page = await openMarket({
+        prepare: inactive,
+        readState: () => Promise.resolve(enabled),
+        readRoute: () => Promise.resolve(ANSWER),
+    });
+    page.tabShown(true);
+    await page.reconnected('traderoutes-data');
+    await page.changed('traderoutes-data', ['data']);
+    assert.ok(page.asked.includes(STATE));
+    assert.deepEqual(reads(page), []);
+    assert.doesNotMatch(shown(page), /rating\./);
+    assert.match(page.element(BODY).markup, /Gold/);
+    enabled = true;
+    page.tabShown(true);
+    await page.rest();
+    assert.equal(reads(page).length, 1);
+    assert.match(page.element(HEAD).markup, /rating\.danger[^]*3,5/);
+    await page.reconnected('traderoutes-data');
+    assert.equal(reads(page).length, 2);
+});
+
+test('opening a place again confirms the switch once for all pending ratings', async () => {
+    const state = Promise.withResolvers();
+    const page = await openMarket({
+        prepare: inactive,
+        address: '?object=camp',
+        readState: () => state.promise,
+        readRoute: () => Promise.resolve(ANSWER),
+    });
+    await page.click('starmap-list', { mapId: 'market' });
+    assert.ok(page.asked.includes(STATE));
+    page.tabShown(true);
+    await page.rest();
+    assert.equal(page.asked.filter((url) => url === STATE).length, 1);
+    assert.deepEqual(reads(page), []);
+    state.resolve(true);
+    await page.rest();
+    assert.equal(reads(page).length, 1);
+    assert.match(page.element(HEAD).markup, /rating\.danger[^]*3,5/);
+});
+
+test('a failed switch read waits for another interaction and never probes ratings', async () => {
+    let up = false;
+    const page = await openMarket({
+        prepare: inactive,
+        readState: () => (up ? Promise.resolve(true) : refused(503)),
+        readRoute: () => Promise.resolve(ANSWER),
+    });
+    assert.deepEqual(reads(page), []);
+    assert.equal(page.asked.filter((url) => url === STATE).length, 1);
+    up = true;
     await page.click('starmap-list', { mapId: 'camp' });
     await page.click('starmap-list', { mapId: 'market' });
-    assert.equal(reads(page).length, asked, 'a refused member is not asked for again');
+    assert.match(page.element(HEAD).markup, /rating\.danger[^]*3,5/);
+});
+
+for (const status of [403, 404]) {
+    test(`a ${status} refusal survives reopening a place and a report in another tab`, async () => {
+        const page = await openMarket({
+            prepare: (element) => {
+                element('starmap-route').dataset.liveSyncTopic = 'traderoutes:me';
+            },
+            readRoute: () => refused(status),
+            readState: () => Promise.resolve(true),
+        });
+        assert.doesNotMatch(shown(page), /rating\./);
+        assert.match(page.element(BODY).markup, /Gold/, 'the prices stand as before');
+        const asked = reads(page).length;
+        await page.click('starmap-list', { mapId: 'camp' });
+        await page.click('starmap-list', { mapId: 'market' });
+        await page.changed('traderoutes:me', ['reports']);
+        assert.equal(reads(page).length, asked, 'a refused member is not asked for again');
+        assert.equal(page.asked.includes(STATE), false);
+    });
 }
 
 {
@@ -185,9 +277,6 @@ for (const status of [403, 404]) {
     assert.equal(reads(page).length, 0, 'a place without a terminal reads none');
     assert.doesNotMatch(page.element(HEAD).markup, /rating\./);
 }
-
-/** What the page shows of the ratings. */
-const shown = (page) => page.element(HEAD).markup + page.element(BODY).markup;
 
 /** A read whose answers the test gives, one after the other. */
 const answering = () => {
@@ -280,9 +369,10 @@ const OPENINGS = {
 };
 
 /** Opens the map on a route over the market, stored with a danger, whose ratings a test answers. */
-const openRated = (kind, readRated, danger = null) =>
+const openRated = (kind, readRated, danger = null, options = {}) =>
     openMarket({
         ...OPENINGS[kind](),
+        ...options,
         readRoute: (url) =>
             url.startsWith(RATINGS)
                 ? readRated()
@@ -294,6 +384,23 @@ const openRated = (kind, readRated, danger = null) =>
 
 /** An answer with a high danger at the market. */
 const DANGEROUS = { ...ANSWER, ratings: [aggregate(DANGER, 4)] };
+
+test('reopening a route retries an unavailable switch once across redraws', async () => {
+    let up = false;
+    const page = await openRated('stored', () => Promise.resolve(DANGEROUS), null, {
+        prepare: inactive,
+        readState: () => (up ? Promise.resolve(true) : refused(503)),
+    });
+    await page.click('starmap-list', { mapId: 'camp' });
+    assert.equal(page.asked.filter((url) => url === STATE).length, 1);
+    assert.deepEqual(reads(page), []);
+    await page.click('starmap-route-body', { mapRouteClose: '' });
+    up = true;
+    await page.back();
+    assert.equal(page.asked.filter((url) => url === STATE).length, 2);
+    assert.equal(reads(page).length, 1);
+    assert.match(listed(page), /map\.danger/);
+});
 
 for (const kind of Object.keys(OPENINGS)) {
     test(`a ${kind} route on the map warns once a later read of the ratings gets an answer`, async () => {

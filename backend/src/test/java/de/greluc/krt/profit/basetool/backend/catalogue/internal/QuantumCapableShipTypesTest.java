@@ -22,13 +22,19 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import org.hibernate.Session;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +49,7 @@ class QuantumCapableShipTypesTest {
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private ShipTypeLoadoutPortRepository ports;
   @Autowired private QuantumDriveCatalogue catalogue;
+  @Autowired private EntityManager entities;
 
   @ParameterizedTest
   @CsvSource({
@@ -57,10 +64,7 @@ class QuantumCapableShipTypesTest {
   @DisplayName("the port tree decides, and UEX's flag only without one")
   void theTreeDecidesBeforeUex(
       @Nullable String portType, @Nullable Boolean uexFlag, boolean capable) {
-    ShipType type = new ShipType();
-    type.setName("Capable " + UUID.randomUUID());
-    type.setIsQuantumCapable(uexFlag);
-    shipTypes.saveAndFlush(type);
+    ShipType type = shipType(uexFlag);
     if (portType != null) {
       ports.saveAndFlush(port(type, portType));
     }
@@ -69,7 +73,42 @@ class QuantumCapableShipTypesTest {
     assertThat(catalogue.supportOf(type) != QuantumDriveSupport.NONE).isEqualTo(capable);
   }
 
-  private static ShipTypeLoadoutPort port(ShipType type, String takes) {
+  @Test
+  @DisplayName("one query loads both drive ports and just one unrelated port per tree")
+  void readsDriveCandidatesAndTreePresenceOnly() throws Exception {
+    ShipType flying = shipType(false);
+    ShipType grounded = shipType(true);
+    ShipType unknown = shipType(true);
+    for (int i = 0; i < 32; i++) {
+      entities.persist(port(flying, "Cooler"));
+      entities.persist(port(grounded, "QuantumFuelTank"));
+    }
+    ShipTypeLoadoutPort first = port(flying, "Cooler", "qUantumDrive.QDRV");
+    first.setName("a");
+    first.setMaxSize(3);
+    entities.persist(first);
+    entities.persist(port(flying, "QuantumDrive"));
+    entities.flush();
+    entities.clear();
+
+    var ids = Set.of(flying.getId(), grounded.getId(), unknown.getId());
+    var read = StatementCounter.measured(() -> catalogue.portsOf(ids));
+
+    assertThat(read.statements()).isEqualTo(1);
+    assertThat(read.result()).containsOnlyKeys(flying.getId(), grounded.getId());
+    assertThat(read.result().get(flying.getId()).maxSize()).isEqualTo(3);
+    assertThat(read.result().get(grounded.getId())).isEqualTo(QuantumDrivePort.NONE);
+    assertThat(entities.unwrap(Session.class).getStatistics().getEntityCount()).isEqualTo(4);
+  }
+
+  private ShipType shipType(@Nullable Boolean uexFlag) {
+    ShipType type = new ShipType();
+    type.setName("Capable " + UUID.randomUUID());
+    type.setIsQuantumCapable(uexFlag);
+    return shipTypes.saveAndFlush(type);
+  }
+
+  private static ShipTypeLoadoutPort port(ShipType type, String... takes) {
     ShipTypeLoadoutPort port = new ShipTypeLoadoutPort();
     port.setId(UUID.randomUUID());
     port.setShipTypeId(type.getId());

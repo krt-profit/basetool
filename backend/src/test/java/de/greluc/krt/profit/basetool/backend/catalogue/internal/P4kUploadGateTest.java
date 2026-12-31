@@ -27,6 +27,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kUploadRejectedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import org.jetbrains.annotations.NotNull;
@@ -305,6 +307,26 @@ class P4kUploadGateTest {
     exportHealth(root).put("status", "partial");
 
     assertRefused(root, P4kRejectionReason.INCOMPLETE_EXPORT);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
+  void scansSplitEscapesWithoutReadingOutsideTheChunk(int chunk) throws IOException {
+    String literal = "text\\\\u0000";
+    String withZero = literal + "\\\\\\u0000tail";
+    byte[] buffer = new byte[chunk + 2];
+    Arrays.fill(buffer, (byte) '\\');
+    try (var scan =
+        new P4kUnstorableTextScan(
+            new ByteArrayInputStream(withZero.getBytes(StandardCharsets.US_ASCII)))) {
+      int total = 0;
+      int count;
+      while ((count = scan.read(buffer, 1, chunk)) > 0) {
+        total += count;
+        assertThat(scan.isFound()).isEqualTo(total >= withZero.indexOf("tail"));
+      }
+      assertThat(total).isEqualTo(withZero.length());
+    }
   }
 
   @Test

@@ -73,7 +73,7 @@ public class FlightBackendClient {
    */
   @NotNull
   public Optional<MemberFlight> current() {
-    return RunningFlight.of(() -> backendApiClient.get(CURRENT, MemberFlight.class));
+    return Optional.ofNullable(backendApiClient.get(CURRENT, MemberFlight.class));
   }
 
   /**

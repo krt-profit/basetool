@@ -30,7 +30,7 @@ import { dangerAtKey, dangerOf } from '/js/traderoute/rating-objects.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
 import { ReadAgain } from '/js/traderoute/read-again.js';
 import { DATA_TOPIC } from '/js/traderoute/route-live.js';
-import { readRatings } from '/js/traderoute/route-reads.js';
+import { readRatings, readRouteSwitch } from '/js/traderoute/route-reads.js';
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { AnswerTimers } from '/js/traderoute/answer-time.js' */
@@ -64,19 +64,23 @@ async function ask(terminalIds) {
 export class RatingsOfToday {
     /**
      * @param {MapPort} map what the map can do
-     * @param {string | undefined} ownTopic the member's own room
      * @param {AnswerTimers} timers what measures the time
+     * @param {{ownTopic: string | undefined, allowed: boolean, enabled: boolean}} access
+     *     the member's room, role and switch at page load
      */
-    constructor(map, ownTopic, timers) {
+    constructor(map, timers, { ownTopic, allowed, enabled }) {
         this.map = map;
         this.timers = timers;
+        this.allowed = allowed;
+        this.enabled = enabled;
+        this.checking = false;
+        /** A refusal lasts until new data or a return to the page (REQ-TRADE-196). */
+        this.resting = false;
         /**
          * The last answer, which tells what can be rated. Null before there is one and for a refused member.
          * After a failure it stays.
          */
         this.current = /** @type {StopRatings | null} */ (null);
-        /** Whether the last answer refused the member and nothing happened since that could end that. */
-        this.resting = false;
         /** The terminals each part of the map shows ratings of. */
         this.shown = /** @type {Map<object, string[]>} */ (new Map());
         /** The terminals of the read under way, null while none is. */
@@ -85,6 +89,7 @@ export class RatingsOfToday {
         this.asked = 0;
         const visible = () => document.visibilityState !== 'hidden';
         this.again = new ReadAgain({ ...timers, visible }, () => void this.read());
+        if (!allowed) return;
         if (ownTopic) map.join(ownTopic, { reports: () => this.refresh() });
         const wake = () => {
             this.resting = false;
@@ -100,11 +105,12 @@ export class RatingsOfToday {
      *
      * @param {object} part the part of the map that shows them
      * @param {string[]} terminalIds the terminals whose availability it shows as well
+     * @param {boolean} [opening] whether to check the switch for a newly opened place or route
      */
-    show(part, terminalIds) {
+    show(part, terminalIds, opening = false) {
         this.shown.set(part, terminalIds);
         const { reading } = this;
-        if (reading === null || terminalIds.some((id) => !reading.has(id))) void this.read();
+        if (reading === null || terminalIds.some((id) => !reading.has(id))) void this.read(opening);
     }
 
     /**
@@ -123,7 +129,7 @@ export class RatingsOfToday {
     refresh() {
         const isFlightOpen = rateOpenFlight();
         if (this.shown.size > 0) {
-            void this.read();
+            void this.read(true);
             return;
         }
         this.asked = 0;
@@ -141,9 +147,26 @@ export class RatingsOfToday {
         if (doubted > this.asked) void this.read();
     }
 
-    /** Reads the ratings for all that shows them. */
-    async read() {
-        if (this.resting || this.shown.size === 0) return;
+    /**
+     * Reads the ratings for everything on screen.
+     *
+     * @param {boolean} [checkSwitch] whether an inactive map may check the switch again
+     */
+    async read(checkSwitch = false) {
+        if (!this.allowed || this.resting || this.checking || this.shown.size === 0) return;
+        if (!this.enabled) {
+            if (!checkSwitch) return;
+            this.checking = true;
+            try {
+                this.enabled = await answerWithin(readRouteSwitch(), false, this.timers);
+            } catch {
+                // An unavailable switch keeps the ratings hidden until the next interaction.
+                return;
+            } finally {
+                this.checking = false;
+            }
+            if (!this.enabled || this.shown.size === 0) return;
+        }
         const asked = beginAsk();
         this.asked = asked;
         this.reading = new Set([...this.shown.values()].flat());
@@ -156,8 +179,9 @@ export class RatingsOfToday {
             return;
         }
         this.again.rest();
-        this.resting = answer === REFUSAL;
         if (answer === REFUSAL) {
+            this.resting = true;
+            this.enabled = false;
             this.current = null;
             latestRatings.refuse(asked);
         } else {

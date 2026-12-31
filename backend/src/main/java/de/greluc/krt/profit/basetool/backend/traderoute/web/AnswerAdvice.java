@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.web;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
@@ -35,7 +36,11 @@ abstract class AnswerAdvice implements ResponseBodyAdvice<Object> {
   public final boolean supports(
       @NotNull MethodParameter returnType,
       @NotNull Class<? extends HttpMessageConverter<?>> converterType) {
-    return changes(returnType.getParameterType());
+    Class<?> type = returnType.getParameterType();
+    return changes(
+        HttpEntity.class.isAssignableFrom(type)
+            ? returnType.nested().getNestedParameterType()
+            : type);
   }
 
   @Nullable

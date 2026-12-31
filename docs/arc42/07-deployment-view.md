@@ -126,6 +126,8 @@ Consequences worth stating:
   precheck trusts the backend through the internal truststore the generated unit mounts
   (REQ-SEC-022, ADR-0051 amendment), not through a drop-in, because a lost drop-in fails that guard
   open with no outage to notice it by.
+- **Keycloak finishes bootstrap before opening its ports.** Dependent services still wait for
+  the management probe to confirm `/health/ready` (REQ-OPS-007).
 - **A restart travels along `Requires=`.** `backend` requires `db-backend`, `backend-migrate` and
   `keycloak`, `frontend` requires `backend`, `keycloak` and `redis-session`, `ingest` requires
   `backend` and `redis-shared` — so restarting keycloak restarts the whole app (about two minutes,

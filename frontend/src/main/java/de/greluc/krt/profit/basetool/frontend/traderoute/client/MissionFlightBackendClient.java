@@ -72,8 +72,8 @@ public class MissionFlightBackendClient {
    */
   @NotNull
   public Optional<MemberFlight> running(@NotNull UUID missionId, @NotNull UUID routeId) {
-    return RunningFlight.of(
-        () -> backendApiClient.get(RUNNING, MemberFlight.class, missionId, routeId));
+    return Optional.ofNullable(
+        backendApiClient.get(RUNNING, MemberFlight.class, missionId, routeId));
   }
 
   /**

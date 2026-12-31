@@ -97,7 +97,7 @@
       "options": {},
       "targets": [
         {
-          "expr": "{app=\"keycloak\"} |~ \"(?i)ERROR\"",
+          "expr": "{app=\"keycloak\"} |~ \"(?i)^[0-9-]+ [0-9:,]+ +([a-z]+=[^ ]* +)*ERROR( |$)\"",
           "refId": "A",
           "datasource": {
             "type": "loki",

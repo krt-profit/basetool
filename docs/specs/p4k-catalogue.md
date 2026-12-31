@@ -137,6 +137,8 @@ full although it is skipped unread.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
 pass and without binding a record, the held limit and the loadout row limit; a file over any of
 them is refused as `too_large`.
+The text scan in that pass checks escapes across buffer boundaries. It skips runs of ordinary
+bytes when no escape is pending and distinguishes an escaped backslash from a zero character.
 A plain upload is stored gzipped, a compressed one as it came. zstd-jni extracts its library to
 `java.io.tmpdir` on first use; the backend's `/tmp` is the container runtime's tmpfs, writable
 and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exec-allowed dir>`.

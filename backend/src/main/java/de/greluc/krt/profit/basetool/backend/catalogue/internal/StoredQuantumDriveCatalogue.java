@@ -85,7 +85,7 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
     if (shipTypeIds.isEmpty()) {
       return Map.of();
     }
-    return ports.findByShipTypeIdIn(shipTypeIds).stream()
+    return ports.findCandidatesTaking(shipTypeIds, DRIVE_TYPE).stream()
         .collect(
             Collectors.groupingBy(
                 ShipTypeLoadoutPort::getShipTypeId,

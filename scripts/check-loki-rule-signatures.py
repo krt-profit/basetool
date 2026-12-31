@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Assert that the Loki alerts keyed on a fixed log wording still match that wording.
+"""Check Loki alerts and the Keycloak errors panel against representative log lines.
 
 Each alert in :data:`SIGNATURES` lists log lines it must fire on and must stay silent on
-(REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, Keycloak and acme
-lines recorded verbatim from production, application lines in their Logstash encoder's shape, and
+(REQ-OBS-014): HotSpot lines recorded verbatim from the pinned Temurin image, Keycloak severity
+fixtures and recorded SPI and acme lines, application lines in their Logstash encoder's shape, and
 edge access lines in the edge's ``krt_no_query`` format. An alert in :data:`CLEARED_BY` also lists
 the lines its ``unless`` leg must match, and :data:`WRITTEN_BY` names the repository file that must
 still hold a recorded line, or the format that writes it, verbatim. The lines are recorded as Loki
@@ -20,6 +20,7 @@ Exit: 0 = every recorded line is matched as expected; 1 = a mismatch or a missin
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tempfile
@@ -29,6 +30,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 RULES = REPO / "monitoring" / "loki" / "rules" / "fake" / "basetool-log-alerts.yml"
+LOGS_DASHBOARD = REPO / "monitoring" / "grafana" / "dashboards" / "10-logs-errors.json"
 
 SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
     "JvmStartupCacheRejected": (
@@ -51,6 +53,28 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
         ],
         [
             '[0.031s][warning][os,thread] Failed to start the native thread for java.lang.Thread "Thread-42"',
+        ],
+    ),
+    "KeycloakErrorRateHigh": (
+        [
+            (
+                "2026-11-13 09:06:49,400 traceId=, parentId=, spanId=, sampled= ERROR "
+                "[org.keycloak.services] (main) Service failed"
+            ),
+            (
+                "2026-11-13 09:06:49,401 traceId=1234, parentId=abcd, spanId=5678, sampled=true "
+                "ERROR [org.keycloak.services] (executor-thread-1) Request failed"
+            ),
+            "2026-11-13 09:06:49,402 ERROR [org.keycloak.services] (main) Startup failed",
+        ],
+        [
+            (
+                "2026-11-13 09:06:49,403 traceId=1234, parentId=, spanId=5678, sampled=false WARN  "
+                "[org.keycloak.quarkus.runtime.services.BootstrapFilter] (main) 503 error"
+            ),
+            '2026-11-13 09:06:49,404 INFO  [org.keycloak.events] type="IDENTITY_PROVIDER_LOGIN_ERROR"',
+            '2026-11-13 09:06:49,405 INFO  [org.keycloak.events] error="cookie_not_found"',
+            "2026-11-13 09:06:49,406 WARN  [org.keycloak.services] Message contains ERROR [text]",
         ],
     ),
     "KeycloakBackendTruststoreUnreadable": (
@@ -347,6 +371,21 @@ def check(exprs: dict[str, str], signatures: dict[str, tuple[list[str], list[str
     return failures
 
 
+def check_keycloak_panel(path: Path) -> list[str]:
+    """Apply the Keycloak error rate fixtures to the dashboard's log query."""
+    title = "Keycloak errors"
+    dashboard = json.loads(path.read_text(encoding="utf-8"))
+    queries = [
+        target["expr"]
+        for panel in dashboard["panels"]
+        if panel["title"] == title
+        for target in panel["targets"]
+    ]
+    if len(queries) != 1:
+        return [f"{title}: expected one log query in {path.name}, found {len(queries)}"]
+    return check({title: queries[0]}, {title: SIGNATURES["KeycloakErrorRateHigh"]})
+
+
 def check_clearing(
     exprs: dict[str, str],
     cleared_by: dict[str, list[str]],
@@ -493,6 +532,7 @@ def main() -> int:
     exprs = load_exprs(RULES)
     failures = (
         check(exprs, SIGNATURES)
+        + check_keycloak_panel(LOGS_DASHBOARD)
         + check_clearing(exprs, CLEARED_BY, SIGNATURES)
         + check_written(WRITTEN_BY, REPO)
     )

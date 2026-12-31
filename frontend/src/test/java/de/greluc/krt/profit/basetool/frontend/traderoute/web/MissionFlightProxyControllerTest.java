@@ -89,7 +89,7 @@ class MissionFlightProxyControllerTest {
 
   @Test
   void aRouteNobodyFliesHasNoContent() throws Exception {
-    refuse(HttpStatus.NOT_FOUND, "TRADE_ROUTE_NO_FLIGHT");
+    server.enqueue(new MockResponse().setResponseCode(204));
 
     page.perform(get(PROXY + FLIGHT))
         .andExpect(status().isNoContent())

@@ -29,6 +29,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -186,14 +187,54 @@ class TradeRoutePageGateTest {
   }
 
   @Test
-  void onlyTheAdminSideIsMarkedToAnswer() {
+  void onlyTheAdminSideAndTheStateReadAreMarkedToAnswer() {
     assertThat(
             requestMappingHandlerMapping.getHandlerMethods().values().stream()
                 .<Class<?>>map(handler -> handler.getBeanType())
                 .filter(type -> type.isAnnotationPresent(AnswersWhileSwitchedOff.class))
                 .distinct())
         .containsExactlyInAnyOrder(
-            TradeRouteAdminPageController.class, TradeRouteAdminProxyController.class);
+            TradeRouteAdminPageController.class,
+            TradeRouteAdminProxyController.class,
+            TradeRouteStateProxyController.class);
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberCanCheckTheSwitchWhileTheToolIsOff() throws Exception {
+    toolIs(false);
+    readState()
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(content().string("false"));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminCanReadTheEnabledSwitch() throws Exception {
+    toolIs(true);
+    readState().andExpect(status().isOk()).andExpect(content().string("true"));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aStateOutageStaysAnOutage() throws Exception {
+    stateFailsWith(HttpStatus.SERVICE_UNAVAILABLE);
+    readState().andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  @WithMockUser(roles = "LOGISTICIAN")
+  void aViewerWithoutTheRoleCannotReadTheSwitch() throws Exception {
+    toolIs(true);
+    readState().andExpect(status().isForbidden());
+  }
+
+  private ResultActions readState() throws Exception {
+    return MockMvcBuilders.webAppContextSetup(context)
+        .apply(springSecurity())
+        .build()
+        .perform(get("/api/proxy/trade-routes/state").accept(MediaType.APPLICATION_JSON));
   }
 
   @Test

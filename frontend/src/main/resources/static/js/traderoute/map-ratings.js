@@ -91,7 +91,7 @@ export class MapRatings {
     onPlace(place) {
         this.place = place;
         this.terminals = [];
-        this.follow();
+        this.follow(true);
     }
 
     /**
@@ -104,11 +104,15 @@ export class MapRatings {
         this.follow();
     }
 
-    /** Shows the ratings of the place on screen, none for a place without a terminal. */
-    follow() {
+    /**
+     * Shows the ratings of the place on screen, none for a place without a terminal.
+     *
+     * @param {boolean} [opening] whether the member just opened the place
+     */
+    follow(opening = false) {
         if (this.place?.tradeCount) {
             const ids = this.terminals.map(({ id = '' }) => id);
-            this.today.show(this, ids);
+            this.today.show(this, ids, opening);
         } else this.today.hide(this);
     }
 
