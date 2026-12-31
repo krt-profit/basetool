@@ -19,18 +19,23 @@ import install
 class CiToolsTest(unittest.TestCase):
     """Cover both bootstrap decisions and the environments consumed by workflows."""
 
-    def test_minimatch_toolchain_locks(self):
-        """Check nested and hoisted copies against GHSA-p9q2-3w37-w9wr."""
+    def test_glob_and_minimatch_toolchain_locks(self):
+        """Check the minimum patched versions and integrity of nested and hoisted packages."""
+        floors = {"glob": (15, 0, 14), "minimatch": (11, 0, 25)}
         for directory in (GITHUB / "tools/markdownlint", GITHUB.parent / "frontend"):
             lock = json.loads((directory / "package-lock.json").read_text(encoding="utf-8"))
             for path, entry in lock["packages"].items():
-                if path.endswith("/minimatch") and entry["version"].startswith("11."):
-                    with self.subTest(tool=directory.name, package=path):
-                        self.assertRegex(entry["version"], r"^11\.\d+\.\d+$")
-                        self.assertGreaterEqual(
-                            tuple(map(int, entry["version"].split("."))), (11, 0, 25)
-                        )
-                        self.assertRegex(entry["integrity"], r"^sha512-[A-Za-z0-9+/]{86}==$")
+                name = entry.get("name", path.rsplit("node_modules/", 1)[-1])
+                if name not in floors:
+                    continue
+                if name == "minimatch" and not entry["version"].startswith("11."):
+                    continue
+                with self.subTest(tool=directory.name, package=path):
+                    self.assertRegex(entry["version"], r"^\d+\.\d+\.\d+$")
+                    self.assertGreaterEqual(
+                        tuple(map(int, entry["version"].split("."))), floors[name]
+                    )
+                    self.assertRegex(entry["integrity"], r"^sha512-[A-Za-z0-9+/]{86}==$")
 
     def test_preinstalled_module_cannot_satisfy_the_lock(self):
         with tempfile.TemporaryDirectory() as directory:
