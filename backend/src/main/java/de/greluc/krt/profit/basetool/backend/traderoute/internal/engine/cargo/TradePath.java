@@ -147,6 +147,18 @@ record TradePath(
     return paths;
   }
 
+  @NotNull
+  static TradePath retained(@NotNull CargoLot lot, int end, int remaining) {
+    return new TradePath(
+        lot.commodity(),
+        lot.buyStop(),
+        end,
+        lot.purchasePrice(),
+        lot.purchasePrice(),
+        BOUGHT,
+        remaining);
+  }
+
   long margin() {
     return salePrice - purchasePrice;
   }

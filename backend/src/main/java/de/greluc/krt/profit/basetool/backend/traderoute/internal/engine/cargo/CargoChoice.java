@@ -156,17 +156,23 @@ record CargoChoice(
     kinds.forEach((purchase, lot) -> {
       int firstPath = paths.size();
       paths.addAll(TradePath.fromAboard(lot, stops, held.openFrom()));
+      // The zero-margin path reserves space on the same ship to the end of the route.
+      Integer remaining = held.retained().get(lot.commodity());
+      if (remaining != null) {
+        paths.add(TradePath.retained(lot, stops.size(), remaining));
+      }
       aboard.add(
           new Aboard(
               firstPath,
               paths.size(),
+              remaining != null,
               held.ships().stream().map(plan -> scuOf(plan, purchase, held)).toList()));
     });
     TradePath.along(stops).stream()
         .filter(path -> path.buyStop() >= held.openFrom())
         .forEach(paths::add);
     return new CargoChoice(
-        stops.size(),
+        held.retained().isEmpty() ? stops.size() : stops.size() + 1,
         holds,
         paths,
         wholeHolds(holds, paths),
@@ -211,9 +217,11 @@ record CargoChoice(
    *
    * @param firstPath the first of its paths
    * @param endPath the path after its last one
+   * @param partial whether some units have to remain aboard
    * @param scu how much of it each ship has
    */
-  record Aboard(int firstPath, int endPath, @NotNull @Unmodifiable List<Integer> scu) {
+  record Aboard(
+      int firstPath, int endPath, boolean partial, @NotNull @Unmodifiable List<Integer> scu) {
 
     /** Copies the list. */
     Aboard {

@@ -256,6 +256,13 @@ final class BudgetProgram {
         .sum();
   }
 
+  private int mostAvailable(int ship, int index) {
+    TradePath path = paths.get(index);
+    return Math.min(
+        choice.most().get(ship).get(index),
+        Math.min(ledger.stockLeft(path), ledger.demandLeft(path)));
+  }
+
   /**
    * Sets up the amount of every path on every ship with all their limits.
    *
@@ -270,10 +277,7 @@ final class BudgetProgram {
       for (int index = 0; index < paths.size(); index++) {
         TradePath path = paths.get(index);
         program.variable(
-            profitWeight * choice.worth(path) / MONEY_UNIT,
-            Math.min(
-                choice.most().get(ship).get(index),
-                Math.min(ledger.stockLeft(path), ledger.demandLeft(path))));
+            profitWeight * choice.worth(path) / MONEY_UNIT, mostAvailable(ship, index));
       }
     }
     if (seed != null) {
@@ -318,6 +322,11 @@ final class BudgetProgram {
   /** Makes a ship sell all of what it has aboard: no more than that, and no less. */
   private void sellAll(
       @NotNull LinearProgram program, int ship, @NotNull CargoChoice.Aboard aboard) {
+    if (aboard.partial()) {
+      for (int path = aboard.firstPath(); path < aboard.endPath(); path++) {
+        program.whole(variable(ship, path));
+      }
+    }
     for (int sign = 1; sign >= -1; sign -= 2) {
       Terms terms = new Terms(aboard.endPath() - aboard.firstPath());
       for (int path = aboard.firstPath(); path < aboard.endPath(); path++) {
@@ -351,12 +360,8 @@ final class BudgetProgram {
       Terms carried = new Terms(group.size() + 1);
       long total = 0;
       for (int index : group) {
-        TradePath path = paths.get(index);
         carried.add(variable(ship, index), 1);
-        total +=
-            Math.min(
-                choice.most().get(ship).get(index),
-                Math.min(ledger.stockLeft(path), ledger.demandLeft(path)));
+        total += mostAvailable(ship, index);
       }
       if (slots > 0) {
         int present = program.indicator();

@@ -102,6 +102,24 @@ class UnderwayRouteTest {
   }
 
   @Test
+  void scarceDemandFreesTwoSmallerHoldsWhenTheyCanCarryMoreTogether() {
+    var market = stops().buys(1, ORE, 150, 2).sells(1, GAS, 50, 18).buys(2, GAS, 90, 18);
+    var aboard =
+        new Underway(
+            null, List.of(new Underway.Cargo(id(ORE), List.of(2, 1, 1), 10_000)), List.of());
+    RouteQuery request = query(ship(10, null), ship(9, null), ship(9, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    RouteEditor editor = editor(market, limited, aboard, 1, 2);
+    var planned = editor.replan().lots();
+    assertThat(planned)
+        .containsExactlyInAnyOrder(
+            new RouteLot(id(ORE), 0, 1, List.of(0, 1, 1), 10_000, 15_000),
+            new RouteLot(id(GAS), 1, 2, List.of(0, 9, 9), 5_000, 9_000));
+    assertThat(editor.holdBefore(new HeldLots(1, List.of())).lots())
+        .containsExactlyInAnyOrderElementsOf(planned);
+  }
+
+  @Test
   void aLimitedConvoyFreesTheLargerHoldWhenDemandIsScarce() {
     var market = stops().buys(1, ORE, 150, 1).sells(1, GAS, 50, 10).buys(2, GAS, 90, 10);
     var aboard =
@@ -214,6 +232,21 @@ class UnderwayRouteTest {
 
     assertThat(editor.holdBefore(new HeldLots(3, List.of())).lots())
         .containsExactly(lot(ORE, 0, 3, 30, 100, 150));
+  }
+
+  @Test
+  void withoutALimitTheOnwardEstimateKeepsTheConvoyLoadingTime() {
+    var market = stops().sells(1, GAS, 50, 10).buys(2, GAS, 90, 10);
+    var aboard =
+        new Underway(null, List.of(new Underway.Cargo(id(ORE), List.of(10, 0), 10_000)), List.of());
+    RouteQuery request = query(ship(10, null), ship(10, null)).withUnderway(aboard);
+    var unlimited = request.withCommodities(request.commodities().withMaxDistinctCommodities(0));
+    var ground = RouteGround.of(unlimited, market.snapshot(), HandMadeMarket.legs());
+    var order = ground.market().orderOf(List.of(Underway.ABOARD, id(1)));
+    var plan = new GivenOrders(ground, () -> false).replan(order);
+    var flights = new OnwardFlights(ground);
+    var estimate = flights.bestFrom(plan, false).orElseThrow();
+    assertThat(flights.bestFrom(plan, true)).contains(estimate);
   }
 
   @Test

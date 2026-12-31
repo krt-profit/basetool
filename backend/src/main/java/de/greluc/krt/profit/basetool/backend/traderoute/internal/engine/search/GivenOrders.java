@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoHold;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlanner;
@@ -51,7 +52,9 @@ final class GivenOrders {
   EvaluatedRoute replan(@NotNull StopOrder order) {
     LoadedHolds loaded = ground.evaluator().loaded();
     if (loaded != null) {
-      return beyond(order, loaded.sold(offersAlong(order), nothing(holds().size())));
+      List<CargoPlan> plans = loaded.replan(offersAlong(order), planner);
+      return trimmed(
+          order, plans, loaded.holdsFor(plans), boughtBefore(Underway.NEXT_LANDING, plans));
     }
     return trimmed(order, ground.evaluator().payablePlans(order), holds(), nothing(holds().size()));
   }
@@ -84,6 +87,10 @@ final class GivenOrders {
    */
   @NotNull
   EvaluatedRoute beyond(@NotNull StopOrder order, @NotNull HeldCargo held) {
+    LoadedHolds loaded = ground.evaluator().loaded();
+    if (held.openFrom() == Underway.NEXT_LANDING && loaded != null && loaded.canShareDemand()) {
+      return replan(order);
+    }
     List<CargoHold> holds = ground.evaluator().holdsFor(held.ships());
     List<CargoPlan> plans = planner.planBeyond(offersAlong(order), holds, held);
     return trimmed(order, plans, holds, boughtBefore(held.openFrom(), plans));

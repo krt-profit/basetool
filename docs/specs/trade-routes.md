@@ -1642,8 +1642,9 @@ need the plan itself, so they wait until the route is planned anew.
   time; the dialog shows "Zeitlimit … · bisher …". Under fastest, candidates rank by profit per
   hour; the dialog shows "Mindestgewinn: x von y aUEC", then "Mindestgewinn erreicht", and marks
   candidates that reach it "erreicht Mindestgewinn".
-- In a convoy a hint says that the onward estimate uses the combined hold and cash while "Bis hier"
-  is exact per ship.
+- In a convoy a hint explains that "Bis hier" is exact per ship. With a distinct commodity limit,
+  the displayed onward estimate also respects each ship's hold and cash. With zero, it uses the
+  combined hold and cash.
 - A head line shows the route now: Gewinn · Dauer · aUEC/h · n Stopps.
 
 **Acceptance**

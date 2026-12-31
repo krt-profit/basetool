@@ -64,8 +64,9 @@ final class OnwardFlights {
   @NotNull
   Optional<OnwardHop> bestFrom(@NotNull EvaluatedRoute route, boolean exact) {
     int from = route.order().at(route.order().size() - 1);
-    List<CargoHold> ships =
-        exact ? ground.evaluator().holdsAfter(route) : ground.evaluator().holds();
+    var evaluator = ground.evaluator();
+    boolean byShip = exact && evaluator.holds().getFirst().maxDistinctCommodities() > 0;
+    List<CargoHold> ships = byShip ? evaluator.holdsAfter(route) : evaluator.holds();
     CargoHold purse = ground.evaluator().purseAfter(route);
     RouteGoal goal = ground.goal();
     OnwardHop best = null;
@@ -83,7 +84,7 @@ final class OnwardFlights {
           || goal.rate(route.profit() + limit, route.seconds() + travel) <= bestRate) {
         continue;
       }
-      EvaluatedRoute flown = fly(hop, purse, ships, travel, exact);
+      EvaluatedRoute flown = fly(hop, purse, ships, travel, byShip);
       double seconds = route.seconds() + flown.seconds();
       double rate = goal.rate(route.profit() + flown.profit(), seconds);
       if (flown.profit() > 0 && !goal.isExceededBy(seconds) && rate > bestRate) {
@@ -110,22 +111,17 @@ final class OnwardFlights {
       @NotNull CargoHold purse,
       @NotNull List<CargoHold> ships,
       double travel,
-      boolean exact) {
+      boolean byShip) {
     var offers = ground.evaluator().offersAlong(hop);
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, purse), ships);
-    boolean pooled = true;
-    for (int i = 0; exact && i < ships.size(); i++) {
-      if (!ships.get(i).fits(plans.get(i))) {
-        plans = planner.planWithinBudgets(offers, ships);
-        pooled = false;
-        break;
-      }
+    if (byShip && !RouteEvaluator.canCarry(ships, plans)) {
+      plans = planner.planWithinBudgets(offers, ships);
     }
     CargoTrim cargo =
         new CargoTrim(
             ground.goal(),
             hop,
-            new CargoAboard(ground.clock(), hop, plans, travel, pooled ? List.of(purse) : ships));
+            new CargoAboard(ground.clock(), hop, plans, travel, byShip ? ships : List.of(purse)));
     if (ground.goal().trims()) {
       cargo.run(
           new CargoCeiling(ground.clock(), ground.goal(), hop, travel),
