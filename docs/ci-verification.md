@@ -57,5 +57,27 @@ receiver. The Ops automation dashboard shows completeness, age, failures and ver
 Review the original run privately. No alert indicates permission to change rules or deploy.
 Do not clear an incident solely because the 24-hour change window elapsed. Document the
 decision, reproduce the verification from trusted inputs and confirm a fresh complete result
-with all six subjects verified and the resolution delivered. Rehearse delivery with the isolated
-fixture before enabling a host timer.
+with all six subjects verified. For a live alert, confirm that operations received the
+resolution. Rehearse delivery with the isolated fixture before enabling a host timer.
+
+### First installation in 1.31.0
+
+The December 2026 `origins` finding in [#4265](https://github.com/krt-profit/basetool/issues/4265)
+predates production collection. Only for this finding, while the collector has never been
+installed and the host never observed the failure, use the following evidence before release.
+
+1. Establish that production never raised this alert. A stopped timer or missing email alone
+   does not establish that. If the history is uncertain, keep the incident open.
+2. Review the original changes and reproduce the full 24-hour input comparison, including
+   reverts, from trusted main. Require a fresh successful protected run on the candidate
+   with complete evidence, an explicit `origins` pass and all six subjects verified.
+3. Replay the actual failed and subsequent successful GitHub observations in order through
+   `collect_verification` in [the collector](../scripts/ci_metrics.py). Pass the previous
+   output into the next observation. Require availability, six verified subjects and a
+   transition from 1 to 0 for `basetool_ci_verification_failed{category="origins"}`.
+   Record the run IDs, revisions, observation times, input review and recovery decision.
+
+This closes the technical finding without a retrospective email. It grants no release or
+deployment approval. Keep the delivery check open. Once the collector is installed, follow
+the [commissioning steps](RELEASE_1.31.0_PRODUCTION_RUNBOOK.md#verification-monitoring).
+The ordinary delivery requirement applies to every live alert.
