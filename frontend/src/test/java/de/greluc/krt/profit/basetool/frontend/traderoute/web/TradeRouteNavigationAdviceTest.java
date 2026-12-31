@@ -72,7 +72,9 @@ class TradeRouteNavigationAdviceTest {
 
     expose(member());
 
-    assertThat(model).containsEntry("tradeRoutesEnabled", true);
+    assertThat(model)
+        .containsEntry("tradeRoutesMember", true)
+        .containsEntry("tradeRoutesEnabled", true);
     assertThat(String.valueOf(model.get("flightTopic"))).endsWith(MEMBER);
   }
 
@@ -83,6 +85,7 @@ class TradeRouteNavigationAdviceTest {
 
     expose(mock(OidcUser.class));
 
+    assertThat(model).containsEntry("tradeRoutesMember", true);
     assertNothingShown();
   }
 
@@ -93,6 +96,7 @@ class TradeRouteNavigationAdviceTest {
 
     expose(mock(OidcUser.class));
 
+    assertThat(model).containsEntry("tradeRoutesMember", false);
     assertNothingShown();
     verifyNoInteractions(featureState);
   }

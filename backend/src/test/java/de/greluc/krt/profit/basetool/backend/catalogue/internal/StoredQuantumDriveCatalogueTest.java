@@ -94,13 +94,14 @@ class StoredQuantumDriveCatalogueTest {
     cooler.setShipTypeId(typeId);
     cooler.setGameItemId(UUID.randomUUID());
 
-    when(ports.findByShipTypeIdIn(Set.of(typeId)))
+    when(ports.findCandidatesTaking(Set.of(typeId), "quantumdrive"))
         .thenReturn(List.of(nested, empty, filled, cooler));
     assertThat(catalogue.portsOf(Set.of(typeId)))
         .isEqualTo(Map.of(typeId, new QuantumDrivePort(DRIVES, 1, 2, filled.getGameItemId())));
 
     empty.setMaxSize(3);
-    when(ports.findByShipTypeIdIn(Set.of(typeId))).thenReturn(List.of(nested, empty));
+    when(ports.findCandidatesTaking(Set.of(typeId), "quantumdrive"))
+        .thenReturn(List.of(nested, empty));
     assertThat(catalogue.portsOf(Set.of(typeId)))
         .isEqualTo(Map.of(typeId, new QuantumDrivePort(DRIVES, null, 3, null)));
   }
@@ -112,7 +113,8 @@ class StoredQuantumDriveCatalogueTest {
     UUID withoutTree = UUID.randomUUID();
     ShipTypeLoadoutPort cooler = port("Cooler");
     cooler.setShipTypeId(withTree);
-    when(ports.findByShipTypeIdIn(Set.of(withTree, withoutTree))).thenReturn(List.of(cooler));
+    when(ports.findCandidatesTaking(Set.of(withTree, withoutTree), "quantumdrive"))
+        .thenReturn(List.of(cooler));
 
     assertThat(catalogue.portsOf(Set.of(withTree, withoutTree)))
         .isEqualTo(Map.of(withTree, QuantumDrivePort.NONE));

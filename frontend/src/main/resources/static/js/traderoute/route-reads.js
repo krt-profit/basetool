@@ -33,6 +33,15 @@ export const RATINGS = '/api/proxy/trade-routes/ratings';
 const CHOICES = '/api/proxy/trade-routes/choices';
 
 /**
+ * Reads the switch even while the route tool is off.
+ *
+ * @returns {Promise<boolean>} whether the tool is on
+ */
+export async function readRouteSwitch() {
+    return (await krtFetch.getJson('/api/proxy/trade-routes/state')) === true;
+}
+
+/**
  * Reads what a route can name and the member's ships.
  *
  * @returns {Promise<RouteChoices>} the choices

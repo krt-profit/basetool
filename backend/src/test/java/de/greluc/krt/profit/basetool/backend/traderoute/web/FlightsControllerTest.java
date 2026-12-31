@@ -85,9 +85,7 @@ class FlightsControllerTest {
 
   @Test
   void aFlightIsStartedMovedMarkedAbandonedAndListed() throws Exception {
-    perform(get(FLIGHT), "")
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_NO_FLIGHT"));
+    perform(get(FLIGHT), "").andExpect(status().isNoContent());
     String id =
         JsonPath.read(
             start("")
@@ -128,7 +126,10 @@ class FlightsControllerTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    perform(get(FLIGHT), "").andExpect(status().isNotFound());
+    perform(get(FLIGHT), "").andExpect(status().isNoContent());
+    perform(post(flight + "/position"), "{\"fromStep\":1,\"toStep\":2,\"stepCounter\":1}")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_NO_FLIGHT"));
 
     String listed =
         perform(get(HISTORY), "")
@@ -241,7 +242,7 @@ class FlightsControllerTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_JOB_EXPIRED"));
 
-    perform(get(FLIGHT), "").andExpect(status().isNotFound());
+    perform(get(FLIGHT), "").andExpect(status().isNoContent());
   }
 
   @Test
@@ -269,7 +270,7 @@ class FlightsControllerTest {
     perform(post(FLIGHT), body)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_FLIGHT_START_USED"));
-    perform(get(FLIGHT), "").andExpect(status().isNotFound());
+    perform(get(FLIGHT), "").andExpect(status().isNoContent());
   }
 
   @Test

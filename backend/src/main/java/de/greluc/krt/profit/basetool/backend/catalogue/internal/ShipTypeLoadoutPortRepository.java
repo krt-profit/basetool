@@ -137,6 +137,35 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   List<ShipTypeLoadoutPort> findByShipTypeIdIn(Collection<UUID> shipTypeIds);
 
   /**
+   * Reads every port taking the item type and at most one other port per tree. The latter
+   * distinguishes a tree without a matching port from a ship type with no tree.
+   *
+   * @param shipTypeIds the ship types
+   * @param type the item type in lower case, without a subtype
+   * @return the candidate ports and evidence of each tree, in no particular order
+   */
+  @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
+  @Query(
+      value =
+          """
+          SELECT port.* FROM ship_type_loadout_port port
+          WHERE port.id IN (
+            SELECT DISTINCT ON (
+              p.ship_type_id,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM unnest(p.types) AS taken
+                WHERE lower(split_part(taken, '.', 1)) = :type
+              ) THEN p.id END
+            ) p.id
+            FROM ship_type_loadout_port p
+            WHERE p.ship_type_id IN :ids
+          )
+          """,
+      nativeQuery = true)
+  List<ShipTypeLoadoutPort> findCandidatesTaking(
+      @Param("ids") Collection<UUID> shipTypeIds, @Param("type") String type);
+
+  /**
    * Finds the ship types whose port tree has a port for an item type. A ship type without a tree
    * counts when UEX flags it quantum capable.
    *

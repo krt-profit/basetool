@@ -277,7 +277,7 @@ export class MapRoute {
         const isRated = Boolean(this.opened?.plan && this.opened.rated);
         if (isRated === this.isRated) return;
         this.isRated = isRated;
-        if (isRated) this.ratings.show(this, []);
+        if (isRated) this.ratings.show(this, [], true);
         else this.ratings.hide(this);
     }
 

@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionFlights;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -36,6 +37,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -101,7 +103,7 @@ public class MissionFlightsController {
    *
    * @param missionId the mission
    * @param routeId the route
-   * @return the flight
+   * @return the flight or 204 when nobody flies the route
    */
   @GetMapping("/flight")
   @Operation(
@@ -109,14 +111,14 @@ public class MissionFlightsController {
       description = "Every reader of the mission sees it; it says what the caller may do.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The running flight."),
+    @ApiResponse(responseCode = "204", description = "Nobody flies the route.", content = @Content),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller may not see the mission."),
-    @ApiResponse(
-        responseCode = "404",
-        description = "The tool is off, there is no such route or nobody flies it.")
+    @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route.")
   })
-  public MemberFlight showMissionFlight(@PathVariable UUID missionId, @PathVariable UUID routeId) {
-    return flights.show(missionId, routeId);
+  public ResponseEntity<MemberFlight> showMissionFlight(
+      @PathVariable UUID missionId, @PathVariable UUID routeId) {
+    return CurrentFlight.read(() -> flights.show(missionId, routeId));
   }
 
   /**

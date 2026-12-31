@@ -1988,7 +1988,8 @@ label is in both message bundles. Phone means up to 768 px.
 - `GET /api/v1/trade-routes/choices` gives the page what a request can name on the current data version,
   with the limits of a request; `GET /api/v1/trade-routes/choices/ships` the ship types and the member's
   hangar ships with their hold and drive, a ship that cannot fly with its reason. Both are the caller's
-  own view.
+  own view. Drive selection reads the candidate ports and at most one other port per tree to
+  distinguish a missing loadout from one without a quantum drive slot.
 
 **Acceptance**
 
@@ -3789,6 +3790,9 @@ and channel shows the same state. The decision is recorded in
 
 #### REQ-TRADE-135 — A member holds at most one personal flight
 
+- The planner checks for a running personal flight with `GET /api/v1/trade-routes/flight`.
+  An authorised read with no current flight returns `204 No Content`. The Exchange API keeps
+  `404 TRADE_ROUTE_NO_FLIGHT`. Requests to change a missing flight still fail.
 - "Losfliegen" while a personal flight runs asks "Laufenden Flug abbrechen?" first; confirming
   ends the running flight as abandoned and starts the new one in one request that names the running
   flight. A start without that name while one runs answers `409` and changes nothing.
@@ -3863,6 +3867,8 @@ and channel shows the same state. The decision is recorded in
 
 #### REQ-TRADE-137 — Fleet crews fly a mission flight, managers end it, every reader watches
 
+- The planner's internal read of the current mission flight returns `204 No Content` when
+  the reader has access and no flight is running. Access checks still apply before this answer.
 - A **fleet crew** (the responsible users, without an entry the ship's owner, and the crews of the
   fleet's mission units) and every
   mission manager ticks any ship's loading jobs, sets the position, marks, edits, appends, undoes
@@ -5638,7 +5644,10 @@ backend's registry where the backend publishes, under the section-map parity of 
 - A route of a mission that is over shows no ratings (REQ-TRADE-197), so the map reads none for it until
   the mission is opened again.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
-  (REQ-TRADE-168).
+  (REQ-TRADE-168). The map requests no ratings for a viewer outside the permitted roles.
+  When the tool was unavailable on page load or a read is refused, the map checks the switch
+  before requesting ratings again, including on return, reconnection or a route data update.
+  The web proxy exposes only the switch to permitted roles and marks the answer `no-store`.
 
 **Acceptance**
 

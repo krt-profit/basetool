@@ -387,6 +387,7 @@
 /api/proxy/trade-routes/shared POST -> StoredRouteProxyController#share gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared/open POST -> StoredRouteProxyController#openShared gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/shared/{routeId} DELETE -> StoredRouteProxyController#revoke gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/state GET -> TradeRouteStateProxyController#state gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/stop-overheads GET -> RouteJobProxyController#stopOverheads gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/stop-overheads PUT -> RouteJobProxyController#replaceStopOverheads gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/unit GET -> UnitRouteProxyController#list gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no

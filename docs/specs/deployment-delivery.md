@@ -580,7 +580,10 @@ the owner's decision of 2026-09-25). When the promoted `keycloak-spi` digest mov
    the edge — keycloak, the re-pinned app services, the units the config replaced — and, through
    `Requires=`, what requires them; then every stack unit is **started** in dependency order and
    waited for (`Notify=healthy`). Keycloak's start re-runs the provider build on the new JAR before
-   backend starts. **The frontend starts before ingest**, which it does not require, so members do
+   backend starts. Production Keycloak opens its application and management ports only after
+   bootstrap (`--server-async-bootstrap=false`). The management probe must still receive a
+   successful `/health/ready` before dependent services start.
+   **The frontend starts before ingest**, which it does not require, so members do
    not wait for ingest's start. **The edge starts first and the window never stops it** (`edge db-backend
    db-keycloak redis-session redis-shared keycloak backend frontend ingest acme`; a re-defined edge is
    restarted on its own before the stop, REQ-OPS-061): it serves the maintenance page while the

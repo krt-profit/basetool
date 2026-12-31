@@ -196,8 +196,13 @@ class MissionRoutesControllerTest {
     String flight = path("/" + id + "/flight");
 
     perform(manager, post(flight), "{}").andExpect(status().isBadRequest());
-    perform(manager, get(flight), "").andExpect(status().isNotFound());
+    perform(manager, get(flight), "").andExpect(status().isNoContent());
+    perform(manager, get(path("/" + UUID.randomUUID() + "/flight")), "")
+        .andExpect(status().isNotFound());
     perform(manager, post(flight), "{\"startId\":\"" + startId + "\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startId").value(startId.toString()));
+    perform(manager, get(flight), "")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.startId").value(startId.toString()));
   }

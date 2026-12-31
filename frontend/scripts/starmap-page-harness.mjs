@@ -414,6 +414,7 @@ export async function open({
     element('starmap-details').hidden = true;
     element('starmap-updates').hidden = true;
     element('starmap').dataset.hangarTopic = 'hangar:me';
+    element('starmap-route').dataset.ratingsEnabled = 'true';
     element('starmap-places').dataset.sheet = 'half';
     element('starmap-details').dataset.sheet = 'half';
     /** The history of the browser: the addresses, the last one on screen. */

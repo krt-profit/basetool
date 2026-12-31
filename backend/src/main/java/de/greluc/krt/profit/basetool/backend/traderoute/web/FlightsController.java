@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWr
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -46,6 +47,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -79,20 +81,24 @@ public class FlightsController {
    * Shows the caller's flight.
    *
    * @param memberId the caller
-   * @return the flight
+   * @return the flight or 204 when the caller has none
    */
   @GetMapping
   @Operation(summary = "Show the route the caller flies.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The flight."),
+    @ApiResponse(
+        responseCode = "204",
+        description = "The caller has no flight.",
+        content = @Content),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(
         responseCode = "403",
         description = "The caller is no member or may only watch the flight."),
-    @ApiResponse(responseCode = "404", description = "The tool is off, or TRADE_ROUTE_NO_FLIGHT.")
+    @ApiResponse(responseCode = "404", description = "The tool is off.")
   })
-  public MemberFlight showFlight(@CurrentUserId UUID memberId) {
-    return changes.show(memberId);
+  public ResponseEntity<MemberFlight> showFlight(@CurrentUserId UUID memberId) {
+    return CurrentFlight.read(() -> changes.show(memberId));
   }
 
   /**

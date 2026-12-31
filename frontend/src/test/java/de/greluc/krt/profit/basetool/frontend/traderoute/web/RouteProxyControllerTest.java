@@ -501,7 +501,7 @@ class RouteProxyControllerTest {
 
   @Test
   void aMemberWithoutAFlightLeavesNoContent() {
-    server.enqueue(problem(404, "TRADE_ROUTE_NO_FLIGHT"));
+    server.enqueue(new MockResponse().setResponseCode(204));
 
     ResponseEntity<Object> none = flights.current();
 

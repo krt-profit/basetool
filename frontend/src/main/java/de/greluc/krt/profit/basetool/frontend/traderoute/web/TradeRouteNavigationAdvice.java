@@ -49,9 +49,8 @@ public class TradeRouteNavigationAdvice {
   private final FrontendAuthHelperService authHelper;
 
   /**
-   * Exposes {@code tradeRoutesEnabled}, {@code true} for a member on a rendered page while the tool
-   * is on, and {@code flightTopic}, the live-sync room of the member's flight, else {@code null}.
-   * Only the roles the backend's state read admits ask for the switch.
+   * Exposes membership, tool availability and the live-sync room of a member's flight. Only the
+   * roles the backend's state read admits ask for the switch.
    *
    * @param request the current request, whose handler decides whether a layout is rendered
    * @param principal the signed-in member
@@ -62,10 +61,10 @@ public class TradeRouteNavigationAdvice {
       @NotNull HttpServletRequest request,
       @AuthenticationPrincipal @Nullable OidcUser principal,
       @NotNull Model model) {
-    boolean enabled =
-        LayoutContextLoader.needsLayoutModel(request)
-            && authHelper.isKrtMemberOrAdmin()
-            && featureState.enabled();
+    boolean member =
+        LayoutContextLoader.needsLayoutModel(request) && authHelper.isKrtMemberOrAdmin();
+    boolean enabled = member && featureState.enabled();
+    model.addAttribute("tradeRoutesMember", member);
     model.addAttribute("tradeRoutesEnabled", enabled);
     model.addAttribute(FLIGHT_TOPIC, enabled ? flightTopic(principal) : null);
   }

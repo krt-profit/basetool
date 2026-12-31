@@ -70,8 +70,17 @@ final class P4kUnstorableTextScan extends FilterInputStream {
   @Override
   public int read(byte @NotNull [] target, int offset, int length) throws IOException {
     int count = super.read(target, offset, length);
-    for (int i = 0; i < count; i++) {
-      scan(target[offset + i]);
+    int end = offset + count;
+    int i = offset;
+    while (i < end && !found) {
+      if (matched == 0) {
+        while (i < end && target[i] != ESCAPE[0]) {
+          i++;
+        }
+      }
+      if (i < end) {
+        scan(target[i++]);
+      }
     }
     return count;
   }

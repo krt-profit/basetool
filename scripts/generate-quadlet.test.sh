@@ -297,6 +297,9 @@ expect "the same mount with :ro passes" \
 expect "a data mount outside the config tree stays writable" \
   'print(g._volume("/var/log/basetool/keycloak:/var/log/keycloak", "keycloak"))' \
   '/var/log/basetool/keycloak:/var/log/keycloak'
+expect "production keycloak opens its ports only after bootstrap" \
+  'files, _ = g.generate(); print(files["quadlet/systemd/keycloak.container"])' \
+  '--server-async-bootstrap=false'
 expect_not "the production keycloak unit no longer mounts realm-export.json -- prod runs start, never --import-realm" \
   'files, _ = g.generate(); print(files["quadlet/systemd/keycloak.container"])' \
   'realm-export.json'

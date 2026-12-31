@@ -52,7 +52,12 @@ const OWN_FLIGHT = {
 extendMap((map) => {
     const section = part('starmap-route');
     readOnReturn(readFlightsOnReturn);
-    const ratings = new RatingsOfToday(map, section.dataset.liveSyncTopic, timers);
+    const { liveSyncTopic, ratingsEnabled } = section.dataset;
+    const ratings = new RatingsOfToday(map, timers, {
+        ownTopic: liveSyncTopic,
+        allowed: ratingsEnabled !== undefined,
+        enabled: ratingsEnabled === 'true',
+    });
     new MapRatings(map, ratings);
     return new MapRoute(
         { section, title: part('starmap-route-title'), body: part('starmap-route-body') },

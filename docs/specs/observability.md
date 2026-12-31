@@ -943,8 +943,10 @@ rule — no blanket "everything is masked" claim:
 - **Keycloak file log** (`app="keycloak"`) — masked **in the shipper** (Alloy stages scrub
   `username=`, `ipAddress=`, `identity_provider_identity=` — the Discord username on broker events —
   and every e-mail address before ingestion; the error events Keycloak logs at INFO can carry
-  `email=` and the brokered identity). Besides `KeycloakErrorRateHigh`, which counts
-  `ERROR` lines, **`KeycloakBackendTruststoreUnreadable`** (warning) reads this stream: it fires on
+  `email=` and the brokered identity). `KeycloakErrorRateHigh` and the *Keycloak errors* panel
+  select the `ERROR` severity after the timestamp and optional trace context. An event name
+  or message containing “error” at another level stays out of both. The log retains those events.
+  **`KeycloakBackendTruststoreUnreadable`** (warning) also reads this stream. It fires on
   the SPI's `Failed to load the backend truststore` `WARN`, written once per Keycloak start that
   cannot read `KRT_BACKEND_TRUSTSTORE_PATH`, and holds for 30 minutes after it
   (`count_over_time(…[30m]) > 0`, `for: 0m`) — the precheck then fails open (REQ-SEC-022).
