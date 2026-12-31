@@ -34,6 +34,7 @@ RUBRIC: dict[str, str] = {
 SERVICE_IMAGES: tuple[str, ...] = ("backend", "frontend", "ingest", "keycloak")
 
 SBOM_MODULES: tuple[str, ...] = ("backend", "frontend", "ingest", "keycloak-spi")
+PR_BODY_LIMIT = 65_536
 
 
 def changelog_section(tag: str, path: str) -> str:
@@ -103,6 +104,26 @@ def image_and_sbom_footer(version: str, registry: str, owner: str) -> str:
     )
 
 
+def pr_preview(tag: str, section: str, footer: str, link: str) -> str:
+    """Keep the merge instructions and artifact list even when the notes need a link."""
+    intro = (
+        f"Automated release preparation for **{tag}**.\n\n"
+        f"Merging this PR creates the {tag} tag at the merge commit and publishes\n"
+        "the GitHub Release plus the signed multi-arch images. Closing it without\n"
+        "merging cancels the release (no tag is created).\n\n"
+        "---\n\n### Release notes preview\n\n"
+    )
+    if len(intro + section + footer + "\n") > PR_BODY_LIMIT:
+        section = (
+            "The full notes exceed the PR description limit. "
+            f"Review [{tag} in CHANGELOG.md]({link}) before merging."
+        )
+    body = intro + section + footer
+    if len(body + "\n") > PR_BODY_LIMIT:
+        raise ValueError("Release instructions and artifact list exceed the PR description limit")
+    return body
+
+
 def main() -> None:
     """Parse arguments and print the release body (changelog section + footer)."""
     parser = argparse.ArgumentParser(
@@ -119,12 +140,17 @@ def main() -> None:
     parser.add_argument("--version", help="OCI image tag (git tag without 'v').")
     parser.add_argument("--registry", help="Container registry host, e.g. ghcr.io.")
     parser.add_argument("--owner", help="GHCR/GitHub owner, e.g. krt-profit.")
+    parser.add_argument("--preview-link", help="Render the PR preview with this changelog URL.")
     args = parser.parse_args()
 
-    parts = [changelog_section(args.tag, args.changelog)]
+    section = changelog_section(args.tag, args.changelog)
+    footer = ""
     if args.version and args.registry and args.owner:
-        parts.append(image_and_sbom_footer(args.version, args.registry, args.owner))
-    print("\n\n".join(parts))
+        footer = "\n\n" + image_and_sbom_footer(args.version, args.registry, args.owner)
+    if args.preview_link:
+        print(pr_preview(args.tag, section, footer, args.preview_link))
+    else:
+        print(section + footer)
 
 
 if __name__ == "__main__":

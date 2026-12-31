@@ -144,23 +144,13 @@ jobs:
         env:
           TAG: ${{ steps.ver.outputs.tag }}
           VERSION: ${{ steps.ver.outputs.version }}
+          BRANCH: ${{ steps.ver.outputs.branch }}
         run: |
           set -euo pipefail
           body="$(mktemp)"
-          {
-            echo "Automated release preparation for **${TAG}**."
-            echo ""
-            echo "Merging this PR creates the ${TAG} tag at the merge commit and publishes"
-            echo "the GitHub Release plus the signed multi-arch images. Closing it without"
-            echo "merging cancels the release (no tag is created)."
-            echo ""
-            echo "---"
-            echo ""
-            echo "### Release notes preview"
-            echo ""
-            python3 .github/scripts/extract_release_notes.py "${TAG}" CHANGELOG.md \
-              --version "${VERSION}" --registry "${REGISTRY}" --owner "${IMAGE_OWNER}"
-          } > "$body"
+          python3 .github/scripts/extract_release_notes.py "${TAG}" CHANGELOG.md \
+            --version "${VERSION}" --registry "${REGISTRY}" --owner "${IMAGE_OWNER}" \
+            --preview-link "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${BRANCH}/CHANGELOG.md" > "$body"
           echo "path=${body}" >> "$GITHUB_OUTPUT"
 
       - name: Authorize maintenance
