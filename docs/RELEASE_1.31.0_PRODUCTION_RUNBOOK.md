@@ -20,6 +20,20 @@ that role in the app.
 **1.31.0 has no software rollback.** Its migrations drop and rewrite columns that 1.30.4 reads. Once they
 ran, the way back to 1.30.4 is the backup of step 3 in section 2, and nothing else.
 
+## Verification monitoring
+
+Before publication, follow the [first installation procedure](ci-verification.md#first-installation-in-1310)
+for the December `origins` finding. Preserve the technical recovery record across subsequent
+release checks. Repeat the fresh protected verification on each required revision. Do not
+reopen that historical finding merely because the host is now collecting new observations.
+Investigate any new failure separately.
+
+After the observability role below is installed, verify the production timer, public results
+and dashboard. With separate authorization, exercise the operations email route and record
+receipt times for the warning and its resolution in the restricted operations record.
+Keep [#4583](https://github.com/krt-profit/basetool/issues/4583) and the delivery step in
+[#4265](https://github.com/krt-profit/basetool/issues/4265) open until both receipts are confirmed.
+
 ## Hosts in scope
 
 Before each dispatch, the operations team records when and how it verified the state of testing.

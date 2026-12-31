@@ -5667,5 +5667,9 @@ show failures, verified subjects and age. Keep confirmed alarms through observat
 - [ ] Critical verification failures persist for five minutes before notification. Warn on
   missing evidence for 45 minutes or age over nine hours for five minutes. Route to operations
   email with recovery messages. Verify alert cases using synthetic fixtures.
+- [ ] After installing the production collector for 1.31.0, demonstrate receipt of both a
+  warning and its resolution in a separately authorized exercise. Keep delivery open until
+  operations confirms both messages. The pre-installation replay under REQ-OPS-087 proves
+  only the change in verification status.
 
 See [verification monitoring](../ci-verification.md) and REQ-OPS-087.

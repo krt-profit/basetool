@@ -5398,6 +5398,11 @@ six image indexes. A manual dispatch has the same scope. The workflow loads no P
   failed verifications and fewer than six verified subjects never count as complete success.
 - [ ] Verify and exercise each signal, including missing and restored evidence, without host
   credentials. The [runbook](../ci-verification.md) defines thresholds, owner and recovery.
+- [ ] For the December 2026 `origins` finding only, before the first production collector
+  installation in 1.31.0, document technical recovery from a fresh complete protected run,
+  the full input review and a replay of the actual failure and recovery. No retrospective
+  email is required for a signal the host never observed. Verify delivery separately under
+  [REQ-OBS-032](observability.md#req-obs-032--distinguish-incomplete-evidence-from-failed-checks).
 
 **Related** REQ-OPS-086, REQ-OBS-032 and ADR-0519.
 
