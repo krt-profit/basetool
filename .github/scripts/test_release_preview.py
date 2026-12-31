@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Exercise the PR preview and publication with the actual release workflow steps."""
 
 import os
