@@ -361,23 +361,7 @@ final class RouteInstances {
 
   /** The same request without some commodities. */
   static RouteQuery excluding(RouteQuery query, Set<UUID> commodities) {
-    return new RouteQuery(
-        query.ships(),
-        query.maxStops(),
-        query.roundTrip(),
-        query.startTerminalId(),
-        query.endTerminalId(),
-        query.objective(),
-        query.timeLimit(),
-        query.minimumProfit(),
-        query.places(),
-        query.forcedTerminalIds(),
-        query.excludedTerminalIds(),
-        query.pinnedPositions(),
-        query.commodities().withExcludedIds(commodities),
-        query.offers(),
-        query.overheads(),
-        query.plannedRuns());
+    return query.withCommodities(query.commodities().withExcludedIds(commodities));
   }
 
   /** The same request, flown several times. */

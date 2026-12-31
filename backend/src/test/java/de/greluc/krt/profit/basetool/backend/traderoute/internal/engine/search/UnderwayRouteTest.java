@@ -102,6 +102,31 @@ class UnderwayRouteTest {
   }
 
   @Test
+  void aLimitedConvoyFreesTheLargerHoldWhenDemandIsScarce() {
+    var market = stops().buys(1, ORE, 150, 1).sells(1, GAS, 50, 10).buys(2, GAS, 90, 10);
+    var aboard =
+        new Underway(null, List.of(new Underway.Cargo(id(ORE), List.of(1, 1), 10_000)), List.of());
+    for (int first : List.of(2, 10)) {
+      RouteQuery request = query(ship(first, null), ship(12 - first, null));
+      var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+      assertThat(editor(market, limited, aboard, 1, 2).replan().lots())
+          .containsExactlyInAnyOrder(
+              new RouteLot(
+                  id(ORE), 0, 1, first == 10 ? List.of(1, 0) : List.of(0, 1), 10_000, 15_000),
+              new RouteLot(
+                  id(GAS), 1, 2, first == 10 ? List.of(10, 0) : List.of(0, 10), 5_000, 9_000));
+    }
+  }
+
+  @Test
+  void aCommodityWithoutABuyerStillOccupiesItsSlot() {
+    HandMadeMarket market = stops().sells(1, GAS, 50, 500).buys(2, GAS, 90, 500);
+    RouteQuery request = query(ship(40, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    assertThat(editor(market, limited, aboard(ORE, 30, 100), 1, 2).replan().lots()).isEmpty();
+  }
+
+  @Test
   void cargoNoStopTradesLeavesTheRestOfTheHold() {
     HandMadeMarket market = stops().sells(1, GAS, 50, 500).buys(2, GAS, 90, 500);
 

@@ -83,7 +83,8 @@ final class RouteEvaluator {
     this.market = market;
     this.clock = clock;
     this.goal = goal;
-    this.holds = query.ships().stream().map(RouteEvaluator::holdOf).toList();
+    int limit = query.commodities().maxDistinctCommodities();
+    this.holds = query.ships().stream().map(ship -> holdOf(ship, limit)).toList();
     this.pool = PooledCargo.pool(holds);
     this.loaded =
         query.underway() == null ? null : new LoadedHolds(query.underway(), market, holds);
@@ -92,10 +93,14 @@ final class RouteEvaluator {
   }
 
   @NotNull
-  private static CargoHold holdOf(@NotNull RouteShip ship) {
+  private static CargoHold holdOf(@NotNull RouteShip ship, int limit) {
     Long capital = ship.startingCapital();
     return new CargoHold(
-        ship.plannedScu(), capital == null ? null : capital * RouteGoal.HUNDREDTHS);
+        ship.plannedScu(),
+        capital == null ? null : capital * RouteGoal.HUNDREDTHS,
+        Set.of(),
+        limit,
+        Set.of());
   }
 
   /**
@@ -185,7 +190,7 @@ final class RouteEvaluator {
     }
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
     double travel = clock.travelSeconds(order);
-    boolean payable = eachPays(plans);
+    boolean payable = canCarry(plans);
     if (!payable && byShip) {
       plans = planner.planWithinBudgets(offers, holds);
       payable = true;
@@ -278,8 +283,10 @@ final class RouteEvaluator {
         : Optional.empty();
   }
 
-  private boolean eachPays(@NotNull List<CargoPlan> plans) {
-    return IntStream.range(0, plans.size()).allMatch(ship -> holds.get(ship).pays(plans.get(ship)));
+  private boolean canCarry(@NotNull List<CargoPlan> plans) {
+    return IntStream.range(0, plans.size())
+        .allMatch(
+            ship -> holds.get(ship).fits(plans.get(ship)) && holds.get(ship).pays(plans.get(ship)));
   }
 
   /**
@@ -292,7 +299,7 @@ final class RouteEvaluator {
   List<CargoPlan> payablePlans(@NotNull StopOrder order) {
     List<StopOffers> offers = offersAlong(order);
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
-    return eachPays(plans) ? plans : planner.planWithinBudgets(offers, holds);
+    return canCarry(plans) ? plans : planner.planWithinBudgets(offers, holds);
   }
 
   /** Returns the cargo aboard, or {@code null} for a whole route. */
@@ -308,12 +315,29 @@ final class RouteEvaluator {
     return loaded == null ? holds : loaded.holdsFor(plans);
   }
 
+  @NotNull
+  @Unmodifiable
+  List<CargoHold> holdsAfter(@NotNull EvaluatedRoute route) {
+    List<CargoHold> ships = holdsFor(route.plans());
+    return IntStream.range(0, ships.size())
+        .mapToObj(index -> {
+          CargoHold ship = ships.get(index).withClosed(Set.of());
+          Long cash = ship.capital();
+          return cash == null
+              ? ship
+              : ship.withCapital(Math.max(0, cash + route.plans().get(index).profit()));
+        })
+        .toList();
+  }
+
   /** Returns the hold and the cash of all ships together after a route. */
   @NotNull
   CargoHold purseAfter(@NotNull EvaluatedRoute route) {
     CargoHold purse = PooledCargo.pool(holdsFor(route.plans()));
     Long capital = purse.capital();
-    return new CargoHold(purse.scu(), capital == null ? null : capital + route.profit());
+    return purse
+        .withClosed(Set.of())
+        .withCapital(capital == null ? null : capital + route.profit());
   }
 
   /** Returns the hold and the cash of each ship. */

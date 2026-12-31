@@ -88,6 +88,12 @@ record CargoChoice(
         stops.size(), holds, paths, wholeHolds(holds, paths), plans, 0, List.of());
   }
 
+  @NotNull
+  CargoChoice selected(@NotNull List<TradePath> selected) {
+    return new CargoChoice(
+        stops, holds, selected, wholeHolds(holds, selected), settled, 0, List.of());
+  }
+
   /**
    * Opens only the trades some plans have, each up to what a ship carries of it there.
    *

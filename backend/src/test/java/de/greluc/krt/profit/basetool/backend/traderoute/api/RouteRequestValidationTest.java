@@ -75,6 +75,7 @@ class RouteRequestValidationTest {
     assertThat(request.excludedTerminalIds()).isEmpty();
     assertThat(request.places()).isEqualTo(RoutePlaceFilters.DEFAULT);
     assertThat(request.commodities()).isEqualTo(RouteCommodityFilters.DEFAULT);
+    assertThat(request.commodities().maxDistinctCommodities()).isEqualTo(3);
     assertThat(request.offers()).isEqualTo(RouteOfferFilters.DEFAULT);
     assertThat(request.avoided()).isEqualTo(RouteAvoidances.DEFAULT);
     RouteShipEntry ship = request.ships().getFirst();
@@ -84,16 +85,35 @@ class RouteRequestValidationTest {
   }
 
   @Test
-  @DisplayName("an empty filter group reads as a fresh form's")
-  void anEmptyFilterGroupReadsAsAFreshForms() {
+  @DisplayName("a stored commodity filter without the count keeps the hold unrestricted")
+  void aFilterWithoutTheCountKeepsTheHoldUnrestricted() {
     RouteRequest request = read("\"places\":{},\"commodities\":{},\"offers\":{}");
 
     assertThat(request.places()).isEqualTo(RoutePlaceFilters.DEFAULT);
     assertThat(request.places().locationKinds()).containsExactlyInAnyOrder(LocationKind.values());
     assertThat(request.places().loadingModes()).containsExactlyInAnyOrder(LoadingMode.values());
     assertThat(request.places().monitoring()).isEqualTo(MonitoringFilter.ANY);
-    assertThat(request.commodities()).isEqualTo(RouteCommodityFilters.DEFAULT);
+    assertThat(request.commodities()).isEqualTo(RouteCommodityFilters.UNLIMITED);
+    assertThat(request.commodities().maxDistinctCommodities()).isZero();
     assertThat(request.offers()).isEqualTo(RouteOfferFilters.DEFAULT);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 3, 10, Integer.MAX_VALUE})
+  void theCommodityLimitSurvivesSavingAndReading(int limit) {
+    RouteRequest request = read("\"commodities\":{\"maxDistinctCommodities\":" + limit + "}");
+    assertThat(violations(request)).isEmpty();
+    assertThat(
+            json.readValue(json.writeValueAsBytes(request), RouteRequest.class)
+                .commodities()
+                .maxDistinctCommodities())
+        .isEqualTo(limit);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-1", "0.5", "1.0000000000000000001", "2147483648", "\"3\"", "true"})
+  void theCommodityLimitMustBeANonnegativeInteger(String limit) {
+    assertThat(isRefused("\"commodities\":{\"maxDistinctCommodities\":" + limit + "}")).isTrue();
   }
 
   @ParameterizedTest
@@ -270,6 +290,7 @@ class RouteRequestValidationTest {
         "\"offers\":{\"minAvailabilityPercent\":%s}",
         "\"maxStops\":%s",
         "\"safetyMarginPercent\":%s",
+        "\"commodities\":{\"maxDistinctCommodities\":%s}",
         "\"objective\":\"MAX_PROFIT\",\"timeLimitMinutes\":%s",
         "\"objective\":\"FASTEST\",\"minimumProfit\":%s",
         "\"ships\":[{\"shipTypeId\":\"" + ID + "\",\"count\":%s}]",

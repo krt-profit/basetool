@@ -227,13 +227,14 @@ class TradeRouteRequestMapper {
       @NotNull String at,
       @NotNull TradeRouteReferences references) {
     return asked == null
-        ? RouteCommodityFilters.DEFAULT
+        ? RouteCommodityFilters.UNLIMITED
         : new RouteCommodityFilters(
             all(CatalogueTradeKind.CATEGORY, at + "/categories", asked.categories(), references),
             all(CatalogueTradeKind.COMMODITY, at + "/included", asked.included(), references),
             all(CatalogueTradeKind.COMMODITY, at + "/excluded", asked.excluded(), references),
             Boolean.TRUE.equals(asked.illegalAllowed()),
-            Boolean.TRUE.equals(asked.warningAllowed()));
+            Boolean.TRUE.equals(asked.warningAllowed()),
+            0);
   }
 
   @Nullable

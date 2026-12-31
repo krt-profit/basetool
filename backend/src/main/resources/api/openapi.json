@@ -139342,6 +139342,11 @@
             "minItems" : 0,
             "uniqueItems" : true
           },
+          "maxDistinctCommodities" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
           "warningAllowed" : {
             "type" : "boolean"
           }

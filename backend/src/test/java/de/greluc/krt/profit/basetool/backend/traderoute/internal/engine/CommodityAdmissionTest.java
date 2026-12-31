@@ -116,7 +116,7 @@ class CommodityAdmissionTest {
       boolean illegal,
       boolean warning) {
     return new CommodityAdmission(
-        new RouteCommodityFilters(categories, included, excluded, illegal, warning));
+        new RouteCommodityFilters(categories, included, excluded, illegal, warning, 0));
   }
 
   private static RouteCommodity commodity(

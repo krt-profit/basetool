@@ -71,6 +71,62 @@ class RouteSearchTest {
   }
 
   @Test
+  void aLimitedShipChoosesBeforeTheBudgetPlanIsRounded() {
+    var market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.AUTO_LOAD)
+            .terminal(2, 12, LoadingMode.AUTO_LOAD)
+            .sells(1, 100, 6, 1)
+            .sells(1, 101, 5, 2)
+            .buys(2, 100, 15, 1)
+            .buys(2, 101, 12, 2);
+    var request =
+        RouteInstances.query(
+            List.of(RouteInstances.ship(3, 10L)), 2, false, RouteObjective.MAX_PROFIT);
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var routes =
+        new RouteSearch(limited, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+            .run(_ -> {})
+            .routes();
+    assertThat(routes).extracting(RoutePlan::profit).containsExactly(1400L);
+  }
+
+  @Test
+  void aConvoyRanksRoutesByTheCargoThatFitsItsIndividualHolds() {
+    var market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.AUTO_LOAD)
+            .terminal(2, 12, LoadingMode.AUTO_LOAD)
+            .terminal(3, 13, LoadingMode.AUTO_LOAD)
+            .sells(1, 100, 1, 5)
+            .sells(1, 101, 1, 5)
+            .sells(1, 102, 1, 10)
+            .buys(2, 100, 4, 5)
+            .buys(2, 101, 3, 5)
+            .buys(3, 102, 3, 10);
+    var request =
+        RouteInstances.query(
+            List.of(RouteInstances.ship(9, null), RouteInstances.ship(1, null)),
+            2,
+            false,
+            RouteObjective.MAX_PROFIT);
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var routes =
+        new RouteSearch(limited, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+            .run(_ -> {})
+            .routes();
+    assertThat(routes).extracting(RoutePlan::profit).containsExactly(2000L, 1700L);
+    var free = request.withCommodities(request.commodities().withMaxDistinctCommodities(0));
+    assertThat(
+            new RouteSearch(free, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+                .run(_ -> {})
+                .routes()
+                .getFirst()
+                .profit())
+        .isEqualTo(2500L);
+  }
+
+  @Test
   void anAlternativeStopsAtOtherTerminalsThanEveryBetterRoute() {
     List<Set<UUID>> terminals =
         routes(free).stream().map(plan -> Set.copyOf(new HashSet<>(stops(plan)))).toList();

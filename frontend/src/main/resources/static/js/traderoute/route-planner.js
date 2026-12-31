@@ -250,7 +250,7 @@ export class RoutePlanner {
      * @returns {boolean} whether one does
      */
     showGap(allowed = []) {
-        if (this.form.reportMarginError(true)) return true;
+        if (this.form.focusInvalidNumber()) return true;
         const gap = firstGap(this.work.draft);
         if (!gap || allowed.includes(gap)) return false;
         this.form.openGroup(GROUP_OF_GAP[gap]);

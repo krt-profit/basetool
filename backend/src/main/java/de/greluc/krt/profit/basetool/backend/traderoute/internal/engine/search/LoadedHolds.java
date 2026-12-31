@@ -64,9 +64,7 @@ final class LoadedHolds {
     this.market = market;
     this.holds =
         IntStream.range(0, holds.size())
-            .mapToObj(ship ->
-                new CargoHold(
-                    holds.get(ship).scu(), holds.get(ship).capital(), closed(underway, ship)))
+            .mapToObj(ship -> holds.get(ship).withClosed(closed(underway, ship)))
             .toList();
     this.loads =
         underway.cargo().stream()
@@ -153,7 +151,27 @@ final class LoadedHolds {
     return new CargoHold(
         Math.max(hold.scu(), aboard) - aboard + sold,
         cash == null ? null : cash + cost,
-        hold.closed());
+        hold.closed(),
+        hold.maxDistinctCommodities(),
+        sold == aboard ? Set.of() : retained(ship, plan));
+  }
+
+  @NotNull
+  private Set<Integer> retained(int ship, @NotNull CargoPlan plan) {
+    Set<Integer> remaining = new HashSet<>();
+    for (int index = 0; index < loads.size(); index++) {
+      Load load = loads.get(index);
+      int sold =
+          plan.lots().stream()
+              .filter(lot -> lot.buyStop() == ABOARD_LANDING && lot.commodity() == load.commodity())
+              .mapToInt(CargoLot::scu)
+              .sum();
+      if (sold < load.scuPerShip().get(ship)) {
+        // The market assigns non-negative numbers only to commodities it knows.
+        remaining.add(load.commodity() == Load.UNTRADED ? -1 - index : load.commodity());
+      }
+    }
+    return remaining;
   }
 
   /**
@@ -222,9 +240,19 @@ final class LoadedHolds {
 
     /** Sells what has no buyer yet, first for the ships that must not sell at the next landing. */
     private void sellRest() {
+      Comparator<Integer> order =
+          Comparator.comparing(ship -> !isClosed(ship, Underway.NEXT_LANDING));
+      if (holds.getFirst().maxDistinctCommodities() > 0) {
+        long demand = Arrays.stream(demandLeft).asLongStream().sum();
+        order =
+            order
+                .thenComparing(
+                    ship -> load.scuPerShip().get(ship) - Arrays.stream(sold[ship]).sum() > demand)
+                .thenComparingInt(ship -> -holds.get(ship).scu());
+      }
       IntStream.range(0, sold.length)
           .boxed()
-          .sorted(Comparator.comparing((Integer ship) -> !isClosed(ship, Underway.NEXT_LANDING)))
+          .sorted(order)
           .forEach(ship ->
               IntStream.range(0, price.length)
                   .boxed()

@@ -48,6 +48,7 @@ final class CargoLedger {
   private final Map<TradePath.Side, Integer> stockLeft = new HashMap<>();
   private final Map<TradePath.Side, Integer> demandLeft = new HashMap<>();
   private final int[][] booked;
+  private final CargoKinds[] kinds;
 
   /**
    * Opens a ledger with what is settled already.
@@ -61,6 +62,7 @@ final class CargoLedger {
     free = new int[ships][choice.stops() - 1];
     cash = new long[ships][];
     booked = new int[ships][paths.size()];
+    kinds = new CargoKinds[ships];
     for (TradePath path : paths) {
       stockLeft.put(path.purchase(), path.stock());
       demandLeft.put(path.sale(), path.demand());
@@ -68,11 +70,13 @@ final class CargoLedger {
     for (int ship = 0; ship < ships; ship++) {
       CargoHold hold = choice.holds().get(ship);
       Arrays.fill(free[ship], hold.scu());
+      kinds[ship] = new CargoKinds(hold, choice.stops() - 1);
       cash[ship] = new long[hold.capital() == null ? 0 : choice.stops()];
       if (hold.capital() != null) {
         Arrays.fill(cash[ship], hold.capital());
       }
       for (CargoLot lot : choice.settled().get(ship).lots()) {
+        kinds[ship].load(lot.commodity(), lot.buyStop(), lot.sellStop());
         move(ship, lot.buyStop(), lot.sellStop(), lot.scu(), lot.purchasePrice(), lot.salePrice());
         stockLeft.computeIfPresent(TradePath.purchaseOf(lot), (_, left) -> left - lot.scu());
         demandLeft.computeIfPresent(TradePath.saleOf(lot), (_, left) -> left - lot.scu());
@@ -121,6 +125,9 @@ final class CargoLedger {
    */
   int book(int ship, int index, int scu) {
     TradePath path = paths.get(index);
+    if (scu <= 0 || !kinds[ship].allows(path.commodity(), path.buyStop(), path.sellStop())) {
+      return 0;
+    }
     int units =
         Math.min(
             Math.min(scu, choice.most().get(ship).get(index) - booked[ship][index]),
@@ -129,10 +136,16 @@ final class CargoLedger {
       return 0;
     }
     move(ship, path.buyStop(), path.sellStop(), units, path.purchasePrice(), path.salePrice());
+    kinds[ship].load(path.commodity(), path.buyStop(), path.sellStop());
     stockLeft.merge(path.purchase(), -units, Integer::sum);
     demandLeft.merge(path.sale(), -units, Integer::sum);
     booked[ship][index] += units;
     return units;
+  }
+
+  @NotNull
+  CargoKinds kinds(int ship) {
+    return kinds[ship];
   }
 
   private int room(int ship, @NotNull TradePath path) {

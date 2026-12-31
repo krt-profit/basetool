@@ -246,9 +246,9 @@ class TradeRoutesE2eTest {
     }
   }
 
-  /** Only a whole safety margin may reach a route search (REQ-TRADE-073, REQ-TRADE-200). */
+  /** Only a whole safety margin and commodity limit may reach a search (REQ-TRADE-073). */
   @Test
-  void invalidMarginsStayVisibleUntilCorrected() {
+  void invalidRouteNumbersStayVisibleUntilCorrected() {
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       try {
@@ -257,11 +257,10 @@ class TradeRoutesE2eTest {
         Locator margin = page.locator("[data-testid='route-safety-margin']");
         Locator error = page.locator("#route-margin-error");
         Locator search = page.locator("#route-search");
-        List<String> margins = new ArrayList<>();
+        List<JsonObject> searches = new ArrayList<>();
         page.onRequest(request -> {
           if (request.url().endsWith("/api/proxy/trade-routes/jobs/search")) {
-            JsonObject body = JsonParser.parseString(request.postData()).getAsJsonObject();
-            margins.add(body.get("safetyMarginPercent").toString());
+            searches.add(JsonParser.parseString(request.postData()).getAsJsonObject());
           }
         });
 
@@ -290,12 +289,27 @@ class TradeRoutesE2eTest {
         margin.blur();
         assertThat(margin).hasValue("5");
         assertThat(error).isHidden();
+        page.locator("[data-route-group='commodities'] > summary").click();
+        Locator limit = page.locator("[data-testid='route-commodity-limit']");
+        assertThat(limit).hasValue("3");
+        limit.fill("1,5");
+        search.click();
+        assertThat(limit).isFocused();
+        assertThat(limit).hasValue("1,5");
+        assertThat(page.locator("#route-commodity-limit-error")).isVisible();
+        limit.fill("0");
+        limit.blur();
+        assertThat(page.locator("#route-commodity-limit-error")).isHidden();
         page.waitForResponse("**/api/proxy/trade-routes/jobs/search", search::click);
         assertThat(page.locator("[data-testid='route-status']"))
             .hasClass(Pattern.compile("alert-success"));
-        assertEquals(List.of("5"), margins);
+        assertEquals(1, searches.size());
+        JsonObject request = searches.getFirst();
+        assertEquals("5", request.get("safetyMarginPercent").toString());
+        assertEquals(
+            "0", request.getAsJsonObject("commodities").get("maxDistinctCommodities").toString());
       } catch (RuntimeException | AssertionError failure) {
-        E2eSupport.dump(page, "trade-routes-invalid-margin");
+        E2eSupport.dump(page, "trade-routes-invalid-numbers");
         throw failure;
       }
     }

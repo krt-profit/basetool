@@ -73,7 +73,7 @@ public record RouteQuery(
     @With @NotNull @Unmodifiable Set<UUID> forcedTerminalIds,
     @With @NotNull @Unmodifiable Set<UUID> excludedTerminalIds,
     @With @NotNull @Unmodifiable Map<UUID, Integer> pinnedPositions,
-    @NotNull RouteCommodityFilters commodities,
+    @With @NotNull RouteCommodityFilters commodities,
     @With @NotNull RouteOfferFilters offers,
     @NotNull StopOverheads overheads,
     int plannedRuns,

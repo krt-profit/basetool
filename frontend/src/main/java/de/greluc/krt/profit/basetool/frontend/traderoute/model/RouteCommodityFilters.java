@@ -20,12 +20,13 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import de.greluc.krt.profit.basetool.technical.ExactIntegerDeserializer;
 import java.util.Set;
 import java.util.UUID;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * Frontend mirror of the backend {@code RouteCommodityFilters}: which commodities a route may trade
- * (REQ-TRADE-025). A value left out means a fresh form's.
+ * The planner's choice of commodities and limit on simultaneous cargo (REQ-TRADE-025).
  *
  * @param categoryIds the resource groups, subgroups included; empty for all
  * @param includedIds the only commodities to trade, whatever the other settings; empty for no such
@@ -33,6 +34,8 @@ import java.util.UUID;
  * @param excludedIds the commodities never to trade, whatever the other settings
  * @param illegalAllowed whether illegal commodities may be traded
  * @param warningAllowed whether warning commodities may be traded
+ * @param maxDistinctCommodities the most distinct commodities aboard each ship at once, zero for
+ *     unlimited
  */
 @DtoMirror
 public record RouteCommodityFilters(
@@ -40,4 +43,5 @@ public record RouteCommodityFilters(
     Set<UUID> includedIds,
     Set<UUID> excludedIds,
     boolean illegalAllowed,
-    boolean warningAllowed) {}
+    boolean warningAllowed,
+    @JsonDeserialize(using = ExactIntegerDeserializer.class) Integer maxDistinctCommodities) {}

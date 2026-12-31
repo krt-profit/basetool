@@ -127,6 +127,9 @@ class RouteFingerprintTest {
             new Change()
                 .commodities(RouteCommodityFilters.DEFAULT.withExcludedIds(Set.of(TERMINAL)))
                 .query()),
+        of(
+            "distinct commodities per ship",
+            new Change().commodities(QUERY.commodities().withMaxDistinctCommodities(2)).query()),
         of("danger limit", danger("4.5")),
         of("bug limit", bugs("4.5")),
         of("availability limit", offers(new RouteOfferFilters(false, null, null, 10))),

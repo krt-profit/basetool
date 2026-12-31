@@ -93,7 +93,7 @@ class ExchangeTradeRouteJobsTest {
   }
 
   @Test
-  void aSearchOfOnlyAShipListPlansAsAFreshFormDoes() throws Exception {
+  void aSearchOfOnlyAShipListUsesTheExchangeDefaults() throws Exception {
     MockHttpServletResponse started = search("{\"ships\":[%s]}".formatted(ship()));
     JsonNode job = assertAnswers(started, 202);
     ExchangePublishedSchemas.assertMatches(JOB_SCHEMA, started.getContentAsString(), "the start");
@@ -106,11 +106,25 @@ class ExchangeTradeRouteJobsTest {
     assertThat(ended.path("request").has("objective")).isFalse();
     assertThat(ended.at("/request/places/locationKinds").size()).isEqualTo(4);
     assertThat(ended.at("/request/safetyMarginPercent").asInt(-1)).isEqualTo(5);
+    assertThat(storedRequest(job).commodities().maxDistinctCommodities()).isZero();
+    assertThat(ended.at("/request/commodities").has("maxDistinctCommodities")).isFalse();
     assertThat(ended.at("/ships/0/shipTypeBt").asString()).isEqualTo(hauler.toString());
     assertThat(ended.path("defaultLoadouts").asBoolean()).isTrue();
     assertThat(ended.path("ahead").asInt(-1)).isZero();
     assertThat(ended.path("improvements").asInt(-1)).isNotNegative();
     assertThat(ended.at("/result/dataVersion").asString()).isNotBlank();
+  }
+
+  @Test
+  void explicitExchangeFiltersKeepUnlimitedCommodities() throws Exception {
+    JsonNode job =
+        assertAnswers(
+            search("{\"ships\":[%s],\"commodities\":{\"illegalAllowed\":true}}".formatted(ship())),
+            202);
+
+    assertThat(storedRequest(job).commodities().maxDistinctCommodities()).isZero();
+    assertThat(job.at("/request/commodities/illegalAllowed").asBoolean()).isTrue();
+    assertThat(job.at("/request/commodities").has("maxDistinctCommodities")).isFalse();
   }
 
   @ParameterizedTest
@@ -348,15 +362,17 @@ class ExchangeTradeRouteJobsTest {
     JsonNode job =
         assertAnswers(search("{\"ships\":[%s],\"stopTimes\":%s}".formatted(ship(), times)), 202);
 
-    assertThat(
-            jobs.read(
-                    UUID.fromString(job.path("id").asString()),
-                    new JobOwner(world.member(), new RouteJobChannel(world.client())))
-                .request()
-                .stopTimes())
+    assertThat(storedRequest(job).stopTimes())
         .isEqualTo(
             new RouteStopTimes(new KindMinutes(1, 3, 2, 4), new KindMinutes(null, null, 0, null)));
     assertThat(job.at("/request/stopTimes").toString()).isEqualTo(times);
+  }
+
+  private RouteRequest storedRequest(@NotNull JsonNode job) {
+    return jobs.read(
+            UUID.fromString(job.path("id").asString()),
+            new JobOwner(world.member(), new RouteJobChannel(world.client())))
+        .request();
   }
 
   private MockHttpServletResponse search(@NotNull String body) throws Exception {

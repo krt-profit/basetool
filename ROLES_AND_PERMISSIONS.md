@@ -1260,6 +1260,9 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
+Everyone with access to the planner can set a per-ship limit on distinct commodities aboard
+at the same time (REQ-TRADE-201). This request setting requires no additional role.
+
 > **Implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168): the switch with
 > its state read, the data jobs, the pages `/trade-routes`, `/trade-routes/routes`,
 > `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the own stop overheads,

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.util.Set;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -31,13 +32,32 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param scu the SCU it carries at most
  * @param capital the cash it starts with in hundredths of an aUEC, or {@code null} for unlimited
  * @param closed the trades it must not take
+ * @param maxDistinctCommodities the per-leg commodity limit, zero for unlimited
+ * @param retained commodity IDs that remain aboard without a planned sale
  */
+@With
 public record CargoHold(
-    int scu, @Nullable Long capital, @NotNull @Unmodifiable Set<ClosedTrade> closed) {
+    int scu,
+    @Nullable Long capital,
+    @NotNull @Unmodifiable Set<ClosedTrade> closed,
+    int maxDistinctCommodities,
+    @NotNull @Unmodifiable Set<Integer> retained) {
 
-  /** Copies the closed trades. */
+  /** Copies the closed trades and the retained cargo. */
   public CargoHold {
     closed = Set.copyOf(closed);
+    retained = Set.copyOf(retained);
+  }
+
+  /**
+   * Creates a hold with no limit on distinct commodities.
+   *
+   * @param scu capacity in SCU
+   * @param capital initial cash in hundredths of an aUEC, or null for unlimited
+   * @param closed trades already settled
+   */
+  public CargoHold(int scu, @Nullable Long capital, @NotNull Set<ClosedTrade> closed) {
+    this(scu, capital, closed, 0, Set.of());
   }
 
   /**
@@ -58,6 +78,16 @@ public record CargoHold(
    */
   public boolean pays(@NotNull CargoPlan plan) {
     return capital == null || plan.peakOutlay() <= capital;
+  }
+
+  /**
+   * Checks the commodity limit independently on every leg.
+   *
+   * @param plan purchases and sales in this hold
+   * @return whether the cargo can travel together
+   */
+  public boolean fits(@NotNull CargoPlan plan) {
+    return CargoKinds.fits(this, plan);
   }
 
   /** Returns the most the ship may take of a path, whatever else it carries. */

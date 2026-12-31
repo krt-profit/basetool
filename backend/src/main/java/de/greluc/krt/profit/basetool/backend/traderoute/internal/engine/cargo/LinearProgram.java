@@ -52,6 +52,25 @@ final class LinearProgram {
     return index;
   }
 
+  /** Requires a selected trade's share on a ship to use whole SCU. */
+  void whole(int index) {
+    model.options.parallelism(1);
+    model.getVariable(index).integer(true);
+  }
+
+  /** Seeds a variable from a known feasible allocation. */
+  void startAt(int index, double value) {
+    model.getVariable(index).setValue(value);
+  }
+
+  /** One switch shared by all paths that carry a commodity on one leg of one ship. */
+  int indicator() {
+    model.options.parallelism(1);
+    int index = model.countVariables();
+    model.newVariable("v" + index).binary();
+    return index;
+  }
+
   /**
    * Limits a weighted sum of variables.
    *

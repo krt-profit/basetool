@@ -284,6 +284,40 @@ test('a storage that refuses leaves a fresh form', () => {
     assert.equal(readWork(refusing, 50), null);
 });
 
+test('a stored plan without a commodity limit stays unlimited, a new form starts at three', () => {
+    const request = freshDraft();
+    delete request.commodities.maxDistinctCommodities;
+    const kept = storage();
+    storeForm(kept, request);
+    storeWork(kept, workOf(request));
+    assert.equal(readForm(kept).commodities.maxDistinctCommodities, 3);
+    assert.equal(readWork(kept, 50).draft.commodities.maxDistinctCommodities, 3);
+    const work = { ...workOf(request), job: { id: 'job' }, asked: request };
+    work.edits[0] = new RouteHistory(50);
+    work.edits[0].add({ asked: request, job: { id: 'edit' } });
+    storeWork(kept, work);
+    const tab = readWork(kept, 50);
+    assert.equal(tab.draft.commodities.maxDistinctCommodities, 0);
+    assert.equal(tab.asked.commodities.maxDistinctCommodities, 0);
+    assert.equal(tab.edits[0].current().asked.commodities.maxDistinctCommodities, 0);
+});
+
+test('the per-ship commodity limit starts at three and survives both stores including unlimited', () => {
+    assert.equal(freshDraft().commodities.maxDistinctCommodities, 3);
+    for (const limit of [0, 1, 5]) {
+        const draft = draftOf({ commodities: { maxDistinctCommodities: limit } });
+        assert.equal(sameDraft(draft, freshDraft()), false);
+        const kept = storage();
+        storeForm(kept, draft);
+        storeWork(kept, workOf(draft));
+        assert.equal(readForm(kept).commodities.maxDistinctCommodities, limit);
+        assert.equal(readWork(kept, 50).draft.commodities.maxDistinctCommodities, limit);
+        const summary = groupSummary('commodities', draft, choices);
+        if (limit === 0) assert.match(summary, /summary\.unlimited/);
+        else assert.ok(summary.includes(`summary.commodityLimit<${limit}|`));
+    }
+});
+
 test('a fresh form plans with five percent of safety margin, and zero stays zero', () => {
     assert.equal(freshDraft().safetyMarginPercent, 5);
     assert.equal(draftOf({ maxStops: 4 }).safetyMarginPercent, 5);
