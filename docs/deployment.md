@@ -1352,19 +1352,18 @@ mode and mtime. A directory created by hand as root blocks every config change. 
 A config-only change still needs a promotion — the
 human gate is deliberate (REQ-OPS-002); cut a patch release if it cannot wait.
 
-**A Postgres `-c` flag change auto-applies** and restarts `db-backend` / `db-keycloak` on the next
-tick — the stateful-infra gate compares image tags, not command lines. It is safe (runtime settings,
-no migration) but it is a database restart, so land it while watching:
+**A PostgreSQL `-c` flag change restarts the affected database unit.** Allow for downtime
+of dependent services. In particular, `backend.service` requires `db-backend.service`.
+The stateful infrastructure gate compares image tags, so a flag change alone follows the
+regular deployment path. Schedule a monitored window, wait for the approved promotion to
+finish successfully, then watch the regular deploy tick complete.
 
-```bash
-systemctl stop basetool-deploy.timer
-gh workflow run promote.yml -f version=<version>          # after approval …
-cd / && sudo -u deploy /opt/basetool/scripts/deploy.sh --force
-${UPOD} exec db-backend sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -p 15432 -c "SHOW shared_buffers; SHOW max_connections;"'
-systemctl start basetool-deploy.timer
-```
-
-`backend` and `keycloak` are not restarted with it; their pools reconnect.
+Confirm the new release and the health of the database and dependent services. Compare
+`pg_settings_shared_buffers_bytes{database="basetool-backend"}` in Prometheus with
+the deployed `db-backend` unit (805306368 bytes for `768MB`). Check the PostgreSQL dashboard
+for the database size against the 80% line and verify that the alert resolves. Recheck
+the container working set after the next catalogue import. If it exceeds 80% of 1536 MiB,
+reopen the sizing review in REQ-OPS-020 before increasing any limit.
 
 ### The public catalogue switch and its pseudonym key
 

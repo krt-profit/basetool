@@ -1253,11 +1253,12 @@ for the first time), `UexVehicleDto` (eleven phantom components; the crew range 
 
 ### REQ-DATA-016 — `db-backend` is tuned as a small, fully-cached OLTP database, and it is observable
 
-The application database is **336 MB** (18 December 2026), most of it catalogue data, against a
-512 MB `shared_buffers`; its buffer cache hit ratio was **99.984 %** when last measured. It fits in
-memory. Every query is CPU work and none of it is I/O, and that single fact decides the server's
-tuning: storage-shaped settings are close to irrelevant here, while anything that adds CPU per query
-is paid in full, on every request.
+The application database peaked at **526.2 MiB** in the seven days through 31 December 2026 UTC.
+The catalogue import populated contracts, pickup places, item facts and ports. Exchange also
+retains versioned catalogue pages. Together these data outgrew the 512 MiB buffer.
+The 768 MiB `shared_buffers` budget leaves room for the database and further growth (REQ-OPS-020).
+The database size measures capacity pressure. The buffer hit ratio measures how often PostgreSQL
+can serve page requests from shared buffers.
 `PostgresDatabaseOutgrowsSharedBuffers` warns when the database passes 80 % of `shared_buffers`, and
 `PostgresTableSeqScanHeavy` when a table needs the index its size has so far made unnecessary
 (REQ-OBS-026).
@@ -1320,7 +1321,7 @@ hand-over — and warns elsewhere, as designed.
   `WARNING` naming the reason.
 - [x] `V240` creates no schema object, so `ddl-auto=validate` is unaffected and no JPA entity can
   drift against it.
-- [x] `shared_buffers=512MB` is set on the `command:` and `Exec=` lines, sized from the database in
+- [x] `shared_buffers=768MB` is set on the `command:` and `Exec=` lines, sized from the database in
   the sizing ledger of REQ-OPS-020.
 - [x] `max_locks_per_transaction=256` is set on the `command:` and `Exec=` lines, and the sizing
   ledger of REQ-OPS-020 records the lock table it gives.

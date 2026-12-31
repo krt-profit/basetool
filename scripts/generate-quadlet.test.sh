@@ -412,6 +412,9 @@ expect "...and validates the schema instead of migrating it" \
 expect_not "...and never receives the owner's credentials" \
   'files, _ = g.generate(); print(files["quadlet/env.d/backend.env.tmpl"])' \
   '${BACKEND_DB_PASSWORD'
+expect "the backend database reserves the catalogue buffer inside the measured memory budget" \
+  'files, _ = g.generate(); print([s for s in files["quadlet/systemd/db-backend.container"].split() if s.startswith(("shared_buffers=", "Memory="))])' \
+  "['shared_buffers=768MB', 'Memory=1536M']"
 expect "the backend database creates the runtime role on an empty data directory" \
   'files, _ = g.generate(); print(files["quadlet/systemd/db-backend.container"])' \
   'Volume=/opt/basetool/docker/postgres/initdb/30-backend-runtime-role.sql:/docker-entrypoint-initdb.d/30-backend-runtime-role.sql:ro'
