@@ -1,10 +1,10 @@
-FROM quay.io/keycloak/keycloak:26.8@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS dist
+FROM quay.io/keycloak/keycloak:26.8@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS dist
 
 FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:83294cb6709f96553833aec5bdf60057860d034e47c3ded4edf183bdd142508a AS jre
 
 FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:1521ee33ad17174d49e378027232eaf0ca114288e4db3a1d9e6a1a73febfd805 AS micro
 
-FROM registry.access.redhat.com/ubi10:10.3@sha256:7494c76b006644073236523ae5c1f5fb45755746848438ea614460fab0094767 AS rootfs
+FROM registry.access.redhat.com/ubi10:10.3@sha256:ed981255cbea5a1bab30f599846805f28e16c15eb56a8c3d780978cf2fa0c552 AS rootfs
 COPY --from=micro / /mnt/rootfs/
 # The upgrade brings the micro root to the UBI 10 repositories' current packages; the pinned digest is only
 # the starting point, so an image is as patched as its build day.

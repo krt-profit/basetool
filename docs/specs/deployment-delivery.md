@@ -4790,6 +4790,8 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   from the `quay.io/keycloak/keycloak:<tag>@sha256:…` it pins, which REQ-OPS-040 holds to
   the catalog, and runs it on the JRE of a pinned `eclipse-temurin:25-jre-ubi10-minimal`. The JRE
   stays on the Java 25 LTS that Keycloak supports; the applications run Java 27 (ADR-0398).
+  Check the distribution version on both target architectures when its index digest changes.
+  A UBI recipe refresh takes effect in the runtime only through the reviewed base pair (REQ-OPS-085).
 - **A bundled library with a fixed finding is replaced.** When the newest Keycloak release bundles a
   library with a fixed HIGH or CRITICAL finding, the image replaces that jar with a fixed release of
   the same package set from Maven Central, pinned by SHA-256 and under the shipped file name, and the

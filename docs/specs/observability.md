@@ -1190,6 +1190,8 @@ the second line of defence and produce the same `?***`, so a line passes them un
   `prometheus-podman-exporter` (`:9882`) bind all interfaces and are kept off the network by the
   default-deny host firewall (`ansible/roles/basetool_host/tasks/65-firewall.yml`). Everything else
   is reachable only inside the isolated monitoring container networks.
+- **Redis exporters:** `redis-session-exporter` and `redis-shared-exporter` use the same
+  redis_exporter release and multi-platform digest in Compose and their generated units.
 - **Transport:** every hop of the monitoring plane is mutual TLS 1.3 against the internal CA
   (REQ-SEC-093, ADR-0439) — Prometheus→apps, →`keycloak:9000`, →exporters, →Alertmanager, →Loki,
   →Tempo and its own self-scrape; Grafana→datasources; Alloy→Loki/Tempo over the loopback
