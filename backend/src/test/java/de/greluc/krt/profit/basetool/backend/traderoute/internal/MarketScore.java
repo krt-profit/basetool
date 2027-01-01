@@ -29,20 +29,38 @@ import org.jetbrains.annotations.NotNull;
 /** Additive totals for a single market, patch, side and age band. */
 @Getter
 final class MarketScore {
+  /** Eligible plans on this side of the market, including plans without an outcome. */
   private long offers;
+
+  /** Sale plans with no positive demand forecast at planning time. */
   private long demandUnconfirmed;
+
+  /** Plans with fewer than three usable prices among the last five reports. */
   private long sparsePrices;
+
+  /** Purchase plans with fewer than three known stock levels among the last five reports. */
   private long sparseSupply;
+
+  /** Plans with a later report in the matching window, even if it lacks the relevant side. */
   private long matched;
+
+  /** Matched price forecasts whose later report lacks a usable price. */
   private long missingPrice;
+
+  /** Matched purchase quantities whose later report leaves stock unknown. */
   private long missingSupply;
+
+  /** Later reports matched to one or more plans, counting each report once within this group. */
   private long distinctReports;
 
   @Getter(AccessLevel.NONE)
   private long lastTarget;
 
+  /** Price totals by rule, omitting rules with no scored prices. */
   private final Map<MarketForecast.PriceRule, PriceErrors> priceErrors =
       new EnumMap<>(MarketForecast.PriceRule.class);
+
+  /** Stock totals by rule for scored purchases, empty for sales. */
   private final Map<MarketForecast.SupplyRule, SupplyErrors> supplyErrors =
       new EnumMap<>(MarketForecast.SupplyRule.class);
 
@@ -90,10 +108,19 @@ final class MarketScore {
   /** Equal weight per eligible decision, with downside measured separately for each side. */
   @Getter
   static final class PriceErrors {
+    /** Forecasts scored against a usable later price, one sample per plan. */
     private long samples;
+
+    /** Sum of absolute price errors in hundredths of an aUEC per SCU. */
     private long absoluteCents;
+
+    /** Sum of absolute errors as percentages of the respective later prices. */
     private double absolutePercentSum;
+
+    /** Sum of purchase increases or sale decreases in hundredths of an aUEC per SCU. */
     private long adverseCents;
+
+    /** Later prices worse than the estimate including its safety margin. */
     private long marginBreaches;
 
     private void measure(
@@ -121,12 +148,25 @@ final class MarketScore {
   /** Supply covered by the later quote and room lost to smaller plans. */
   @Getter
   static final class SupplyErrors {
+    /** Purchase plans scored against known later stock, including zero loads. */
     private long samples;
+
+    /** Total SCU planned under this rule. */
     private long plannedScu;
+
+    /** Planned SCU covered by the later reported stock. */
     private long coveredScu;
+
+    /** Planned SCU exceeding later stock, summed across shortfalls. */
     private long missingScu;
+
+    /** Additional SCU that later stock and hold capacity would have allowed. */
     private long unusedScu;
+
+    /** Plans exceeding the later reported stock by at least one SCU. */
     private long shortfalls;
+
+    /** Scored purchases for which the rule planned no cargo. */
     private long zeroPlans;
 
     private void measure(long planned, long stock, int hold) {

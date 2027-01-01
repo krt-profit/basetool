@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import java.math.BigDecimal;
@@ -51,7 +52,9 @@ record MarketObservation(
     @Nullable Long scuSell,
     @Nullable Integer inventoryGradeSell) {
 
-  private static final PriceRules RULES = new PriceRules(new TradePriceLimits(7, 15), 3, 5);
+  private static final PriceRules RULES =
+      BoundProperties.defaults(TradeRouteProperties.class)
+          .priceRules(BoundProperties.defaults(TradePriceLimits.class));
   private static final int EMPTY = 1;
   private static final int FULL = 7;
 

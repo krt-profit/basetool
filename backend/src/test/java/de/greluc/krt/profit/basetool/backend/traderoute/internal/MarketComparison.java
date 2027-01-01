@@ -50,6 +50,9 @@ final class MarketComparison {
    *
    * @param args absolute export path, time to trade, tolerance in minutes and hold in SCU
    * @throws IOException if the local JSON Lines file cannot be read
+   * @throws IllegalArgumentException if the arguments are invalid or an observation lacks its key
+   *     or receipt time or violates input order
+   * @throws tools.jackson.core.JacksonException if a line does not match the export format
    */
   public static void main(String @NotNull [] args) throws IOException {
     if (args.length != 4 || !Path.of(args[0]).isAbsolute()) {
@@ -67,6 +70,18 @@ final class MarketComparison {
     }
   }
 
+  /**
+   * Replays each market in receipt order, emitting completed groups as it reads.
+   *
+   * @param input one public quote per JSON line
+   * @param settings time to trade, matching tolerance and hold size
+   * @param sink destination for each completed group
+   * @return input counts across all groups
+   * @throws IOException if the next line cannot be read
+   * @throws IllegalArgumentException if a row lacks its key or receipt time or violates the strict
+   *     order by terminal, commodity, receipt and observation ID
+   * @throws tools.jackson.core.JacksonException if a line does not match the export format
+   */
   @NotNull
   static Summary compare(
       @NotNull BufferedReader input,
@@ -113,6 +128,15 @@ final class MarketComparison {
 
   /** Forecast horizon from receipt to the trade, later matching window and one ship's capacity. */
   record Settings(@NotNull Duration eta, @NotNull Duration tolerance, int holdScu) {
+    /**
+     * Checks the forecast window and the ship's cargo capacity.
+     *
+     * @param eta time from receipt to the planned trade
+     * @param tolerance additional time allowed for a matching report
+     * @param holdScu whole SCU available for this commodity
+     * @throws IllegalArgumentException if the horizon is not positive, the tolerance is negative or
+     *     the hold is outside the planner's limits
+     */
     Settings {
       if (!eta.isPositive()
           || tolerance.isNegative()

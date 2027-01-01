@@ -37,8 +37,12 @@ import org.jetbrains.annotations.NotNull;
 /** One price series, read in order of receipt, with a bounded distinct-report window. */
 @RequiredArgsConstructor
 final class MarketReplay {
+  /** Time to trade, matching tolerance and hold size shared by this series. */
   private final MarketComparison.Settings settings;
+
+  /** First eligible observation identifying the market and LIVE version of this series. */
   private final MarketObservation first;
+
   private final NavigableMap<Instant, MarketObservation> history = new TreeMap<>();
   private final ArrayDeque<Plan> outstanding = new ArrayDeque<>();
   private final Map<Band, MarketScore> scores = new LinkedHashMap<>();
