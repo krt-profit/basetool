@@ -39,7 +39,7 @@ incomplete. Recheck the App installation, endpoints and API availability before 
 
 1. The repository owner checks the intended change against signed decisions, the live settings
    and the last trusted baseline. Preserve the old policy and a rollback plan privately. Reject
-   unapproved drift. For exceptions record owner, narrow scope, reason, UTC expiry and removal
+   unapproved drift. For access exceptions record owner, narrow scope, reason, UTC expiry and removal
    procedure in the private change record. Arrange the expiry reminder before granting access.
    Never extend an exception by copying it into the permanent baseline.
 2. On a trusted workstation run `python3 .github/scripts/policy_monitor.py --owner` with an
@@ -59,7 +59,7 @@ Compare the existing installation fingerprint before modelling the new permissio
 A missing or null row prevents candidate generation, even when the count matches.
 An owner can model the intended grant offline from the independently approved inventory.
 Reproduce the prior fingerprint first, verify the API permission names and check each
-visible grant separately. Keep the observation incomplete until every row is available.
+visible grant separately. A change to the reviewed set invalidates the known null rule.
 Preserve unrelated grants and fingerprints. If access returns, investigate the grant and
 restore the approved permissions before confirming recovery.
 
@@ -80,16 +80,13 @@ must match the approved installation fingerprint. A changed grant set requires i
 Record only the status and the protected run reference.
 
 This proves only the release identity cutover together with the administration check.
-A null entry keeps the overall observation incomplete. Require all seven categories and
-full coverage for recovery. Only the temporary installation exception below permits a
-successful workflow with incomplete coverage.
+Require all seven category checks and complete policy evidence for recovery. The
+[known null](#known-null-in-the-installation-list) is the only permitted unreadable row.
 
-When a complete page contains null entries, compare the nonempty visible set separately.
-A difference flags installation drift and missing evidence together. An omitted installation
-can itself explain a difference. Investigate before attributing it to a specific permission.
-A partial match or a wholly unreadable response leaves the category unknown. Neither can
-clear an active alarm. Check the owner inventory and resolve the missing data with GitHub.
-Require a fresh, complete match before closing the incident.
+For every other gap, compare the nonempty visible set separately. A difference flags
+installation drift and missing evidence together. Investigate before attributing it to a
+specific permission. A partial match or wholly unreadable response leaves the category
+unknown. Neither clears an active alarm.
 
 ## Reconcile a missing installation locally
 
@@ -105,36 +102,34 @@ Apps and omit pending requests. Do not copy IDs from the API into this independe
   A difference can also reflect an omitted grant. Inspect differences privately.
 - `api_complete` requires every reported row. A null record has no verifiable identity.
 
-Only two matches with complete coverage succeed. Invalid entries or repeated IDs stop
-the check. If both comparisons match but coverage is incomplete, report the discrepancy
-to GitHub privately. Do not infer the missing identity, approve a candidate or clear
-the alarm. This check cannot substitute for the protected observation.
+Require both matches and the approved release identity. A complete matching list succeeds.
+With the known null, expect exit zero, `api_complete=false` and `known_null=true`.
+An additional or missing owner ID, a changed grant or any other gap fails. Invalid or repeated
+IDs stop the check. Keep this independent check separate from the protected workflow.
 
-## Temporary installation exception
+## Known null in the installation list
 
-The repository owner approved one case from **2026-12-30 18:00 UTC inclusive** until
-**2027-01-29 18:00 UTC exclusive**. GitHub reports six records including one null.
-The other five must have distinct valid identities in the organization and match the
-approved installation fingerprint. The release identity and every other category must
-pass. No change to privileges, baseline, signing rules or other checks is authorized.
+The owner accepts one additional null without expiry. Its identity remains unknown.
+The administration list independently accounted for the five visible installations.
+The API must report exactly six rows and return all six, with one null in any position.
+The other five must belong to this organization, with distinct installation IDs, clients
+and slugs. The grant fingerprint must match both the separately pinned inventory and
+the reviewed baseline. Check the release binding against both the separate identity pin
+and the reviewed baseline. Never generate a candidate
+from a list containing a null. Changing the baseline alone cannot extend this rule.
 
-Before relying on the exception for publication, complete these steps inside the window.
+On protected main require **Verify release App**, all seven **Check** steps and
+**Require complete policy evidence** to succeed. The **Report known null** warning
+records the tolerated row only if all six other categories match. A fully readable match
+takes the regular path without a warning. A fresh successful observation provides
+`basetool_ci_policy_available 1` and can resolve the missing evidence alert.
+A run with skipped installation or coverage checks cannot confirm recovery.
 
-1. Dispatch a fresh protected main run. Require six successful category checks,
-   **Verify release App**, **Apply installation exception** and its expiry warning.
-   The installation and completeness checks must be skipped. Reject stale or reused runs.
-2. Repeat the [independent owner comparison](#reconcile-a-missing-installation-locally).
-   Require both matches, `api_complete=false` and `exception_until=2027-01-29T18:00:00Z`.
-   Exit 1 remains mandatory. Verify actual repository selections and federation constraints
-   independently. Record the decision, run and deadline privately.
-3. Recheck the deadline at publication. Stop on any other gap, confirmed drift, suspected
-   unauthorized access or expiry. A successful workflow alone cannot authorize publication.
-
-The collector keeps the timestamp and six known results, with `basetool_ci_policy_available 0`.
-The warning and any confirmed installation alarm persist. A complete matching observation
-uses the regular checks immediately. After expiry the monitor automatically fails on missing
-evidence. Dispatch again and require complete recovery. To revoke early remove the exception
-by reviewed PR and repeat the protected check. Never renew through a baseline update.
+Reconcile actual repository selections and federation constraints independently when
+reviewing changes. If another row becomes unreadable, a visible grant changes or the API
+starts returning a new identity, investigate against the administration list. Pause affected
+publication on unexplained differences. To withdraw this allowance or change its scope,
+review the policy by PR and dispatch a fresh protected run.
 
 ## Alerts and recovery
 

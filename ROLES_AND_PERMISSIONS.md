@@ -1263,6 +1263,10 @@ of the selection (ADR-0329, REQ-PUR-023).
 Everyone with access to the planner can set a per-ship limit on distinct commodities aboard
 at the same time (REQ-TRADE-201). This request setting requires no additional role.
 
+The catalogue's 30-day history of public market observations (REQ-DATA-030) has no application
+read or write permission. Only the scheduled price and range jobs maintain it. No member's
+flight, price submission or identity enters it.
+
 > **Implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168): the switch with
 > its state read, the data jobs, the pages `/trade-routes`, `/trade-routes/routes`,
 > `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the own stop overheads,
@@ -1277,12 +1281,14 @@ The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 answers `404 TRADE_ROUTES_DISABLED`. Every surface is gated `hasAnyRole('KRT_MEMBER','ADMIN')`, the gate
 of the profit calculation, so an account with bank roles only has no access; there is no role of its
 own. Unit routes, mission routes and mission flights narrow that gate as below. A route holds no member
-data; stop ratings are anonymous to everyone, admins included.
+data and stop ratings are anonymous to everyone, admins included.
+The in-app loading advice is part of the stop details for anyone who may read that route.
+It identifies ships by their position in the convoy and grants no access to the hangar.
 
 | Action | Member | Unit member | Officer / MM of the unit | Mission reader | Mission manager | Fleet crew | Admin |
 |:---|:---|:---|:---|:---|:---|:---|:---|
 | Read whether the tool is switched on | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Compute and edit routes, build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Compute and edit routes, compare forecast demand and build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Read and set own stop overheads and convoy surcharges | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Save, rename, update and delete own saved routes | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Share a route, list and revoke own shares | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |

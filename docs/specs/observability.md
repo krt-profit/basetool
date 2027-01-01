@@ -5533,7 +5533,10 @@ route, flight or job id is a label (REQ-OBS-006).
   six hours), `uex_distance_sync`,
   `uex_jump_point_sync`, `stop_rating_cleanup` and `traderoute_flight_cleanup` (daily) report through
   `TaskMetrics` like the wrapped jobs of REQ-OBS-011 and run whatever the tool switch. The price step
-  leaves `uex_sync`.
+  leaves `uex_sync`. Writing market observations shares the price chunk, and pruning them shares
+  the range job's cleanup (REQ-DATA-030). A failure counts against the respective job. Stored-row
+  counters keep counting prices and ranges only. The PostgreSQL size and table metrics include
+  the observation table.
 - **Route jobs** (REQ-TRADE-178). `basetool_traderoute_jobs_total{lane,type,length,channel,outcome}`,
   `basetool_traderoute_job_duration_seconds{lane,type,length}` and
   `basetool_traderoute_job_refusals_total{reason}`, every reason registered at zero. Exchange clients
@@ -5664,13 +5667,14 @@ shows every metric listed here.
 
 The half-hourly public workflow collector publishes `basetool_ci_policy_available`,
 `basetool_ci_policy_observed_timestamp_seconds` and `basetool_ci_policy_drift` by fixed category.
-The Ops automation dashboard shows drift and evidence age. A partial response must not appear
-healthy. A failed write must not refresh the original observation time.
+The Ops automation dashboard shows drift and evidence age. A failed write must not refresh
+the original observation time.
 Only a newer successful category observation clears a confirmed alarm, even during API outages.
-A partial installation inventory can raise drift and missing evidence together. A partial match
-must keep any existing installation alert active. A successful policy run under the temporary
-installation exception retains its original timestamp and the six observed categories. Keep
-availability at zero and the missing evidence warning active until complete evidence returns.
+The known null in REQ-OPS-086 permits a fresh complete policy observation with all seven
+successful checks, release proof and successful coverage. That observation restores availability
+and can clear prior alarms. The workflow retains a warning about the unreadable row.
+All other partial inventories remain unavailable, preserve active alarms and can report
+drift alongside missing evidence. Skipped installation and coverage checks never count as recovery.
 
 - [ ] Deliver critical drift after five minutes, a warning for missing evidence after 45 minutes
   and a warning after five minutes with observations older than nine hours.

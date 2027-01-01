@@ -278,15 +278,18 @@ Both open the alternatives of the editing section.
 
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
-The engine uses the current stock and demand only (`scu_buy`; `scu_sell_stock` / `scu_sell`). It
-estimates no maximum stock and no restock rate; the offline shop inventories of the P4K are not
-used for stock.
+The engine uses current stock and forecast demand only (`scu_buy` and `scu_sell`).
+It estimates no maximum stock and no restock rate. P4K offline shop inventories contribute no stock.
+
+The catalogue keeps changes to the public UEX matrix for 30 days for offline comparison
+(REQ-DATA-030). These observations enter neither the route calculation nor its price ranges.
 
 **Acceptance**
 
 - [x] No route figure depends on a restock assumption.
+- [x] A repeat poll of the same state within 30 days adds no market observation.
 
-**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `TradePriceReportsTest`
 
 #### REQ-TRADE-008 — A route shows the age of its prices and offers a recheck
 
@@ -462,14 +465,32 @@ a row cost their loading only, no second overhead.
   nothing.
 - **Auto-load fee:** shown at each auto-load job from `shopCommodityGlobals` (base price plus the
   price per box size). It is not deducted from the profit and plays no part in the optimisation.
+- **Loading advice** ([ADR-0526](../adr/0526-check-packing-after-route-selection.md)).
+  After ranking, the planner checks each ship's share of each lot against the sizes reported for
+  the commodity at both ends, both terminal limits, the ship and the known freight grids
+  (REQ-TRADE-018). Check whole boxes of any combination. Do not silently add a 1 SCU box or
+  assume the crew can repack. Cargo already aboard has no known original packaging.
+  At affected stops, distinguish missing data, incompatible sizes, a quantity needing a partial
+  box, a box mix that may change the handling time and insufficient grid space. Sum the
+  whole-box quantities of separate lots per ship and commodity at a stop. Only auto-load and
+  freight elevator times depend on the box mix. When the selected
+  loading or unloading mode is the dock and the ship's `is_loading_dock` is false or unknown,
+  advise checking dock service and the time. This flag alone never forbids a mode.
+  These checks leave route availability, ranking, fees and estimated times intact. Advice belongs
+  to the in-app plan. The Exchange contract stays unchanged.
 
 **Acceptance**
 
 - [x] An auto-load job's time matches the record for a mixed box set.
 - [x] The fee is shown and the route's profit does not change by it.
+- [x] A 48 SCU lot fits two 24 SCU boxes even when 32 SCU boxes are also available. A 462 SCU
+  lot restricted to 8 and 16 SCU warns about the 6 SCU remainder. Two ships must each be able
+  to carry their own share.
+- [x] Two 6 SCU sales in 4 SCU boxes yield 4 whole SCU per sale and a combined 8 of 12 SCU at
+  purchase. Different box mixes at two docks alone never trigger a loading time warning.
 
 **Enforced by:** `LoadingTimesTest`, `BoxSizesTest`, `BoxRateTest`, `CatalogueLoadingRulesTest`,
-`StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `:frontend:testRouteResultJs`
+`StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `RouteLoadingChecksTest`, `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
@@ -579,9 +600,17 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
   container of 1 SCU or more are no cargo space.
 - A hangar ship whose capacity nothing states, neither its type nor its loadout, is refused as
   unknown, not as a ship without cargo space.
-- Box sizes exclude nothing; they only shape the loading time (REQ-TRADE-015). `ship_type.container_sizes`
-  is parsed into a list like `material_price.container_sizes`.
-- Neither the loading dock nor the landing-pad size is derived from the ship.
+- Box sizes shape the loading time and the advice in REQ-TRADE-015. They exclude nothing.
+  A type's known P4K grid sizes supplement `ship_type.container_sizes` for the check. A changed
+  hold uses its effective sizes instead. A fallback hold supplies no evidence for a size
+  conflict. Where the complete individual freight grids are known,
+  compare cargo aboard on each leg with an upper bound on the space those grids offer for these
+  box sizes. The absence of a conflict does not guarantee a physical fit.
+- A current mission plan uses anonymous grids from visible loadouts. Frozen ship values,
+  including the values used to edit a flight, carry no individual grid layout. Flag the
+  missing information when checking the cargo. A summary of the flight needs no grid lookup.
+- The terminal and the member's selection determine the loading modes. The ship's dock flag is
+  advisory only. The ship does not determine the landing-pad size.
 
 **Acceptance**
 
@@ -1032,22 +1061,28 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 #### REQ-TRADE-035 — Stock caps purchases, reported demand caps sales
 
 - Buy side: `scu_buy` is a hard cap; a row without it does not enter a route.
-- Sell side: the reported demand (`scu_sell`, without it `scu_sell_stock`) is a cap where present; where it is missing only the hold caps the
-  sale and the stop is marked **demand unknown**.
+- Sell side: only a positive demand forecast (`scu_sell`) caps a sale on the market side.
+  The terminal's own inventory (`scu_sell_stock`) says nothing about the amount it will take.
+  A missing or nonpositive forecast on a tradable side leaves demand unknown. Keep the opportunity
+  subject to cargo, cash and member marks, and flag the quantity at risk at the destination.
+  A flight shows this warning before the current step, including after a replan. Count only open
+  sales from the current or next landing onward for the displayed ships.
+  See [ADR-0524](../adr/0524-trade-route-demand-evidence.md).
 - Buy grade 1 and sell grade 7 never enter a route, nor does a side of grade 0, which the terminal
   does not trade (REQ-TRADE-003), whatever price UEX still lists for it.
 
 **Acceptance**
 
 - [x] A side of grade 0 is no offer though it has a price.
-- [x] A sale without reported demand is capped by the hold and marked.
+- [x] A sale without a positive forecast stays marked even if the destination has inventory.
 
 **Enforced by:** `CargoPlannerTest`, `RouteOffersTest`, `RoutePlanTest`
 
 #### REQ-TRADE-036 — A route says how often today's stock covers it, and plans for k runs
 
 - Every route shows **runs covered**: the minimum over its purchases (stock ÷ quantity) and its
-  sales with known demand (demand ÷ quantity); "unknown" without data.
+  sales with known demand (demand ÷ quantity). Show "unknown" without data. If a sale has no
+  forecast, label the count as covering known quantities only.
 - An optional request field **planned runs** k (1 by default, at most 100) makes the engine plan with
   stock ÷ k and known demand ÷ k, rounded down. No restock is assumed.
 
@@ -1061,6 +1096,12 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 
 - Up to 4 alternatives (`traderoute.search.alternatives`). An alternative differs from every
   better-ranked route in its set of stop terminals.
+- Keep the best route under the chosen objective. If all returned routes rely on unknown demand
+  and alternatives are enabled, look for one distinct alternative with a forecast or a member's
+  reported amount for every sale. Search only offers with known quantities, with the same
+  request, conditions and remaining job time. Reserve the last slot for this comparison when found.
+  It can replace an ordinary alternative with the same set of terminals. Never replace the winner,
+  add a duplicate set, extend the deadline or change a single-route optimisation.
 - **Ties** on the rounded objective value: the other main measure (shorter duration under profit
   per hour and maximum profit, higher profit under fastest), then fewer stops, then less capital
   spent, then fresher prices, then the terminal ids. Of two routes the one whose **oldest** price is
@@ -1069,8 +1110,9 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 **Acceptance**
 
 - [x] No two returned routes share their set of stop terminals; ties resolve reproducibly.
+- [x] An alternative with demand forecasts can appear even when the ordinary shortlist has none.
 
-**Enforced by:** `RouteSearchTest`, `RoutePlanTest`, `TwoStopSearchTest`
+**Enforced by:** `RouteSearchTest`, `RoutePlanTest`, `TwoStopSearchTest`, `RouteComputationTest`
 
 #### REQ-TRADE-038 — A convoy flies one stop sequence, each ship with its own cash
 
@@ -1258,7 +1300,7 @@ The decision and the measurements behind it are in
   nobody else, one cut by the deadline does.
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
   whether a stand-in makes them an estimate, capacities minus reserves, container sizes and
-  starting capitals; filters and lists; avoided
+  starting capitals; the rule for deriving sale quantities (REQ-TRADE-035); filters and lists; avoided
   connections and systems; objective; stop overheads and convoy surcharges; planned runs; the safety margin;
   rating thresholds; the
   edit step's base and changes. An absent danger or bug limit is a value of its own, for no limit of
@@ -1443,6 +1485,18 @@ each ranking are still planned exactly, so the answer holds what was found.
   it, `-ProuteMargin=<percent>` for a safety margin) on a locally fetched live snapshot reports n = 2…10 and every building block on a
   10-stop route, with one ship and with a 10-ship convoy, the build start and the onward estimate. It
   reports and does not gate CI.
+- The [offline market comparison](../research/trade-route-comparison.md) tests forecasts against
+  later reports, separately from search quality. It reads a local export of public observations
+  in first-seen order per terminal and commodity. Separate live version and cutover, side, age of
+  the last report and time to the planned trade. Use only information available at planning time.
+  Keep a correction for subsequent decisions without replacing earlier forecasts or outcomes.
+- Compare the expected price (REQ-DATA-030), last price and short median on the same samples.
+  Compare the latest available supply with additional lower-quartile and minimum caps on three
+  to five distinct reports. Show adverse price errors, missing and covered SCU, skipped plans,
+  observed outcomes and gaps in coverage. A destination forecast never proves a sale.
+- The [local flight worksheet](../research/trade-flight.csv) is voluntary and separate from the
+  comparison. Measure time, costs, partial fills and remaining cargo in the game before proposing
+  a change to the planner. Neither task changes ranking, margins, exclusions or the live service.
 
 **Acceptance**
 
@@ -1450,8 +1504,10 @@ each ranking are still planned exactly, so the answer holds what was found.
 - [x] The exhaustive comparison covers cash-limited convoys whose best route loses the pooled
   ranking or whose two-stop trades fall outside the ordinary beam. Linked-trade examples
   also cover a purchase beyond the whole starting budget and unaffordable hourly finalists.
+- [x] Synthetic comparisons isolate late corrections, missing quantities, sparse reports, patch
+  boundaries and different horizons. Replaying a market calls no external service.
 
-**Enforced by:** `SearchQualityTest`, `RouteSearchTest`, `SearchCeilingTest`
+**Enforced by:** `SearchQualityTest`, `RouteSearchTest`, `SearchCeilingTest`, `MarketComparisonTest`
 
 ### Inputs and trading lists
 
@@ -2132,7 +2188,8 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   route, here as in the mission tab, on the operation and in the lists of routes. On phones two tiles
   per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
-  the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
+  the minimum count), sales with unknown demand and their SCU at each destination, stale prices,
+  warning commodities aboard, the
   estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
   opened route names both among its deviations), factory parts standing in, an estimated hold, active
   marks, missing forced terminals, and the deadline or stop hint.

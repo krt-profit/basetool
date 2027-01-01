@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
@@ -31,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -72,9 +74,26 @@ public class ShipOutfitService implements ShipOutfitReader {
               outfit.chosenGone(),
               flown.get(index),
               CargoGrids.cargoOf(outfit),
-              standIns(outfit.flown())));
+              standIns(outfit.flown()),
+              CargoGrids.freightOf(outfit.parts())));
     }
     return Map.copyOf(answers);
+  }
+
+  @NotNull
+  @Override
+  @Unmodifiable
+  public Map<UUID, List<FreightGrid>> factoryGrids(@NotNull Set<UUID> typeIds) {
+    if (typeIds.size() > MAX_SHIPS) {
+      throw new IllegalArgumentException("At most " + MAX_SHIPS + " types per read");
+    }
+    List<UUID> types = List.copyOf(typeIds);
+    List<List<CountedPart>> parts = outfits.factoryParts(types, CargoGrids::mayHoldGrid);
+    Map<UUID, List<FreightGrid>> grids = new HashMap<>();
+    for (int i = 0; i < types.size(); i++) {
+      grids.put(types.get(i), CargoGrids.freightOf(parts.get(i)));
+    }
+    return Map.copyOf(grids);
   }
 
   /**

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -41,6 +42,7 @@ import org.jetbrains.annotations.Nullable;
  * @param values what the ship can do with its loadout, or {@code null} for a type
  * @param scu its whole hold
  * @param obstacle why the unit cannot join a fleet, or {@code null} when it can
+ * @param grids anonymous evidence from the selected outfit, null for a type or stored summary
  */
 record FleetShip(
     @NotNull RouteUnit unit,
@@ -49,7 +51,19 @@ record FleetShip(
     @Nullable UUID hangarShipId,
     @Nullable RouteShipValues values,
     int scu,
-    @Nullable FleetObstacle obstacle) {
+    @Nullable FleetObstacle obstacle,
+    @Nullable ShipGrids grids) {
+
+  FleetShip(
+      @NotNull RouteUnit unit,
+      @Nullable String typeName,
+      @Nullable String typeNameDe,
+      @Nullable UUID hangarShipId,
+      @Nullable RouteShipValues values,
+      int scu,
+      @Nullable FleetObstacle obstacle) {
+    this(unit, typeName, typeNameDe, hangarShipId, values, scu, obstacle, null);
+  }
 
   /**
    * Turns the ship into an entry of a route request, which names no hangar ship.

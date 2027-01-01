@@ -583,4 +583,7 @@ either end.
 | [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
 | [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |
 | [0523](0523-limit-distinct-commodities-per-ship.md) | Limit distinct commodities per ship and leg | Accepted |
+| [0524](0524-trade-route-demand-evidence.md) | Distinguish forecast demand from destination inventory | Accepted |
+| [0525](0525-uex-market-observations.md) | Keep changes to public UEX quotes in receipt order | Accepted |
+| [0526](0526-check-packing-after-route-selection.md) | Check packing after route selection | Accepted |
 | [0527](0527-native-readiness-probe.md) | Use one native readiness probe for the three applications | Accepted |

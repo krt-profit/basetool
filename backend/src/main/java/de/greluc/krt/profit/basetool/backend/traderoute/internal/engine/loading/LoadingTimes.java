@@ -58,6 +58,23 @@ public record LoadingTimes(@NotNull LoadingRules rules, @NotNull Set<LoadingMode
   }
 
   /**
+   * Describes the boxes the timing model assumes for one commodity.
+   *
+   * @param terminal the terminal
+   * @param ship the ship
+   * @param scu the amount moved
+   * @return the assumed mix of boxes
+   */
+  @NotNull
+  public static BoxMix assumedBoxes(
+      @NotNull RouteTerminal terminal, @NotNull RouteShip ship, int scu) {
+    BoxSizes sizes = sizesFor(terminal, ship);
+    int[] counts = new int[sizes.count()];
+    sizes.pack(scu, counts);
+    return sizes.mix(counts);
+  }
+
+  /**
    * Finds the sizes both sides take. Without a list of the ship the game's sizes up to the
    * terminal's largest count, without a size of the terminal the ship's list alone.
    */

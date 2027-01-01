@@ -107,6 +107,9 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "material_external_alias.external_name",
         "material_external_alias.source_system",
         "material_price.game_version",
+        // Both version labels come from the public UEX feed.
+        "trade_market_observation.game_version",
+        "trade_market_observation.live_version",
         "trade_price_member_day.side",
         "p4k_import_job.error_message",
         "p4k_import_job.failure_reason",

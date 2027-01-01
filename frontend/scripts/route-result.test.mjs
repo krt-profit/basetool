@@ -115,6 +115,21 @@ test('a plain route has no warning', () => {
     assert.deepEqual(kinds(plain()), []);
 });
 
+test('the unknown quantity qualifies the run count and a forecast alternative stands out', () => {
+    const [buy, sell] = plain().stops;
+    const open = route([buy, { ...sell, trades: [trade('SALE', { scu: 37, offeredScu: null })] }]);
+    assert.match(warned(open).find(({ kind }) => kind === 'demand').text, /37 SCU/);
+    assert.match(String(keyFigures({ route: open, job: job([open]) })), /figure\.partial/);
+    assert.doesNotMatch(
+        String(keyFigures({ route: plain(), job: job([plain()]) })),
+        /figure\.partial/,
+    );
+    const tabs = String(routeTabs([open, plain()], 0));
+    assert.match(tabs, /data-route-tab="1".*tab\.forecast/s);
+    assert.doesNotMatch(String(routeTabs([open, open], 0)), /tab\.forecast/);
+    assert.doesNotMatch(String(routeTabs([open, route([buy])], 0)), /tab\.forecast/);
+});
+
 test('each warning appears exactly when its condition holds', () => {
     const [buy, sell] = plain().stops;
     const withStops = (...stops) => route(stops);
@@ -411,6 +426,31 @@ test('a stop shows its way of loading, its missing symbols and the fee that is n
     assert.match(text, /time\.fee&lt;1\.234 aUEC/);
     assert.match(text, /<s class="route-symbol">.*?armistice/);
     assert.match(text, /leg\.aboard&lt;10\|46/);
+});
+
+test('a stop names the affected ships and goods once per loading check', () => {
+    const advice = {
+        shipNumber: 1,
+        commodityId: 'gold',
+        concern: 'PARTIAL_BOX',
+        plannedScu: 462,
+        wholeScu: 456,
+    };
+    const buy = stop('a', [trade('PURCHASE', { commodityName: '<Gold>' })], {
+        loadingAdvice: [
+            advice,
+            { ...advice, shipNumber: 2 },
+            { shipNumber: 2, concern: 'DOCK_CONFLICT' },
+        ],
+    });
+    const shown = route([buy, stop('b', [trade('SALE')])]);
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
+    assert.match(text, /time\.check\.ship&lt;1.*? · &lt;Gold&gt;, time\.check\.ship&lt;2/);
+    assert.equal(text.match(/time\.check\.PARTIAL_BOX&lt;462\|456/g)?.length, 1);
+    assert.match(text, /time\.check\.DOCK_CONFLICT/);
+    assert.doesNotMatch(text, /<Gold>/);
 });
 
 test('a detour names the closed connection, the way flown and what it costs', () => {

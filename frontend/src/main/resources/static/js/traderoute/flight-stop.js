@@ -52,10 +52,11 @@ function lastNote({ flight, choices }) {
  * Renders the step at a stop.
  *
  * @param {FlightScene} scene the flight, which is at a stop
+ * @param {KrtHtml | null} description the link to the current warning, if any
  * @returns {KrtHtml} the terminal, its ratings, the loading jobs, sales first, and at the last stop how it
  *     goes on
  */
-export function stopStep(scene) {
+export function stopStep(scene, description) {
     const { flight, choices, ratings, ship, rights } = scene;
     const { stop, stops, last } = placeOf(flight);
     const here = flight.route?.stops?.[stop] ?? {};
@@ -63,7 +64,7 @@ export function stopStep(scene) {
     const marks = rights.fly ? markRows(flight.route ?? {}, stop, SIDES, controlsOf(scene)) : [];
     return krtHtml`<section class="card flight-step" id="flight-stop" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position', stop + 1, stops)}</p>
-        <h3 class="flight-step__name" id="flight-step" tabindex="-1">${here.terminalName}</h3>
+        <h3 class="flight-step__name" id="flight-step" tabindex="-1"${description}>${here.terminalName}</h3>
         <p class="text-muted">${placeOfStop(here)}</p>
         ${terminalSymbols(choices.terminal(here.terminalId))}
         ${ratings.at(here, stop)}

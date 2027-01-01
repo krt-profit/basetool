@@ -510,7 +510,8 @@ defines their boundary with the release pipeline.
 ## Repository policy observations
 
 A dedicated protected workflow compares GitHub settings using a read-only App. The host timer
-consumes only public conclusions through the node exporter textfile collector. See
+consumes only public conclusions through the node exporter textfile collector. One known null
+can accompany the exact approved App inventory. All seven policy checks still run. See
 [ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).
 
 The [verification monitor](../ci-verification.md) uses the same public collector to report

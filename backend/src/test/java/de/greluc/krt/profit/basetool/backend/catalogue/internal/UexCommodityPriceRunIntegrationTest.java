@@ -137,6 +137,82 @@ class UexCommodityPriceRunIntegrationTest {
                 Integer.class,
                 KNOWN_TERMINAL))
         .isEqualTo(2);
+    assertThat(observedCommodities()).containsExactly(KNOWN_COMMODITY, KNOWN_COMMODITY);
+  }
+
+  @Test
+  @DisplayName("a failed price chunk keeps the valid observation exactly once on replay")
+  void onlyTheInvalidTimestampFailsOnReplay() {
+    Instant reported = Instant.now().minusSeconds(1_800).truncatedTo(ChronoUnit.SECONDS);
+    when(uexClient.getCommoditiesPricesAll())
+        .thenReturn(
+            UexClient.FetchResult.of(
+                List.of(
+                    price(KNOWN_COMMODITY, "Price-Run-Known", KNOWN_TERMINAL, reported),
+                    price(
+                        UNKNOWN_COMMODITY,
+                        newCommodityName,
+                        KNOWN_TERMINAL,
+                        Instant.parse("+400000-01-01T00:00:00Z")))));
+
+    SyncRunService.Result replay = run();
+
+    assertThat(replay.complete()).isFalse();
+    assertThat(replay.count()).isOne();
+    assertThat(observedCommodities()).containsExactly(KNOWN_COMMODITY);
+  }
+
+  private List<Integer> observedCommodities() {
+    return jdbc.queryForList(
+        """
+        SELECT m.id_commodity FROM trade_market_observation o
+          JOIN terminal t ON t.id = o.terminal_id
+          JOIN material m ON m.id = o.material_id
+         WHERE t.id_terminal = ? ORDER BY o.observation_id
+        """,
+        Integer.class,
+        KNOWN_TERMINAL);
+  }
+
+  @Test
+  @DisplayName("only an accepted quote contributes an observation during a partial price run")
+  void partialMatrixKeepsOnlyAcceptedPublicData() {
+    Instant reported = Instant.now().minusSeconds(1_800).truncatedTo(ChronoUnit.SECONDS);
+    UexCommodityPriceDto listing =
+        UexCommodityPriceDto.builder()
+            .idCommodity(KNOWN_COMMODITY)
+            .idTerminal(KNOWN_TERMINAL)
+            .priceBuy(BigDecimal.TEN)
+            .priceBuyAvg(BigDecimal.ONE)
+            .scuBuy(4_000_000_000L)
+            .scuSell(0L)
+            .scuSellStock(20L)
+            .statusBuy(4)
+            .statusSell(1)
+            .containerSizes("8,16")
+            .dateModified(reported.getEpochSecond())
+            .build();
+    when(uexClient.getCommoditiesPricesAll())
+        .thenReturn(
+            UexClient.FetchResult.partial(
+                List.of(listing, price(KNOWN_COMMODITY, "Price-Run-Known", UNKNOWN_TERMINAL))));
+
+    assertThat(run().complete()).isFalse();
+    assertThat(run().complete()).isFalse();
+
+    assertThat(
+            jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM trade_market_observation o
+                  JOIN terminal t ON t.id = o.terminal_id
+                 WHERE t.id_terminal = ? AND o.price_buy = 10 AND o.scu_buy = 4000000000
+                   AND o.scu_sell = 0 AND o.scu_sell_stock = 20 AND o.price_sell IS NULL
+                   AND o.inventory_grade_buy = 4 AND o.inventory_grade_sell = 1
+                   AND o.container_sizes = ARRAY[8,16] AND o.reported_at < o.first_seen_at
+                """,
+                Integer.class,
+                KNOWN_TERMINAL))
+        .isOne();
   }
 
   @Test
@@ -152,6 +228,17 @@ class UexCommodityPriceRunIntegrationTest {
     LiveGameVersion live = liveVersions.current();
     assertThat(live.name()).isEqualTo(LIVE_VERSION);
     assertThat(live.outdates(OLD_VERSION, recorded.startedAt())).isTrue();
+    assertThat(
+            jdbc.queryForList(
+                """
+                SELECT o.live_version FROM trade_market_observation o
+                  JOIN terminal t ON t.id = o.terminal_id
+                 WHERE t.id_terminal = ? AND o.live_since IS NOT NULL
+                 ORDER BY o.observation_id
+                """,
+                String.class,
+                KNOWN_TERMINAL))
+        .containsExactly(OLD_VERSION, LIVE_VERSION);
   }
 
   @Test

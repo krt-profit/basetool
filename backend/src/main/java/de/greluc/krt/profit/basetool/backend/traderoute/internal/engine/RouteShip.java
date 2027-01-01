@@ -33,13 +33,39 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
  * @param driveKnown whether its drive is known, so its flights have a duration
  * @param containerSizes the box sizes it takes in SCU, empty when nothing states them
+ * @param packing the evidence for loading advice
  */
 public record RouteShip(
     @NotNull UUID shipTypeId,
     int plannedScu,
     @Nullable Long startingCapital,
     boolean driveKnown,
-    @NotNull @Unmodifiable List<Integer> containerSizes) {
+    @NotNull @Unmodifiable List<Integer> containerSizes,
+    @NotNull RoutePacking packing) {
+
+  /**
+   * Describes a ship without dock or grid data.
+   *
+   * @param shipTypeId its type
+   * @param plannedScu the capacity after the reserve
+   * @param startingCapital the initial aUEC, null for unlimited
+   * @param driveKnown whether its drive is known
+   * @param containerSizes the reported box sizes
+   */
+  public RouteShip(
+      @NotNull UUID shipTypeId,
+      int plannedScu,
+      @Nullable Long startingCapital,
+      boolean driveKnown,
+      @NotNull List<Integer> containerSizes) {
+    this(
+        shipTypeId,
+        plannedScu,
+        startingCapital,
+        driveKnown,
+        containerSizes,
+        new RoutePacking(RoutePacking.Hold.CURRENT, null, null, List.of()));
+  }
 
   /** Copies the sizes. */
   public RouteShip {

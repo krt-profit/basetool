@@ -289,7 +289,7 @@ shows.
 | **Alternativroute (alternative route)** | A route ranked below the best whose set of stop terminals differs from every better-ranked one. |
 | **fixierter Stopp (pinned stop)** | A stop held at its position while the engine re-plans the rest. |
 | **geplante / reichende Durchläufe (planned / covered runs)** | How often a member wants to fly a route in a row / how often today's stock and demand cover it. |
-| **Nachfrage unbekannt (demand unknown)** | A sale whose terminal reports no demand; only the hold limits it. |
+| **Nachfrage unbekannt (demand unknown)** | A tradable sale without a positive demand forecast or a member's quantity mark. The terminal's own inventory does not limit the sale. |
 | **Routenjob (route job)** | One computation of the route engine, a search or an edit step, whose status and result its member fetches. |
 | **Datenstand (data version)** | The state of prices, geometry and ratings a route was computed on. |
 | **Suchgrenze / Routengrenze (search limit / route limit)** | The most stops a search plans / the most stops a route holds. |

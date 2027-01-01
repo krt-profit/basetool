@@ -55,9 +55,10 @@ function gatewaySteps(leg) {
  * Renders the step on a leg.
  *
  * @param {FlightScene} scene the flight, which is on the way
+ * @param {KrtHtml | null} description the link to the current warning, if any
  * @returns {KrtHtml} the target, the figures of the way, the detour and the gateways
  */
-export function legStep({ flight, ship }) {
+export function legStep({ flight, ship }, description) {
     const { stop, target } = placeOf(flight);
     const next = flight.route?.stops?.[target] ?? {};
     /** @type {Leg} */
@@ -68,7 +69,7 @@ export function legStep({ flight, ship }) {
     const detour = detourText(leg);
     return krtHtml`<section class="card flight-step" id="flight-leg" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position.leg', target + 1, flight.route?.stops?.length ?? 0)}</p>
-        <h3 class="flight-step__name" id="flight-step" tabindex="-1">${routeText('flight.leg.to', next.terminalName ?? '')}</h3>
+        <h3 class="flight-step__name" id="flight-step" tabindex="-1"${description}>${routeText('flight.leg.to', next.terminalName ?? '')}</h3>
         <p class="text-muted">${placeOfStop(next)}</p>
         <p class="flight-step__figures"><strong>${legTime(leg)}</strong><span>${distance(metres)}</span><span>${routeText(
             'flight.aboard',

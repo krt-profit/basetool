@@ -50,7 +50,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
   static final int MAX_SCU = 1_000_000;
 
   /** The highest plausible price per SCU in aUEC, which keeps every sum within a {@code long}. */
-  private static final BigDecimal MAX_PRICE = BigDecimal.valueOf(1_000_000_000);
+  static final BigDecimal MAX_PRICE = BigDecimal.valueOf(1_000_000_000);
 
   private static final int PRICE_DECIMALS = 2;
 
@@ -115,13 +115,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
       return null;
     }
     Integer demand = reported(row.demand());
-    return offer(
-        row,
-        TradeSide.SALE,
-        price,
-        demand == null ? reported(row.saleStock()) : demand,
-        age,
-        rules.isSaleLikely(age, grade));
+    return offer(row, TradeSide.SALE, price, demand, age, rules.isSaleLikely(age, grade));
   }
 
   @NotNull
@@ -159,7 +153,8 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
         && price.last().compareTo(MAX_PRICE) <= 0;
   }
 
-  private static long hundredths(@NotNull BigDecimal price) {
+  /** Rounds a plausible price in aUEC per SCU to the engine's hundredths. */
+  static long hundredths(@NotNull BigDecimal price) {
     return price
         .setScale(PRICE_DECIMALS, RoundingMode.HALF_UP)
         .movePointRight(PRICE_DECIMALS)

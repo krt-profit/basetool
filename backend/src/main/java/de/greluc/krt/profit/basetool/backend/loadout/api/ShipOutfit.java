@@ -35,16 +35,18 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param cargo what it carries
  * @param standIns the slots on which the factory part counts instead of what the loadout sets, in
  *     game order
+ * @param freightGrids the individual freight grids, empty when incomplete
  */
 public record ShipOutfit(
     @Nullable UUID loadoutId,
     boolean chosenGone,
     @NotNull ShipDrive drive,
     @NotNull OutfitCargo cargo,
-    @NotNull @Unmodifiable List<StandInPart> standIns) {
+    @NotNull @Unmodifiable List<StandInPart> standIns,
+    @NotNull @Unmodifiable List<FreightGrid> freightGrids) {
 
   /**
-   * Copies the list.
+   * Describes a ship without individual grid data.
    *
    * @param loadoutId the loadout that counts
    * @param chosenGone whether the chosen loadout is gone
@@ -52,7 +54,18 @@ public record ShipOutfit(
    * @param cargo what the ship carries
    * @param standIns the slots with a factory part standing in
    */
+  public ShipOutfit(
+      @Nullable UUID loadoutId,
+      boolean chosenGone,
+      @NotNull ShipDrive drive,
+      @NotNull OutfitCargo cargo,
+      @NotNull List<StandInPart> standIns) {
+    this(loadoutId, chosenGone, drive, cargo, standIns, List.of());
+  }
+
+  /** Copies the lists. */
   public ShipOutfit {
     standIns = List.copyOf(standIns);
+    freightGrids = List.copyOf(freightGrids);
   }
 }

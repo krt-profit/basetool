@@ -54,6 +54,16 @@ class DatabaseIndexMigrationTest {
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
     assertIndexExists(jdbc, "ship", "idx_ship_owner_id");
+    assertIndexDefContains(
+        jdbc,
+        "trade_market_observation",
+        "pk_trade_market_observation",
+        "(material_price_id, observation_id)");
+    assertIndexDefContains(
+        jdbc,
+        "trade_market_observation",
+        "ix_trade_market_observation_received",
+        "(first_seen_at)");
     assertIndexExists(jdbc, "inventory_item", "idx_inventory_item_location_id");
     assertIndexExists(jdbc, "mission", "idx_mission_name_trgm");
     assertIndexExists(jdbc, "mission", "idx_mission_owner");

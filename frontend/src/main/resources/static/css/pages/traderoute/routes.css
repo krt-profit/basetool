@@ -335,6 +335,12 @@
         overflow-x: auto;
     }
 
+    .route-tabs__forecast {
+        display: block;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     .route-figures {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
