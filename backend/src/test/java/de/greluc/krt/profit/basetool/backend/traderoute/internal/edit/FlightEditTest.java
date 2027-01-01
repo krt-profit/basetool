@@ -271,6 +271,8 @@ class FlightEditTest {
 
     assertThat(cargo(route)).containsExactly("gas B>C 100");
     assertThat(route.stops().getFirst().trades()).isEmpty();
+    assertThat(route.stops().getFirst().loadingAdvice()).isEmpty();
+    assertThat(route.stops().get(1).loadingAdvice()).isNotEmpty();
   }
 
   @Test

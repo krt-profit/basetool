@@ -43,6 +43,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeLoadingAdvice;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeLoadingConcern;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDetour;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLeg;
@@ -93,6 +95,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** What the channels show of a route the engine found. */
 class RouteDescriberTest {
@@ -152,6 +155,9 @@ class RouteDescriberTest {
         .containsExactly(new BigDecimal("9990.00"));
     TradeRouteStop first = route.stops().getFirst();
     assertThat(first.bodyName()).isEqualTo("Aberdeen");
+    assertThat(first.loadingAdvice())
+        .containsExactly(
+            new TradeLoadingAdvice(1, ORE, TradeLoadingConcern.BOXES_UNKNOWN, null, null));
     assertThat(first.bodyId()).isEqualTo(MOON);
     assertThat(route.stops().getLast().bodyId()).isNull();
     assertThat(first.violations()).containsExactly(StopViolation.EXCLUDED);
@@ -406,6 +412,16 @@ class RouteDescriberTest {
   }
 
   @Test
+  void aStoredStopWithoutLoadingAdviceCanBeOpened() {
+    JsonMapper json = JsonMapper.builder().build();
+    ObjectNode saved = (ObjectNode) json.valueToTree(describe(3_600.0).stops().getFirst());
+    saved.remove("loadingAdvice");
+    TradeRouteStop stop = json.treeToValue(saved, TradeRouteStop.class);
+    assertThat(stop.loadingAdvice()).isEmpty();
+    assertThat(stop.terminalId()).isEqualTo(MINE);
+  }
+
+  @Test
   void whatAMemberGetsSurvivesTheStore() {
     JsonMapper json = JsonMapper.builder().build();
     TradeRouteResult result =
@@ -501,6 +517,15 @@ class RouteDescriberTest {
             ratings);
     RouteData data = mock(RouteData.class);
     when(data.geometry()).thenReturn(mock(TravelGeometry.class));
+    when(data.catalogue())
+        .thenReturn(
+            new RouteCatalogue(
+                Set.of(),
+                snapshot.terminals(),
+                Set.of(),
+                Map.of(),
+                RouteQueries.LOADING,
+                List.of()));
     return new ResolvedRequest(
         ASKED,
         RouteQueries.with(RouteObjective.MAX_PROFIT),

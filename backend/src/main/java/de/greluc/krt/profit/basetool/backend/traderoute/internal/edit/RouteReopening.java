@@ -146,7 +146,7 @@ public class RouteReopening {
         content.getRequest().withShips(withoutGone(asked, owned, content.getShips()));
     PreparedEdit edit;
     try {
-      edit = preparation.recheck(request, content.getRoute(), standIns, owner);
+      edit = preparation.recheck(request, content.getRoute(), standIns, echo.grids(), owner);
     } catch (TradeRouteProblemException refused) {
       return new ReopenedRoute(
           started(

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBas
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -81,7 +82,9 @@ public class FlightReplanning {
   public Optional<TradeRouteResult> planWhole(
       @NotNull RouteContent flown, @NotNull JobOwner owner) {
     return planned(
-        () -> preparation.recheck(flown.frozenRequest(), flown.getRoute(), Set.of(), owner), owner);
+        () ->
+            preparation.recheck(flown.frozenRequest(), flown.getRoute(), Set.of(), Map.of(), owner),
+        owner);
   }
 
   @NotNull

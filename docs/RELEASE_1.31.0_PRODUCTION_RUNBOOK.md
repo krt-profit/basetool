@@ -31,7 +31,7 @@ Investigate any new failure separately.
 After the observability role below is installed, verify the production timer, public results
 and dashboard. With separate authorization, exercise the operations email route and record
 receipt times for the warning and its resolution in the restricted operations record.
-Keep [#4583](https://github.com/krt-profit/basetool/issues/4583) and the delivery step in
+Keep the delivery step in
 [#4265](https://github.com/krt-profit/basetool/issues/4265) open until both receipts are confirmed.
 
 ## Hosts in scope

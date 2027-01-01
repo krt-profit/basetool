@@ -16,15 +16,16 @@ fingerprints with a reviewed baseline and expose only a fixed set of conclusions
 freshness independently through public run status and the existing node exporter path.
 Require a ruleset administrator to review hidden bypasses and the associated revisions.
 
-The owner permits the [temporary installation exception](../ci-policy-monitor.md#temporary-installation-exception)
-in REQ-OPS-086. The independently reviewed inventory matches every visible grant, but GitHub
-returns one additional null record. Separate the bounded workflow decision from evidence
-coverage. Require an independent owner check for publication. Keep the missing evidence
-warning and any existing installation alarm until a complete observation resolves them.
+Accept the [known null](../ci-policy-monitor.md#known-null-in-the-installation-list) under
+REQ-OPS-086. Independent owner review accounted for the five visible installations. GitHub
+returns one additional null whose identity cannot be verified. Accept that residual risk only
+while the fixed inventory, reviewed baseline, release identity and every other check match.
+Warn on the run and require all seven checks for recovery. Never derive a baseline from this
+response. A change to the approved set requires separate review of this rule.
 
 ## Consequences
 
 The App can see installation metadata across the organization. Repository access remains
 scoped to this project. A revision is an indirect signal for hidden bypass changes. A public
-API outage or partial result causes a coverage alert. The [runbook](../ci-policy-monitor.md)
+API outage or any other incomplete result causes a coverage alert. The [runbook](../ci-policy-monitor.md)
 describes response, review and expiration.

@@ -31,11 +31,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteFingerprint;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -104,6 +106,7 @@ public class RouteEdits {
    * @param stored the stored route
    * @param pinned the terminals of the route that keep their position
    * @param owner who asks
+   * @param grids the current grids by entry, counted from zero
    * @return the job
    * @throws TradeRouteProblemException when the member's budget is used up, the request does not
    *     fit the current data, the route has more stops than a search plans or the search lane has
@@ -114,9 +117,10 @@ public class RouteEdits {
       @NotNull RouteRequest request,
       @NotNull TradeRoute stored,
       @NotNull Set<UUID> pinned,
-      @NotNull JobOwner owner) {
+      @NotNull JobOwner owner,
+      @NotNull Map<Integer, ShipGrids> grids) {
     budget.spend(owner.memberId());
-    return search(preparation.optimise(request, stored, pinned, owner), owner);
+    return search(preparation.optimise(request, stored, pinned, owner, grids), owner);
   }
 
   @NotNull

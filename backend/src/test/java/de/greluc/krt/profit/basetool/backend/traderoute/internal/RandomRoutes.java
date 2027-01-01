@@ -121,7 +121,8 @@ public final class RandomRoutes {
         random.nextDouble(900),
         estimates,
         Set.of(LoadingMode.values()[0]),
-        random.nextLong(100_000));
+        random.nextLong(100_000),
+        List.of());
   }
 
   private TradeRouteTrade trade() {

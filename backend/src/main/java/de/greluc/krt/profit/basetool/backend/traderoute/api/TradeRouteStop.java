@@ -52,6 +52,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param loadingModes the ways the ships load and unload here, each the fastest allowed one
  * @param autoLoadFee the aUEC the terminal asks for loading and unloading on its own, no part of
  *     the profit; {@code null} without such a job
+ * @param loadingAdvice what to check about boxes and docks before flying
  */
 public record TradeRouteStop(
     @NotNull UUID terminalId,
@@ -73,7 +74,8 @@ public record TradeRouteStop(
     @With double loadingSeconds,
     @NotNull @Unmodifiable Set<StopEstimate> estimates,
     @NotNull @Unmodifiable Set<LoadingMode> loadingModes,
-    @Nullable Long autoLoadFee) {
+    @Nullable Long autoLoadFee,
+    @With @NotNull @Unmodifiable List<TradeLoadingAdvice> loadingAdvice) {
 
   /** Copies the collections. */
   public TradeRouteStop {
@@ -81,5 +83,6 @@ public record TradeRouteStop(
     trades = List.copyOf(trades);
     estimates = Set.copyOf(estimates);
     loadingModes = Set.copyOf(loadingModes);
+    loadingAdvice = loadingAdvice == null ? List.of() : List.copyOf(loadingAdvice);
   }
 }

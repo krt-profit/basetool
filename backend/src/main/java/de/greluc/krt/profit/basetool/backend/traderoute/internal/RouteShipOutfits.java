@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
@@ -30,6 +31,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -46,6 +48,12 @@ class RouteShipOutfits {
 
   private final StoredLoadouts storedLoadouts;
   private final ShipOutfitReader outfits;
+
+  @NotNull
+  @Unmodifiable
+  Map<UUID, List<FreightGrid>> factoryGrids(@NotNull Set<UUID> typeIds) {
+    return typeIds.isEmpty() ? Map.of() : outfits.factoryGrids(typeIds);
+  }
 
   /**
    * Reads the outfits of the hangar ships of a request. The caller has checked that the ships are

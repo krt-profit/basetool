@@ -49,6 +49,7 @@ import java.util.UUID;
  * @param loadingModes the ways the ships load and unload here
  * @param autoLoadFee the aUEC the terminal asks for loading and unloading on its own, no part of
  *     the profit; {@code null} without such a job
+ * @param loadingAdvice what to check about boxes and docks before flying
  */
 @DtoMirror
 public record TradeRouteStop(
@@ -71,4 +72,5 @@ public record TradeRouteStop(
     double loadingSeconds,
     Set<String> estimates,
     Set<String> loadingModes,
-    Long autoLoadFee) {}
+    Long autoLoadFee,
+    List<TradeLoadingAdvice> loadingAdvice) {}

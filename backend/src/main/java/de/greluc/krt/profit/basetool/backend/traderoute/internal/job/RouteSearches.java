@@ -31,8 +31,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputatio
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteFingerprint;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -63,8 +65,27 @@ public class RouteSearches {
    */
   @NotNull
   public RouteJob search(@NotNull RouteRequest request, @NotNull JobOwner owner) {
+    return search(request, owner, Map.of());
+  }
+
+  /**
+   * Starts a search with the grids of a mission's current fleet.
+   *
+   * @param request the request
+   * @param owner who asks
+   * @param grids the current grids by entry, counted from zero
+   * @return the started job
+   */
+  @NotNull
+  public RouteJob search(
+      @NotNull RouteRequest request,
+      @NotNull JobOwner owner,
+      @NotNull Map<Integer, ShipGrids> grids) {
     budget.spend(owner.memberId());
-    ResolvedRequest resolved = resolver.resolve(request, owner.memberId());
+    ResolvedRequest resolved =
+        grids.isEmpty()
+            ? resolver.resolve(request, owner.memberId())
+            : resolver.resolve(request, owner.memberId(), grids);
     RouteFingerprint inputs =
         RouteFingerprint.of(
             RouteJobKind.SEARCH, resolved, properties.search().alternatives(), null);

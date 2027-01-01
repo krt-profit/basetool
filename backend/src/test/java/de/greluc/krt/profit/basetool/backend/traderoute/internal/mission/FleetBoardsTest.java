@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
@@ -38,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
@@ -241,6 +243,22 @@ class FleetBoardsTest {
     assertThat(ship.fliesLike(standingIn)).isTrue();
     assertThat(ship.isIn(planned.withValues(anotherItem))).isFalse();
     assertThat(ship.fliesLike(anotherItem)).isFalse();
+  }
+
+  @Test
+  void currentFleetKeepsTheInstalledGridsOffThePublicEntry() {
+    var cargo = new OutfitCargo.Amount(16, List.of(1.0, 8.0));
+    var grids = List.of(new FreightGrid(8, List.of(8.0)), new FreightGrid(8, List.of(1.0)));
+    UUID id = hangarShip(cargo);
+    flownWith.put(id, new ShipOutfit(UUID.randomUUID(), false, KNOWN, cargo, List.of(), grids));
+    unit(type("16"), id, true);
+
+    FleetShip ship = boards.read(MISSION).ships().getFirst();
+    assertThat(ship.grids()).isEqualTo(new ShipGrids(false, false, grids));
+    RouteShipEntry entry = ship.entry(null, 0, null);
+    assertThat(entry.hangarShipId()).isNull();
+    assertThat(entry.loadout()).isNull();
+    assertThat(entry.values()).isEqualTo(ship.values());
   }
 
   private ShipType type(String scu) {

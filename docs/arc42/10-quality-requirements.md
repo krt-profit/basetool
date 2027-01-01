@@ -38,6 +38,7 @@ because a quality goal nobody measures is a preference, and a gate that cannot f
 | Q15 | A material quantity receives credit twice after relocation/relinking, a connected correction leaves false credit, or concurrent demand/stock/promise writes exceed uncovered demand. | Public PostgreSQL integration and race checks against [REQ-ORDERS-024](../specs/orders-material-claims.md), quantity provenance tests and shared-view browser checks; the canonical requirement records actual acceptance. |
 | Q16 | Changing a slot on a large ship makes the editor wait for the calculation. | [Largest-ship load test](../research/loadout-calculator-latency.md), statement budgets, the Loadouts dashboard and the `LoadoutCalculatorSlow` warning (REQ-LCALC-007, REQ-LOADOUT-054). |
 | Q17 | A replacement host is offered a release with a missing image, an unexpected signer, incomplete revision evidence or changed scripts. | The [rebuild rehearsal](../supply-chain-rehearsal.md) checks refusal and recovery with services stopped (REQ-OPS-089). |
+| Q18 | A route looks safer when it simply leaves more of the hold empty. | [Offline market comparison and flight protocol](../research/trade-route-comparison.md) track covered cargo and missed opportunities alongside shortfalls (REQ-TRADE-045). |
 
 ## 10.3 What operationalises them
 

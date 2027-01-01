@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
@@ -43,7 +44,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReope
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -149,7 +152,7 @@ public class MissionRouteJobs {
         .reopen(
             shown(route, board, mission.loadouts()).flownBy(ships, stopTimesOf(route)),
             reader,
-            RouteEcho.FULL)
+            RouteEcho.FULL.withGrids(fleet.grids()))
         .job();
   }
 
@@ -173,15 +176,16 @@ public class MissionRouteJobs {
     Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId), mission.loadouts());
     List<RouteShipEntry> ships = withTypeDrives(fleet);
     if (request.routeId() == null) {
-      return searches.search(RouteRequest.fresh(ships), manager);
+      return searches.search(RouteRequest.fresh(ships), manager, fleet.grids());
     }
     RouteContent stored = require(missionId, request.routeId()).getContent();
     RouteRequest asked = stored.getRequest().withShips(ships);
     if (request.pinnedTerminalIds().isEmpty()) {
-      return searches.search(resolver.withinSearchLimit(asked), manager);
+      return searches.search(resolver.withinSearchLimit(asked), manager, fleet.grids());
     }
     requireStops(request.pinnedTerminalIds(), stored.getRoute());
-    return edits.optimise(asked, stored.getRoute(), request.pinnedTerminalIds(), manager);
+    return edits.optimise(
+        asked, stored.getRoute(), request.pinnedTerminalIds(), manager, fleet.grids());
   }
 
   private static void requireStops(@NotNull Set<UUID> pinned, @NotNull TradeRoute route) {
@@ -213,9 +217,11 @@ public class MissionRouteJobs {
         .reopen(
             plan.flownBy(fleet.entries(), stopTimes),
             owner,
-            mission.loadouts().reach() == LoadoutReach.OWN || !fleet.concealed().entries().isEmpty()
-                ? new RouteEcho(RouteJobKind.CHECK, fleet.concealed())
-                : RouteEcho.FULL)
+            (mission.loadouts().reach() == LoadoutReach.OWN
+                        || !fleet.concealed().entries().isEmpty()
+                    ? new RouteEcho(RouteJobKind.CHECK, fleet.concealed())
+                    : RouteEcho.FULL)
+                .withGrids(fleet.grids()))
         .job();
   }
 
@@ -243,7 +249,8 @@ public class MissionRouteJobs {
   @NotNull
   private static Fleet storedFleet(
       @NotNull MissionRoute route, @NotNull FleetBoard board, @NotNull LoadoutSight sight) {
-    return new Fleet(route.getContent().getRequest().ships(), concealedIn(route, board, sight));
+    return new Fleet(
+        route.getContent().getRequest().ships(), concealedIn(route, board, sight), Map.of());
   }
 
   /** Takes the members that still have a ship; without one the ships of the stored plan fly. */
@@ -316,19 +323,31 @@ public class MissionRouteJobs {
    *
    * @param entries one entry per ship
    * @param concealed the ships that count with a loadout the caller may not see
+   * @param grids the visible ships' grid evidence by entry, counted from zero
    */
-  private record Fleet(@NotNull List<RouteShipEntry> entries, @NotNull ConcealedDrives concealed) {
+  private record Fleet(
+      @NotNull List<RouteShipEntry> entries,
+      @NotNull ConcealedDrives concealed,
+      @NotNull Map<Integer, ShipGrids> grids) {
 
     @NotNull
     private static Fleet of(
         @NotNull List<RouteShipEntry> entries,
         @NotNull List<FleetShip> ships,
         @NotNull LoadoutSight sight) {
+      Map<Integer, ShipGrids> grids = new HashMap<>();
+      for (int index = 0; index < ships.size(); index++) {
+        FleetShip ship = ships.get(index);
+        if (ship.grids() != null && ship.showsLoadout(sight)) {
+          grids.put(index, ship.grids());
+        }
+      }
       return new Fleet(
           entries,
           ConcealedDrives.in(
                   entries, ships.stream().map(ship -> ship.hangarShipId() != null).toList())
-              .where(index -> !ships.get(index).showsLoadout(sight)));
+              .where(index -> !ships.get(index).showsLoadout(sight)),
+          Map.copyOf(grids));
     }
   }
 

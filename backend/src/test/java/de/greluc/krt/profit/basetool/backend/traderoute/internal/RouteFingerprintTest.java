@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RoutePacking;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
@@ -111,6 +112,30 @@ class RouteFingerprintTest {
         of("capacity", ship(new RouteShip(ship.shipTypeId(), 99, null, true, List.of()))),
         of("capital", ship(new RouteShip(ship.shipTypeId(), 100, 5L, true, List.of()))),
         of("box sizes", ship(new RouteShip(ship.shipTypeId(), 100, null, true, List.of(8)))),
+        of(
+            "dock",
+            ship(
+                new RouteShip(
+                    ship.shipTypeId(),
+                    100,
+                    null,
+                    true,
+                    List.of(),
+                    new RoutePacking(RoutePacking.Hold.CURRENT, false, null, List.of())))),
+        of(
+            "grids",
+            ship(
+                new RouteShip(
+                    ship.shipTypeId(),
+                    100,
+                    null,
+                    true,
+                    List.of(),
+                    new RoutePacking(
+                        RoutePacking.Hold.CURRENT,
+                        null,
+                        null,
+                        List.of(new RoutePacking.Grid(100, List.of(8))))))),
         of("ship count", new Change().ships(List.of(ship, ship)).query()),
         of("stops", new Change().maxStops(4).query()),
         of("round trip", new Change().roundTrip(true).query()),

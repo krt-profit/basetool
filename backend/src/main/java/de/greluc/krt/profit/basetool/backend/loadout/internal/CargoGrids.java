@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,6 +81,22 @@ final class CargoGrids {
     return capacity.state() == SumState.COMPLETE && capacity.value() != null
         ? new OutfitCargo.Amount(capacity.value(), containers(counting(outfit.parts())))
         : new OutfitCargo.Unknown();
+  }
+
+  /** Returns the individual freight grids only when each grid states its purpose and sizes. */
+  static @NotNull @Unmodifiable List<FreightGrid> freightOf(@NotNull List<CountedPart> parts) {
+    List<FreightGrid> grids = new ArrayList<>();
+    for (CountedPart part : counting(parts)) {
+      CargoGridValues grid = part.values().cargoGrid();
+      if (part.slot().cargoPurpose() != CargoPurpose.FREIGHT
+          || grid == null
+          || grid.containerScu() == null
+          || Boolean.TRUE.equals(grid.miningOnly())) {
+        return List.of();
+      }
+      grids.add(new FreightGrid(grid.capacityScu(), grid.containerScu()));
+    }
+    return List.copyOf(grids);
   }
 
   /**
