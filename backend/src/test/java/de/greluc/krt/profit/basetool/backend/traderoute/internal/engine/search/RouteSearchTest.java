@@ -576,6 +576,19 @@ class RouteSearchTest {
 
     assertThat(cut.complete()).isFalse();
     assertThat(cut.routes()).hasSize(1);
+
+    asked.set(0);
+    SearchResult comparison =
+        new RouteSearch(
+                query,
+                market.snapshot(),
+                market.legs(),
+                EFFORT,
+                () -> asked.incrementAndGet() > beforeTheFinalists)
+            .runComparison();
+
+    assertThat(comparison.complete()).isFalse();
+    assertThat(comparison.routes()).isEmpty();
   }
 
   private SearchResult stoppedAfter(int questions, RouteQuery query, AtomicInteger asked) {

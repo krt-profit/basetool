@@ -89,8 +89,9 @@ public class RouteComputation {
                 stopped)
             .startingFrom(given)
             .run(plan -> improved.accept(ComputedRoute.of(plan, legs)));
+    SearchResult selected = DemandComparison.include(result, request, legs, answers, stopped);
     return new RouteComputationResult(
-        result.routes().stream().map(plan -> ComputedRoute.of(plan, legs)).toList(),
-        result.complete());
+        selected.routes().stream().map(plan -> ComputedRoute.of(plan, legs)).toList(),
+        selected.complete());
   }
 }

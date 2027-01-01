@@ -478,6 +478,12 @@ travel-data jobs:
 
 ### Trade routes
 
+When neither a positive forecast nor a member's quantity mark is available, the planner shows
+how much cargo depends on unconfirmed demand. The destination's inventory cannot establish
+demand. If all ordinary results rely on such sales, the planner uses the remaining search time
+to look for an alternative with reported quantities for every sale
+([ADR-0524](docs/adr/0524-trade-route-demand-evidence.md)).
+
 The route tool is off until an admin switches it on under *Handelsrouten*
 (`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
 The web planner defaults to three distinct commodities aboard each ship at a time.

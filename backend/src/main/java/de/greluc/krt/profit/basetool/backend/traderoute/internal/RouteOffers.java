@@ -115,13 +115,7 @@ record RouteOffers(@NotNull PriceRules rules, @NotNull Instant now) {
       return null;
     }
     Integer demand = reported(row.demand());
-    return offer(
-        row,
-        TradeSide.SALE,
-        price,
-        demand == null ? reported(row.saleStock()) : demand,
-        age,
-        rules.isSaleLikely(age, grade));
+    return offer(row, TradeSide.SALE, price, demand, age, rules.isSaleLikely(age, grade));
   }
 
   @NotNull

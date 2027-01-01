@@ -121,10 +121,10 @@ class RouteOffersTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"90,70,90", ",70,70", "0,70,70", ",,", "0,0,"})
-  void theReportedDemandCapsASaleAndIsUnknownWithoutAFigure(
-      @Nullable Long demand, @Nullable Long stockWanted, @Nullable Integer expected) {
-    assertThat(offers.of(row(null, null, null, "20", demand, stockWanted, 3, FRESH)))
+  @CsvSource({"90,70,90", "90,,90", ",70,", "0,70,", "-1,70,", ",,", "0,0,"})
+  void onlyAPositiveForecastCapsASale(
+      @Nullable Long demand, @Nullable Long inventory, @Nullable Integer expected) {
+    assertThat(offers.of(row(null, null, null, "20", demand, inventory, 3, FRESH)))
         .singleElement()
         .extracting(RouteOffer::scu)
         .isEqualTo(expected);

@@ -596,7 +596,9 @@ Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
 2. **The job.** The backend answers `202` with a route job held in Redis, or the result of a matching
    finished job at once (REQ-TRADE-039, REQ-TRADE-040). A worker of the search lane runs it on its
    replica's snapshot; a full lane answers `503` and counts the refusal (REQ-TRADE-042,
-   REQ-TRADE-178).
+   REQ-TRADE-178). If every result needs an unconfirmed sale, the same worker uses the remaining
+   time to seek an alternative with known sale quantities on the same snapshot. The comparison never
+   starts another job ([ADR-0524](../adr/0524-trade-route-demand-evidence.md)).
 3. **The progress.** Each status change and intermediate result publishes to the member's room
    `traderoutes:{userId}`; the page fetches the job state and replaces the route in place, polling
    while the socket is down (REQ-TRADE-041, REQ-TRADE-183).
