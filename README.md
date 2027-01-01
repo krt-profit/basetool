@@ -480,6 +480,9 @@ travel-data jobs:
 
 The route tool is off until an admin switches it on under *Handelsrouten*
 (`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
+At each stop the planner flags possible issues with box sizes, freight grid space and
+loading docks. Verify the cargo and loading time before flying. These checks leave
+route ranking unchanged ([ADR-0526](docs/adr/0526-check-packing-after-route-selection.md)).
 The web planner defaults to three distinct commodities aboard each ship at a time.
 Set the limit to zero for unlimited variety. Selling the last unit frees a slot for another
 commodity at the same stop ([REQ-TRADE-201](docs/specs/trade-routes.md#req-trade-201--a-pilot-can-limit-distinct-commodities-aboard-each-ship)).

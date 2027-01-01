@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
+import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -35,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RoutePacking;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveRefusal;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
@@ -103,6 +106,15 @@ public class RouteShipResolver {
       types.add(type);
     }
     Map<UUID, ShipOutfit> outfits = shipOutfits.read(entries, memberId);
+    Set<UUID> factory = new HashSet<>();
+    for (int index = 0; index < entries.size(); index++) {
+      RouteShipEntry entry = entries.get(index);
+      ShipOutfit outfit = entry.hangarShipId() == null ? null : outfits.get(entry.hangarShipId());
+      if (entry.values() == null && (outfit == null || outfit.loadoutId() == null)) {
+        factory.add(types.get(index).getId());
+      }
+    }
+    Map<UUID, List<FreightGrid>> defaultGrids = shipOutfits.factoryGrids(factory);
     List<ShipDrive> drives = effectiveDrives(entries, types, outfits);
     List<FlyingShip> ships = new ArrayList<>();
     for (int index = 0; index < entries.size(); index++) {
@@ -119,7 +131,12 @@ public class RouteShipResolver {
       }
       UUID shipId = entry.hangarShipId();
       ShipOutfit outfit = shipId == null ? null : outfits.get(shipId);
-      FlyingShip ship = ship(entry, index, types.get(index), drive, outfit);
+      ShipType type = types.get(index);
+      List<FreightGrid> grids =
+          outfit == null || outfit.loadoutId() == null
+              ? defaultGrids.getOrDefault(type.getId(), List.of())
+              : outfit.freightGrids();
+      FlyingShip ship = ship(entry, index, type, drive, outfit, grids);
       ships.addAll(Collections.nCopies(entry.ships(), ship));
     }
     return List.copyOf(ships);
@@ -294,7 +311,8 @@ public class RouteShipResolver {
       int index,
       @NotNull ShipType type,
       ShipDrive.@Nullable Known drive,
-      @Nullable ShipOutfit outfit) {
+      @Nullable ShipOutfit outfit,
+      @NotNull List<FreightGrid> grids) {
     ShipHold hold = holdOf(entry, type, outfit);
     NoHoldReason noRoom = hold.reasonOfNoRoom(outfit == null ? null : outfit.cargo());
     if (noRoom != null) {
@@ -312,7 +330,8 @@ public class RouteShipResolver {
             hold.scu() - entry.reservedScu(),
             entry.startingCapital(),
             drive != null,
-            hold.containerSizes());
+            hold.containerSizes(),
+            packing(entry, type, outfit, hold, grids));
     return new FlyingShip(
         ship,
         entry.hangarShipId(),
@@ -320,6 +339,44 @@ public class RouteShipResolver {
         drive,
         LandingPadSize.parse(type.getPadType()),
         outfit == null ? null : described(outfit, entry.quantumDriveId() != null));
+  }
+
+  @NotNull
+  private static RoutePacking packing(
+      @NotNull RouteShipEntry entry,
+      @NotNull ShipType type,
+      @Nullable ShipOutfit outfit,
+      @NotNull ShipHold hold,
+      @NotNull List<FreightGrid> freightGrids) {
+    Boolean dock = type.getIsLoadingDock();
+    if (entry.values() != null || hold.certainty() != ShipHold.Certainty.KNOWN) {
+      return new RoutePacking(hold.certainty() != ShipHold.Certainty.KNOWN, dock, null, List.of());
+    }
+    List<Integer> sizes = null;
+    if ((outfit == null || outfit.cargo() instanceof OutfitCargo.AsType)
+        && type.getCargoContainerScu() != null) {
+      sizes = wholeBoxes(type.getCargoContainerScu());
+    }
+    List<RoutePacking.Grid> grids =
+        freightGrids.stream()
+            .map(grid ->
+                new RoutePacking.Grid((int) grid.capacityScu(), wholeBoxes(grid.containerScu())))
+            .toList();
+    return new RoutePacking(
+        false,
+        dock,
+        sizes,
+        grids.stream().mapToInt(RoutePacking.Grid::capacityScu).sum() == hold.scu()
+            ? grids
+            : List.of());
+  }
+
+  @NotNull
+  private static List<Integer> wholeBoxes(@NotNull List<Double> sizes) {
+    return sizes.stream()
+        .filter(size -> size >= 1 && size == Math.floor(size))
+        .map(Double::intValue)
+        .toList();
   }
 
   @NotNull

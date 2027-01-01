@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
@@ -290,6 +291,22 @@ class ShipOutfitServiceTest {
   }
 
   @Test
+  void freightGridsFollowTheDefaultOrTheSelectedModules() {
+    stockModule(FRONT, 36.0, List.of(1.0, 4.0), CargoPurpose.FREIGHT);
+    stockModule(REAR, 38.0, List.of(1.0, 8.0), CargoPurpose.FREIGHT);
+    stockModule(MIDDLE, 8.0, List.of(2.0), CargoPurpose.CRAFTING);
+    UUID bare = parts.moduleWithoutGrid("Bare module");
+    FreightGrid front = new FreightGrid(36.0, List.of(1.0, 4.0));
+    FreightGrid rear = new FreightGrid(38.0, List.of(1.0, 8.0));
+    ShipOutfit changed =
+        read(ship, new LoadoutChoice.Stored(loadout(ship, "Cargo", entry(REAR, bare))));
+
+    assertThat(changed.freightGrids()).containsExactly(front);
+    UUID type = parts.type.getId();
+    assertThat(outfits.factoryGrids(Set.of(type)).get(type)).containsExactlyInAnyOrder(front, rear);
+  }
+
+  @Test
   void aRemovedCargoModule_leavesTheSumOfTheOthers_andUnchangedGridsAnswerAsTheType() {
     stockModule(FRONT, 36.0, List.of(1.0, 2.0, 4.0), CargoPurpose.FREIGHT);
     UUID rear = stockModule(REAR, 38.0, List.of(1.0, 8.0), CargoPurpose.FREIGHT);
@@ -403,7 +420,9 @@ class ShipOutfitServiceTest {
   @Test
   void theAnswer_holdsNoNameNoteAcquisitionOrLink() {
     assertThat(Arrays.stream(ShipOutfit.class.getRecordComponents()).map(RecordComponent::getName))
-        .containsExactly("loadoutId", "chosenGone", "drive", "cargo", "standIns");
+        .containsExactly("loadoutId", "chosenGone", "drive", "cargo", "standIns", "freightGrids");
+    assertThat(Arrays.stream(FreightGrid.class.getRecordComponents()).map(RecordComponent::getName))
+        .containsExactly("capacityScu", "containerScu");
     assertThat(Arrays.stream(StandInPart.class.getRecordComponents()).map(RecordComponent::getName))
         .containsExactly("slot", "kind", "reason");
   }

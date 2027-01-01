@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
@@ -55,6 +56,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RoutePacking;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
@@ -120,6 +122,32 @@ class RouteShipResolverTest {
             quantumDrives,
             shipDrives,
             new RouteShipOutfits(storedLoadouts, outfits));
+  }
+
+  @Test
+  @DisplayName("a catalogue ship uses complete default freight grids and the reported dock flag")
+  void catalogueShipCarriesGridEvidence() {
+    type.setIsLoadingDock(false);
+    type.setCargoContainerScu(List.of(0.125, 1.0, 16.0));
+    UUID id = type.getId();
+    when(outfits.factoryGrids(Set.of(id)))
+        .thenReturn(
+            Map.of(
+                id,
+                List.of(
+                    new FreightGrid(64.0, List.of(0.125, 1.0, 16.0)),
+                    new FreightGrid(32.0, List.of(1.0)))));
+    assertThat(ships(ofType(id, null)).getFirst().packing())
+        .isEqualTo(
+            new RoutePacking(
+                false,
+                false,
+                List.of(1, 16),
+                List.of(
+                    new RoutePacking.Grid(64, List.of(1, 16)),
+                    new RoutePacking.Grid(32, List.of(1)))));
+    type.setScu(BigDecimal.valueOf(128));
+    assertThat(ships(ofType(id, null)).getFirst().packing().grids()).isEmpty();
   }
 
   @Test
@@ -242,7 +270,15 @@ class RouteShipResolverTest {
 
     FlyingShip ship = resolver.resolve(List.of(copied(values, null)), MEMBER, Set.of()).getFirst();
 
-    assertThat(ship.ship()).isEqualTo(new RouteShip(type.getId(), 62, null, true, List.of(1, 8)));
+    assertThat(ship.ship())
+        .isEqualTo(
+            new RouteShip(
+                type.getId(),
+                62,
+                null,
+                true,
+                List.of(1, 8),
+                new RoutePacking(true, null, null, List.of())));
     assertThat(ship.known()).isEqualTo(crafted);
     assertThat(ship.described()).isEqualTo(new RouteJobShip(type.getId(), null, 62, values, null));
     verifyNoInteractions(quantumDrives, outfits);
@@ -313,7 +349,14 @@ class RouteShipResolverTest {
     outfit(shipId, carrying(new OutfitCargo.Unknown()));
 
     assertThat(ships(fromHangar(shipId)).getFirst())
-        .isEqualTo(new RouteShip(type.getId(), CAPACITY, null, true, List.of(1, 8)));
+        .isEqualTo(
+            new RouteShip(
+                type.getId(),
+                CAPACITY,
+                null,
+                true,
+                List.of(1, 8),
+                new RoutePacking(true, null, null, List.of())));
     assertThat(
             resolver
                 .resolve(List.of(fromHangar(shipId)), MEMBER, Set.of())

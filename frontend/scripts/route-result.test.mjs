@@ -413,6 +413,31 @@ test('a stop shows its way of loading, its missing symbols and the fee that is n
     assert.match(text, /leg\.aboard&lt;10\|46/);
 });
 
+test('a stop names the affected ships and goods once per loading check', () => {
+    const advice = {
+        shipNumber: 1,
+        commodityId: 'gold',
+        concern: 'PARTIAL_BOX',
+        plannedScu: 462,
+        wholeScu: 456,
+    };
+    const buy = stop('a', [trade('PURCHASE', { commodityName: '<Gold>' })], {
+        loadingAdvice: [
+            advice,
+            { ...advice, shipNumber: 2 },
+            { shipNumber: 2, concern: 'DOCK_CONFLICT' },
+        ],
+    });
+    const shown = route([buy, stop('b', [trade('SALE')])]);
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
+    assert.match(text, /time\.check\.ship&lt;1.*? · &lt;Gold&gt;, time\.check\.ship&lt;2/);
+    assert.equal(text.match(/time\.check\.PARTIAL_BOX&lt;462\|456/g)?.length, 1);
+    assert.match(text, /time\.check\.DOCK_CONFLICT/);
+    assert.doesNotMatch(text, /<Gold>/);
+});
+
 test('a detour names the closed connection, the way flown and what it costs', () => {
     const shown = route(plain().stops, {
         legs: [

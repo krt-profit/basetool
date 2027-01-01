@@ -143668,6 +143668,31 @@
           }
         }
       },
+      "TradeLoadingAdvice" : {
+        "type" : "object",
+        "properties" : {
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "concern" : {
+            "type" : "string",
+            "enum" : [ "BOXES_UNKNOWN", "BOXES_INCOMPATIBLE", "PARTIAL_BOX", "BOX_TIME", "GRID_SPACE", "DOCK_UNKNOWN", "DOCK_CONFLICT" ]
+          },
+          "plannedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shipNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "wholeScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "TradeRoute" : {
         "type" : "object",
         "properties" : {
@@ -144362,6 +144387,12 @@
           },
           "inserted" : {
             "type" : "boolean"
+          },
+          "loadingAdvice" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeLoadingAdvice"
+            }
           },
           "loadingModes" : {
             "type" : "array",

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.CautiousEarnings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeLoadingAdvice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDetour;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLeg;
@@ -96,7 +97,8 @@ public class RouteDescriber {
           0,
           Set.of(),
           Set.of(),
-          null);
+          null,
+          List.of());
 
   private final TradeCatalogueLabels labels;
 
@@ -127,13 +129,20 @@ public class RouteDescriber {
   public List<TradeRoute> describe(
       @NotNull List<ComputedRoute> routes, @NotNull ResolvedRequest request) {
     RouteNames names = namesOf(routes);
-    return routes.stream().map(route -> describe(route, request, names)).toList();
+    RouteLoadingChecks loading =
+        new RouteLoadingChecks(request.data().catalogue().prices(), request.snapshot().terminals());
+    return routes.stream().map(route -> describe(route, request, names, loading)).toList();
   }
 
   @NotNull
   private static TradeRoute describe(
-      @NotNull ComputedRoute route, @NotNull ResolvedRequest request, @NotNull RouteNames names) {
+      @NotNull ComputedRoute route,
+      @NotNull ResolvedRequest request,
+      @NotNull RouteNames names,
+      @NotNull RouteLoadingChecks loading) {
     RoutePlan plan = route.plan();
+    List<List<TradeLoadingAdvice>> advice =
+        loading.check(plan.stops(), plan.lots(), request.query().ships());
     boolean roundTrip = request.query().roundTrip();
     List<UUID> landings = plan.stops().stream().map(PlannedStop::terminalId).toList();
     List<Set<StopViolation>> broken =
@@ -146,7 +155,8 @@ public class RouteDescriber {
                     plan.stops().get(stop),
                     broken.get(stop % broken.size()),
                     request.snapshot(),
-                    names))
+                    names,
+                    advice.get(stop)))
             .toList();
     OptionalDouble duration = plan.seconds();
     Double seconds = duration.isPresent() ? duration.getAsDouble() : null;
@@ -180,7 +190,8 @@ public class RouteDescriber {
       @NotNull PlannedStop stop,
       @NotNull Set<StopViolation> violations,
       @NotNull RouteSnapshot snapshot,
-      @NotNull RouteNames names) {
+      @NotNull RouteNames names,
+      @NotNull List<TradeLoadingAdvice> advice) {
     if (stop.terminalId().equals(Underway.ABOARD)) {
       return ABOARD;
     }
@@ -209,7 +220,8 @@ public class RouteDescriber {
             .flatMap(ship -> ship.estimates().stream())
             .collect(Collectors.toSet()),
         stop.loadingModes(),
-        stop.autoLoadFee());
+        stop.autoLoadFee(),
+        advice);
   }
 
   @NotNull
