@@ -35,7 +35,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.S
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,24 +67,19 @@ final class RouteLoadingChecks {
       @NotNull List<PlannedStop> stops,
       @NotNull List<RouteLot> lots,
       @NotNull List<RouteShip> ships) {
-    List<Set<TradeLoadingAdvice>> advice = new ArrayList<>();
+    List<StopLoadingAdvice> advice = new ArrayList<>();
     for (PlannedStop stop : stops) {
-      Set<TradeLoadingAdvice> here = new LinkedHashSet<>();
+      StopLoadingAdvice here = new StopLoadingAdvice();
       for (int i = 0; i < stop.ships().size(); i++) {
         if (stop.ships().get(i).jobs().noneMatch(job -> job.mode() == LoadingMode.LOADING_DOCK)) {
           continue;
         }
         Boolean dock = ships.get(i).packing().loadingDock();
         if (!Boolean.TRUE.equals(dock)) {
-          here.add(
-              new TradeLoadingAdvice(
-                  i + 1,
-                  null,
-                  dock == null
-                      ? TradeLoadingConcern.DOCK_UNKNOWN
-                      : TradeLoadingConcern.DOCK_CONFLICT,
-                  null,
-                  null));
+          here.warn(
+              i + 1,
+              null,
+              dock == null ? TradeLoadingConcern.DOCK_UNKNOWN : TradeLoadingConcern.DOCK_CONFLICT);
         }
       }
       advice.add(here);
@@ -101,13 +95,13 @@ final class RouteLoadingChecks {
       checkTransfers(stops, ship, freight, advice);
       checkGrids(ships.get(ship).packing().grids(), ship + 1, freight, advice);
     }
-    return advice.stream().map(List::copyOf).toList();
+    return advice.stream().map(StopLoadingAdvice::checks).toList();
   }
 
   @NotNull
   private Freight checkLot(
       @NotNull List<PlannedStop> stops,
-      @NotNull List<Set<TradeLoadingAdvice>> advice,
+      @NotNull List<StopLoadingAdvice> advice,
       @NotNull RouteLot lot,
       @NotNull RouteShip ship,
       int number,
@@ -117,7 +111,8 @@ final class RouteLoadingChecks {
             .boxed()
             .collect(Collectors.toCollection(HashSet::new));
     RoutePacking packing = ship.packing();
-    boolean hasShipSizes = !packing.estimatedHold() && !ship.containerSizes().isEmpty();
+    boolean hasShipSizes =
+        packing.hold() != RoutePacking.Hold.ESTIMATED && !ship.containerSizes().isEmpty();
     if (hasShipSizes) {
       allowed.retainAll(ship.containerSizes());
     }
@@ -137,18 +132,15 @@ final class RouteLoadingChecks {
             && destination
             && (hasShipSizes || packing.gridSizes() != null || !packing.grids().isEmpty());
     int whole = WholeBoxes.upTo(scu, allowed);
-    Map<Integer, Integer> load = assumed(from, ship, scu);
-    Map<Integer, Integer> unload = assumed(to, ship, scu);
-    TradeLoadingConcern concern = concern(allowed, whole, scu, known, load, unload);
-    if (concern != null) {
-      boolean partial = concern == TradeLoadingConcern.PARTIAL_BOX;
-      TradeLoadingAdvice hint =
-          new TradeLoadingAdvice(
-              number, lot.commodityId(), concern, partial ? scu : null, partial ? whole : null);
-      advice.get(lot.buyStop()).add(hint);
-      advice.get(lot.sellStop()).add(hint);
+    Map<Integer, Integer> load = assumed(stops.get(lot.buyStop()), ship, number, scu, true);
+    Map<Integer, Integer> unload = assumed(stops.get(lot.sellStop()), ship, number, scu, false);
+    Freight freight = new Freight(lot, scu, allowed, load, unload);
+    freight.advise(advice, number, whole, known);
+    if (packing.hold() == RoutePacking.Hold.FROZEN) {
+      advice.get(lot.buyStop()).warn(number, null, TradeLoadingConcern.GRID_UNKNOWN);
+      advice.get(lot.sellStop()).warn(number, null, TradeLoadingConcern.GRID_UNKNOWN);
     }
-    return new Freight(lot, scu, allowed, load, unload);
+    return freight;
   }
 
   private boolean constrain(
@@ -166,31 +158,18 @@ final class RouteLoadingChecks {
   }
 
   @NotNull
-  private Map<Integer, Integer> assumed(@NotNull UUID terminal, @NotNull RouteShip ship, int scu) {
-    RouteTerminal place = terminals.get(terminal);
+  private Map<Integer, Integer> assumed(
+      @NotNull PlannedStop stop, @NotNull RouteShip ship, int number, int scu, boolean loading) {
+    if (stop.ships().isEmpty()) {
+      return Map.of();
+    }
+    ShipHandling handling = stop.ships().get(number - 1);
+    LoadingJob job = loading ? handling.loading() : handling.unloading();
+    if (job == null || job.mode() == LoadingMode.LOADING_DOCK) {
+      return Map.of();
+    }
+    RouteTerminal place = terminals.get(stop.terminalId());
     return place == null ? Map.of() : LoadingTimes.assumedBoxes(place, ship, scu).boxes();
-  }
-
-  @Nullable
-  private static TradeLoadingConcern concern(
-      @NotNull Set<Integer> allowed,
-      int whole,
-      int scu,
-      boolean known,
-      @NotNull Map<Integer, Integer> load,
-      @NotNull Map<Integer, Integer> unload) {
-    if (allowed.isEmpty()) {
-      return TradeLoadingConcern.BOXES_INCOMPATIBLE;
-    }
-    if (whole < scu) {
-      return TradeLoadingConcern.PARTIAL_BOX;
-    }
-    if (!known) {
-      return TradeLoadingConcern.BOXES_UNKNOWN;
-    }
-    return load.equals(unload) && allowed.containsAll(load.keySet())
-        ? null
-        : TradeLoadingConcern.BOX_TIME;
   }
 
   /** One ship's part of a lot with its potential sizes and assumed box mixes. */
@@ -200,6 +179,30 @@ final class RouteLoadingChecks {
       @NotNull Set<Integer> sizes,
       @NotNull Map<Integer, Integer> load,
       @NotNull Map<Integer, Integer> unload) {
+
+    void advise(@NotNull List<StopLoadingAdvice> advice, int number, int whole, boolean known) {
+      StopLoadingAdvice buy = advice.get(lot.buyStop());
+      StopLoadingAdvice sell = advice.get(lot.sellStop());
+      UUID commodity = lot.commodityId();
+      buy.count(number, commodity, scu, whole, !sizes.isEmpty());
+      sell.count(number, commodity, scu, whole, !sizes.isEmpty());
+      if (whole < scu) {
+        return;
+      }
+      if (!known) {
+        buy.warn(number, commodity, TradeLoadingConcern.BOXES_UNKNOWN);
+        sell.warn(number, commodity, TradeLoadingConcern.BOXES_UNKNOWN);
+        return;
+      }
+      boolean different = !load.isEmpty() && !unload.isEmpty() && !load.equals(unload);
+      if (different || !sizes.containsAll(load.keySet())) {
+        buy.warn(number, commodity, TradeLoadingConcern.BOX_TIME);
+      }
+      if (different || !sizes.containsAll(unload.keySet())) {
+        sell.warn(number, commodity, TradeLoadingConcern.BOX_TIME);
+      }
+    }
+
     boolean aboard(int stop) {
       return lot.buyStop() <= stop && stop < lot.sellStop();
     }
@@ -210,7 +213,7 @@ final class RouteLoadingChecks {
       @NotNull List<PlannedStop> stops,
       int ship,
       @NotNull List<Freight> freight,
-      @NotNull List<Set<TradeLoadingAdvice>> advice) {
+      @NotNull List<StopLoadingAdvice> advice) {
     if (freight.size() < 2) {
       return;
     }
@@ -222,16 +225,14 @@ final class RouteLoadingChecks {
       ShipHandling actual = handling.get(ship);
       if (differs(actual.loading(), stop, freight, true)
           || differs(actual.unloading(), stop, freight, false)) {
-        advice
-            .get(stop)
-            .add(new TradeLoadingAdvice(ship + 1, null, TradeLoadingConcern.BOX_TIME, null, null));
+        advice.get(stop).warn(ship + 1, null, TradeLoadingConcern.BOX_TIME);
       }
     }
   }
 
   private static boolean differs(
       @Nullable LoadingJob job, int stop, @NotNull List<Freight> freight, boolean load) {
-    if (job == null) {
+    if (job == null || job.mode() == LoadingMode.LOADING_DOCK) {
       return false;
     }
     Map<Integer, Integer> boxes = new HashMap<>();
@@ -248,7 +249,7 @@ final class RouteLoadingChecks {
       @NotNull List<RoutePacking.Grid> grids,
       int number,
       @NotNull List<Freight> freight,
-      @NotNull List<Set<TradeLoadingAdvice>> advice) {
+      @NotNull List<StopLoadingAdvice> advice) {
     if (grids.isEmpty()) {
       return;
     }
@@ -259,15 +260,15 @@ final class RouteLoadingChecks {
       if (aboard.stream().noneMatch(part -> part.lot().buyStop() == here)) {
         continue;
       }
-      TradeLoadingConcern concern = gridConcern(grids, aboard);
-      if (concern != null) {
-        advice.get(stop).add(new TradeLoadingAdvice(number, null, concern, null, null));
+      if (tooLittleSpace(grids, aboard)) {
+        advice.get(stop).warn(number, null, TradeLoadingConcern.GRID_SPACE);
+      } else {
+        checkTimedBoxes(grids, aboard, number, advice);
       }
     }
   }
 
-  @Nullable
-  private static TradeLoadingConcern gridConcern(
+  private static boolean tooLittleSpace(
       @NotNull List<RoutePacking.Grid> grids, @NotNull List<Freight> aboard) {
     Set<Set<Integer>> groups =
         aboard.stream().map(Freight::sizes).collect(Collectors.toCollection(HashSet::new));
@@ -279,18 +280,36 @@ final class RouteLoadingChecks {
               .mapToInt(Freight::scu)
               .sum();
       if (required > WholeBoxes.space(grids, group)) {
-        return TradeLoadingConcern.GRID_SPACE;
+        return true;
       }
     }
+    return false;
+  }
+
+  private static void checkTimedBoxes(
+      @NotNull List<RoutePacking.Grid> grids,
+      @NotNull List<Freight> aboard,
+      int number,
+      @NotNull List<StopLoadingAdvice> advice) {
     Map<Integer, Integer> boxes = new HashMap<>();
-    aboard.forEach(
-        part -> part.load().forEach((size, count) -> boxes.merge(size, count, Integer::sum)));
+    for (Freight part : aboard) {
+      // The same cargo is counted only once, even when both transfers are timed per box.
+      Map<Integer, Integer> timed = new HashMap<>(part.load());
+      part.unload().forEach((size, count) -> timed.merge(size, count, Math::max));
+      timed.forEach((size, count) -> boxes.merge(size, count, Integer::sum));
+    }
     for (Map.Entry<Integer, Integer> entry : boxes.entrySet()) {
       int size = entry.getKey();
       if (entry.getValue() * size > WholeBoxes.space(grids, Set.of(size))) {
-        return TradeLoadingConcern.BOX_TIME;
+        for (Freight part : aboard) {
+          if (part.load().containsKey(size)) {
+            advice.get(part.lot().buyStop()).warn(number, null, TradeLoadingConcern.BOX_TIME);
+          }
+          if (part.unload().containsKey(size)) {
+            advice.get(part.lot().sellStop()).warn(number, null, TradeLoadingConcern.BOX_TIME);
+          }
+        }
       }
     }
-    return null;
   }
 }

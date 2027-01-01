@@ -140,7 +140,7 @@ class RouteShipResolverTest {
     assertThat(ships(ofType(id, null)).getFirst().packing())
         .isEqualTo(
             new RoutePacking(
-                false,
+                RoutePacking.Hold.CURRENT,
                 false,
                 List.of(1, 16),
                 List.of(
@@ -148,6 +148,44 @@ class RouteShipResolverTest {
                     new RoutePacking.Grid(32, List.of(1)))));
     type.setScu(BigDecimal.valueOf(128));
     assertThat(ships(ofType(id, null)).getFirst().packing().grids()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a flight summary does not reload the factory grid catalogue")
+  void descriptionsNeedNoFactoryGrids() {
+    var defaults = new RouteShipLoadout(RouteLoadoutKind.DEFAULT, null);
+    for (int count = 0; count < 10; count++) {
+      var entry = new RouteShipEntry(null, null, hangarShip(MEMBER), null, 0, null, defaults, null);
+      assertThat(resolver.describe(List.of(entry), MEMBER)).hasSize(1);
+    }
+    verify(outfits, never()).factoryGrids(any());
+  }
+
+  @Test
+  @DisplayName("only current mission evidence supplies grids for a frozen ship")
+  void frozenShipAndMissionGrids() {
+    type.setScu(BigDecimal.valueOf(16));
+    type.setContainerSizes(List.of(1, 8));
+    type.setCargoContainerScu(List.of(1.0, 8.0));
+    var grids = List.of(new FreightGrid(8, List.of(8.0)), new FreightGrid(8, List.of(1.0)));
+    when(outfits.factoryGrids(Set.of(type.getId()))).thenReturn(Map.of(type.getId(), grids));
+    FlyingShip current =
+        resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER, Set.of()).getFirst();
+    RouteShipValues values = current.described().values();
+    var entries =
+        List.of(new RouteShipEntry(type.getId(), null, null, null, 0, null, null, values));
+    FlyingShip frozen = resolver.resolve(entries, MEMBER, Set.of()).getFirst();
+    assertThat(frozen.ship().packing().hold()).isEqualTo(RoutePacking.Hold.FROZEN);
+    assertThat(frozen.ship().packing().grids()).isEmpty();
+    var mission =
+        resolver
+            .resolve(entries, MEMBER, Set.of(), Map.of(0, new ShipGrids(false, false, grids)))
+            .getFirst();
+    assertThat(mission.ship().packing().grids())
+        .hasSize(2)
+        .isEqualTo(current.ship().packing().grids());
+    assertThat(mission.described()).isEqualTo(frozen.described());
+    verify(outfits).factoryGrids(Set.of(type.getId()));
   }
 
   @Test
@@ -278,7 +316,7 @@ class RouteShipResolverTest {
                 null,
                 true,
                 List.of(1, 8),
-                new RoutePacking(true, null, null, List.of())));
+                new RoutePacking(RoutePacking.Hold.ESTIMATED, null, null, List.of())));
     assertThat(ship.known()).isEqualTo(crafted);
     assertThat(ship.described()).isEqualTo(new RouteJobShip(type.getId(), null, 62, values, null));
     verifyNoInteractions(quantumDrives, outfits);
@@ -356,7 +394,7 @@ class RouteShipResolverTest {
                 null,
                 true,
                 List.of(1, 8),
-                new RoutePacking(true, null, null, List.of())));
+                new RoutePacking(RoutePacking.Hold.ESTIMATED, null, null, List.of())));
     assertThat(
             resolver
                 .resolve(List.of(fromHangar(shipId)), MEMBER, Set.of())

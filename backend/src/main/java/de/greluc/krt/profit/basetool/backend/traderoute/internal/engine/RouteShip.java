@@ -64,7 +64,7 @@ public record RouteShip(
         startingCapital,
         driveKnown,
         containerSizes,
-        new RoutePacking(false, null, null, List.of()));
+        new RoutePacking(RoutePacking.Hold.CURRENT, null, null, List.of()));
   }
 
   /** Copies the sizes. */

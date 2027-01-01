@@ -31,6 +31,8 @@ public enum TradeLoadingConcern {
   BOX_TIME,
   /** The grids that take the boxes have too little space. */
   GRID_SPACE,
+  /** The plan has only a frozen summary of the hold. */
+  GRID_UNKNOWN,
   /** The ship has no dock information. */
   DOCK_UNKNOWN,
   /** The ship is reported without a dock. */

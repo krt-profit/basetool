@@ -27,13 +27,13 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Evidence for loading advice on one ship (REQ-TRADE-018).
  *
- * @param estimatedHold whether the hold and its sizes are only a fallback
+ * @param hold how reliable the hold and its sizes are
  * @param loadingDock whether UEX reports a dock, null when unknown
  * @param gridSizes reported sizes in SCU across the grids, null when unknown
  * @param grids the individual freight grids when complete
  */
 public record RoutePacking(
-    boolean estimatedHold,
+    @NotNull Hold hold,
     @Nullable Boolean loadingDock,
     @Nullable @Unmodifiable List<Integer> gridSizes,
     @NotNull @Unmodifiable List<Grid> grids) {
@@ -42,6 +42,16 @@ public record RoutePacking(
   public RoutePacking {
     gridSizes = gridSizes == null ? null : List.copyOf(gridSizes);
     grids = List.copyOf(grids);
+  }
+
+  /** Which cargo information can be checked against the ship's current grids. */
+  public enum Hold {
+    /** The ship was resolved with its type or loadout. */
+    CURRENT,
+    /** The dimensions are known but the individual grids did not travel with them. */
+    FROZEN,
+    /** Even the capacity is a fallback. */
+    ESTIMATED
   }
 
   /**

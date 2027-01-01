@@ -121,7 +121,7 @@ class RouteFingerprintTest {
                     null,
                     true,
                     List.of(),
-                    new RoutePacking(false, false, null, List.of())))),
+                    new RoutePacking(RoutePacking.Hold.CURRENT, false, null, List.of())))),
         of(
             "grids",
             ship(
@@ -132,7 +132,10 @@ class RouteFingerprintTest {
                     true,
                     List.of(),
                     new RoutePacking(
-                        false, null, null, List.of(new RoutePacking.Grid(100, List.of(8))))))),
+                        RoutePacking.Hold.CURRENT,
+                        null,
+                        null,
+                        List.of(new RoutePacking.Grid(100, List.of(8))))))),
         of("ship count", new Change().ships(List.of(ship, ship)).query()),
         of("stops", new Change().maxStops(4).query()),
         of("round trip", new Change().roundTrip(true).query()),

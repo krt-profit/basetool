@@ -163,7 +163,11 @@ final class EditDesk {
   /** Searches around some stops of a stored route with another request. */
   RouteJob optimise(RouteRequest request, TradeRoute stored, String... pinned) {
     return edits.optimise(
-        request, stored, Stream.of(pinned).map(RouteWorld::id).collect(Collectors.toSet()), OWNER);
+        request,
+        stored,
+        Stream.of(pinned).map(RouteWorld::id).collect(Collectors.toSet()),
+        OWNER,
+        Map.of());
   }
 
   /** Lets every later job find itself stopped. */

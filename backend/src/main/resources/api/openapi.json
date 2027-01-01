@@ -143677,7 +143677,7 @@
           },
           "concern" : {
             "type" : "string",
-            "enum" : [ "BOXES_UNKNOWN", "BOXES_INCOMPATIBLE", "PARTIAL_BOX", "BOX_TIME", "GRID_SPACE", "DOCK_UNKNOWN", "DOCK_CONFLICT" ]
+            "enum" : [ "BOXES_UNKNOWN", "BOXES_INCOMPATIBLE", "PARTIAL_BOX", "BOX_TIME", "GRID_SPACE", "GRID_UNKNOWN", "DOCK_UNKNOWN", "DOCK_CONFLICT" ]
           },
           "plannedScu" : {
             "type" : "integer",

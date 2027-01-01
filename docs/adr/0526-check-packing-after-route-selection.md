@@ -25,6 +25,10 @@ The smallest reachable volume per residue modulo the smallest box suffices. Addi
 that box reaches all larger volumes with the same residue. Work per check therefore
 depends on the range of box sizes even for large holds.
 
+At each stop sum the separate lots' whole-box quantities per ship and commodity.
+Only auto-load and freight elevator transfers use the box mix to estimate time.
+Dock transfers have a fixed duration.
+
 When the individual grids cover the hold, check the space available for the cargo
 aboard each leg. For each group of compatible sizes, sum the maximum whole-box
 capacity over grids for those sizes. Also check how many boxes of each size in the
@@ -34,6 +38,11 @@ a physical arrangement or the rules for moving boxes in the game.
 Check dock information only for ships actually loading or unloading at the dock.
 Put advice at the affected stops of the in-app plan. Leave the Exchange representation
 unchanged. Include the anonymous loading evidence in the route cache key.
+
+Read factory grids together when planning. A flight summary requires no grid lookup.
+Use individual grids from a mission's visible outfits within the planning call only.
+Frozen ship values keep the hold and box sizes. Flag the missing individual layout
+when the crew edits the flight or opens a copy without current grid evidence.
 
 ## Consequences
 

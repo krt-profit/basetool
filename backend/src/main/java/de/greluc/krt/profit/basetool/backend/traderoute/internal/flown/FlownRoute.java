@@ -255,7 +255,13 @@ public final class FlownRoute {
   private List<TradeRouteStop> joinedStops(@NotNull TradeRoute rest, boolean roundTrip) {
     List<TradeRouteStop> stops = new ArrayList<>();
     for (int stop = 0; stop < openStop; stop++) {
-      stops.add(state.route().stops().get(stop).withTrades(done.tradesAt(stop)));
+      stops.add(
+          state
+              .route()
+              .stops()
+              .get(stop)
+              .withTrades(done.tradesAt(stop))
+              .withLoadingAdvice(List.of()));
     }
     stops.addAll(rest.stops().subList(Underway.NEXT_LANDING, rest.stops().size()));
     if (state.jobs().stream().anyMatch(job -> job.isTicked() && job.key().stop() == openStop)) {

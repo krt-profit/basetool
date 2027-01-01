@@ -75,7 +75,7 @@ public record TradeRouteStop(
     @NotNull @Unmodifiable Set<StopEstimate> estimates,
     @NotNull @Unmodifiable Set<LoadingMode> loadingModes,
     @Nullable Long autoLoadFee,
-    @NotNull @Unmodifiable List<TradeLoadingAdvice> loadingAdvice) {
+    @With @NotNull @Unmodifiable List<TradeLoadingAdvice> loadingAdvice) {
 
   /** Copies the collections. */
   public TradeRouteStop {
