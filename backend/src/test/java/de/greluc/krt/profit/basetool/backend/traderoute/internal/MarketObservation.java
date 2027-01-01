@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /** One public quote as known on receipt, with no destination inventory or member data. */
 record MarketObservation(
@@ -85,6 +86,7 @@ record MarketObservation(
   }
 
   @NotNull
+  @Unmodifiable
   List<RouteOffer> offers() {
     var facts =
         new TradeOfferFacts(
@@ -110,16 +112,14 @@ record MarketObservation(
   /** A price observation can exist even when the last unit is gone. */
   @Nullable
   Long price(@NotNull TradeSide side) {
-    BigDecimal price =
-        switch (side) {
-          case PURCHASE -> priceBuy;
-          case SALE -> priceSell;
-        };
-    Integer grade =
-        switch (side) {
-          case PURCHASE -> inventoryGradeBuy;
-          case SALE -> inventoryGradeSell;
-        };
+    return switch (side) {
+      case PURCHASE -> quotedPrice(priceBuy, inventoryGradeBuy);
+      case SALE -> quotedPrice(priceSell, inventoryGradeSell);
+    };
+  }
+
+  @Nullable
+  private static Long quotedPrice(@Nullable BigDecimal price, @Nullable Integer grade) {
     if (price == null
         || price.signum() <= 0
         || price.compareTo(RouteOffers.MAX_PRICE) > 0

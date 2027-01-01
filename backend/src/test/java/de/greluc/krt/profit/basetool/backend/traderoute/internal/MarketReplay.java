@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -70,15 +71,25 @@ final class MarketReplay {
       MarketScore score = scores.computeIfAbsent(band, _ -> new MarketScore());
       MarketForecast forecast = MarketForecast.at(offer, recent, settings.holdScu());
       score.plan(forecast, row);
-      outstanding.addLast(new Plan(row.firstSeenAt().plus(settings.eta()), score, forecast));
+      schedule(row.firstSeenAt(), score, forecast);
     }
     return true;
+  }
+
+  private void schedule(
+      @NotNull Instant receipt, @NotNull MarketScore score, @NotNull MarketForecast forecast) {
+    try {
+      Instant eta = receipt.plus(settings.eta());
+      outstanding.addLast(new Plan(eta, eta.plus(settings.tolerance()), score, forecast));
+    } catch (ArithmeticException | DateTimeException overflow) {
+      throw new IllegalArgumentException("ETA or tolerance exceeds the timestamp range", overflow);
+    }
   }
 
   private void match(@NotNull MarketObservation row, @NotNull Instant report) {
     while (!outstanding.isEmpty() && !report.isBefore(outstanding.getFirst().eta())) {
       Plan plan = outstanding.removeFirst();
-      if (!report.isAfter(plan.eta().plus(settings.tolerance()))) {
+      if (!report.isAfter(plan.until())) {
         plan.score().measure(plan.forecast(), row, settings.holdScu());
       }
     }
@@ -106,6 +117,7 @@ final class MarketReplay {
     UP_TO_7D,
     OVER_7D;
 
+    @NotNull
     static Age of(@NotNull Duration delay) {
       if (delay.compareTo(Duration.ofHours(1)) <= 0) {
         return UP_TO_1H;
@@ -124,7 +136,7 @@ final class MarketReplay {
   private record Band(TradeSide side, Age age) {}
 
   /** One frozen decision awaiting its first eligible report. */
-  private record Plan(Instant eta, MarketScore score, MarketForecast forecast) {}
+  private record Plan(Instant eta, Instant until, MarketScore score, MarketForecast forecast) {}
 
   /** Public market dimensions and additive scores of one comparison group. */
   record Result(

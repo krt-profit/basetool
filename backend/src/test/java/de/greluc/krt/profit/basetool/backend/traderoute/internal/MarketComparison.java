@@ -48,25 +48,31 @@ final class MarketComparison {
   /**
    * Writes one JSON line per comparison group followed by input coverage.
    *
-   * @param args absolute export path, time to trade, tolerance in minutes and hold in SCU
+   * @param args absolute export path, time to trade and tolerance in minutes, and hold in SCU
    * @throws IOException if the local JSON Lines file cannot be read
-   * @throws IllegalArgumentException if the arguments are invalid or an observation lacks its key
-   *     or receipt time or violates input order
+   * @throws IllegalArgumentException if the arguments are invalid, a duration or matching window
+   *     exceeds the supported time range or an observation lacks its key or receipt time or
+   *     violates input order
    * @throws tools.jackson.core.JacksonException if a line does not match the export format
    */
   public static void main(String @NotNull [] args) throws IOException {
     if (args.length != 4 || !Path.of(args[0]).isAbsolute()) {
       throw new IllegalArgumentException("Set -ProuteObservations to the absolute JSON Lines path");
     }
-    var settings =
-        new Settings(
-            Duration.ofMinutes(Long.parseLong(args[1])),
-            Duration.ofMinutes(Long.parseLong(args[2])),
-            Integer.parseInt(args[3]));
+    var settings = new Settings(minutes(args[1]), minutes(args[2]), Integer.parseInt(args[3]));
     try (BufferedReader input = Files.newBufferedReader(Path.of(args[0]))) {
       Summary counts =
           compare(input, settings, result -> System.out.println(JSON.writeValueAsString(result)));
       System.out.println(JSON.writeValueAsString(counts));
+    }
+  }
+
+  @NotNull
+  private static Duration minutes(@NotNull String value) {
+    try {
+      return Duration.ofMinutes(Long.parseLong(value));
+    } catch (ArithmeticException overflow) {
+      throw new IllegalArgumentException("ETA or tolerance exceeds the duration range", overflow);
     }
   }
 
@@ -78,8 +84,9 @@ final class MarketComparison {
    * @param sink destination for each completed group
    * @return input counts across all groups
    * @throws IOException if the next line cannot be read
-   * @throws IllegalArgumentException if a row lacks its key or receipt time or violates the strict
-   *     order by terminal, commodity, receipt and observation ID
+   * @throws IllegalArgumentException if a matching window exceeds the supported time range or a row
+   *     lacks its key or receipt time or violates the strict order by terminal, commodity, receipt
+   *     and observation ID
    * @throws tools.jackson.core.JacksonException if a line does not match the export format
    */
   @NotNull

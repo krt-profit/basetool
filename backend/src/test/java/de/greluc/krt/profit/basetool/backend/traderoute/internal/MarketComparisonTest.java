@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,6 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -266,6 +269,24 @@ class MarketComparisonTest {
     assertThatThrownBy(() -> compare(buy(10, 30), buy(10, 20)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("line 2");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "9223372036854775807,0",
+    "60,9223372036854775807",
+    "153722867280912930,0",
+    "600000000000000,0",
+    "60,600000000000000",
+    "300000000000000,300000000000000"
+  })
+  void rejectsUnrepresentableWindowsEvenWithoutAFollowingReport(
+      String eta, String tolerance, @TempDir Path directory) throws IOException {
+    Path export = Files.writeString(directory.resolve("quote.jsonl"), buy(0, 100).toString());
+    String[] args = {export.toString(), eta, tolerance, "256"};
+    assertThatThrownBy(() -> MarketComparison.main(args))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("ETA or tolerance");
   }
 
   @ParameterizedTest

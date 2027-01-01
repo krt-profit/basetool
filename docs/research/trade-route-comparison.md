@@ -21,7 +21,9 @@ reads no member data and changes no route.
 2. Run the wrapper from the repository root with an absolute input path. Pick the time **to the
    kiosk** of the relevant action, including a delayed departure and any unloading before the sale.
    Repeat for different times and holds. These examples use 60 minutes to trade, a 15-minute matching
-   window and 256 SCU, the task defaults. The tolerance can be zero. The horizon must be positive.
+   window and 256 SCU, the task defaults. Enter whole minutes. The horizon must be positive and the
+   tolerance can be zero. The task rejects durations and matching windows outside the supported
+   range, including a window whose end would overflow after adding the tolerance.
 3. Save only successful runs. The task writes JSON Lines to standard output. There is one record per
    series, side and age band with eligible offers, then one input summary. An empty export gives
    only a zero summary. Keep build output separate and discard incomplete results on failure.

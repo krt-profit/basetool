@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /** Estimates fixed at the plan's first-seen time, in hundredths of an aUEC and whole SCU. */
 record MarketForecast(
@@ -52,23 +53,27 @@ record MarketForecast(
 
   /** A point forecast with the planner's default safety margin applied separately. */
   record Estimate(long price, long cautious) {
+    @NotNull
     private static Estimate of(@NotNull RouteOffer offer, long price) {
       RouteOffer point =
-          new RouteOffer(
-              offer.terminalId(),
-              offer.commodityId(),
-              offer.side(),
-              price,
-              offer.scu(),
-              offer.age(),
-              offer.likely(),
-              offer.reportedAt());
+          price == offer.price()
+              ? offer
+              : new RouteOffer(
+                  offer.terminalId(),
+                  offer.commodityId(),
+                  offer.side(),
+                  price,
+                  offer.scu(),
+                  offer.age(),
+                  offer.likely(),
+                  offer.reportedAt());
       return new Estimate(
           price,
           point.withSafetyMargin(RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT).cautiousPrice());
     }
   }
 
+  @NotNull
   static MarketForecast at(
       @NotNull RouteOffer offer, @NotNull List<MarketObservation> recent, int hold) {
     return new MarketForecast(
@@ -77,6 +82,8 @@ record MarketForecast(
         offer.side() == TradeSide.PURCHASE ? loadEstimates(offer, recent, hold) : Map.of());
   }
 
+  @NotNull
+  @Unmodifiable
   private static Map<PriceRule, Estimate> priceEstimates(
       @NotNull RouteOffer offer, @NotNull List<MarketObservation> recent) {
     List<Long> prices =
@@ -102,6 +109,8 @@ record MarketForecast(
         Estimate.of(offer, median));
   }
 
+  @NotNull
+  @Unmodifiable
   private static Map<SupplyRule, Long> loadEstimates(
       @NotNull RouteOffer offer, @NotNull List<MarketObservation> recent, int hold) {
     List<Long> stock =
