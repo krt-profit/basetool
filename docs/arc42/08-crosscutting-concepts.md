@@ -238,7 +238,8 @@ between every reader, so no mutator may edit an instance a cache handed out; the
 caches hold read models (the wire records), and the identity and org-unit caches that still return
 an entity are a list that may only shrink (`REQ-DATA-022`). An eviction also keeps out what was read
 before it, and a write evicts before it announces its change (`REQ-DATA-007`, `REQ-DATA-011`, ADR-0074
-Amendment 1).
+Amendment 1). The drive catalogue also checks a committed database revision before reusing
+public drive data across requests ([ADR-0528](../adr/0528-version-public-drive-data.md)).
 
 ## 8.4 Concurrency — the landmine field
 

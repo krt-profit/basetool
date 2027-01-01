@@ -57,6 +57,7 @@ public class MasterDataCacheEvictionService {
           CacheConfig.MATERIAL_BY_ID_CACHE,
           CacheConfig.MANUFACTURERS_CACHE,
           CacheConfig.SHIP_TYPES_CACHE,
+          CacheConfig.QUANTUM_DRIVES_CACHE,
           CacheConfig.REFINING_METHODS_CACHE);
 
   /**
@@ -76,6 +77,7 @@ public class MasterDataCacheEvictionService {
           CacheConfig.MATERIALS_CACHE,
           CacheConfig.MATERIAL_BY_ID_CACHE,
           CacheConfig.SHIP_TYPES_CACHE,
+          CacheConfig.QUANTUM_DRIVES_CACHE,
           CacheConfig.MANUFACTURERS_CACHE,
           CacheConfig.BLUEPRINT_FAMILY_INDEX_CACHE);
 
@@ -91,6 +93,7 @@ public class MasterDataCacheEvictionService {
           CacheConfig.MATERIAL_BY_ID_CACHE,
           CacheConfig.MANUFACTURERS_CACHE,
           CacheConfig.SHIP_TYPES_CACHE,
+          CacheConfig.QUANTUM_DRIVES_CACHE,
           CacheConfig.BLUEPRINT_FAMILY_INDEX_CACHE);
 
   private final CacheManager cacheManager;

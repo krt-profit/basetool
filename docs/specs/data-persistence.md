@@ -962,6 +962,14 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   hook of its own (CACHE-DIST-03); it is rebuilt by the SC Wiki blueprint sync and the P4K blueprint
   apply, so evicting it on their completion is both necessary and sufficient.
 
+The `quantumDrives` cache also keys its immutable read model by the sum of the counters in
+`quantum_drive_revision` ([ADR-0528](../adr/0528-version-public-drive-data.md)). A transaction
+that writes `ship_type`, `ship_type_loadout_port`, `game_item`, `game_item_stat` or `game_item_fact`
+advances its PostgreSQL backend slot's counter once. This covers direct corrections and bulk
+imports across replicas. Read-only transactions reuse a stable snapshot. A reader that sees
+the revision move during the build discards the result. Writers bypass the shared snapshot.
+`QuantumDriveReuseIntegrationTest` verifies commit order, rollback, cold concurrency and repeat reads.
+
 Related, the material caches are split so a paged-list read and a single-entity read cannot evict each
 other under a shared size budget (**CACHE-02**): `getMaterial(id)` caches in `MATERIAL_BY_ID_CACHE`
 while the list reads stay in `MATERIALS_CACHE`; **every material write and every sync sweep evicts
@@ -1000,13 +1008,13 @@ coverage.
 | `terminals`, `blueprintFamilyIndex` | 16 MiB |
 | `materials`, `shipTypes`, `pois` | 8 MiB |
 | `cities`, `locations`, `outposts`, `manufacturers`, `materialById` | 4 MiB |
-| `frequencyTypes`, `jobTypes`, `materialCategories`, `refiningMethods`, `starSystems`, `squadrons`, `roles` | 2 MiB |
+| `quantumDrives`, `frequencyTypes`, `jobTypes`, `materialCategories`, `refiningMethods`, `starSystems`, `squadrons`, `roles` | 2 MiB |
 
-The 17 budgets total 90 MiB of admission weights. These are conservative model estimates, not a JVM
+The 18 budgets total 92 MiB of admission weights. These are conservative model estimates, not a JVM
 retained-heap limit: cache bookkeeping, collector layout and cross-entry sharing differ. Large pages
 and complete indexes consume proportionally more budget and a load-all value above its cache's
 budget is returned without being retained. Existing hit/miss/eviction metrics keep their names and
-label vocabulary; no new public surface or metric family is introduced.
+label keys. The drive cache adds the fixed cache name `quantumDrives` to the same meters.
 
 `CacheValueWeightTest` covers all cached DTO families, large-page rejection, eviction statistics,
 unknown shapes and cyclic/deep graphs. `:backend:characterizeCacheBudgets` records synthetic real

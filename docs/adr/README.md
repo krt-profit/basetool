@@ -587,3 +587,4 @@ either end.
 | [0525](0525-uex-market-observations.md) | Keep changes to public UEX quotes in receipt order | Accepted |
 | [0526](0526-check-packing-after-route-selection.md) | Check packing after route selection | Accepted |
 | [0527](0527-native-readiness-probe.md) | Use one native readiness probe for the three applications | Accepted |
+| [0528](0528-version-public-drive-data.md) | Key public drive data by committed catalogue changes | Accepted |

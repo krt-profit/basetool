@@ -105,6 +105,7 @@ class MasterDataCacheEvictionServiceTest {
             CacheConfig.MATERIAL_BY_ID_CACHE,
             CacheConfig.MANUFACTURERS_CACHE,
             CacheConfig.SHIP_TYPES_CACHE,
+            CacheConfig.QUANTUM_DRIVES_CACHE,
             CacheConfig.REFINING_METHODS_CACHE),
         MasterDataCacheEvictionService.UEX_SYNCED_CACHES,
         "a new cache over a UEX-synced table must be added here or it lags the TTL after a sync");
@@ -117,6 +118,7 @@ class MasterDataCacheEvictionServiceTest {
             CacheConfig.MATERIALS_CACHE,
             CacheConfig.MATERIAL_BY_ID_CACHE,
             CacheConfig.SHIP_TYPES_CACHE,
+            CacheConfig.QUANTUM_DRIVES_CACHE,
             CacheConfig.MANUFACTURERS_CACHE,
             CacheConfig.BLUEPRINT_FAMILY_INDEX_CACHE),
         MasterDataCacheEvictionService.SCWIKI_SYNCED_CACHES,
@@ -134,6 +136,7 @@ class MasterDataCacheEvictionServiceTest {
             CacheConfig.MATERIAL_BY_ID_CACHE,
             CacheConfig.MANUFACTURERS_CACHE,
             CacheConfig.SHIP_TYPES_CACHE,
+            CacheConfig.QUANTUM_DRIVES_CACHE,
             CacheConfig.BLUEPRINT_FAMILY_INDEX_CACHE),
         MasterDataCacheEvictionService.P4K_SYNCED_CACHES,
         "a new cache over a P4K-applied table must be added here or it lags the TTL after an"

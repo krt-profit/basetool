@@ -26,19 +26,21 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.AcceptedItemTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeLoadoutPortRepository.DriveCandidate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.projection.SpelAwareProxyProjectionFactory;
 
 /** What is known of a ship type's quantum drive and its port (REQ-TRADE-017). */
 @ExtendWith(MockitoExtension.class)
@@ -48,7 +50,19 @@ class StoredQuantumDriveCatalogueTest {
 
   @Mock private ShipTypeLoadoutPortRepository ports;
   @Mock private QuantumDriveRepository drives;
-  @InjectMocks private StoredQuantumDriveCatalogue catalogue;
+  private StoredQuantumDriveCatalogue catalogue;
+
+  @BeforeEach
+  void setUp() {
+    catalogue = new StoredQuantumDriveCatalogue(new QuantumDriveReads(ports, drives));
+  }
+
+  private static List<DriveCandidate> candidates(ShipTypeLoadoutPort... ports) {
+    var factory = new SpelAwareProxyProjectionFactory();
+    return java.util.Arrays.stream(ports)
+        .map(port -> factory.createProjection(DriveCandidate.class, port))
+        .toList();
+  }
 
   @Test
   @DisplayName("a port for a quantum drive makes the drive known, whatever UEX says")
@@ -95,13 +109,13 @@ class StoredQuantumDriveCatalogueTest {
     cooler.setGameItemId(UUID.randomUUID());
 
     when(ports.findCandidatesTaking(Set.of(typeId), "quantumdrive"))
-        .thenReturn(List.of(nested, empty, filled, cooler));
+        .thenReturn(candidates(nested, empty, filled, cooler));
     assertThat(catalogue.portsOf(Set.of(typeId)))
         .isEqualTo(Map.of(typeId, new QuantumDrivePort(DRIVES, 1, 2, filled.getGameItemId())));
 
     empty.setMaxSize(3);
     when(ports.findCandidatesTaking(Set.of(typeId), "quantumdrive"))
-        .thenReturn(List.of(nested, empty));
+        .thenReturn(candidates(nested, empty));
     assertThat(catalogue.portsOf(Set.of(typeId)))
         .isEqualTo(Map.of(typeId, new QuantumDrivePort(DRIVES, null, 3, null)));
   }
@@ -114,7 +128,7 @@ class StoredQuantumDriveCatalogueTest {
     ShipTypeLoadoutPort cooler = port("Cooler");
     cooler.setShipTypeId(withTree);
     when(ports.findCandidatesTaking(Set.of(withTree, withoutTree), "quantumdrive"))
-        .thenReturn(List.of(cooler));
+        .thenReturn(candidates(cooler));
 
     assertThat(catalogue.portsOf(Set.of(withTree, withoutTree)))
         .isEqualTo(Map.of(withTree, QuantumDrivePort.NONE));
