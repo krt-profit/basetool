@@ -2730,6 +2730,8 @@ haproxy, glibc and the host-native `node_exporter` and `alloy` were fixed only w
   moves by hand once the host runs the new version. `alloy` stays proposed: Grafana's own repository
   carries the upstream releases, so its bump is the cue for the host's tested maintenance, testing
   host first, and is merged once the host runs that version.
+  Verify that the RPM is published and record `rpm -q alloy` on testing and production
+  after the rollout.
 
 **Acceptance**
 
