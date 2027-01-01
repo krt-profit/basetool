@@ -295,14 +295,15 @@ class RouteRequestResolverTest {
             .excluded(Set.of(WITHDRAWN, TERMINALS.getFirst()))
             .commodities(
                 new RouteCommodityFilters(
-                    Set.of(), Set.of(), Set.of(WITHDRAWN, COMMODITY), true, false));
+                    Set.of(), Set.of(), Set.of(WITHDRAWN, COMMODITY), true, false, 1));
 
     RouteQuery query = resolver(10).resolve(draft.build(), MEMBER).query();
 
     assertThat(query.forcedTerminalIds()).isEmpty();
     assertThat(query.excludedTerminalIds()).containsExactly(TERMINALS.getFirst());
     assertThat(query.commodities())
-        .isEqualTo(new RouteCommodityFilters(Set.of(), Set.of(), Set.of(COMMODITY), true, false));
+        .isEqualTo(
+            new RouteCommodityFilters(Set.of(), Set.of(), Set.of(COMMODITY), true, false, 1));
   }
 
   @Test
@@ -312,7 +313,7 @@ class RouteRequestResolverTest {
     lenient().when(catalogue.knownTerminalIds(any())).thenReturn(withdrawn);
     lenient().when(catalogue.knownCommodityIds(any())).thenReturn(withdrawn);
     RouteCommodityFilters only =
-        new RouteCommodityFilters(Set.of(), withdrawn, Set.of(), false, false);
+        new RouteCommodityFilters(Set.of(), withdrawn, Set.of(), false, false, 0);
 
     for (Draft draft :
         List.of(
@@ -341,15 +342,18 @@ class RouteRequestResolverTest {
         Arguments.of(
             "error.traderoute.unknown.category",
             "/commodities/categoryIds",
-            new Draft().commodities(new RouteCommodityFilters(unknown, none, none, false, false))),
+            new Draft()
+                .commodities(new RouteCommodityFilters(unknown, none, none, false, false, 0))),
         Arguments.of(
             commodity,
             "/commodities/includedIds",
-            new Draft().commodities(new RouteCommodityFilters(none, unknown, none, false, false))),
+            new Draft()
+                .commodities(new RouteCommodityFilters(none, unknown, none, false, false, 0))),
         Arguments.of(
             commodity,
             "/commodities/excludedIds",
-            new Draft().commodities(new RouteCommodityFilters(none, none, unknown, false, false))));
+            new Draft()
+                .commodities(new RouteCommodityFilters(none, none, unknown, false, false, 0))));
   }
 
   @Test
@@ -357,7 +361,7 @@ class RouteRequestResolverTest {
   void knownIdsReachTheQuery() {
     RouteCommodityFilters commodities =
         new RouteCommodityFilters(
-            Set.of(CATEGORY), Set.of(COMMODITY), Set.of(COMMODITY), true, true);
+            Set.of(CATEGORY), Set.of(COMMODITY), Set.of(COMMODITY), true, true, 2);
     RouteQuery query =
         resolver(10)
             .resolve(

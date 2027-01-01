@@ -112,6 +112,27 @@ class SavedRouteServiceTest {
   }
 
   @Test
+  void aSavedFilterWithoutACommodityLimitKeepsTheEntireCargo() {
+    TradeRoute route = made.route();
+    SavedRouteSummary saved = service.save(owner, create(route, "Unlimited", null));
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(
+            jdbc.update(
+                """
+                UPDATE trade_route_saved SET request = request #- '{commodities,maxDistinctCommodities}'
+                WHERE id = ? AND request #>> '{commodities,maxDistinctCommodities}' = '3'
+                """,
+                saved.id()))
+        .isOne();
+
+    RouteContent loaded = routes.findById(saved.id()).orElseThrow().getContent();
+
+    assertThat(loaded.getRequest().commodities().maxDistinctCommodities()).isZero();
+    assertThat(loaded.getRoute()).isEqualTo(route.withMarks(List.of()).withChange(null));
+  }
+
+  @Test
   void aSavedCopyOfAnothersShipTellsNothingOfItsLoadout() {
     RouteShipValues theirs = guessed(DriveEstimate.EMPTY_LOADOUT_SLOT);
     UUID type = JobsForSaving.SHIPS.getFirst().shipTypeId();

@@ -20,25 +20,40 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Cargo of a route that a further plan does not touch (REQ-TRADE-044): everything bought before a
- * stop. A lot sold before that stop is done; the others are aboard there, all of them are sold, and
- * only where is open.
+ * Purchases fixed before a stop and their planned sales (REQ-TRADE-044).
  *
  * @param openFrom the first stop at which the further plan may buy, counted from zero
  * @param ships what each ship bought before that stop and where it was to be sold
  * @param movable whether a lot aboard may be sold at another stop than it was to be
+ * @param retained total SCU per commodity that must remain aboard across competing ships
  */
 public record HeldCargo(
-    int openFrom, @NotNull @Unmodifiable List<CargoPlan> ships, boolean movable) {
+    int openFrom,
+    @NotNull @Unmodifiable List<CargoPlan> ships,
+    boolean movable,
+    @NotNull @Unmodifiable Map<Integer, Integer> retained) {
 
   /** Copies the plans. */
   public HeldCargo {
     ships = List.copyOf(ships);
+    retained = Map.copyOf(retained);
+  }
+
+  /**
+   * Holds purchases for which every unit has a buyer.
+   *
+   * @param openFrom the first stop at which a further plan may buy
+   * @param ships each ship's fixed purchases
+   * @param movable whether the planner may change the buyer
+   */
+  public HeldCargo(int openFrom, @NotNull List<CargoPlan> ships, boolean movable) {
+    this(openFrom, ships, movable, Map.of());
   }
 
   /**
@@ -67,7 +82,7 @@ public record HeldCargo(
    */
   @NotNull
   public HeldCargo asPlanned() {
-    return new HeldCargo(openFrom, ships, false);
+    return new HeldCargo(openFrom, ships, false, retained);
   }
 
   /** Whether a lot still has to find its buyer. */

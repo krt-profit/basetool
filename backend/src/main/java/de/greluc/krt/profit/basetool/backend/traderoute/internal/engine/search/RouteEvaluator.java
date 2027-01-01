@@ -21,13 +21,13 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoHold;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlanner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.HeldCargo;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.PooledCargo;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.StopOffers;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,7 +83,8 @@ final class RouteEvaluator {
     this.market = market;
     this.clock = clock;
     this.goal = goal;
-    this.holds = query.ships().stream().map(RouteEvaluator::holdOf).toList();
+    int limit = query.commodities().maxDistinctCommodities();
+    this.holds = query.ships().stream().map(ship -> holdOf(ship, limit)).toList();
     this.pool = PooledCargo.pool(holds);
     this.loaded =
         query.underway() == null ? null : new LoadedHolds(query.underway(), market, holds);
@@ -92,10 +93,14 @@ final class RouteEvaluator {
   }
 
   @NotNull
-  private static CargoHold holdOf(@NotNull RouteShip ship) {
+  private static CargoHold holdOf(@NotNull RouteShip ship, int limit) {
     Long capital = ship.startingCapital();
     return new CargoHold(
-        ship.plannedScu(), capital == null ? null : capital * RouteGoal.HUNDREDTHS);
+        ship.plannedScu(),
+        capital == null ? null : capital * RouteGoal.HUNDREDTHS,
+        Set.of(),
+        limit,
+        Set.of());
   }
 
   /**
@@ -185,14 +190,14 @@ final class RouteEvaluator {
     }
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
     double travel = clock.travelSeconds(order);
-    boolean payable = eachPays(plans);
-    if (!payable && byShip) {
+    boolean payable = canCarry(holds, plans);
+    // A pooled pair can need an earlier sale to fund it and cannot bound other splits.
+    if (!payable && !byShip && order.size() == StopRules.SMALLEST_ROUTE) {
+      return worthwhile(order, plans, travel, false, RouteGoal.NO_ANSWER);
+    }
+    if (!payable && (byShip || holds.getFirst().maxDistinctCommodities() > 0)) {
       plans = planner.planWithinBudgets(offers, holds);
       payable = true;
-    }
-    // A rounded or trimmed pooled plan cannot bound a different split of the cargo.
-    if (!payable && order.size() == StopRules.SMALLEST_ROUTE) {
-      return worthwhile(order, plans, travel, false, RouteGoal.NO_ANSWER);
     }
     long profit = plans.stream().mapToLong(CargoPlan::profit).sum();
     double most = goal.value(profit, travel);
@@ -212,16 +217,15 @@ final class RouteEvaluator {
       @NotNull List<StopOffers> offers,
       @NotNull LoadedHolds aboard,
       double needed) {
-    HeldCargo held = aboard.sold(offers, Collections.nCopies(holds.size(), CargoPlan.EMPTY));
-    List<CargoHold> ships = aboard.holdsFor(held.ships());
-    List<CargoPlan> plans = planner.planBeyond(offers, ships, held);
+    List<CargoPlan> plans = aboard.replan(offers, planner);
+    List<CargoHold> ships = aboard.holdsFor(plans);
     double travel = clock.travelSeconds(order);
     CargoTrim cargo =
         new CargoTrim(
             goal,
             order,
             new CargoAboard(clock, order, plans, travel, ships)
-                .holding(HeldCargo.before(held.openFrom(), plans).ships()));
+                .holding(HeldCargo.before(Underway.NEXT_LANDING, plans).ships()));
     if (goal.trims()) {
       cargo.run(new CargoCeiling(clock, goal, order, travel), RouteGoal.NO_ANSWER, () -> false);
     }
@@ -278,8 +282,10 @@ final class RouteEvaluator {
         : Optional.empty();
   }
 
-  private boolean eachPays(@NotNull List<CargoPlan> plans) {
-    return IntStream.range(0, plans.size()).allMatch(ship -> holds.get(ship).pays(plans.get(ship)));
+  static boolean canCarry(@NotNull List<CargoHold> holds, @NotNull List<CargoPlan> plans) {
+    return IntStream.range(0, plans.size())
+        .allMatch(
+            ship -> holds.get(ship).fits(plans.get(ship)) && holds.get(ship).pays(plans.get(ship)));
   }
 
   /**
@@ -292,7 +298,7 @@ final class RouteEvaluator {
   List<CargoPlan> payablePlans(@NotNull StopOrder order) {
     List<StopOffers> offers = offersAlong(order);
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
-    return eachPays(plans) ? plans : planner.planWithinBudgets(offers, holds);
+    return canCarry(holds, plans) ? plans : planner.planWithinBudgets(offers, holds);
   }
 
   /** Returns the cargo aboard, or {@code null} for a whole route. */
@@ -308,12 +314,29 @@ final class RouteEvaluator {
     return loaded == null ? holds : loaded.holdsFor(plans);
   }
 
+  @NotNull
+  @Unmodifiable
+  List<CargoHold> holdsAfter(@NotNull EvaluatedRoute route) {
+    List<CargoHold> ships = holdsFor(route.plans());
+    return IntStream.range(0, ships.size())
+        .mapToObj(index -> {
+          CargoHold ship = ships.get(index).withClosed(Set.of());
+          Long cash = ship.capital();
+          return cash == null
+              ? ship
+              : ship.withCapital(Math.max(0, cash + route.plans().get(index).profit()));
+        })
+        .toList();
+  }
+
   /** Returns the hold and the cash of all ships together after a route. */
   @NotNull
   CargoHold purseAfter(@NotNull EvaluatedRoute route) {
     CargoHold purse = PooledCargo.pool(holdsFor(route.plans()));
     Long capital = purse.capital();
-    return new CargoHold(purse.scu(), capital == null ? null : capital + route.profit());
+    return purse
+        .withClosed(Set.of())
+        .withCapital(capital == null ? null : capital + route.profit());
   }
 
   /** Returns the hold and the cash of each ship. */

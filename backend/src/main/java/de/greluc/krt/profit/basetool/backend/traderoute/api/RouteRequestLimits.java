@@ -49,6 +49,9 @@ public final class RouteRequestLimits {
   /** The most runs a route can be planned for (REQ-TRADE-036). */
   public static final int MAX_RUNS = 100;
 
+  /** The number of distinct commodities aboard each ship in a fresh request. */
+  public static final int DEFAULT_MAX_DISTINCT_COMMODITIES = 3;
+
   /** The safety margin in percent of a request that names none (REQ-TRADE-200). */
   public static final int DEFAULT_SAFETY_MARGIN_PERCENT = 5;
 

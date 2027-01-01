@@ -42,7 +42,8 @@
  * @property {string[]} forcedTerminalIds the terminals that must be stops
  * @property {string[]} excludedTerminalIds the terminals that are never stops
  * @property {{ categoryIds: string[], includedIds: string[], excludedIds: string[],
- *     illegalAllowed: boolean, warningAllowed: boolean }} commodities what may be traded
+ *     illegalAllowed: boolean, warningAllowed: boolean, maxDistinctCommodities: number }} commodities
+ *     what may be traded and how many types each ship may carry at once
  * @property {{ probablyAvailableOnly: boolean, maxDanger: number | null, maxBugs: number | null,
  *     minAvailabilityPercent: number | null }} offers how good data and ratings must be
  * @property {{ connections: { gatewayOrbitId: string, otherGatewayOrbitId: string }[],
@@ -64,6 +65,9 @@ export const OBJECTIVES = /** @type {Objective[]} */ (['PROFIT_PER_HOUR', 'MAX_P
 
 /** The stop count of a fresh form. */
 const FRESH_STOPS = 3;
+
+/** How many different commodities each ship may carry at once in a fresh form. */
+const FRESH_COMMODITY_LIMIT = 3;
 
 /** The safety margin of a fresh form, in percent. */
 export const FRESH_MARGIN = 5;
@@ -98,6 +102,7 @@ export function freshDraft() {
             excludedIds: [],
             illegalAllowed: false,
             warningAllowed: false,
+            maxDistinctCommodities: FRESH_COMMODITY_LIMIT,
         },
         offers: {
             probablyAvailableOnly: false,
@@ -138,11 +143,16 @@ function over(fresh, given) {
 /**
  * Reads a request back, one of a job or one the browser kept.
  *
- * @param {RouteRequest | null | undefined} request the request
- * @returns {RouteDraft} the draft; what the request leaves out is a fresh form's
+ * @param {RouteRequest | RouteDraft | null | undefined} request a request or a saved draft
+ * @param {{form?: boolean}} [options] whether this is an unsubmitted form
+ * @returns {RouteDraft} the draft, preserving unlimited cargo on plans without an explicit limit
  */
-export function draftOf(request) {
-    return over(freshDraft(), request);
+export function draftOf(request, { form = false } = {}) {
+    const draft = over(freshDraft(), request);
+    if (!form && request?.commodities && request.commodities.maxDistinctCommodities == null) {
+        draft.commodities.maxDistinctCommodities = 0;
+    }
+    return draft;
 }
 
 /**

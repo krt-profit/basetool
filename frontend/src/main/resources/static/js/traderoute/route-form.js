@@ -74,7 +74,11 @@ export class RouteForm {
      */
     constructor(form, choices, draft, ports) {
         this.form = form;
-        this.margin = /** @type {HTMLInputElement} */ (this.part('#route-safety-margin'));
+        this.wholeFields = [
+            .../** @type {NodeListOf<HTMLInputElement>} */ (
+                form.querySelectorAll('input[data-number-input="exact-whole"]')
+            ),
+        ];
         this.choices = choices;
         this.draft = draft;
         this.ports = ports;
@@ -117,8 +121,11 @@ export class RouteForm {
     show(draft) {
         this.cut.clear();
         this.update(draft);
-        this.margin.value = String(draft.safetyMarginPercent);
-        this.reportMarginError();
+        for (const field of this.wholeFields) {
+            const { holder, name } = at(draft, field.dataset.routeNumber ?? '');
+            field.value = String(holder[name]);
+            this.reportNumberError(field);
+        }
     }
 
     /**
@@ -132,8 +139,8 @@ export class RouteForm {
         const { searchStops, timeLimitMinutes } = this.choices.limits;
         this.cutTo('maxStops', searchStops);
         this.cutTo('timeLimitMinutes', timeLimitMinutes);
-        if (Number.isInteger(draft.safetyMarginPercent)) {
-            this.cutTo('safetyMarginPercent', Number(this.margin.max));
+        for (const field of this.wholeFields) {
+            this.cutTo(field.dataset.routeNumber ?? '', Number(field.max));
         }
         for (const select of this.stepFields()) {
             const { holder, name } = at(draft, select.dataset.routeNumber ?? '');
@@ -150,14 +157,14 @@ export class RouteForm {
     /**
      * Cuts a number of the draft to its limit.
      *
-     * @param {'maxStops' | 'timeLimitMinutes' | 'safetyMarginPercent'} name the name of the number
+     * @param {string} path the path to the number
      * @param {number} most the limit
      */
-    cutTo(name, most) {
-        const { draft } = this;
-        if ((draft[name] ?? 0) <= most) return;
-        draft[name] = most;
-        this.cut.add(name);
+    cutTo(path, most) {
+        const { holder, name } = at(this.draft, path);
+        if (!Number.isInteger(holder[name]) || holder[name] <= most) return;
+        holder[name] = most;
+        this.cut.add(path);
     }
 
     /** Draws the ship list and what depends on it. */
@@ -303,7 +310,7 @@ export class RouteForm {
             const value = read(field.dataset.routeNumber);
             if (
                 field === document.activeElement ||
-                (field === this.margin && field.validationMessage)
+                (this.wholeFields.includes(field) && field.validationMessage)
             )
                 continue;
             field.value = value === null ? '' : String(value);
@@ -417,7 +424,11 @@ export class RouteForm {
             const { holder, name } = at(draft, routeFlag);
             holder[name] = /** @type {HTMLInputElement} */ (field).checked;
         } else if (routeNumber) {
-            if (field === this.margin && this.reportMarginError()) {
+            if (
+                field instanceof HTMLInputElement &&
+                this.wholeFields.includes(field) &&
+                this.reportNumberError(field)
+            ) {
                 this.cut.delete(routeNumber);
                 this.render();
                 return false;
@@ -467,26 +478,34 @@ export class RouteForm {
         if (Number(text) > most) this.cut.add(path);
     }
 
+    /** @returns {boolean} whether a malformed whole number blocked the request and took focus */
+    focusInvalidNumber() {
+        return this.wholeFields.some((field) => this.reportNumberError(field, true));
+    }
+
     /**
-     * Keeps a malformed margin visible without replacing the last valid draft value.
+     * Keeps a malformed number visible without replacing the last valid draft value.
      *
+     * @param {HTMLInputElement} field the whole number input
      * @param {boolean} [focus] whether to reveal the field for correction
-     * @returns {boolean} whether the margin blocks the request
+     * @returns {boolean} whether the number blocks the request
      */
-    reportMarginError(focus = false) {
-        const { margin } = this;
-        const error = this.part('#route-margin-error');
-        error.hidden = !margin.validationMessage;
-        error.textContent = margin.validationMessage;
+    reportNumberError(field, focus = false) {
+        const error = /** @type {HTMLElement} */ (
+            field.parentElement?.querySelector('.field-error')
+        );
+        error.hidden = !field.validationMessage;
+        error.textContent = field.validationMessage;
         if (error.hidden) {
-            margin.removeAttribute('aria-invalid');
+            field.removeAttribute('aria-invalid');
             return false;
         }
-        margin.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-invalid', 'true');
         if (focus) {
-            this.openGroup('offers');
-            margin.focus();
-            margin.scrollIntoView({ block: 'center' });
+            const group = field.closest('[data-route-group]');
+            this.openGroup(/** @type {RouteGroup} */ (group?.getAttribute('data-route-group')));
+            field.focus();
+            field.scrollIntoView({ block: 'center' });
         }
         return true;
     }

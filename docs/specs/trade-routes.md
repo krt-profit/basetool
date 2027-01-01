@@ -731,6 +731,8 @@ No member balance presets the field.
 
 #### REQ-TRADE-025 — Commodity filters: categories, include, exclude, illegal and warning
 
+- **Distinct commodities aboard** (`commodities.maxDistinctCommodities`, REQ-TRADE-201)
+  limits how many different commodities each ship may carry at once.
 - **Categories:** a multi-select over the P4K resource-group tree (REQ-P4K-025); a group includes
   its subgroups; empty means all. A commodity without a group enters only when no category is chosen.
 - **Only these commodities** overrides the categories; **excluded commodities** beat every other
@@ -776,7 +778,8 @@ No member balance presets the field.
   round trip, no start or end terminal; all
   systems, location kinds and loading modes; refuelling, armistice, illegal commodities, warning
   commodities and probably available off; monitoring any; no budget; reserve 0; planned runs 1; no
-  rating thresholds; no avoided connections or systems; safety margin 5 %. The ship list is required and
+  rating thresholds; no avoided connections or systems; safety margin 5 %; at most 3 distinct
+  commodities aboard each ship at a time. The ship list is required and
   has no preset.
 
 **Acceptance**
@@ -961,6 +964,41 @@ Stops, loading and cargo stay in `traderoute`.
 **Enforced by:** `TradeRoutePropertiesTest`, `RouteSearchTest`, `TwoStopSearchTest`,
 `SearchQualityTest`
 
+#### REQ-TRADE-201 — A pilot can limit distinct commodities aboard each ship
+
+Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
+
+- A fresh web plan allows three distinct commodities per ship. Zero means unlimited. The
+  internal request accepts non-negative whole numbers through 2,147,483,647. A high limit
+  needs no storage proportional to its value.
+- Count the distinct commodity IDs carried on each leg by each ship after its sales and
+  purchases at the departure stop. A purchase of the same commodity adds no new kind.
+  Selling the last unit frees its slot immediately. A lot passing through still counts.
+- Apply the limit during the search, to alternatives and edits, and when replanning cargo.
+  A convoy may use different commodities on each ship. Keep cargo already aboard a flight.
+  An unavailable buyer does not free a slot. If a pilot lowers the limit mid-flight,
+  count only future departures when deciding where to sell existing cargo. Minimise
+  any unavoidable excess before optimising profit. In keep mode (REQ-TRADE-044 and
+  REQ-TRADE-057), planned sales of onboard cargo that still have a buyer stay fixed.
+  Only replacement sales can move. A full replan may move every open sale. Neither
+  mode may add another kind to a ship already over the limit.
+- Keep the choice with the request when saving, sharing and reusing a plan. A stored
+  commodity filter without this field means unlimited. The frozen Exchange request keeps
+  its unlimited behaviour.
+
+**Acceptance**
+
+- [x] With limit one a ship may switch from ore to gas at a stop that buys all its ore.
+- [x] A ship carrying ore past that stop cannot add gas at limit one, but can add more ore.
+- [x] A full replan sells ore at the next stop if that is the only way for a ship
+  carrying ore and gas to respect a limit of one. Keep mode preserves two valid
+  planned sales at the destination and sells ore earlier if its planned buyer is lost.
+- [x] Two ships with limit one can carry one different commodity each. Zero allows both
+  commodities on either ship.
+
+**Enforced by:** `CargoKindsTest`, `UnderwayRouteTest`, `RouteSearchTest`,
+`RouteRequestValidationTest`, `SavedRouteServiceTest`, `TradeRoutesE2eTest`
+
 #### REQ-TRADE-034 — The cargo plan is exact for a fixed stop order
 
 - For a fixed stop order the cargo plan is a min-cost flow with whole SCU, cargo staying aboard
@@ -969,6 +1007,9 @@ Stops, loading and cargo stay in `traderoute`.
   as hold, cash, stock and demand allow.
 - The price is constant per SCU: the cautious one of the offer (REQ-TRADE-200).
 - Several commodities per stop follow from the model; the hold is filled as fully as is profitable.
+- If the distinct commodity limit binds, optimise over admissible cargo mixes. All purchases of
+  the same commodity share a slot on a leg. Only a departure with cargo of that kind uses a slot.
+  The constraint applies during optimisation and when filling spare capacity after rounding.
 - The cargo plan always maximises profit for its stop order; the objective chooses among stop
   orders. Under aUEC/h and under a time limit a clean-up pass then leaves cargo behind whose loading
   costs more than it is worth: a whole trade, everything loaded or unloaded at a landing, by all
@@ -1044,10 +1085,13 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   visit: it costs the surcharge once, for the terminal at which the most ships load or unload.
 - **Cargo plan:** an LP over ship × commodity × buy stop × sell stop with each ship's capacity minus
   reserve on every leg and each ship's cash flow; stock and demand shared by the convoy; whole SCU
-  per ship and path, rounded down. A first pass maximises the convoy total; a second, holding that
+  per ship and path, rounded down. A first pass maximises the convoy total and a second, holding that
   total, brings each ship's profit as close as its budget allows to its share of the effective
   capacity. When every ship can pay for its share of the best cargo of the combined hold, that cargo
-  is divided by capacity instead, which loses nothing to rounding.
+  is divided by capacity instead, provided that each ship can carry its share within its
+  distinct commodity limit (REQ-TRADE-201). Otherwise plan with the limits of each ship.
+  When rounding a fair share costs profit with an active commodity limit, keep the more
+  profitable of the two feasible whole-SCU allocations.
 - **Search** ([ADR-0506](../adr/0506-rank-short-convoy-routes-by-each-ships-budget.md)). The combined hold
   and summed budgets give a first estimate. Pairs are ranked by what the ships can pay.
   To find a three-stop route the search also extends promising pairs whose pooled plan a ship
@@ -1078,8 +1122,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 **Acceptance**
 
 - [x] No ship's purchase is funded by another ship's sale.
-- [x] Without budgets the relaxed and the exact profit agree; with budgets the exact one is not
-  higher.
+- [x] Without budgets or a binding commodity limit the relaxed and exact profits agree.
+  With either constraint, an unrestricted pooled optimum is only an upper bound.
+  The result uses the feasible cargo of each ship.
 
 **Enforced by:** `ConvoyCargoTest`, `RoutePlanTest`, `StopOverheadsTest`
 
@@ -1607,8 +1652,9 @@ need the plan itself, so they wait until the route is planned anew.
   time; the dialog shows "Zeitlimit … · bisher …". Under fastest, candidates rank by profit per
   hour; the dialog shows "Mindestgewinn: x von y aUEC", then "Mindestgewinn erreicht", and marks
   candidates that reach it "erreicht Mindestgewinn".
-- In a convoy a hint says that the onward estimate uses the combined hold and cash while "Bis hier"
-  is exact per ship.
+- In a convoy a hint explains that "Bis hier" is exact per ship. With a distinct commodity limit,
+  the displayed onward estimate also respects each ship's hold and cash. With zero, it uses the
+  combined hold and cash.
 - A head line shows the route now: Gewinn · Dauer · aUEC/h · n Stopps.
 
 **Acceptance**
@@ -1999,6 +2045,9 @@ label is in both message bundles. Phone means up to 768 px.
 
 #### REQ-TRADE-073 — The request box groups every parameter of the request
 
+- Under "Waren", show the per-ship limit and explain that it applies at the same time and
+  zero means unlimited (REQ-TRADE-201). An empty field uses three. An invalid number
+  prevents planning and stays visible for correction (REQ-UI-037).
 - Head "Anfrage" with "Zurücksetzen" and "Einklappen"; foot with the CTA "Route berechnen", the
   outline button "Stopp für Stopp bauen" (sharing the row, wrapping where narrow) and "Meine
   Stoppzeiten" below.

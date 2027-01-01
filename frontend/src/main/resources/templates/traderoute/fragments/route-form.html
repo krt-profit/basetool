@@ -81,6 +81,17 @@
         <details class="route-group" data-route-group="commodities">
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.commodities}">commodities</span> <span class="route-group__summary" data-route-summary="commodities"></span></summary>
             <div class="route-group__body">
+                <div class="form-group">
+                    <label class="form-label" for="route-commodity-limit" th:text="#{traderoute.form.commodityLimit}">traderoute.form.commodityLimit</label>
+                    <input type="text" data-number-input="exact-whole" data-number-allow-zero data-number-ungrouped
+                           inputmode="numeric" step="1" id="route-commodity-limit" data-testid="route-commodity-limit"
+                           data-route-number="commodities.maxDistinctCommodities" min="0" max="2147483647" data-route-empty="3"
+                           th:data-invalid="#{traderoute.form.commodityLimit.invalid}"
+                           aria-describedby="route-commodity-limit-hint route-cut-commodities route-commodity-limit-error">
+                    <p class="field-error" role="alert" id="route-commodity-limit-error" hidden></p>
+                    <p class="form-hint" id="route-commodity-limit-hint" th:text="#{traderoute.form.commodityLimit.hint}">traderoute.form.commodityLimit.hint</p>
+                    <p class="form-hint" role="status" id="route-cut-commodities" data-route-cut="commodities.maxDistinctCommodities" hidden></p>
+                </div>
                 <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.categories}">traderoute.form.categories</legend><div class="krt-toggles" data-route-categories></div><p class="form-hint" th:text="#{traderoute.form.systems.hint}">traderoute.form.systems.hint</p></fieldset>
                 <div class="form-group"><label class="form-label" for="route-pick-included" th:text="#{traderoute.form.included}">traderoute.form.included</label>
                     <select id="route-pick-included" data-route-pick="included" disabled></select>

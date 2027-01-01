@@ -225,7 +225,7 @@ export function readWork(storage, steps) {
     const work = readKept(storage, WORK_KEY);
     if (!work?.draft) return null;
     return {
-        draft: draftOf(work.draft),
+        draft: draftOf(work.draft, { form: !work.job && !work.asked && !work.built }),
         job: work.job?.id ? work.job : null,
         asked: work.asked ? draftOf(work.asked) : null,
         shown: Number.isInteger(work.shown) ? work.shown : 0,
@@ -258,7 +258,7 @@ export function storeWork(storage, work) {
  * @returns {RouteDraft} the draft, a fresh one when nothing is stored
  */
 export function readForm(storage) {
-    return draftOf(readKept(storage, FORM_KEY));
+    return draftOf(readKept(storage, FORM_KEY), { form: true });
 }
 
 /**

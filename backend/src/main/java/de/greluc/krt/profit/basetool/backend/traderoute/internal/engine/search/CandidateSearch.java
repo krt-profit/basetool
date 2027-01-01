@@ -162,7 +162,7 @@ public final class CandidateSearch {
       return Optional.empty();
     }
     EvaluatedRoute route = exact ? planned(longer) : orders.pooled(longer, heldIn(longer));
-    OnwardHop hop = question.onward() ? flights.bestFrom(route).orElse(null) : null;
+    OnwardHop hop = question.onward() ? flights.bestFrom(route, exact).orElse(null) : null;
     return Optional.of(
         new Candidate(
             stop,

@@ -19,6 +19,8 @@
 
 /** The edit steps of one tab of the planner, with undo and redo (REQ-TRADE-049). */
 
+import { draftOf } from '/js/traderoute/route-request.js';
+
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
@@ -62,6 +64,9 @@ export class RouteHistory {
         const history = new RouteHistory(limit);
         if (!Array.isArray(stored?.steps)) return history;
         history.steps = stored.steps;
+        for (const step of history.steps) {
+            if (step.asked) step.asked = draftOf(step.asked);
+        }
         history.dropped = Number(stored.dropped) || 0;
         history.at = Math.min(Number(stored.at) || 0, history.length);
         return history;

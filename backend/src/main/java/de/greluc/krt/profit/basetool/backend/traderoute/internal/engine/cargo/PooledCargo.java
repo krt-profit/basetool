@@ -52,6 +52,9 @@ public final class PooledCargo {
    */
   @NotNull
   public static CargoHold pool(@NotNull List<CargoHold> holds) {
+    if (holds.size() == 1) {
+      return holds.getFirst();
+    }
     int scu = holds.stream().mapToInt(CargoHold::scu).sum();
     boolean unlimited = holds.stream().anyMatch(hold -> hold.capital() == null);
     return new CargoHold(

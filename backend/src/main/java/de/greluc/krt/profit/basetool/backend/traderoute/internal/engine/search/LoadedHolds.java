@@ -24,13 +24,17 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoHold;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlanner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.HeldCargo;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.StopOffers;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
@@ -64,9 +68,7 @@ final class LoadedHolds {
     this.market = market;
     this.holds =
         IntStream.range(0, holds.size())
-            .mapToObj(ship ->
-                new CargoHold(
-                    holds.get(ship).scu(), holds.get(ship).capital(), closed(underway, ship)))
+            .mapToObj(ship -> holds.get(ship).withClosed(closed(underway, ship)))
             .toList();
     this.loads =
         underway.cargo().stream()
@@ -93,14 +95,65 @@ final class LoadedHolds {
   }
 
   /**
-   * Finds a buyer for as much of the cargo aboard as the stops take.
+   * Keeps the requested trades and finds buyers for cargo that lost its planned sale.
    *
    * @param stops what each landing trades
    * @param wanted where the cargo is to be sold if possible, by ship
-   * @return the cargo that is sold, with a buyer for every lot
+   * @param planner the cargo planner
+   * @return the trades still possible for each ship
    */
   @NotNull
-  HeldCargo sold(@NotNull List<StopOffers> stops, @NotNull List<CargoPlan> wanted) {
+  List<CargoPlan> keep(
+      @NotNull List<StopOffers> stops,
+      @NotNull List<CargoPlan> wanted,
+      @NotNull CargoPlanner planner) {
+    int limit = holds.getFirst().maxDistinctCommodities();
+    boolean overLimit =
+        limit > 0
+            && loads.size() > limit
+            && IntStream.range(0, holds.size())
+                .anyMatch(ship ->
+                    loads.stream().filter(load -> load.scuPerShip().get(ship) > 0).count() > limit);
+    HeldCargo held = allocate(stops, wanted, overLimit && canShareDemand());
+    List<CargoPlan> plans =
+        planner.keepBeyond(
+            stops, holdsFor(held.ships()), wanted, overLimit ? held : held.asPlanned());
+    return withoutRemainder(plans, stops, held);
+  }
+
+  boolean canShareDemand() {
+    return holds.size() > 1 && holds.getFirst().maxDistinctCommodities() > 0;
+  }
+
+  /** Plans competing sales together with the cargo that can replace them. */
+  @NotNull
+  List<CargoPlan> replan(@NotNull List<StopOffers> stops, @NotNull CargoPlanner planner) {
+    HeldCargo held =
+        allocate(stops, Collections.nCopies(holds.size(), CargoPlan.EMPTY), canShareDemand());
+    List<CargoPlan> plans = planner.planBeyond(stops, holdsFor(held.ships()), held);
+    return withoutRemainder(plans, stops, held);
+  }
+
+  @NotNull
+  private static List<CargoPlan> withoutRemainder(
+      @NotNull List<CargoPlan> plans, @NotNull List<StopOffers> stops, @NotNull HeldCargo held) {
+    return held.retained().isEmpty()
+        ? plans
+        : plans.stream().map(plan -> withoutRemainder(plan, stops.size())).toList();
+  }
+
+  @NotNull
+  private static CargoPlan withoutRemainder(@NotNull CargoPlan plan, int end) {
+    if (plan.lots().stream().noneMatch(lot -> lot.sellStop() == end)) {
+      return plan;
+    }
+    return new CargoPlan(plan.lots().stream().filter(lot -> lot.sellStop() < end).toList());
+  }
+
+  @NotNull
+  private HeldCargo allocate(
+      @NotNull List<StopOffers> stops, @NotNull List<CargoPlan> wanted, boolean flexible) {
+    Map<Integer, Integer> left = new HashMap<>();
     List<List<CargoLot>> lots = new ArrayList<>();
     holds.forEach(_ -> lots.add(new ArrayList<>()));
     for (Load load : loads) {
@@ -114,12 +167,26 @@ final class LoadedHolds {
           }
         }
         buyers.sellRest();
+        boolean share = flexible && buyers.compete();
         for (int ship = 0; ship < holds.size(); ship++) {
           lots.get(ship).addAll(buyers.lotsOf(ship));
+          if (share && buyers.remaining(ship) > 0) {
+            left.merge(load.commodity(), buyers.remaining(ship), Math::addExact);
+            lots.get(ship)
+                .add(
+                    new CargoLot(
+                        load.commodity(),
+                        ABOARD_LANDING,
+                        stops.size(),
+                        buyers.remaining(ship),
+                        load.price(),
+                        load.price()));
+          }
         }
       }
     }
-    return new HeldCargo(Underway.NEXT_LANDING, lots.stream().map(CargoPlan::new).toList(), true);
+    return new HeldCargo(
+        Underway.NEXT_LANDING, lots.stream().map(CargoPlan::new).toList(), true, left);
   }
 
   /**
@@ -153,7 +220,27 @@ final class LoadedHolds {
     return new CargoHold(
         Math.max(hold.scu(), aboard) - aboard + sold,
         cash == null ? null : cash + cost,
-        hold.closed());
+        hold.closed(),
+        hold.maxDistinctCommodities(),
+        sold == aboard ? Set.of() : retained(ship, plan));
+  }
+
+  @NotNull
+  private Set<Integer> retained(int ship, @NotNull CargoPlan plan) {
+    Set<Integer> remaining = new HashSet<>();
+    for (int index = 0; index < loads.size(); index++) {
+      Load load = loads.get(index);
+      int sold =
+          plan.lots().stream()
+              .filter(lot -> lot.buyStop() == ABOARD_LANDING && lot.commodity() == load.commodity())
+              .mapToInt(CargoLot::scu)
+              .sum();
+      if (sold < load.scuPerShip().get(ship)) {
+        // The market assigns non-negative numbers only to commodities it knows.
+        remaining.add(load.commodity() == Load.UNTRADED ? -1 - index : load.commodity());
+      }
+    }
+    return remaining;
   }
 
   /**
@@ -207,10 +294,21 @@ final class LoadedHolds {
       if (landing == ABOARD_LANDING || isClosed(ship, landing)) {
         return;
       }
-      int left = load.scuPerShip().get(ship) - Arrays.stream(sold[ship]).sum();
+      int left = remaining(ship);
       int amount = Math.min(Math.min(scu, left), demandLeft[landing]);
       sold[ship][landing] += amount;
       demandLeft[landing] -= amount;
+    }
+
+    private int remaining(int ship) {
+      return load.scuPerShip().get(ship) - Arrays.stream(sold[ship]).sum();
+    }
+
+    private boolean compete() {
+      return load.scuPerShip().stream().filter(amount -> amount > 0).count() > 1
+          && IntStream.range(0, sold.length).anyMatch(ship -> remaining(ship) > 0)
+          && IntStream.range(0, sold.length)
+              .anyMatch(ship -> remaining(ship) < load.scuPerShip().get(ship));
     }
 
     private boolean isClosed(int ship, int landing) {
@@ -222,9 +320,11 @@ final class LoadedHolds {
 
     /** Sells what has no buyer yet, first for the ships that must not sell at the next landing. */
     private void sellRest() {
+      Comparator<Integer> order =
+          Comparator.comparing(ship -> !isClosed(ship, Underway.NEXT_LANDING));
       IntStream.range(0, sold.length)
           .boxed()
-          .sorted(Comparator.comparing((Integer ship) -> !isClosed(ship, Underway.NEXT_LANDING)))
+          .sorted(order)
           .forEach(ship ->
               IntStream.range(0, price.length)
                   .boxed()

@@ -112,6 +112,7 @@ test('every value of a request has its control in the form', async () => {
     await page.press('[data-route-connection="0"]');
     await toggle('avoided.starSystemIds', 'stanton');
     await toggle('commodities.categoryIds', 'metal');
+    await choose(page, '#route-commodity-limit', '2');
     await flag('commodities.illegalAllowed');
     await flag('commodities.warningAllowed');
     await flag('offers.probablyAvailableOnly');
@@ -204,8 +205,8 @@ test('the safety margin stays between 0 and 25 percent, an empty field is the us
 });
 
 /** Loads the page's number fields and edits the displayed text before its canonical value is read. */
-function marginEditor({ window, document }) {
-    const field = document.getElementById('route-safety-margin');
+function numberEditor({ window, document }, id) {
+    const field = document.getElementById(id);
     const native = Object.getOwnPropertyDescriptor(field.constructor.prototype, 'value');
     for (const input of document.querySelectorAll('input[data-number-input]')) {
         input.setCustomValidity = (text) => (input.validationMessage = text);
@@ -228,9 +229,65 @@ function marginEditor({ window, document }) {
     };
 }
 
+test('changing the commodity limit to unlimited replans cargo on the same route', async () => {
+    const result = route([stop('a', []), stop('b', [])]);
+    const search = 'POST /api/proxy/trade-routes/jobs/search';
+    const replan = 'POST /api/proxy/trade-routes/jobs/replan';
+    const page = await formWith(
+        { ships: [TYPE] },
+        { [search]: (request) => ({ body: job([result], { request }) }) },
+    );
+    await page.press('#route-search');
+    assert.equal(page.asked(search)[0].payload.commodities.maxDistinctCommodities, 3);
+    await choose(page, '#route-commodity-limit', '0');
+    assert.equal(page.document.getElementById('route-changed').hidden, false);
+    await page.press('[data-route-changed="replan"]');
+    assert.equal(page.asked(replan)[0].payload.edit.request.commodities.maxDistinctCommodities, 0);
+});
+
+test('a large commodity limit stays whole and clearing the field restores the default', async () => {
+    const page = await formWith({ ships: [TYPE], commodities: { maxDistinctCommodities: 0 } });
+    const id = 'route-commodity-limit';
+    const cut = page.document.getElementById('route-cut-commodities');
+    assert.equal(page.document.getElementById(id).value, '0');
+    const paste = numberEditor(page, id);
+    assert.equal(paste('2147483647'), '2147483647');
+    assert.equal(cut.hidden, true);
+    assert.equal(paste('2147483648'), '2147483647');
+    assert.equal(cut.hidden, false);
+    assert.equal(paste(''), '3');
+    assert.equal(page.form().commodities.maxDistinctCommodities, 3);
+    assert.equal(cut.hidden, true);
+});
+
+test('the form sends the chosen commodity limit per ship and resets it to three', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const field = page.document.getElementById('route-commodity-limit');
+    assert.equal(field.value, '3');
+    const paste = numberEditor(page, field.id);
+    const search = 'POST /api/proxy/trade-routes/jobs/search';
+    assert.equal(paste('0'), '0');
+    assert.equal(page.form().commodities.maxDistinctCommodities, 0);
+    for (const malformed of ['-2', '1.5', '1,5', '1x5']) {
+        assert.equal(paste(malformed), malformed);
+        await choose(page, '#route-planned-runs', '2');
+        await page.press('#route-search');
+        assert.equal(page.asked(search).length, 0);
+        assert.equal(page.document.activeElement.id, field.id);
+        assert.equal(field.getAttribute('aria-invalid'), 'true');
+        assert.equal(page.kept().draft.commodities.maxDistinctCommodities, 0);
+    }
+    assert.equal(paste('2'), '2');
+    assert.equal(field.hasAttribute('aria-invalid'), false);
+    await page.press('#route-search');
+    assert.equal(page.asked(search)[0].payload.commodities.maxDistinctCommodities, 2);
+    await page.press('#route-reset');
+    assert.equal(field.value, '3');
+});
+
 test('a pasted fraction stays visible and blocks planning until the margin is corrected', async () => {
     const page = await formWith({ ships: [TYPE], startTerminalId: 'a', endTerminalId: 'b' });
-    const paste = marginEditor(page);
+    const paste = numberEditor(page, 'route-safety-margin');
     const field = page.document.getElementById('route-safety-margin');
     const search = 'POST /api/proxy/trade-routes/jobs/search';
 
@@ -253,7 +310,7 @@ test('a pasted fraction stays visible and blocks planning until the margin is co
 
 test('invalid margins survive other edits and never enter a route built from the form', async () => {
     const page = await formWith({ ships: [TYPE], startTerminalId: 'a', endTerminalId: 'b' });
-    const paste = marginEditor(page);
+    const paste = numberEditor(page, 'route-safety-margin');
     const field = page.document.getElementById('route-safety-margin');
     const error = page.document.getElementById('route-margin-error');
     const cut = page.document.getElementById('route-cut-margin');
@@ -301,7 +358,7 @@ test('a changed request cannot replan cargo with an invalid margin', async () =>
             }),
         },
     );
-    const paste = marginEditor(page);
+    const paste = numberEditor(page, 'route-safety-margin');
     await page.press('#route-search');
     paste('7');
     assert.equal(page.document.getElementById('route-changed').hidden, false);

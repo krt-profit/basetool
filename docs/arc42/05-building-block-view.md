@@ -460,7 +460,8 @@ The platform modules reach the domains only through SPIs they own and the domain
 
 > **The `traderoute` module** (rank 10) validates requests, plans and edits routes, and manages the
 > member's stop overheads, saved, shared, unit and mission routes, stop ratings, personal and
-> mission flights, and the gauges. The route tool's engine is a framework-free
+> mission flights, and the gauges. The planner limits distinct commodities aboard each ship
+> on each leg ([ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md)). Its engine is a framework-free
 > core of the module, fed by an in-memory snapshot per data version and run as Redis-held route jobs
 > in a search lane and a fast lane ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-032,
 > REQ-TRADE-039…044; [ADR-0472](../adr/0472-the-route-search-is-pure-java-without-a-native-solver.md),

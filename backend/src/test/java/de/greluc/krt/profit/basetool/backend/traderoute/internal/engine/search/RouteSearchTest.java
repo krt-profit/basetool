@@ -71,6 +71,94 @@ class RouteSearchTest {
   }
 
   @Test
+  void aStopThatOnlyTradesWithSeparateHoldsCanWin() {
+    var market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.AUTO_LOAD)
+            .terminal(2, 12, LoadingMode.AUTO_LOAD)
+            .terminal(3, 13, LoadingMode.AUTO_LOAD)
+            .sells(1, 100, 1, 5)
+            .sells(1, 101, 1, 5)
+            .sells(1, 102, 1, 9)
+            .buys(2, 100, 11, 5)
+            .buys(2, 101, 10, 5)
+            .buys(3, 102, 9, 9);
+    var request =
+        RouteInstances.through(
+            RouteInstances.query(
+                List.of(RouteInstances.ship(9, null), RouteInstances.ship(1, null)),
+                3,
+                false,
+                RouteObjective.MAX_PROFIT),
+            HandMadeMarket.id(1),
+            null,
+            Set.of());
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var routes =
+        new RouteSearch(limited, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+            .run(_ -> {})
+            .routes();
+    assertThat(routes.getFirst().profit()).isEqualTo(8200L);
+    assertThat(routes.getFirst().stops()).hasSize(3);
+  }
+
+  @Test
+  void aLimitedShipChoosesBeforeTheBudgetPlanIsRounded() {
+    var market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.AUTO_LOAD)
+            .terminal(2, 12, LoadingMode.AUTO_LOAD)
+            .sells(1, 100, 6, 1)
+            .sells(1, 101, 5, 2)
+            .buys(2, 100, 15, 1)
+            .buys(2, 101, 12, 2);
+    var request =
+        RouteInstances.query(
+            List.of(RouteInstances.ship(3, 10L)), 2, false, RouteObjective.MAX_PROFIT);
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var routes =
+        new RouteSearch(limited, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+            .run(_ -> {})
+            .routes();
+    assertThat(routes).extracting(RoutePlan::profit).containsExactly(1400L);
+  }
+
+  @Test
+  void aConvoyRanksRoutesByTheCargoThatFitsItsIndividualHolds() {
+    var market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.AUTO_LOAD)
+            .terminal(2, 12, LoadingMode.AUTO_LOAD)
+            .terminal(3, 13, LoadingMode.AUTO_LOAD)
+            .sells(1, 100, 1, 5)
+            .sells(1, 101, 1, 5)
+            .sells(1, 102, 1, 10)
+            .buys(2, 100, 4, 5)
+            .buys(2, 101, 3, 5)
+            .buys(3, 102, 3, 10);
+    var request =
+        RouteInstances.query(
+            List.of(RouteInstances.ship(9, null), RouteInstances.ship(1, null)),
+            2,
+            false,
+            RouteObjective.MAX_PROFIT);
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var routes =
+        new RouteSearch(limited, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+            .run(_ -> {})
+            .routes();
+    assertThat(routes).extracting(RoutePlan::profit).containsExactly(2000L, 1700L);
+    var free = request.withCommodities(request.commodities().withMaxDistinctCommodities(0));
+    assertThat(
+            new RouteSearch(free, market.snapshot(), HandMadeMarket.legs(), EFFORT, () -> false)
+                .run(_ -> {})
+                .routes()
+                .getFirst()
+                .profit())
+        .isEqualTo(2500L);
+  }
+
+  @Test
   void anAlternativeStopsAtOtherTerminalsThanEveryBetterRoute() {
     List<Set<UUID>> terminals =
         routes(free).stream().map(plan -> Set.copyOf(new HashSet<>(stops(plan)))).toList();
@@ -299,15 +387,21 @@ class RouteSearchTest {
     assertThat(best.profit()).isEqualTo(400_000);
   }
 
-  @ParameterizedTest(name = "sell at {0}, buy at {1}, finish at {2}, saved pair {4}")
+  @ParameterizedTest(name = "{5}, sell at {0}, buy at {1}, finish at {2}, saved pair {4}")
   @CsvSource({
-    "1000, 10000, 50000, 8800000, false",
-    "1300, 13000, 50000, 8800000, false",
-    "1300, 13000, 50000, 8800000, true",
-    "1000, 10000, 15000, 1800000, false"
+    "1000, 10000, 50000, 8800000, false, MAX_PROFIT",
+    "1300, 13000, 50000, 8800000, false, MAX_PROFIT",
+    "1300, 13000, 50000, 8800000, true, MAX_PROFIT",
+    "1000, 10000, 15000, 1800000, false, MAX_PROFIT",
+    "1000, 10000, 50000, 8800000, false, PROFIT_PER_HOUR"
   })
   void anEarlierSaleCanFundTheBestPairEvenWhenNeitherShipCanPayForItAtTheStart(
-      int sale, int purchase, int lastSale, long profit, boolean savedPair) {
+      int sale,
+      int purchase,
+      int lastSale,
+      long profit,
+      boolean savedPair,
+      RouteObjective objective) {
     HandMadeMarket market = new HandMadeMarket();
     for (int stop = 1; stop <= 17; stop++) {
       market.terminal(stop, stop, LoadingMode.AUTO_LOAD);
@@ -318,8 +412,7 @@ class RouteSearchTest {
       market.sells(seller, 300, 600, 20).buys(seller + 7, 300, sale + 100, 20);
     }
     RouteShip ship = RouteInstances.ship(10, 6_000L);
-    RouteQuery query =
-        RouteInstances.query(List.of(ship, ship), 3, false, RouteObjective.MAX_PROFIT);
+    RouteQuery query = RouteInstances.query(List.of(ship, ship), 3, false, objective);
 
     RouteSearch search =
         new RouteSearch(

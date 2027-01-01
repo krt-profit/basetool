@@ -169,6 +169,12 @@ const LINES = {
     commodities: ({ commodities }) =>
         line(
             [
+                commodities.maxDistinctCommodities === 0
+                    ? routeText('summary.unlimited')
+                    : routeText(
+                          'summary.commodityLimit',
+                          decimal(commodities.maxDistinctCommodities),
+                      ),
                 commodities.includedIds.length > 0
                     ? routeText('summary.included', commodities.includedIds.length)
                     : commodities.categoryIds.length > 0 &&
@@ -178,7 +184,7 @@ const LINES = {
                 commodities.illegalAllowed && routeText('summary.illegal'),
                 commodities.warningAllowed && routeText('summary.warning'),
             ],
-            routeText('summary.commodities.all'),
+            '',
         ),
     offers: (draft) => {
         const { offers, plannedRuns } = draft;

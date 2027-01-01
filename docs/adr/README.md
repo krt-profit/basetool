@@ -538,9 +538,9 @@ either end.
 | [0469](0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md) | Catalogue routes narrow to their domain scopes after a transition | Accepted |
 | [0470](0470-trade-routes-run-on-an-own-engine-over-the-synced-uex-prices.md) | Trade routes run on an own engine over the synced UEX prices | Accepted |
 | [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted · amended by [ADR-0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) |
-| [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted |
+| [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted · amended by [ADR-0523](0523-limit-distinct-commodities-per-ship.md) |
 | [0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md) | Route computations are Redis-held jobs with a shared result cache | Accepted |
-| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted · amended by [ADR-0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) |
+| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted · amended by [ADR-0506](0506-rank-short-convoy-routes-by-each-ships-budget.md) and [ADR-0523](0523-limit-distinct-commodities-per-ship.md) |
 | [0475](0475-trade-routes-on-the-exchange.md) | Trade routes on the exchange | Accepted |
 | [0476](0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md) | Shared routes are frozen copies behind a member-only share code | Accepted · amended by [ADR-0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) |
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
@@ -582,3 +582,4 @@ either end.
 | [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |
 | [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
 | [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |
+| [0523](0523-limit-distinct-commodities-per-ship.md) | Limit distinct commodities per ship and leg | Accepted |

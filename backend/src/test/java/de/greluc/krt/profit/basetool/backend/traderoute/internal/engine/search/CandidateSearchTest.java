@@ -126,6 +126,39 @@ class CandidateSearchTest {
   }
 
   @Test
+  void theOnwardHopRespectsTheBudgetOfEachLimitedShip() {
+    var market =
+        new HandMadeMarket()
+            .terminal(1, 11, LoadingMode.AUTO_LOAD)
+            .terminal(2, 12, LoadingMode.AUTO_LOAD)
+            .terminal(3, 13, LoadingMode.AUTO_LOAD)
+            .sells(2, 100, 100, 1)
+            .sells(2, 101, 100, 1)
+            .buys(3, 100, 110, 1)
+            .buys(3, 101, 120, 1);
+    var route = List.of(HandMadeMarket.id(1));
+    var request =
+        named(
+            RouteInstances.query(
+                List.of(RouteInstances.ship(1, 1L), RouteInstances.ship(2, null)),
+                2,
+                false,
+                RouteObjective.MAX_PROFIT),
+            route);
+    for (int limit : List.of(1, 0)) {
+      var query = request.withCommodities(request.commodities().withMaxDistinctCommodities(limit));
+      var best =
+          candidates(
+                  new RouteInstances.Market(market.snapshot(), HandMadeMarket.legs()),
+                  query,
+                  new CandidateQuestion(route, 1, null, null, true),
+                  Set.of())
+              .getFirst();
+      assertThat(best.onward()).isNotNull().returns(limit == 1 ? 2000L : 3000L, OnwardHop::profit);
+    }
+  }
+
+  @Test
   void theOnwardHopTellsWhatItEarnsWithAndWithoutTheSafetyMargin() {
     HandMadeMarket market =
         new HandMadeMarket()

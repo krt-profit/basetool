@@ -127,34 +127,40 @@ class RouteProxyControllerTest {
   @ParameterizedTest
   @ValueSource(strings = {"-0.5", "4.5", "25.9"})
   void aFractionalSafetyMarginNeverReachesTheBackend(String margin) throws Exception {
-    askWithMargin(margin).andExpect(status().isBadRequest());
+    askWithLimits(margin, "3").andExpect(status().isBadRequest());
 
     assertThat(server.getRequestCount()).isZero();
   }
 
   @Test
-  void aWholeSafetyMarginReachesTheBackendIntact() throws Exception {
-    askWithMargin("5.0").andExpect(status().isAccepted());
+  void aFractionalCommodityLimitNeverReachesTheBackend() throws Exception {
+    askWithLimits("5", "1.5").andExpect(status().isBadRequest());
+
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1, 3, Integer.MAX_VALUE})
+  void wholeSafetyMarginAndCommodityLimitReachTheBackendIntact(int limit) throws Exception {
+    askWithLimits("5.0", Integer.toString(limit)).andExpect(status().isAccepted());
 
     RecordedRequest sent = server.takeRequest(1, TimeUnit.SECONDS);
     assertThat(sent).isNotNull();
-    assertThat(
-            JsonMapper.builder()
-                .build()
-                .readTree(sent.getBody().readUtf8())
-                .path("safetyMarginPercent")
-                .toString())
-        .isEqualTo("5");
+    var request = JsonMapper.builder().build().readTree(sent.getBody().readUtf8());
+    assertThat(request.path("safetyMarginPercent").toString()).isEqualTo("5");
+    assertThat(request.path("commodities").path("maxDistinctCommodities").toString())
+        .isEqualTo(Integer.toString(limit));
   }
 
-  private ResultActions askWithMargin(String margin) throws Exception {
+  private ResultActions askWithLimits(String margin, String limit) throws Exception {
     server.enqueue(
         json(202, "{\"deadlineSeconds\":60,\"vanished\":0,\"ahead\":0,\"improvements\":0}"));
     String body =
         """
-        {"ships":[{"shipTypeId":"%s","reservedScu":0}],"roundTrip":false,"safetyMarginPercent":%s}
+        {"ships":[{"shipTypeId":"%s","reservedScu":0}],"roundTrip":false,"safetyMarginPercent":%s,
+         "commodities":{"maxDistinctCommodities":%s}}
         """
-            .formatted(ID, margin);
+            .formatted(ID, margin, limit);
     return MockMvcBuilders.standaloneSetup(jobs)
         .build()
         .perform(

@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
@@ -47,7 +49,7 @@ public final class CargoPlanner {
   @NotNull
   public CargoPlan plan(@NotNull List<StopOffers> stops, @NotNull CargoHold hold) {
     CargoPlan unlimited = planWithoutBudget(stops, hold.scu());
-    return hold.pays(unlimited) ? unlimited : planWithinBudget(stops, hold);
+    return hold.pays(unlimited) && hold.fits(unlimited) ? unlimited : planWithinBudget(stops, hold);
   }
 
   /**
@@ -146,13 +148,12 @@ public final class CargoPlanner {
   }
 
   /**
-   * Cuts what plans buy from a stop on to what the stops, the holds and the cash allow now, and
-   * leaves everything bought before as it is.
+   * Cuts planned trades to what still fits and preserves the purchases before the open stop.
    *
    * @param stops what each stop trades, in flying order; at least two
    * @param holds the hold and cash of each ship
    * @param wanted what each ship is to trade
-   * @param held the cargo bought before, sold where it was to be
+   * @param held the cargo bought before, movable only to replace missing buyers
    * @return as much of it as earns the most, the held cargo included
    */
   @NotNull
@@ -212,16 +213,35 @@ public final class CargoPlanner {
       @NotNull List<CargoLot> added) {
     CargoChoice choice = CargoChoice.beside(stops, holds, plans);
     CargoLedger ledger = new CargoLedger(choice);
+    boolean canRedistribute =
+        holds.size() > 1 && added.size() > 1 && holds.getFirst().maxDistinctCommodities() > 0;
+    Map<TradePath, Long> selected =
+        canRedistribute ? new TreeMap<>(TradePath.FLYING_ORDER) : Map.of();
+    boolean fits = true;
     for (CargoLot lot : added) {
       int path =
           IntStream.range(0, choice.paths().size())
               .filter(index -> choice.paths().get(index).carries(lot))
               .findFirst()
               .orElse(NONE);
-      if (path == NONE || ledger.bookForAll(path, lot.scu()) < lot.scu()) {
+      if (path == NONE) {
         return Optional.empty();
       }
+      if (canRedistribute) {
+        selected.merge(choice.paths().get(path), (long) lot.scu(), Long::sum);
+      }
+      if (fits && ledger.bookForAll(path, lot.scu()) < lot.scu()) {
+        if (!canRedistribute) {
+          return Optional.empty();
+        }
+        fits = false;
+      }
     }
-    return Optional.of(IntStream.range(0, holds.size()).mapToObj(ledger::planOf).toList());
+    if (fits) {
+      return Optional.of(IntStream.range(0, holds.size()).mapToObj(ledger::planOf).toList());
+    }
+    CargoChoice order = choice.selected(List.copyOf(selected.keySet()));
+    return new BudgetProgram(order)
+        .distribute(selected.values().stream().mapToLong(Long::longValue).toArray());
   }
 }
