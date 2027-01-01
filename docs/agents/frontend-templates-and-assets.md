@@ -148,7 +148,9 @@ hands over its parts and **never calls the head, sidebar, header or toast fragme
 ```
 
 `pageTitle` and `pageContent` are required; `pageLinks` and `pageTail` are left out when the page has
-none. `pageToast=true` renders the toast between the content and the tail, so the page's own scripts
+none. A self-contained module for opening reads can go in `pageRead=~{::pageRead}` in the head
+after the import map. It must import everything it needs. Keep page initialisation in the tail.
+`pageToast=true` renders the toast between the content and the tail, so the page's own scripts
 go into the tail to keep loading after `toast.js`. `pageBare=true` leaves out sidebar and header (the
 error pages, pending approval, terms acceptance); `pageShowModal=${…}` sets the body's
 `data-show-modal`. A different chrome is a new parameter of the layout, never a copy into a page, and
