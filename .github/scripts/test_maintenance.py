@@ -130,9 +130,11 @@ class MaintenanceTest(unittest.TestCase):
             with self.subTest("unrelated main change before the run"):
                 self.assertEqual(compose_proposal.verify_pr(1, main, head), pr["head"]["ref"])
             for base, expected in ((pr["base"]["sha"], head), (main, "c" * 40)):
-                with self.subTest(base=base, head=expected):
-                    with self.assertRaisesRegex(ValueError, "planned base and head"):
-                        compose_proposal.verify_pr(1, base, expected)
+                with (
+                    self.subTest(base=base, head=expected),
+                    self.assertRaisesRegex(ValueError, "planned base and head"),
+                ):
+                    compose_proposal.verify_pr(1, base, expected)
 
     def test_discovery_queues_both_proposals_before_a_lookup_can_fail(self):
         pulls = [self.compose_pull(number) for number in (1, 2)]
