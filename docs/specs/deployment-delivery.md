@@ -3045,6 +3045,10 @@ the result onto the Dependabot branch.
 - **Only a compose bump is completed.** The run refuses a branch holding any commit that is not
   Dependabot's (compose files only) or the `basetool-maintenance` App's, and any merge commit; a refused or
   failed run leaves the PR red on `Repository gates`, as before.
+- **Check the live branch tips.** Preparation and publication require the workflow commit to
+  match the live `refs/heads/main` and the PR head to match the selected commit. An older base
+  SHA in the PR metadata is acceptable only if the affected Compose and generated files still
+  match the protected checkout.
 - **The commit triggers the required checks.** A scheduled or dispatched run on `main` uses a
   `basetool-maintenance` installation token (REQ-OPS-077) and
   `createCommitOnBranch`, so GitHub signs it; `GITHUB_TOKEN` is never used for it, because its commits
@@ -3070,6 +3074,8 @@ the result onto the Dependabot branch.
   affected `quadlet/systemd/*.container` files (and any documented monitoring pin), and `Repository
   gates` is green on the new head without a human commit.
 - [ ] A second run on the completed head commits nothing.
+- [ ] An unrelated change on main before the run permits completion. A changed main tip or
+  PR head at validation stops the update.
 - [ ] A Dependabot branch carrying a human commit or a merge commit is refused with an error naming
   the commit.
 - [x] `dependabot_compose_followup.py --selftest` passes in `repo-lint.yml` (`quadlet-drift`),
