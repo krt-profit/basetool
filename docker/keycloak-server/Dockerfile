@@ -1,6 +1,6 @@
 FROM quay.io/keycloak/keycloak:26.8@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS dist
 
-FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:0fcee846110f829abcfb63052f05c0ac3a1df6c7076debcb6b989f6521b0886e AS jre
+FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:83294cb6709f96553833aec5bdf60057860d034e47c3ded4edf183bdd142508a AS jre
 
 FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:1521ee33ad17174d49e378027232eaf0ca114288e4db3a1d9e6a1a73febfd805 AS micro
 
