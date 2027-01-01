@@ -5367,7 +5367,8 @@ reject a return to bootstrap. Retain the previous verified pair for review-based
 
 ### REQ-OPS-086 — Observe the repository security policy
 
-Run a protected, read-only policy comparison every six hours and on owner dispatch. Bind the
+Schedule a protected, read-only policy comparison every two hours at minute 23 UTC and
+allow owner dispatch. Use separate schedules for each pair of slots twelve hours apart. Bind the
 App to the approved repository, workflow, main branch and environment. Review baseline updates
 by PR and control settings separately. Time-limit access exceptions. Never auto-accept drift.
 
@@ -5413,6 +5414,9 @@ A scheduled read-only workflow on protected main checks new download origins, sa
 checksum drift, required PR verdicts, base freshness, release asset coverage and provenance for
 six image indexes. A manual dispatch has the same scope. The workflow loads no PR code.
 
+- [ ] Schedule verification every two hours at minute 43 UTC, twenty minutes after the policy
+  slot. Use separate schedules for each pair of slots twelve hours apart. Keep the nine-hour
+  freshness limit independent of scheduling delays (REQ-OBS-032).
 - [ ] Check the preceding 24 hours of first-parent transitions and refuse incomplete history.
   Compare active, non-draft main PRs with the required Actions checks at their current head.
 - [ ] Keep checks limited to conclusions and category identifiers. Missing observations,
