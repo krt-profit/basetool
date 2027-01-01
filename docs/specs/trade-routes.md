@@ -580,6 +580,7 @@ a row cost their loading only, no second overhead.
 
 The choices name the hold and how well the drive is known for the active, the default and every
 stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
+
 The planner asks for `GET /api/v1/trade-routes/choices/ships?summary=true`. The unqualified read
 still returns all outfits. The summary includes the active and factory outfits. For a ship with
 stored variants it leaves `loadouts` empty and sets `loadoutSummary.hasRoom` from all choices.
@@ -593,12 +594,16 @@ ineligible ship answers 404. Removing the ship discards its detail and any late 
 failed read offers retry for that ship. Until details arrive, a stored choice keeps its id and
 the form neither marks it missing nor substitutes the active drive or its objective restrictions.
 Active and factory choices stay usable throughout.
+
 Opening a saved route or a past flight holds back the previous draft's ship reads. They run
 only if opening fails. A late detail refreshes the ship's name and preserves focused input.
 When the drive forces a different objective or removes a limit, the planner keeps the corrected
 draft and flags a difference from the result's request (REQ-TRADE-062).
 
-**Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`, `RouteChoicesControllerTest`,
+`RouteChoicesControllerTest` checks membership, ownership, visibility and the feature switch
+on the detail read.
+
+**Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
 `StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
 `:frontend:testRouteResultJs`
 
