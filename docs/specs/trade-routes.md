@@ -2094,8 +2094,8 @@ label is in both message bundles. Phone means up to 768 px.
   distinguish a missing loadout from one without a quantum drive slot.
 - The planner's first module requests both lists in parallel as soon as its dependencies load,
   ahead of unrelated shared modules, the map and the editor. The result is busy from the first
-  request. If either read fails, retry requests both
-  lists again. The terminal pickers share their labels but keep separate selections.
+  request. If either read fails, retry requests both lists again. The terminal pickers share
+  their labels but keep separate selections.
 - Within one ship list request, the active outfit also supplies the matching default or saved
   loadout. If a ship disappears during a read, the list omits the incomplete entry.
   When no eligible hangar ships remain, the planner skips the member's saved loadouts
