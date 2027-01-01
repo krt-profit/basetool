@@ -2341,8 +2341,8 @@
     },
     {
       "name": "cargo/thiserror",
-      "version": "2.0.30",
-      "url": "https://crates.io/crates/thiserror/2.0.30",
+      "version": "2.0.31",
+      "url": "https://crates.io/crates/thiserror/2.0.31",
       "modules": [
         "backend",
         "frontend",
@@ -2687,6 +2687,28 @@
       "name": "cargo/yasna",
       "version": "0.5.2",
       "url": "https://crates.io/crates/yasna/0.5.2",
+      "modules": [
+        "backend",
+        "frontend",
+        "ingest"
+      ],
+      "licenses": [
+        {
+          "spdxId": "Apache-2.0",
+          "name": "Apache License 2.0",
+          "url": "https://spdx.org/licenses/Apache-2.0.html"
+        },
+        {
+          "spdxId": "MIT",
+          "name": "MIT License",
+          "url": "https://spdx.org/licenses/MIT.html"
+        }
+      ]
+    },
+    {
+      "name": "cargo/yasna",
+      "version": "0.7.0",
+      "url": "https://crates.io/crates/yasna/0.7.0",
       "modules": [
         "backend",
         "frontend",
