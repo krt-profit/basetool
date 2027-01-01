@@ -2092,9 +2092,10 @@ label is in both message bundles. Phone means up to 768 px.
   hangar ships with their hold and drive, a ship that cannot fly with its reason. Both are the caller's
   own view. Drive selection reads the candidate ports and at most one other port per tree to
   distinguish a missing loadout from one without a quantum drive slot.
-- On opening, the planner requests both lists in parallel without waiting for the map or the
-  editor. The result is busy from the first request. If either read fails, retry requests both
-  lists again. The terminal pickers share their labels but keep separate selections.
+- The planner's first module requests both lists in parallel as soon as its dependencies load,
+  ahead of unrelated shared modules, the map and the editor. The result is busy from the first
+  request. If either read fails, retry requests both lists again. The terminal pickers share
+  their labels but keep separate selections.
 - Within one ship list request, the active outfit also supplies the matching default or saved
   loadout. If a ship disappears during a read, the list omits the incomplete entry.
   When no eligible hangar ships remain, the planner skips the member's saved loadouts
