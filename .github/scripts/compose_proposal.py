@@ -79,8 +79,8 @@ def verify_pr(number: int, base: str, head: str) -> str:
     pr = api(f"pulls/{number}")
     if not (
         eligible(pr, os.environ["GITHUB_REPOSITORY"])
-        and pr["base"]["sha"] == base
         and pr["head"]["sha"] == head
+        and api("git/ref/heads/main")["object"]["sha"] == base
     ):
         raise ValueError("the open Dependabot PR no longer matches the planned base and head")
     compose.git("fetch", "--no-tags", "origin", f"refs/pull/{number}/head")
