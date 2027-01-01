@@ -37,6 +37,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -82,6 +83,31 @@ class MarketComparisonTest {
     assertThat(totals.get(SupplyRule.LAST).getPlannedScu()).isEqualTo(256);
     assertThat(totals.get(SupplyRule.LOWER_QUARTILE).getPlannedScu()).isEqualTo(60);
     assertThat(totals.get(SupplyRule.MINIMUM).getPlannedScu()).isEqualTo(40);
+  }
+
+  @ParameterizedTest
+  @ValueSource(longs = {2_000_000_000L, 100_000_000_000_000_000L})
+  void implausiblePricesAreNeitherOutcomesNorMedianInputsButTheirStockCounts(long price)
+      throws IOException {
+    compare(
+        both(0, 80, 10, 10),
+        both(60, 70, 20, 20),
+        both(120, 60, 30, 30),
+        both(180, 10, price, price),
+        both(240, 60, 1_000_000_000, 1_000_000_000),
+        both(300, 30, 25, 25));
+    assertThat(groups)
+        .hasSize(2)
+        .allSatisfy(group -> {
+          MarketScore score = group.score();
+          assertThat(score.getMissingPrice()).isOne();
+          var median = score.getPriceErrors().get(PriceRule.MEDIAN);
+          assertThat(median.getSamples()).isOne();
+          assertThat(median.getAbsoluteCents()).isZero();
+        });
+    var supply = score(TradeSide.PURCHASE).getSupplyErrors();
+    assertThat(supply.get(SupplyRule.LAST).getCoveredScu()).isEqualTo(40);
+    assertThat(supply.get(SupplyRule.MINIMUM).getPlannedScu()).isEqualTo(70);
   }
 
   @Test
@@ -147,6 +173,27 @@ class MarketComparisonTest {
     MarketScore score = score(TradeSide.PURCHASE);
     assertThat(score.getMatched()).isEqualTo(2);
     assertThat(score.getSupplyErrors()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"30,0,20,200", "90,5,80,600"})
+  void differentHorizonsMatchDifferentOutcomesForTheSamePlan(
+      int eta, int tolerance, int coveredScu, int adverseCents) throws IOException {
+    var settings =
+        new MarketComparison.Settings(
+            Duration.ofMinutes(eta), Duration.ofMinutes(tolerance), SETTINGS.holdScu());
+    compare(
+        settings,
+        buy(0, 100),
+        buy(5, 100),
+        buy(10, 100),
+        buy(40, 20).put("price_buy", 102),
+        buy(105, 80).put("price_buy", 106));
+    MarketScore score = score(TradeSide.PURCHASE);
+    assertThat(score.getMatched()).isOne();
+    assertThat(score.getSupplyErrors().get(SupplyRule.LAST).getCoveredScu()).isEqualTo(coveredScu);
+    assertThat(score.getPriceErrors().get(PriceRule.LAST).getAdverseCents())
+        .isEqualTo(adverseCents);
   }
 
   @Test
@@ -235,9 +282,14 @@ class MarketComparisonTest {
   }
 
   private MarketComparison.Summary compare(ObjectNode... rows) throws IOException {
+    return compare(SETTINGS, rows);
+  }
+
+  private MarketComparison.Summary compare(MarketComparison.Settings settings, ObjectNode... rows)
+      throws IOException {
     String lines = Arrays.stream(rows).map(ObjectNode::toString).collect(Collectors.joining("\n"));
     try (var reader = new BufferedReader(new StringReader(lines))) {
-      return MarketComparison.compare(reader, SETTINGS, groups::add);
+      return MarketComparison.compare(reader, settings, groups::add);
     }
   }
 
@@ -245,7 +297,7 @@ class MarketComparisonTest {
     return START.plus(Duration.ofMinutes(minute)).toString();
   }
 
-  private static ObjectNode both(long minute, long units, int buy, int sell) {
+  private static ObjectNode both(long minute, long units, long buy, long sell) {
     return buy(minute, units)
         .put("price_buy", buy)
         .put("price_sell", sell)

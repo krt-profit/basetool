@@ -49,9 +49,11 @@ when available. Do not attribute a change to a hotfix without evidence.
 
 The source is eligible under the planner's default offer rules, including expiry at 15 days. This
 comparison additionally requires a known trading grade and a positive last price in hundredths of an
-aUEC. It keeps at most the five most recent distinct report times per series. A backdated observation
-or a revision replaces or fills a slot **only for future plans**. Its arrival cannot create another
-decision or replace an earlier outcome. A repeat poll gives no new evidence.
+aUEC. The planner's price ceiling of one billion aUEC per SCU also applies to the median and later
+quotes. A higher price leaves the stock usable. The comparison keeps at most the five most recent
+distinct report times per series. A backdated observation or a revision replaces or fills a slot
+**only for future plans**. Its arrival cannot create another decision or replace an earlier outcome.
+A repeat poll gives no new evidence.
 
 The outcome is the first new report whose **report time** falls from the planned kiosk time through
 the end of the tolerance, inclusive. For a report at 12:00 received at 12:20, a one-hour plan with

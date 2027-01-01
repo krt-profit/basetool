@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -118,10 +117,13 @@ record MarketObservation(
           case PURCHASE -> inventoryGradeBuy;
           case SALE -> inventoryGradeSell;
         };
-    if (price == null || price.signum() <= 0 || !known(grade)) {
+    if (price == null
+        || price.signum() <= 0
+        || price.compareTo(RouteOffers.MAX_PRICE) > 0
+        || !known(grade)) {
       return null;
     }
-    long cents = price.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    long cents = RouteOffers.hundredths(price);
     return cents > 0 ? cents : null;
   }
 
