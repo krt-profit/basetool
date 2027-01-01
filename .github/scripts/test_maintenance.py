@@ -94,24 +94,52 @@ class MaintenanceTest(unittest.TestCase):
         for job in workflow["jobs"].values():
             self.assertNotIn("strategy", job)
 
-    def test_discovery_queues_both_proposals_before_a_lookup_can_fail(self):
+    @staticmethod
+    def compose_pull(number):
         repo = {"full_name": "owner/project"}
-        pulls = [
-            {
-                "number": number,
-                "state": "open",
-                "user": {"login": compose_proposal.BOT},
-                "base": {"ref": "main", "repo": repo},
-                "head": {
-                    "ref": compose_proposal.PREFIX + str(number),
-                    "repo": repo,
-                    "sha": str(number) * 40,
-                },
-            }
-            for number in (1, 2)
-        ]
+        return {
+            "number": number,
+            "state": "open",
+            "user": {"login": compose_proposal.BOT},
+            "base": {"ref": "main", "repo": repo, "sha": "a" * 40},
+            "head": {
+                "ref": compose_proposal.PREFIX + str(number),
+                "repo": repo,
+                "sha": str(number) * 40,
+            },
+        }
+
+    @patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/project"})
+    def test_compose_checks_live_main_and_expected_head(self):
+        pr = self.compose_pull(1)
+        head = pr["head"]["sha"]
+        main = "b" * 40
+        responses = {
+            "pulls/1": pr,
+            "git/ref/heads/main": {"object": {"sha": main}},
+            f"commits/{head}": {
+                "author": {"login": compose_proposal.BOT},
+                "commit": {"verification": {"verified": True}},
+            },
+        }
         with (
-            patch.dict(os.environ, {"GITHUB_REPOSITORY": repo["full_name"]}),
+            patch("compose_proposal.api", side_effect=responses.__getitem__),
+            patch("compose_proposal.compose.git", return_value=head),
+            patch("compose_proposal.compose.guard", return_value=0),
+        ):
+            with self.subTest("unrelated main change before the run"):
+                self.assertEqual(compose_proposal.verify_pr(1, main, head), pr["head"]["ref"])
+            for base, expected in ((pr["base"]["sha"], head), (main, "c" * 40)):
+                with (
+                    self.subTest(base=base, head=expected),
+                    self.assertRaisesRegex(ValueError, "planned base and head"),
+                ):
+                    compose_proposal.verify_pr(1, base, expected)
+
+    def test_discovery_queues_both_proposals_before_a_lookup_can_fail(self):
+        pulls = [self.compose_pull(number) for number in (1, 2)]
+        with (
+            patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/project"}),
             patch("compose_proposal.subprocess.check_output", return_value=json.dumps([pulls])),
             patch("compose_proposal.api", side_effect=TimeoutError) as lookup,
         ):
