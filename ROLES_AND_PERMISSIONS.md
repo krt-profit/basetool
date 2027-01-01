@@ -1284,7 +1284,7 @@ It identifies ships by their position in the convoy and grants no access to the 
 | Action | Member | Unit member | Officer / MM of the unit | Mission reader | Mission manager | Fleet crew | Admin |
 |:---|:---|:---|:---|:---|:---|:---|:---|
 | Read whether the tool is switched on | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Compute and edit routes, build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Compute and edit routes, compare forecast demand and build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Read and set own stop overheads and convoy surcharges | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Save, rename, update and delete own saved routes | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
 | Share a route, list and revoke own shares | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |

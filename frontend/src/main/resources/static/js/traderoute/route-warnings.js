@@ -19,7 +19,7 @@
 
 /** Finds what a member has to know before flying a route (REQ-TRADE-075). */
 
-import { distance, duration } from '/js/traderoute/route-format.js';
+import { decimal, distance, duration } from '/js/traderoute/route-format.js';
 import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import { driveEstimates, goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 
@@ -132,6 +132,42 @@ function standIns(source) {
 }
 
 /**
+ * Checks whether a sale lacks a quantity.
+ *
+ * @param {ApiDto<'TradeRouteTrade'>} trade the planned trade
+ * @returns {boolean} whether the demand is unknown
+ */
+function unknownDemand({ side, offeredScu }) {
+    return side === 'SALE' && typeof offeredScu !== 'number';
+}
+
+/**
+ * Checks whether the plan relies on unknown demand.
+ *
+ * @param {Route} route the plan to check
+ * @returns {boolean} whether a sale lacks a quantity
+ */
+export function hasUnknownDemand({ stops = [] }) {
+    return stops.some(({ trades = [] }) => trades.some(unknownDemand));
+}
+
+/**
+ * Lists quantities at risk by buyer and commodity.
+ *
+ * @param {Route} route the current plan
+ * @param {(stop: number, trade: ApiDto<'TradeRouteTrade'>) => number} [quantity] the open SCU
+ * @returns {string[]} the sales still relying on unconfirmed demand
+ */
+export function uncertainSales({ stops = [] }, quantity = (_, trade) => trade.scu ?? 0) {
+    return stops.flatMap(({ terminalName, trades = [] }, index) =>
+        trades.filter(unknownDemand).flatMap((trade) => {
+            const scu = quantity(index, trade);
+            return scu > 0 ? [`${decimal(scu)} SCU ${trade.commodityName} (${terminalName})`] : [];
+        }),
+    );
+}
+
+/**
  * Lists the warnings of a route.
  *
  * @param {TimelineSource} source what the route is drawn from
@@ -144,10 +180,7 @@ export function warningsOf(source) {
         own.map((trade) => ({ ...trade, terminalName })),
     );
     const dangerous = stops.filter(isDangerous);
-    const unknown = trades.filter(
-        ({ side, offeredScu }) =>
-            side === 'SALE' && (offeredScu === null || offeredScu === undefined),
-    );
+    const unknown = uncertainSales(route);
     const stale = trades.filter(({ age }) => age === 'STALE');
     const care = trades.filter(
         ({ commodityId }) => (choices.commodity(commodityId)?.warnings ?? []).length > 0,
@@ -187,19 +220,7 @@ export function warningsOf(source) {
             dangerous.length > 0 &&
                 routeText('warn.danger', names(dangerous.map(({ terminalName }) => terminalName))),
         ],
-        [
-            'demand',
-            unknown.length > 0 &&
-                routeText(
-                    'warn.demand',
-                    names(
-                        unknown.map(
-                            ({ commodityName, terminalName }) =>
-                                `${commodityName} (${terminalName})`,
-                        ),
-                    ),
-                ),
-        ],
+        ['demand', unknown.length > 0 && routeText('warn.demand', unknown.join(', '))],
         [
             'stale',
             stale.length > 0 &&
