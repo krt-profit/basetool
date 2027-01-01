@@ -132,6 +132,60 @@ test('new prices change nothing until the member checks the route', async () => 
     assert.deepEqual(page.did.successes, []);
 });
 
+test('a replan warns before purchase about only the outstanding sale quantity', async () => {
+    const state = flight(['a', 'b'], { pricesChanged: true });
+    const updated = flight(['a', 'b'], { routeCounter: 1 });
+    updated.route.stops[1].trades[0].offeredScu = null;
+    const page = await openFlight(state, {
+        [REPLAN]: () => {
+            page.held.state = later(state, updated);
+            return ended({ routes: [{ ...updated.route, change: CHANGE }] });
+        },
+    });
+    const risk = () => page.view().querySelector('[data-flight-hint="demand"]');
+    assert.equal(risk(), null);
+    await page.press('[data-route-edit="check"]');
+    assert.match(risk().textContent, /10 SCU Gold \(Terminal b\)/);
+    const heading = () => page.view().querySelector('#flight-step');
+    const said = () => page.view().querySelector('[data-flight-said]').textContent;
+    assert.equal(heading().getAttribute('aria-describedby'), 'flight-hint-demand');
+    assert.equal(risk().id, 'flight-hint-demand');
+    assert.ok(said().includes(risk().textContent));
+    page.held.state = later(page.held.state, { step: 1 });
+    await page.signal();
+    assert.equal(heading().getAttribute('aria-describedby'), 'flight-hint-demand');
+    page.held.state = later(
+        page.held.state,
+        {
+            step: 2,
+            loadingJobs: [
+                loading('sell', 1, 'SALE', { plannedScu: 7 }),
+                loading('sold', 1, 'SALE', {
+                    ship: 1,
+                    plannedScu: 3,
+                    actualScu: 3,
+                    actualPrice: 5,
+                }),
+            ],
+        },
+        2,
+    );
+    await page.signal();
+    assert.match(risk().textContent, /7 SCU Gold \(Terminal b\)/);
+    assert.ok(said().includes(risk().textContent));
+    page.held.state = later(
+        page.held.state,
+        {
+            loadingJobs: [loading('sell', 1, 'SALE', { actualScu: 0, actualPrice: 5 })],
+        },
+        3,
+    );
+    await page.signal();
+    assert.equal(risk(), null);
+    assert.ok(!heading().hasAttribute('aria-describedby'));
+    assert.doesNotMatch(said(), /SCU Gold/);
+});
+
 test('an edit whose job meets the switched-off route tool says so until the tool answers', async () => {
     const state = flight(['a', 'b'], { pricesChanged: true });
     let answer = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };

@@ -52,6 +52,8 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -129,17 +131,118 @@ class RouteComputationTest {
     when(geometry.leg(any(TravelPlace.class), any(TravelPlace.class), any())).thenReturn(leg);
   }
 
-  private RouteComputationResult compute() {
-    return computation.search(request(), _ -> {}, () -> false);
+  @Test
+  void aForecastBuyerSurvivesFiveMoreProfitableUnconfirmedBuyers() {
+    legIs(new TravelLeg.Unknown(FROM, TO, TravelGap.NO_TUNNEL));
+    ResolvedRequest market = marketWithBuyers(5);
+    List<ComputedRoute> published = new ArrayList<>();
+
+    RouteComputationResult result = computation.search(market, published::add, () -> false);
+
+    assertThat(result.complete()).isTrue();
+    assertThat(result.routes()).hasSize(5);
+    assertThat(result.routes().getFirst().plan().profit()).isEqualTo(20_500);
+    assertThat(published).containsExactly(result.routes().getFirst());
+    assertThat(result.routes().getLast().plan().stops().getLast().terminalId()).isEqualTo(CITY);
+    assertThat(result.routes())
+        .extracting(route -> route.plan().stops().getLast().terminalId())
+        .doesNotHaveDuplicates();
   }
 
-  private ResolvedRequest request() {
+  @Test
+  void aComparisonRespectsExcludedDestinationsAndTheSearchDeadline() {
+    legIs(new TravelLeg.Unknown(FROM, TO, TravelGap.NO_TUNNEL));
+    ResolvedRequest market = marketWithBuyers(5);
+    ResolvedRequest excluded =
+        market.withQuery(market.query().withExcludedTerminalIds(Set.of(CITY)));
+
+    assertThat(computation.search(excluded, _ -> {}, () -> false).routes())
+        .hasSize(5)
+        .noneMatch(route -> route.plan().stops().getLast().terminalId().equals(CITY));
+    assertThat(computation.search(market, _ -> {}, () -> true).complete()).isFalse();
+  }
+
+  @Test
+  void anOrdinaryAlternativeWithDemandKeepsItsPlace() {
+    legIs(new TravelLeg.Unknown(FROM, TO, TravelGap.NO_TUNNEL));
+    assertThat(computation.search(marketWithBuyers(2), _ -> {}, () -> false).routes())
+        .extracting(route -> route.plan().profit())
+        .containsExactly(20_200L, 20_100L, 10_000L);
+  }
+
+  @Test
+  void aComparisonSkipsTheWinnersTerminalsAndReplacesOnlyItsOwnSet() {
+    legIs(new TravelLeg.Unknown(FROM, TO, TravelGap.NO_TUNNEL));
+    UUID other = new UUID(3, 1);
+    UUID gas = new UUID(3, 2);
+    RouteSnapshot original = snapshot();
+    var offers = new ArrayList<>(original.offers());
+    offers.add(offer(other, TradeSide.SALE, 180));
+    offers.add(
+        new RouteOffer(
+            MINE, gas, TradeSide.PURCHASE, 100, 500, TradePriceAge.FRESH, true, Instant.EPOCH));
+    offers.add(
+        new RouteOffer(
+            CITY, gas, TradeSide.SALE, 500, null, TradePriceAge.FRESH, true, Instant.EPOCH));
+    offers.add(
+        new RouteOffer(
+            other, gas, TradeSide.SALE, 300, null, TradePriceAge.FRESH, true, Instant.EPOCH));
+    var commodities = new HashMap<>(original.commodities());
+    commodities.put(gas, new RouteCommodity(gas, Set.of(), false, Set.of()));
+    var terminals = new HashMap<>(original.terminals());
+    terminals.put(other, terminal(other));
+    ResolvedRequest market =
+        request(
+            new RouteSnapshot(
+                original.starSystemIds(),
+                terminals,
+                original.categoryIds(),
+                commodities,
+                original.loading(),
+                offers,
+                original.ratings()));
+
+    RouteComputationResult result = computation.search(market, _ -> {}, () -> false);
+
+    assertThat(result.routes())
+        .extracting(route -> route.plan().stops().getLast().terminalId())
+        .containsExactly(CITY, other);
+    assertThat(result.routes())
+        .extracting(route -> route.plan().profit())
+        .containsExactly(40_000L, 8_000L);
+  }
+
+  private ResolvedRequest marketWithBuyers(int count) {
+    RouteSnapshot original = snapshot();
+    var terminals = new HashMap<>(original.terminals());
+    var rows = new ArrayList<>(original.offers());
+    for (int i = 1; i <= count; i++) {
+      UUID buyer = new UUID(2, i);
+      terminals.put(buyer, terminal(buyer));
+      rows.add(offer(buyer, TradeSide.SALE, 300 + i).withScu(null));
+    }
+    return request(
+        new RouteSnapshot(
+            original.starSystemIds(),
+            terminals,
+            original.categoryIds(),
+            original.commodities(),
+            original.loading(),
+            rows,
+            original.ratings()));
+  }
+
+  private RouteComputationResult compute() {
+    return computation.search(request(snapshot()), _ -> {}, () -> false);
+  }
+
+  private ResolvedRequest request(RouteSnapshot market) {
     return new ResolvedRequest(
         mock(RouteRequest.class),
-        RouteQueries.with(RouteObjective.MAX_PROFIT),
+        RouteQueries.with(RouteObjective.MAX_PROFIT).withMaxStops(2),
         Set.of(),
         new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, RouteRatings.NONE, "v1", Instant.EPOCH),
-        snapshot(),
+        market,
         TravelConditions.WITHOUT_SHIP,
         List.of(),
         0);
