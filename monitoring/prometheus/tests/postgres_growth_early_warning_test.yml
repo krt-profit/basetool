@@ -92,6 +92,29 @@ tests:
               summary: "PostgreSQL database above 80% of shared_buffers (basetool)"
               description: "basetool on disk is 87.5% of shared_buffers — the fully-cached sizing of REQ-DATA-016 is running out. Find the growing tables, then decide between pruning data and raising shared_buffers together with the db-backend memory limit."
 
+  - name: a 526.2 MiB catalogue triggers the warning at 512 MiB and clears it at 768 MiB
+    interval: 5m
+    input_series:
+      - series: 'pg_database_size_bytes{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "551794367x30"
+      - series: 'pg_settings_shared_buffers_bytes{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "536870912x14 805306368x15"
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: PostgresDatabaseOutgrowsSharedBuffers
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              database: basetool-backend
+              datname: basetool
+              instance: postgres-exporter-backend:9187
+              job: postgres-backend
+            exp_annotations:
+              summary: "PostgreSQL database above 80% of shared_buffers (basetool)"
+              description: "basetool on disk is 102.8% of shared_buffers — the fully-cached sizing of REQ-DATA-016 is running out. Find the growing tables, then decide between pruning data and raising shared_buffers together with the db-backend memory limit."
+      - eval_time: 150m
+        alertname: PostgresDatabaseOutgrowsSharedBuffers
+
   - name: silent - the application database at 285 MiB of 384 MiB
     interval: 5m
     input_series:
