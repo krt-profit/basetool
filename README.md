@@ -479,6 +479,11 @@ travel-data jobs:
 
 ### Trade routes
 
+The planner opens the request form first. It loads the editor for a new or restored route,
+the flight controls when opening a flight and the small map when it comes into view.
+If loading fails, try the action again or reload the page
+([ADR-0529](docs/adr/0529-trade-route-planner-loaders.md)).
+
 When neither a positive forecast nor a member's quantity mark is available, the planner shows
 how much cargo depends on unconfirmed demand. The destination's inventory cannot establish
 demand. If all ordinary results rely on such sales, the planner uses the remaining search time

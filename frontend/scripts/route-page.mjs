@@ -96,7 +96,16 @@ function scriptOf(entries, real) {
     const key = JSON.stringify([entries, real]);
     if (!scripts.has(key)) {
         const files = entries.map((name) => `traderoute/${name}.js`);
-        scripts.set(key, new vm.Script(bundleModule(files, real ? BROWSER_ONLY : STUBS)));
+        const planner = entries.includes('trade-routes-planner');
+        if (planner) files.push('traderoute/planner-results.js', 'traderoute/planner-flight.js');
+        const bundle = bundleModule(files, real ? BROWSER_ONLY : STUBS);
+        const script = planner
+            ? bundle.replace(
+                  /import\('(\/js\/traderoute\/planner-(?:flight|results)\.js)'\)/g,
+                  "window.loadPlanner('$1').then(() => __modules['$1'])",
+              )
+            : bundle;
+        scripts.set(key, new vm.Script(script));
     }
     return scripts.get(key);
 }
@@ -255,6 +264,7 @@ function storage() {
  * @param {object} [page.map] what reads and draws the small maps
  * @param {Record<string, Record<string, string>>} [page.texts] the dictionaries of the page by their
  *     name, one with every text of the route tool when left out
+ * @param {(path: string) => Promise<void>} [page.loadPlanner] controls deferred planner imports
  * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel
  * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it to
  *     another answer or to the promise of one
@@ -276,6 +286,7 @@ export async function openPage({
     slow = {},
     map = null,
     agrees = true,
+    loadPlanner = async () => {},
     real = false,
     around = '',
     texts = { krtRouteI18n: TEXTS },
@@ -482,6 +493,7 @@ export async function openPage({
                 response(await answer(method, url, body && JSON.parse(body), headers)),
         });
     }
+    window.loadPlanner = loadPlanner;
     const module = scriptOf([entry].flat(), real).runInThisContext();
 
     await settle();

@@ -58,7 +58,20 @@ export function offerSmallMap(drawing) {
     offered = drawing;
 }
 
-/** @returns {SmallMap | null} the offered drawing, or null on a page without one */
-export function smallMap() {
+/** @type {(() => Promise<unknown>) | undefined} */
+let load;
+
+/**
+ * Registers a page's deferred drawing.
+ *
+ * @param {() => Promise<unknown>} read loads the module that offers the drawing
+ */
+export function deferSmallMap(read) {
+    load = read;
+}
+
+/** @returns {Promise<SmallMap | null>} the offered drawing, or null on a page without one */
+export async function smallMap() {
+    if (!offered) await load?.();
     return offered;
 }

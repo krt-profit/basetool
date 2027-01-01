@@ -29,8 +29,7 @@ import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { addressPart, missionPageUrl, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
-import { RouteForm } from '/js/traderoute/route-form.js';
-import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
+import { draftOf, firstGap, sameDraft } from '/js/traderoute/route-request.js';
 import {
     missionSource,
     plannerButtons,
@@ -46,6 +45,7 @@ import { holdShown, isShown, startBuilding, stateOf } from '/js/traderoute/route
 
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { RouteForm } from '/js/traderoute/route-form.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
@@ -99,11 +99,7 @@ function pageOf(source) {
  *
  * @typedef {object} PlannerPorts
  * @property {RouteFetch} fetch the requests
- * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
- *     drives that fit a ship type
- * @property {() => void} openRequest shows the request where the page collapsed it
- * @property {(draft: RouteDraft) => void} keepForm remembers the last values the member gave the form
- *     for a route of their own
+ * @property {(draft: RouteDraft) => void} takeDraft records a change to the request
  * @property {(work: RouteWork) => void} keepWork remembers the working state of the tab
  * @property {() => Storage} storage opens the storage of the tab
  * @property {(view: RouteView, onSaved: SavedAs) => Promise<void>} save saves the shown route
@@ -129,7 +125,7 @@ function pageOf(source) {
 /** Lets a member state a request, search and see the result. */
 export class RoutePlanner {
     /**
-     * @param {ViewParts & { form: HTMLElement, source: HTMLElement, changed: HTMLElement,
+     * @param {ViewParts & { form: RouteForm, source: HTMLElement, changed: HTMLElement,
      *     begin: HTMLElement }} parts the parts of the page: the request box, the bar that names an
      *     opened route, the bar of a changed request, the start screen and the parts of the result
      * @param {RouteChoices} choices the choices
@@ -180,11 +176,7 @@ export class RoutePlanner {
                 this.begin?.render();
             },
         });
-        this.form = new RouteForm(parts.form, choices, work.draft, {
-            readDrives: ports.readDrives,
-            onChange: (draft) => this.takeDraft(draft),
-            reveal: ports.openRequest,
-        });
+        this.form = parts.form;
         this.begin = new StartScreen(parts.begin, this.editor, {
             fetch: ports.fetch,
             later: (run, delay) => window.setTimeout(run, delay),
@@ -230,7 +222,7 @@ export class RoutePlanner {
     changeDraft(change) {
         const draft = change(this.work.draft);
         this.form.update(draft);
-        this.takeDraft(draft);
+        this.ports.takeDraft(draft);
     }
 
     /** Plans the cargo of the shown stops anew for the request of the form (REQ-TRADE-062). */
@@ -427,26 +419,6 @@ export class RoutePlanner {
                 return { job, source: null };
             },
         );
-    }
-
-    /**
-     * Takes a change of the form. The request of an opened route does not become the one the member
-     * starts their next route with.
-     *
-     * @param {RouteDraft} draft the changed draft
-     */
-    takeDraft(draft) {
-        this.work.draft = draft;
-        if (this.work.source === null) this.ports.keepForm(draft);
-        this.view.keep();
-        this.renderChanged();
-    }
-
-    /** Gives the form the values of a fresh one. */
-    reset() {
-        const draft = freshDraft();
-        this.form.show(draft);
-        this.takeDraft(draft);
     }
 
     /**

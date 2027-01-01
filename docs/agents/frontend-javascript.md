@@ -71,15 +71,18 @@ classic (today only `kernel/krt-client-error.js`; the list only shrinks). The ru
 
 - **Link it as `<script type="module" th:src="@{/js/<domain>/<file>.js}" th:attr="nonce=${cspNonce}">`**
   — no `defer`. `ModuleScriptsTest` fails on a module linked as a classic script and the other way round.
-- **Import by the absolute asset path, statically**: `import { x } from '/js/bank/bank-messages.js';`.
-  Only your own domain's `/js/<domain>/` and `/js/kernel/`, and outside the kernel the vendored
-  three.js below `/js/vendor/` — never another domain, never a relative path, never `import()`
-  outside `starmap/starmap-globe-loader.js` (`:frontend:lintJs`, `ModuleScriptsTest`, which also rejects a cycle). A
-  script another domain's page needs is a page-level `<script>` tag, as before.
-- **The head renders the page's import map** (`moduleImportMap` bean): the content-hashed URL of every
-  module the page's scripts import, found by scanning the page template and its fragments. You do not
-  write it; a module reachable only through a construct the scan cannot follow (a dynamic fragment
-  name) would be fetched unhashed, so keep a page's script tags in its own file's `pageTail`.
+- **Import statically by absolute asset path** (`import { x } from '/js/bank/bank-messages.js';`).
+  Stay within your own domain and `/js/kernel/`. A domain may also import the vendored three.js
+  below `/js/vendor/`. A page that needs another domain's script links it at the template level.
+- **Only the four loader and target pairs in [REQ-FE-035](../specs/frontend-ajax-mutations.md#req-fe-035--scripts-are-es-modules-behind-a-per-page-import-map)
+  use `import()`** (ADR-0484, [ADR-0529](../adr/0529-trade-route-planner-loaders.md)). Each loader contains
+  exactly one call with its target's literal absolute path. `:frontend:lintJs` and `ModuleScriptsTest`
+  check the pairs. The cycle check includes the on-demand imports.
+- **The head renders the page's import map.** The `moduleImportMap` bean scans the page and its
+  fragments for direct and transitive imports, including the targets loaded on demand. Keep a
+  page's scripts in its own file. Page initialisation belongs in `pageTail`. A self-contained
+  opening read can go in `pageRead` before the shared modules. The scanner cannot follow dynamic
+  fragment names and would miss the content-hashed URLs of imports reached only through them.
 - **`static/js/vendor/` is generated, never edited** (ADR-0484). After a bump of `three` or `terser`
   run `./gradlew :frontend:vendorThree`, commit the result and move the version of the three.js row
   in `frontend/oss-bundled-components.json`; `:frontend:checkVendoredThree` and

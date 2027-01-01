@@ -74,7 +74,7 @@ test('both choice reads start before the map and planner modules are ready', asy
         '../src/main/resources/templates/traderoute/planner.html',
         import.meta.url,
     );
-    const early = readFileSync(template, 'utf8').split('/js/starmap/starmap-small-map.js')[0];
+    const early = readFileSync(template, 'utf8').split('/js/starmap/')[0];
     const entries = Array.from(
         early.matchAll(/th:src="@\{\/js\/traderoute\/([\w-]+)\.js\}"/g),
         ([, name]) => name,
@@ -116,6 +116,91 @@ test('the planner consumes the opening reads once and retries a failed pair afre
     assert.equal(part('route-result').getAttribute('aria-busy'), 'false');
     assert.equal(part('route-content').hidden, false);
     assert.equal(part('route-lost').hidden, true);
+});
+
+test('an empty request waits for neither editor nor flight and retries just a failed module', async () => {
+    const loads = [];
+    const search = `POST ${JOBS}/search`;
+    const page = await planner({
+        form: REQUEST,
+        loadPlanner: async (name) => {
+            loads.push(name);
+            if (loads.length === 1) throw new Error('offline');
+        },
+        answers: { [search]: () => ({ status: 202, body: found('new') }) },
+    });
+    assert.deepEqual(loads, []);
+    assert.equal(page.document.getElementById('route-content').hidden, false);
+    await page.press('#route-search');
+    assert.equal(page.did.errors.length, 1);
+    assert.equal(page.asked(search).length, 0);
+    await page.press('#route-search');
+    assert.equal(page.asked(search).length, 1);
+    assert.equal(page.asked(READ_CHOICES).length, 1);
+    assert.deepEqual(loads, Array(2).fill('/js/traderoute/planner-results.js'));
+    assert.equal(page.document.querySelectorAll('#route-result .trade-stop').length, 2);
+});
+
+test('one delayed editor serves one press and a reset cancels the pending search', async () => {
+    const ready = later();
+    const search = `POST ${JOBS}/search`;
+    let loads = 0;
+    const page = await planner({
+        form: REQUEST,
+        loadPlanner: () => {
+            loads++;
+            return ready.answer;
+        },
+        answers: { [search]: () => ({ status: 202, body: found('new') }) },
+    });
+    await page.press('#route-search');
+    await page.press('#route-search');
+    assert.equal(loads, 1);
+    await page.press('#route-reset');
+    await ready.arrive();
+    assert.equal(page.asked(search).length, 0);
+    assert.equal(page.document.getElementById('route-result').getAttribute('aria-busy'), 'false');
+});
+
+test('a change of the draft cancels an action waiting for its modules', async () => {
+    const ready = later();
+    const page = await planner({ form: REQUEST, loadPlanner: () => ready.answer });
+    await page.press('#route-search');
+    await page.press('[data-route-set="objective"][data-value="MAX_PROFIT"]');
+    await ready.arrive();
+    assert.equal(page.asked(`POST ${JOBS}/search`).length, 0);
+    assert.equal(page.kept().draft.objective, 'MAX_PROFIT');
+});
+
+test('the flight hash loads only the flight and drops a failed opening', async () => {
+    const loads = [];
+    const page = await planner({
+        hash: '#flight',
+        loadPlanner: async (name) => {
+            loads.push(name);
+            throw new Error('offline');
+        },
+    });
+    assert.deepEqual(loads, ['/js/traderoute/planner-flight.js']);
+    assert.equal(page.did.errors.length, 1);
+    assert.equal(page.document.getElementById('route-content').hidden, false);
+    assert.deepEqual(page.did.addresses, ['/trade-routes']);
+});
+
+test('a failed restore keeps the saved state and binds a single editor on retry', async () => {
+    const loads = [];
+    const page = await planner({
+        work: kept(),
+        loadPlanner: async (name) => {
+            loads.push(name);
+            if (loads.length === 1) throw new Error('offline');
+        },
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }) },
+    });
+    assert.equal(page.document.getElementById('route-lost').hidden, false);
+    await page.press('#route-lost-retry');
+    assert.equal(page.document.querySelectorAll('#route-result .trade-stop').length, 2);
+    assert.deepEqual(loads, Array(2).fill('/js/traderoute/planner-results.js'));
 });
 
 test('a found route is shown again after a reload and can be saved', async () => {

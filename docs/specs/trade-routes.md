@@ -2104,6 +2104,9 @@ label is in both message bundles. Phone means up to 768 px.
 
 - [x] The layout switches at 1025 px and the collapsed summary names the request.
 - [x] Opening sends one request per list. A failed read offers a fresh attempt.
+- [x] An empty planner opens without the result editor, flight controls or map renderer. A saved
+  route, a resumed job or a manual build loads its controls when needed. A map loads on first
+  visibility. Errors allow another attempt without mounting the form or sending an action twice.
 - [x] Eleven ships with factory outfits and no saved variants take two outfit reads.
 
 **Enforced by:** `TradeRoutesE2eTest`, `route-planner.test.mjs`, `route-form.test.mjs`,

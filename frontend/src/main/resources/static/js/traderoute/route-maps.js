@@ -179,14 +179,16 @@ export class RouteMaps {
         this.sight?.disconnect();
         if (!shown) return;
         const { box, route, step } = shown;
-        const map = smallMap();
-        if (!map) {
-            this.lose(box);
-            return;
-        }
+        let map;
         /** @type {StarmapModel} */
         let model;
         try {
+            map = await smallMap();
+            if (this.shown !== shown) return;
+            if (!map) {
+                this.lose(box);
+                return;
+            }
             model = await map.read(wantedOf(route));
         } catch (_ignored) {
             if (this.shown === shown) this.lose(box);

@@ -17,12 +17,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The dialogs that save, rename and share a route, add it to a unit and open a code (REQ-TRADE-111). */
+/** The dialogs that save, rename and share a route or add it to a unit (REQ-TRADE-111). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { groupedCode, lookUpShareCode, NOT_FOUND, shareLink } from '/js/kernel/krt-share-code.js';
+import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
 import { ReadFailure } from '/js/kernel/last-wish.js';
-import { openOwnDialog as openDialog } from '/js/kernel/own-dialog.js';
 import {
     showFrontendErrorToast,
     showFrontendSuccessToast,
@@ -34,7 +33,7 @@ import { KnownRoutes } from '/js/traderoute/known-routes.js';
 import { renewalOf, sourceOf } from '/js/traderoute/live-route.js';
 import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { openOwnDialog } from '/js/traderoute/own-dialog.js';
+import { element, onSubmit, openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { savedList, sharedList, unitList } from '/js/traderoute/personal-lists.js';
 import { addressPart, missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { goneRoute, renamedRoute } from '/js/traderoute/route-outcomes.js';
@@ -63,39 +62,11 @@ const ROUTES = '/api/proxy/trade-routes';
 /** The most characters of a route's name. */
 const LONGEST_NAME = 80;
 
-/** The status of a refused budget. */
-const TOO_MANY_REQUESTS = 429;
-
 /** The refusal of a member who is banned from sharing (REQ-LOADOUT-042). */
 const SHARING_BANNED = 'SHARING_BANNED';
 
 /** The faces of the share dialog, of which it shows one. */
 const SHARE_FACES = ['form', 'done', 'banned'];
-
-/**
- * Finds an element the page's template provides.
- *
- * @template {HTMLElement} [T=HTMLElement]
- * @param {string} id its id
- * @returns {T} the element
- */
-function element(id) {
-    return /** @type {T} */ (document.getElementById(id));
-}
-
-/**
- * Hears a form once per opening of its dialog.
- *
- * @param {string} id the form's id
- * @param {(submitter: HTMLButtonElement) => Promise<void>} submit what it does
- */
-function onSubmit(id, submit) {
-    const form = /** @type {HTMLFormElement} */ (element(id));
-    form.onsubmit = (event) => {
-        event.preventDefault();
-        submit(/** @type {HTMLButtonElement} */ (event.submitter));
-    };
-}
 
 /**
  * Prefills the name of a route.
@@ -522,48 +493,4 @@ function showShare({ id, code }, dialog) {
     element('route-share-copy-link').onclick = () => copy(link, 'copied.link');
     element('route-share-revoke').onclick = () => revokeShare(id, dialog.close, dialog);
     copyCode.focus();
-}
-
-/**
- * Says why a code opens nothing.
- *
- * @param {{ status: number, code: string | null, message: string | null }} refusal the refusal
- * @returns {string} the reason
- */
-function whyClosed({ status, code, message }) {
-    if (status === TOO_MANY_REQUESTS) return routeText('code.tooMany');
-    if (code === NOT_FOUND) return routeText('code.unknown');
-    return message ?? routeText('code.failed');
-}
-
-/**
- * Lets a form with one code field open what the code stands for.
- *
- * @param {string} prefix what the ids of the form, its field and its message start with
- * @param {() => boolean} [isWanted] whether the member still waits for the answer
- */
-export function bindCodeForm(prefix, isWanted = () => true) {
-    const field = /** @type {HTMLInputElement} */ (element(`${prefix}-code`));
-    const problem = element(`${prefix}-problem`);
-    onSubmit(`${prefix}-form`, async (submitter) => {
-        problem.hidden = true;
-        const found = await lookUpShareCode(field.value, submitter);
-        if (!isWanted()) return;
-        if (typeof found === 'string') {
-            window.location.assign(found);
-            return;
-        }
-        problem.textContent = whyClosed(found);
-        problem.hidden = false;
-        field.focus();
-    });
-}
-
-/** Opens the dialog that asks for a share code. */
-export function openCodeDialog() {
-    const field = /** @type {HTMLInputElement} */ (element('route-open-code'));
-    field.value = '';
-    element('route-open-problem').hidden = true;
-    const { isShown } = openDialog('route-open-modal', { focus: field });
-    bindCodeForm('route-open', isShown);
 }

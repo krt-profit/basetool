@@ -75,12 +75,16 @@ class ModuleScriptsTest {
   private static final Pattern FROM_IMPORT =
       Pattern.compile("(?m)^(?:import|export)\\b[^;'\"()]*?\\bfrom\\s*(['\"])([^'\"]+)\\1");
 
-  private static final Pattern DYNAMIC_IMPORT = Pattern.compile("\\bimport\\s*\\(");
+  /** A nonliteral call matches only the opening token so it cannot pass a path comparison. */
+  private static final Pattern DYNAMIC_IMPORT =
+      Pattern.compile("\\bimport\\s*\\((?:\\s*(['\"])([^'\"]+)\\1\\s*\\))?");
 
-  /** The one module that may load another on demand, and the statement it does it with. */
-  private static final String ON_DEMAND_LOADER = "starmap/starmap-globe-loader.js";
-
-  private static final String ON_DEMAND_IMPORT = "return import('/js/starmap/starmap-globe.js');";
+  private static final Map<String, String> ON_DEMAND_MODULES =
+      Map.of(
+          "starmap/starmap-globe-loader.js", "/js/starmap/starmap-globe.js",
+          "starmap/planner-map-loader.js", "/js/starmap/starmap-small-map.js",
+          "traderoute/planner-results-loader.js", "/js/traderoute/planner-results.js",
+          "traderoute/planner-flight-loader.js", "/js/traderoute/planner-flight.js");
 
   private static final Pattern SPECIFIER = Pattern.compile("/js/([a-z]+)/[a-z0-9-]+\\.js");
 
@@ -170,16 +174,19 @@ class ModuleScriptsTest {
       String source = Files.readString(SCRIPTS.resolve(script), StandardCharsets.UTF_8);
       boolean isModule = !classic.contains(script);
       String domain = script.substring(0, script.indexOf('/'));
+      List<String> calls = dynamicImports(source);
+      if (!hasExpectedDynamicImports(script, calls)) {
+        offenders.add(script + " must match the approved import() pairs in REQ-FE-035");
+      }
+      Set<String> imports = staticImports(source);
+      imports.addAll(calls);
       if (!isModule) {
-        if (!specifiers(source).isEmpty()) {
+        if (!imports.isEmpty()) {
           offenders.add(script + " is classic but imports");
         }
         continue;
       }
-      if (usesForbiddenImportExpression(script, source)) {
-        offenders.add(script + " uses a dynamic import()");
-      }
-      for (String specifier : specifiers(source)) {
+      for (String specifier : imports) {
         if (!isInBoundary(domain, specifier)) {
           offenders.add(script + " imports " + specifier);
         } else if (!Files.isRegularFile(SCRIPTS.resolve(specifier.substring("/js/".length())))
@@ -193,36 +200,65 @@ class ModuleScriptsTest {
   }
 
   @Test
-  void onlyTheLoaderOfTheGlobeMayLoadAModuleOnDemand() throws IOException {
-    String loader = Files.readString(SCRIPTS.resolve(ON_DEMAND_LOADER), StandardCharsets.UTF_8);
+  void onlyTheApprovedLoadersImportTheirOwnTargetOnce() throws IOException {
+    assertThat(allScripts()).containsAll(ON_DEMAND_MODULES.keySet());
+    ModuleImportMap map = new ModuleImportMap(path -> path, List.of());
+    ON_DEMAND_MODULES.forEach((loader, target) -> {
+      assertThat(map.importsOf("/js/" + loader)).contains(target);
+      String call = "import('" + target + "');";
+      assertThat(hasExpectedDynamicImports(loader, dynamicImports(call))).isTrue();
+      assertThat(hasExpectedDynamicImports("bank/bank.js", dynamicImports(call))).isFalse();
+      for (String invalid :
+          List.of(
+              "",
+              call + call,
+              "import(window.name);",
+              "import('/js/bank/a.js');",
+              "import('" + target + "', {});")) {
+        assertThat(hasExpectedDynamicImports(loader, dynamicImports(invalid)))
+            .as("%s in %s", invalid, loader)
+            .isFalse();
+      }
+    });
+  }
 
-    assertThat(loader).contains(ON_DEMAND_IMPORT);
-    assertThat(usesForbiddenImportExpression(ON_DEMAND_LOADER, loader)).isFalse();
-    assertThat(usesForbiddenImportExpression("starmap/starmap.js", ON_DEMAND_IMPORT)).isTrue();
-    assertThat(usesForbiddenImportExpression("bank/bank.js", "import('/js/bank/a.js');")).isTrue();
-    assertThat(
-            usesForbiddenImportExpression(
-                ON_DEMAND_LOADER, loader + "import('/js/starmap/starmap-list.js');"))
-        .as("a second import() in the loader")
-        .isTrue();
+  @Test
+  void thePlannerStartsWithoutTheResultsFlightAndMapModules() throws IOException {
+    ModuleImportMap map =
+        new ModuleImportMap(path -> path, List.of("traderoute/fragments/flight-bar"));
+    Set<String> loaded = staticClosure(map.entryModules("traderoute/planner"));
+
+    assertThat(loaded)
+        .contains("/js/traderoute/trade-routes-planner.js")
+        .doesNotContainAnyElementsOf(ON_DEMAND_MODULES.values())
+        .doesNotContain(
+            "/js/traderoute/route-editor.js",
+            "/js/traderoute/flight-view.js",
+            "/js/starmap/starmap-scene.js")
+        .noneMatch(module -> module.startsWith("/js/vendor/"));
   }
 
   @Test
   void theFlatStarmapRequestsNothingOfTheVendoredLibrary() throws IOException {
+    assertThat(staticClosure(Set.of("/js/starmap/starmap.js")))
+        .contains("/js/starmap/starmap-view-globe.js")
+        .doesNotContain("/js/starmap/starmap-globe.js")
+        .noneMatch(module -> module.startsWith("/js/vendor/"));
+  }
+
+  private static @NotNull Set<String> staticClosure(@NotNull Set<String> entries)
+      throws IOException {
     Set<String> loaded = new LinkedHashSet<>();
-    Deque<String> queue = new ArrayDeque<>(List.of("/js/starmap/starmap.js"));
+    Deque<String> queue = new ArrayDeque<>(entries);
     while (!queue.isEmpty()) {
       String module = queue.poll();
       if (loaded.add(module)) {
         Path file = SCRIPTS.resolve(module.substring("/js/".length()));
-        queue.addAll(specifiers(Files.readString(file, StandardCharsets.UTF_8)));
+        queue.addAll(staticImports(Files.readString(file, StandardCharsets.UTF_8)));
       }
     }
 
-    assertThat(loaded)
-        .contains("/js/starmap/starmap-view-globe.js")
-        .doesNotContain("/js/starmap/starmap-globe.js")
-        .noneMatch(module -> module.startsWith("/js/vendor/"));
+    return loaded;
   }
 
   @Test
@@ -239,9 +275,10 @@ class ModuleScriptsTest {
   void theImportGraphHasNoCycle() throws IOException {
     Map<String, Set<String>> graph = new LinkedHashMap<>();
     for (String script : allScripts()) {
-      graph.put(
-          "/js/" + script,
-          specifiers(Files.readString(SCRIPTS.resolve(script), StandardCharsets.UTF_8)));
+      String source = Files.readString(SCRIPTS.resolve(script), StandardCharsets.UTF_8);
+      Set<String> imports = staticImports(source);
+      imports.addAll(dynamicImports(source));
+      graph.put("/js/" + script, imports);
     }
 
     assertThat(cycle(graph)).as("import cycle").isEmpty();
@@ -274,20 +311,24 @@ class ModuleScriptsTest {
         export function notAnImport() {}
         """;
 
-    assertThat(specifiers(source))
+    assertThat(staticImports(source))
         .containsExactlyInAnyOrder(
             "/js/bank/a.js", "/js/bank/c.js", "/js/bank/d.js", "/js/bank/e.js", "/js/bank/f.js");
   }
 
-  private static boolean usesForbiddenImportExpression(
-      @NotNull String script, @NotNull String source) {
+  private static @NotNull List<String> dynamicImports(@NotNull String source) {
     String code = source.replaceAll("(?s)/\\*.*?\\*/", "");
     return DYNAMIC_IMPORT
-        .matcher(
-            script.equals(ON_DEMAND_LOADER)
-                ? code.replaceFirst(Pattern.quote(ON_DEMAND_IMPORT), "")
-                : code)
-        .find();
+        .matcher(code)
+        .results()
+        .map(match -> match.group(2) == null ? match.group() : match.group(2))
+        .toList();
+  }
+
+  private static boolean hasExpectedDynamicImports(
+      @NotNull String script, @NotNull List<String> calls) {
+    String expected = ON_DEMAND_MODULES.get(script);
+    return expected == null ? calls.isEmpty() : calls.equals(List.of(expected));
   }
 
   private static boolean isInBoundary(@NotNull String domain, @NotNull String specifier) {
@@ -298,7 +339,7 @@ class ModuleScriptsTest {
             || (match.group(1).equals("vendor") && !domain.equals("kernel")));
   }
 
-  private static @NotNull Set<String> specifiers(@NotNull String source) {
+  private static @NotNull Set<String> staticImports(@NotNull String source) {
     Set<String> found = new LinkedHashSet<>();
     for (Pattern pattern : List.of(BARE_IMPORT, FROM_IMPORT)) {
       Matcher matcher = pattern.matcher(source);

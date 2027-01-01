@@ -363,13 +363,13 @@ Two binding rules shape every UI change:
   with the sink or policy name and whether the code came from our origin or a browser extension
   (REQ-SEC-064). The dialog page walk fails on any violation. Production runs `enforce` since
   2026-11-10.
-- **Scripts are ES modules behind a per-page import map** (ADR-0250, REQ-FE-035, 2026-10-12). Every
-  script but the error beacon is `<script type="module">`; modules import statically by absolute
-  `/js/<domain>/<file>.js` paths, only within their domain or the kernel (ESLint, `ModuleScriptsTest`).
-  Because the assets are cached `immutable` under content-hashed URLs and a specifier cannot carry the
-  hash, the head renders an inline `<script type="importmap">` with the CSP nonce that maps each import of
-  the page to its hashed URL; `script-src 'nonce-…' 'strict-dynamic'` admits the nonced map and the
-  static imports. No bundler.
+- **Scripts are ES modules behind a per-page import map** (ADR-0250). Every script except the
+  error beacon is a module. Imports use absolute paths within the domain or the kernel. A domain
+  may also import the vendored library (ADR-0484). Only the globe and three trade route planner
+  loaders use `import()` ([ADR-0529](../adr/0529-trade-route-planner-loaders.md)).
+  [REQ-FE-035](../specs/frontend-ajax-mutations.md#req-fe-035--scripts-are-es-modules-behind-a-per-page-import-map)
+  lists the permitted pairs. The head's nonced import map gives every import, including the
+  dependencies of on-demand modules, its content-hashed URL under the same CSP.
 - **The browser baseline is "Baseline 2025"**: Chrome 122, Firefox 131, Safari / iOS 18.4; the type
   check and ESLint run at ES2025 (ADR-0239, REQ-FE-018).
 - **An ETag only where it pays** (FE-PERF-03, 2026-09-22; assets out 2026-09-23). The frontend's
