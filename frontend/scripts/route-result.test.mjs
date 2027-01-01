@@ -115,6 +115,21 @@ test('a plain route has no warning', () => {
     assert.deepEqual(kinds(plain()), []);
 });
 
+test('the unknown quantity qualifies the run count and a forecast alternative stands out', () => {
+    const [buy, sell] = plain().stops;
+    const open = route([buy, { ...sell, trades: [trade('SALE', { scu: 37, offeredScu: null })] }]);
+    assert.match(warned(open).find(({ kind }) => kind === 'demand').text, /37 SCU/);
+    assert.match(String(keyFigures({ route: open, job: job([open]) })), /figure\.partial/);
+    assert.doesNotMatch(
+        String(keyFigures({ route: plain(), job: job([plain()]) })),
+        /figure\.partial/,
+    );
+    const tabs = String(routeTabs([open, plain()], 0));
+    assert.match(tabs, /data-route-tab="1".*tab\.forecast/s);
+    assert.doesNotMatch(String(routeTabs([open, open], 0)), /tab\.forecast/);
+    assert.doesNotMatch(String(routeTabs([open, route([buy])], 0)), /tab\.forecast/);
+});
+
 test('each warning appears exactly when its condition holds', () => {
     const [buy, sell] = plain().stops;
     const withStops = (...stops) => route(stops);

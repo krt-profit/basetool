@@ -30,7 +30,7 @@ import { rangeNote } from '/js/traderoute/route-prices.js';
 import { marginOf } from '/js/traderoute/route-request.js';
 import { driveEstimates, shipLabel, timeline } from '/js/traderoute/route-timeline.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
-import { warningsOf } from '/js/traderoute/route-warnings.js';
+import { hasUnknownDemand, warningsOf } from '/js/traderoute/route-warnings.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
 
@@ -77,9 +77,15 @@ export function tabName(index, built) {
  */
 export function routeTabs(routes, shown, edited = [], built = false) {
     if (routes.length < 2 && !built) return null;
+    const compareDemand = !built && hasUnknownDemand(routes[0]);
     return krtHtml`<div class="tab-nav route-tabs" role="tablist" aria-label="${routeText('tabs')}">${routes.map(
         ({ profitPerHour, profit, cautious, seconds, stops = [] }, index) => {
             const active = index === shown;
+            const forecast =
+                compareDemand &&
+                index > 0 &&
+                stops.some(({ trades = [] }) => trades.some(({ side }) => side === 'SALE')) &&
+                !hasUnknownDemand(routes[index]);
             const timed = typeof profitPerHour === 'number';
             const careful = timed
                 ? besideExpected(profitPerHour, cautious?.profitPerHour, estimatedRate)
@@ -92,7 +98,7 @@ export function routeTabs(routes, shown, edited = [], built = false) {
             }${careful && krtHtml` · ${careful}`} · ${estimatedDuration(seconds)}</span> <span class="tab-count">${countText(
                 'stops',
                 stops.length,
-            )}</span></button>`;
+            )}</span>${forecast ? krtHtml` <span class="route-tabs__forecast">${routeText('tab.forecast')}</span>` : ''}</button>`;
         },
     )}</div>`;
 }
@@ -144,7 +150,8 @@ export function keyFigures({ route, job }) {
         [
             'runs',
             typeof runsCovered === 'number' ? `~${runsCovered}×` : '–',
-            countText('figure.planned', planned),
+            countText('figure.planned', planned) +
+                (hasUnknownDemand(route) ? ` · ${routeText('figure.partial')}` : ''),
         ],
         [
             'data',

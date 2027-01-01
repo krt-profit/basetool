@@ -583,3 +583,4 @@ either end.
 | [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
 | [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |
 | [0523](0523-limit-distinct-commodities-per-ship.md) | Limit distinct commodities per ship and leg | Accepted |
+| [0524](0524-trade-route-demand-evidence.md) | Distinguish forecast demand from destination inventory | Accepted |

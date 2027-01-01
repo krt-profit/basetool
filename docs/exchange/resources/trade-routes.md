@@ -213,6 +213,8 @@ with the `reason` (`PART_RETIRED`, `PART_DOES_NOT_FIT`, `EMPTY_DRIVE_SLOT`). A s
 flight carry the same marks.
 
 `result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
+If every ordinary route relies on unconfirmed demand, the last slot may compare a route with
+quantities for every sale. This comparison can displace an ordinary alternative.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the
 filters simply leave no trade.
 
@@ -221,7 +223,7 @@ filters simply leave no trade.
 - Money is an integer of whole aUEC, a time whole seconds, a distance whole metres.
 - `profit`, `revenue`, `profitPerHour` and `price` are the expected figures. `cautious` and
   `cautiousPrice` hold the same with the safety margin of the request. Routes, candidates and
-  alternatives are ranked by the cautious ones, so a lower rank can show a higher expected profit.
+  ordinary alternatives are ranked by the cautious ones. A lower rank can show higher expected profit.
   Show both; with a margin of 0 they are equal. A cautious profit can be negative.
 - An expected price is the average of the reports since the last patch, or the last reported price
   while there is no average. `lastPrice` is the one last reported when the route was computed.
@@ -245,15 +247,17 @@ filters simply leave no trade.
   stop to another. `scuPerShip` follows the order of the job's `ships`.
 - `stops[].loadingModes` tells how the ships load and unload there. `autoLoadFee` is what the
   terminal asks for automatic loading; it is **not** part of the profit, so show it beside it.
-- `offeredScu` is the stock at a purchase and the demand at a sale; `null` is an unknown one. Show
-  it as unknown, not as zero.
+- `offeredScu` gives stock at purchase and forecast demand at sale, subject to the member's
+  quantity marks. A sale with `null` has unknown demand. Show the planned quantity at risk.
+  Inventory at the destination cannot establish how much more it will take.
 - `priceAge` is `FRESH`, `STALE` or `EXPIRED`. Show the age beside the figures: prices are reported
   by players, and a route is a proposal, not a promise.
 - `danger`, `bugs` and `availability` are what members report, as aggregates. `null` is too few
   reports or none ([stop ratings](stop-ratings.md)), also in a route saved while there were enough.
 - `legs[].detour` names the connections that are closed to the request on the direct way, and what
   the way around costs.
-- `runsCovered` tells how many of `plannedRuns` today's stock covers.
+- `runsCovered` counts runs covered by known stock and demand. Flag any sales with unknown demand
+  separately, even when this count exceeds `plannedRuns`.
 
 New values join these codes over time. Read one you do not know as `UNKNOWN`
 ([versioning](../versioning.md)).

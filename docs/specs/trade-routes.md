@@ -278,9 +278,8 @@ Both open the alternatives of the editing section.
 
 #### REQ-TRADE-007 — The data basis is the current stock, without restock
 
-The engine uses the current stock and demand only (`scu_buy`; `scu_sell_stock` / `scu_sell`). It
-estimates no maximum stock and no restock rate; the offline shop inventories of the P4K are not
-used for stock.
+The engine uses current stock and forecast demand only (`scu_buy` and `scu_sell`).
+It estimates no maximum stock and no restock rate. P4K offline shop inventories contribute no stock.
 
 **Acceptance**
 
@@ -1032,22 +1031,26 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 #### REQ-TRADE-035 — Stock caps purchases, reported demand caps sales
 
 - Buy side: `scu_buy` is a hard cap; a row without it does not enter a route.
-- Sell side: the reported demand (`scu_sell`, without it `scu_sell_stock`) is a cap where present; where it is missing only the hold caps the
-  sale and the stop is marked **demand unknown**.
+- Sell side: only a positive demand forecast (`scu_sell`) caps a sale on the market side.
+  The terminal's own inventory (`scu_sell_stock`) says nothing about the amount it will take.
+  A missing or nonpositive forecast on a tradable side leaves demand unknown. Keep the opportunity
+  subject to cargo, cash and member marks, and flag the quantity at risk at the destination.
+  See [ADR-0524](../adr/0524-trade-route-demand-evidence.md).
 - Buy grade 1 and sell grade 7 never enter a route, nor does a side of grade 0, which the terminal
   does not trade (REQ-TRADE-003), whatever price UEX still lists for it.
 
 **Acceptance**
 
 - [x] A side of grade 0 is no offer though it has a price.
-- [x] A sale without reported demand is capped by the hold and marked.
+- [x] A sale without a positive forecast stays marked even if the destination has inventory.
 
 **Enforced by:** `CargoPlannerTest`, `RouteOffersTest`, `RoutePlanTest`
 
 #### REQ-TRADE-036 — A route says how often today's stock covers it, and plans for k runs
 
 - Every route shows **runs covered**: the minimum over its purchases (stock ÷ quantity) and its
-  sales with known demand (demand ÷ quantity); "unknown" without data.
+  sales with known demand (demand ÷ quantity). Show "unknown" without data. If a sale has no
+  forecast, label the count as covering known quantities only.
 - An optional request field **planned runs** k (1 by default, at most 100) makes the engine plan with
   stock ÷ k and known demand ÷ k, rounded down. No restock is assumed.
 
@@ -1061,6 +1064,12 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 
 - Up to 4 alternatives (`traderoute.search.alternatives`). An alternative differs from every
   better-ranked route in its set of stop terminals.
+- Keep the best route under the chosen objective. If all returned routes rely on unknown demand
+  and alternatives are enabled, look for one distinct alternative with a forecast or a member's
+  reported amount for every sale. Search only offers with known quantities, with the same
+  request, conditions and remaining job time. Reserve the last slot for this comparison when found.
+  It can replace an ordinary alternative with the same set of terminals. Never replace the winner,
+  add a duplicate set, extend the deadline or change a single-route optimisation.
 - **Ties** on the rounded objective value: the other main measure (shorter duration under profit
   per hour and maximum profit, higher profit under fastest), then fewer stops, then less capital
   spent, then fresher prices, then the terminal ids. Of two routes the one whose **oldest** price is
@@ -1069,8 +1078,9 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 **Acceptance**
 
 - [x] No two returned routes share their set of stop terminals; ties resolve reproducibly.
+- [x] An alternative with demand forecasts can appear even when the ordinary shortlist has none.
 
-**Enforced by:** `RouteSearchTest`, `RoutePlanTest`, `TwoStopSearchTest`
+**Enforced by:** `RouteSearchTest`, `RoutePlanTest`, `TwoStopSearchTest`, `RouteComputationTest`
 
 #### REQ-TRADE-038 — A convoy flies one stop sequence, each ship with its own cash
 
@@ -1258,7 +1268,7 @@ The decision and the measurements behind it are in
   nobody else, one cut by the deadline does.
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
   whether a stand-in makes them an estimate, capacities minus reserves, container sizes and
-  starting capitals; filters and lists; avoided
+  starting capitals; the rule for deriving sale quantities (REQ-TRADE-035); filters and lists; avoided
   connections and systems; objective; stop overheads and convoy surcharges; planned runs; the safety margin;
   rating thresholds; the
   edit step's base and changes. An absent danger or bug limit is a value of its own, for no limit of
@@ -2132,7 +2142,8 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   route, here as in the mission tab, on the operation and in the lists of routes. On phones two tiles
   per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
-  the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
+  the minimum count), sales with unknown demand and their SCU at each destination, stale prices,
+  warning commodities aboard, the
   estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
   opened route names both among its deviations), factory parts standing in, an estimated hold, active
   marks, missing forced terminals, and the deadline or stop hint.

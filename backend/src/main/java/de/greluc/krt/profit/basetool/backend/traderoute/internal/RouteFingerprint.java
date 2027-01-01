@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -61,6 +62,8 @@ public record RouteFingerprint(
     @NotNull Avoidances avoided,
     @Nullable LandingPadSize largestShip,
     @Nullable Record edit) {
+
+  private static final String DEMAND_BASIS = "forecast-only";
 
   /** Copies the drives. */
   public RouteFingerprint {
@@ -104,6 +107,6 @@ public record RouteFingerprint(
    */
   @NotNull
   public String digest() {
-    return HexFormat.of().formatHex(CanonicalDigest.of(this));
+    return HexFormat.of().formatHex(CanonicalDigest.of(List.of(DEMAND_BASIS, this)));
   }
 }

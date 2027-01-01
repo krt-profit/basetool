@@ -19,7 +19,7 @@
 
 /** Finds what a member has to know before flying a route (REQ-TRADE-075). */
 
-import { distance, duration } from '/js/traderoute/route-format.js';
+import { decimal, distance, duration } from '/js/traderoute/route-format.js';
 import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 import { driveEstimates, goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 
@@ -132,6 +132,26 @@ function standIns(source) {
 }
 
 /**
+ * Checks whether a sale lacks a quantity.
+ *
+ * @param {ApiDto<'TradeRouteTrade'>} trade the planned trade
+ * @returns {boolean} whether the demand is unknown
+ */
+function unknownDemand({ side, offeredScu }) {
+    return side === 'SALE' && typeof offeredScu !== 'number';
+}
+
+/**
+ * Checks whether the plan relies on unknown demand.
+ *
+ * @param {Route} route the plan to check
+ * @returns {boolean} whether a sale lacks a quantity
+ */
+export function hasUnknownDemand({ stops = [] }) {
+    return stops.some(({ trades = [] }) => trades.some(unknownDemand));
+}
+
+/**
  * Lists the warnings of a route.
  *
  * @param {TimelineSource} source what the route is drawn from
@@ -144,10 +164,12 @@ export function warningsOf(source) {
         own.map((trade) => ({ ...trade, terminalName })),
     );
     const dangerous = stops.filter(isDangerous);
-    const unknown = trades.filter(
-        ({ side, offeredScu }) =>
-            side === 'SALE' && (offeredScu === null || offeredScu === undefined),
-    );
+    const unknown = trades
+        .filter(unknownDemand)
+        .map(
+            ({ scu, commodityName, terminalName }) =>
+                `${decimal(scu ?? 0)} SCU ${commodityName} (${terminalName})`,
+        );
     const stale = trades.filter(({ age }) => age === 'STALE');
     const care = trades.filter(
         ({ commodityId }) => (choices.commodity(commodityId)?.warnings ?? []).length > 0,
@@ -187,19 +209,7 @@ export function warningsOf(source) {
             dangerous.length > 0 &&
                 routeText('warn.danger', names(dangerous.map(({ terminalName }) => terminalName))),
         ],
-        [
-            'demand',
-            unknown.length > 0 &&
-                routeText(
-                    'warn.demand',
-                    names(
-                        unknown.map(
-                            ({ commodityName, terminalName }) =>
-                                `${commodityName} (${terminalName})`,
-                        ),
-                    ),
-                ),
-        ],
+        ['demand', unknown.length > 0 && routeText('warn.demand', unknown.join(', '))],
         [
             'stale',
             stale.length > 0 &&
