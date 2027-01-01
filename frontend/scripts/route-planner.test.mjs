@@ -173,6 +173,22 @@ test('a change of the draft cancels an action waiting for its modules', async ()
     assert.equal(page.kept().draft.objective, 'MAX_PROFIT');
 });
 
+test('a change to the request leaves an independent flight opening intact', async () => {
+    const ready = later();
+    const flight = 'GET /api/proxy/trade-routes/flight';
+    const page = await planner({
+        hash: '#flight',
+        form: REQUEST,
+        loadPlanner: () => ready.answer,
+        answers: { [flight]: () => ({ status: 204 }) },
+    });
+    await page.press('[data-route-set="objective"][data-value="MAX_PROFIT"]');
+    assert.equal(page.window.location.hash, '#flight');
+    await ready.arrive();
+    assert.equal(page.asked(flight).length, 1);
+    assert.equal(page.window.location.hash, '');
+});
+
 test('the flight hash loads only the flight and drops a failed opening', async () => {
     const loads = [];
     const page = await planner({

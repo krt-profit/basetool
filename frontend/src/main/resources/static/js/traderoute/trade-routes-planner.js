@@ -196,7 +196,9 @@ function startForm(choices, work, restored) {
     const form = new RouteForm(part('route-request'), choices, work.draft, {
         readDrives,
         onChange: (draft) => {
-            if (!planner) dropWish();
+            if (!planner) {
+                dropWish(({ what, of }) => what === 'planner' && of !== 'continue');
+            }
             takeDraft(draft);
         },
         reveal: requestBox.open,
