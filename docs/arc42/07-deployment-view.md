@@ -515,4 +515,5 @@ can accompany the exact approved App inventory. All seven policy checks still ru
 [ADR-0518](../adr/0518-repository-policy-monitor.md) and the [operating procedure](../ci-policy-monitor.md).
 
 The [verification monitor](../ci-verification.md) uses the same public collector to report
-input changes, required checks and independent image evidence (ADR-0519).
+input changes, required checks and independent image evidence (ADR-0519). The two workflows
+use [staggered schedules](../ci-policy-monitor.md#monitor-schedules) on protected main.

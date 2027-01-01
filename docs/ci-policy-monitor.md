@@ -1,9 +1,21 @@
 # CI policy monitor
 
 The repository owner runs [Repository policy monitor](https://github.com/krt-profit/basetool/actions/workflows/policy-monitor.yml)
-on protected main. Scheduled runs start at minute 23 every six hours. Manual runs use the same
+on protected main. Manual runs use the same
 ref, environment and workflow identity. A failed monitor is evidence to investigate, never an
 instruction to approve new settings.
+
+## Monitor schedules
+
+Every even UTC hour, request policy comparison at minute 23 and
+[supply chain verification](ci-verification.md) at minute 43. Each workflow uses six cron
+entries. Each entry repeats after twelve hours so consecutive slots use different entries.
+One missed slot leaves four hours between nominal runs, two missed slots leave six.
+
+[GitHub can delay or drop scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Check actual creation times on main and allow for job duration and the half-hourly collector.
+Both alerts keep their nine-hour threshold. If a run is overdue, dispatch a new run on
+protected main. Retrying an old attempt preserves its original timestamp.
 
 ## Access and boundaries
 

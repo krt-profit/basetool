@@ -1,7 +1,9 @@
 # CI verification signals
 
 The repository owner follows [Verify the supply chain](https://github.com/krt-profit/basetool/actions/workflows/verification-monitor.yml).
-It runs on protected main every six hours and accepts an owner dispatch. The token can read
+It requests a run on protected main every two hours at minute 43 UTC and accepts an owner
+dispatch. The [shared schedule](ci-policy-monitor.md#monitor-schedules) leaves room for
+delayed or missed runs. The token can read
 the checked-out repository, checks, pull requests, Actions, packages and attestations. It cannot
 submit code or publish images. The host consumes the job and step conclusions from the public
 API with the [same timer as policy drift](ci-policy-monitor.md). Never add a GitHub token to a
