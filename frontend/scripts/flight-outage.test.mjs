@@ -134,7 +134,7 @@ test('the bar and a view that opens again say that a write is unclear', async ()
     page.document.getElementById('flight-layer').fire('close');
 
     page.net.out = null;
-    page.did.heard.hashchange.forEach((run) => run());
+    page.changeHash('#flight');
     await page.settle();
     assert.match(page.notice(), UNKNOWN);
 
@@ -249,7 +249,7 @@ async function lostEdit(page, out = OUTAGES['a gateway without its server']) {
 /** Closes the layer and opens it again. */
 async function reopen(page) {
     page.document.getElementById('flight-layer').fire('close');
-    page.did.heard.hashchange.forEach((run) => run());
+    page.changeHash('#flight');
     await page.settle();
 }
 
@@ -323,7 +323,7 @@ test('what does not count stands in the bar and in a view that opens again', asy
     page.held.state = shortened(page.held.state, { route: flight(['a', 'x']).route });
     await page.signal();
     assert.match(barSays(page), /flight\.not\.lost/);
-    page.did.heard.hashchange.forEach((run) => run());
+    page.changeHash('#flight');
     await page.settle();
     assert.match(page.notice(), /flight\.not\.lost/);
     await page.press('[data-flight-act="noted"]');

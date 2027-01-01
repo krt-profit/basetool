@@ -24,7 +24,7 @@ import test from 'node:test';
 import { combined, flight, ratedFlight, ratingsRead } from './flight-harness.mjs';
 import { openFlight } from './flight-page.mjs';
 import { CHOICES, job, leg, route, stop } from './route-harness.mjs';
-import { openPage, READ_RATINGS, READS, settle } from './route-page.mjs';
+import { later, openPage, READ_RATINGS, READS, settle } from './route-page.mjs';
 
 const SYSTEMS = [
     { id: 's1', name: 'Stanton' },
@@ -53,7 +53,7 @@ const ACROSS = route(
 );
 
 /** Opens the page of a shared route and records what its small maps read and draw. */
-async function sharedPage({ shown = ACROSS, map = {} } = {}) {
+async function sharedPage({ shown = ACROSS, map = {}, loadMap } = {}) {
     const did = { read: [], drawn: [] };
     const page = await openPage({
         templates: ['stored-route', 'fragments/route-dialogs'],
@@ -67,6 +67,7 @@ async function sharedPage({ shown = ACROSS, map = {} } = {}) {
                 body: { name: 'Gold', code: 'ABCDEFGH', job: job([shown]) },
             }),
         },
+        loadMap,
         map: {
             read: async (wanted) => {
                 did.read.push(wanted);
@@ -88,6 +89,47 @@ test('a small map off the screen reads nothing', async () => {
 
     assert.equal(did.read.length, 0);
     assert.match(fields()[0].textContent, /map\.small\.loading/);
+});
+
+test('a deferred drawing loads when its first map becomes visible', async () => {
+    let calls = 0;
+    const { page, did } = await sharedPage({ loadMap: async () => calls++ });
+    assert.equal(calls, 0);
+    await page.scrollTo();
+    assert.equal(calls, 1);
+    assert.equal(did.drawn.length, 3);
+    await page.module.smallMap();
+    assert.equal(calls, 1);
+});
+
+test('a renderer that arrives after leaving reads no scene', async () => {
+    const ready = later();
+    let reads = 0;
+    const page = await openPage({
+        templates: [],
+        around: '<div id="map-host"><div data-route-maps></div></div>',
+        entry: 'route-maps',
+        loadMap: () => ready.answer,
+        map: { read: () => reads++ },
+    });
+    const maps = new page.module.RouteMaps(page.document.getElementById('map-host'), {});
+    maps.show(ACROSS);
+    await page.scrollTo();
+    maps.leave();
+    await ready.arrive();
+    assert.equal(reads, 0);
+    assert.match(page.document.getElementById('map-host').textContent, /map\.small\.loading/);
+});
+
+test('a failed renderer leaves the starmap link usable', async () => {
+    const { page, fields } = await sharedPage({
+        loadMap: async () => {
+            throw new Error('offline');
+        },
+    });
+    await page.scrollTo();
+    assert.match(fields()[0].textContent, /map\.small\.lost/);
+    assert.equal(fields()[0].getAttribute('href'), '/starmap');
 });
 
 test('a route across systems has one field per system in flight order', async () => {

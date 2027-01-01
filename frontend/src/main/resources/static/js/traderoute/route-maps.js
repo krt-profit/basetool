@@ -28,6 +28,7 @@ import { smallMap } from '/js/kernel/krt-small-map.js';
 import { routeLayer } from '/js/traderoute/map-route-layer.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
+/** @import { SmallMap } from '/js/kernel/krt-small-map.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 
@@ -179,6 +180,7 @@ export class RouteMaps {
         this.sight?.disconnect();
         if (!shown) return;
         const { box, route, step } = shown;
+        /** @type {SmallMap | null} */
         let map;
         /** @type {StarmapModel} */
         let model;

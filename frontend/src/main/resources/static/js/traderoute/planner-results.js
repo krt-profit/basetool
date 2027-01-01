@@ -33,8 +33,11 @@ import {
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
+import { resumeWork } from '/js/traderoute/route-restore.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
+
+export { resumeWork };
 
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */

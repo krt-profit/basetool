@@ -49,7 +49,9 @@
                 <h3 class="section-title"><span th:text="#{traderoute.begin.second}">Zweiten Stopp w&auml;hlen</span> &middot; <span th:text="#{traderoute.begin.from}">ab</span> <span data-route-start="name"></span></h3>
                 <div class="route-panel" tabindex="-1" data-route-start="panel"></div>
             </section>
-            <div id="route-result" class="route-result" data-testid="route-result" aria-busy="true"></div>
+            <div id="route-result" class="route-result" data-testid="route-result" aria-busy="true">
+                <div class="card route-empty"><p th:text="#{traderoute.page.result.empty}">Wähle ein Schiff und starte die Berechnung. Hier erscheinen dann die besten Routen.</p></div>
+            </div>
         </section>
     </div>
     </div>

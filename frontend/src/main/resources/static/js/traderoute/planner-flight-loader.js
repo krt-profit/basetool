@@ -19,9 +19,9 @@
 
 /** Waits for the flight controls only when opening a flight. */
 
-import { askLast, ReadFailure } from '/js/kernel/last-wish.js';
+import { askLast } from '/js/kernel/last-wish.js';
+import { plannerModule } from '/js/traderoute/planner-module.js';
 import { forgetFlight } from '/js/traderoute/route-address.js';
-import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { BuildOn } from '/js/traderoute/flight-end.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -42,13 +42,9 @@ export function rateFlight() {
  * @returns {Promise<void>} settles when the flight opens or the request ends
  */
 export async function showPlannerFlight(choices, buildOn) {
-    const flight = await askLast({ what: 'flight', onDropped: forgetFlight }, async () => {
-        try {
-            return await import('/js/traderoute/planner-flight.js');
-        } catch (_unavailable) {
-            throw new ReadFailure(routeText('module.lost'));
-        }
-    });
+    const flight = await askLast({ what: 'flight', onDropped: forgetFlight }, () =>
+        plannerModule(import('/js/traderoute/planner-flight.js')),
+    );
     if (!flight) return;
     refresh = flight.rateOpenFlight;
     await flight.showFlight(choices, buildOn);

@@ -19,14 +19,9 @@
 
 /** Loads the editor and its result view for a new or restored route. */
 
-import { ReadFailure } from '/js/kernel/last-wish.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { plannerModule } from '/js/traderoute/planner-module.js';
 
 /** @returns {Promise<typeof import('/js/traderoute/planner-results.js')>} the result controls */
-export async function loadResults() {
-    try {
-        return await import('/js/traderoute/planner-results.js');
-    } catch (_unavailable) {
-        throw new ReadFailure(routeText('module.lost'));
-    }
+export function loadResults() {
+    return plannerModule(import('/js/traderoute/planner-results.js'));
 }

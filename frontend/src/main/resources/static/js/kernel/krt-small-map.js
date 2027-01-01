@@ -18,9 +18,8 @@
  */
 
 /**
- * Where the starmap offers its small drawing to the pages of other parts (ADR-0483). It stands between
- * them, so that neither imports the other. A page that wants it links `starmap-small-map.js` before its
- * own script.
+ * Connects a page to the small starmap without imports across domains (ADR-0483).
+ * The page links the renderer or registers its loader before asking for a map.
  */
 
 /** @import { LayerData } from '/js/starmap/starmap-layers.js' */

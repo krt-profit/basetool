@@ -26,14 +26,14 @@ import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { openingChoices, readPlannerChoices } from '/js/traderoute/planner-choices.js';
 import { rateFlight, showPlannerFlight } from '/js/traderoute/planner-flight-loader.js';
 import { loadResults } from '/js/traderoute/planner-results-loader.js';
-import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
+import { FLIGHT_HASH, forgetFlight } from '/js/traderoute/route-address.js';
 import { openCodeDialog } from '/js/traderoute/route-code.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { readSavedRoutes, readDrives } from '/js/traderoute/route-reads.js';
 import { freshDraft } from '/js/traderoute/route-request.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
-import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
+import { readForm, readTab, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RoutePlanner } from '/js/traderoute/route-planner.js' */
@@ -60,14 +60,11 @@ function part(id) {
 }
 
 /**
- * Opens the working state.
+ * Opens the last form values for a tab without saved work.
  *
- * @param {number} historySteps the most edit steps of a route
- * @returns {RouteWork} the tab's working state, or a new one with the form's last values
+ * @returns {RouteWork} a new working state
  */
-function startingWork(historySteps) {
-    const work = readWork(tabStorage, historySteps);
-    if (work) return work;
+function startingWork() {
     const draft = readForm(browserStorage);
     draft.avoided = readRouteAvoidances(browserStorage);
     return workOf(draft);
@@ -205,7 +202,10 @@ function startForm(choices, work, restored) {
         reveal: requestBox.open,
     });
 
-    /** @param {Awaited<ReturnType<typeof loadResults>>} controls the loaded editor */
+    /**
+     * @param {Awaited<ReturnType<typeof loadResults>>} controls the loaded editor
+     * @returns {RoutePlanner} the editor attached to this form
+     */
     function attach(controls) {
         planner ??= controls.mountResults(form, choices, work, {
             part,
@@ -273,18 +273,27 @@ function startForm(choices, work, restored) {
  * Loads the result controls before binding the page if it has work to resume.
  *
  * @param {typeof readPlannerChoices} read the opening request or a fresh pair of reads
- * @returns {Promise<boolean>} whether the form started
+ * @returns {Promise<(() => void) | null>} mounts the prepared form when the loading state ends
  */
 async function prepare(read) {
     const choices = await read();
-    if (!choices) return false;
-    const work = startingWork(choices.limits.historySteps);
+    if (!choices) return null;
+    const tab = readTab(tabStorage);
     const { savedRoute, flownFlight } = part('route-planner').dataset;
-    const resume = savedRoute || flownFlight || work.job || work.built || work.source;
+    const resume =
+        savedRoute ||
+        flownFlight ||
+        tab?.work.job ||
+        tab?.work.built ||
+        tab?.work.source ||
+        (tab && Object.keys(tab.edits).length > 0);
     const restored = resume ? await loadResults().catch(tellFailure) : null;
-    if (resume && !restored) return false;
-    startForm(choices, work, restored);
-    return true;
+    if (resume && !restored) return null;
+    const work =
+        tab && restored
+            ? restored.resumeWork(tab, choices.limits.historySteps)
+            : (tab?.work ?? startingWork());
+    return () => startForm(choices, work, restored);
 }
 
 /**
@@ -297,12 +306,16 @@ async function start(read) {
     const lost = part('route-lost');
     loading.hidden = false;
     lost.hidden = true;
-    const ready = await busyWhile(part('route-result'), () => prepare(read));
+    const mount = await busyWhile(part('route-result'), () => prepare(read));
     loading.hidden = true;
-    lost.hidden = ready;
+    lost.hidden = Boolean(mount);
+    mount?.();
 }
 
-part('route-code').addEventListener('click', openCodeDialog);
+part('route-code').addEventListener('click', () => {
+    if (part('route-content').hidden) forgetFlight();
+    openCodeDialog();
+});
 part('route-lost-retry').addEventListener('click', () => start(readPlannerChoices));
 showSavedCount();
 start(() => openingChoices);

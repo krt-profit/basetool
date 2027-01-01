@@ -130,6 +130,7 @@ test('an empty request waits for neither editor nor flight and retries just a fa
         answers: { [search]: () => ({ status: 202, body: found('new') }) },
     });
     assert.deepEqual(loads, []);
+    assert.ok(page.document.querySelector('#route-result .route-empty p'));
     assert.equal(page.document.getElementById('route-content').hidden, false);
     await page.press('#route-search');
     assert.equal(page.did.errors.length, 1);
@@ -185,6 +186,59 @@ test('the flight hash loads only the flight and drops a failed opening', async (
     assert.equal(page.did.errors.length, 1);
     assert.equal(page.document.getElementById('route-content').hidden, false);
     assert.deepEqual(page.did.addresses, ['/trade-routes']);
+});
+
+test('a timed-out flight releases its hash and ignores late controls', async () => {
+    const ready = later();
+    let loads = 0;
+    const page = await planner({
+        hash: '#flight',
+        loadPlanner: () => {
+            loads++;
+            return ready.answer;
+        },
+    });
+    const timer = page.did.timers.find((entry) => entry?.delay === 10_000);
+    timer.run();
+    await settle();
+    assert.deepEqual(page.did.addresses, ['/trade-routes']);
+    assert.equal(page.did.errors.length, 1);
+    await ready.arrive();
+    assert.equal(page.asked('GET /api/proxy/trade-routes/flight').length, 0);
+    page.changeHash('#flight');
+    await settle();
+    assert.equal(loads, 2);
+});
+
+test('opening a code while the editor restores cancels the earlier flight', async () => {
+    const ready = later();
+    const loads = [];
+    const page = await planner({
+        hash: '#flight',
+        work: kept(),
+        loadPlanner: (name) => {
+            loads.push(name);
+            return ready.answer;
+        },
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }) },
+    });
+    await page.press('#route-code');
+    page.dismiss('route-open-modal');
+    await ready.arrive();
+    assert.equal(page.window.location.hash, '');
+    assert.deepEqual(loads, ['/js/traderoute/planner-results.js']);
+});
+
+test('a restored search stays busy until the first route arrives', async () => {
+    const pending = later();
+    const page = await planner({
+        work: kept({ job: found('old', { status: 'RUNNING', result: null }) }),
+        answers: { [`GET ${JOBS}/old`]: () => pending.answer },
+    });
+    const result = page.document.getElementById('route-result');
+    assert.equal(result.getAttribute('aria-busy'), 'true');
+    await pending.arrive({ body: found('old') });
+    assert.equal(result.getAttribute('aria-busy'), 'false');
 });
 
 test('a failed restore keeps the saved state and binds a single editor on retry', async () => {
