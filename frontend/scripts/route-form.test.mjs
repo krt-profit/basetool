@@ -53,6 +53,36 @@ const valuesOf = (page, id) =>
         .querySelectorAll('option')
         .map((option) => option.getAttribute('value'));
 
+test('terminal pickers share labels but keep separate endpoints and whole places', async () => {
+    const terminals = CHOICES.terminals.map((terminal) => ({
+        ...terminal,
+        placeId: terminal.id === 'c' ? 'alone' : 'together',
+        danger: { value: 2.5 },
+        bugs: { value: 1 },
+    }));
+    const page = await formWith(
+        { ships: [TYPE], startTerminalId: 'b', endTerminalId: 'a', roundTrip: false },
+        { 'GET /api/proxy/trade-routes/choices': () => ({ body: { ...CHOICES, terminals } }) },
+    );
+    for (const field of ['route-start', 'route-end', 'route-pick-forced', 'route-pick-excluded']) {
+        const label = page.document.getElementById(field).querySelector('option[value="a"]');
+        assert.match(label.textContent, /option\.danger<2,5.*option\.bugs<1/);
+    }
+    for (const [field, selected] of [
+        ['route-start', 'b'],
+        ['route-end', 'a'],
+    ]) {
+        assert.deepEqual(valuesOf(page, field), ['', 'a', 'b', 'c']);
+        assert.equal(page.document.getElementById(field).value, selected);
+    }
+    for (const field of ['route-pick-forced', 'route-pick-excluded']) {
+        assert.deepEqual(valuesOf(page, field), ['', 'place:a', 'a', 'b', 'c']);
+        await choose(page, `#${field}`, 'place:a');
+        const which = field.slice('route-pick-'.length);
+        assert.equal(page.document.querySelectorAll(`[data-route-chips="${which}"] li`).length, 2);
+    }
+});
+
 /** Every value of a request by its path, a list as a whole. */
 const leaves = (value, path = []) =>
     value === null || typeof value !== 'object' || Array.isArray(value)

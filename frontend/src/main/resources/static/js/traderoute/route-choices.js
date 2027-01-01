@@ -56,6 +56,7 @@ export class RouteChoices {
         this.own = ships.own ?? [];
         this.types = ships.types ?? [];
         this.terminalsById = byId(this.terminals);
+        this.terminalsByPlace = Map.groupBy(this.terminals, ({ placeId }) => placeId);
         this.commoditiesById = byId(this.commodities);
         this.systemsById = byId(this.systems);
         this.categoriesById = byId(this.categories);
@@ -90,9 +91,7 @@ export class RouteChoices {
      * @returns {TerminalChoice[]} the terminals of its place, itself alone without one
      */
     ofPlace(terminal) {
-        return terminal.placeId
-            ? this.terminals.filter(({ placeId }) => placeId === terminal.placeId)
-            : [terminal];
+        return terminal.placeId ? (this.terminalsByPlace.get(terminal.placeId) ?? []) : [terminal];
     }
 
     /**

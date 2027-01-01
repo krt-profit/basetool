@@ -20,6 +20,7 @@
 /** Tests of the planner page as a member uses it (REQ-TRADE-048, REQ-TRADE-050, REQ-TRADE-072). */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
@@ -64,6 +65,53 @@ const planner = ({ answers = {}, ...page } = {}) =>
         answers: { ...READS, ...answers },
         ...page,
     });
+
+const READ_CHOICES = 'GET /api/proxy/trade-routes/choices';
+const READ_SHIPS = `${READ_CHOICES}/ships`;
+
+test('both choice reads start before the map and planner modules are ready', async () => {
+    const template = new URL(
+        '../src/main/resources/templates/traderoute/planner.html',
+        import.meta.url,
+    );
+    const early = readFileSync(template, 'utf8').split('/js/starmap/starmap-small-map.js')[0];
+    const entries = Array.from(
+        early.matchAll(/th:src="@\{\/js\/traderoute\/([\w-]+)\.js\}"/g),
+        ([, name]) => name,
+    );
+    const ships = later();
+    const page = await planner({ entry: entries, answers: { [READ_SHIPS]: () => ships.answer } });
+    assert.equal(page.document.getElementById('route-result').getAttribute('aria-busy'), 'true');
+    assert.equal(page.asked(READ_CHOICES).length, 1);
+    assert.equal(page.asked(READ_SHIPS).length, 1);
+    assert.equal(page.asked('GET /api/proxy/trade-routes/saved').length, 0);
+    await ships.arrive(READS[READ_SHIPS]());
+    assert.ok(await page.module.openingChoices);
+});
+
+test('the planner consumes the opening reads once and retries a failed pair afresh', async () => {
+    const ships = later();
+    const page = await planner({
+        entry: ['planner-choices', 'trade-routes-planner'],
+        answers: { [READ_SHIPS]: () => ships.answer },
+    });
+    const part = (id) => page.document.getElementById(id);
+    assert.equal(page.asked(READ_CHOICES).length, 1);
+    assert.equal(page.asked(READ_SHIPS).length, 1);
+    assert.equal(part('route-loading').hidden, false);
+    assert.equal(part('route-content').hidden, true);
+    await ships.arrive({ status: 503 });
+    assert.equal(part('route-result').getAttribute('aria-busy'), 'false');
+    assert.equal(part('route-lost').hidden, false);
+    assert.equal(part('route-loading').hidden, true);
+    page.answers[READ_SHIPS] = READS[READ_SHIPS];
+    await page.press('#route-lost-retry');
+    assert.equal(page.asked(READ_CHOICES).length, 2);
+    assert.equal(page.asked(READ_SHIPS).length, 2);
+    assert.equal(part('route-result').getAttribute('aria-busy'), 'false');
+    assert.equal(part('route-content').hidden, false);
+    assert.equal(part('route-lost').hidden, true);
+});
 
 test('a found route is shown again after a reload and can be saved', async () => {
     const page = await planner({
