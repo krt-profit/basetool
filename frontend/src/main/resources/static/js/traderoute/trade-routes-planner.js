@@ -253,6 +253,7 @@ async function start(read) {
         {
             fetch: routeFetch,
             readDrives,
+            openingRoute: Boolean(savedRoute || flownFlight),
             openRequest: requestBox.open,
             keepForm: (draft) => {
                 storeForm(browserStorage, draft);

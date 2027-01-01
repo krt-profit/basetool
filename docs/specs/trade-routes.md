@@ -593,6 +593,10 @@ ineligible ship answers 404. Removing the ship discards its detail and any late 
 failed read offers retry for that ship. Until details arrive, a stored choice keeps its id and
 the form neither marks it missing nor substitutes the active drive or its objective restrictions.
 Active and factory choices stay usable throughout.
+Opening a saved route or a past flight holds back the previous draft's ship reads. They run
+only if opening fails. A late detail refreshes the ship's name and preserves focused input.
+When the drive forces a different objective or removes a limit, the planner keeps the corrected
+draft and flags a difference from the result's request (REQ-TRADE-062).
 
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`, `RouteChoicesControllerTest`,
 `StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,

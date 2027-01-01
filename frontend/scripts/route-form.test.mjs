@@ -32,10 +32,12 @@ const SUMMARY = `${SHIP_CHOICES}?summary=true`;
 const TYPE = { shipTypeId: 'cutlass', count: 1, reservedScu: 0 };
 
 /** Opens the planner with a request the browser kept. */
-const formWith = (form, answers = {}) =>
+const formWith = (form, answers = {}, data = {}) =>
     openPage({
         templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
         entry: 'trade-routes-planner',
+        root: 'route-planner',
+        data,
         form,
         answers: { ...READS, ...answers },
     });
@@ -566,6 +568,104 @@ test('only adding a ship with saved variants reads its outfits, once per selecti
     );
     assert.deepEqual(page.form().ships[2].loadout, STORED_SHIP.loadout);
 });
+
+test('a late refusal keeps focus and typed cargo beside the current ship name and type', async () => {
+    const read = later();
+    const page = await formWith(
+        { ships: [STORED_SHIP] },
+        { ...ownShips(DEFERRED), [DETAIL]: () => read.answer },
+    );
+    const input = page.document.getElementById('route-ship-0-reserve');
+    input.focus();
+    input.value = '12';
+    await read.arrive({
+        body: { ...OWN, name: 'Renamed', typeName: 'Cutlass', shipTypeId: 'cutlass' },
+    });
+
+    const tile = page.document.querySelector('[data-route-ship]').textContent;
+    assert.match(tile, /Renamed \(Cutlass\).*refusal\.NO_CARGO_SPACE/s);
+    assert.doesNotMatch(tile, /Rosi|Hull C/);
+    for (const selector of ['[data-route-summary="ships"]', '[data-route-line]']) {
+        const summary = page.document.querySelector(selector).textContent;
+        assert.match(summary, /Renamed \(Cutlass\)/);
+        assert.doesNotMatch(summary, /Rosi|Hull C/);
+    }
+    assert.equal(page.asked(DRIVES).length, 1);
+    assert.ok(page.document.getElementById('route-ship-0-reserve') === input);
+    assert.ok(page.document.activeElement === input);
+    assert.equal(input.value, '12');
+    input.fire('change');
+    assert.equal(page.form().ships[0].reservedScu, 12);
+});
+
+for (const [objective, limit, value] of [
+    ['FASTEST', 'minimumProfit', 5],
+    ['MAX_PROFIT', 'timeLimitMinutes', 20],
+]) {
+    test(`a late unknown drive drops ${limit} and flags the difference from a shown result`, async () => {
+        const read = later();
+        const search = 'POST /api/proxy/trade-routes/jobs/search';
+        const result = route([stop('a', []), stop('b', [])]);
+        const page = await formWith(
+            { ships: [STORED_SHIP], objective, [limit]: value },
+            {
+                ...ownShips(DEFERRED),
+                [DETAIL]: () => read.answer,
+                [search]: (request) => ({ body: job([result], { request }) }),
+            },
+        );
+        await page.press('#route-search');
+        const changed = page.document.getElementById('route-changed');
+        assert.equal(changed.hidden, true);
+        assert.equal(page.kept().asked[limit], value);
+        await read.arrive({ body: { ...OWN, loadouts: [] } });
+        assert.equal(changed.hidden, false);
+        assert.equal(page.kept().asked[limit], value);
+        for (const draft of [page.kept().draft, page.form()]) {
+            assert.equal(draft.objective, 'MAX_PROFIT');
+            assert.equal(draft[limit], null);
+            assert.deepEqual(draft.ships[0].loadout, STORED_SHIP.loadout);
+        }
+    });
+}
+
+for (const [data, path] of [
+    [{ savedRoute: 'route' }, 'saved/route/open'],
+    [{ flownFlight: 'flight' }, 'flight-history/flight/replan'],
+]) {
+    for (const opens of [true, false]) {
+        test(`${path} reads only the fleet that remains after ${opens ? 'success' : 'failure'}`, async () => {
+            const opening = later();
+            const other = { ...DEFERRED, id: 'other', shipTypeId: 'cutlass' };
+            const detail = `${SHIP_CHOICES}/other`;
+            const page = await formWith(
+                { ships: [STORED_SHIP] },
+                {
+                    [SUMMARY]: () => ({ body: { ...SHIPS, own: [DEFERRED, other] } }),
+                    [DETAIL]: () => ({ body: OWN }),
+                    [detail]: () => ({
+                        body: { ...OWN, id: other.id, shipTypeId: other.shipTypeId },
+                    }),
+                    [`POST /api/proxy/trade-routes/${path}`]: () => opening.answer,
+                },
+                data,
+            );
+            const details = () =>
+                page.did.asked
+                    .filter(({ call }) => call.startsWith(`${SHIP_CHOICES}/`))
+                    .map(({ call }) => call);
+            assert.deepEqual(details(), []);
+            const request = { ships: [{ ...STORED_SHIP, hangarShipId: other.id }] };
+            const opened = job([route([stop('a', []), stop('b', [])])], { request });
+            const body = data.savedRoute
+                ? { job: opened, route: { id: 'route', name: 'Gold' } }
+                : opened;
+            await opening.arrive(opens ? { status: 202, body } : { status: 404 });
+            assert.deepEqual(details(), [opens ? detail : DETAIL]);
+            assert.match(page.document.querySelector('[data-route-ship]').textContent, /Fighter/);
+        });
+    }
+}
 
 test('a restored outfit keeps its id and objective through a failed read and retry', async () => {
     const read = later();

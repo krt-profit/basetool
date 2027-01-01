@@ -62,6 +62,7 @@ export async function readRouteChoices() {
  * @returns {Promise<ApiDto<'OwnShipChoice'>>} the complete choice
  */
 export async function readShip(shipId, signal) {
+    /** @type {ApiDto<'OwnShipChoice'> | null} */
     const ship = await krtFetch.getJson(`${CHOICES}/ships/${addressPart(shipId)}`, { signal });
     if (ship?.id !== shipId || ship.loadoutSummary || !Array.isArray(ship.loadouts)) {
         throw new Error('Incomplete ship choice');

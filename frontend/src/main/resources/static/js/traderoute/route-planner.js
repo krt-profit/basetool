@@ -98,6 +98,7 @@ function pageOf(source) {
  * What the planner works with.
  *
  * @typedef {object} PlannerPorts
+ * @property {boolean} [openingRoute] whether opening a route takes precedence over the kept draft
  * @property {RouteFetch} fetch the requests
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a ship type
@@ -182,6 +183,7 @@ export class RoutePlanner {
         });
         this.form = new RouteForm(parts.form, choices, work.draft, {
             readDrives: ports.readDrives,
+            openingRoute: ports.openingRoute,
             onChange: (draft) => this.takeDraft(draft),
             reveal: ports.openRequest,
         });
@@ -577,15 +579,19 @@ export class RoutePlanner {
      * @param {(body: any) => { job: RouteJob, source: RouteSource | null }} read reads the answer
      */
     async open(url, payload, read) {
-        await this.view.open(url, payload, (body) => {
-            const { job, source } = read(body);
-            this.work.source = source;
-            this.work.draft = draftOf(job.request);
-            this.work.asked = draftOf(job.request);
-            this.form.show(this.work.draft);
-            this.renderSource();
-            return job;
-        });
+        try {
+            await this.view.open(url, payload, (body) => {
+                const { job, source } = read(body);
+                this.work.source = source;
+                this.work.draft = draftOf(job.request);
+                this.work.asked = draftOf(job.request);
+                this.form.show(this.work.draft);
+                this.renderSource();
+                return job;
+            });
+        } finally {
+            this.form.resumeShipReads();
+        }
     }
 
     /** Names the stored route the working state was opened from (REQ-TRADE-108). */

@@ -56,6 +56,19 @@ function hasRoom({ outfit, defaultOutfit, loadouts = [], loadoutSummary }) {
 }
 
 /**
+ * @param {'drive' | 'loadout'} kind the unavailable options
+ * @param {string} id the ship type or hangar ship
+ * @returns {KrtHtml} a retry action for that field
+ */
+function retryHint(kind, id) {
+    const target =
+        kind === 'drive'
+            ? krtHtml`data-route-drives="${id}"`
+            : krtHtml`data-route-loadouts="${id}"`;
+    return krtHtml`<p class="form-hint form-hint--status" role="status">${routeText(`${kind}.lost`)} <button type="button" class="btn btn-ghost btn-xs" ${target} aria-label="${routeText('retry')}: ${routeText(`ship.${kind}`)}">${routeText('retry')}</button></p>`;
+}
+
+/**
  * Deduplicates the option reads of the ships in the draft.
  *
  * @template {object} T
@@ -64,10 +77,12 @@ class ShipOptions {
     /**
      * @param {(id: string, signal: AbortSignal) => Promise<T>} read reads one option list
      * @param {() => void} redraw refreshes the form
+     * @param {() => boolean} deferred whether a route is replacing the draft on opening
      */
-    constructor(read, redraw) {
+    constructor(read, redraw, deferred) {
         this.read = read;
         this.redraw = redraw;
+        this.deferred = deferred;
         /** @type {Map<string, T | 'lost' | AbortController>} */
         this.entries = new Map();
     }
@@ -77,6 +92,7 @@ class ShipOptions {
      * @returns {T | 'reading' | 'lost'} the current list or its loading state
      */
     get(id) {
+        if (this.deferred()) return 'reading';
         const known = this.entries.get(id);
         if (known instanceof AbortController) return 'reading';
         if (known !== undefined) return known;
@@ -120,8 +136,10 @@ export class RouteShips {
     constructor(box, choices, readDrives, onRead) {
         this.box = box;
         this.choices = choices;
-        this.drives = new ShipOptions(readDrives, onRead);
-        this.details = new ShipOptions(readShip, onRead);
+        this.openingRoute = false;
+        const deferred = () => this.openingRoute;
+        this.drives = new ShipOptions(readDrives, onRead, deferred);
+        this.details = new ShipOptions(readShip, onRead, deferred);
     }
 
     /**
@@ -254,7 +272,8 @@ export class RouteShips {
      */
     tile(entry, index, room) {
         const flown = this.flown(entry);
-        const name = this.choices.shipName(entry) ?? routeText('ship.unknown');
+        const own = entry.hangarShipId ? this.selected(entry.hangarShipId) : undefined;
+        const name = this.choices.shipName(entry, own) ?? routeText('ship.unknown');
         const scu = entry.values?.scu ?? flown?.scu;
         const drive = this.driveKnowledge(entry);
         const marks = [
@@ -275,7 +294,7 @@ export class RouteShips {
                 name,
             )}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"/></svg></button></div>
             ${marks.map((mark) => label(mark, 'info'))}
-            <div class="route-fields">${
+            <div class="route-fields" id="${id}-fields">${
                 entry.hangarShipId
                     ? this.loadoutField(entry, id)
                     : krtHtml`<div class="form-group"><label class="form-label" for="${id}-count">${routeText(
@@ -324,9 +343,7 @@ export class RouteShips {
                 drive.id === entry.quantumDriveId ? krtHtml` selected` : ''
             }>${drive.size ? `${name} · S${drive.size}` : name}</option>`;
         })}${this.keptOption(entry.quantumDriveId, drives, 'drive.chosen')}</select>${
-            read === 'lost'
-                ? krtHtml`<p class="form-hint form-hint--status">${routeText('drive.lost')} <button type="button" class="btn btn-ghost btn-xs" data-route-drives="${typeId}" aria-label="${routeText('retry')}: ${routeText('ship.drive')}">${routeText('retry')}</button></p>`
-                : ''
+            read === 'lost' && typeId ? retryHint('drive', typeId) : ''
         }</div>`;
     }
 
@@ -355,9 +372,7 @@ export class RouteShips {
                     loadout.id === loadoutId ? krtHtml` selected` : ''
                 }>${loadout.name}</option>`,
         )}${this.keptOption(loadoutId, stored, 'loadout.chosen', STORED)}</select>${
-            state === 'lost'
-                ? krtHtml`<p class="form-hint form-hint--status" role="status">${routeText('loadout.lost')} <button type="button" class="btn btn-ghost btn-xs" data-route-loadouts="${shipId}" aria-label="${routeText('retry')}: ${routeText('ship.loadout')}">${routeText('retry')}</button></p>`
-                : ''
+            state === 'lost' ? retryHint('loadout', shipId) : ''
         }</div>`;
     }
 

@@ -42,6 +42,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * What the form works with.
  *
  * @typedef {object} FormPorts
+ * @property {boolean} [openingRoute] whether an explicit route may replace the kept draft
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a type
  * @property {(draft: RouteDraft) => void} onChange hears of every change of the member
@@ -89,7 +90,7 @@ export class RouteForm {
             this.part('[data-route-ships]'),
             choices,
             ports.readDrives,
-            () => this.renderShips(),
+            () => this.afterShipRead(),
         );
         this.ships.fillPickers(
             /** @type {HTMLSelectElement} */ (this.part('select[data-route-add="type"]')),
@@ -99,7 +100,7 @@ export class RouteForm {
         this.fillSteps();
         this.renderToggles();
         this.bind();
-        this.show(draft);
+        this.show(draft, ports.openingRoute);
     }
 
     /**
@@ -117,8 +118,10 @@ export class RouteForm {
      * is cut to it.
      *
      * @param {RouteDraft} draft the draft
+     * @param {boolean} [openingRoute] whether to hold ship reads until the initial route is known
      */
-    show(draft) {
+    show(draft, openingRoute = false) {
+        this.ships.openingRoute = openingRoute;
         this.cut.clear();
         this.update(draft);
         for (const field of this.wholeFields) {
@@ -151,7 +154,6 @@ export class RouteForm {
         }
         this.picks.show(draft);
         this.renderShips();
-        this.render();
     }
 
     /**
@@ -171,6 +173,27 @@ export class RouteForm {
     renderShips() {
         this.ships.render(this.draft);
         this.render();
+    }
+
+    /** Loads the kept draft's ships if the requested route did not replace it. */
+    resumeShipReads() {
+        if (!this.ships.openingRoute) return;
+        this.ships.openingRoute = false;
+        this.renderShips();
+    }
+
+    /** Propagates restrictions that a ship's drive revealed after the result was drawn. */
+    afterShipRead() {
+        const { draft } = this;
+        const { objective, minimumProfit, timeLimitMinutes } = draft;
+        this.renderShips();
+        if (
+            objective !== draft.objective ||
+            minimumProfit !== draft.minimumProfit ||
+            timeLimitMinutes !== draft.timeLimitMinutes
+        ) {
+            this.ports.onChange(draft);
+        }
     }
 
     /** @returns {HTMLSelectElement[]} the fields that choose a limit on the members' ratings */
@@ -280,14 +303,17 @@ export class RouteForm {
         }
         this.part('[data-route-cuts]').textContent = cuts.join(' ');
         this.part('[data-route-cuts]').hidden = cuts.length === 0;
+        const id = draft.ships.length === 1 && draft.ships[0].hangarShipId;
+        const selected = id ? this.ships.selected(id) : undefined;
         for (const group of GROUPS) {
             this.part(`[data-route-summary="${group}"]`).textContent = groupSummary(
                 group,
                 draft,
                 choices,
+                selected,
             );
         }
-        this.part('[data-route-line]').textContent = requestSummary(draft, choices);
+        this.part('[data-route-line]').textContent = requestSummary(draft, choices, selected);
     }
 
     /**

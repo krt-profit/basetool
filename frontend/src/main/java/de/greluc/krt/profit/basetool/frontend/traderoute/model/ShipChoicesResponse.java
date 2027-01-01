@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code ShipChoicesResponse}: the ships a member can plan a route
@@ -57,7 +58,7 @@ public record ShipChoicesResponse(List<OwnShipChoice> own, List<ShipTypeChoice> 
       ShipOutfitChoice outfit,
       ShipOutfitChoice defaultOutfit,
       List<ShipLoadoutChoice> loadouts,
-      @JsonInclude(JsonInclude.Include.NON_NULL) RouteLoadoutSummary loadoutSummary) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable RouteLoadoutSummary loadoutSummary) {}
 
   /**
    * The picker decision before loading the stored outfits.
