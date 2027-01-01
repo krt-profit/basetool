@@ -98,15 +98,33 @@ class OutfitResolver {
   private @NotNull @Unmodifiable List<Selection> selections(
       @NotNull Map<UUID, LoadoutChoice> choices) {
     List<FlownShip> ships = loadouts.findFlownShips(choices.keySet());
+    List<FlownShip> candidates =
+        ships.stream()
+            .filter(ship -> needsHeaders(ship, Objects.requireNonNull(choices.get(ship.shipId()))))
+            .toList();
     Map<UUID, LoadoutHeader> headers =
-        loadouts.findHeadersOf(choices.keySet()).stream()
-            .collect(Collectors.toUnmodifiableMap(LoadoutHeader::loadoutId, Function.identity()));
+        candidates.isEmpty()
+            ? Map.of()
+            : loadouts.findHeadersOf(candidates.stream().map(FlownShip::shipId).toList()).stream()
+                .collect(
+                    Collectors.toUnmodifiableMap(LoadoutHeader::loadoutId, Function.identity()));
     Set<UUID> carrying =
-        shipTypes.carrying(ships.stream().map(FlownShip::shipTypeId).collect(Collectors.toSet()));
+        headers.isEmpty()
+            ? Set.of()
+            : shipTypes.carrying(
+                candidates.stream().map(FlownShip::shipTypeId).collect(Collectors.toSet()));
     return ships.stream()
         .map(ship ->
             selection(ship, Objects.requireNonNull(choices.get(ship.shipId())), headers, carrying))
         .toList();
+  }
+
+  private static boolean needsHeaders(@NotNull FlownShip ship, @NotNull LoadoutChoice choice) {
+    return switch (choice) {
+      case LoadoutChoice.Active() -> ship.activeLoadoutId() != null;
+      case LoadoutChoice.Default() -> false;
+      case LoadoutChoice.Stored _ -> true;
+    };
   }
 
   /**
@@ -114,7 +132,7 @@ class OutfitResolver {
    *
    * @param ship the ship
    * @param choice the choice
-   * @param headers the loadouts of all ships by id
+   * @param headers the loadouts of ships that may use a stored loadout, by id
    * @param carrying the ship types that carry loadouts
    * @return the loadout, none for the default one and a dormant one
    */
@@ -150,6 +168,9 @@ class OutfitResolver {
       if (selection.loadout() != null) {
         flown.add(selection.loadout());
       }
+    }
+    if (flown.isEmpty()) {
+      return selections.stream().map(Selection::byDefault).toList();
     }
     Map<UUID, LoadoutEquipment> equipment = store.partsOf(flown);
     LoadoutCatalogue catalogue =

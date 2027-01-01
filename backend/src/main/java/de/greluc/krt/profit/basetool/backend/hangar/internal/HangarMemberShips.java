@@ -42,9 +42,7 @@ class HangarMemberShips implements MemberShips {
   @NotNull
   @Override
   public List<MemberShip> shipsOf(@NotNull UUID memberId) {
-    return ships.findShownByOwnerIdIn(List.of(memberId)).stream()
-        .map(HangarMemberShips::ownShip)
-        .toList();
+    return List.copyOf(ships.findShownMemberShips(memberId));
   }
 
   @NotNull

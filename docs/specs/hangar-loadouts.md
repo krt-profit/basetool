@@ -682,6 +682,8 @@ second request is `GET /api/v1/loadouts/marks`.
 **Acceptance**
 
 - [x] Ten ships cost no more queries than one.
+- [x] When every choice is the default or an active choice with no marked loadout, resolving
+  the loadouts takes just the hangar query. Reading the drives remains a separate step.
 - [x] A ship without one of its factory cargo modules answers with the sum of the others, one without a
   changed grid "as the type".
 - [x] A cargo module the member mounts makes the cargo unknown, since the export states no use for

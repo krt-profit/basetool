@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
@@ -143,6 +144,7 @@ class ShipChoicesTest {
             new ShipTypeChoice(drake.getId(), "caterpillar", null, 576, DriveKnowledge.ESTIMATED),
             new ShipTypeChoice(hull.getId(), "Hull A", null, 64, DriveKnowledge.UNKNOWN));
     assertThat(capable).contains(gladius, withdrawn, rover);
+    verifyNoInteractions(storedLoadouts, outfits);
   }
 
   @Test

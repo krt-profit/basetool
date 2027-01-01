@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
+import de.greluc.krt.profit.basetool.backend.travel.api.MemberShip;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -749,6 +750,22 @@ public interface ShipRepository
   @EntityGraph(attributePaths = {"shipType", "location", "owner", "owningOrgUnit"})
   @Query("SELECT s FROM Ship s WHERE s.owner.id IN :ownerIds AND" + NOT_HIDDEN_LOANER)
   List<Ship> findShownByOwnerIdIn(@Param("ownerIds") Collection<UUID> ownerIds);
+
+  /**
+   * Lists the member's ships and visible loaners for travel (REQ-HANGAR-044).
+   *
+   * @param ownerId the member
+   * @return the ship id, type id and optional name of each entry
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.travel.api.MemberShip(
+        s.id, s.shipType.id, s.name)
+      FROM Ship s
+      WHERE s.owner.id = :ownerId AND
+      """
+          + NOT_HIDDEN_LOANER)
+  List<MemberShip> findShownMemberShips(@Param("ownerId") UUID ownerId);
 
   /**
    * Lists every entity. Overridden here to attach an {@code @EntityGraph}. Eagerly fetches the
