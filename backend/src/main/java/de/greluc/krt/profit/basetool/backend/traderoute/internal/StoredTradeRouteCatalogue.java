@@ -60,10 +60,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Keeps the catalogue until the data version moves, a change of the catalogue is announced or the
- * route data's greatest age is reached; the age covers what nothing announces.
- */
+/** Keeps the catalogue until the route or drive data changes or its maximum age is reached. */
 @Service
 @RequiredArgsConstructor
 class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
@@ -85,14 +82,18 @@ class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
   @Transactional(readOnly = true)
   public TradeRouteCatalogue current() {
     RouteData data = source.current();
+    Long revision = quantumDrives.pinnedRevision();
+    if (revision == null) {
+      return build(data);
+    }
     Kept kept = latest.get();
-    if (kept != null && isCurrent(kept, data)) {
+    if (kept != null && isCurrent(kept, data, revision)) {
       return kept.catalogue();
     }
     long change = changes.get();
     Instant readAt = clock.instant();
     TradeRouteCatalogue built = build(data);
-    latest.set(new Kept(built, change, readAt));
+    latest.set(new Kept(built, change, revision, readAt));
     return built;
   }
 
@@ -106,8 +107,9 @@ class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
     FirstAtCommit.run(changes::incrementAndGet);
   }
 
-  private boolean isCurrent(@NotNull Kept candidate, @NotNull RouteData data) {
-    return candidate.change() == changes.get()
+  private boolean isCurrent(@NotNull Kept candidate, @NotNull RouteData data, long revision) {
+    return candidate.driveRevision() == revision
+        && candidate.change() == changes.get()
         && candidate.catalogue().dataVersion().equals(data.version())
         && clock.instant().isBefore(candidate.readAt().plus(properties.snapshot().maxAge()));
   }
@@ -224,8 +226,12 @@ class StoredTradeRouteCatalogue implements TradeRouteCatalogueReader {
    *
    * @param catalogue the catalogue
    * @param change the number of changes announced before it was read
+   * @param driveRevision the revision of the drive data it contains
    * @param readAt when it was read
    */
   private record Kept(
-      @NotNull TradeRouteCatalogue catalogue, long change, @NotNull Instant readAt) {}
+      @NotNull TradeRouteCatalogue catalogue,
+      long change,
+      long driveRevision,
+      @NotNull Instant readAt) {}
 }

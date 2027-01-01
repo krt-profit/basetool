@@ -495,6 +495,9 @@ Set the limit to zero for unlimited variety. Selling the last unit frees a slot 
 commodity at the same stop ([REQ-TRADE-201](docs/specs/trade-routes.md#req-trade-201--a-pilot-can-limit-distinct-commodities-aboard-each-ship)).
 For maximum profit, a convoy with a cash limit compares short routes using each ship's budget
 before choosing which routes to extend ([REQ-TRADE-038](docs/specs/trade-routes.md#req-trade-038--a-convoy-flies-one-stop-sequence-each-ship-with-its-own-cash)).
+The backend reuses public ship capabilities, drive ports and drive facts across visits.
+It checks the committed catalogue revision on each visit and reads personal ships and loadouts
+separately ([ADR-0528](docs/adr/0528-version-public-drive-data.md)).
 The catalogue retains changes to public UEX quotes for 30 days for offline comparison.
 These observations have no effect on route ranking or the prices shown to members
 ([ADR-0525](docs/adr/0525-uex-market-observations.md)).

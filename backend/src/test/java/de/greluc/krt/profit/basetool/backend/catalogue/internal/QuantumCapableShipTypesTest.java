@@ -74,7 +74,8 @@ class QuantumCapableShipTypesTest {
   }
 
   @Test
-  @DisplayName("one query loads both drive ports and just one unrelated port per tree")
+  @DisplayName(
+      "one scalar query distinguishes a missing tree, a different port and the selected drive")
   void readsDriveCandidatesAndTreePresenceOnly() throws Exception {
     ShipType flying = shipType(false);
     ShipType grounded = shipType(true);
@@ -98,7 +99,8 @@ class QuantumCapableShipTypesTest {
     assertThat(read.result()).containsOnlyKeys(flying.getId(), grounded.getId());
     assertThat(read.result().get(flying.getId()).maxSize()).isEqualTo(3);
     assertThat(read.result().get(grounded.getId())).isEqualTo(QuantumDrivePort.NONE);
-    assertThat(entities.unwrap(Session.class).getStatistics().getEntityCount()).isEqualTo(4);
+    assertThat(entities.unwrap(Session.class).getStatistics().getEntityCount()).isZero();
+    assertThat(ports.findCandidatesTaking(ids, "quantumdrive")).hasSize(4);
   }
 
   private ShipType shipType(@Nullable Boolean uexFlag) {

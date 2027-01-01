@@ -77,8 +77,9 @@ class TriggerColumnResolutionTest {
   /** Today's user-defined trigger count; the sweep must see at least this many. */
   private static final int TRIGGER_FLOOR = 23;
 
-  /** Row variables and keywords that stand where a table name may otherwise be expected. */
-  private static final Set<String> NOT_TABLES = Set.of("new", "old");
+  /** Row variables, the upsert's SET keyword and a built-in set-returning function. */
+  private static final Set<String> NOT_TABLES =
+      Set.of("new", "old", "set", "pg_stat_get_backend_idset");
 
   @MockitoBean private RoleRepository roleRepository;
 

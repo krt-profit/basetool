@@ -111,6 +111,7 @@ class CacheValueWeightTest {
             "catalogue.api.MaterialDto",
             "catalogue.api.RefiningMethodDto",
             "catalogue.api.ShipTypeDto",
+            "catalogue.internal.QuantumDriveSnapshot",
             "catalogue.api.StarSystemDto",
             "identity.internal.RoleDto",
             "orgunit.api.SquadronDto");
