@@ -79,12 +79,17 @@ test('both choice reads start before the map and planner modules are ready', asy
         early.matchAll(/th:src="@\{\/js\/traderoute\/([\w-]+)\.js\}"/g),
         ([, name]) => name,
     );
+    const choices = later();
     const ships = later();
-    const page = await planner({ entry: entries, answers: { [READ_SHIPS]: () => ships.answer } });
+    const page = await planner({
+        entry: entries,
+        answers: { [READ_CHOICES]: () => choices.answer, [READ_SHIPS]: () => ships.answer },
+    });
     assert.equal(page.document.getElementById('route-result').getAttribute('aria-busy'), 'true');
     assert.equal(page.asked(READ_CHOICES).length, 1);
     assert.equal(page.asked(READ_SHIPS).length, 1);
     assert.equal(page.asked('GET /api/proxy/trade-routes/saved').length, 0);
+    await choices.arrive(READS[READ_CHOICES]());
     await ships.arrive(READS[READ_SHIPS]());
     assert.ok(await page.module.openingChoices);
 });
