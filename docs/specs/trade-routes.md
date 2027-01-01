@@ -559,6 +559,10 @@ a row cost their loading only, no second overhead.
 - **Offered types:** spaceships (`vehicle_kind = SPACESHIP`) with a cargo capacity above 0
   (REQ-TRADE-018) and a quantum drive. Quantum-capable means the type's default port tree has a
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
+- Read-only visits reuse the public set of capable types, selected ports and drive facts for the
+  committed catalogue revision ([ADR-0528](../adr/0528-version-public-drive-data.md)). The shared
+  data excludes prices, personal ships, loadouts, preferences and permissions. A change to a type,
+  port or drive is visible on the next visit, including an import or a correction within a patch.
 - A catalogue type must also be one the pickers offer (REQ-P4K-080); a hangar ship stays usable
   after its type left them. Another member's hangar ship answers like an unknown one.
 - An entry with a type may carry **explicit values**: the whole hold, the box sizes and the drive.
@@ -604,7 +608,7 @@ draft and flags a difference from the result's request (REQ-TRADE-062).
 on the detail read.
 
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
-`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
+`StoredQuantumDriveCatalogueTest`, `QuantumDriveReuseIntegrationTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
 `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve

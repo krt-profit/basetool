@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.jpa.HibernateHints;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -136,6 +137,57 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
   List<ShipTypeLoadoutPort> findByShipTypeIdIn(Collection<UUID> shipTypeIds);
 
+  /** A scalar candidate, independent of any port already managed by the caller. */
+  interface DriveCandidate {
+    /** Identifies the port for the last tie-break. */
+    UUID getId();
+
+    /** Identifies the port tree. */
+    UUID getShipTypeId();
+
+    /** Identifies the parent of a nested port. */
+    @Nullable
+    UUID getParentId();
+
+    /** Names the hardpoint. */
+    String getName();
+
+    /** Lists the accepted types and subtypes. */
+    List<String> getTypes();
+
+    /** Gives the smallest accepted size, when specified. */
+    @Nullable
+    Integer getMinSize();
+
+    /** Gives the largest accepted size, when specified. */
+    @Nullable
+    Integer getMaxSize();
+
+    /** Identifies the default item of an occupied port. */
+    @Nullable
+    UUID getGameItemId();
+  }
+
+  /** The fallback flag counts only for a ship type with no imported tree. */
+  interface DriveFlag {
+    /** Identifies the ship type. */
+    UUID getId();
+
+    /** Tells whether UEX reports a quantum drive. */
+    @Nullable
+    Boolean getCapable();
+  }
+
+  /** Reads the type ids and their UEX fallbacks in one pass. */
+  @Query("SELECT t.id AS id, t.isQuantumCapable AS capable FROM ShipType t")
+  List<DriveFlag> findDriveFlags();
+
+  /** Counts the committed transactions affecting the drive catalogue. */
+  @Query(
+      value = "SELECT coalesce(sum(changes), 0)::bigint FROM quantum_drive_revision",
+      nativeQuery = true)
+  long driveRevision();
+
   /**
    * Reads every port taking the item type and at most one other port per tree. The latter
    * distinguishes a tree without a matching port from a ship type with no tree.
@@ -144,25 +196,22 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
    * @param type the item type in lower case, without a subtype
    * @return the candidate ports and evidence of each tree, in no particular order
    */
-  @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
   @Query(
       value =
           """
-          SELECT port.* FROM ship_type_loadout_port port
-          WHERE port.id IN (
-            SELECT DISTINCT ON (
-              p.ship_type_id,
-              CASE WHEN EXISTS (
-                SELECT 1 FROM unnest(p.types) AS taken
-                WHERE lower(split_part(taken, '.', 1)) = :type
-              ) THEN p.id END
-            ) p.id
-            FROM ship_type_loadout_port p
-            WHERE p.ship_type_id IN :ids
-          )
+          SELECT DISTINCT ON (
+            p.ship_type_id,
+            CASE WHEN EXISTS (
+              SELECT 1 FROM unnest(p.types) AS taken
+              WHERE lower(split_part(taken, '.', 1)) = :type
+            ) THEN p.id END
+          ) p.id, p.ship_type_id AS "shipTypeId", p.parent_id AS "parentId", p.name, p.types,
+            p.min_size AS "minSize", p.max_size AS "maxSize", p.game_item_id AS "gameItemId"
+          FROM ship_type_loadout_port p
+          WHERE p.ship_type_id IN :ids
           """,
       nativeQuery = true)
-  List<ShipTypeLoadoutPort> findCandidatesTaking(
+  List<DriveCandidate> findCandidatesTaking(
       @Param("ids") Collection<UUID> shipTypeIds, @Param("type") String type);
 
   /**

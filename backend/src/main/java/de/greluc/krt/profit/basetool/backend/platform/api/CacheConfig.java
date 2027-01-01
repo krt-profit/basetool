@@ -129,6 +129,9 @@ public class CacheConfig implements CachingConfigurer {
   /** Cache name for the ship-type reference catalogue. */
   public static final String SHIP_TYPES_CACHE = "shipTypes";
 
+  /** Revision-keyed public quantum drive data. */
+  public static final String QUANTUM_DRIVES_CACHE = "quantumDrives";
+
   /** Cache name for the star-system reference catalogue. */
   public static final String STAR_SYSTEMS_CACHE = "starSystems";
 
@@ -167,6 +170,7 @@ public class CacheConfig implements CachingConfigurer {
     register(manager, MATERIAL_BY_ID_CACHE, MASTER_DATA_TTL);
     register(manager, REFINING_METHODS_CACHE, MASTER_DATA_TTL);
     register(manager, SHIP_TYPES_CACHE, MASTER_DATA_TTL);
+    register(manager, QUANTUM_DRIVES_CACHE, MASTER_DATA_TTL);
     register(manager, STAR_SYSTEMS_CACHE, MASTER_DATA_TTL);
     register(manager, BLUEPRINT_FAMILY_INDEX_CACHE, MASTER_DATA_TTL);
 
@@ -224,7 +228,8 @@ public class CacheConfig implements CachingConfigurer {
           MANUFACTURERS_CACHE,
           MATERIAL_BY_ID_CACHE ->
           4 * MEBIBYTE;
-      case FREQUENCY_TYPES_CACHE,
+      case QUANTUM_DRIVES_CACHE,
+          FREQUENCY_TYPES_CACHE,
           JOB_TYPES_CACHE,
           MATERIAL_CATEGORIES_CACHE,
           REFINING_METHODS_CACHE,
