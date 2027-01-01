@@ -49,9 +49,25 @@ export async function readRouteSwitch() {
 export async function readRouteChoices() {
     const [choices, ships] = await Promise.all([
         krtFetch.getJson(CHOICES),
-        krtFetch.getJson(`${CHOICES}/ships`),
+        krtFetch.getJson(`${CHOICES}/ships?summary=true`),
     ]);
     return new RouteChoices(choices, ships);
+}
+
+/**
+ * Reads a selected hangar ship with its current outfits.
+ *
+ * @param {string} shipId the ship
+ * @param {AbortSignal} signal cancelled when the ship leaves the draft
+ * @returns {Promise<ApiDto<'OwnShipChoice'>>} the complete choice
+ */
+export async function readShip(shipId, signal) {
+    /** @type {ApiDto<'OwnShipChoice'> | null} */
+    const ship = await krtFetch.getJson(`${CHOICES}/ships/${addressPart(shipId)}`, { signal });
+    if (ship?.id !== shipId || ship.loadoutSummary || !Array.isArray(ship.loadouts)) {
+        throw new Error('Incomplete ship choice');
+    }
+    return ship;
 }
 
 /**

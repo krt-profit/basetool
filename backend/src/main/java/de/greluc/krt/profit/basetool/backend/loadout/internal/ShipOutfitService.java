@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -53,9 +55,7 @@ public class ShipOutfitService implements ShipOutfitReader {
   @Override
   @Unmodifiable
   public Map<UUID, ShipOutfit> read(@NotNull Map<UUID, LoadoutChoice> choices) {
-    if (choices.size() > MAX_SHIPS) {
-      throw new IllegalArgumentException("At most " + MAX_SHIPS + " ships per read");
-    }
+    checkSize(choices.size());
     List<ResolvedOutfit> resolved =
         outfits.resolve(choices, slot -> DriveSlot.isDrive(slot) || CargoGrids.mayHoldGrid(slot));
     List<ShipDrive> flown =
@@ -78,6 +78,22 @@ public class ShipOutfitService implements ShipOutfitReader {
               CargoGrids.freightOf(outfit.parts())));
     }
     return Map.copyOf(answers);
+  }
+
+  @NotNull
+  @Override
+  @Unmodifiable
+  public Map<UUID, OutfitCargo> cargoOf(@NotNull Map<UUID, LoadoutChoice> choices) {
+    checkSize(choices.size());
+    return outfits.resolve(choices, CargoGrids::mayHoldGrid).stream()
+        .collect(
+            Collectors.toUnmodifiableMap(outfit -> outfit.ship().shipId(), CargoGrids::cargoOf));
+  }
+
+  private static void checkSize(int size) {
+    if (size > MAX_SHIPS) {
+      throw new IllegalArgumentException("At most " + MAX_SHIPS + " ships per read");
+    }
   }
 
   @NotNull

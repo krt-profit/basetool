@@ -549,15 +549,19 @@ export class RoutePlanner {
      * @param {(body: any) => { job: RouteJob, source: RouteSource | null }} read reads the answer
      */
     async open(url, payload, read) {
-        await this.view.open(url, payload, (body) => {
-            const { job, source } = read(body);
-            this.work.source = source;
-            this.work.draft = draftOf(job.request);
-            this.work.asked = draftOf(job.request);
-            this.form.show(this.work.draft);
-            this.renderSource();
-            return job;
-        });
+        try {
+            await this.view.open(url, payload, (body) => {
+                const { job, source } = read(body);
+                this.work.source = source;
+                this.work.draft = draftOf(job.request);
+                this.work.asked = draftOf(job.request);
+                this.form.show(this.work.draft);
+                this.renderSource();
+                return job;
+            });
+        } finally {
+            this.form.resumeShipReads();
+        }
     }
 
     /** Names the stored route the working state was opened from (REQ-TRADE-108). */

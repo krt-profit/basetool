@@ -349,6 +349,7 @@
 /api/proxy/trade-routes/choices GET -> RouteJobProxyController#choices gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ship-types/{shipTypeId}/drives GET -> RouteJobProxyController#drives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ships GET -> RouteJobProxyController#ships gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
+/api/proxy/trade-routes/choices/ships/{shipId} GET -> RouteJobProxyController#ship gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/flight GET -> FlightProxyController#current gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/flight POST -> FlightProxyController#start gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/flight-history GET -> FlightProxyController#ended gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no

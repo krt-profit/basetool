@@ -45,6 +45,17 @@ public interface ShipOutfitReader {
   Map<UUID, ShipOutfit> read(@NotNull Map<UUID, LoadoutChoice> choices);
 
   /**
+   * Reads cargo alone for the caller's authorised ships in a batch.
+   *
+   * @param choices the loadout of each ship
+   * @return cargo by ship, omitting ships outside the hangar
+   * @throws IllegalArgumentException when more than {@link #MAX_SHIPS} ships are asked for
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, OutfitCargo> cargoOf(@NotNull Map<UUID, LoadoutChoice> choices);
+
+  /**
    * Reads the default freight grids in one batch.
    *
    * @param typeIds the ship types

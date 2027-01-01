@@ -492,6 +492,8 @@ to look for an alternative with reported quantities for every sale
 
 The route tool is off until an admin switches it on under *Handelsrouten*
 (`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
+The planner checks which hangar ships can carry cargo on opening. It loads saved outfits when
+you select a ship or restore a draft. If that read fails, retry it on the ship's tile.
 At each stop the planner flags possible issues with box sizes, freight grid space and
 loading docks. Verify the cargo and loading time before flying. These checks leave
 route ranking unchanged ([ADR-0526](docs/adr/0526-check-packing-after-route-selection.md)).
@@ -500,6 +502,9 @@ Set the limit to zero for unlimited variety. Selling the last unit frees a slot 
 commodity at the same stop ([REQ-TRADE-201](docs/specs/trade-routes.md#req-trade-201--a-pilot-can-limit-distinct-commodities-aboard-each-ship)).
 For maximum profit, a convoy with a cash limit compares short routes using each ship's budget
 before choosing which routes to extend ([REQ-TRADE-038](docs/specs/trade-routes.md#req-trade-038--a-convoy-flies-one-stop-sequence-each-ship-with-its-own-cash)).
+The backend reuses public ship capabilities, drive ports and drive facts across visits.
+It checks the committed catalogue revision on each visit and reads personal ships and loadouts
+separately ([ADR-0528](docs/adr/0528-version-public-drive-data.md)).
 The catalogue retains changes to public UEX quotes for 30 days for offline comparison.
 These observations have no effect on route ranking or the prices shown to members
 ([ADR-0525](docs/adr/0525-uex-market-observations.md)).

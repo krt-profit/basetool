@@ -76,8 +76,9 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
 
   /**
-   * Reads the loadouts of every ship of a member.
+   * Reads the loadouts of the requested ships a member owns.
    *
+   * @param shipIds the ships
    * @param ownerId the member's {@code app_user.id}
    * @return the loadouts, the oldest first
    */
@@ -85,9 +86,10 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
       """
       SELECT new de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout(l.id, s.id, l.name)
       FROM Loadout l JOIN Ship s ON s.id = l.shipId
-      WHERE s.owner.id = :ownerId ORDER BY l.createdAt, l.id
+      WHERE s.id IN :shipIds AND s.owner.id = :ownerId ORDER BY l.createdAt, l.id
       """)
-  List<StoredLoadout> findStoredOf(@Param("ownerId") UUID ownerId);
+  List<StoredLoadout> findStoredOf(
+      @Param("shipIds") Collection<UUID> shipIds, @Param("ownerId") UUID ownerId);
 
   /** One row per loadout aliased {@code l} with its ship. */
   String WITH_SHIP =

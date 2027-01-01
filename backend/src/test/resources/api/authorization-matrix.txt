@@ -956,6 +956,7 @@ GET /api/v1/trade-routes/admin/settings | TradeRouteAdminController#readTradeRou
 PUT /api/v1/trade-routes/admin/settings | TradeRouteAdminController#updateTradeRouteSettings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/trade-routes/choices | RouteChoicesController#readRouteChoices | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/choices/ships | RouteChoicesController#readRouteShipChoices | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/choices/ships/{shipId} | RouteChoicesController#readRouteShip | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/flight | FlightsController#showFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/trade-routes/flight | FlightsController#startFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/trade-routes/flight-history | FlightHistoryController#listEndedFlights | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated

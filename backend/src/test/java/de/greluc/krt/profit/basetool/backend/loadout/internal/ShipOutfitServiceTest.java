@@ -433,6 +433,7 @@ class ShipOutfitServiceTest {
     }
 
     assertThatThrownBy(() -> outfits.read(eleven)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> outfits.cargoOf(eleven)).isInstanceOf(IllegalArgumentException.class);
     assertThat(
             outfits.read(
                 Map.of(
@@ -486,7 +487,11 @@ class ShipOutfitServiceTest {
 
   private @NotNull OutfitCargo cargo(@NotNull SlotEntryRequest... entries) {
     UUID flown = hangar.ship(member, parts.type).getId();
-    return read(flown, new LoadoutChoice.Stored(loadout(flown, "Cargo", entries))).cargo();
+    LoadoutChoice storedOutfit = new LoadoutChoice.Stored(loadout(flown, "Cargo", entries));
+    OutfitCargo cargo = read(flown, storedOutfit).cargo();
+    assertThat(outfits.cargoOf(Map.of(flown, storedOutfit)))
+        .containsExactlyEntriesOf(Map.of(flown, cargo));
+    return cargo;
   }
 
   private static @NotNull ShipDrive.Known known(@NotNull ShipOutfit outfit) {

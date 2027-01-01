@@ -559,6 +559,10 @@ a row cost their loading only, no second overhead.
 - **Offered types:** spaceships (`vehicle_kind = SPACESHIP`) with a cargo capacity above 0
   (REQ-TRADE-018) and a quantum drive. Quantum-capable means the type's default port tree has a
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
+- Read-only visits reuse the public set of capable types, selected ports and drive facts for the
+  committed catalogue revision ([ADR-0528](../adr/0528-version-public-drive-data.md)). The shared
+  data excludes prices, personal ships, loadouts, preferences and permissions. A change to a type,
+  port or drive is visible on the next visit, including an import or a correction within a patch.
 - A catalogue type must also be one the pickers offer (REQ-P4K-080); a hangar ship stays usable
   after its type left them. Another member's hangar ship answers like an unknown one.
 - An entry with a type may carry **explicit values**: the whole hold, the box sizes and the drive.
@@ -581,8 +585,30 @@ a row cost their loading only, no second overhead.
 The choices name the hold and how well the drive is known for the active, the default and every
 stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
 
+The planner asks for `GET /api/v1/trade-routes/choices/ships?summary=true`. The unqualified read
+still returns all outfits. The summary includes the active and factory outfits. For a ship with
+stored variants it leaves `loadouts` empty and sets `loadoutSummary.hasRoom` from all choices.
+When both the active and factory outfits lack room, the check reads only the stored variants'
+cargo until it finds a usable hold, including a cargo module on an otherwise empty ship.
+
+Selecting a ship with deferred choices or restoring it in a draft starts
+`GET /api/v1/trade-routes/choices/ships/{shipId}`. This reads one complete ship from the current
+member's visible hangar under the same role and feature gates. An absent, hidden, foreign or
+ineligible ship answers 404. Removing the ship discards its detail and any late response. A
+failed read offers retry for that ship. Until details arrive, a stored choice keeps its id and
+the form neither marks it missing nor substitutes the active drive or its objective restrictions.
+Active and factory choices stay usable throughout.
+
+Opening a saved route or a past flight holds back the previous draft's ship reads. They run
+only if opening fails. A late detail refreshes the ship's name and preserves focused input.
+When the drive forces a different objective or removes a limit, the planner keeps the corrected
+draft and flags a difference from the result's request (REQ-TRADE-062).
+
+`RouteChoicesControllerTest` checks membership, ownership, visibility and the feature switch
+on the detail read.
+
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
-`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
+`StoredQuantumDriveCatalogueTest`, `QuantumDriveReuseIntegrationTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
 `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
