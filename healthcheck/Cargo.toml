@@ -16,7 +16,7 @@ rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_r
 tokio = { version = "=1.55.1", features = ["net", "rt", "time"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
 x509-parser = "0.18"
-yasna = "0.5"
+yasna = "0.7"
 zeroize = "1"
 
 [profile.release]
