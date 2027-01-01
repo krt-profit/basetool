@@ -46,6 +46,7 @@ class UnderwayRouteTest {
 
   private static final int ORE = 100;
   private static final int GAS = 101;
+  private static final int FUEL = 102;
   private static final int LEG = HandMadeMarket.LEG;
 
   @Test
@@ -102,6 +103,98 @@ class UnderwayRouteTest {
   }
 
   @Test
+  void aLowerLimitRequiresSellingAtTheFirstLandingEvenWhenTheNextPaysMore() {
+    var market = stops().buys(1, ORE, 150, 1).buys(2, ORE, 300, 1).buys(2, GAS, 200, 1);
+    var request = query(ship(4, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var aboard = oreAndGas(List.of(1));
+
+    var editor = editor(market, limited, aboard, 1, 2);
+    assertThat(editor.replan().lots())
+        .containsExactlyInAnyOrder(lot(ORE, 0, 1, 1, 100, 150), lot(GAS, 0, 2, 1, 100, 200));
+    assertThat(editor.keep(List.of()).lots())
+        .containsExactlyInAnyOrder(lot(ORE, 0, 1, 1, 100, 150), lot(GAS, 0, 2, 1, 100, 200));
+    assertThat(editor(market, request, aboard, 1, 2).replan().lots())
+        .containsExactlyInAnyOrder(lot(ORE, 0, 2, 1, 100, 300), lot(GAS, 0, 2, 1, 100, 200));
+  }
+
+  @Test
+  void keepingValidSalesOfCargoAboardCannotAddAnotherKindAboveTheNewLimit() {
+    var market =
+        stops()
+            .buys(1, ORE, 150, 1)
+            .sells(1, FUEL, 10, 2)
+            .buys(2, ORE, 300, 1)
+            .buys(2, GAS, 200, 1)
+            .buys(2, FUEL, 400, 2);
+    var request = query(ship(4, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var editor = editor(market, limited, oreAndGas(List.of(1)), 1, 2);
+    var wanted = List.of(wanted(ORE, 0, 2, 1), wanted(GAS, 0, 2, 1), wanted(FUEL, 1, 2, 2));
+    assertThat(editor.keep(wanted).lots())
+        .containsExactlyInAnyOrder(lot(ORE, 0, 2, 1, 100, 300), lot(GAS, 0, 2, 1, 100, 200));
+  }
+
+  @Test
+  void keepingCargoReplacesTheMissingBuyerWithoutMovingTheOtherSaleOrAddingAPurchase() {
+    var market =
+        stops()
+            .buys(1, ORE, 150, 1)
+            .sells(1, GAS, 10, 3)
+            .buys(2, ORE, 300, 1)
+            .buys(2, GAS, 300, 4)
+            .buys(3, GAS, 200, 1);
+    var request = query(ship(4, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var editor = editor(market, limited, oreAndGas(List.of(1)), 1, 2, 3);
+
+    assertThat(editor.keep(List.of(wanted(ORE, 0, 3, 1), wanted(GAS, 0, 3, 1))).lots())
+        .containsExactlyInAnyOrder(lot(ORE, 0, 1, 1, 100, 150), lot(GAS, 0, 3, 1, 100, 200));
+  }
+
+  @Test
+  void anUnavoidableExcessBlocksAnotherCommodityUntilBothKindsCanBeSold() {
+    var market =
+        stops()
+            .sells(1, FUEL, 1, 4)
+            .buys(2, ORE, 150, 1)
+            .buys(2, GAS, 200, 1)
+            .sells(2, FUEL, 50, 4)
+            .buys(3, FUEL, 300, 4);
+    var request = query(ship(4, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+
+    assertThat(editor(market, limited, oreAndGas(List.of(1)), 1, 2, 3).replan().lots())
+        .containsExactlyInAnyOrder(
+            lot(ORE, 0, 2, 1, 100, 150), lot(GAS, 0, 2, 1, 100, 200), lot(FUEL, 2, 3, 4, 50, 300));
+  }
+
+  @Test
+  void aLowerLimitCountsUntradedCargoAtTheFirstDeparture() {
+    var market = stops().buys(1, ORE, 150, 1).buys(2, ORE, 300, 1);
+    var request = query(ship(4, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+
+    assertThat(editor(market, limited, oreAndGas(List.of(1)), 1, 2).replan().lots())
+        .containsExactly(lot(ORE, 0, 1, 1, 100, 150));
+  }
+
+  @Test
+  void scarceDemandOnlyAllowsOneShipToReachTheNewLimitImmediately() {
+    var market = stops().buys(1, ORE, 150, 1).buys(2, ORE, 300, 2).buys(2, GAS, 200, 2);
+    var request = query(ship(4, null), ship(4, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var plan = editor(market, limited, oreAndGas(List.of(1, 1)), 1, 2).replan();
+
+    assertThat(plan.profit()).isEqualTo((50 + 200 + 2 * 100) * 100);
+    assertThat(plan.lots()).contains(new RouteLot(id(GAS), 0, 2, List.of(1, 1), 10_000, 20_000));
+    assertThat(plan.lots())
+        .filteredOn(lot -> lot.commodityId().equals(id(ORE)))
+        .extracting(RouteLot::scuPerShip)
+        .containsExactlyInAnyOrder(List.of(0, 1), List.of(1, 0));
+  }
+
+  @Test
   void scarceDemandFreesTwoSmallerHoldsWhenTheyCanCarryMoreTogether() {
     var market = stops().buys(1, ORE, 150, 2).sells(1, GAS, 50, 18).buys(2, GAS, 90, 18);
     var aboard =
@@ -134,6 +227,24 @@ class UnderwayRouteTest {
               new RouteLot(
                   id(GAS), 1, 2, first == 10 ? List.of(10, 0) : List.of(0, 10), 5_000, 9_000));
     }
+  }
+
+  @Test
+  void retainedCargoAfterTheFinalStopDoesNotCountAsAnotherDeparture() {
+    var market = stops().buys(1, ORE, 150, 1).sells(1, GAS, 50, 1).buys(2, GAS, 200, 2);
+    var aboard =
+        new Underway(
+            null,
+            List.of(
+                new Underway.Cargo(id(ORE), List.of(1, 1), 10_000),
+                new Underway.Cargo(id(FUEL), List.of(1, 0), 10_000),
+                new Underway.Cargo(id(GAS), List.of(0, 1), 10_000)),
+            List.of());
+    var request = query(ship(2, null), ship(2, null));
+    var limited = request.withCommodities(request.commodities().withMaxDistinctCommodities(1));
+    var plan = editor(market, limited, aboard, 1, 2).replan();
+    assertThat(plan.profit()).isEqualTo(30_000);
+    assertThat(plan.lots()).contains(new RouteLot(id(GAS), 1, 2, List.of(0, 1), 5_000, 20_000));
   }
 
   @Test
@@ -443,6 +554,15 @@ class UnderwayRouteTest {
   private static Underway aboard(int commodity, int scu, long price) {
     return new Underway(
         null, List.of(new Underway.Cargo(id(commodity), List.of(scu), price * 100)), List.of());
+  }
+
+  private static Underway oreAndGas(List<Integer> perShip) {
+    return new Underway(
+        null,
+        List.of(
+            new Underway.Cargo(id(ORE), perShip, 10_000),
+            new Underway.Cargo(id(GAS), perShip, 10_000)),
+        List.of());
   }
 
   private static RouteQuery query(RouteShip... ships) {

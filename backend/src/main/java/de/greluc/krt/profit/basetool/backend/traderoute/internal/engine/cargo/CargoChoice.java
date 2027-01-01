@@ -32,22 +32,26 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * What a cargo program decides.
  *
- * @param stops how many stops the route has
+ * @param stops accounting stops, including the synthetic destination of unsold cargo
+ * @param departures real legs on which the ship's commodity limit applies
  * @param holds the ships
  * @param paths what can be bought and sold, in buying order
  * @param most the most SCU a ship may take of a path, by ship and path
  * @param settled the cargo of each ship that is part of the plan already
  * @param openFrom the first stop at which something is bought; what a path buys earlier is aboard
  * @param aboard the cargo that has to be sold on one of its paths
+ * @param overLimit whether the fixed purchases already exceed a ship's commodity limit
  */
 record CargoChoice(
     int stops,
+    int departures,
     @NotNull @Unmodifiable List<CargoHold> holds,
     @NotNull @Unmodifiable List<TradePath> paths,
     @NotNull @Unmodifiable List<List<Integer>> most,
     @NotNull @Unmodifiable List<CargoPlan> settled,
     int openFrom,
-    @NotNull @Unmodifiable List<Aboard> aboard) {
+    @NotNull @Unmodifiable List<Aboard> aboard,
+    boolean overLimit) {
 
   /** Copies the lists. */
   CargoChoice {
@@ -85,13 +89,29 @@ record CargoChoice(
       @NotNull List<CargoPlan> plans) {
     List<TradePath> paths = TradePath.along(stops);
     return new CargoChoice(
-        stops.size(), holds, paths, wholeHolds(holds, paths), plans, 0, List.of());
+        stops.size(),
+        stops.size() - 1,
+        holds,
+        paths,
+        wholeHolds(holds, paths),
+        plans,
+        0,
+        List.of(),
+        false);
   }
 
   @NotNull
   CargoChoice selected(@NotNull List<TradePath> selected) {
     return new CargoChoice(
-        stops, holds, selected, wholeHolds(holds, selected), settled, 0, List.of());
+        stops,
+        departures,
+        holds,
+        selected,
+        wholeHolds(holds, selected),
+        settled,
+        0,
+        List.of(),
+        false);
   }
 
   /**
@@ -100,7 +120,7 @@ record CargoChoice(
    * @param stops what each stop trades now, in flying order
    * @param holds the ships
    * @param plans the wanted cargo of each ship
-   * @param held the cargo that stays as it is; what the plans buy before it opens is not looked at
+   * @param held the fixed purchases and their assigned buyers
    * @return the choice; a trade the stops no longer offer is not part of it
    */
   @NotNull
@@ -109,29 +129,74 @@ record CargoChoice(
       @NotNull List<CargoHold> holds,
       @NotNull List<CargoPlan> plans,
       @NotNull HeldCargo held) {
-    List<TradePath> paths =
-        plans.stream()
-            .flatMap(plan -> plan.lots().stream())
-            .filter(lot -> lot.buyStop() >= held.openFrom())
-            .flatMap(lot -> TradePath.like(lot, stops).stream())
-            .distinct()
-            .sorted(TradePath.FLYING_ORDER)
-            .toList();
+    boolean reassign = held.movable() && held.openFrom() > 0;
+    List<CargoPlan> settled =
+        reassign
+            ? IntStream.range(0, holds.size())
+                .mapToObj(ship -> keptSales(held.ships().get(ship), plans.get(ship)))
+                .toList()
+            : held.ships();
+    List<TradePath> paths = new ArrayList<>();
+    List<Aboard> aboard = reassign ? sales(stops, held, settled, paths, true) : List.of();
+    plans.stream()
+        .flatMap(plan -> plan.lots().stream())
+        .filter(lot -> lot.buyStop() >= held.openFrom())
+        .flatMap(lot -> TradePath.like(lot, stops).stream())
+        .distinct()
+        .sorted(TradePath.FLYING_ORDER)
+        .forEach(paths::add);
     List<List<Integer>> most =
         IntStream.range(0, holds.size())
             .mapToObj(ship ->
                 paths.stream()
                     .map(path ->
-                        Math.min(
-                            holds.get(ship).mostOf(path),
-                            plans.get(ship).lots().stream()
-                                .filter(path::carries)
-                                .mapToInt(CargoLot::scu)
-                                .sum()))
+                        path.buyStop() < held.openFrom()
+                            ? holds.get(ship).mostOf(path)
+                            : Math.min(
+                                holds.get(ship).mostOf(path),
+                                plans.get(ship).lots().stream()
+                                    .filter(path::carries)
+                                    .mapToInt(CargoLot::scu)
+                                    .sum()))
                     .toList())
             .toList();
     return new CargoChoice(
-        stops.size(), holds, paths, most, held.ships(), held.openFrom(), List.of());
+        held.retained().isEmpty() ? stops.size() : stops.size() + 1,
+        stops.size() - 1,
+        holds,
+        paths,
+        most,
+        settled,
+        held.openFrom(),
+        aboard,
+        reassign);
+  }
+
+  /** Reserves only the quantities still going to their requested buyers. */
+  @NotNull
+  private static CargoPlan keptSales(@NotNull CargoPlan assigned, @NotNull CargoPlan wanted) {
+    List<CargoLot> fixed = new ArrayList<>();
+    for (CargoLot lot : assigned.lots()) {
+      int requested =
+          wanted.lots().stream()
+              .filter(order ->
+                  order.commodity() == lot.commodity()
+                      && order.buyStop() == lot.buyStop()
+                      && order.sellStop() == lot.sellStop())
+              .mapToInt(CargoLot::scu)
+              .sum();
+      if (requested > 0) {
+        fixed.add(
+            new CargoLot(
+                lot.commodity(),
+                lot.buyStop(),
+                lot.sellStop(),
+                Math.min(lot.scu(), requested),
+                lot.purchasePrice(),
+                lot.salePrice()));
+      }
+    }
+    return new CargoPlan(fixed);
   }
 
   /**
@@ -145,15 +210,57 @@ record CargoChoice(
   @NotNull
   static CargoChoice beyond(
       @NotNull List<StopOffers> stops, @NotNull List<CargoHold> holds, @NotNull HeldCargo held) {
+    boolean overLimit =
+        held.movable()
+            && IntStream.range(0, holds.size())
+                .anyMatch(ship -> !holds.get(ship).fits(held.ships().get(ship)));
+    List<CargoPlan> settled =
+        held.ships().stream()
+            .map(plan ->
+                new CargoPlan(plan.lots().stream().filter(lot -> !held.isOpen(lot)).toList()))
+            .toList();
+    List<TradePath> paths = new ArrayList<>();
+    List<Aboard> aboard = sales(stops, held, settled, paths, overLimit);
+    TradePath.along(stops).stream()
+        .filter(path -> path.buyStop() >= held.openFrom())
+        .forEach(paths::add);
+    return new CargoChoice(
+        held.retained().isEmpty() ? stops.size() : stops.size() + 1,
+        stops.size() - 1,
+        holds,
+        paths,
+        wholeHolds(holds, paths),
+        settled,
+        held.openFrom(),
+        aboard,
+        overLimit);
+  }
+
+  /** Adds the sales of the cargo aboard that has no fixed buyer. */
+  @NotNull
+  private static List<Aboard> sales(
+      @NotNull List<StopOffers> stops,
+      @NotNull HeldCargo held,
+      @NotNull List<CargoPlan> settled,
+      @NotNull List<TradePath> paths,
+      boolean overLimit) {
     Map<TradePath.Side, CargoLot> kinds = new LinkedHashMap<>();
     held.ships().stream()
         .flatMap(plan -> plan.lots().stream())
         .filter(held::isOpen)
         .sorted(Comparator.comparingInt(CargoLot::buyStop).thenComparingInt(CargoLot::commodity))
         .forEach(lot -> kinds.putIfAbsent(TradePath.purchaseOf(lot), lot));
-    List<TradePath> paths = new ArrayList<>();
     List<Aboard> aboard = new ArrayList<>();
     kinds.forEach((purchase, lot) -> {
+      List<Integer> amounts =
+          IntStream.range(0, held.ships().size())
+              .mapToObj(ship ->
+                  scuOf(held.ships().get(ship), purchase, held)
+                      - scuOf(settled.get(ship), purchase, held))
+              .toList();
+      if (amounts.stream().allMatch(amount -> amount == 0)) {
+        return;
+      }
       int firstPath = paths.size();
       paths.addAll(TradePath.fromAboard(lot, stops, held.openFrom()));
       // The zero-margin path reserves space on the same ship to the end of the route.
@@ -161,27 +268,9 @@ record CargoChoice(
       if (remaining != null) {
         paths.add(TradePath.retained(lot, stops.size(), remaining));
       }
-      aboard.add(
-          new Aboard(
-              firstPath,
-              paths.size(),
-              remaining != null,
-              held.ships().stream().map(plan -> scuOf(plan, purchase, held)).toList()));
+      aboard.add(new Aboard(firstPath, paths.size(), remaining != null || overLimit, amounts));
     });
-    TradePath.along(stops).stream()
-        .filter(path -> path.buyStop() >= held.openFrom())
-        .forEach(paths::add);
-    return new CargoChoice(
-        held.retained().isEmpty() ? stops.size() : stops.size() + 1,
-        holds,
-        paths,
-        wholeHolds(holds, paths),
-        held.ships().stream()
-            .map(plan ->
-                new CargoPlan(plan.lots().stream().filter(lot -> !held.isOpen(lot)).toList()))
-            .toList(),
-        held.openFrom(),
-        aboard);
+    return aboard;
   }
 
   private static int scuOf(
@@ -217,11 +306,11 @@ record CargoChoice(
    *
    * @param firstPath the first of its paths
    * @param endPath the path after its last one
-   * @param partial whether some units have to remain aboard
+   * @param whole whether rounding a sale could leave an extra commodity aboard
    * @param scu how much of it each ship has
    */
   record Aboard(
-      int firstPath, int endPath, boolean partial, @NotNull @Unmodifiable List<Integer> scu) {
+      int firstPath, int endPath, boolean whole, @NotNull @Unmodifiable List<Integer> scu) {
 
     /** Copies the list. */
     Aboard {

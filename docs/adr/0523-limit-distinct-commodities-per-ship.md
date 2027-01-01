@@ -27,11 +27,15 @@ Keep the min-cost flow and linear programme when their allocations fit. Check th
 before rounding. For a binding limit, use a binary variable in ojAlgo for each ship,
 leg and commodity that can compete for a slot. Bound all paths for that commodity
 together by the free space and available quantity. The number of active variables may
-not exceed the slots left after fixed cargo. The search over stop orders stays separate.
+not exceed the slots left after fixed cargo. If a pilot lowers the limit below the
+current load, minimise excess kinds across future departures before maximising profit.
+The search over stop orders stays separate.
 
 Use pooled cargo to estimate a convoy's profit. Accept a split only if each ship can pay
 and carry its share. Otherwise evaluate the feasible per-ship plan. Apply the same
 occupancy check to rounding, spare capacity, manual additions and onward flights.
+When a fractional split strands units after rounding, compare the two passes in whole
+SCU. Keep the fair split on a tie.
 
 ## Consequences
 

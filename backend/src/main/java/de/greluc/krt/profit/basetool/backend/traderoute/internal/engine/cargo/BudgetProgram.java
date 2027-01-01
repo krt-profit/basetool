@@ -58,6 +58,8 @@ final class BudgetProgram {
   /** What the settled cargo leaves free; the solution is booked into it. */
   private final CargoLedger ledger;
 
+  private final int unavoidableExcess;
+
   /**
    * Sets the program up.
    *
@@ -68,6 +70,21 @@ final class BudgetProgram {
     this.paths = choice.paths();
     this.holds = choice.holds();
     this.ledger = new CargoLedger(choice);
+    this.unavoidableExcess = choice.overLimit() ? minimumExcess() : 0;
+  }
+
+  /** Minimises excess kinds across future departures before optimising profit. */
+  private int minimumExcess() {
+    LinearProgram program = amounts(0, false, null);
+    Terms excess = new Terms(holds.size() * choice.stops());
+    limitMix(program, null, excess, true);
+    if (excess.count == 0) {
+      return 0;
+    }
+    double[] plan = program.maximise();
+    return Math.toIntExact(
+        Math.round(
+            Arrays.stream(excess.variables, 0, excess.count).mapToDouble(i -> plan[i]).sum()));
   }
 
   /**
@@ -77,22 +94,53 @@ final class BudgetProgram {
    */
   @NotNull
   List<CargoPlan> solve() {
-    double[] amounts = holds.size() == 1 ? relaxed() : fair(relaxed());
-    bookAboard(amounts);
-    for (int path = choice.firstOpenPath(); path < paths.size(); path++) {
-      for (int ship = 0; ship < holds.size(); ship++) {
-        ledger.book(ship, path, (int) Math.floor(amounts[variable(ship, path)] + SOLVER_ERROR));
+    double[] best = relaxed();
+    if (holds.size() == 1) {
+      return book(best, ledger);
+    }
+    double[] balanced = fair(best);
+    List<CargoPlan> plans = book(balanced, ledger);
+    // Rounding can leave a free SCU on a ship that has no slot for the remaining commodity.
+    if (holds.stream().anyMatch(hold -> hold.maxDistinctCommodities() > 0)
+        && needsRounding(balanced, best.length)) {
+      List<CargoPlan> original = book(best, new CargoLedger(choice));
+      if (profit(original) > profit(plans)) {
+        return original;
       }
     }
-    fill();
-    return IntStream.range(0, holds.size()).mapToObj(ledger::planOf).toList();
+    return plans;
+  }
+
+  private static long profit(@NotNull List<CargoPlan> plans) {
+    return plans.stream().mapToLong(CargoPlan::profit).sum();
+  }
+
+  private static boolean needsRounding(double @NotNull [] amounts, int quantities) {
+    for (int i = 0; i < quantities; i++) {
+      if (Math.abs(amounts[i] - Math.rint(amounts[i])) > SOLVER_ERROR) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @NotNull
+  private List<CargoPlan> book(double @NotNull [] amounts, @NotNull CargoLedger allocation) {
+    bookAboard(amounts, allocation);
+    for (int path = choice.firstOpenPath(); path < paths.size(); path++) {
+      for (int ship = 0; ship < holds.size(); ship++) {
+        allocation.book(ship, path, (int) Math.floor(amounts[variable(ship, path)] + SOLVER_ERROR));
+      }
+    }
+    fill(allocation);
+    return IntStream.range(0, holds.size()).mapToObj(allocation::planOf).toList();
   }
 
   /**
    * Books the sales of what is aboard so that no SCU is lost: counted from the last buyer on, the
    * amounts are rounded down, and what that leaves is sold at the buyer before.
    */
-  private void bookAboard(double @NotNull [] amounts) {
+  private void bookAboard(double @NotNull [] amounts, @NotNull CargoLedger allocation) {
     for (CargoChoice.Aboard aboard : choice.aboard()) {
       for (int ship = 0; ship < holds.size(); ship++) {
         double wanted = 0;
@@ -100,14 +148,14 @@ final class BudgetProgram {
         for (int path = aboard.endPath() - 1; path >= aboard.firstPath(); path--) {
           wanted += amounts[variable(ship, path)];
           int whole = (int) Math.floor(wanted + SOLVER_ERROR);
-          sold += ledger.book(ship, path, whole - sold);
+          sold += allocation.book(ship, path, whole - sold);
         }
       }
     }
   }
 
   /** Books what the rounding left free; a booking can bring in the cash another one lacked. */
-  private void fill() {
+  private void fill(@NotNull CargoLedger allocation) {
     int[] mostProfitableFirst =
         IntStream.range(choice.firstOpenPath(), paths.size())
             .boxed()
@@ -122,7 +170,7 @@ final class BudgetProgram {
       booked = 0;
       for (int path : mostProfitableFirst) {
         for (int ship = 0; ship < holds.size(); ship++) {
-          booked += ledger.book(ship, path, holds.get(ship).scu());
+          booked += allocation.book(ship, path, holds.get(ship).scu());
         }
       }
     } while (booked > 0);
@@ -183,7 +231,10 @@ final class BudgetProgram {
       for (int index = 0; index < paths.size(); index++) {
         if (amounts[variable(ship, index)] > SOLVER_ERROR) {
           TradePath path = paths.get(index);
-          if (!aboard.allows(path.commodity(), path.buyStop(), path.sellStop())) {
+          if (!aboard.allows(
+              path.commodity(),
+              Math.max(choice.openFrom(), path.buyStop()),
+              Math.min(choice.departures(), path.sellStop()))) {
             return false;
           }
           aboard.load(path.commodity(), path.buyStop(), path.sellStop());
@@ -216,7 +267,7 @@ final class BudgetProgram {
   private double @NotNull [] divide(
       double total, double capacity, double @NotNull [] best, boolean limitKinds) {
     LinearProgram program = amounts(0, limitKinds, limitKinds ? best : null);
-    double settled = choice.settled().stream().mapToLong(CargoPlan::profit).sum() / MONEY_UNIT;
+    double settled = profit(choice.settled()) / MONEY_UNIT;
     Terms everyone = new Terms(best.length);
     for (int ship = 0; ship < holds.size(); ship++) {
       double share =
@@ -293,10 +344,15 @@ final class BudgetProgram {
       }
       for (int stop = 0; stop < choice.stops() - 1; stop++) {
         limitHold(program, ship, stop);
-        if (limitKinds && holds.get(ship).maxDistinctCommodities() > 0) {
-          limitCommodities(program, ship, stop, seed);
-        }
         limitCash(program, ship, stop);
+      }
+    }
+    if (limitKinds) {
+      Terms excess = unavoidableExcess > 0 ? new Terms(holds.size() * choice.stops()) : null;
+      limitMix(program, seed, excess, false);
+      if (excess != null) {
+        excess.limit = unavoidableExcess;
+        excess.addTo(program);
       }
     }
     return program;
@@ -322,7 +378,7 @@ final class BudgetProgram {
   /** Makes a ship sell all of what it has aboard: no more than that, and no less. */
   private void sellAll(
       @NotNull LinearProgram program, int ship, @NotNull CargoChoice.Aboard aboard) {
-    if (aboard.partial()) {
+    if (aboard.whole()) {
       for (int path = aboard.firstPath(); path < aboard.endPath(); path++) {
         program.whole(variable(ship, path));
       }
@@ -337,12 +393,33 @@ final class BudgetProgram {
     }
   }
 
+  /** The fixed prefix ends at the first landing where the ships can sell. */
+  private void limitMix(
+      @NotNull LinearProgram program,
+      double @Nullable [] seed,
+      @Nullable Terms excess,
+      boolean minimise) {
+    for (int ship = 0; ship < holds.size(); ship++) {
+      if (holds.get(ship).maxDistinctCommodities() > 0) {
+        for (int leg = choice.openFrom(); leg < choice.departures(); leg++) {
+          limitCommodities(program, ship, leg, seed, excess, minimise);
+        }
+      }
+    }
+  }
+
   /** Limits what a ship carries on the leg that starts at a stop. */
   private void limitCommodities(
-      @NotNull LinearProgram program, int ship, int leg, double @Nullable [] seed) {
+      @NotNull LinearProgram program,
+      int ship,
+      int leg,
+      double @Nullable [] seed,
+      @Nullable Terms excess,
+      boolean minimise) {
     CargoKinds aboard = ledger.kinds(ship);
     Map<Integer, List<Integer>> byCommodity = new LinkedHashMap<>();
-    for (int index = 0; index < paths.size(); index++) {
+    int end = minimise ? choice.firstOpenPath() : paths.size();
+    for (int index = 0; index < end; index++) {
       TradePath path = paths.get(index);
       if (path.buyStop() <= leg
           && leg < path.sellStop()
@@ -355,7 +432,8 @@ final class BudgetProgram {
     if (byCommodity.size() <= slots) {
       return;
     }
-    Terms kinds = new Terms(byCommodity.size());
+    Terms kinds = new Terms(byCommodity.size() + 1);
+    int used = 0;
     for (List<Integer> group : byCommodity.values()) {
       Terms carried = new Terms(group.size() + 1);
       long total = 0;
@@ -363,19 +441,28 @@ final class BudgetProgram {
         carried.add(variable(ship, index), 1);
         total += mostAvailable(ship, index);
       }
-      if (slots > 0) {
+      if (slots > 0 || excess != null) {
         int present = program.indicator();
         if (seed != null) {
-          program.startAt(
-              present,
-              group.stream().anyMatch(index -> seed[variable(ship, index)] > SOLVER_ERROR) ? 1 : 0);
+          int selected =
+              group.stream().anyMatch(index -> seed[variable(ship, index)] > SOLVER_ERROR) ? 1 : 0;
+          program.startAt(present, selected);
+          used += selected;
         }
         carried.add(present, -Math.toIntExact(Math.min(ledger.freeScu(ship, leg), total)));
         kinds.add(present, 1);
       }
       carried.addTo(program);
     }
-    if (slots > 0) {
+    if (excess != null) {
+      int extra = program.variable(minimise ? -1 : 0, byCommodity.size() - slots);
+      if (seed != null) {
+        program.startAt(extra, Math.max(0, used - slots));
+      }
+      kinds.add(extra, -1);
+      excess.add(extra, 1);
+    }
+    if (slots > 0 || excess != null) {
       kinds.limit = slots;
       kinds.addTo(program);
     }

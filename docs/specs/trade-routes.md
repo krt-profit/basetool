@@ -976,7 +976,12 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
   Selling the last unit frees its slot immediately. A lot passing through still counts.
 - Apply the limit during the search, to alternatives and edits, and when replanning cargo.
   A convoy may use different commodities on each ship. Keep cargo already aboard a flight.
-  An unavailable buyer does not free a slot.
+  An unavailable buyer does not free a slot. If a pilot lowers the limit mid-flight,
+  count only future departures when deciding where to sell existing cargo. Minimise
+  any unavoidable excess before optimising profit. In keep mode (REQ-TRADE-044 and
+  REQ-TRADE-057), planned sales of onboard cargo that still have a buyer stay fixed.
+  Only replacement sales can move. A full replan may move every open sale. Neither
+  mode may add another kind to a ship already over the limit.
 - Keep the choice with the request when saving, sharing and reusing a plan. A stored
   commodity filter without this field means unlimited. The frozen Exchange request keeps
   its unlimited behaviour.
@@ -985,6 +990,9 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
 
 - [x] With limit one a ship may switch from ore to gas at a stop that buys all its ore.
 - [x] A ship carrying ore past that stop cannot add gas at limit one, but can add more ore.
+- [x] A full replan sells ore at the next stop if that is the only way for a ship
+  carrying ore and gas to respect a limit of one. Keep mode preserves two valid
+  planned sales at the destination and sells ore earlier if its planned buyer is lost.
 - [x] Two ships with limit one can carry one different commodity each. Zero allows both
   commodities on either ship.
 
@@ -1077,11 +1085,13 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   visit: it costs the surcharge once, for the terminal at which the most ships load or unload.
 - **Cargo plan:** an LP over ship × commodity × buy stop × sell stop with each ship's capacity minus
   reserve on every leg and each ship's cash flow; stock and demand shared by the convoy; whole SCU
-  per ship and path, rounded down. A first pass maximises the convoy total; a second, holding that
+  per ship and path, rounded down. A first pass maximises the convoy total and a second, holding that
   total, brings each ship's profit as close as its budget allows to its share of the effective
   capacity. When every ship can pay for its share of the best cargo of the combined hold, that cargo
   is divided by capacity instead, provided that each ship can carry its share within its
   distinct commodity limit (REQ-TRADE-201). Otherwise plan with the limits of each ship.
+  When rounding a fair share costs profit with an active commodity limit, keep the more
+  profitable of the two feasible whole-SCU allocations.
 - **Search** ([ADR-0506](../adr/0506-rank-short-convoy-routes-by-each-ships-budget.md)). The combined hold
   and summed budgets give a first estimate. Pairs are ranked by what the ships can pay.
   To find a three-stop route the search also extends promising pairs whose pooled plan a ship

@@ -125,7 +125,10 @@ final class CargoLedger {
    */
   int book(int ship, int index, int scu) {
     TradePath path = paths.get(index);
-    if (scu <= 0 || !kinds[ship].allows(path.commodity(), path.buyStop(), path.sellStop())) {
+    // Existing cargo is mandatory; its sales are booked before any new purchase.
+    if (scu <= 0
+        || (index >= choice.firstOpenPath()
+            && !kinds[ship].allows(path.commodity(), path.buyStop(), path.sellStop()))) {
       return 0;
     }
     int units =

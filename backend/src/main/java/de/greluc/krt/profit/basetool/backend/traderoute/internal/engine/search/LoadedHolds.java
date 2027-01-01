@@ -95,15 +95,30 @@ final class LoadedHolds {
   }
 
   /**
-   * Finds a buyer for as much of the cargo aboard as the stops take.
+   * Keeps the requested trades and finds buyers for cargo that lost its planned sale.
    *
    * @param stops what each landing trades
    * @param wanted where the cargo is to be sold if possible, by ship
-   * @return the cargo that is sold, with a buyer for every lot
+   * @param planner the cargo planner
+   * @return the trades still possible for each ship
    */
   @NotNull
-  HeldCargo sold(@NotNull List<StopOffers> stops, @NotNull List<CargoPlan> wanted) {
-    return allocate(stops, wanted, false);
+  List<CargoPlan> keep(
+      @NotNull List<StopOffers> stops,
+      @NotNull List<CargoPlan> wanted,
+      @NotNull CargoPlanner planner) {
+    int limit = holds.getFirst().maxDistinctCommodities();
+    boolean overLimit =
+        limit > 0
+            && loads.size() > limit
+            && IntStream.range(0, holds.size())
+                .anyMatch(ship ->
+                    loads.stream().filter(load -> load.scuPerShip().get(ship) > 0).count() > limit);
+    HeldCargo held = allocate(stops, wanted, overLimit && canShareDemand());
+    List<CargoPlan> plans =
+        planner.keepBeyond(
+            stops, holdsFor(held.ships()), wanted, overLimit ? held : held.asPlanned());
+    return withoutRemainder(plans, stops, held);
   }
 
   boolean canShareDemand() {
@@ -116,6 +131,12 @@ final class LoadedHolds {
     HeldCargo held =
         allocate(stops, Collections.nCopies(holds.size(), CargoPlan.EMPTY), canShareDemand());
     List<CargoPlan> plans = planner.planBeyond(stops, holdsFor(held.ships()), held);
+    return withoutRemainder(plans, stops, held);
+  }
+
+  @NotNull
+  private static List<CargoPlan> withoutRemainder(
+      @NotNull List<CargoPlan> plans, @NotNull List<StopOffers> stops, @NotNull HeldCargo held) {
     return held.retained().isEmpty()
         ? plans
         : plans.stream().map(plan -> withoutRemainder(plan, stops.size())).toList();

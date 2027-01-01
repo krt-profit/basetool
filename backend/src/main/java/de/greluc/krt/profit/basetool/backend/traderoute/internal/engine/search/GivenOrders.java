@@ -73,9 +73,7 @@ final class GivenOrders {
     if (loaded == null) {
       return route(order, planner.keep(offers, holds(), wanted));
     }
-    HeldCargo aboard = loaded.sold(offers, wanted).asPlanned();
-    return route(
-        order, planner.keepBeyond(offers, loaded.holdsFor(aboard.ships()), wanted, aboard));
+    return route(order, loaded.keep(offers, wanted, planner));
   }
 
   /**

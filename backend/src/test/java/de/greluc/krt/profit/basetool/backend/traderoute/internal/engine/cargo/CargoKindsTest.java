@@ -98,6 +98,32 @@ class CargoKindsTest {
   }
 
   @Test
+  void dividingTheProfitCannotLoseAWholeUnitToTheCommodityLimit() {
+    var stops =
+        List.of(
+            new StopOffers(
+                List.of(
+                    new Purchase(0, 1, 5),
+                    new Purchase(1, 1, 7),
+                    new Purchase(2, 1, 4),
+                    new Purchase(3, 1, 8)),
+                List.of()),
+            new StopOffers(
+                List.of(),
+                List.of(
+                    new Sale(0, 3, 5), new Sale(1, 3, 7), new Sale(2, 2, 4), new Sale(3, 2, 8))));
+    var ships =
+        IntStream.of(3, 5, 7, 9)
+            .mapToObj(scu -> new CargoHold(scu, null).withMaxDistinctCommodities(2))
+            .toList();
+
+    var plans = planner.planWithinBudgets(stops, ships);
+
+    assertThat(plans).allSatisfy(plan -> assertThat(plan.lots()).hasSizeLessThanOrEqualTo(2));
+    assertThat(plans.stream().mapToLong(CargoPlan::profit).sum()).isEqualTo(36);
+  }
+
+  @Test
   void eachShipCanChooseItsOwnCommodity() {
     var stops =
         List.of(

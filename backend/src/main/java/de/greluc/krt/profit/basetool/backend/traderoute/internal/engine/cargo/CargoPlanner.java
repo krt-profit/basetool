@@ -123,10 +123,6 @@ public final class CargoPlanner {
   @Unmodifiable
   public List<CargoPlan> planBeyond(
       @NotNull List<StopOffers> stops, @NotNull List<CargoHold> holds, @NotNull HeldCargo held) {
-    if (IntStream.range(0, holds.size())
-        .anyMatch(ship -> !holds.get(ship).fits(held.ships().get(ship)))) {
-      return new BudgetProgram(CargoChoice.beyond(stops, holds, held.asPlanned())).solve();
-    }
     List<CargoPlan> plans = new BudgetProgram(CargoChoice.beyond(stops, holds, held)).solve();
     return held.isSoldBy(plans)
         ? plans
@@ -152,13 +148,12 @@ public final class CargoPlanner {
   }
 
   /**
-   * Cuts what plans buy from a stop on to what the stops, the holds and the cash allow now, and
-   * leaves everything bought before as it is.
+   * Cuts planned trades to what still fits and preserves the purchases before the open stop.
    *
    * @param stops what each stop trades, in flying order; at least two
    * @param holds the hold and cash of each ship
    * @param wanted what each ship is to trade
-   * @param held the cargo bought before, sold where it was to be
+   * @param held the cargo bought before, movable only to replace missing buyers
    * @return as much of it as earns the most, the held cargo included
    */
   @NotNull
