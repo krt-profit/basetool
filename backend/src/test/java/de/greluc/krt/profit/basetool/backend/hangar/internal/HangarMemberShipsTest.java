@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.travel.api.MemberShip;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -47,14 +46,6 @@ class HangarMemberShipsTest {
   @InjectMocks private HangarMemberShips memberShips;
 
   private final Ship ship = shipOf(MEMBER);
-
-  @Test
-  @DisplayName("a member's shown ships are listed with their type and name")
-  void theShownShipsAreListed() {
-    when(ships.findShownByOwnerIdIn(List.of(MEMBER))).thenReturn(List.of(ship));
-
-    assertThat(memberShips.shipsOf(MEMBER)).containsExactly(expected());
-  }
 
   @Test
   @DisplayName("a ship is found for its owner and for nobody else")

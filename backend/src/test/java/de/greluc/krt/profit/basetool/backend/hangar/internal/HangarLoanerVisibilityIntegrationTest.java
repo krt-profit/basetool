@@ -41,11 +41,15 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommand;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SpecialCommandRepository;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import de.greluc.krt.profit.basetool.backend.travel.api.MemberShip;
+import de.greluc.krt.profit.basetool.backend.travel.api.MemberShips;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.Session;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,6 +91,7 @@ class HangarLoanerVisibilityIntegrationTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
+  @Autowired private MemberShips memberShips;
 
   private final JsonMapper json = JsonMapper.builder().build();
 
@@ -240,6 +245,26 @@ class HangarLoanerVisibilityIntegrationTest {
               .containsEntry("changeCode", "SHOWN")
               .containsEntry("count", "2");
         });
+  }
+
+  @Test
+  void travelReadsOnlyTheMembersVisibleShipsInOneQueryWithoutLoadingEntities() throws Exception {
+    seed.ship(bob, arrowShip.getShipType());
+    visibility(as(ada), "/api/v1/hangar/loaners/" + loanerId(polaris), true)
+        .andExpect(status().isOk());
+    UUID visibleLoaner = loanerId(mole);
+    entityManager.flush();
+    entityManager.clear();
+
+    var read = StatementCounter.measured(() -> memberShips.shipsOf(ada.getId()));
+
+    assertThat(read.result())
+        .containsExactlyInAnyOrder(
+            new MemberShip(krakenShip.getId(), kraken.getId(), krakenShip.getName()),
+            new MemberShip(arrowShip.getId(), arrowShip.getShipType().getId(), arrowShip.getName()),
+            new MemberShip(visibleLoaner, mole.getId(), null));
+    assertThat(read.statements()).isEqualTo(1);
+    assertThat(entityManager.unwrap(Session.class).getStatistics().getEntityCount()).isZero();
   }
 
   @Test

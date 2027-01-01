@@ -142,15 +142,14 @@ class ShipOutfitServiceTest {
   void aChosenLoadoutTheShipDoesNotHave_isGone_andTheActiveOneCounts() {
     UUID marked = activated(loadout(ship, "Marked", entry(DRIVE, otherDrive)));
     UUID second = hangar.ship(member, parts.type).getId();
-    UUID foreign = loadout(second, "Elsewhere");
+    UUID foreign = activated(loadout(second, "Elsewhere"));
 
     for (UUID chosen : List.of(foreign, UUID.randomUUID())) {
-      ShipOutfit outfit =
-          outfits
-              .read(
-                  Map.of(
-                      ship, new LoadoutChoice.Stored(chosen), second, new LoadoutChoice.Active()))
-              .get(ship);
+      Map<UUID, ShipOutfit> batch =
+          outfits.read(
+              Map.of(ship, new LoadoutChoice.Stored(chosen), second, new LoadoutChoice.Active()));
+      assertThat(batch.get(second).loadoutId()).isEqualTo(foreign);
+      ShipOutfit outfit = batch.get(ship);
 
       assertThat(outfit.chosenGone()).isTrue();
       assertThat(outfit.loadoutId()).isEqualTo(marked);
@@ -366,6 +365,34 @@ class ShipOutfitServiceTest {
   }
 
   @Test
+  void factoryOutfits_needOnlyTheHangarQuery() throws Exception {
+    loadout(ship, "Unmarked", entry(DRIVE, otherDrive));
+    UUID marked = hangar.ship(member, parts.type).getId();
+    activated(loadout(marked, "Marked", entry(DRIVE, otherDrive)));
+    Map<UUID, LoadoutChoice> ten = new HashMap<>();
+    ten.put(ship, new LoadoutChoice.Active());
+    ten.put(marked, new LoadoutChoice.Default());
+    while (ten.size() < ShipOutfitReader.MAX_SHIPS) {
+      ten.put(hangar.ship(member, parts.type).getId(), new LoadoutChoice.Active());
+    }
+
+    assertFactoryResolution(Map.of(ship, new LoadoutChoice.Active()));
+    assertFactoryResolution(ten);
+  }
+
+  @Test
+  void aMissingStoredLoadoutOnAnUnmarkedShip_fallsBackToFactory() {
+    UUID missingShip = UUID.randomUUID();
+    LoadoutChoice missing = new LoadoutChoice.Stored(UUID.randomUUID());
+
+    assertThat(outfits.read(Map.of(ship, missing, missingShip, missing)))
+        .containsOnlyKeys(ship)
+        .extractingByKey(ship)
+        .extracting(ShipOutfit::loadoutId, ShipOutfit::chosenGone, ShipOutfitServiceTest::speed)
+        .containsExactly(null, true, FACTORY_SPEED);
+  }
+
+  @Test
   void tenShips_costNoMoreQueriesThanOne() throws Exception {
     Map<UUID, LoadoutChoice> ten = new HashMap<>();
     for (int number = 0; number < ShipOutfitReader.MAX_SHIPS; number++) {
@@ -425,6 +452,24 @@ class ShipOutfitServiceTest {
         .containsExactly("capacityScu", "containerScu");
     assertThat(Arrays.stream(StandInPart.class.getRecordComponents()).map(RecordComponent::getName))
         .containsExactly("slot", "kind", "reason");
+  }
+
+  private void assertFactoryResolution(@NotNull Map<UUID, LoadoutChoice> choices) throws Exception {
+    entityManager.flush();
+    entityManager.clear();
+    StatementCounter.Measured<List<ResolvedOutfit>> read =
+        StatementCounter.measured(() -> resolver.resolve(choices, DriveSlot::isDrive));
+
+    assertThat(read.statements()).isOne();
+    assertThat(read.result())
+        .extracting(outfit -> outfit.ship().shipId())
+        .containsExactlyInAnyOrderElementsOf(choices.keySet());
+    assertThat(read.result())
+        .allSatisfy(outfit -> {
+          assertThat(outfit.loadoutId()).isNull();
+          assertThat(outfit.chosenGone()).isFalse();
+          assertThat(outfit.parts()).isEmpty();
+        });
   }
 
   private long queries(@NotNull Map<UUID, LoadoutChoice> choices) throws Exception {

@@ -509,6 +509,9 @@ member and loaner type.
   - the unit overview's per-type aggregate with its „davon n Loaner" and its owner rows
     (`ShipRepository#countShipsByType`, `#findByShipTypeInScoped`, REQ-HANGAR-001), and with them
     the tab count of „Org-Einheit" and the quick-access search;
+  - the member's travel list (`ShipRepository#findShownMemberShips`, REQ-TRADE-072) reads just
+    the ship id, type id and optional name in one query without loading entities,
+    as checked by `HangarLoanerVisibilityIntegrationTest`.
   - the unit-ship picker (`ShipRepository#findShownByOwnerIdIn`, REQ-MISSION-006), whose hint names
     the participants' „eingeblendete Loaner"; a unit write naming a hidden loaner that is not the
     unit's current ship is a `400`;

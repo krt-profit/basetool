@@ -2097,6 +2097,8 @@ label is in both message bundles. Phone means up to 768 px.
   lists again. The terminal pickers share their labels but keep separate selections.
 - Within one ship list request, the active outfit also supplies the matching default or saved
   loadout. If a ship disappears during a read, the list omits the incomplete entry.
+  When no eligible hangar ships remain, the planner skips the member's saved loadouts
+  and still offers the catalogue types.
 
 **Acceptance**
 

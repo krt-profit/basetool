@@ -93,6 +93,9 @@ public class ShipChoices {
         memberShips.shipsOf(memberId).stream()
             .filter(ship -> flying.containsKey(ship.shipTypeId()))
             .toList();
+    if (own.isEmpty()) {
+      return new ShipChoicesResponse(List.of(), types(flying.values()));
+    }
     List<StoredLoadout> stored = storedLoadouts.ofOwner(memberId);
     Map<UUID, Map<LoadoutChoice, ShipOutfit>> flownWith =
         outfits.read(own.stream().map(MemberShip::id).toList(), stored);
