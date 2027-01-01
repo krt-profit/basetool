@@ -18,7 +18,10 @@ Cache one immutable projection of capable type ids, selected ports (including th
 tree without a drive) and drive facts per revision in the backend. Resolve ship metadata,
 eligibility for the picker, loadouts, drive precedence, version labels and member access at
 read time. Only read-only transactions use the projection. The first lookup pins it until the
-transaction ends. Competing misses share the cache lookup and build on each backend.
+transaction ends. The resolver checks each ship's drive support against this same projection.
+The Exchange route catalogue also requires a matching drive revision for reuse and bypasses
+its cache if the caller has no pinned revision. Competing misses on the drive projection share
+the lookup and build on each backend.
 
 A statement trigger on each input table advances a counter once per writing transaction. The
 counter row belongs to the writer's [PostgreSQL backend slot](https://www.postgresql.org/docs/18/monitoring-stats.html#MONITORING-STATS-FUNCTIONS).

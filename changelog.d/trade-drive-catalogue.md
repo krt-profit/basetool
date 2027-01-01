@@ -1,3 +1,4 @@
 ### Changed
 
-- The route planner reuses public ship and drive data across visits so the ship picker can open sooner.
+- **Routenplaner.** Die Schiffsauswahl öffnet sich bei wiederholten Besuchen schneller, weil
+  der Planer die Daten zu Schiffstypen und Antrieben wiederverwendet.

@@ -25,9 +25,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Answers which ship types take a quantum drive and which drives there are (REQ-TRADE-017). */
 public interface QuantumDriveCatalogue {
+
+  /**
+   * Identifies the drive data pinned for this transaction.
+   *
+   * @return the revision, or {@code null} when the caller must bypass derived caches
+   */
+  @Nullable
+  Long pinnedRevision();
 
   /**
    * Tells what is known of a ship type's quantum drive.

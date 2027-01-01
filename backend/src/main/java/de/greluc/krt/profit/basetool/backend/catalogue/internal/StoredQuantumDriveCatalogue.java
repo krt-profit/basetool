@@ -47,10 +47,30 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
 
   private final QuantumDriveReads reads;
 
+  @Nullable
+  @Override
+  public Long pinnedRevision() {
+    QuantumDriveSnapshot snapshot = current();
+    return snapshot == null ? null : snapshot.revision();
+  }
+
   @NotNull
   @Override
   public QuantumDriveSupport supportOf(@NotNull ShipType shipType) {
-    return reads.supportOf(shipType);
+    QuantumDriveSnapshot snapshot = current();
+    if (snapshot == null) {
+      return reads.supportOf(shipType);
+    }
+    UUID id = shipType.getId();
+    QuantumDrivePort port = snapshot.ports().get(id);
+    if (port == null) {
+      return snapshot.capable().contains(id)
+          ? QuantumDriveSupport.UNKNOWN_DRIVE
+          : QuantumDriveSupport.NONE;
+    }
+    return QuantumDrivePort.NONE.equals(port)
+        ? QuantumDriveSupport.NONE
+        : QuantumDriveSupport.KNOWN_PORT;
   }
 
   @NotNull

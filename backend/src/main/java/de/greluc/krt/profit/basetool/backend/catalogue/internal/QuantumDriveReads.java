@@ -89,7 +89,9 @@ class QuantumDriveReads {
             .map(DriveFlag::getId)
             .collect(Collectors.toSet());
     List<QuantumDriveFacts> facts = drives();
-    return revision == revision() ? new QuantumDriveSnapshot(capable, byType, facts) : null;
+    return revision == revision()
+        ? new QuantumDriveSnapshot(revision, capable, byType, facts)
+        : null;
   }
 
   @NotNull

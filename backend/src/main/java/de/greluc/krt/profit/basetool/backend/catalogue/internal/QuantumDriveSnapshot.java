@@ -31,11 +31,13 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Public drive data from one catalogue revision.
  *
+ * @param revision committed catalogue changes visible to every projection
  * @param capable ship types with a drive port or a positive fallback
  * @param ports preferred port or absence marker for every stored tree
  * @param drives drive values and eligibility in catalogue order
  */
 public record QuantumDriveSnapshot(
+    long revision,
     @NotNull @Unmodifiable Set<UUID> capable,
     @NotNull @Unmodifiable Map<UUID, QuantumDrivePort> ports,
     @NotNull @Unmodifiable List<QuantumDriveFacts> drives) {

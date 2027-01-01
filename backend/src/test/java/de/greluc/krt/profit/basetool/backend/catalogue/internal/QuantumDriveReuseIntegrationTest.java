@@ -27,14 +27,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoices;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogue.OfferedShipType;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.DriveKnowledge;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipTypeChoice;
+import de.greluc.krt.profit.basetool.backend.traderoute.web.RouteChoicesController;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -46,8 +51,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.function.ThrowingSupplier;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Reuse and transactional visibility of public drive data (REQ-TRADE-017). */
 @SpringBootTest
@@ -60,24 +67,53 @@ class QuantumDriveReuseIntegrationTest {
   @Autowired private QuantumDriveCatalogue catalogue;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private ShipTypeLoadoutPortRepository ports;
-  @Autowired private ShipChoices choices;
+  @Autowired private RouteChoicesController choices;
+  @Autowired private TradeRouteCatalogueReader exchange;
+  @Autowired private JsonMapper json;
   @Autowired private CacheManager caches;
   @Autowired private MasterDataCacheEvictionService evictions;
 
   @Test
-  void repeatVisitsAcrossMembersReadOnlyOneRevisionForAllDriveQueries() throws Exception {
+  @WithMockUser(roles = Roles.KRT_MEMBER)
+  void controllerKeepsTheSameJsonUntilAPortCorrectionInvalidatesTheProjection() throws Exception {
     UUID type = hauler();
     drivePort(type);
-    var first = measured(() -> choices.list(UUID.randomUUID()));
+    UUID fallback = hauler();
+    ShipType seeded = shipTypes.findById(type).orElseThrow();
+    UUID member = UUID.randomUUID();
+    var first = measured(() -> choices.readRouteShipChoices(member));
     evictions.evictUexPricedMasterData();
-    var next = measured(() -> choices.list(UUID.randomUUID()));
-    assertThat(next.result().types()).extracting(ShipTypeChoice::id).contains(type);
-    assertThat(next.result().types()).isEqualTo(first.result().types());
-    assertThat(next.statements()).isPositive().isEqualTo(first.statements() - 4);
+    var next = measured(() -> choices.readRouteShipChoices(UUID.randomUUID()));
+    assertThat(first.result().own()).isEmpty();
+    assertThat(first.result().types())
+        .contains(new ShipTypeChoice(type, seeded.getName(), null, 100, DriveKnowledge.UNKNOWN));
+    assertThat(json.writeValueAsString(next.result()))
+        .isEqualTo(json.writeValueAsString(first.result()));
+    // The revision, type metadata, member's hangar and patch label remain live.
+    assertThat(next.statements()).isEqualTo(4);
+    assertThat(first.statements()).isEqualTo(next.statements() + 4);
+
+    assertThat(replaceWithCooler(type)).isOne();
+    var changed = measured(() -> choices.readRouteShipChoices(member));
+    assertThat(changed.statements()).isEqualTo(first.statements());
+    assertThat(changed.result().types())
+        .extracting(ShipTypeChoice::id)
+        .contains(fallback)
+        .doesNotContain(type);
+    assertThat(json.writeValueAsString(changed.result()))
+        .isNotEqualTo(json.writeValueAsString(first.result()));
+  }
+
+  @Test
+  void repeatedDriveAndSupportReadsShareOneRevision() {
+    UUID type = hauler();
+    drivePort(type);
+    ShipType seeded = shipTypes.findById(type).orElseThrow();
+    assertThat(catalogue.supportOf(seeded)).isEqualTo(QuantumDriveSupport.KNOWN_PORT);
     var readOnly = new TransactionTemplate(transactions.getTransactionManager());
     readOnly.setReadOnly(true);
-    assertThat(driveStatements(transactions, type)).isEqualTo(3);
-    assertThat(driveStatements(readOnly, type)).isOne();
+    assertThat(driveStatements(transactions, seeded)).isEqualTo(4);
+    assertThat(driveStatements(readOnly, seeded)).isOne();
     assertThatThrownBy(() -> catalogue.capableShipTypes().remove(type))
         .isInstanceOf(UnsupportedOperationException.class);
     assertThatThrownBy(() -> catalogue.drives().clear())
@@ -117,9 +153,7 @@ class QuantumDriveReuseIntegrationTest {
               () -> {
                 jdbc.execute("LOCK TABLE ship_type_loadout_port IN ACCESS EXCLUSIVE MODE");
                 drivePort(type);
-                return jdbc.update(
-                    "UPDATE ship_type_loadout_port SET types = '{Cooler}' WHERE ship_type_id = ?",
-                    type);
+                return replaceWithCooler(type);
               });
       var reading = race.startWaiting(null, catalogue::capableShipTypes);
       assertThat(change.commit()).isOne();
@@ -128,12 +162,16 @@ class QuantumDriveReuseIntegrationTest {
     assertThat(ports.driveRevision()).isEqualTo(before + 1);
     assertThat(caches.getCache(CacheConfig.QUANTUM_DRIVES_CACHE).get(before)).isNull();
     assertThat(catalogue.portsOf(Set.of(type))).containsEntry(type, QuantumDrivePort.NONE);
+    assertThat(catalogue.supportOf(shipTypes.findById(type).orElseThrow()))
+        .isEqualTo(QuantumDriveSupport.NONE);
   }
 
   @Test
   void anUncommittedPortNeitherHidesTheFallbackNorPublishesTheWritersView() throws Exception {
     UUID type = hauler();
+    ShipType seeded = shipTypes.findById(type).orElseThrow();
     Set<UUID> initial = catalogue.capableShipTypes();
+    assertThat(catalogue.supportOf(seeded)).isEqualTo(QuantumDriveSupport.UNKNOWN_DRIVE);
     assertThat(initial).contains(type);
     try (var race = new LockRace(transactions, jdbc)) {
       var rolledBack =
@@ -141,9 +179,7 @@ class QuantumDriveReuseIntegrationTest {
               null,
               () -> {
                 drivePort(type);
-                jdbc.update(
-                    "UPDATE ship_type_loadout_port SET types = '{Cooler}' WHERE ship_type_id = ?",
-                    type);
+                replaceWithCooler(type);
                 return catalogue.capableShipTypes();
               });
       assertThat(catalogue.capableShipTypes()).isSameAs(initial);
@@ -151,6 +187,7 @@ class QuantumDriveReuseIntegrationTest {
     }
     assertThat(catalogue.capableShipTypes()).isSameAs(initial);
     assertThat(removeCapability(type)).isOne();
+    assertThat(catalogue.supportOf(seeded)).isEqualTo(QuantumDriveSupport.NONE);
     assertThat(catalogue.capableShipTypes()).doesNotContain(type);
     drivePort(type);
     assertThat(catalogue.capableShipTypes()).contains(type);
@@ -172,14 +209,31 @@ class QuantumDriveReuseIntegrationTest {
   }
 
   @Test
+  void exchangeRefreshesFactoryDrivesWithoutAnImportAnnouncement() {
+    UUID type = hauler();
+    drivePort(type);
+    UUID drive = addDrive();
+    var first = exchange.current();
+    assertThat(first.shipTypes()).contains(new OfferedShipType(type, 100, null));
+    assertThat(exchange.current()).isSameAs(first);
+
+    transactions.executeWithoutResult(status -> {
+      setFactoryDrive(type, drive);
+      assertThat(exchange.current().shipTypes()).contains(new OfferedShipType(type, 100, drive));
+      status.setRollbackOnly();
+    });
+    assertThat(exchange.current()).isSameAs(first);
+
+    setFactoryDrive(type, drive);
+    var changed = exchange.current();
+    assertThat(changed.dataVersion()).isEqualTo(first.dataVersion());
+    assertThat(changed.shipTypes()).contains(new OfferedShipType(type, 100, drive));
+    assertThat(exchange.current()).isSameAs(changed);
+  }
+
+  @Test
   void driveCorrectionsAndEligibilityChangesAreVisibleWithoutAnImportAnnouncement() {
-    UUID id = committed.gameItem(UUID.randomUUID());
-    jdbc.update(
-        """
-        INSERT INTO game_item (id, name, kind, source_systems, wiki_type)
-        VALUES (?, 'Drive cache test', 'GENERIC', 'UEX_ONLY', 'QuantumDrive')
-        """,
-        id);
+    UUID id = addDrive();
     assertThat(drive(id).selectable()).isTrue();
     jdbc.update(
         """
@@ -201,13 +255,14 @@ class QuantumDriveReuseIntegrationTest {
     assertThat(drive(id).selectable()).isFalse();
   }
 
-  private long driveStatements(TransactionTemplate scope, UUID type) {
+  private long driveStatements(TransactionTemplate scope, ShipType type) {
     ThrowingSupplier<Long> count =
         () ->
             preparedBy(() -> {
               catalogue.capableShipTypes();
-              catalogue.portsOf(Set.of(type));
+              catalogue.portsOf(Set.of(type.getId()));
               catalogue.drives();
+              assertThat(catalogue.supportOf(type)).isEqualTo(QuantumDriveSupport.KNOWN_PORT);
             });
     return scope.execute(_ -> count.get());
   }
@@ -229,6 +284,27 @@ class QuantumDriveReuseIntegrationTest {
     type.setName("Cache hauler " + UUID.randomUUID());
     CommittedTradeMarket.makeHauler(type);
     return committed.shipType(shipTypes.saveAndFlush(type).getId());
+  }
+
+  private UUID addDrive() {
+    UUID id = committed.gameItem(UUID.randomUUID());
+    jdbc.update(
+        """
+        INSERT INTO game_item (id, name, kind, source_systems, wiki_type)
+        VALUES (?, 'Drive cache test', 'GENERIC', 'UEX_ONLY', 'QuantumDrive')
+        """,
+        id);
+    return id;
+  }
+
+  private void setFactoryDrive(UUID type, UUID drive) {
+    jdbc.update(
+        "UPDATE ship_type_loadout_port SET game_item_id = ? WHERE ship_type_id = ?", drive, type);
+  }
+
+  private int replaceWithCooler(UUID type) {
+    return jdbc.update(
+        "UPDATE ship_type_loadout_port SET types = '{Cooler}' WHERE ship_type_id = ?", type);
   }
 
   private void drivePort(UUID type) {
