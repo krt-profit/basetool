@@ -28,6 +28,7 @@ import { continueFlight } from '/js/traderoute/flight-opening.js';
 import { fly } from '/js/traderoute/flight-start.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
+import { openingChoices, readPlannerChoices } from '/js/traderoute/planner-choices.js';
 import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
@@ -42,12 +43,7 @@ import {
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
-import {
-    readSavedRoutes,
-    readDrives,
-    readRatings,
-    readRouteChoices,
-} from '/js/traderoute/route-reads.js';
+import { readSavedRoutes, readDrives, readRatings } from '/js/traderoute/route-reads.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
@@ -219,24 +215,24 @@ function forgetOpened() {
     window.history.replaceState(window.history.state, '', pathname + hash);
 }
 
-/** Reads the choices and starts the planner, or offers to try again. */
-async function start() {
+/**
+ * Starts the planner or offers to try again.
+ *
+ * @param {typeof readPlannerChoices} read the opening request or a fresh pair of reads
+ */
+async function start(read) {
     const page = part('route-planner');
     const loading = part('route-loading');
     const lost = part('route-lost');
     loading.hidden = false;
     lost.hidden = true;
     const result = part('route-result');
-    /** @type {Awaited<ReturnType<typeof readRouteChoices>>} */
-    let choices;
-    try {
-        choices = await busyWhile(result, readRouteChoices);
-    } catch (_ignored) {
-        loading.hidden = true;
+    const choices = await busyWhile(result, read);
+    loading.hidden = true;
+    if (!choices) {
         lost.hidden = false;
         return;
     }
-    loading.hidden = true;
     const { savedRoute, flownFlight, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
     const requestBox = bindRequestBox(
@@ -329,6 +325,6 @@ async function start() {
 }
 
 part('route-code').addEventListener('click', openCodeDialog);
-part('route-lost-retry').addEventListener('click', start);
+part('route-lost-retry').addEventListener('click', () => start(readPlannerChoices));
 showSavedCount();
-start();
+start(() => openingChoices);

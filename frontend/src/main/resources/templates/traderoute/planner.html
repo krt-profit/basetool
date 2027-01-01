@@ -49,7 +49,7 @@
                 <h3 class="section-title"><span th:text="#{traderoute.begin.second}">Zweiten Stopp w&auml;hlen</span> &middot; <span th:text="#{traderoute.begin.from}">ab</span> <span data-route-start="name"></span></h3>
                 <div class="route-panel" tabindex="-1" data-route-start="panel"></div>
             </section>
-            <div id="route-result" class="route-result" data-testid="route-result"></div>
+            <div id="route-result" class="route-result" data-testid="route-result" aria-busy="true"></div>
         </section>
     </div>
     </div>
@@ -70,6 +70,7 @@
 <th:block th:fragment="pageTail">
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
 <th:block th:replace="~{traderoute/fragments/flight-layer :: flightI18n}"></th:block>
+<script type="module" th:src="@{/js/traderoute/planner-choices.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/starmap/starmap-small-map.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/traderoute/trade-routes-planner.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>

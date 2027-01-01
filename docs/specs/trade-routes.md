@@ -2092,12 +2092,20 @@ label is in both message bundles. Phone means up to 768 px.
   hangar ships with their hold and drive, a ship that cannot fly with its reason. Both are the caller's
   own view. Drive selection reads the candidate ports and at most one other port per tree to
   distinguish a missing loadout from one without a quantum drive slot.
+- On opening, the planner requests both lists in parallel without waiting for the map or the
+  editor. The result is busy from the first request. If either read fails, retry requests both
+  lists again. The terminal pickers share their labels but keep separate selections.
+- Within one ship list request, the active outfit also supplies the matching default or saved
+  loadout. If a ship disappears during a read, the list omits the incomplete entry.
 
 **Acceptance**
 
 - [x] The layout switches at 1025 px and the collapsed summary names the request.
+- [x] Opening sends one request per list. A failed read offers a fresh attempt.
+- [x] Eleven ships with factory outfits and no saved variants take two outfit reads.
 
-**Enforced by:** `TradeRoutesE2eTest`
+**Enforced by:** `TradeRoutesE2eTest`, `route-planner.test.mjs`, `route-form.test.mjs`,
+`ShipChoicesTest`, `HangarOutfitsTest`
 
 #### REQ-TRADE-073 — The request box groups every parameter of the request
 

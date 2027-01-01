@@ -148,8 +148,12 @@ class ShipChoicesTest {
   @Test
   void aHangarShipIsOfferedByTheHoldOfItsLoadoutAndNotItsTypes() {
     ShipType retaliator = type("Retaliator", "0");
-    UUID withModules =
-        ship(retaliator, "Bomber", new OutfitCargo.Amount(74, List.of(1.0, 8.0)), KNOWN);
+    UUID modules = UUID.randomUUID();
+    ShipOutfit active =
+        new ShipOutfit(
+            modules, false, KNOWN, new OutfitCargo.Amount(74, List.of(1.0, 8.0)), List.of());
+    UUID withModules = ship(retaliator, "Bomber", active);
+    flownWith.get(withModules).put(new LoadoutChoice.Stored(modules), active);
     UUID bare = ship(retaliator, null, new OutfitCargo.Amount(0, List.of()), KNOWN);
     UUID factoryFit = ship(retaliator, "Stock", new OutfitCargo.AsType(), ESTIMATED);
     ship(type("Hull A", "64"), "Hauler", new OutfitCargo.Unknown(), KNOWN);
@@ -163,7 +167,10 @@ class ShipChoicesTest {
         .get(withModules)
         .put(new LoadoutChoice.Default(), outfit(new OutfitCargo.Unknown(), ESTIMATED));
     when(storedLoadouts.ofOwner(MEMBER))
-        .thenReturn(List.of(new StoredLoadout(bombs, withModules, "Bombs")));
+        .thenReturn(
+            List.of(
+                new StoredLoadout(bombs, withModules, "Bombs"),
+                new StoredLoadout(modules, withModules, "Modules")));
 
     List<OwnShipChoice> own = choices.list(MEMBER).own();
 
@@ -186,7 +193,11 @@ class ShipChoicesTest {
                         bombs,
                         "Bombs",
                         new ShipOutfitChoice(
-                            0, false, NoHoldReason.NO_CARGO_IN_LOADOUT, DriveKnowledge.UNKNOWN)))));
+                            0, false, NoHoldReason.NO_CARGO_IN_LOADOUT, DriveKnowledge.UNKNOWN)),
+                    new ShipLoadoutChoice(
+                        modules,
+                        "Modules",
+                        new ShipOutfitChoice(74, false, null, DriveKnowledge.KNOWN)))));
     assertThat(own.get(1).loadouts()).isEmpty();
     assertThat(own.get(1).outfit().scu()).isEqualTo(64);
     assertThat(own.get(1).outfit().scuEstimated()).isTrue();
@@ -195,6 +206,7 @@ class ShipChoicesTest {
     assertThat(own.get(3).id()).isEqualTo(factoryFit);
     assertThat(own.get(3).outfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO);
     assertThat(own.get(3).outfit().drive()).isEqualTo(DriveKnowledge.ESTIMATED);
+    verify(outfits, times(3)).read(any());
   }
 
   @Test
@@ -225,23 +237,25 @@ class ShipChoicesTest {
     }
     hangar.add(new MemberShip(UUID.randomUUID(), UUID.randomUUID(), "no quantum drive"));
 
-    assertThat(choices.list(MEMBER).own()).hasSize(11);
+    assertThat(choices.list(MEMBER).own())
+        .hasSize(11)
+        .allSatisfy(ship -> assertThat(ship.defaultOutfit()).isEqualTo(ship.outfit()));
 
-    verify(outfits, times(4)).read(any());
-    verify(outfits, times(2)).read(argThat(asked -> asked != null && asked.size() == 1));
+    verify(outfits, times(2)).read(any());
+    verify(outfits).read(argThat(asked -> asked != null && asked.size() == 1));
   }
 
   private UUID ship(ShipType type, @Nullable String name, OutfitCargo cargo, ShipDrive drive) {
+    return ship(type, name, outfit(cargo, drive));
+  }
+
+  private UUID ship(ShipType type, @Nullable String name, ShipOutfit active) {
     UUID id = UUID.randomUUID();
     hangar.add(new MemberShip(id, type.getId(), name));
     flownWith.put(
         id,
         new HashMap<>(
-            Map.of(
-                new LoadoutChoice.Active(),
-                outfit(cargo, drive),
-                new LoadoutChoice.Default(),
-                outfit(new OutfitCargo.AsType(), KNOWN))));
+            Map.of(new LoadoutChoice.Active(), active, new LoadoutChoice.Default(), active)));
     return id;
   }
 
