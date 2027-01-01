@@ -1,6 +1,6 @@
 # ADR-0439 — Internal transport is mutual TLS 1.3 on P-384, and the edge serves HTTP/3 without haproxy
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR-0527](0527-native-readiness-probe.md) supersedes the application probe implementation in decisions 5 and 8 and extends PKCS#12 access in decision 9.
 - **Date:** 2026-12-06
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-SEC-093 ([`security-and-access.md`](../specs/security-and-access.md)) ·

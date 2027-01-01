@@ -172,7 +172,11 @@ val generateOssLicenses =
         ossLicenseReportFiles,
         tasks.named<ShippedLicenseReport>("shippedLicenseReport").flatMap { it.report },
       )
-    val bundledComponents = file("oss-bundled-components.json")
+    val bundledComponents =
+      files(
+        file("oss-bundled-components.json"),
+        layout.settingsDirectory.file("healthcheck/oss-components.json"),
+      )
     val urlAliases = OssLicensePolicy.urlAliases
     val coordinateOverrides = OssLicensePolicy.overrideLicenses
     val generator = "licensee ${libs.versions.licensee.get()}"
@@ -183,7 +187,7 @@ val generateOssLicenses =
       .withPropertyName("moduleReports")
       .withPathSensitivity(PathSensitivity.NAME_ONLY)
     inputs
-      .file(bundledComponents)
+      .files(bundledComponents)
       .withPropertyName("bundledComponents")
       .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("urlAliases", urlAliases)
@@ -266,9 +270,11 @@ val generateOssLicenses =
         }
 
       val bundled =
-        ((slurper.parse(bundledComponents) as Map<*, *>)["components"] as List<*>).filterIsInstance<
-          Map<*, *>,
-        >()
+        bundledComponents.files.flatMap { report ->
+          ((slurper.parse(report) as Map<*, *>)["components"] as List<*>).filterIsInstance<
+            Map<*, *>,
+          >()
+        }
 
       val out = outputFile.get().asFile
       out.parentFile.mkdirs()
@@ -392,6 +398,7 @@ tasks.named<Test>("test") {
       fileTree(layout.settingsDirectory.dir("docker/maintenance")),
       layout.settingsDirectory.file("docker/app/Dockerfile"),
       layout.settingsDirectory.file("docker/keycloak-server/Dockerfile"),
+      layout.settingsDirectory.file("healthcheck/oss-components.json"),
       file("oss-bundled-components.json"),
       file("package-lock.json"),
     )

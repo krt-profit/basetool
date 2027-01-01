@@ -231,6 +231,19 @@ class Restoration(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(archive(self.package) + b"hidden", RELEASE, self.trust)
 
+    def test_native_image_requires_archived_rust_inputs(self):
+        files = self.files | {
+            "docker/app/Dockerfile": b"COPY healthcheck/Cargo.lock ./",
+            "healthcheck/Cargo.toml": b"manifest",
+            "healthcheck/Cargo.lock": b"lock",
+            "healthcheck/oss-components.json": b"inventory",
+            "scripts/healthcheck-notices.py": b"generator",
+        }
+        check_inputs(files, "1.2.3")
+        del files["healthcheck/Cargo.lock"]
+        with self.assertRaises(ValueError):
+            check_inputs(files, "1.2.3")
+
     def test_validate_active_base_pins_offline(self):
         pin = {
             "digest": "sha256:" + "1" * 64,
@@ -488,6 +501,9 @@ class Collection(unittest.TestCase):
 
     def test_actual_checkout_includes_the_tool_revisions(self):
         files = public_inputs()
+        for item in ("Cargo.toml", "Cargo.lock", "oss-components.json"):
+            path = f"healthcheck/{item}"
+            self.assertEqual(files.get(path), Path(path).read_bytes())
         for action in ("setup-jdk", "setup-jdk-gradle", "setup-buildx"):
             name = f".github/actions/{action}/action.yml"
             self.assertEqual(files.get(name), Path(name).read_bytes())

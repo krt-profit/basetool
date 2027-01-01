@@ -607,10 +607,13 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
   HTTP/2 client context, the TLS 1.3 restriction of the OTLP span exporter
   (`OtlpExportTlsConfiguration`), the service allow-list each application port checks in the handshake
   (`InternalService`, `ServiceAllowListSslImplementation`, the management-port wiring) and the
-  container health probe (`HealthProbe`, run by `/app/healthcheck`). The three applications declare
+  development health probe (`HealthProbe`, run by `/app/healthcheck-dev`). The three applications declare
   their ports' allow-lists and depend inward on it; `keycloak-spi` keeps its own Java-21 copy of
   the client side ([ADR-0439](../adr/0439-internal-transport-is-mutual-tls-1-3-and-the-edge-serves-http-3-without-haproxy.md),
   REQ-SEC-093).
+- **`healthcheck`** — the Rust executable shared by the three application images for production
+  readiness over mutual TLS 1.3 and HTTP/2. It verifies the local service against the same
+  mounted credentials as the application ([ADR-0527](../adr/0527-native-readiness-probe.md)).
 - **`logging-support`** — a plain library, **shipped** inside the three application JARs: the
   one `LogSafe`, the PII maskers every `logback-spring.xml` names and `ParseFailures`, which logs a
   parse failure by class, position and property path instead of its message (ADR-0205). Closed to

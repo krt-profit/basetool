@@ -394,7 +394,13 @@ image workflows inspect. The queue exists only while the repository is public.
 
 **The three app images come from one Dockerfile** (`docker/app/Dockerfile`, since 2026-09-23), with
 `MODULE` selecting the Gradle project, the training stubs and a per-module tail stage for the port and
-the healthcheck. The build runs `:<module>:bootJar` — exactly the artefact that ships, none of the
+the development healthcheck. Each production unit calls the same statically linked
+`/app/healthcheck` built in a separate Rust stage. The executable shares the application's
+quota and reads the service keystore and CA-only truststore on every check
+([ADR-0527](../adr/0527-native-readiness-probe.md)). The container health history records a
+[failure phase](../../healthcheck/README.md#failure-phases). The backend and migration units
+send GC and safepoint timings to their [container streams](../../monitoring/incident-response.md#backend-pause-diagnostics).
+The build runs `:<module>:bootJar` — exactly the artefact that ships, none of the
 `check` gates, which CI runs — and bakes a Java **AOT cache** (`/app/app.aot`) from a training start
 that refreshes the whole Spring context against stubs for the database, Keycloak and Redis. A
 training run that does not complete, a cache a JVM with the image's object layout would refuse, or a

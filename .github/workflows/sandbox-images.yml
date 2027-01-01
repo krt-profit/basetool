@@ -25,6 +25,8 @@ on:
       - lombok.config
       - .dockerignore
       - docker/app/**
+      - healthcheck/**
+      - scripts/healthcheck-notices.py
       - docker/keycloak-server/**
       - docker/sandbox/**
       - docker-compose.sandbox-build.yml
@@ -39,6 +41,8 @@ on:
       - build-logic/src/main/kotlin/de/greluc/krt/profit/basetool/conventions/GenerateWireRecords.kt
       - frontend/build.gradle.kts
       - docker/app/**
+      - healthcheck/**
+      - scripts/healthcheck-notices.py
       - docker/keycloak-server/**
       - docker/sandbox/SANDBOX
       - docker/sandbox/app.Dockerfile

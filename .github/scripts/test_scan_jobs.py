@@ -83,8 +83,21 @@ class ScanJobTest(unittest.TestCase):
         ]
         self.assertCountEqual(
             [step["with"]["target"] for step in scans],
-            ["backend", "frontend", "ingest", "keycloak-spi", "frontend-npm", "markdownlint-npm"],
+            [
+                "backend",
+                "frontend",
+                "ingest",
+                "keycloak-spi",
+                "healthcheck",
+                "frontend-npm",
+                "markdownlint-npm",
+            ],
         )
+        [probe] = [step["with"] for step in scans if step["with"]["target"] == "healthcheck"]
+        self.assertEqual(probe["scan-type"], "fs")
+        self.assertEqual(probe["scan-ref"], "healthcheck/Cargo.lock")
+        for event in ("pull_request", "push"):
+            self.assertIn(probe["scan-ref"], self.workflow["on"][event]["paths"])
         for step in scans:
             self.assertEqual(step["if"], "${{ !cancelled() }}")
         action = GITHUB / "actions/scan-dependencies/action.yml"

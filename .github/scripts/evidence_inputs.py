@@ -15,6 +15,13 @@ REPO = "krt-profit/basetool"
 ARCHIVE = "release-evidence.zip"
 BASE_LOCK = "docker/base-images.json"
 WORKFLOW = ".github/workflows/release-images.yml"
+APP_RECIPE = "docker/app/Dockerfile"
+HEALTHCHECK = {
+    "healthcheck/Cargo.toml",
+    "healthcheck/Cargo.lock",
+    "healthcheck/oss-components.json",
+    "scripts/healthcheck-notices.py",
+}
 SOURCE = {
     WORKFLOW,
     ".github/workflows/release-publish.yml",
@@ -29,7 +36,7 @@ SOURCE = {
     ".github/tools/markdownlint/package-lock.json",
     "ansible/collections.lock.json",
     "ansible/controller.Dockerfile",
-    "docker/app/Dockerfile",
+    APP_RECIPE,
     "docker/config/Dockerfile",
     "docker/keycloak-server/Dockerfile",
     "docker/keycloak-spi/Dockerfile",
@@ -73,9 +80,11 @@ def base_records(lock: bytes | None) -> dict[str, dict]:
     return records
 
 
-def expected(lock: bytes | None) -> set[str]:
+def expected(lock: bytes | None, recipe: bytes) -> set[str]:
     """Limit every archive to reviewed source manifests and release-specific data."""
     paths = SOURCE | BOMS | STAGED
+    if b"healthcheck/Cargo.lock" in recipe:
+        paths.update(HEALTHCHECK)
     if lock is not None:
         paths.update({BASE_LOCK, ".github/workflows/base-images.yml"})
         paths.update(f"{name}/{file}" for name in base_records(lock) for file in BASE_FILES)
@@ -85,7 +94,7 @@ def expected(lock: bytes | None) -> set[str]:
 def check_inputs(files: dict[str, bytes], version: str) -> None:
     """Bind each summary to its BOM and each base manifest to its reviewed hash."""
     lock = files.get(BASE_LOCK)
-    if files.keys() != expected(lock):
+    if files.keys() != expected(lock, files.get(APP_RECIPE, b"")):
         raise ValueError("Unexpected or missing release evidence")
     for folder, record in base_records(lock).items():
         for file in BASE_FILES:

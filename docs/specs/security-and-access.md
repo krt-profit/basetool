@@ -7575,9 +7575,17 @@ and exporters included:
   get separate CAs. A host holds the CA certificate and the leaves, never a CA key
   (`internal-ca-key-absent`). A PEM key belongs to the service user with the reader's group and mode
   `0640` (`internal-tls-file-modes`). A renewal re-mints every leaf with a new CA.
-- **Health probes present their container's own leaf.** The applications' `HealthCmd` runs
-  `tls-support`'s `HealthProbe`, which verifies the server and presents the container's certificate;
-  Alertmanager's runs `amtool` with its leaf, Redis's `redis-cli --tls` with the server's.
+- **Health probes present their container's own leaf.** The three application images use the
+  same native Rust `/app/healthcheck` (ADR-0527). It accepts only the three exact HTTPS readiness
+  URLs on loopback management ports, requires TLS 1.3, client signing, HTTP/2 and a complete
+  bounded response with status 200. It verifies the chain against the separate internal CA,
+  both localhost and the service name, and the exact local leaf before client signing.
+  The two PKCS#12 files require verified MACs, bounded key derivation and unambiguous JDK
+  entries. No redirects, ambient trust roots, credential export or weaker retry are allowed.
+  Failure diagnostics are limited to a fixed phase token (REQ-OBS-005). They never echo
+  inputs, peer data, credentials, response values, panic details or underlying errors.
+  Only explicit development stacks use the separate Java probe. Alertmanager runs `amtool`
+  with its leaf and Redis runs `redis-cli --tls` with the server's.
 
 **At the edge** — between the internet and the Basetool:
 
@@ -7612,7 +7620,7 @@ and exporters included:
   `InternalClientAllowListConfigTest` (backend, frontend, ingest).*
 - [x] The internal client context offers TLS 1.3 alone and HTTP/2, and the health probe verifies the
   server and presents its own leaf. *`InternalTlsTest` (`tls-support`, `keycloak-spi`),
-  `HealthProbeTest`, `ManagementHealthProbeTest`.*
+  `healthcheckCheck`, `HealthProbeTest`, `ManagementHealthProbeTest`.*
 - [x] Keycloak in the project's own image (REQ-OPS-070) negotiates `X25519MLKEM768` on its HTTPS and
   its management port with a client that offers that group alone, and X25519 with one that offers
   only X25519. *`scripts/check-keycloak-image.sh`.*

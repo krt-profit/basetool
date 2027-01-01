@@ -583,3 +583,4 @@ either end.
 | [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
 | [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |
 | [0523](0523-limit-distinct-commodities-per-ship.md) | Limit distinct commodities per ship and leg | Accepted |
+| [0527](0527-native-readiness-probe.md) | Use one native readiness probe for the three applications | Accepted |

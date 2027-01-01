@@ -181,7 +181,21 @@ class OssLicenseCatalogTest {
   }
 
   @Test
-  @DisplayName("every library offers at least one licence the gate allows, named by SPDX id")
+  @DisplayName("all three application images list the native probe and its libraries")
+  void nativeProbeComponentsAreBundledWithAllApplications() {
+    List<OssComponent> crates =
+        components().stream().filter(c -> c.name().startsWith("cargo/")).toList();
+    assertThat(crates)
+        .extracting(OssComponent::name)
+        .contains("cargo/keystore-pkcs12", "cargo/rustls", "cargo/aws-lc-rs", "cargo/h2");
+    for (OssComponent crate : crates) {
+      assertThat(crate.modules()).containsExactly("backend", "frontend", "ingest");
+      assertThat(crate.licenses()).isNotEmpty().allMatch(license -> license.spdxId() != null);
+    }
+  }
+
+  @Test
+  @DisplayName("every Maven library offers at least one licence the gate allows, named by SPDX id")
   void everyLibraryIsUnderAnAllowedSpdxLicence() {
     List<OssComponent> libraries =
         components().stream().filter(c -> c.name().contains(":")).toList();

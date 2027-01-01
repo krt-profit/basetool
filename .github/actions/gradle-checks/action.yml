@@ -84,6 +84,11 @@ runs:
           exit 1
         fi
 
+    - name: Check the native readiness probe
+      if: inputs.repository-checks == 'true'
+      shell: bash
+      run: ./gradlew healthcheckCheck --stacktrace --configuration-cache
+
     - name: Check the SBOMs against the resolved runtime classpath
       if: inputs.repository-checks == 'true'
       shell: bash

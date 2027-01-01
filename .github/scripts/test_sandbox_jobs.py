@@ -50,7 +50,11 @@ class SandboxJobTest(unittest.TestCase):
         apps = ["backend", "frontend", "ingest"]
         dockerfile = "docker/app/Dockerfile"
         proposal = ["docker/base-images.json", dockerfile, "docker/keycloak-server/Dockerfile"]
-        for changed, images in (([dockerfile], apps), (proposal, [*apps, "keycloak"])):
+        for changed, images in (
+            ([dockerfile], apps),
+            (["healthcheck/src/main.rs"], apps),
+            (proposal, [*apps, "keycloak"]),
+        ):
             with self.subTest(files=changed):
                 rows = sandbox_image_plan.plan(changed)
                 self.assertEqual(
@@ -58,6 +62,8 @@ class SandboxJobTest(unittest.TestCase):
                     [(name, "amd64") for name in images],
                 )
         self.assertIn("docker/app/**", self.workflow["on"]["pull_request"]["paths"])
+        for event in ("pull_request", "push"):
+            self.assertIn("healthcheck/**", self.workflow["on"][event]["paths"])
 
     def test_internal_and_fork_pull_requests_run_the_same_checks_without_login(self):
         check = self.jobs["check"]
