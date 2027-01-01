@@ -444,10 +444,11 @@ export class FlightView {
      */
     patch(scene, buttons) {
         const said = this.part('said');
-        const saying = this.saying(scene);
+        const demand = scene.adjusting ? '' : flightDemand(scene);
+        const saying = [this.saying(scene), demand].filter(Boolean).join(' ');
         if (said.textContent !== saying) said.textContent = saying;
         patchHtml(this.part('head'), flightHead(scene));
-        patchHtml(this.part('body'), krtHtml`${this.edit(scene)}${this.content(scene)}`);
+        patchHtml(this.part('body'), krtHtml`${this.edit(scene)}${this.content(scene, demand)}`);
         // A tapped checkbox no longer follows its attribute.
         for (const box of this.host.querySelectorAll('[data-flight-tick]')) {
             /** @type {HTMLInputElement} */ (box).checked = box.hasAttribute('checked');
@@ -497,15 +498,22 @@ export class FlightView {
      * Renders what the member works on.
      *
      * @param {FlightScene} scene the flight
+     * @param {string} demand the open sales warning, empty when none is needed
      * @returns {KrtHtml} the timeline, or the step with what follows it
      */
-    content(scene) {
+    content(scene, demand) {
         const { flight, adjusting } = scene;
         const replanned = this.news.about(flight);
         const card = replanned && replannedCard(replanned, scene);
         if (adjusting) return adjustStep(scene, card);
-        const step = placeOf(flight).onLeg ? legStep(scene) : stopStep(scene);
-        return krtHtml`${flightDemand(scene)}${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}${this.onMap(flight)}`;
+        const hint =
+            demand &&
+            krtHtml`<div class="alert alert-warning flight-hint" id="flight-hint-demand" data-flight-hint="demand"><p>${demand}</p></div>`;
+        const description = demand ? krtHtml` aria-describedby="flight-hint-demand"` : null;
+        const step = placeOf(flight).onLeg
+            ? legStep(scene, description)
+            : stopStep(scene, description);
+        return krtHtml`${hint}${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}${this.onMap(flight)}`;
     }
 
     /**

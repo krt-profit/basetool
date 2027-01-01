@@ -33,7 +33,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * Warns before the current step about open sales with unknown demand.
  *
  * @param {FlightScene} scene the current flight and selected ship
- * @returns {KrtHtml | null} the quantities still to sell, when any are at risk
+ * @returns {string} the warning for the remaining quantities, empty when none are at risk
  */
 export function flightDemand({ flight, ship }) {
     const { target } = placeOf(flight);
@@ -46,12 +46,7 @@ export function flightDemand({ flight, ship }) {
             )
             .reduce((sum, job) => sum + (job.plannedScu ?? 0), 0);
     });
-    return open.length
-        ? krtHtml`<div class="alert alert-warning flight-hint" data-flight-hint="demand"><p>${routeText(
-              'flight.demand',
-              open.join(', '),
-          )}</p></div>`
-        : null;
+    return open.length ? routeText('flight.demand', open.join(', ')) : '';
 }
 
 /**

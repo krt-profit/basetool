@@ -146,6 +146,14 @@ test('a replan warns before purchase about only the outstanding sale quantity', 
     assert.equal(risk(), null);
     await page.press('[data-route-edit="check"]');
     assert.match(risk().textContent, /10 SCU Gold \(Terminal b\)/);
+    const heading = () => page.view().querySelector('#flight-step');
+    const said = () => page.view().querySelector('[data-flight-said]').textContent;
+    assert.equal(heading().getAttribute('aria-describedby'), 'flight-hint-demand');
+    assert.equal(risk().id, 'flight-hint-demand');
+    assert.ok(said().includes(risk().textContent));
+    page.held.state = later(page.held.state, { step: 1 });
+    await page.signal();
+    assert.equal(heading().getAttribute('aria-describedby'), 'flight-hint-demand');
     page.held.state = later(
         page.held.state,
         {
@@ -164,6 +172,7 @@ test('a replan warns before purchase about only the outstanding sale quantity', 
     );
     await page.signal();
     assert.match(risk().textContent, /7 SCU Gold \(Terminal b\)/);
+    assert.ok(said().includes(risk().textContent));
     page.held.state = later(
         page.held.state,
         {
@@ -173,6 +182,8 @@ test('a replan warns before purchase about only the outstanding sale quantity', 
     );
     await page.signal();
     assert.equal(risk(), null);
+    assert.ok(!heading().hasAttribute('aria-describedby'));
+    assert.doesNotMatch(said(), /SCU Gold/);
 });
 
 test('an edit whose job meets the switched-off route tool says so until the tool answers', async () => {
