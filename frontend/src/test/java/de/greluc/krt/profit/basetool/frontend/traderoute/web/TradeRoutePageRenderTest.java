@@ -95,6 +95,21 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void onlyThePlannerStartsItsReadsBeforeTheSharedModules() throws Exception {
+    String choices = "src=\"/js/traderoute/planner-choices";
+    assertThat(page("/trade-routes"))
+        .containsOnlyOnce(choices)
+        .containsSubsequence(
+            "src=\"/js/kernel/krt-client-error",
+            "type=\"importmap\"",
+            choices,
+            "src=\"/js/kernel/krt-html",
+            "src=\"/js/traderoute/trade-routes-planner");
+    stored(List.of(), List.of());
+    assertThat(page("/trade-routes/routes")).doesNotContain(choices);
+  }
+
+  @Test
   void thePlannerCarriesItsFormItsDialogsAndTheRouteToOpen() throws Exception {
     String page = page("/trade-routes?saved=" + ROUTE);
 

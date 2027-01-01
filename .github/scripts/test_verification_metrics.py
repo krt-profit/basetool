@@ -66,6 +66,16 @@ def report(fail=(), missing=(), pending=False):
 
 
 class EvidenceMetricsTest(unittest.TestCase):
+    def test_monitors_cover_every_two_hours_with_separate_half_day_schedules(self):
+        for monitor, minute in (("policy", 23), ("verification", 43)):
+            with self.subTest(monitor=monitor):
+                path = ROOT / f".github/workflows/{monitor}-monitor.yml"
+                flow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+                self.assertCountEqual(
+                    flow["on"]["schedule"],
+                    [{"cron": f"{minute} {hour},{hour + 12} * * *"} for hour in range(0, 12, 2)],
+                )
+
     def test_scheduled_reader(self):
         path = ROOT / ".github/workflows/verification-monitor.yml"
         flow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)

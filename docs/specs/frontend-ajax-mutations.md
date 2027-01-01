@@ -3079,6 +3079,7 @@ what it needs; the parameters start with `page` so that they cannot collide with
 | `pageTitle` | Required. `~{::title}`, the page's `<title>`. |
 | `pageContent` | Required. `~{::pageContent}`, a `th:fragment="pageContent"` block in the body holding everything between the header and the toast. |
 | `pageLinks` | `~{::extraLinks}`, the page's own stylesheets and meta elements, a `th:fragment="extraLinks"` block in the `<head>`. |
+| `pageRead` | Optional module for a page's opening reads. It follows the error beacon and import map, imports its own dependencies and needs no shared page initialisation. |
 | `pageToast` | `true` renders `fragments/toast` after the content. |
 | `pageTail` | `~{::pageTail}`, a `th:fragment="pageTail"` block rendered after the toast: scripts and dialogs that stand after it. Without a toast, the whole body is content. |
 | `pageBare` | `true` leaves out the sidebar and the header: the seven pages without the app shell (error pages, pending approval, terms acceptance), whose own `<header>` is part of their content. |
