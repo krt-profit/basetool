@@ -439,6 +439,15 @@ since the go-live of 2026-09-28, so these risks hold now.
   REQ-SEC-065, REQ-ORG-029 and REQ-BANK-037
   ([`ROLES_AND_PERMISSIONS.md` §7](../../ROLES_AND_PERMISSIONS.md#7-adr-0300-adr-0301-adr-0302)).
 
+## 11.7c GitHub returns an unidentified installation row
+
+One null can hide an installation that the API cannot identify. The owner accepts this
+uncertainty for the five independently reviewed grants and the pinned release identity
+([ADR-0518](../adr/0518-repository-policy-monitor.md)). The monitor warns on that response
+and rejects other gaps. Reconcile changes with organization administration and follow the
+[withdrawal procedure](../ci-policy-monitor.md#known-null-in-the-installation-list) to
+remove the allowance.
+
 ## 11.8 Smaller, known, and deliberately left
 
 - **Under the AOT cache, Tomcat's webapp class loader is not parallel capable** (opened 2026-12-01). On JDK 27 a class-linking AOT cache AOT-initializes the built-in class loaders without the registry of parallel-capable loaders, so no `URLClassLoader` subclass created at run time can register: Tomcat warns `Registration of org.apache.catalina.loader.ParallelWebappClassLoader … failed` on every start, and the embedded webapp class loader loads one class at a time. Training the cache without class linking would cost 1.6 s per backend start, so the defect is accepted until a Temurin update fixes it; JDK 28 early-access builds still have it, and every Temurin bump re-checks it ([ADR-0209](../adr/0209-the-images-ship-a-java-aot-cache-trained-eagerly-and-verified-at-build.md) Amendment 3, upstream [JDK-8398809](https://bugs.openjdk.org/browse/JDK-8398809) via [adoptium/adoptium-support#1597](https://github.com/adoptium/adoptium-support/issues/1597), #3893).

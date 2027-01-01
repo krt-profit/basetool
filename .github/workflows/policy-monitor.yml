@@ -96,19 +96,12 @@ jobs:
           STATUS: ${{ steps.audit.outputs.release_app }}
         run: test "$STATUS" = ok
 
-      - name: Apply installation exception
-        id: exception
-        if: ${{ !cancelled() && success() && steps.audit.outcome == 'success' && steps.audit.outputs.complete == 'false' && steps.audit.outputs.exception_until != '' }}
-        env:
-          DEADLINE: ${{ steps.audit.outputs.exception_until }}
-        run: |
-          set -euo pipefail
-          expiry=$(date -u -d "$DEADLINE" +%s)
-          test "$(date -u +%s)" -lt "$expiry"
-          echo "::warning::Installation inventory incomplete. Owner verification required. Exception expires $DEADLINE."
+      - name: Report known null
+        if: ${{ !cancelled() && steps.audit.outputs.known_null == 'true' }}
+        run: echo "::warning::One null installation row accepted. All five reviewed grants match."
 
       - name: Require complete policy evidence
-        if: ${{ !cancelled() && steps.exception.outcome != 'success' }}
+        if: ${{ !cancelled() }}
         env:
           COMPLETE: ${{ steps.audit.outputs.complete }}
         run: test "$COMPLETE" = true

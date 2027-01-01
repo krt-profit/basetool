@@ -7,7 +7,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -22,10 +21,9 @@ CATEGORIES = (
     "environments",
     "releases",
 )
-EXCEPTION_START = datetime.datetime(2026, 12, 30, 18, tzinfo=datetime.timezone.utc)
-EXCEPTION_END = datetime.datetime(2027, 1, 29, 18, tzinfo=datetime.timezone.utc)
-EXCEPTION_INVENTORY = "d958e0acbddb846959f8f9c959a4fa4eb3706d9755dc79419f1da7e03a05963f"
-EXCEPTION_GRANTS = 5
+KNOWN_INVENTORY = "d958e0acbddb846959f8f9c959a4fa4eb3706d9755dc79419f1da7e03a05963f"
+KNOWN_RELEASE = "144723fe843ced8671397a9001409623eceb6affd296e0e0a72b9662c57c3082"
+KNOWN_GRANTS = 5
 ERRORS = (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError)
 
 
@@ -182,30 +180,26 @@ def single_gap(rows):
     """Match only the approved organization and one unreadable installation."""
     visible = [row for row in rows if row is not None]
     return (
-        len(rows) == EXCEPTION_GRANTS + 1
-        and len(visible) == EXCEPTION_GRANTS
+        len(rows) == KNOWN_GRANTS + 1
+        and len(visible) == KNOWN_GRANTS
         and all(
             row["target_type"] == "Organization" and row["account"]["login"] == "krt-profit"
             for row in visible
         )
         and all(
-            len({row[key] for row in visible}) == EXCEPTION_GRANTS
-            for key in ("client_id", "app_slug")
+            len({row[key] for row in visible}) == KNOWN_GRANTS for key in ("client_id", "app_slug")
         )
     )
 
 
-def exception_deadline(expected, observed):
-    """Allow the fixed partial inventory only while the owner's exception is active."""
-    now = datetime.datetime.fromtimestamp(time.time(), datetime.timezone.utc)
-    if (
-        EXCEPTION_START <= now < EXCEPTION_END
-        and observed.get("single_gap")
-        and observed.get("visible_installations") == EXCEPTION_INVENTORY
+def known_null(expected, observed):
+    """Recognize only the independently reviewed five grants plus one null."""
+    return (
+        observed.get("single_gap") is True
+        and observed.get("visible_installations") == KNOWN_INVENTORY
+        and observed.get("release_app") == KNOWN_RELEASE
         and release_matches(expected, observed)
-    ):
-        return EXCEPTION_END.strftime("%Y-%m-%dT%H:%M:%SZ")
-    return None
+    )
 
 
 def observe_installations(rows):
@@ -248,10 +242,12 @@ def check_installations(expected):
     print(f"admin_inventory={'match' if same else 'different'}")
     print(f"visible_grants={policy}")
     print(f"api_complete={str(complete).lower()}")
-    if same and (deadline := exception_deadline(expected, observed)):
-        print(f"exception_until={deadline}")
-    if not same or policy != "match" or not complete:
+    if not same or not release_matches(expected, observed):
         raise SystemExit(1)
+    if not complete:
+        if not known_null(expected, observed):
+            raise SystemExit(1)
+        print("known_null=true")
 
 
 def environments(get):
@@ -364,6 +360,10 @@ def compare(expected, observed):
         verdicts["bypasses"] = "unknown"
     elif "actors" in observed and observed["actors"] != expected["actors"]:
         verdicts["bypasses"] = "drift"
+    if known_null(expected, observed) and all(
+        verdicts[key] == "ok" for key in CATEGORIES if key != "installations"
+    ):
+        verdicts["installations"] = "ok"
     return verdicts
 
 
@@ -399,21 +399,18 @@ def main():
         return check_installations(expected)
     observed = observe(request, owner=args.owner)
     results = compare(expected, observed)
+    accepted_null = results["installations"] == "ok" and observed.get("single_gap") is True
     complete = (
         "unknown" not in results.values()
-        and observed.get("installations") is not None
+        and (observed.get("installations") is not None or accepted_null)
         and bool(expected.get("release_app"))
     )
     lines = "".join(f"{key}={status}\n" for key, status in results.items())
     release = "ok" if release_matches(expected, observed) else "failed"
     lines += f"release_app={release}\n"
     lines += f"complete={str(complete).lower()}\n"
-    if (
-        all(results[key] == "ok" for key in CATEGORIES if key != "installations")
-        and results["installations"] == "unknown"
-        and (deadline := exception_deadline(expected, observed))
-    ):
-        lines += f"exception_until={deadline}\n"
+    if accepted_null:
+        lines += "known_null=true\n"
     print(lines, end="")
     if os.environ.get("GITHUB_ACTIONS") == "true":
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:

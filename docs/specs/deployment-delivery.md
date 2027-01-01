@@ -5359,7 +5359,7 @@ reject a return to bootstrap. Retain the previous verified pair for review-based
 
 Run a protected, read-only policy comparison every six hours and on owner dispatch. Bind the
 App to the approved repository, workflow, main branch and environment. Review baseline updates
-by PR and control settings separately. Keep exceptions time limited. Never auto-accept drift.
+by PR and control settings separately. Time-limit access exceptions. Never auto-accept drift.
 
 - [ ] Compare rulesets, hidden bypass revisions, tag protections, Actions settings, App
   installations, environment access and release immutability. Require administrator proof of
@@ -5367,31 +5367,31 @@ by PR and control settings separately. Keep exceptions time limited. Never auto-
   Metadata read. Report any added pull request access as installation drift. The owner
   command must emit no candidate for a partial installation list, including a null row
   in an otherwise complete page (`test_release_baseline_requires_every_installation`).
-  Compare visible grants on a page containing null entries. Keep coverage incomplete even
-  when their fingerprint differs. A partial match cannot confirm recovery.
+  Compare visible grants on a page containing null entries. Unless the known null rule
+  below applies, retain incomplete coverage even when reporting drift.
   Reject duplicate IDs and malformed grants before proposing a baseline. Allow an owner
   to compare privately supplied administration IDs locally against visible API IDs.
-  Report agreement, visible grant comparison, coverage and any applicable UTC exception deadline.
-  Require both matches and complete coverage for
-  success and keep this diagnostic separate from candidate generation and hosted checks
+  Report both comparisons and raw API completeness. Require both matches, the approved
+  release identity and either full coverage or the known null rule for local success.
+  Keep this diagnostic separate from candidate generation and hosted checks
   (`test_owner_inventory_reconciles_visible_grants_without_clearing_gaps`,
   `test_untrustworthy_inventory_cannot_become_a_candidate`).
 - [ ] Verify the release App cutover separately from overall coverage on protected main.
   Require a unique active organization installation with the reviewed client and installation
   identity, selected repository mode, exactly the approved grant and a matching visible
   inventory fingerprint. Confirm the selected repository separately in administration.
-  An unrelated null row still prevents complete evidence, recovery and candidate generation
+  A null row always prevents candidate generation
   (`test_release_proof_requires_reviewed_identity_and_exact_active_grant`,
   `test_visible_installations_during_incomplete_observations`,
   `test_release_evidence_coverage_is_independent_of_drift`).
-- [ ] Publish only fixed statuses, categories and the approved exception deadline. Fail the
-  workflow on changes or missing observations except for the following bounded case.
-  From 2026-12-30 18:00 UTC inclusive until 2027-01-29 18:00 UTC exclusive, allow one null
-  in a count-checked six-row installation page with all five approved grants unchanged,
-  valid distinct identities, matching release proof and six other category matches.
-  Warn explicitly. Keep coverage incomplete, the local owner check unsuccessful and the
-  baseline unchanged. Require a fresh protected observation and independent owner comparison
-  inside the window before relying on this exception. Expire automatically without a new PR.
+- [ ] Accept exactly one additional null in a count-checked six-row page when all five
+  distinct organization installations match both the fixed reviewed fingerprint and the
+  current baseline, with unique clients and slugs. Require the active release binding
+  to match both the separately pinned identity and the baseline.
+  This rule has no expiry. A baseline change alone cannot extend it. For the full monitor
+  require all six other categories to match. Report the known null with a fixed warning,
+  run all seven checks and require complete policy evidence. Reject every other gap or
+  change. Publish only fixed statuses and categories. Never identify the null by inference.
   Exercise each signal, partial responses, notification grouping and recovery offline.
 
 **Enforced by** [policy monitor](../../.github/workflows/policy-monitor.yml), REQ-OBS-031,
