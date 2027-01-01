@@ -309,7 +309,7 @@ public class UexCommodityPriceSyncService {
     Map<UUID, MaterialPrice> existing =
         existingIds.isEmpty()
             ? Map.of()
-            : materialPriceRepository.findAllById(existingIds).stream()
+            : materialPriceRepository.lockForObservation(existingIds).stream()
                 .collect(Collectors.toMap(MaterialPrice::getId, Function.identity()));
     Map<UexMatrixLookups.Pair, MaterialPrice> written = new LinkedHashMap<>();
     for (UexCommodityPriceDto dto : chunk) {
@@ -353,7 +353,7 @@ public class UexCommodityPriceSyncService {
       lookups.rememberRow(entry.getKey().parentId(), entry.getKey().terminalId(), id);
       ids.add(id);
     }
-    priceReports.keepLastReportsOf(ids);
+    priceReports.keepLastReportsOf(ids, live);
     return ids;
   }
 

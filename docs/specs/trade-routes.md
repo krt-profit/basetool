@@ -281,11 +281,15 @@ Both open the alternatives of the editing section.
 The engine uses current stock and forecast demand only (`scu_buy` and `scu_sell`).
 It estimates no maximum stock and no restock rate. P4K offline shop inventories contribute no stock.
 
+The catalogue keeps changes to the public UEX matrix for 30 days for offline comparison
+(REQ-DATA-030). These observations enter neither the route calculation nor its price ranges.
+
 **Acceptance**
 
 - [x] No route figure depends on a restock assumption.
+- [x] A repeat poll of the same state within 30 days adds no market observation.
 
-**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `TradePriceReportsTest`
 
 #### REQ-TRADE-008 — A route shows the age of its prices and offers a recheck
 

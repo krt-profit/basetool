@@ -33,8 +33,8 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Writes and reads the kept price reports in {@code trade_price_report} and the prices of members
- * in {@code trade_price_member_day} (REQ-TRADE-199).
+ * Keeps public observations (REQ-DATA-030) separate from the prices used for ranges
+ * (REQ-TRADE-199).
  */
 interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
 
@@ -59,6 +59,71 @@ interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
           """,
       nativeQuery = true)
   void keepLastReports(@Param("priceIds") Collection<UUID> priceIds, @Param("since") Instant since);
+
+  /**
+   * Compares each flushed price with its latest observation while that receipt is in the window.
+   *
+   * @param priceIds locked or newly inserted price rows
+   * @param received when the chunk first saw this state
+   * @param since the oldest receipt that still counts
+   * @param live live version known to the price job
+   * @param liveSince start of that version's uninterrupted run
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          INSERT INTO trade_market_observation (
+            first_seen_at, material_price_id, terminal_id, material_id, reported_at,
+            live_version, live_since, game_version, game_version_since,
+            price_buy, price_sell, price_buy_avg, price_sell_avg,
+            scu_buy, scu_sell, scu_sell_stock, scu_buy_avg, scu_sell_avg, scu_sell_stock_avg,
+            inventory_grade_buy, inventory_grade_sell, container_sizes
+          )
+          SELECT :received, incoming.*
+          FROM (
+            SELECT p.id, p.terminal_id, p.material_id, p.date_modified,
+                   CAST(:live AS TEXT), CAST(:liveSince AS TIMESTAMPTZ),
+                   p.game_version, p.game_version_since,
+                   p.price_buy, p.price_sell, p.price_buy_avg, p.price_sell_avg,
+                   p.scu_buy, p.scu_sell, p.scu_sell_stock,
+                   p.scu_buy_avg, p.scu_sell_avg, p.scu_sell_stock_avg,
+                   p.inventory_grade_buy, p.inventory_grade_sell, p.container_sizes
+              FROM material_price p WHERE p.id IN (:priceIds)
+          ) incoming
+          LEFT JOIN LATERAL (
+            SELECT o.first_seen_at,
+                   ROW(o.material_price_id, o.terminal_id, o.material_id, o.reported_at,
+                       o.live_version, o.live_since, o.game_version, o.game_version_since,
+                       o.price_buy, o.price_sell, o.price_buy_avg, o.price_sell_avg,
+                       o.scu_buy, o.scu_sell, o.scu_sell_stock,
+                       o.scu_buy_avg, o.scu_sell_avg, o.scu_sell_stock_avg,
+                       o.inventory_grade_buy, o.inventory_grade_sell, o.container_sizes) AS quote
+              FROM trade_market_observation o
+             WHERE o.material_price_id = incoming.id
+             ORDER BY o.observation_id DESC LIMIT 1
+          ) previous ON previous.first_seen_at >= :since
+          WHERE incoming IS DISTINCT FROM previous.quote
+          """,
+      nativeQuery = true)
+  void keepMarketChanges(
+      @Param("priceIds") Collection<UUID> priceIds,
+      @Param("received") Instant received,
+      @Param("since") Instant since,
+      @Param("live") @Nullable String live,
+      @Param("liveSince") @Nullable Instant liveSince);
+
+  /**
+   * Removes market observations outside the receipt window.
+   *
+   * @param before the exclusive cutoff
+   * @return the number of deleted observations
+   */
+  @Modifying
+  @Query(
+      value = "DELETE FROM trade_market_observation WHERE first_seen_at < :before",
+      nativeQuery = true)
+  int deleteReceivedBefore(@Param("before") Instant before);
 
   /**
    * Deletes the reports from before a time.

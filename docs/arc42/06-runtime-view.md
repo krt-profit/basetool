@@ -609,7 +609,9 @@ Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
    last stop updates the anonymous daily range in the same transaction.
 6. **New data.** After the next price sync the room `traderoutes-data` makes the open page show "new
    prices – check route"; the route changes only on the member's click (REQ-TRADE-008,
-   REQ-TRADE-186).
+   REQ-TRADE-186). The same price chunks keep changed public quotes for offline comparison
+   ([ADR-0525](../adr/0525-uex-market-observations.md)). The price range job expires these
+   observations separately from the reports it uses to calculate ranges.
 
 Authority: [`trade-routes.md`](../specs/trade-routes.md),
 [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md),

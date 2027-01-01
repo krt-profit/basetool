@@ -219,7 +219,8 @@ class UexCommodityPriceSyncServiceTest {
     when(terminalRepository.findUexTerminalRefs()).thenReturn(List.of(ref(42, terminalId)));
     when(materialPriceRepository.findPriceKeyRefs())
         .thenReturn(List.of(pair(materialId, terminalId, priceId)));
-    when(materialPriceRepository.findAllById(List.of(priceId))).thenReturn(List.of(existing));
+    when(materialPriceRepository.lockForObservation(List.of(priceId)))
+        .thenReturn(List.of(existing));
     when(materialPriceRepository.save(any(MaterialPrice.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
