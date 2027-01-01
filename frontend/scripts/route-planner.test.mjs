@@ -69,16 +69,17 @@ const planner = ({ answers = {}, ...page } = {}) =>
 const READ_CHOICES = 'GET /api/proxy/trade-routes/choices';
 const READ_SHIPS = `${READ_CHOICES}/ships?summary=true`;
 
-test('both choice reads start before the map and planner modules are ready', async () => {
+test('both choice reads start with just the early module in the head', async () => {
     const template = new URL(
         '../src/main/resources/templates/traderoute/planner.html',
         import.meta.url,
     );
-    const early = readFileSync(template, 'utf8').split('/js/starmap/starmap-small-map.js')[0];
+    const early = readFileSync(template, 'utf8').split('</head>')[0];
     const entries = Array.from(
         early.matchAll(/th:src="@\{\/js\/traderoute\/([\w-]+)\.js\}"/g),
         ([, name]) => name,
     );
+    assert.deepEqual(entries, ['planner-choices']);
     const choices = later();
     const ships = later();
     const page = await planner({
