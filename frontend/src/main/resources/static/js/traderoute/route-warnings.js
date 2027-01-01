@@ -152,6 +152,22 @@ export function hasUnknownDemand({ stops = [] }) {
 }
 
 /**
+ * Lists quantities at risk by buyer and commodity.
+ *
+ * @param {Route} route the current plan
+ * @param {(stop: number, trade: ApiDto<'TradeRouteTrade'>) => number} [quantity] the open SCU
+ * @returns {string[]} the sales still relying on unconfirmed demand
+ */
+export function uncertainSales({ stops = [] }, quantity = (_, trade) => trade.scu ?? 0) {
+    return stops.flatMap(({ terminalName, trades = [] }, index) =>
+        trades.filter(unknownDemand).flatMap((trade) => {
+            const scu = quantity(index, trade);
+            return scu > 0 ? [`${decimal(scu)} SCU ${trade.commodityName} (${terminalName})`] : [];
+        }),
+    );
+}
+
+/**
  * Lists the warnings of a route.
  *
  * @param {TimelineSource} source what the route is drawn from
@@ -164,12 +180,7 @@ export function warningsOf(source) {
         own.map((trade) => ({ ...trade, terminalName })),
     );
     const dangerous = stops.filter(isDangerous);
-    const unknown = trades
-        .filter(unknownDemand)
-        .map(
-            ({ scu, commodityName, terminalName }) =>
-                `${decimal(scu ?? 0)} SCU ${commodityName} (${terminalName})`,
-        );
+    const unknown = uncertainSales(route);
     const stale = trades.filter(({ age }) => age === 'STALE');
     const care = trades.filter(
         ({ commodityId }) => (choices.commodity(commodityId)?.warnings ?? []).length > 0,

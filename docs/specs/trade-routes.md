@@ -1035,6 +1035,8 @@ Recorded in [ADR-0523](../adr/0523-limit-distinct-commodities-per-ship.md).
   The terminal's own inventory (`scu_sell_stock`) says nothing about the amount it will take.
   A missing or nonpositive forecast on a tradable side leaves demand unknown. Keep the opportunity
   subject to cargo, cash and member marks, and flag the quantity at risk at the destination.
+  A flight shows this warning before the current step, including after a replan. Count only open
+  sales from the current or next landing onward for the displayed ships.
   See [ADR-0524](../adr/0524-trade-route-demand-evidence.md).
 - Buy grade 1 and sell grade 7 never enter a route, nor does a side of grade 0, which the terminal
   does not trade (REQ-TRADE-003), whatever price UEX still lists for it.

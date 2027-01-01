@@ -81,6 +81,7 @@ public final class RouteSearch {
   private final boolean limitedProfitConvoy;
   private List<StopOrder> chains = List.of();
   private boolean cut;
+  private boolean comparison;
 
   /** The trades worth adding with both of their stops at once. */
   private Set<StopOrder> pairs = Set.of();
@@ -180,6 +181,17 @@ public final class RouteSearch {
   }
 
   /**
+   * Searches for a comparison when the primary search has already found an answer.
+   *
+   * @return the routes settled before the deadline
+   */
+  @NotNull
+  public SearchResult runComparison() {
+    comparison = true;
+    return run(_ -> {});
+  }
+
+  /**
    * Searches and returns the answers, the best first.
    *
    * @param progress takes every length of stops once it is searched, with the answers so far, which
@@ -217,14 +229,17 @@ public final class RouteSearch {
 
   /**
    * Turns the candidates into answers, each planned so that every ship pays for its own cargo. A
-   * search told to stop goes on until it has one.
+   * primary search told to stop goes on until it has one.
    *
    * @param size the length of stops searched so far
    * @param progress takes the length and the answers
    */
   private void settle(int size, @NotNull BiConsumer<Integer, List<EvaluatedRoute>> progress) {
     for (EvaluatedRoute candidate : candidates.inOrder()) {
-      if (isCut() && !answers.isEmpty()) {
+      if (isCut() && comparison) {
+        break;
+      }
+      if (cut && !answers.isEmpty()) {
         if (candidate.payable() && answers.improvedBy(candidate) && isBusy(candidate)) {
           answers.offer(candidate);
         }

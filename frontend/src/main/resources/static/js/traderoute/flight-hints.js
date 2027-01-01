@@ -21,11 +21,38 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { routeOf } from '/js/traderoute/flight-source.js';
+import { isTicked, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
+import { uncertainSales } from '/js/traderoute/route-warnings.js';
 import { flightKey } from '/js/traderoute/flight-text.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightScene } from '/js/traderoute/flight-state.js' */
+
+/**
+ * Warns before the current step about open sales with unknown demand.
+ *
+ * @param {FlightScene} scene the current flight and selected ship
+ * @returns {KrtHtml | null} the quantities still to sell, when any are at risk
+ */
+export function flightDemand({ flight, ship }) {
+    const { target } = placeOf(flight);
+    const open = uncertainSales(flight.route ?? {}, (stop, trade) => {
+        if (stop < target) return 0;
+        return jobsAt(flight, stop, ship)
+            .filter(
+                (job) =>
+                    job.side === 'SALE' && job.commodityId === trade.commodityId && !isTicked(job),
+            )
+            .reduce((sum, job) => sum + (job.plannedScu ?? 0), 0);
+    });
+    return open.length
+        ? krtHtml`<div class="alert alert-warning flight-hint" data-flight-hint="demand"><p>${routeText(
+              'flight.demand',
+              open.join(', '),
+          )}</p></div>`
+        : null;
+}
 
 /**
  * Renders the hints. Nothing changes the flight before the member asks for it.

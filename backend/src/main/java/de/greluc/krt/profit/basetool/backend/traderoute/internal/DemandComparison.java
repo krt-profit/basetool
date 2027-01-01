@@ -73,7 +73,7 @@ final class DemandComparison {
                 legs,
                 SearchEffort.THOROUGH.withAnswers(COMPARISON_SETS),
                 stopped)
-            .run(_ -> {});
+            .runComparison();
     Set<UUID> winner = terminals(routes.getFirst());
     List<RoutePlan> result = new ArrayList<>(routes);
     for (RoutePlan comparison : comparisons.routes()) {

@@ -30,7 +30,7 @@ import { replannedCard } from '/js/traderoute/flight-card.js';
 import { conflictBanner } from '/js/traderoute/flight-conflict.js';
 import { FlightEditor } from '/js/traderoute/flight-editor.js';
 import { flightHead } from '/js/traderoute/flight-head.js';
-import { flightHints } from '/js/traderoute/flight-hints.js';
+import { flightDemand, flightHints } from '/js/traderoute/flight-hints.js';
 import { legStep, nextStops } from '/js/traderoute/flight-leg.js';
 import { FlightNews } from '/js/traderoute/flight-news.js';
 import { outcomeText } from '/js/traderoute/flight-outcome.js';
@@ -505,7 +505,7 @@ export class FlightView {
         const card = replanned && replannedCard(replanned, scene);
         if (adjusting) return adjustStep(scene, card);
         const step = placeOf(flight).onLeg ? legStep(scene) : stopStep(scene);
-        return krtHtml`${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}${this.onMap(flight)}`;
+        return krtHtml`${flightDemand(scene)}${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}${this.onMap(flight)}`;
     }
 
     /**
