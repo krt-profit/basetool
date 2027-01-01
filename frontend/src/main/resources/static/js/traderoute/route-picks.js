@@ -26,7 +26,7 @@ import { keep } from '/js/traderoute/route-request.js';
 import { terminalLabel } from '/js/traderoute/route-terminal-label.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RouteChoices, TerminalChoice } from '/js/traderoute/route-choices.js' */
+/** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
 /** How many options a picker lists at once. */
@@ -52,35 +52,34 @@ const LISTS = {
 };
 
 /**
- * Renders the options of the terminals.
+ * Builds each option once, adding whole places only to the filters.
  *
  * @param {RouteChoices} choices the choices
- * @param {string | null} chosen the chosen terminal
- * @param {boolean} places whether each place with several terminals is offered as a whole
- * @returns {KrtHtml} the options
+ * @returns {{ terminal: KrtHtml[], commodity: KrtHtml[], endpoints: KrtHtml[] }} the lists
  */
-export function terminalOptions(choices, chosen, places) {
-    /** @type {Set<string>} */
-    const offered = new Set();
-    const whole = (/** @type {TerminalChoice} */ terminal) => {
-        const { placeId } = terminal;
-        if (!places || !placeId || offered.has(placeId)) return null;
-        offered.add(placeId);
-        const count = choices.ofPlace(terminal).length;
-        return count > 1
-            ? krtHtml`<option value="${PLACE}${terminal.id}">${routeText(
-                  'option.place',
-                  terminal.placeName ?? terminal.name ?? '',
-                  count,
-              )}</option>`
-            : null;
-    };
-    return krtHtml`${choices.terminals.map(
-        (terminal) =>
-            krtHtml`${whole(terminal)}<option value="${terminal.id}"${
-                terminal.id === chosen ? krtHtml` selected` : ''
-            }>${terminalLabel(terminal)}</option>`,
-    )}`;
+function pickerOptions(choices) {
+    /** @type {KrtHtml[]} */
+    const endpoints = [];
+    /** @type {KrtHtml[]} */
+    const terminal = [];
+    for (const entry of choices.terminals) {
+        const group = choices.ofPlace(entry);
+        if (group.length > 1 && group[0] === entry) {
+            const place = routeText(
+                'option.place',
+                entry.placeName ?? entry.name ?? '',
+                group.length,
+            );
+            terminal.push(krtHtml`<option value="${PLACE}${entry.id}">${place}</option>`);
+        }
+        const option = krtHtml`<option value="${entry.id}">${terminalLabel(entry)}</option>`;
+        terminal.push(option);
+        endpoints.push(option);
+    }
+    const commodity = choices.commodities.map(
+        ({ id, name }) => krtHtml`<option value="${id}">${name}</option>`,
+    );
+    return { terminal, commodity, endpoints };
 }
 
 /** Fills the pickers of a form and keeps their chips in step with the draft. */
@@ -101,24 +100,15 @@ export class RoutePicks {
      * @param {RouteDraft} draft the draft
      */
     fill(draft) {
+        const options = pickerOptions(this.choices);
         for (const field of this.fields('[data-route-pick]')) {
             const list = LISTS[field.dataset.routePick ?? ''];
-            const options =
-                list.of === 'terminal'
-                    ? terminalOptions(this.choices, null, true)
-                    : this.choices.commodities.map(
-                          ({ id, name }) => krtHtml`<option value="${id}">${name}</option>`,
-                      );
-            this.search(field, options, routeText(`pick.${list.of}`));
+            this.search(field, options[list.of], routeText(`pick.${list.of}`));
         }
         for (const field of this.fields('[data-route-end]')) {
             const chosen =
                 field.dataset.routeEnd === 'start' ? draft.startTerminalId : draft.endTerminalId;
-            this.search(
-                field,
-                terminalOptions(this.choices, chosen, false),
-                routeText('pick.anyTerminal'),
-            );
+            this.search(field, options.endpoints, routeText('pick.anyTerminal'), chosen);
         }
         this.renderChips(draft);
     }
@@ -154,11 +144,13 @@ export class RoutePicks {
      * Sets the options of a field and makes it searchable.
      *
      * @param {HTMLSelectElement} field the field
-     * @param {KrtHtml | KrtHtml[]} options its options
+     * @param {KrtHtml[]} options its options
      * @param {string} empty the text of the empty option
+     * @param {string | null} [chosen] the initial endpoint
      */
-    search(field, options, empty) {
+    search(field, options, empty, chosen) {
         krtHtml.set(field, krtHtml`<option value="">${empty}</option>${options}`);
+        if (chosen && this.choices.terminal(chosen)) field.value = chosen;
         field.disabled = false;
         krtSearchableSelect(field, { maxResults: LISTED, noResultsText: routeText('pick.none') });
     }

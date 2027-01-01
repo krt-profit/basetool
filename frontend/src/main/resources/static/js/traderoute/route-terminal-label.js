@@ -31,14 +31,12 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @returns {string} the line
  */
 export function terminalLabel({ name, locationKind, starSystemName, danger, bugs }) {
-    const mean = (/** @type {{ value?: number } | null | undefined} */ rating) =>
-        rating?.value === undefined ? null : decimal(rating.value, 1);
     return [
         name,
         routeText(`kind.${locationKind}`),
         starSystemName,
-        mean(danger) && routeText('option.danger', /** @type {string} */ (mean(danger))),
-        mean(bugs) && routeText('option.bugs', /** @type {string} */ (mean(bugs))),
+        danger?.value !== undefined && routeText('option.danger', decimal(danger.value, 1)),
+        bugs?.value !== undefined && routeText('option.bugs', decimal(bugs.value, 1)),
     ]
         .filter(Boolean)
         .join(' · ');

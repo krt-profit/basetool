@@ -615,6 +615,7 @@
       "traderoute/own-dialog.js",
       "traderoute/page-notice.js",
       "traderoute/personal-lists.js",
+      "traderoute/planner-choices.js",
       "traderoute/rating-markup.js",
       "traderoute/rating-objects.js",
       "traderoute/rating-pages.js",
