@@ -1443,6 +1443,18 @@ each ranking are still planned exactly, so the answer holds what was found.
   it, `-ProuteMargin=<percent>` for a safety margin) on a locally fetched live snapshot reports n = 2…10 and every building block on a
   10-stop route, with one ship and with a 10-ship convoy, the build start and the onward estimate. It
   reports and does not gate CI.
+- The [offline market comparison](../research/trade-route-comparison.md) tests forecasts against
+  later reports, separately from search quality. It reads a local export of public observations
+  in first-seen order per terminal and commodity. Separate live version and cutover, side, age of
+  the last report and time to the planned trade. Use only information available at planning time.
+  Keep a correction for subsequent decisions without replacing earlier forecasts or outcomes.
+- Compare the expected price (REQ-DATA-030), last price and short median on the same samples.
+  Compare the latest available supply with additional lower-quartile and minimum caps on three
+  to five distinct reports. Show adverse price errors, missing and covered SCU, skipped plans,
+  observed outcomes and gaps in coverage. A destination forecast never proves a sale.
+- The [local flight worksheet](../research/trade-flight.csv) is voluntary and separate from the
+  comparison. Measure time, costs, partial fills and remaining cargo in the game before proposing
+  a change to the planner. Neither task changes ranking, margins, exclusions or the live service.
 
 **Acceptance**
 
@@ -1450,8 +1462,10 @@ each ranking are still planned exactly, so the answer holds what was found.
 - [x] The exhaustive comparison covers cash-limited convoys whose best route loses the pooled
   ranking or whose two-stop trades fall outside the ordinary beam. Linked-trade examples
   also cover a purchase beyond the whole starting budget and unaffordable hourly finalists.
+- [x] Synthetic comparisons isolate late corrections, missing quantities, sparse reports, patch
+  boundaries and different horizons. Replaying a market calls no external service.
 
-**Enforced by:** `SearchQualityTest`, `RouteSearchTest`, `SearchCeilingTest`
+**Enforced by:** `SearchQualityTest`, `RouteSearchTest`, `SearchCeilingTest`, `MarketComparisonTest`
 
 ### Inputs and trading lists
 
