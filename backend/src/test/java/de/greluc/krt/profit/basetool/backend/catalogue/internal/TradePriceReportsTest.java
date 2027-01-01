@@ -284,6 +284,28 @@ class TradePriceReportsTest {
     assertThat(observations()).isZero();
   }
 
+  @Test
+  void aNewWindowStartsOnReceiptEvenIfTheExpiryJobHasNotRunYet() {
+    lastReport(NOW, "90");
+    reports.keepLastReportsOf(List.of(price), LiveGameVersion.UNKNOWN);
+    Instant boundary = NOW.plus(Duration.ofDays(30));
+    reportsAt(boundary).keepLastReportsOf(List.of(price), LiveGameVersion.UNKNOWN);
+    assertThat(observations()).isOne();
+
+    Instant next = boundary.plusSeconds(1);
+    reportsAt(next).keepLastReportsOf(List.of(price), LiveGameVersion.UNKNOWN);
+    assertThat(observations()).isEqualTo(2);
+
+    reportsAt(next.plusSeconds(1)).deleteExpired();
+    assertThat(observations()).isOne();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT first_seen_at FROM trade_market_observation WHERE material_price_id = ?",
+                Timestamp.class,
+                price))
+        .isEqualTo(Timestamp.from(next));
+  }
+
   private int observations() {
     return rowsOf("trade_market_observation");
   }

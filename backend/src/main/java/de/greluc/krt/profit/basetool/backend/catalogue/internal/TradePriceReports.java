@@ -53,8 +53,9 @@ public class TradePriceReports {
   public void keepLastReportsOf(@NotNull Collection<UUID> priceIds, @NotNull LiveGameVersion live) {
     if (!priceIds.isEmpty()) {
       Instant received = clock.instant();
-      reports.keepLastReports(priceIds, received.minus(KEPT));
-      reports.keepMarketChanges(priceIds, received, live.name(), live.seenAt());
+      Instant since = received.minus(KEPT);
+      reports.keepLastReports(priceIds, since);
+      reports.keepMarketChanges(priceIds, received, since, live.name(), live.seenAt());
     }
   }
 

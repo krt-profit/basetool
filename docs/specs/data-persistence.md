@@ -1922,7 +1922,9 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   and start, the live version and start known to the price job, and when this state first became
   available here. The hourly feed alone does not establish a build for each report.
   A correction under the same report time adds a state. Comparing to the last state in receipt
-  order also keeps a return to a previous value. An unchanged poll adds nothing.
+  order also keeps a return to a previous value. An unchanged poll adds nothing up to and
+  including 30 days after first receipt. After that the next accepted quote starts a new
+  window even if the range job has yet to remove the expired state.
   Unusable rows and the sweep of missing listings contribute no observation. A partial import
   keeps only committed chunks. No member, flight, account or reporter data enter this history.
   The range job removes states first received more than 30 days ago before its network calls.

@@ -61,10 +61,11 @@ interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
   void keepLastReports(@Param("priceIds") Collection<UUID> priceIds, @Param("since") Instant since);
 
   /**
-   * Compares a flushed price chunk with its latest observation per row, retaining nulls and zeros.
+   * Compares each flushed price with its latest observation while that receipt is in the window.
    *
    * @param priceIds locked or newly inserted price rows
    * @param received when the chunk first saw this state
+   * @param since the oldest receipt that still counts
    * @param live live version known to the price job
    * @param liveSince start of that version's uninterrupted run
    */
@@ -91,22 +92,24 @@ interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
               FROM material_price p WHERE p.id IN (:priceIds)
           ) incoming
           LEFT JOIN LATERAL (
-            SELECT o.material_price_id, o.terminal_id, o.material_id, o.reported_at,
-                   o.live_version, o.live_since, o.game_version, o.game_version_since,
-                   o.price_buy, o.price_sell, o.price_buy_avg, o.price_sell_avg,
-                   o.scu_buy, o.scu_sell, o.scu_sell_stock,
-                   o.scu_buy_avg, o.scu_sell_avg, o.scu_sell_stock_avg,
-                   o.inventory_grade_buy, o.inventory_grade_sell, o.container_sizes
+            SELECT o.first_seen_at,
+                   ROW(o.material_price_id, o.terminal_id, o.material_id, o.reported_at,
+                       o.live_version, o.live_since, o.game_version, o.game_version_since,
+                       o.price_buy, o.price_sell, o.price_buy_avg, o.price_sell_avg,
+                       o.scu_buy, o.scu_sell, o.scu_sell_stock,
+                       o.scu_buy_avg, o.scu_sell_avg, o.scu_sell_stock_avg,
+                       o.inventory_grade_buy, o.inventory_grade_sell, o.container_sizes) AS quote
               FROM trade_market_observation o
              WHERE o.material_price_id = incoming.id
              ORDER BY o.observation_id DESC LIMIT 1
-          ) previous ON TRUE
-          WHERE incoming IS DISTINCT FROM previous
+          ) previous ON previous.first_seen_at >= :since
+          WHERE incoming IS DISTINCT FROM previous.quote
           """,
       nativeQuery = true)
   void keepMarketChanges(
       @Param("priceIds") Collection<UUID> priceIds,
       @Param("received") Instant received,
+      @Param("since") Instant since,
       @Param("live") @Nullable String live,
       @Param("liveSince") @Nullable Instant liveSince);
 
