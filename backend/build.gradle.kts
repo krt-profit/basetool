@@ -255,6 +255,21 @@ tasks.register<JavaExec>("measureRouteSearch") {
   maxHeapSize = "1g"
 }
 
+tasks.register<JavaExec>("compareRouteForecasts") {
+  group = "verification"
+  description =
+    "Compares trade route forecasts with later quotes from a local -ProuteObservations=<file>."
+  dependsOn(tasks.named("testClasses"))
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set("de.greluc.krt.profit.basetool.backend.traderoute.internal.MarketComparison")
+  args(
+    providers.gradleProperty("routeObservations").getOrElse(""),
+    providers.gradleProperty("routeEtaMinutes").getOrElse("60"),
+    providers.gradleProperty("routeToleranceMinutes").getOrElse("15"),
+    providers.gradleProperty("routeHoldScu").getOrElse("256"),
+  )
+}
+
 tasks.register<Test>(moduleDocumentationTask) {
   group = "documentation"
   description =
