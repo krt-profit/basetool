@@ -98,7 +98,7 @@ the [Ansible 15.1.0 wheel on PyPI](https://pypi.org/project/ansible/15.1.0/#file
 as a source archive. Only the locked collections' runtime files, manifests and licenses
 enter the image. Its other collections and Python dependencies are excluded. The separate
 [`ansible-lint.txt` lock](../.github/requirements/ansible-lint.txt) supplies the Python
-dependencies. The supported Linux/amd64 controller uses Python 3.14, ansible-core 2.22.1
+dependencies. The supported Linux/amd64 controller uses Python 3.15, ansible-core 2.22.1
 and ansible-lint 26.11.1. Update this combination with the lock and the pinned base.
 
 1. In a review branch, select an independently verified wheel and record its SHA-256 and
@@ -121,7 +121,7 @@ and ansible-lint 26.11.1. Update this combination with the lock and the pinned b
 **Python.** Change the reviewed direct pin in the relevant [input](../.github/requirements/)
 and rerun the exact `uv pip compile` command from its lock header. Review the resolved versions
 and wheel hashes together. Run the [installer](../.github/actions/setup-python-tools/install.py)
-with CPython 3.14, a profile (`pyyaml`, `zizmor` or `edge`) and a new destination. Run
+with CPython 3.15, a profile (`pyyaml`, `zizmor` or `edge`) and a new destination. Run
 `.github/scripts/test_ci_tools.py` with that environment's Python for the `pyyaml` profile.
 The edge test uses an unprivileged user in its pinned [Python image](../scripts/check-edge-firewall.sh)
 and combines the PyYAML and Jinja2 locks. Move the image index digest, the setup action's

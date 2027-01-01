@@ -2990,7 +2990,7 @@ that has no entry at all, before it is used.
   with how each one moves.
 - **CI Python tooling uses a fresh environment.** Every PyYAML consumer, including Compose
   generation and the edge test renderer, and the zizmor job use clean virtual environments
-  with wheel-only installs under `--require-hashes`. The CI tool installer checks CPython 3.14
+  with wheel-only installs under `--require-hashes`. The CI tool installer checks CPython 3.15
   against the lock policy, direct versions against their inputs and package locations against
   the environment. Setup failure blocks consumers, including steps that normally keep running
   after another check fails.

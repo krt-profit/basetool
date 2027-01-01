@@ -76,10 +76,10 @@ class CiToolsTest(unittest.TestCase):
         action = yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))
         runtime, bootstrap = action["runs"]["steps"]
         self.assertRegex(runtime["uses"], r"^actions/setup-python@[a-f0-9]{40}$")
-        self.assertEqual(runtime["with"]["python-version"], "3.14")
+        self.assertEqual(runtime["with"]["python-version"], "3.15")
         self.assertNotIn("cache", runtime["with"])
         self.assertIn(" -I ", bootstrap["run"])
-        with patch.object(sys, "version_info", (3, 13)), self.assertRaises(SystemExit):
+        with patch.object(sys, "version_info", (3, 14)), self.assertRaises(SystemExit):
             install.require_runtime()
         install.require_runtime()
         install.verify_environment(Path(sys.prefix).resolve(), ("pyyaml",))
@@ -87,7 +87,7 @@ class CiToolsTest(unittest.TestCase):
             source = (install.REQUIREMENTS / f"{tool}.in").read_text(encoding="utf-8").strip()
             lock = (install.REQUIREMENTS / f"{tool}.txt").read_text(encoding="utf-8")
             self.assertRegex(source, rf"^{tool}==[0-9]+\.[0-9]+\.[0-9]+$")
-            self.assertIn("--python-version 3.14 ", lock.splitlines()[1])
+            self.assertIn("--python-version 3.15 ", lock.splitlines()[1])
             self.assertIn(f"\n{source} ", lock)
             self.assertIn("--hash=sha256:", lock)
 

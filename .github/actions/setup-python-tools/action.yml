@@ -1,5 +1,5 @@
 name: Install locked CI Python tools
-description: Use a new CPython 3.14 environment for each hash-checked tool set (REQ-OPS-034).
+description: Use a new CPython 3.15 environment for each hash-checked tool set (REQ-OPS-034).
 
 inputs:
   profile:
@@ -13,7 +13,7 @@ runs:
       id: runtime
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
       with:
-        python-version: '3.14'
+        python-version: '3.15'
         update-environment: 'false'
 
     - name: Install and verify the locked wheels
