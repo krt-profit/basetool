@@ -18,6 +18,17 @@ updates:
     commit-message:
       prefix: "chore(actions)"
 
+  - package-ecosystem: cargo
+    directory: /healthcheck
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore(cargo)"
+
   - package-ecosystem: docker
     directory: /docker/app
     ignore:

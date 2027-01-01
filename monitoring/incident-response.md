@@ -644,6 +644,23 @@ More than 5 % of the navigation preference and dashboard requests (`/api/v1/navi
 
 The heap has been above 90 % of its max, or GC pauses have taken more than 20 % of wall time, for 10 minutes — the collector is thrashing and latency degrades. Read the heap and allocation panels on `03`; a steady climb after a deploy is a leak, not a sizing problem.
 
+#### Backend pause diagnostics
+
+Read the [failure phase](../healthcheck/README.md#failure-phases) and UTC start and end
+from the container health history. In Grafana Explore, select Loki and narrow the range
+to the incident. Filter the backend JVM stream with this query.
+
+```logql
+{app="backend-stdout"} |~ "\\[safepoint|GC\\([0-9]+\\)"
+```
+
+Match a GC ID within one JVM using UTC and uptime. A reset of uptime starts a new timeline.
+The GC summary gives pause duration. The CPU line gives user, system and elapsed seconds.
+Divide user plus system by elapsed time to estimate the number of busy cores during that
+pause. The safepoint line gives the JVM stop time in nanoseconds. Compare its end timestamp
+and total duration with the check interval. A pause can sit inside the safepoint, so adding
+the two durations double counts time. Use `backend-migrate-stdout` for the migration job.
+
 ### JvmThreadsHigh
 
 More than 1638 live threads — 80 % of the JVM containers' `PidsLimit=2048`. At the cap the JVM cannot create native threads (`JvmNativeThreadExhaustion`). A steady climb is a thread leak: take a thread dump (`jcmd <pid> Thread.print` through `podman exec` — a gated write on production) or compare the thread-state panels on `03`.

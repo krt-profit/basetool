@@ -12,7 +12,17 @@ from dataclasses import dataclass
 from http.client import HTTPSConnection
 from pathlib import Path
 
-from evidence_inputs import ARCHIVE, BASE_LOCK, BOMS, REPO, SOURCE, expected, sha256
+from evidence_inputs import (
+    APP_RECIPE,
+    ARCHIVE,
+    BASE_LOCK,
+    BOMS,
+    HEALTHCHECK,
+    REPO,
+    SOURCE,
+    expected,
+    sha256,
+)
 from maintenance_inputs import (
     INVENTORIES,
     MAX_INVENTORY_BYTES,
@@ -202,7 +212,7 @@ class Publication:
 
 def public_inputs() -> dict[str, bytes]:
     """Collect only reviewed public files from the pristine merge checkout."""
-    paths = SOURCE | BOMS
+    paths = SOURCE | BOMS | HEALTHCHECK
     if Path(BASE_LOCK).is_file():
         paths.update({BASE_LOCK, ".github/workflows/base-images.yml"})
     files = {}
@@ -220,7 +230,7 @@ def public_inputs() -> dict[str, bytes]:
 
 def release_files(root: Path, inputs: dict[str, bytes]) -> dict[str, bytes]:
     """Import only the expected data from the read-only collector."""
-    required = expected(inputs.get(BASE_LOCK)) - inputs.keys()
+    required = expected(inputs.get(BASE_LOCK), inputs[APP_RECIPE]) - inputs.keys()
     staged = read_files(root / "proofs", {Path(path) for path in required}, MAX_INVENTORY_BYTES)
     return inputs | {path.as_posix(): data for path, data in staged.items()}
 

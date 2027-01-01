@@ -1,6 +1,10 @@
 
 **/keystore.p12
 **/*.p12
+!docker/test-tls/basetool-test-backend.p12
+!docker/test-tls/basetool-test-frontend.p12
+!docker/test-tls/basetool-test-ingest.p12
+!docker/test-tls/basetool-test-truststore.p12
 **/*.jks
 **/*.pem
 **/*.key

@@ -26,6 +26,8 @@ IMAGES_BY_PATH = (
     ("frontend/build.gradle.kts", ("frontend",)),
     (WIRE_RECORDS, ("frontend",)),
     ("docker/app/", APPS),
+    ("healthcheck/", APPS),
+    ("scripts/healthcheck-notices.py", APPS),
     ("docker/keycloak-server/", ("keycloak",)),
     ("docker/sandbox/keycloak/", ("keycloak",)),
     ("docker/sandbox/SANDBOX", APPS),
@@ -77,6 +79,7 @@ def selftest() -> int:
         ("frontend build", ["frontend/build.gradle.kts", "README.md"], 1),
         ("realm", ["docker/sandbox/keycloak/realm-basetool.json"], 1),
         ("marker file", ["docker/sandbox/SANDBOX"], 3),
+        ("native readiness probe", ["healthcheck/Cargo.lock"], 3),
         ("both Dockerfiles", ["docker/sandbox/app.Dockerfile", "docker/keycloak-server/x"], 4),
         ("no known path", ["README.md"], 8),
     ]

@@ -273,7 +273,7 @@ x-backend: &backend-template
     SERVER_SSL_KEY_STORE_PASSWORD: ${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}
     INTERNAL_TLS_TRUSTSTORE: ${INTERNAL_TLS_TRUSTSTORE:-file:/run/secrets/internal-truststore.p12}
     INTERNAL_TLS_TRUSTSTORE_PASSWORD: ${INTERNAL_TLS_TRUSTSTORE_PASSWORD:-${SERVER_SSL_KEY_STORE_PASSWORD:?SERVER_SSL_KEY_STORE_PASSWORD must be set in .env}}
-    JAVA_TOOL_OPTIONS: &backend-java-options -XX:+UseContainerSupport -XX:+UseG1GC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=57.0 -XX:InitialRAMPercentage=35.0 ${BASETOOL_EXTRA_JAVA_OPTS:-}
+    JAVA_TOOL_OPTIONS: &backend-java-options -XX:+UseContainerSupport -XX:+UseG1GC -XX:+UseCompactObjectHeaders -XX:MaxRAMPercentage=57.0 -XX:InitialRAMPercentage=35.0 -Xlog:gc=info,gc+cpu=info,gc+task=info,gc+phases=info,safepoint=info:stdout:utctime,uptimemillis,level,tags ${BASETOOL_EXTRA_JAVA_OPTS:-}
   volumes:
     - /var/log/basetool/backend:/app/logs
     - ${BASETOOL_BACKEND_KEYSTORE_HOST_PATH:-${BASETOOL_KEYSTORE_HOST_PATH:-./keystore.p12}}:/run/secrets/keystore.p12:ro

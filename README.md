@@ -363,7 +363,8 @@ provider JAR, OTP claim for test admins and matching credentials together. Its
 - **`keycloak-theme/krt-theme`** — custom Keycloak login + account UI theme.
 - **`logging-support`** — the one `LogSafe`, PII-masking layout/encoder and parse-failure descriptor (`ParseFailures`) all three applications ship and log through (ADR-0205).
 - **`technical-support`** — shared input normalization, decimal limits, exact integer binding and observation privacy (ADR-0366).
-- **`tls-support`** — the internal mutual-TLS contract the applications ship: the TLS 1.3 / HTTP/2 client, the service allow-lists of their ports and the container health probe (REQ-SEC-093, ADR-0439).
+- **`tls-support`** — the internal TLS 1.3 / HTTP/2 client, port-specific service allow-lists and Java development probe (REQ-SEC-093, ADR-0439).
+- **[`healthcheck`](healthcheck/README.md)** — one Rust readiness probe for the three production application containers. Compare its [failure phase](healthcheck/README.md#failure-phases) with [backend GC and safepoint timings](monitoring/incident-response.md#backend-pause-diagnostics). Run `./gradlew healthcheckCheck` with Docker to verify it ([ADR-0527](docs/adr/0527-native-readiness-probe.md)).
 - **`test-support`** — test-only helper library shared by the backend and frontend anonymous-surface sweeps; never shipped.
 - **`scripts`** — server-side operations layer (deploy, env rendering, Quadlet generation, backup and restore drill, cleanup, host metrics) plus their systemd/logrotate units, and the CI gate scripts (`check-*`) with their self-tests.
 - **`quadlet`** — the generated Quadlet units (`systemd/`) and per-service env templates (`env.d/`); regenerate with `scripts/generate-quadlet.py`, never edit by hand.
@@ -401,7 +402,7 @@ use the application variable where its name differs. Defaults below identify the
 | `BASETOOL_TRUSTSTORE_HOST_PATH` | Host path mounted at `/run/secrets/truststore.p12`. Build it from the JVM anchors plus your cert. | same file as the keystore (the Quadlet units: the CA-only `/etc/basetool/secrets/tls/truststore.p12`, REQ-SEC-070) |
 | `BASETOOL_KEYSTORE_HOST_PATH` | Shared Compose fallback for the three application keystores, Keycloak's HTTPS keystore and both truststore mounts. The test overlay binds its own per-service application keystores. | `./keystore.p12` |
 | `BASETOOL_BACKEND_KEYSTORE_HOST_PATH` / `BASETOOL_FRONTEND_KEYSTORE_HOST_PATH` / `BASETOOL_INGEST_KEYSTORE_HOST_PATH` / `BASETOOL_KEYCLOAK_KEYSTORE_HOST_PATH` | Each service's own keystore, mounted at `/run/secrets/keystore.p12` (REQ-SEC-070). The generated Quadlet units mount `/etc/basetool/secrets/tls/<service>.p12` ([`deployment.md` → *Internal TLS*](docs/deployment.md#internal-tls-per-service-certificates-from-a-private-ca)). | `BASETOOL_KEYSTORE_HOST_PATH` |
-| `BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH` | Host path mounted at `/run/secrets/internal-truststore.p12`: the trust anchors for the internal SSL bundles and Keycloak's Discord account-existence precheck. Quadlet mounts `/etc/basetool/secrets/tls/truststore.p12` here. | `BASETOOL_KEYSTORE_HOST_PATH` |
+| `BASETOOL_INTERNAL_TRUSTSTORE_HOST_PATH` | CA-only store for internal SSL, the production readiness probes and Keycloak's Discord precheck. Quadlet mounts `/etc/basetool/secrets/tls/truststore.p12` at `/run/secrets/internal-truststore.p12`. Production Compose must set the separate CA-only file explicitly. | Compose falls back to `BASETOOL_KEYSTORE_HOST_PATH`, which fails the production probe if it contains a key. |
 | `BASETOOL_INTERNAL_TLS_HOST_DIR` | Directory of the PEM leaves and `ca.crt` the databases, Redis, the edge, the monitoring processes and the database clients mount for mutual TLS 1.3 (REQ-SEC-093); file names as in [`deployment.md` → *Internal TLS*](docs/deployment.md#internal-tls-per-service-certificates-from-a-private-ca). The Quadlet units mount `/etc/basetool/secrets/tls`. | `./tls` |
 | `INTERNAL_TLS_TRUSTSTORE` / `INTERNAL_TLS_TRUSTSTORE_PASSWORD` | Spring resource and password for the internal TLS bundles in `prod`. | Compose/Quadlet: `file:/run/secrets/internal-truststore.p12`. Standalone: `SERVER_SSL_KEY_STORE` or `classpath:keystore.p12`. Password: `SERVER_SSL_KEY_STORE_PASSWORD` |
 | `INTERNAL_TLS_VERIFY_HOSTNAME` | `true` makes the frontend's backend client, its readiness probe and the ingest relay verify the backend's hostname on top of the pinned anchor (REQ-SEC-070). Host `.env`, rendered into `env.d`; `dev`/`test` ignore it. | `true` in compose, the units and both jars (the ingest `dev` profile opts out) |
@@ -678,5 +679,6 @@ checks share the installed-file inventory.
 
 The `technical-support` runtime library owns shared input normalization, decimal limits, exact
 integer binding and observation privacy. Each application registers its own adapters (ADR-0366). The internal
-mutual-TLS client, the handshake allow-lists and the container health probe live in the narrow
-`tls-support` runtime library; each application decides which services its ports admit (ADR-0439).
+mutual-TLS client and the handshake allow-lists live in the `tls-support` runtime library.
+Each application decides which services its ports admit (ADR-0439). The shared Rust readiness
+probe checks the production management connectors (ADR-0527).

@@ -15,6 +15,8 @@ on:
       - keycloak-spi/lombok.config
       - .dockerignore
       - docker/app/**
+      - healthcheck/**
+      - scripts/healthcheck-notices.py
       - docker/keycloak-server/**
       - .github/actions/build-e2e-images/**
       - .github/actions/setup-buildx/**

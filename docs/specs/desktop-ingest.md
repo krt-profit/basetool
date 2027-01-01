@@ -168,10 +168,10 @@ internet-unreachable — the gateway reaches it over the internal network only.
   certificate **verified** against the upstream CA via `include/upstream-tls.conf`,
   `proxy_ssl_name ingest`). The shared `SERVER_SSL_KEY_STORE` env vars feed **both** the server
   connector and the `backend-trust` truststore. The container healthcheck (the Quadlet `HealthCmd`
-  in `quadlet/systemd/ingest.container`; the image `HEALTHCHECK` probes the app port of a dev-profile
-  container) runs the Java TLS probe `/app/healthcheck` against
-  `https://localhost:11272/actuator/health/readiness` on the management port: it verifies the
-  server against the keystore's CA and presents the gateway's own certificate (REQ-SEC-093). The
+  in `quadlet/systemd/ingest.container` and the production Compose override) runs the native Rust TLS probe
+  `/app/healthcheck` against `https://localhost:11272/actuator/health/readiness` on the management
+  port. It verifies the gateway leaf against the internal CA-only store and presents its own
+  certificate (REQ-SEC-093). The image default is the dev-only application-port probe. The
   connector scheme and the edge's upstream scheme must stay aligned — a mismatch
   makes the proxy return a bare 400.
 - [x] The relay and the gateway's token grant are blocking `RestClient` calls on the JDK HTTP client

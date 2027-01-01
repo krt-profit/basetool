@@ -31,6 +31,7 @@ COPY logging-support/src/main/ logging-support/src/main/
 COPY technical-support/src/main/ technical-support/src/main/
 COPY tls-support/src/main/ tls-support/src/main/
 COPY frontend/oss-bundled-components.json frontend/oss-bundled-components.json
+COPY healthcheck/oss-components.json healthcheck/oss-components.json
 COPY backend/src/main/resources/api/openapi.json backend/src/main/resources/api/openapi.json
 
 RUN ./gradlew ":${MODULE}:bootJar" ${APP_VERSION:+-PappVersion=$APP_VERSION} --no-daemon --no-configuration-cache
@@ -55,6 +56,28 @@ RUN if [ "$MODULE" = backend ]; then \
     fi
 RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
+FROM rust:1.101.0-alpine@sha256:8d4d01b8a90fa378730b35ca7a07c6dae02c95a3b4ca5e4905807206f26ae997 AS healthcheck-source
+WORKDIR /work/healthcheck
+RUN apk add --no-cache build-base=~0.5 cmake=~4.3 perl=~5.44 linux-headers=~7.2 python3=~3.14
+COPY healthcheck/Cargo.toml healthcheck/Cargo.lock ./
+COPY healthcheck/src/ src/
+RUN cargo fetch --locked
+COPY scripts/healthcheck-notices.py /work/healthcheck-notices.py
+
+FROM healthcheck-source AS healthcheck-verified
+COPY healthcheck/oss-components.json ./
+RUN --network=none python3 /work/healthcheck-notices.py --check oss-components.json > THIRD-PARTY-NOTICES
+
+FROM healthcheck-verified AS healthcheck-check
+RUN rustup component add clippy rustfmt
+COPY docker/test-tls/ /work/docker/test-tls/
+RUN --network=none cargo fmt --check \
+    && cargo clippy --frozen --all-targets -- -D warnings \
+    && cargo test --frozen
+
+FROM healthcheck-verified AS healthcheck-build
+RUN --network=none cargo build --frozen --release
+
 FROM eclipse-temurin:27-jre-alpine@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 AS runtime-base
 RUN apk upgrade --no-cache
 
@@ -70,7 +93,9 @@ COPY --from=build --chown=10001:10001 /app/extracted/dependencies/ ./
 COPY --from=build --chown=10001:10001 /app/extracted/spring-boot-loader/ ./
 COPY --from=build --chown=10001:10001 /app/extracted/snapshot-dependencies/ ./
 COPY --from=build --chown=10001:10001 /app/extracted/application/ ./
-COPY --chmod=555 docker/app/healthcheck.sh /app/healthcheck
+COPY --from=healthcheck-build --chmod=555 /work/healthcheck/target/release/healthcheck /app/healthcheck
+COPY --from=healthcheck-build /work/healthcheck/THIRD-PARTY-NOTICES /work/healthcheck/Cargo.toml /work/healthcheck/Cargo.lock /app/healthcheck-licenses/
+COPY --chmod=555 docker/app/healthcheck.sh /app/healthcheck-dev
 
 RUN set -eu; \
     set -- /app/lib/tls-support-*.jar; \
@@ -154,17 +179,17 @@ ENTRYPOINT ["java", "-XX:AOTCache=/app/app.aot", "-jar", "/app/app.jar"]
 FROM runtime AS runtime-backend
 EXPOSE 11261
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=5s --retries=3 \
-    CMD ["/app/healthcheck", "https://localhost:11261/actuator/health/readiness"]
+    CMD ["/app/healthcheck-dev", "https://localhost:11261/actuator/health/readiness"]
 
 FROM runtime AS runtime-frontend
 EXPOSE 18081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --start-interval=5s --retries=3 \
-    CMD ["/app/healthcheck", "https://localhost:18081/actuator/health/readiness"]
+    CMD ["/app/healthcheck-dev", "https://localhost:18081/actuator/health/readiness"]
 
 FROM runtime AS runtime-ingest
 EXPOSE 11262
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
-    CMD ["/app/healthcheck", "https://localhost:11262/actuator/health/readiness"]
+    CMD ["/app/healthcheck-dev", "https://localhost:11262/actuator/health/readiness"]
 
 # hadolint ignore=DL3006
 FROM runtime-${MODULE:-backend}

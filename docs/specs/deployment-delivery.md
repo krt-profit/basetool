@@ -1385,8 +1385,9 @@ runtime.
 
 Every JVM app service (`backend`, `frontend`, `ingest`) runs with a zombie-reaping init as PID 1
 (`init: true`, Docker's bundled tini). The image entrypoint `exec java …` makes the JVM PID 1, and a
-bare JVM does **not** `wait()` on children reparented to it. Their healthcheck is the Java TLS probe
-`/app/healthcheck` (ADR-0439), which does its TLS in-process and forks nothing; the init stays, so
+bare JVM does **not** `wait()` on children reparented to it. Their production healthcheck is the
+shared Rust probe `/app/healthcheck` (ADR-0527). It performs TLS in-process and forks nothing.
+The init stays, so
 an orphan of any later probe or helper is still reaped. A BusyBox `wget https://…` probe, which
 these images ran until the probe needed a client certificate, forks an `ssl_client` TLS helper it
 does not reap, which on exit reparents to PID 1 and, with
@@ -1556,9 +1557,10 @@ both removed 2026-09-22. CPU quotas total 17.0 vCPU on 8 physical (overcommit is
 | acme        | `memory` / `cpus`                           | 128M / 0.5           | none recorded                                                                                                     | measure before the next change                                                             |
 
 JVM overhead is `nonheap + other native` and is budgeted absolutely: `ceiling + overhead ≤ ~80 %` of
-the limit (rule 3). The overhead of the three applications includes their healthcheck JVM
-(ADR-0439), which holds at most 45 MB of anonymous memory for about 0.6 s every 30 s inside the
-container it probes (measured 2026-12-06: `RssAnon` 45 MB, `VmHWM` 69 MB, under a 1.5-CPU quota). Every JVM figure above was measured with 96-bit object headers and on the
+the limit (rule 3). The overhead of the three applications retains the budget for the Java
+probe (ADR-0439, measured `RssAnon` 45 MB and `VmHWM` 69 MB under a 1.5-CPU quota).
+The native production probe (ADR-0527) does not reduce the approved limits.
+Every JVM figure above was measured with 96-bit object headers and on the
 collector of its time; REQ-OPS-030's pending re-measurement replaces them.
 
 `docker-compose.monitoring.yml` — every service is Go; `GOMEMLIMIT` is 75 % of the limit unless the
@@ -2152,6 +2154,11 @@ from the shipped runtime classpath, committed, regenerated at release time, atte
 to the GitHub Release**. Today that is `backend`, `frontend`, `ingest` and `keycloak-spi` — four
 modules, eight files.
 
+The standalone Rust application probe (ADR-0527) is inventoried through its checked Cargo
+graph and the application images. Ship its manifest, lockfile and notices in
+`/app/healthcheck-licenses/`. Retain the four Gradle BOM pairs and include the native
+inputs in release evidence (REQ-OPS-088).
+
 The set is derived from `settings.gradle.kts` by `.github/scripts/check_sbom_coverage.py` and
 asserted on every pull request, rather than being four hand-maintained lists in four files that
 happen to agree. **A module that is not wired fails the check until somebody decides which it is**;
@@ -2468,6 +2475,9 @@ whole reason the flag is mandatory rather than advisory.
 **Acceptance**
 
 - [x] `frontend`, `backend` and `ingest` each pass an explicit collector flag.
+- [x] The backend and its migration job share GC and safepoint diagnostics in both profiles
+  and their generated units (REQ-OBS-007). The frontend, ingest and the development probe
+  do not inherit those diagnostics.
 - [x] The frontend's limit is at or above 1792M, so ergonomics and the explicit flag agree rather
   than contradict each other.
 - [x] The sum of limits over all prod-profile services stays under ADR-0085's ~14 GB review trigger
@@ -4087,9 +4097,9 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   `main` and pull requests that touch the Gradle build files, the catalog, the
   verification metadata, an npm lockfile or the scan's own files. It builds the CycloneDX SBOMs of
   `backend`, `frontend`, `ingest` and `keycloak-spi` from their resolved runtime classpaths
-  (REQ-OPS-025) and runs Trivy over each SBOM and over `frontend/package-lock.json` and
+  (REQ-OPS-025) and runs Trivy over each SBOM, `healthcheck/Cargo.lock`, `frontend/package-lock.json` and
   `.github/tools/markdownlint/package-lock.json`, dev dependencies included, with the settings of
-  the image scans (REQ-OPS-024) with `HIGH,CRITICAL` and `ignore-unfixed`. One job scans all six.
+  the image scans (REQ-OPS-024) with `HIGH,CRITICAL` and `ignore-unfixed`. One job scans all seven.
   A finding fails that target's `Scan <target>` step and the other targets are still scanned.
   Internal and fork pull requests, dispatches off `main` and runs without branch protection
   keep scanning with read-only jobs. Only protected `main` can retire a category or file a
@@ -5423,6 +5433,10 @@ The release owner keeps a public `release-evidence.zip` beside the eight SBOMs o
 immutable GitHub Release for its entire lifetime and at least three years after publication.
 Only the protected publication workflow writes these assets. Record retirement separately
 after both limits expire and all preservation holds clear. Require explicit owner approval.
+
+For application recipes that copy the native probe lockfile, also bind
+`healthcheck/Cargo.toml`, `healthcheck/Cargo.lock`, `healthcheck/oss-components.json` and
+`scripts/healthcheck-notices.py`. Earlier recipes retain their original inventory.
 
 **Acceptance**
 

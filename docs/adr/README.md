@@ -586,3 +586,4 @@ either end.
 | [0524](0524-trade-route-demand-evidence.md) | Distinguish forecast demand from destination inventory | Accepted |
 | [0525](0525-uex-market-observations.md) | Keep changes to public UEX quotes in receipt order | Accepted |
 | [0526](0526-check-packing-after-route-selection.md) | Check packing after route selection | Accepted |
+| [0527](0527-native-readiness-probe.md) | Use one native readiness probe for the three applications | Accepted |

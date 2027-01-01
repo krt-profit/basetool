@@ -788,7 +788,14 @@ not crash and logs no error, it simply sits `unhealthy` forever while everything
 every stack — **the effective Spring profile and the effective probe**. A prod-profile service needs
 the compose `healthcheck` override onto its management port (the `backend` / `frontend` / `ingest`
 services each carry one); a dev-profile service needs its profile to actually *be* `dev`, because it
-inherits the image's app-port probe and no override corrects it.
+inherits the image's app-port probe and no override corrects it. The production override runs
+the native Rust `/app/healthcheck` (ADR-0527). The image's Java `/app/healthcheck-dev`
+requires the explicit `dev` profile, including when sandbox load uses a separate connector.
+Both preserve readiness, exit-code semantics, the existing interval and the container alerts.
+The production probe never retries with the development policy. Success is silent (exit 0).
+Failure (exit 1) reports only one fixed [phase token](../../healthcheck/README.md#failure-phases)
+on stderr for the container health history. TCP and TLS share two seconds, HTTP/2 has two
+seconds and the independent watchdog bounds the whole process at four seconds.
 
 The trap is inheritance. The `x-backend` / `x-frontend` / `x-ingest` anchors carry
 `SPRING_PROFILES_ACTIVE: prod`, and a service that merges an anchor and then declares its own
@@ -902,6 +909,12 @@ rule — no blanket "everything is masked" claim:
 - **backend / frontend / ingest JSON** (`app="backend"` / `"frontend"` / `"ingest"`) — the masked
   JSON file sinks, PII-masked **at the source** (REQ-OBS-003/-004); the shipper adds no further
   masking. These carry the `level` label.
+- **Backend JVM timing.** The backend and its migration job use unified logging at info
+  for GC summaries, CPU, workers, phases and safepoints. Each line includes UTC, JVM uptime
+  in milliseconds, level and tags. Use the existing masked container streams below, with
+  the same rotation and retention. Keep JVM output out of the application JSON stream.
+  Correlate by time and GC ID within one JVM. Do not add per-event labels or sum a GC
+  pause with the enclosing safepoint.
 - **backend / frontend / ingest container stdout/stderr** (`app="backend-stdout"` /
   `"frontend-stdout"` / `"ingest-stdout"`; ADR-0095), and `app="backend-migrate-stdout"` for the
   backend's one-shot migration step, whose console is its only log (REQ-DATA-051) — the raw

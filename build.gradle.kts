@@ -22,6 +22,20 @@ allprojects {
       .getOrElse("0.0.1-SNAPSHOT")
 }
 
+tasks.register<Exec>("healthcheckCheck") {
+  group = "verification"
+  description = "Checks formatting, Clippy, tests and dependency notices for the Linux probe."
+  commandLine(
+    "docker",
+    "build",
+    "--target",
+    "healthcheck-check",
+    "-f",
+    "docker/app/Dockerfile",
+    ".",
+  )
+}
+
 tasks.register("generateTermsVersion") {
   description = "Regenerates the committed Terms-of-Use version from the German message bundle."
   val bundle = rootProject.file("backend/src/main/resources/messages_de.properties")
