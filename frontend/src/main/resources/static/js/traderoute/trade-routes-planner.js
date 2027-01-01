@@ -22,6 +22,7 @@
 import { busyWhile } from '/js/kernel/krt-busy.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { askLast, dropWish, tellFailure } from '/js/kernel/last-wish.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { openingChoices, readPlannerChoices } from '/js/traderoute/planner-choices.js';
 import { rateFlight, showPlannerFlight } from '/js/traderoute/planner-flight-loader.js';
@@ -33,6 +34,7 @@ import { hearRoutes } from '/js/traderoute/route-live.js';
 import { readSavedRoutes, readDrives } from '/js/traderoute/route-reads.js';
 import { freshDraft } from '/js/traderoute/route-request.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
+import { routeText } from '/js/traderoute/route-text.js';
 import { readForm, readTab, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -196,9 +198,14 @@ function startForm(choices, work, restored) {
     const form = new RouteForm(part('route-request'), choices, work.draft, {
         readDrives,
         openingRoute: Boolean(savedRoute || flownFlight),
-        onChange: (draft) => {
+        onChange: (draft, cause) => {
             if (!planner) {
-                dropWish(({ what, of }) => what === 'planner' && of !== 'continue');
+                const cancelled = dropWish(
+                    ({ what, of }) => what === 'planner' && of !== 'continue',
+                );
+                if (cancelled && cause === 'drive') {
+                    showFrontendErrorToast(routeText('drive.changed'));
+                }
             }
             takeDraft(draft);
         },

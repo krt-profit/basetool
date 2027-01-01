@@ -172,6 +172,7 @@ test('a change of the draft cancels an action waiting for its modules', async ()
     await ready.arrive();
     assert.equal(page.asked(`POST ${JOBS}/search`).length, 0);
     assert.equal(page.kept().draft.objective, 'MAX_PROFIT');
+    assert.deepEqual(page.did.errors, []);
 });
 
 test('a change to the request leaves an independent flight opening intact', async () => {

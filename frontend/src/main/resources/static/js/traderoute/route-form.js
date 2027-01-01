@@ -45,7 +45,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {boolean} [openingRoute] whether an explicit route may replace the kept draft
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a type
- * @property {(draft: RouteDraft) => void} onChange hears of every change of the member
+ * @property {(draft: RouteDraft, cause: 'edit' | 'drive') => void} onChange receives draft changes
  * @property {() => void} reveal shows the form where the page collapsed it
  */
 
@@ -192,7 +192,7 @@ export class RouteForm {
             minimumProfit !== draft.minimumProfit ||
             timeLimitMinutes !== draft.timeLimitMinutes
         ) {
-            this.ports.onChange(draft);
+            this.ports.onChange(draft, 'drive');
         }
     }
 
@@ -380,7 +380,7 @@ export class RouteForm {
     /** Draws what a change of the member did and tells the page. */
     changed() {
         this.render();
-        this.ports.onChange(this.draft);
+        this.ports.onChange(this.draft, 'edit');
     }
 
     /**

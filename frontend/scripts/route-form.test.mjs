@@ -599,6 +599,35 @@ test('a late refusal keeps focus and typed cargo beside the current ship name an
     assert.equal(page.form().ships[0].reservedScu, 12);
 });
 
+for (const action of ['search', 'build']) {
+    test(`a late drive restriction explains why the first ${action} needs another press`, async () => {
+        const read = later();
+        const controls = later();
+        const search = 'POST /api/proxy/trade-routes/jobs/search';
+        const page = await formWith(
+            { ships: [STORED_SHIP], objective: 'FASTEST', minimumProfit: 5, startTerminalId: 'a' },
+            {
+                ...ownShips(DEFERRED),
+                [DETAIL]: () => read.answer,
+                [search]: (request) => ({ body: job([], { request }) }),
+            },
+            {},
+            { loadPlanner: () => controls.answer },
+        );
+        await page.press(`#route-${action}`);
+        await read.arrive({ body: { ...OWN, loadouts: [] } });
+        await controls.arrive();
+        assert.deepEqual(page.did.errors, ['drive.changed<{0}|{1}>']);
+        assert.equal(page.kept().draft.objective, 'MAX_PROFIT');
+        assert.equal(page.kept().draft.minimumProfit, null);
+        assert.equal(page.asked(search).length, 0);
+        assert.equal(page.kept().built, null);
+        await page.press(`#route-${action}`);
+        assert.equal(page.asked(search).length, action === 'search' ? 1 : 0);
+        if (action === 'build') assert.equal(page.kept().built.startTerminalId, 'a');
+    });
+}
+
 test('a late outfit correction does not cancel opening the flight', async () => {
     const read = later();
     const controls = later();
@@ -618,6 +647,7 @@ test('a late outfit correction does not cancel opening the flight', async () => 
     assert.equal(page.window.location.hash, '#flight');
     await controls.arrive();
     assert.equal(page.asked(flight).length, 1);
+    assert.deepEqual(page.did.errors, ['flight.none<{0}|{1}>']);
     assert.equal(page.window.location.hash, '');
 });
 
