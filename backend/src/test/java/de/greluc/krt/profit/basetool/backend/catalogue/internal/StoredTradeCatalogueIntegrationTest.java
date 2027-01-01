@@ -369,6 +369,7 @@ class StoredTradeCatalogueIntegrationTest {
           row.setScuSellStock(70L);
           row.setInventoryGradeSell(2);
           row.setDateModified(reportedAt);
+          row.setContainerSizes(List.of(8, 16));
         });
     price(terminal, unpriced, row -> row.setScuBuy(40L));
 
@@ -389,7 +390,8 @@ class StoredTradeCatalogueIntegrationTest {
                 90L,
                 70L,
                 2,
-                reportedAt));
+                reportedAt,
+                List.of(8, 16)));
   }
 
   @Test

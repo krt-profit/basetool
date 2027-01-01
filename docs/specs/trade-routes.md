@@ -461,14 +461,32 @@ a row cost their loading only, no second overhead.
   nothing.
 - **Auto-load fee:** shown at each auto-load job from `shopCommodityGlobals` (base price plus the
   price per box size). It is not deducted from the profit and plays no part in the optimisation.
+- **Loading advice** ([ADR-0526](../adr/0526-check-packing-after-route-selection.md)).
+  After ranking, the planner checks each ship's share of each lot against the sizes reported for
+  the commodity at both ends, both terminal limits, the ship and the known freight grids
+  (REQ-TRADE-018). Check whole boxes of any combination. Do not silently add a 1 SCU box or
+  assume the crew can repack. Cargo already aboard has no known original packaging.
+  At affected stops, distinguish missing data, incompatible sizes, a quantity needing a partial
+  box, a box mix that may change the handling time and insufficient grid space. Sum the
+  whole-box quantities of separate lots per ship and commodity at a stop. Only auto-load and
+  freight elevator times depend on the box mix. When the selected
+  loading or unloading mode is the dock and the ship's `is_loading_dock` is false or unknown,
+  advise checking dock service and the time. This flag alone never forbids a mode.
+  These checks leave route availability, ranking, fees and estimated times intact. Advice belongs
+  to the in-app plan. The Exchange contract stays unchanged.
 
 **Acceptance**
 
 - [x] An auto-load job's time matches the record for a mixed box set.
 - [x] The fee is shown and the route's profit does not change by it.
+- [x] A 48 SCU lot fits two 24 SCU boxes even when 32 SCU boxes are also available. A 462 SCU
+  lot restricted to 8 and 16 SCU warns about the 6 SCU remainder. Two ships must each be able
+  to carry their own share.
+- [x] Two 6 SCU sales in 4 SCU boxes yield 4 whole SCU per sale and a combined 8 of 12 SCU at
+  purchase. Different box mixes at two docks alone never trigger a loading time warning.
 
 **Enforced by:** `LoadingTimesTest`, `BoxSizesTest`, `BoxRateTest`, `CatalogueLoadingRulesTest`,
-`StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `:frontend:testRouteResultJs`
+`StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `RouteLoadingChecksTest`, `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
@@ -578,9 +596,17 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
   container of 1 SCU or more are no cargo space.
 - A hangar ship whose capacity nothing states, neither its type nor its loadout, is refused as
   unknown, not as a ship without cargo space.
-- Box sizes exclude nothing; they only shape the loading time (REQ-TRADE-015). `ship_type.container_sizes`
-  is parsed into a list like `material_price.container_sizes`.
-- Neither the loading dock nor the landing-pad size is derived from the ship.
+- Box sizes shape the loading time and the advice in REQ-TRADE-015. They exclude nothing.
+  A type's known P4K grid sizes supplement `ship_type.container_sizes` for the check. A changed
+  hold uses its effective sizes instead. A fallback hold supplies no evidence for a size
+  conflict. Where the complete individual freight grids are known,
+  compare cargo aboard on each leg with an upper bound on the space those grids offer for these
+  box sizes. The absence of a conflict does not guarantee a physical fit.
+- A current mission plan uses anonymous grids from visible loadouts. Frozen ship values,
+  including the values used to edit a flight, carry no individual grid layout. Flag the
+  missing information when checking the cargo. A summary of the flight needs no grid lookup.
+- The terminal and the member's selection determine the loading modes. The ship's dock flag is
+  advisory only. The ship does not determine the landing-pad size.
 
 **Acceptance**
 

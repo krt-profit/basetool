@@ -697,6 +697,7 @@ class RouteDeviationsTest {
         0,
         Set.of(),
         Set.of(),
-        null);
+        null,
+        List.of());
   }
 }

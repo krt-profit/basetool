@@ -36,6 +36,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -78,9 +79,26 @@ public class RouteRequestResolver {
    */
   @NotNull
   public ResolvedRequest resolve(@NotNull RouteRequest request, @NotNull UUID memberId) {
+    return resolve(request, memberId, Map.of());
+  }
+
+  /**
+   * Resolves a search with anonymous grid evidence from the mission board.
+   *
+   * @param request the request
+   * @param memberId the member who asks
+   * @param grids the current grids by entry, counted from zero
+   * @return the engine inputs
+   */
+  @NotNull
+  public ResolvedRequest resolve(
+      @NotNull RouteRequest request,
+      @NotNull UUID memberId,
+      @NotNull Map<Integer, ShipGrids> grids) {
     int maxStops = stopsOf(request);
     requireSearchable(maxStops);
-    return resolve(request, memberId, Set.of(), known -> RouteScope.ofSearch(known, maxStops));
+    return resolve(
+        request, memberId, Set.of(), known -> RouteScope.ofSearch(known, maxStops), grids);
   }
 
   /**
@@ -100,7 +118,30 @@ public class RouteRequestResolver {
       @NotNull UUID memberId,
       @NotNull Set<Integer> standIns,
       @NotNull Function<RouteRequest, RouteScope> scoping) {
-    List<FlyingShip> flying = ships.resolve(request.ships(), memberId, standIns);
+    return resolve(request, memberId, standIns, scoping, Map.of());
+  }
+
+  /**
+   * Resolves a request for given stops with the grids selected for a mission.
+   *
+   * @param request the request
+   * @param memberId the member who asks
+   * @param standIns the entries whose type stands in for a hangar ship
+   * @param scoping chooses the stops
+   * @param grids the current grids by entry, counted from zero
+   * @return the engine inputs
+   */
+  @NotNull
+  public ResolvedRequest resolve(
+      @NotNull RouteRequest request,
+      @NotNull UUID memberId,
+      @NotNull Set<Integer> standIns,
+      @NotNull Function<RouteRequest, RouteScope> scoping,
+      @NotNull Map<Integer, ShipGrids> grids) {
+    List<FlyingShip> flying =
+        grids.isEmpty()
+            ? ships.resolve(request.ships(), memberId, standIns)
+            : ships.resolve(request.ships(), memberId, standIns, grids);
     RouteData data = source.current();
     RouteSnapshot now = data.snapshotAt(clock.instant());
     TravelGeometry geometry = data.geometry();

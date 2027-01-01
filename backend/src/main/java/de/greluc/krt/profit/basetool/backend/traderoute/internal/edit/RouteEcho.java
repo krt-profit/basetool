@@ -23,8 +23,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import java.util.List;
+import java.util.Map;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -34,8 +37,27 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param kind the kind of the job
  * @param concealed the ships whose loadout the member may not see
+ * @param grids the anonymous grids for the current plan by entry, counted from zero
  */
-public record RouteEcho(@NotNull RouteJobKind kind, @NotNull ConcealedDrives concealed) {
+public record RouteEcho(
+    @NotNull RouteJobKind kind,
+    @NotNull ConcealedDrives concealed,
+    @With @NotNull @Unmodifiable Map<Integer, ShipGrids> grids) {
+
+  /** Copies the grids. */
+  public RouteEcho {
+    grids = Map.copyOf(grids);
+  }
+
+  /**
+   * Describes a job without a current mission fleet.
+   *
+   * @param kind the kind of job
+   * @param concealed the ships whose loadout the member may not see
+   */
+  public RouteEcho(@NotNull RouteJobKind kind, @NotNull ConcealedDrives concealed) {
+    this(kind, concealed, Map.of());
+  }
 
   /** Tells everything, and the next edit can start from the job. */
   public static final RouteEcho FULL = new RouteEcho(RouteJobKind.REPLAN, ConcealedDrives.NONE);

@@ -20,7 +20,13 @@
 /** Draws what a stop is like and the way to the next one, for the timeline and a running flight. */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { distance, duration, estimatedDuration, money } from '/js/traderoute/route-format.js';
+import {
+    decimal,
+    distance,
+    duration,
+    estimatedDuration,
+    money,
+} from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { estimateText, routeText } from '/js/traderoute/route-text.js';
 
@@ -75,19 +81,49 @@ export function terminalSymbols(terminal) {
 }
 
 /**
+ * Groups the same check across a convoy and names the affected ships and goods.
+ *
+ * @param {Stop} stop the stop
+ * @returns {KrtHtml | null} the checks or nothing when none apply
+ */
+function loadingChecks({ loadingAdvice, trades = [] }) {
+    if (!loadingAdvice?.length) return null;
+    /** @type {Map<string, Set<string>>} */
+    const groups = new Map();
+    for (const { concern, commodityId, shipNumber, plannedScu, wholeScu } of loadingAdvice) {
+        const key = `time.check.${concern}`;
+        const check =
+            typeof plannedScu === 'number' && typeof wholeScu === 'number'
+                ? routeText(key, decimal(plannedScu), decimal(wholeScu))
+                : routeText(key);
+        const ship = routeText('time.check.ship', shipNumber ?? '–');
+        const name = trades.find((trade) => trade.commodityId === commodityId)?.commodityName;
+        const subjects = groups.get(check) ?? new Set();
+        subjects.add(name ? `${ship} · ${name}` : ship);
+        groups.set(check, subjects);
+    }
+    return krtHtml`<ul class="route-warnings" aria-label="${routeText('warnings')}">${Array.from(
+        groups,
+        ([check, subjects]) =>
+            krtHtml`<li><strong>${[...subjects].join(', ')}</strong><br>${check}</li>`,
+    )}</ul>`;
+}
+
+/**
  * Renders how long a stop takes and what that consists of.
  *
  * @param {Stop} stop the stop
  * @returns {KrtHtml} the line
  */
-export function stopTime({
-    overheadSeconds = 0,
-    surchargeSeconds = 0,
-    loadingSeconds = 0,
-    loadingModes = [],
-    estimates = [],
-    autoLoadFee,
-}) {
+export function stopTime(stop) {
+    const {
+        overheadSeconds = 0,
+        surchargeSeconds = 0,
+        loadingSeconds = 0,
+        loadingModes = [],
+        estimates = [],
+        autoLoadFee,
+    } = stop;
     const modes = loadingModes.map((mode) => routeText(`mode.${mode}`)).join(' + ');
     const parts = [
         overheadSeconds > 0 && routeText('time.overhead', duration(overheadSeconds)),
@@ -104,7 +140,7 @@ export function stopTime({
         typeof autoLoadFee === 'number'
             ? krtHtml`<br><span class="text-muted">${routeText('time.fee', money(autoLoadFee))}</span>`
             : ''
-    }</p>`;
+    }</p>${loadingChecks(stop)}`;
 }
 
 /**

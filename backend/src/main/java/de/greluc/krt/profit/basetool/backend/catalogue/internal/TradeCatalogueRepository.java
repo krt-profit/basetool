@@ -121,7 +121,7 @@ interface TradeCatalogueRepository extends Repository<Terminal, UUID> {
           p.terminal.id, p.material.id,
           p.priceBuy, p.priceBuyAvg, p.scuBuy, p.inventoryGradeBuy,
           p.priceSell, p.priceSellAvg, p.scuSell, p.scuSellStock, p.inventoryGradeSell,
-          p.dateModified)
+          p.dateModified, p.containerSizes)
       FROM MaterialPrice p
       WHERE p.priceBuy IS NOT NULL OR p.priceSell IS NOT NULL
       ORDER BY p.terminal.id, p.material.id

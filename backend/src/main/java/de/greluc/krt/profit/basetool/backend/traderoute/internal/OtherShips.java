@@ -61,9 +61,6 @@ public class OtherShips {
       throw new ConstraintViolationException(violations);
     }
     return new RouteContent(
-        request,
-        resolver.resolve(ships, memberId, Set.of()).stream().map(FlyingShip::described).toList(),
-        stored.getRoute(),
-        stored.getDataVersion());
+        request, resolver.describe(ships, memberId), stored.getRoute(), stored.getDataVersion());
   }
 }

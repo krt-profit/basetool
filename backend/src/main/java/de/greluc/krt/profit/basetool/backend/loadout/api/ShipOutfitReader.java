@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -41,4 +43,15 @@ public interface ShipOutfitReader {
   @NotNull
   @Unmodifiable
   Map<UUID, ShipOutfit> read(@NotNull Map<UUID, LoadoutChoice> choices);
+
+  /**
+   * Reads the default freight grids in one batch.
+   *
+   * @param typeIds the ship types
+   * @return the grids by type, empty when incomplete
+   * @throws IllegalArgumentException when more than {@link #MAX_SHIPS} types are asked for
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, List<FreightGrid>> factoryGrids(@NotNull Set<UUID> typeIds);
 }

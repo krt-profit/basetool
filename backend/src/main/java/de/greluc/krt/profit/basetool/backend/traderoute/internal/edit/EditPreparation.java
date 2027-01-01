@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteScope;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
@@ -53,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -108,6 +110,7 @@ class EditPreparation {
    * @param request the stored request
    * @param stored the stored route
    * @param standIns the entries whose type stands in for a hangar ship the member no longer has
+   * @param grids the current grids by entry, counted from zero
    * @param owner who asks
    * @return the checked edit
    * @throws TradeRouteProblemException when the request names something that is gone, a stop is
@@ -119,6 +122,7 @@ class EditPreparation {
       @NotNull RouteRequest request,
       @NotNull TradeRoute stored,
       @NotNull Set<Integer> standIns,
+      @NotNull Map<Integer, ShipGrids> grids,
       @NotNull JobOwner owner) {
     EditDraft draft = EditDraft.of(UNCHANGED, request, stored);
     requireRoute(draft);
@@ -128,7 +132,8 @@ class EditPreparation {
             draft.request(),
             owner.memberId(),
             standIns,
-            _ -> RouteScope.ofStops(stops, draft.marks()));
+            _ -> RouteScope.ofStops(stops, draft.marks()),
+            grids);
     return prepared(draft, draft, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
   }
 
@@ -165,7 +170,7 @@ class EditPreparation {
   PreparedEdit optimise(@NotNull RouteOptimiseRequest asked, @NotNull JobOwner owner) {
     EditDraft draft = draft(asked.edit(), owner);
     requireBase(draft);
-    return searchable(draft, owner);
+    return searchable(draft, owner, Map.of());
   }
 
   /**
@@ -175,6 +180,7 @@ class EditPreparation {
    * @param stored the stored route
    * @param pinned the terminals of the route that keep their position
    * @param owner who asks
+   * @param grids the current grids by entry, counted from zero
    * @return the checked edit
    * @throws TradeRouteProblemException when the request names something that is gone, or the route
    *     has more stops than a search plans
@@ -184,18 +190,20 @@ class EditPreparation {
       @NotNull RouteRequest request,
       @NotNull TradeRoute stored,
       @NotNull Set<UUID> pinned,
-      @NotNull JobOwner owner) {
+      @NotNull JobOwner owner,
+      @NotNull Map<Integer, ShipGrids> grids) {
     List<RouteEditStop> stops =
         stored.ownStops().stream()
             .map(TradeRouteStop::terminalId)
             .map(terminal -> new RouteEditStop(terminal, pinned.contains(terminal)))
             .toList();
     return searchable(
-        EditDraft.of(new RouteEdit(null, null, stops, null, null), request, stored), owner);
+        EditDraft.of(new RouteEdit(null, null, stops, null, null), request, stored), owner, grids);
   }
 
   @NotNull
-  private PreparedEdit searchable(@NotNull EditDraft asked, @NotNull JobOwner owner) {
+  private PreparedEdit searchable(
+      @NotNull EditDraft asked, @NotNull JobOwner owner, @NotNull Map<Integer, ShipGrids> grids) {
     requireRoute(asked);
     resolver.requireSearchable(asked.stops().size());
     EditDraft draft = asked.on(resolver.withinSearchLimit(asked.request()), asked.stops());
@@ -208,7 +216,8 @@ class EditPreparation {
             searched.request(),
             owner.memberId(),
             Set.of(),
-            known -> FlightCut.named(PinnedStops.of(searched, known).scope(mostStops)));
+            known -> FlightCut.named(PinnedStops.of(searched, known).scope(mostStops)),
+            grids);
     return prepared(
         draft, searched, resolved, RouteCargoMode.REPLAN, List.of(), new StopAsked(null));
   }

@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipHold;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import java.util.ArrayList;
@@ -148,7 +149,8 @@ class FleetBoards {
         outfit == null ? null : unit.hangarShipId(),
         outfit == null ? null : valuesOf(hold, outfit.drive()),
         hold.scu(),
-        obstacleOf(type, hold, outfit, capable));
+        obstacleOf(type, hold, outfit, capable),
+        outfit == null ? null : ShipGrids.of(outfit));
   }
 
   @NotNull

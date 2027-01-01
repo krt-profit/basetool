@@ -52,6 +52,18 @@ class OutfitResolver {
   private final LoadoutCatalogueReader catalogueReader;
   private final CountedParts countedParts;
 
+  @NotNull
+  @Unmodifiable
+  List<List<CountedPart>> factoryParts(
+      @NotNull List<UUID> types, @NotNull Predicate<ResolvedSlot> wanted) {
+    LoadoutCatalogue catalogue = catalogueReader.read(Set.copyOf(types), Set.of());
+    List<ResolvedLoadout> resolved =
+        types.stream()
+            .map(type -> LoadoutResolver.resolve(type, LoadoutEquipment.NONE, catalogue))
+            .toList();
+    return countedParts.ofAll(resolved, wanted);
+  }
+
   /**
    * Resolves the loadouts.
    *

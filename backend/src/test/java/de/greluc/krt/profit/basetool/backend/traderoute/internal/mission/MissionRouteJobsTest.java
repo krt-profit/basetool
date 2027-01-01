@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.FreightGrid;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
@@ -53,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputatio
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipGrids;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
@@ -72,6 +74,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -447,7 +450,7 @@ class MissionRouteJobsTest {
     assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(UUID.randomUUID())))
         .isInstanceOf(TradeRouteProblemException.class)
         .hasMessage("error.traderoute.unknown.missionUnit");
-    verify(searches, never()).search(any(), any());
+    verify(searches, never()).search(any(), any(), any());
   }
 
   @Test
@@ -473,13 +476,39 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void onlyTheCurrentVisibleLoadoutContributesItsGridsToAPlan() {
+    ShipGrids layout = new ShipGrids(false, false, List.of(new FreightGrid(74, List.of(1.0, 8.0))));
+    var ship =
+        new FleetShip(
+            alpha.unit(),
+            alpha.typeName(),
+            alpha.typeNameDe(),
+            alpha.hangarShipId(),
+            alpha.values(),
+            alpha.scu(),
+            null,
+            layout);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(ship)));
+    manage();
+    jobs.search(CALLER, MISSION, searchFor(ship.unit().id()));
+    verify(searches).search(any(), eq(CALLER), eq(Map.of(0, layout)));
+    readAs(LoadoutReach.MISSION);
+    jobs.open(CALLER, MISSION, ROUTE);
+    assertThat(echo().grids()).containsOnlyKeys(0).containsEntry(0, layout);
+
+    manage(LoadoutReach.OWN);
+    jobs.search(CALLER, MISSION, searchFor(ship.unit().id()));
+    verify(searches).search(any(), eq(CALLER), eq(Map.of()));
+  }
+
+  @Test
   void aFleetSearchTakesTheRoutesRequestWithTheFleetAsShips() {
     manage();
 
     jobs.search(CALLER, MISSION, searchFor(bravo.unit().id()));
 
     ArgumentCaptor<RouteRequest> asked = ArgumentCaptor.captor();
-    verify(searches).search(asked.capture(), eq(CALLER));
+    verify(searches).search(asked.capture(), eq(CALLER), eq(Map.of()));
     assertThat(asked.getValue().ships()).containsExactly(bravo.entry(null, 0, null));
     assertThat(asked.getValue().stopTimes()).isEqualTo(TIMES);
   }
@@ -496,8 +525,9 @@ class MissionRouteJobsTest {
             new RouteDescriber(WORLD),
             started,
             TWO_STOPS_AT_MOST);
-    when(searches.search(any(), any()))
-        .thenAnswer(call -> real.search(call.getArgument(0), call.getArgument(1)));
+    when(searches.search(any(), any(), any()))
+        .thenAnswer(
+            call -> real.search(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
 
     jobs.search(CALLER, MISSION, searchFor(bravo.unit().id()));
 
@@ -519,9 +549,9 @@ class MissionRouteJobsTest {
     jobs.search(CALLER, MISSION, searchFor(bravo.unit().id(), pinned));
 
     ArgumentCaptor<RouteRequest> asked = ArgumentCaptor.captor();
-    verify(edits).optimise(asked.capture(), eq(plan), eq(pinned), eq(CALLER));
+    verify(edits).optimise(asked.capture(), eq(plan), eq(pinned), eq(CALLER), eq(Map.of()));
     assertThat(asked.getValue().ships()).containsExactly(bravo.entry(null, 0, null));
-    verify(searches, never()).search(any(), any());
+    verify(searches, never()).search(any(), any(), any());
   }
 
   @Test
@@ -533,7 +563,7 @@ class MissionRouteJobsTest {
             () -> jobs.search(CALLER, MISSION, searchFor(bravo.unit().id(), Set.of(elsewhere))))
         .isInstanceOf(TradeRouteProblemException.class)
         .hasMessage("error.traderoute.unknown.terminal");
-    verify(edits, never()).optimise(any(), any(), any(), any());
+    verify(edits, never()).optimise(any(), any(), any(), any(), any());
   }
 
   @Test

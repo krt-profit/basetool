@@ -1277,7 +1277,9 @@ The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 answers `404 TRADE_ROUTES_DISABLED`. Every surface is gated `hasAnyRole('KRT_MEMBER','ADMIN')`, the gate
 of the profit calculation, so an account with bank roles only has no access; there is no role of its
 own. Unit routes, mission routes and mission flights narrow that gate as below. A route holds no member
-data; stop ratings are anonymous to everyone, admins included.
+data and stop ratings are anonymous to everyone, admins included.
+The in-app loading advice is part of the stop details for anyone who may read that route.
+It identifies ships by their position in the convoy and grants no access to the hangar.
 
 | Action | Member | Unit member | Officer / MM of the unit | Mission reader | Mission manager | Fleet crew | Admin |
 |:---|:---|:---|:---|:---|:---|:---|:---|
