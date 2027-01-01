@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.PairKeyRef;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,6 +42,16 @@ import org.springframework.stereotype.Repository;
 public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UUID> {
   /** Derived Spring-Data query - returns entities matching {@code MaterialIdAndTerminalId}. */
   Optional<MaterialPrice> findByMaterialIdAndTerminalId(UUID materialId, UUID terminalId);
+
+  /**
+   * Locks a chunk before comparing its observations, including rows whose prices remain unchanged.
+   *
+   * @param ids existing price rows of this chunk
+   * @return the rows in database lock order
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT p FROM MaterialPrice p WHERE p.id IN :ids ORDER BY p.id")
+  List<MaterialPrice> lockForObservation(@Param("ids") Collection<UUID> ids);
 
   /**
    * Clears the price, SCU and inventory-grade columns of the given stale {@link MaterialPrice} rows

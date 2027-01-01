@@ -282,6 +282,7 @@ supply_unit_setting supply
 system_setting admin
 terminal catalogue
 terms_acceptance identity
+trade_market_observation catalogue
 trade_price_member_day catalogue
 trade_price_report catalogue
 trade_route_data_job traderoute

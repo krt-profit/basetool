@@ -32,7 +32,7 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Keeps the price reports and members' prices of the last 30 days (REQ-TRADE-199). */
+/** Keeps public market observations, price reports and members' daily price ranges for 30 days. */
 @Component
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class TradePriceReports {
@@ -44,27 +44,30 @@ public class TradePriceReports {
   private final Clock clock;
 
   /**
-   * Keeps the last report of some price rows as their stored prices tell it.
+   * Keeps each new price report and each change to the market state of a locked price chunk.
    *
    * @param priceIds the ids of the rows
+   * @param live live version evidence used to price this chunk
    */
   @Transactional
-  public void keepLastReportsOf(@NotNull Collection<UUID> priceIds) {
+  public void keepLastReportsOf(@NotNull Collection<UUID> priceIds, @NotNull LiveGameVersion live) {
     if (!priceIds.isEmpty()) {
-      reports.keepLastReports(priceIds, oldestKept());
+      Instant received = clock.instant();
+      reports.keepLastReports(priceIds, received.minus(KEPT));
+      reports.keepMarketChanges(priceIds, received, live.name(), live.seenAt());
     }
   }
 
   /**
-   * Deletes the reports that are too old to count, and the days of members' prices that began
-   * before the oldest kept report may.
+   * Expires reports by report time, observations by receipt time and member prices by UTC day.
    *
-   * @return the number of deleted reports and days
+   * @return the total number of rows removed
    */
   @Transactional
   public int deleteExpired() {
     Instant oldest = oldestKept();
     return reports.deleteReportedBefore(oldest)
+        + reports.deleteReceivedBefore(oldest)
         + reports.deleteMemberDaysUpTo(LocalDate.ofInstant(oldest, ZoneOffset.UTC));
   }
 

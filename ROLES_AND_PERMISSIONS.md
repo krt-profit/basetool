@@ -1263,6 +1263,10 @@ of the selection (ADR-0329, REQ-PUR-023).
 Everyone with access to the planner can set a per-ship limit on distinct commodities aboard
 at the same time (REQ-TRADE-201). This request setting requires no additional role.
 
+The catalogue's 30-day history of public market observations (REQ-DATA-030) has no application
+read or write permission. Only the scheduled price and range jobs maintain it. No member's
+flight, price submission or identity enters it.
+
 > **Implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168): the switch with
 > its state read, the data jobs, the pages `/trade-routes`, `/trade-routes/routes`,
 > `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the own stop overheads,

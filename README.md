@@ -485,6 +485,9 @@ Set the limit to zero for unlimited variety. Selling the last unit frees a slot 
 commodity at the same stop ([REQ-TRADE-201](docs/specs/trade-routes.md#req-trade-201--a-pilot-can-limit-distinct-commodities-aboard-each-ship)).
 For maximum profit, a convoy with a cash limit compares short routes using each ship's budget
 before choosing which routes to extend ([REQ-TRADE-038](docs/specs/trade-routes.md#req-trade-038--a-convoy-flies-one-stop-sequence-each-ship-with-its-own-cash)).
+The catalogue retains changes to public UEX quotes for 30 days for offline comparison.
+These observations have no effect on route ranking or the prices shown to members
+([ADR-0525](docs/adr/0525-uex-market-observations.md)).
 The trade-route module checks these canonical Spring properties at startup and refuses to start on a
 value outside its contract:
 
