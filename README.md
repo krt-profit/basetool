@@ -487,6 +487,8 @@ to look for an alternative with reported quantities for every sale
 
 The route tool is off until an admin switches it on under *Handelsrouten*
 (`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
+The planner checks which hangar ships can carry cargo on opening. It loads saved outfits when
+you select a ship or restore a draft. If that read fails, retry it on the ship's tile.
 At each stop the planner flags possible issues with box sizes, freight grid space and
 loading docks. Verify the cargo and loading time before flying. These checks leave
 route ranking unchanged ([ADR-0526](docs/adr/0526-check-packing-after-route-selection.md)).

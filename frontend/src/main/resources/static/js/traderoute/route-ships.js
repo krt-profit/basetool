@@ -25,6 +25,7 @@ import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { krtSearchableSelect } from '/js/kernel/krt-searchable-select.js';
 import { decimal } from '/js/traderoute/route-format.js';
 import { label } from '/js/traderoute/route-markers.js';
+import { readShip } from '/js/traderoute/route-reads.js';
 import { shipCount } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -47,10 +48,65 @@ const STORED = 'STORED:';
  * @param {OwnShip} ship the ship
  * @returns {boolean} false when none has room
  */
-function hasRoom({ outfit, defaultOutfit, loadouts = [] }) {
+function hasRoom({ outfit, defaultOutfit, loadouts = [], loadoutSummary }) {
+    if (loadoutSummary) return loadoutSummary.hasRoom === true;
     return [outfit, defaultOutfit, ...loadouts.map((loadout) => loadout.outfit)].some(
         (choice) => choice && !choice.refusal,
     );
+}
+
+/**
+ * Deduplicates the option reads of the ships in the draft.
+ *
+ * @template {object} T
+ */
+class ShipOptions {
+    /**
+     * @param {(id: string, signal: AbortSignal) => Promise<T>} read reads one option list
+     * @param {() => void} redraw refreshes the form
+     */
+    constructor(read, redraw) {
+        this.read = read;
+        this.redraw = redraw;
+        /** @type {Map<string, T | 'lost' | AbortController>} */
+        this.entries = new Map();
+    }
+
+    /**
+     * @param {string} id the ship or type
+     * @returns {T | 'reading' | 'lost'} the current list or its loading state
+     */
+    get(id) {
+        const known = this.entries.get(id);
+        if (known instanceof AbortController) return 'reading';
+        if (known !== undefined) return known;
+        const controller = new AbortController();
+        this.entries.set(id, controller);
+        this.read(id, controller.signal)
+            .catch(() => /** @type {const} */ ('lost'))
+            .then((result) => {
+                if (controller.signal.aborted) return;
+                this.entries.set(id, result);
+                this.redraw();
+            });
+        return 'reading';
+    }
+
+    /** @param {string} id the ship or type whose read failed */
+    retry(id) {
+        if (this.entries.get(id) !== 'lost') return;
+        this.entries.delete(id);
+        this.redraw();
+    }
+
+    /** @param {ShipEntry[]} ships the selected hangar ships */
+    retainShips(ships) {
+        for (const [id, entry] of this.entries) {
+            if (ships.some(({ hangarShipId }) => hangarShipId === id)) continue;
+            if (entry instanceof AbortController) entry.abort();
+            this.entries.delete(id);
+        }
+    }
 }
 
 /** Renders the ship list and takes its changes into the draft. */
@@ -64,10 +120,8 @@ export class RouteShips {
     constructor(box, choices, readDrives, onRead) {
         this.box = box;
         this.choices = choices;
-        this.readDrives = readDrives;
-        this.onRead = onRead;
-        /** @type {Map<string, Drives | 'reading' | 'lost'>} */
-        this.drives = new Map();
+        this.drives = new ShipOptions(readDrives, onRead);
+        this.details = new ShipOptions(readShip, onRead);
     }
 
     /**
@@ -116,6 +170,7 @@ export class RouteShips {
      * @param {RouteDraft} draft the draft
      */
     render(draft) {
+        this.details.retainShips(draft.ships);
         const count = shipCount(draft);
         const most = this.choices.limits.ships;
         patchHtml(
@@ -129,6 +184,17 @@ export class RouteShips {
     }
 
     /**
+     * @param {string} id the selected hangar ship
+     * @returns {OwnShip | undefined} the complete choice, or the summary until its detail arrives
+     */
+    selected(id) {
+        const ship = this.choices.ownById.get(id);
+        if (!ship?.loadoutSummary) return ship;
+        const detail = this.details.get(id);
+        return typeof detail === 'string' ? ship : detail;
+    }
+
+    /**
      * Finds what an entry flies with: a hangar ship with its chosen loadout, or a catalogue type.
      * The active loadout counts for a chosen one that is gone.
      *
@@ -137,8 +203,9 @@ export class RouteShips {
      */
     flown({ hangarShipId, shipTypeId, loadout }) {
         if (!hangarShipId) return this.choices.typesById.get(shipTypeId ?? '');
-        const ship = this.choices.ownById.get(hangarShipId);
+        const ship = this.selected(hangarShipId);
         if (loadout?.kind === 'DEFAULT') return ship?.defaultOutfit;
+        if (loadout?.kind === 'STORED' && ship?.loadoutSummary) return undefined;
         const chosen =
             loadout?.kind === 'STORED' &&
             ship?.loadouts?.find(({ id }) => id === loadout.loadoutId);
@@ -152,9 +219,10 @@ export class RouteShips {
      * @returns {boolean} false while the ship itself is unknown
      */
     loadoutGone({ hangarShipId, loadout }) {
-        const ship = this.choices.ownById.get(hangarShipId ?? '');
+        const ship = this.selected(hangarShipId ?? '');
         return (
             ship !== undefined &&
+            !ship.loadoutSummary &&
             loadout?.kind === 'STORED' &&
             !ship.loadouts?.some(({ id }) => id === loadout.loadoutId)
         );
@@ -238,10 +306,8 @@ export class RouteShips {
      */
     driveField(entry, id) {
         const typeId =
-            entry.shipTypeId ??
-            this.choices.ownById.get(entry.hangarShipId ?? '')?.shipTypeId ??
-            null;
-        const read = typeId ? this.read(typeId) : 'lost';
+            entry.shipTypeId ?? this.selected(entry.hangarShipId ?? '')?.shipTypeId ?? null;
+        const read = typeId ? this.drives.get(typeId) : 'lost';
         const drives = typeof read === 'string' ? [] : (read.drives ?? []);
         const factory = drives.find((drive) => drive.factory);
         const first =
@@ -272,18 +338,27 @@ export class RouteShips {
      * @returns {KrtHtml} the field; the active loadout stands first
      */
     loadoutField(entry, id) {
-        const stored = this.choices.ownById.get(entry.hangarShipId ?? '')?.loadouts ?? [];
+        const shipId = entry.hangarShipId ?? '';
+        const ship = this.selected(shipId);
+        const stored = ship?.loadouts ?? [];
+        const state = ship?.loadoutSummary ? this.details.get(shipId) : null;
         const { kind = 'ACTIVE', loadoutId = null } = entry.loadout ?? {};
         return krtHtml`<div class="form-group"><label class="form-label" for="${id}-loadout">${routeText(
             'ship.loadout',
-        )}</label><select id="${id}-loadout" data-ship-loadout><option value="">${routeText('loadout.ACTIVE')}</option><option value="DEFAULT"${
+        )}</label><select id="${id}-loadout" data-ship-loadout${
+            state === 'reading' ? krtHtml` aria-busy="true"` : ''
+        }><option value="">${routeText('loadout.ACTIVE')}</option><option value="DEFAULT"${
             kind === 'DEFAULT' ? krtHtml` selected` : ''
         }>${routeText('loadout.DEFAULT')}</option>${stored.map(
             (loadout) =>
                 krtHtml`<option value="${STORED}${loadout.id}"${
                     loadout.id === loadoutId ? krtHtml` selected` : ''
                 }>${loadout.name}</option>`,
-        )}${this.keptOption(loadoutId, stored, 'loadout.chosen', STORED)}</select></div>`;
+        )}${this.keptOption(loadoutId, stored, 'loadout.chosen', STORED)}</select>${
+            state === 'lost'
+                ? krtHtml`<p class="form-hint form-hint--status" role="status">${routeText('loadout.lost')} <button type="button" class="btn btn-ghost btn-xs" data-route-loadouts="${shipId}" aria-label="${routeText('retry')}: ${routeText('ship.loadout')}">${routeText('retry')}</button></p>`
+                : ''
+        }</div>`;
     }
 
     /**
@@ -299,33 +374,6 @@ export class RouteShips {
         return id && !listed.some((entry) => entry.id === id)
             ? krtHtml`<option value="${prefix}${id}" selected>${routeText(key)}</option>`
             : null;
-    }
-
-    /**
-     * Reads the drives of a type once and keeps them.
-     *
-     * @param {string} typeId the ship type
-     * @returns {Drives | 'reading' | 'lost'} the drives, or where their read stands
-     */
-    read(typeId) {
-        const known = this.drives.get(typeId);
-        if (known !== undefined) return known;
-        this.drives.set(typeId, 'reading');
-        this.readDrives(typeId)
-            .then((list) => this.drives.set(typeId, list))
-            .catch(() => this.drives.set(typeId, 'lost'))
-            .then(this.onRead);
-        return 'reading';
-    }
-
-    /**
-     * Reads the drives of a type again whose read failed.
-     *
-     * @param {string} typeId the ship type
-     */
-    readAgain(typeId) {
-        this.drives.delete(typeId);
-        this.onRead();
     }
 
     /**

@@ -528,7 +528,7 @@ export async function openPage({
 /** The answers every page needs before it shows a route. */
 export const READS = {
     'GET /api/proxy/trade-routes/choices': () => ({ body: CHOICES }),
-    'GET /api/proxy/trade-routes/choices/ships': () => ({ body: SHIPS }),
+    'GET /api/proxy/trade-routes/choices/ships?summary=true': () => ({ body: SHIPS }),
     'GET /api/proxy/trade-routes/saved': () => ({ body: [{}, {}] }),
     [READ_RATINGS]: () => ({ body: {} }),
     'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives': () => ({

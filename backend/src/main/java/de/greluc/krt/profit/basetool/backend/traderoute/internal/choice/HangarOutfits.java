@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.choice;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
@@ -27,10 +28,13 @@ import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.Gatherers;
 import lombok.RequiredArgsConstructor;
@@ -75,6 +79,66 @@ class HangarOutfits {
       }
     }
     return outfits;
+  }
+
+  /**
+   * Checks stored cargo only where neither the active nor the factory outfit has room.
+   *
+   * @param base the active and factory outfits
+   * @param stored the alternatives by ship
+   * @param usable whether the cargo can carry trade goods
+   * @return the ships with at least one usable outfit among those with alternatives
+   */
+  @NotNull
+  Set<UUID> withRoom(
+      @NotNull Map<UUID, Map<LoadoutChoice, ShipOutfit>> base,
+      @NotNull Map<UUID, List<StoredLoadout>> stored,
+      @NotNull BiPredicate<UUID, OutfitCargo> usable) {
+    Set<UUID> accepted = new HashSet<>();
+    Map<UUID, Deque<LoadoutChoice>> pending = new HashMap<>();
+    stored.forEach((id, alternatives) -> {
+      Map<LoadoutChoice, ShipOutfit> outfits = base.get(id);
+      if (outfits == null) {
+        return;
+      }
+      if (outfits.values().stream().anyMatch(outfit -> usable.test(id, outfit.cargo()))) {
+        accepted.add(id);
+        return;
+      }
+      UUID active = Objects.requireNonNull(outfits.get(new LoadoutChoice.Active())).loadoutId();
+      for (StoredLoadout option : alternatives) {
+        if (!option.id().equals(active)) {
+          pending
+              .computeIfAbsent(id, _ -> new ArrayDeque<>())
+              .add(new LoadoutChoice.Stored(option.id()));
+        }
+      }
+    });
+    while (!pending.isEmpty()) {
+      for (Map<UUID, LoadoutChoice> batch : nextRound(pending)) {
+        checkCargo(batch, pending, accepted, usable);
+      }
+    }
+    return accepted;
+  }
+
+  private void checkCargo(
+      @NotNull Map<UUID, LoadoutChoice> batch,
+      @NotNull Map<UUID, Deque<LoadoutChoice>> pending,
+      @NotNull Set<UUID> accepted,
+      @NotNull BiPredicate<UUID, OutfitCargo> usable) {
+    Map<UUID, OutfitCargo> cargo = reader.cargoOf(batch);
+    for (UUID id : batch.keySet()) {
+      Deque<LoadoutChoice> choices = Objects.requireNonNull(pending.get(id));
+      choices.removeFirst();
+      OutfitCargo hold = cargo.get(id);
+      if (hold != null && usable.test(id, hold)) {
+        accepted.add(id);
+        pending.remove(id);
+      } else if (hold == null || choices.isEmpty()) {
+        pending.remove(id);
+      }
+    }
   }
 
   @NotNull

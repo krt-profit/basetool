@@ -381,7 +381,10 @@ export class RouteForm {
         } else if (routeUnpick) {
             this.picks.unpick(button, draft);
         } else if (button.dataset.routeDrives) {
-            this.ships.readAgain(button.dataset.routeDrives);
+            this.ships.drives.retry(button.dataset.routeDrives);
+            return false;
+        } else if (button.dataset.routeLoadouts) {
+            this.ships.details.retry(button.dataset.routeLoadouts);
             return false;
         } else if (button.dataset.routeShipRemove !== undefined) {
             const tile = button.closest('[data-route-ship]');

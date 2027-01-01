@@ -64,7 +64,7 @@ class StoredLoadoutService implements StoredLoadouts {
   @Override
   @Unmodifiable
   @Transactional(readOnly = true)
-  public List<StoredLoadout> ofOwner(@NotNull UUID ownerId) {
-    return List.copyOf(loadouts.findStoredOf(ownerId));
+  public List<StoredLoadout> ofShips(@NotNull Set<UUID> shipIds, @NotNull UUID ownerId) {
+    return shipIds.isEmpty() ? List.of() : List.copyOf(loadouts.findStoredOf(shipIds, ownerId));
   }
 }

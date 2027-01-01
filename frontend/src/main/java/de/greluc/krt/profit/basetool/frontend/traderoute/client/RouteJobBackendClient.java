@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteOptimiseRequ
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.ShipChoicesResponse;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.ShipChoicesResponse.OwnShipChoice;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopOverheadsResponse;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopOverheadsUpdateRequest;
 import java.util.UUID;
@@ -44,6 +45,7 @@ import org.springframework.stereotype.Service;
 public class RouteJobBackendClient {
 
   private static final String CHOICES = "/api/v1/trade-routes/choices";
+  private static final String SHIPS = CHOICES + "/ships";
   private static final String DRIVES =
       "/api/v1/starmap/measurements/drives?shipTypeId={shipTypeId}";
   private static final String JOBS = "/api/v1/trade-routes/jobs";
@@ -65,10 +67,22 @@ public class RouteJobBackendClient {
   /**
    * Reads the ships the member can plan with.
    *
+   * @param summary whether to defer stored loadouts
    * @return their own ships and the offered types
    */
-  public ShipChoicesResponse ships() {
-    return backendApiClient.get(CHOICES + "/ships", ShipChoicesResponse.class);
+  public ShipChoicesResponse ships(boolean summary) {
+    return backendApiClient.get(
+        summary ? SHIPS + "?summary=true" : SHIPS, ShipChoicesResponse.class);
+  }
+
+  /**
+   * Reads all outfits of one hangar ship.
+   *
+   * @param shipId the member's selected ship
+   * @return the complete ship choice
+   */
+  public OwnShipChoice ship(@NotNull UUID shipId) {
+    return backendApiClient.get(SHIPS + "/{shipId}", OwnShipChoice.class, shipId);
   }
 
   /**

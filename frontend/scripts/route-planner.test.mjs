@@ -67,7 +67,7 @@ const planner = ({ answers = {}, ...page } = {}) =>
     });
 
 const READ_CHOICES = 'GET /api/proxy/trade-routes/choices';
-const READ_SHIPS = `${READ_CHOICES}/ships`;
+const READ_SHIPS = `${READ_CHOICES}/ships?summary=true`;
 
 test('both choice reads start before the map and planner modules are ready', async () => {
     const template = new URL(

@@ -24,9 +24,11 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { bundleModule } from './flatten-module.mjs';
 import { CHOICES, job, LIMITS, load, route, SHIPS, stop } from './route-harness.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { later, openPage, READS, settle } from './route-page.mjs';
 
 const DRIVES = 'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives';
+const SHIP_CHOICES = 'GET /api/proxy/trade-routes/choices/ships';
+const SUMMARY = `${SHIP_CHOICES}?summary=true`;
 const TYPE = { shipTypeId: 'cutlass', count: 1, reservedScu: 0 };
 
 /** Opens the planner with a request the browser kept. */
@@ -520,7 +522,117 @@ const OWN = {
     ],
 };
 const ownShips = (own) => ({
-    'GET /api/proxy/trade-routes/choices/ships': () => ({ body: { ...SHIPS, own: [own] } }),
+    [SUMMARY]: () => ({ body: { ...SHIPS, own: [own] } }),
+});
+
+const DEFERRED = { ...OWN, loadouts: [], loadoutSummary: { hasRoom: true } };
+const DETAIL = `${SHIP_CHOICES}/mine`;
+const STORED_SHIP = {
+    hangarShipId: 'mine',
+    reservedScu: 0,
+    loadout: { kind: 'STORED', loadoutId: 'empty' },
+};
+
+test('only adding a ship with saved variants reads its outfits, once per selection', async () => {
+    const none = OWN.loadouts[0].outfit;
+    const deferred = { ...DEFERRED, outfit: none, defaultOutfit: none };
+    const own = [
+        deferred,
+        { ...deferred, id: 'refused', loadoutSummary: { hasRoom: false } },
+        { ...deferred, id: 'other' },
+        { ...SHIPS.own[0], id: 'standard' },
+    ];
+    const page = await formWith(
+        { ships: [TYPE] },
+        {
+            [SUMMARY]: () => ({ body: { ...SHIPS, own } }),
+            [DETAIL]: () => ({ body: OWN }),
+        },
+    );
+    const option = (id) =>
+        page.document.querySelector(`[data-route-add="own"] option[value="${id}"]`);
+    assert.equal(option('mine').hasAttribute('disabled'), false);
+    assert.equal(option('refused').hasAttribute('disabled'), true);
+    await choose(page, '[data-route-add="own"]', 'standard');
+    assert.equal(page.asked(DETAIL).length, 0);
+    await choose(page, '[data-route-add="own"]', 'mine');
+    await choose(page, '#route-ship-2-loadout', 'STORED:empty');
+    await choose(page, '#route-ship-2-reserve', '7');
+    assert.deepEqual(
+        page.did.asked
+            .filter(({ call }) => call.startsWith(`${SHIP_CHOICES}/`))
+            .map(({ call }) => call),
+        [DETAIL],
+    );
+    assert.deepEqual(page.form().ships[2].loadout, STORED_SHIP.loadout);
+});
+
+test('a restored outfit keeps its id and objective through a failed read and retry', async () => {
+    const read = later();
+    const page = await formWith(
+        { ships: [STORED_SHIP], objective: 'PROFIT_PER_HOUR' },
+        {
+            ...ownShips(DEFERRED),
+            [DETAIL]: () => read.answer,
+        },
+    );
+    const tile = () => page.document.querySelector('[data-route-ship]').textContent;
+    assert.equal(
+        page.document.querySelector('[data-ship-loadout]').getAttribute('aria-busy'),
+        'true',
+    );
+    assert.doesNotMatch(tile(), /mark\.loadoutGone|mark\.driveUnknown/);
+    await read.arrive({ status: 403 });
+    assert.match(tile(), /loadout\.lost/);
+    assert.doesNotMatch(tile(), /mark\.loadoutGone|mark\.driveUnknown/);
+    await choose(page, '#route-ship-0-reserve', '7');
+    assert.deepEqual(page.form().ships[0].loadout, STORED_SHIP.loadout);
+    assert.equal(page.form().objective, 'PROFIT_PER_HOUR');
+    assert.equal(page.asked(DETAIL).length, 1);
+    page.answers[DETAIL] = () => ({ body: OWN });
+    await page.press('[data-route-loadouts="mine"]');
+    assert.equal(page.asked(DETAIL).length, 2);
+    assert.match(tile(), /0 SCU.*refusal\.NO_CARGO_SPACE.*Fighter/s);
+    assert.doesNotMatch(tile(), /mark\.loadoutGone|loadout\.lost/);
+    assert.equal(page.document.querySelector('[data-value="PROFIT_PER_HOUR"]').disabled, false);
+});
+
+test('removing and reselecting a ship ignores its late first answer and keeps the new choice', async () => {
+    const first = later();
+    const page = await formWith(
+        { ships: [STORED_SHIP] },
+        {
+            ...ownShips(DEFERRED),
+            [DETAIL]: () => first.answer,
+        },
+    );
+    await page.press('[data-route-ship-remove]');
+    page.answers[DETAIL] = () => ({ body: OWN });
+    await choose(page, '[data-route-add="own"]', 'mine');
+    await choose(page, '[data-ship-loadout]', 'DEFAULT');
+    assert.equal(page.asked(DETAIL).length, 2);
+    await first.arrive({ body: { ...OWN, loadouts: [], defaultOutfit: OWN.outfit } });
+    const tile = page.document.querySelector('[data-route-ship]').textContent;
+    assert.match(tile, /46 SCU.*Fighter/s);
+    assert.doesNotMatch(tile, /mark\.driveUnknown|loadout\.lost/);
+});
+
+test('restored ships read in parallel and only a completed list establishes a missing outfit', async () => {
+    const first = later();
+    const other = { ...DEFERRED, id: 'other' };
+    const page = await formWith(
+        { ships: [STORED_SHIP, { hangarShipId: other.id }] },
+        {
+            [SUMMARY]: () => ({ body: { ...SHIPS, own: [DEFERRED, other] } }),
+            [DETAIL]: () => first.answer,
+            [`${SHIP_CHOICES}/other`]: () => ({ body: { ...OWN, id: other.id } }),
+        },
+    );
+    const tiles = () => page.document.querySelectorAll('[data-route-ship]');
+    assert.doesNotMatch(tiles()[0].textContent, /mark\.loadoutGone/);
+    assert.match(tiles()[1].textContent, /Fighter/);
+    await first.arrive({ body: { ...OWN, loadouts: [] } });
+    assert.match(tiles()[0].textContent, /10 SCU.*mark\.driveUnknown.*mark\.loadoutGone/s);
 });
 
 test('a ship is described with the loadout the member picked', async () => {
@@ -586,7 +698,7 @@ test('a ship with frozen values is described with the drive that counts', async 
         const page = await formWith(
             { ships: [{ ...TYPE, values, ...chosen }] },
             {
-                'GET /api/proxy/trade-routes/choices/ships': () => ({
+                [SUMMARY]: () => ({
                     body: { own: [], types: [{ ...SHIPS.types[0], drive: known }] },
                 }),
             },

@@ -134,7 +134,8 @@ class TradeRoutesE2eTest {
   private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
 
   /** The ships a member can plan with. */
-  private static final Pattern SHIPS = Pattern.compile("/api/proxy/trade-routes/choices/ships$");
+  private static final Pattern SHIPS =
+      Pattern.compile("/api/proxy/trade-routes/choices/ships\\?summary=true$");
 
   /** The longest thing the card of a ship says about it. */
   private static final String LONGEST_MARK = "kein Frachtraum mit diesem Loadout";
