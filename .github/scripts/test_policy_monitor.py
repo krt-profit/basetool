@@ -19,7 +19,7 @@ import ci_metrics as metrics
 NOW = 1900000000
 
 
-def response(path):
+def response(path, marker="Report known null"):
     """Provide one complete public observation without authentication."""
     if path.startswith("workflows/"):
         return {
@@ -50,14 +50,12 @@ def response(path):
                 "steps": [
                     {
                         "name": name,
-                        "conclusion": "skipped"
-                        if name == "Apply installation exception"
-                        else "success",
+                        "conclusion": "skipped" if name == marker else "success",
                     }
                     for name in [
                         *names,
                         "Verify release App",
-                        "Apply installation exception",
+                        marker,
                         "Require complete policy evidence",
                     ]
                 ],
@@ -82,23 +80,15 @@ class PolicyTest(unittest.TestCase):
             {value for key, value in app.items() if key.startswith("permission-")}, {"read"}
         )
         self.assertEqual(monitor.CATEGORIES, metrics.POLICY_CHECKS)
-        proof, exception, coverage = job["steps"][-3:]
+        proof, warning, coverage = job["steps"][-3:]
         self.assertEqual(proof["if"], "${{ !cancelled() && steps.audit.outcome == 'success' }}")
         self.assertEqual(proof["env"], {"STATUS": "${{ steps.audit.outputs.release_app }}"})
         self.assertEqual(proof["run"], 'test "$STATUS" = ok')
-        self.assertEqual(exception["id"], "exception")
         self.assertEqual(
-            exception["if"],
-            "${{ !cancelled() && success() && steps.audit.outcome == 'success' && steps.audit.outputs.complete == 'false' && steps.audit.outputs.exception_until != '' }}",
+            warning["if"], "${{ !cancelled() && steps.audit.outputs.known_null == 'true' }}"
         )
-        self.assertEqual(
-            exception["env"], {"DEADLINE": "${{ steps.audit.outputs.exception_until }}"}
-        )
-        self.assertIn("::warning::", exception["run"])
-        self.assertIn('test "$(date -u +%s)" -lt "$expiry"', exception["run"])
-        self.assertEqual(
-            coverage["if"], "${{ !cancelled() && steps.exception.outcome != 'success' }}"
-        )
+        self.assertIn("::warning::", warning["run"])
+        self.assertEqual(coverage["if"], "${{ !cancelled() }}")
         self.assertEqual(coverage["env"], {"COMPLETE": "${{ steps.audit.outputs.complete }}"})
         self.assertEqual(coverage["run"], 'test "$COMPLETE" = true')
         self.assertEqual(
@@ -456,17 +446,22 @@ class PolicyTest(unittest.TestCase):
         self.assertIn('basetool_ci_policy_drift{category="installations"} 0', recovered)
         self.assertIn("policy_available 1", recovered)
 
-    def exception_rows(self):
+    def reviewed_rows(self):
         grant = self.release_installation()
         return [grant] + [
             dict(grant, id=i, client_id=f"client-{i}", app_slug=f"app-{i}") for i in range(1, 5)
         ]
 
-    def check_gap(self, rows, instant, *, admin=None, extra=0, mismatch=None):
+    def check_gap(
+        self, rows, *, success=False, admin=None, extra=0, mismatch=None, baseline_rows=None
+    ):
         expected = monitor.observe(
-            lambda path: self.policy_response(path, self.exception_rows()), owner=True
+            lambda path: self.policy_response(path, self.reviewed_rows()), owner=True
         )
         approved = expected["installations"]
+        release = expected["release_app"]
+        if baseline_rows is not None:
+            expected.update(monitor.observe_installations(baseline_rows))
         if mismatch:
             expected[mismatch] = "changed"
 
@@ -482,44 +477,54 @@ class PolicyTest(unittest.TestCase):
         with (
             patch.object(monitor, "request", get),
             patch.object(monitor, "BASELINE") as baseline,
-            patch.object(monitor, "EXCEPTION_INVENTORY", approved, create=True),
-            patch("time.time", return_value=instant),
+            patch.object(monitor, "KNOWN_INVENTORY", approved),
+            patch.object(monitor, "KNOWN_RELEASE", release),
             patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"}),
             patch.object(sys, "argv", arguments),
             patch.object(sys, "stdin", StringIO(admin or "")),
             redirect_stdout(StringIO()) as output,
-            self.assertRaises(SystemExit) as stopped,
         ):
             baseline.read_text.return_value = json.dumps(expected)
-            monitor.main()
-        self.assertEqual(stopped.exception.code, 1)
+            if success:
+                monitor.main()
+            else:
+                with self.assertRaises(SystemExit) as stopped:
+                    monitor.main()
+                self.assertEqual(stopped.exception.code, 1)
         return dict(line.split("=") for line in output.getvalue().splitlines())
 
-    def test_exception_has_a_fixed_utc_window_and_keeps_owner_checks_incomplete(self):
-        rows = [None, *self.exception_rows()]
-        start = 1798653600
-        end = start + 30 * 86400
-        for instant, allowed in ((start - 1, False), (start, True), (end - 1, True), (end, False)):
-            for admin in (None, "1 2 3 4 42", "1 2 3 4"):
-                with self.subTest(instant=instant, admin=admin):
-                    result = self.check_gap(rows, instant, admin=admin)
-                    self.assertEqual(
-                        result["complete" if admin is None else "api_complete"], "false"
-                    )
-                    if admin is None:
-                        self.assertEqual(result["installations"], "unknown")
-                    if allowed and admin != "1 2 3 4":
-                        self.assertEqual(result.get("exception_until"), "2027-01-29T18:00:00Z")
-                    else:
-                        self.assertNotIn("exception_until", result)
+    def test_known_null_allows_policy_recovery_without_claiming_raw_completeness(self):
+        rows = self.reviewed_rows()
+        for position in range(len(rows) + 1):
+            gap = rows[:position] + [None] + rows[position:]
+            with self.subTest(position=position):
+                result = self.check_gap(gap, success=True)
+                self.assertEqual(result.pop("known_null"), "true")
+                self.assertEqual(result.pop("complete"), "true")
+                self.assertEqual(result, dict.fromkeys((*monitor.CATEGORIES, "release_app"), "ok"))
+        owner = self.check_gap(gap, admin="1 2 3 4 42", success=True)
+        self.assertEqual(
+            owner,
+            {
+                "admin_inventory": "match",
+                "visible_grants": "match",
+                "api_complete": "false",
+                "known_null": "true",
+            },
+        )
+        for admin in ("1 2 3 4", "1 2 3 4 42 43"):
+            self.assertNotIn("known_null", self.check_gap(gap, admin=admin))
+        self.assertNotIn("known_null", self.check_gap(rows, success=True))
 
-    def test_exception_rejects_other_gaps_and_drift(self):
-        rows = self.exception_rows()
+    def test_known_null_cannot_mask_other_gaps_or_drift(self):
+        rows = self.reviewed_rows()
         gap = [*rows, None]
         for key in (*monitor.CATEGORIES, "release_app"):
             with self.subTest(category=key):
-                self.assertNotIn("exception_until", self.check_gap(gap, 1798653600, mismatch=key))
-        self.assertNotIn("exception_until", self.check_gap(gap, 1798653600, extra=1))
+                result = self.check_gap(gap, mismatch=key)
+                self.assertNotIn("known_null", result)
+                self.assertEqual(result["complete"], "false")
+        self.assertNotIn("known_null", self.check_gap(gap, extra=1))
         for change in (
             {"app_slug": "app-1"},
             {"client_id": "client-1"},
@@ -531,26 +536,42 @@ class PolicyTest(unittest.TestCase):
         ):
             with self.subTest(change=change):
                 altered = [*rows[:-1], dict(rows[-1], **change), None]
-                self.assertNotIn("exception_until", self.check_gap(altered, 1798653600))
+                self.assertNotIn("known_null", self.check_gap(altered))
         for case in ([*gap, None], gap[1:], gap[:-2] + [None, None], [None], []):
-            self.assertNotIn("exception_until", self.check_gap(case, 1798653600))
+            self.assertNotIn("known_null", self.check_gap(case))
 
-    def test_exception_cannot_follow_a_changed_baseline(self):
-        rows = self.exception_rows()
-        approved = monitor.fingerprint(monitor.installation_grants(rows))
-        rows[-1]["repository_selection"] = "all"
-        updated = monitor.observe_installations(rows)
-        partial = monitor.observe_installations([*rows, None])
-        self.assertTrue(monitor.release_matches(updated, partial))
-        with (
-            patch.object(monitor, "EXCEPTION_INVENTORY", approved),
-            patch("time.time", return_value=1798653600),
-        ):
-            self.assertIsNone(monitor.exception_deadline(updated, partial))
+    def test_known_null_cannot_follow_a_changed_baseline(self):
+        for index, field, value in ((-1, "repository_selection", "all"), (0, "client_id", "other")):
+            with self.subTest(field=field):
+                rows = self.reviewed_rows()
+                rows[index][field] = value
+                gap = [*rows, None]
+                result = self.check_gap(gap, baseline_rows=rows)
+                self.assertEqual(result["complete"], "false")
+                self.assertEqual(result["installations"], "unknown")
+                self.assertNotIn("known_null", result)
+                owner = self.check_gap(gap, admin="1 2 3 4 42", baseline_rows=rows)
+                self.assertNotIn("known_null", owner)
+
+    def test_known_null_restores_all_seven_metrics(self):
+        def sample(path):
+            data = response(path)
+            if "jobs" in data:
+                steps = data["jobs"][0]["steps"]
+                next(step for step in steps if step["name"] == "Report known null")[
+                    "conclusion"
+                ] = "success"
+            return data
+
+        alarm = 'basetool_ci_policy_drift{category="installations"} 1'
+        result = metrics.collect(sample, NOW, alarm)
+        self.assertIn("policy_available 1", result)
+        self.assertNotIn(alarm, result)
+        self.assertEqual(result.count('"} 0'), len(monitor.CATEGORIES))
 
     def test_exception_preserves_missing_signal_six_checks_and_active_installation_alarm(self):
         def sample(path):
-            data = response(path)
+            data = response(path, "Apply installation exception")
             if "jobs" in data:
                 steps = {step["name"]: step for step in data["jobs"][0]["steps"]}
                 for key in ("Check installations", "Require complete policy evidence"):
@@ -589,7 +610,7 @@ class PolicyTest(unittest.TestCase):
 
     def test_applied_exception_cannot_clear_drift_with_conflicting_coverage(self):
         def conflicting(path):
-            data = response(path)
+            data = response(path, "Apply installation exception")
             if "jobs" in data:
                 steps = {step["name"]: step for step in data["jobs"][0]["steps"]}
                 steps["Apply installation exception"]["conclusion"] = marker
@@ -603,7 +624,7 @@ class PolicyTest(unittest.TestCase):
                 self.assertIn(alarm, result)
 
         def legacy(path):
-            data = response(path)
+            data = response(path, "Apply installation exception")
             if "jobs" in data:
                 job = data["jobs"][0]
                 job["steps"] = [
@@ -623,7 +644,7 @@ class PolicyTest(unittest.TestCase):
     @patch.dict(monitor.os.environ, {"GITHUB_ACTIONS": "false"})
     @patch.object(sys, "argv", ["policy_monitor.py", "--owner", "--candidate"])
     def test_release_baseline_requires_every_installation(self):
-        rows = [self.release_installation()]
+        rows = self.reviewed_rows()
 
         def read(path):
             return self.policy_response(path, rows)
