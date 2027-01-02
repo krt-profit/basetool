@@ -71,6 +71,10 @@ class FlightWriteBackTest {
   /** Buys 81 SCU at 100 aUEC and leaves a rest no other figure of the route repeats. */
   private static final long CAPITAL = 8_123;
 
+  private static final String PLANNED_PURCHASE_PRICE = "100";
+  private static final String PLANNED_SALE_PRICE = "170";
+  private static final String ACTUAL_PURCHASE_PRICE = "97.25";
+
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private FlightChanges changes;
@@ -100,7 +104,10 @@ class FlightWriteBackTest {
             world.market.c);
     assertThat(flight.route().lots()).singleElement().returns(81, TradeRouteLot::scu);
     world.tick(
-        flight, FlightWorld.job(flight, 0, world.market.ore, TradeSide.PURCHASE), 60, "97.25");
+        flight,
+        FlightWorld.job(flight, 0, world.market.ore, TradeSide.PURCHASE),
+        60,
+        ACTUAL_PURCHASE_PRICE);
     deviating = changes.show(world.member());
     assertThat(deviating.route().lots())
         .extracting(TradeRouteLot::scu)
@@ -130,6 +137,8 @@ class FlightWriteBackTest {
 
   @Test
   void aUnitRouteHoldsThePlanWithoutTheHangarShipAndTheCapital() {
+    String terminalName = "Trade terminal " + CAPITAL;
+    jdbc.update("UPDATE terminal SET name = ? WHERE id = ?", terminalName, world.market.c);
     UUID added = add(units, deviating);
     UUID replaced = add(units, deviating);
     replaceUnit(units, replaced, deviating);
@@ -141,14 +150,29 @@ class FlightWriteBackTest {
           .singleElement()
           .returns(null, RouteShipEntry::hangarShipId)
           .returns(null, RouteShipEntry::startingCapital);
-      assertThat(
-              jdbc.queryForObject(
-                  "SELECT request::text || ships::text || route::text FROM trade_route_unit"
-                      + " WHERE id = ?",
-                  String.class,
-                  route))
-          .doesNotContain(hangarShip.toString(), String.valueOf(CAPITAL), "97.25");
+      assertThat(storedValues(route))
+          .contains(terminalName, PLANNED_PURCHASE_PRICE, PLANNED_SALE_PRICE)
+          .doesNotContain(String.valueOf(CAPITAL), ACTUAL_PURCHASE_PRICE)
+          .noneMatch(value -> value.contains(hangarShip.toString()));
     }
+  }
+
+  /** Reads the stored text and numeric values at every depth, independent of decimal scale. */
+  @NotNull
+  private List<String> storedValues(@NotNull UUID route) {
+    return jdbc.queryForList(
+        """
+        SELECT CASE jsonb_typeof(item)
+                 WHEN 'number' THEN trim_scale(item::numeric)::text
+                 ELSE item #>> '{}'
+               END
+          FROM trade_route_unit
+         CROSS JOIN LATERAL jsonb_path_query(
+             jsonb_build_array(request, ships, route), 'strict $.**') AS fields(item)
+         WHERE id = ? AND jsonb_typeof(item) IN ('string', 'number')
+        """,
+        String.class,
+        route);
   }
 
   @Test
@@ -156,7 +180,8 @@ class FlightWriteBackTest {
     UUID route = stored();
     RouteJob edited = world.edited(deviating, world.market.a, world.market.b, world.market.c);
     assertThat(Objects.requireNonNull(edited.result()).routes().getFirst().lots())
-        .anySatisfy(lot -> assertThat(lot.purchasePrice()).isEqualByComparingTo("97.25"));
+        .anySatisfy(
+            lot -> assertThat(lot.purchasePrice()).isEqualByComparingTo(ACTUAL_PURCHASE_PRICE));
     RouteBase result = new RouteBase(edited.id(), 0);
     MemberFlight flight = changes.show(world.member());
 
@@ -203,7 +228,7 @@ class FlightWriteBackTest {
         .returns(0L, found -> found.summary().contentVersion())
         .returns(before.getRoute(), found -> found.content().getRoute());
     assertThat(changes.show(world.member())).isEqualTo(flight);
-    pay("170", "80");
+    pay(PLANNED_SALE_PRICE, "80");
     replace(saved, route, flight);
     planned(saved.content(world.member(), route).content().getRoute());
   }
@@ -267,8 +292,8 @@ class FlightWriteBackTest {
         .satisfies(lot -> {
           assertThat(lot.commodityId()).isEqualTo(world.market.ore);
           assertThat(lot.scu()).isEqualTo(81);
-          assertThat(lot.purchasePrice()).isEqualByComparingTo("100");
-          assertThat(lot.salePrice()).isEqualByComparingTo("170");
+          assertThat(lot.purchasePrice()).isEqualByComparingTo(PLANNED_PURCHASE_PRICE);
+          assertThat(lot.salePrice()).isEqualByComparingTo(PLANNED_SALE_PRICE);
         });
     assertThat(route.change()).isNull();
   }

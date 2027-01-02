@@ -380,6 +380,10 @@ A saved route and a flight carry `dataAt` while the data they were computed on i
 - [x] A job, a saved route and a flight tell the last price sync of their data, and leave it out when
   nobody knows.
   *`ExchangeTradeFlightsTest`, `ExchangeSavedTradeRoutesTest`.*
+- [x] Rebuilding the same travel geometry between planning and flight start leaves `dataAt`
+  unchanged when the market data and last price sync stay the same. A flight on an obsolete
+  data version omits it.
+  *`ExchangeTradeFlightsTest`.*
 
 ### Opening and editing
 
