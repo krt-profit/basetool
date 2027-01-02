@@ -81,7 +81,7 @@ RUN --network=none cargo build --frozen --release
 FROM eclipse-temurin:27-jre-alpine@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 AS runtime-base
 RUN apk upgrade --no-cache
 
-FROM ghcr.io/krt-profit/basetool-base-app:build-52609958359-1@sha256:4022b59aea206579c0a7010679308eaa75ee5dc10be0b9b15b29c53c29a91ca1 AS runtime
+FROM ghcr.io/krt-profit/basetool-base-app:build-53285042562-1@sha256:9f54e18d1f6f7790324a3bd688c47cb418df049e9bd4cbf2838287b2dfa5809b AS runtime
 WORKDIR /app
 
 RUN addgroup -S -g 10001 app \
