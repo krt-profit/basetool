@@ -1347,7 +1347,8 @@ body would skip `NormalizedStringDeserializer` entirely: no trim, no NFC normali
 
 **Acceptance**
 
-- [x] A caller asking for CBOR gets CBOR, and it decodes to the same document as the JSON
+- [x] A caller asking for a structured response as CBOR gets the same document as JSON
+  after decoding the CBOR
   (`ApiCborNegotiationTest` — which **aborts** rather than passing when the endpoint it samples has
   no rows, because that is how the UUID divergence below survived a green build).
 - [x] **A UUID is a string in both encodings**, and every other type whose wire form could diverge is
@@ -1355,7 +1356,11 @@ body would skip `NormalizedStringDeserializer` entirely: no trim, no NFC normali
   it was written for: five E2E write flows and ids rendering as `AAAAAAAAAAAAAAAAAAAAAQ==`.
 - [x] A caller that does not ask for it is unaffected, byte for byte.
 - [x] An RFC 7807 problem stays `application/problem+json` under a CBOR `Accept`.
-- [x] A write still goes out as JSON with CBOR enabled (`WebClientCborNegotiationTest`).
+- [x] Structured writes use JSON even with CBOR enabled (`WebClientCborNegotiationTest`).
+- [ ] One file selection sends sequential unencoded surface parts of at most 8 MiB each.
+  Reservation, acknowledgements, progress and cancellation remain structured messages.
+- [ ] A protected surface image request returns only the authorised channel as one PNG.
+  Negotiating CBOR cannot turn a structured catalogue response into a media download.
 - [x] `Vary` names `Accept` as well as `Accept-Encoding` (`ApiCacheControlFilterTest`).
 - [x] A CBOR **request body** is refused with `415`, so only the response direction negotiates
   (`ApiCborNegotiationTest`, `CborJsonFidelityTest`).
