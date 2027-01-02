@@ -4,7 +4,9 @@
 > [ADR-0482](../adr/0482-the-starmap-draws-three-views-from-one-scene.md),
 > [ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md),
 > [ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)
-> **Status:** Implemented. [#4338](https://github.com/krt-profit/basetool/issues/4338) records the
+> **Status:** Base map implemented. Private 3D surfaces are approved for development under
+> [ADR-0531](../adr/0531-private-starmap-media.md) and disabled pending acceptance.
+> [#4338](https://github.com/krt-profit/basetool/issues/4338) records the
 > decisions for [#2827](https://github.com/krt-profit/basetool/issues/2827).
 > [#4385](https://github.com/krt-profit/basetool/issues/4385) tracks the shared storage-place id rollout.
 
@@ -25,8 +27,8 @@ are in [arc42 §12.11](../arc42/12-glossary.md#1211-starmap).
 Configurable values are Spring properties of the module `starmap`, bound and validated at startup; a
 value given here is the default.
 
-The map is built in two steps and ships in one version. The **base map** (every section below except
-*Measuring*) is finished in all three views first; measuring follows.
+The base map and measuring work in all three views. Private 3D surfaces are a separate deliverable
+under [#4681](https://github.com/krt-profit/basetool/issues/4681).
 
 ## Requirements
 
@@ -650,22 +652,22 @@ accepted this.
 - [x] A place on the far side has no marker, is named so in the list and comes to the front when it is
   chosen.
 
-#### REQ-MAP-029 — The map is drawn with own graphics only
+#### REQ-MAP-029 — The map uses original graphics with one private 3D material option
 
 - One symbol per kind of place, all in one light gray; the shape alone tells the kind. Orange marks
   the selection only. Status and department colours are not used for kinds.
-- A planet is a disc in its `--krt-planet-*` tone, or its hash tone without one; a moon takes its
+- With generated graphics a planet is a disc in its `--krt-planet-*` tone, or its hash tone without one. A moon takes its
   planet's tone, muted; stars share one warm white. A body shown large becomes a surface of its type
   (REQ-P4K-118), rock without a type, with a ring in the tone, generated in the browser and seeded by
   its id. Every body has a light edge that reaches 3 : 1 against the canvas.
-- No image file, no Fan Kit asset and nothing traced from the game is used, so the page carries no
-  Fan Kit band (REQ-UI-018).
-- Symbols, tones, surfaces and controls come from the design system.
+- Symbols, tones, generated surfaces and controls come from the design system. No Fan Kit asset or
+  tracing is used. REQ-MAP-037 permits only the material of a 3D body to use private media.
+  The same contrast, selection and accessibility rules apply with either material.
 
 **Acceptance**
 
 - [x] The kinds are told apart by shape under a grayscale filter and with forced colours.
-- [x] A body shown large carries the surface of its type, which looks the same on every visit.
+- [x] A large body with generated graphics carries the same surface of its type on every visit.
 
 #### REQ-MAP-030 — A star field lies behind the map
 
@@ -1061,6 +1063,36 @@ accepted this.
   (`starmap-measure.test.mjs`).
 - [x] A measuring point stays drawn when a filter is set that does not match it
   (`starmap-steps.test.mjs`).
+
+### Private 3D surfaces
+
+#### REQ-MAP-037 — Members may view approved surfaces in the map
+
+The owner authorises shared, protected processing of standalone `p4kx-starmap-surfaces` v1
+packs for this Basetool installation ([ADR-0531](../adr/0531-private-starmap-media.md), #4682).
+The decision covers compact and native colour, relief and its mapping, coverage, atmospheric
+profiles and their render derivatives. Every one of them is private game media (REQ-P4K-033).
+
+- Only an administrator may upload, inspect a candidate, activate, replace, roll back, remove or
+  revoke it. An authenticated member may view only the effective material of a visible, active
+  catalogue object in the matching LIVE Build. Membership alone grants no preview access.
+  Every request checks access again. The pack cannot add a place or change a catalogue value.
+- Show the private-use restriction and a link to the notices on the home page (REQ-UI-018) in
+  admin preview and when showing imported detail. Identify authored, approximate and generated
+  material. Do not claim that a map texture establishes geographic alignment or in-game lighting.
+- Default to generated graphics. Require a separate production decision before enabling the
+  importer or delivery. Stop reads and discard dependent resources on loss of access, withdrawal,
+  disablement or change of Build. Apply the retention and removal rules in ADR-0531.
+- Keep one scene (ADR-0482). Surface quality changes no position, scale, selection, marker, layer,
+  search, measurement, route or keyboard action. Aufsicht, Schema and the accessible list retain
+  the same information and actions without requesting any surface resource.
+
+**Acceptance**
+
+- [ ] An administrator can preview privately. A member can see active detail only. Signed-out
+  requests, connected apps and external consumers cannot retrieve any of the material.
+- [ ] Revocation ends delivery, drops resident derivatives and leaves the generated map usable.
+  A restore cannot re-enable a withdrawn revision.
 
 ## Out of scope
 
