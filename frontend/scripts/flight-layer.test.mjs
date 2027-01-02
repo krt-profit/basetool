@@ -38,7 +38,7 @@ const atEnd = () =>
     });
 
 /** Asks the planner for the flight view, as its address does. */
-const ask = ({ did }) => did.heard.hashchange.forEach((run) => run());
+const ask = (page) => page.changeHash('#flight');
 
 /** Counts how often the layer opened. */
 const openings = ({ did }) => did.opened.filter((id) => id === LAYER).length;
@@ -76,7 +76,8 @@ test('a view that opens again leaves the one before', async () => {
     await page.signal();
     assert.deepEqual(closed, [LAYER], 'only the open one closes the layer');
     page.document.getElementById(LAYER).fire('close');
-    assert.equal(addresses.length, left + 2, 'and each hears it once');
+    assert.equal(page.window.location.hash, '');
+    assert.equal(addresses.length, left + 1, 'an absent hash is not removed twice');
 });
 
 test('the late close of a view that is gone leaves the open one alone', async () => {
@@ -96,8 +97,7 @@ test('leaving the address of the flight cancels its opening', async () => {
     const page = await openFlight(null);
     page.held.state = flight(['a', 'b']);
     ask(page);
-    page.window.location.hash = '';
-    ask(page);
+    page.changeHash('');
     await page.settle();
     assert.equal(openings(page), 0);
 });

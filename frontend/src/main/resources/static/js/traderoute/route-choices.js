@@ -98,10 +98,11 @@ export class RouteChoices {
      * Names a ship of a request.
      *
      * @param {{ hangarShipId?: string | null, shipTypeId?: string | null }} entry the ship
+     * @param {OwnShipChoice} [selected] the current choice for a selected hangar ship
      * @returns {string | null} the name, or null when neither the ship nor its type is listed
      */
-    shipName({ hangarShipId, shipTypeId }) {
-        const own = hangarShipId ? this.ownById.get(hangarShipId) : undefined;
+    shipName({ hangarShipId, shipTypeId }, selected) {
+        const own = selected ?? (hangarShipId ? this.ownById.get(hangarShipId) : undefined);
         if (own) {
             const type = localisedName(own.typeName, own.typeNameDe);
             return own.name ? `${own.name} (${type})` : type;

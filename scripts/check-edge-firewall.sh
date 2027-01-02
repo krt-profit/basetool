@@ -6,7 +6,7 @@ export MSYS2_ARG_CONV_EXCL='/CN='
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROLE_DIR="${REPO_ROOT}/ansible/roles/basetool_host"
 IMAGE="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(nginx\/nginx-unprivileged:[^[:space:]]*\).*/\1/p' "${REPO_ROOT}/docker-compose.yml" | head -1)"
-TOOLS_IMAGE="python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0"
+TOOLS_IMAGE="python:3.15-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a"
 # Fedora's curl speaks HTTP/3 through ngtcp2. Debian's uses OpenSSL's QUIC client, which can send a
 # request referencing QPACK entries it never sends, so the request stalls.
 CLIENT_IMAGE="fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"

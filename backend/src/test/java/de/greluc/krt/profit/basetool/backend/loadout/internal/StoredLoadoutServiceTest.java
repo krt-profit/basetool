@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,7 @@ class StoredLoadoutServiceTest {
     User member = hangar.user("member");
     User other = hangar.user("other");
     Ship ship = hangar.ship(member, parts.type);
+    Ship unselected = hangar.ship(member, parts.type);
     Ship foreign = hangar.ship(other, parts.type);
     UUID loadout =
         commands
@@ -58,7 +60,9 @@ class StoredLoadoutServiceTest {
             .id();
     commands.create(other.getId(), foreign.getId(), new LoadoutCreateRequest("Racing", null));
 
-    assertThat(stored.ofOwner(member.getId()))
+    commands.create(member.getId(), unselected.getId(), new LoadoutCreateRequest("Cargo", null));
+    assertThat(stored.ofShips(Set.of(ship.getId(), foreign.getId()), member.getId()))
         .containsExactly(new StoredLoadout(loadout, ship.getId(), "Escort"));
+    assertThat(stored.ofShips(Set.of(), member.getId())).isEmpty();
   }
 }

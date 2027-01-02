@@ -104590,7 +104590,17 @@
     },
     "/api/v1/trade-routes/choices/ships" : {
       "get" : {
+        "description" : "With summary=true, replace stored outfits with their cargo eligibility. Active and factory outfits remain available.",
         "operationId" : "readRouteShipChoices",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "summary",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -104699,6 +104709,131 @@
           "bearer-jwt" : [ ]
         } ],
         "summary" : "List the ships the caller can plan a route with.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/choices/ships/{shipId}" : {
+      "get" : {
+        "description" : "Returns all outfits for one eligible ship in the caller's visible hangar.",
+        "operationId" : "readRouteShip",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shipId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnShipChoice"
+                }
+              }
+            },
+            "description" : "The selected ship and its outfits.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Read a visible hangar ship with its route loadouts.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
       }
@@ -132496,6 +132631,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "loadoutSummary" : {
+            "$ref" : "#/components/schemas/RouteLoadoutSummary"
+          },
           "loadouts" : {
             "type" : "array",
             "items" : {
@@ -139503,6 +139641,14 @@
           },
           "values" : {
             "$ref" : "#/components/schemas/RouteShipValues"
+          }
+        }
+      },
+      "RouteLoadoutSummary" : {
+        "type" : "object",
+        "properties" : {
+          "hasRoom" : {
+            "type" : "boolean"
           }
         }
       },

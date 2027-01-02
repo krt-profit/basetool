@@ -181,6 +181,14 @@ class RouteProxyControllerTest {
   }
 
   @Test
+  void aShipIsNeverCachedAndLossOfAccessReachesThePicker() {
+    server.enqueue(json(200, "{\"id\":\"" + ID + "\",\"loadouts\":[]}"));
+    server.enqueue(problem(404, "NOT_FOUND"));
+    assertThat(jobs.ship(ID).getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(jobs.ship(ID).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
   void aStoredRouteIsReadWithoutOpeningIt() throws Exception {
     server.enqueue(json(200, "{\"plan\":{\"title\":\"A to B\"}}"));
     server.enqueue(json(200, "{\"plan\":{\"title\":\"B to C\"}}"));

@@ -22,9 +22,10 @@
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { draftOf } from '/js/traderoute/route-request.js';
+import { readWork } from '/js/traderoute/route-restore.js';
 import { accepting } from '/js/traderoute/route-stops.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { readWork, startBuilding, storeWork, workOf } from '/js/traderoute/route-work.js';
+import { startBuilding, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 

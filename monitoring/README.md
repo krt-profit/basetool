@@ -126,11 +126,23 @@ on any difference (OPS-SEC-06, 2026-09-22). When the host package moves — an a
 `dnf-automatic` or a manual `dnf upgrade` — the pin follows in a reviewed commit once
 `config.alloy` passes `fmt --test` and `validate` against the new image (REQ-OPS-032, ADR-0199);
 the host package is not rolled back to the pin.
+
 Tags quoted inside runnable commands in this repository *are* pinned, and
 [`scripts/check-monitoring-image-pins.sh`](../scripts/check-monitoring-image-pins.sh) (CI,
 `repo-lint.yml`) fails the build if any of them drifts from the compose file. It scans every tracked
 text file, including the promtool test headers under `prometheus/tests/`; a file whose tags are
 deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in its first ten lines.
+
+### Alloy RPM check
+
+Before upgrading Alloy or rebuilding a host, check the
+[current hold](../docs/dependency-pins.md#held-behind-upstream).
+Use a disposable EL10 environment matching the host architecture with `systemd-journal-remote`
+and the verified candidate RPM. Run `bash scripts/check-alloy-journal.sh /usr/bin/alloy`
+in an isolated network namespace with loopback available. No host journal or credentials
+are needed. The test writes a temporary compressed journal, reads it through
+`loki.source.journal` and checks the full message at a local echo sink. A crash or
+missing message blocks rollout even when container configuration validation passes.
 
 ## Config tree map
 

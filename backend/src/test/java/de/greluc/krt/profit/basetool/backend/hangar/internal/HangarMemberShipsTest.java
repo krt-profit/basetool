@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -43,9 +44,18 @@ class HangarMemberShipsTest {
   private static final UUID MEMBER = UUID.randomUUID();
 
   @Mock private ShipRepository ships;
+  @Mock private ShownMemberShipRepository shown;
   @InjectMocks private HangarMemberShips memberShips;
 
   private final Ship ship = shipOf(MEMBER);
+
+  @Test
+  void aPickerDetailCannotBypassTheVisibilityCheck() {
+    when(shown.findByShipAndOwner(ship.getId(), MEMBER)).thenReturn(Optional.empty());
+
+    assertThat(memberShips.findShown(ship.getId(), MEMBER)).isEmpty();
+    verifyNoInteractions(ships);
+  }
 
   @Test
   @DisplayName("a ship is found for its owner and for nobody else")

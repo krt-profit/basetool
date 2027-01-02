@@ -6,6 +6,6 @@
     "markdownlint-cli": "0.50.1"
   },
   "overrides": {
-    "katex": "0.19.1"
+    "katex": "0.19.8"
   }
 }

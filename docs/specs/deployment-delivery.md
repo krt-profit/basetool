@@ -2734,9 +2734,18 @@ haproxy, glibc and the host-native `node_exporter` and `alloy` were fixed only w
   moves by hand once the host runs the new version. `alloy` stays proposed: Grafana's own repository
   carries the upstream releases, so its bump is the cue for the host's tested maintenance, testing
   host first, and is merged once the host runs that version.
+  Verify that the RPM is published and record `rpm -q alloy` on testing and production
+  after the rollout.
+- **Alloy journal compatibility.** Hold Alloy at 1.22.1 until a stable RPM fixes the
+  [EL10 journal crash](https://github.com/grafana/alloy/issues/8046). Before a rollout,
+  run [the journal check](../../scripts/check-alloy-journal.sh) with the candidate RPM
+  binary in an isolated EL10 environment. Require delivery of the full compressed field
+  without a crash. Keep version conformance and new release proposals enabled.
 
 **Acceptance**
 
+- [ ] `scripts/check-alloy-journal.sh` rejects a crash or a missing journal message and
+  passes with the approved Alloy RPM on EL10.
 - [ ] `check-conformance.py --only host-exporter-versions` passes against the host: the running
   `alloy_build_info` and `node_exporter_build_info` versions equal the compose pins.
 - [ ] `check-conformance.py --only security-updates-enabled` passes against the host: the timer is
@@ -2949,6 +2958,9 @@ that has no entry at all, before it is used.
   regenerate their verification metadata and record deferrals in the
   [dependency pins](../dependency-pins.md). Keep MapStruct annotations and the processor on the
   same version and verify that generated mappers still populate the intended DTO fields.
+- Keep the Google checks in `config/checkstyle/google_checks.xml` aligned with the pinned
+  Checkstyle release, including `BlockCommentEndPosition`. Preserve the project's explicit
+  naming rule for empty catch blocks and its size limits (REQ-OPS-048).
 - **Strict everywhere a product is built**: CI, the E2E and PIT workflows, the three image builds
   (`docker/app/Dockerfile` copies `gradle/`; verified strict on an empty cache in all three builds
   on 2026-09-23) and the release workflows run in the default strict mode.
@@ -2994,7 +3006,7 @@ that has no entry at all, before it is used.
   with how each one moves.
 - **CI Python tooling uses a fresh environment.** Every PyYAML consumer, including Compose
   generation and the edge test renderer, and the zizmor job use clean virtual environments
-  with wheel-only installs under `--require-hashes`. The CI tool installer checks CPython 3.14
+  with wheel-only installs under `--require-hashes`. The CI tool installer checks CPython 3.15
   against the lock policy, direct versions against their inputs and package locations against
   the environment. Setup failure blocks consumers, including steps that normally keep running
   after another check fails.
@@ -4798,6 +4810,8 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   from the `quay.io/keycloak/keycloak:<tag>@sha256:…` it pins, which REQ-OPS-040 holds to
   the catalog, and runs it on the JRE of a pinned `eclipse-temurin:25-jre-ubi10-minimal`. The JRE
   stays on the Java 25 LTS that Keycloak supports; the applications run Java 27 (ADR-0398).
+  Check the distribution version on both target architectures when its index digest changes.
+  A UBI recipe refresh takes effect in the runtime only through the reviewed base pair (REQ-OPS-085).
 - **A bundled library with a fixed finding is replaced.** When the newest Keycloak release bundles a
   library with a fixed HIGH or CRITICAL finding, the image replaces that jar with a fixed release of
   the same package set from Maven Central, pinned by SHA-256 and under the shipped file name, and the

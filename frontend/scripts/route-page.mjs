@@ -59,7 +59,6 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
-    '/js/kernel/krt-small-map.js': 'export const smallMap = () => window.smallMap;',
     '/js/kernel/krt-searchable-select.js':
         'export const krtSearchableSelect = (field, options) => { field.searchable = options; };',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
@@ -92,11 +91,24 @@ const template = (name) =>
 const scripts = new Map();
 
 /** Bundles the scripts of a page once. */
-function scriptOf(entries, real) {
-    const key = JSON.stringify([entries, real]);
+function scriptOf(entries, real, deferredMap) {
+    const key = JSON.stringify([entries, real, deferredMap]);
     if (!scripts.has(key)) {
         const files = entries.map((name) => `traderoute/${name}.js`);
-        scripts.set(key, new vm.Script(bundleModule(files, real ? BROWSER_ONLY : STUBS)));
+        const planner = entries.includes('trade-routes-planner');
+        if (planner) files.push('traderoute/planner-results.js', 'traderoute/planner-flight.js');
+        if (deferredMap) files.unshift('starmap/planner-map-loader.js');
+        const bundle = bundleModule(files, real ? BROWSER_ONLY : STUBS).replace(
+            "import('/js/starmap/starmap-small-map.js')",
+            "window.loadMap().then(() => __modules['/js/kernel/krt-small-map.js'].offerSmallMap(window.smallMap))",
+        );
+        const script = planner
+            ? bundle.replace(
+                  /import\('(\/js\/traderoute\/planner-(?:flight|results)\.js)'\)/g,
+                  "window.loadPlanner('$1').then(() => __modules['$1'])",
+              )
+            : bundle;
+        scripts.set(key, new vm.Script(script));
     }
     return scripts.get(key);
 }
@@ -252,9 +264,11 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {() => Promise<void>} [page.loadMap] resolves when the renderer is available
  * @param {object} [page.map] what reads and draws the small maps
  * @param {Record<string, Record<string, string>>} [page.texts] the dictionaries of the page by their
  *     name, one with every text of the route tool when left out
+ * @param {(path: string) => Promise<void>} [page.loadPlanner] controls deferred planner imports
  * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel
  * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it to
  *     another answer or to the promise of one
@@ -275,7 +289,9 @@ export async function openPage({
     narrow = false,
     slow = {},
     map = null,
+    loadMap,
     agrees = true,
+    loadPlanner = async () => {},
     real = false,
     around = '',
     texts = { krtRouteI18n: TEXTS },
@@ -344,6 +360,7 @@ export async function openPage({
     if (form) browser.setItem('trade_route_request', JSON.stringify(form));
     const window = {
         smallMap: map,
+        loadMap,
         ...texts,
         krtI18nText: (value, key) => value ?? key,
         addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
@@ -371,7 +388,10 @@ export async function openPage({
         },
         history: {
             state: null,
-            replaceState: (_state, _title, address) => did.addresses.push(address),
+            replaceState: (_state, _title, address) => {
+                did.addresses.push(address);
+                window.location.hash = new URL(address, window.location.origin).hash;
+            },
         },
         setTimeout: (run, delay) => did.timers.push({ run, delay }),
         clearTimeout: (handle) => delete did.timers[handle - 1],
@@ -482,7 +502,9 @@ export async function openPage({
                 response(await answer(method, url, body && JSON.parse(body), headers)),
         });
     }
-    const module = scriptOf([entry].flat(), real).runInThisContext();
+    window.loadPlanner = loadPlanner;
+    const module = scriptOf([entry].flat(), real, Boolean(loadMap)).runInThisContext();
+    if (map && !loadMap) module.offerSmallMap(map);
 
     await settle();
     return {
@@ -495,6 +517,10 @@ export async function openPage({
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
         tab,
+        changeHash: (next) => {
+            window.location.hash = next;
+            for (const hear of did.heard.hashchange ?? []) hear();
+        },
         scrollTo: async () => {
             for (const seen of new Set(did.watched.values())) seen([{ isIntersecting: true }]);
             await settle();
@@ -528,7 +554,7 @@ export async function openPage({
 /** The answers every page needs before it shows a route. */
 export const READS = {
     'GET /api/proxy/trade-routes/choices': () => ({ body: CHOICES }),
-    'GET /api/proxy/trade-routes/choices/ships': () => ({ body: SHIPS }),
+    'GET /api/proxy/trade-routes/choices/ships?summary=true': () => ({ body: SHIPS }),
     'GET /api/proxy/trade-routes/saved': () => ({ body: [{}, {}] }),
     [READ_RATINGS]: () => ({ body: {} }),
     'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives': () => ({

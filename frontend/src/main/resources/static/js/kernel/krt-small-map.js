@@ -18,9 +18,8 @@
  */
 
 /**
- * Where the starmap offers its small drawing to the pages of other parts (ADR-0483). It stands between
- * them, so that neither imports the other. A page that wants it links `starmap-small-map.js` before its
- * own script.
+ * Connects a page to the small starmap without imports across domains (ADR-0483).
+ * The page links the renderer or registers its loader before asking for a map.
  */
 
 /** @import { LayerData } from '/js/starmap/starmap-layers.js' */
@@ -58,7 +57,20 @@ export function offerSmallMap(drawing) {
     offered = drawing;
 }
 
-/** @returns {SmallMap | null} the offered drawing, or null on a page without one */
-export function smallMap() {
+/** @type {(() => Promise<unknown>) | undefined} */
+let load;
+
+/**
+ * Registers a page's deferred drawing.
+ *
+ * @param {() => Promise<unknown>} read loads the module that offers the drawing
+ */
+export function deferSmallMap(read) {
+    load = read;
+}
+
+/** @returns {Promise<SmallMap | null>} the offered drawing, or null on a page without one */
+export async function smallMap() {
+    if (!offered) await load?.();
     return offered;
 }

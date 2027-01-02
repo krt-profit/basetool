@@ -93,3 +93,10 @@ export function storedRouteUrl(kind, { id, missionId = '' }) {
         ? `${missionRoutesUrl(missionId)}/${addressPart(id)}`
         : `${storedRoutesUrl(kind)}/${addressPart(id)}`;
 }
+
+/** Takes the flight out of the address, so a reload does not open it again. */
+export function forgetFlight() {
+    const { hash, pathname, search } = window.location;
+    if (hash !== FLIGHT_HASH) return;
+    window.history.replaceState(window.history.state, '', pathname + search);
+}

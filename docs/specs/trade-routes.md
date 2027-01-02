@@ -585,6 +585,28 @@ a row cost their loading only, no second overhead.
 The choices name the hold and how well the drive is known for the active, the default and every
 stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
 
+The planner asks for `GET /api/v1/trade-routes/choices/ships?summary=true`. The unqualified read
+still returns all outfits. The summary includes the active and factory outfits. For a ship with
+stored variants it leaves `loadouts` empty and sets `loadoutSummary.hasRoom` from all choices.
+When both the active and factory outfits lack room, the check reads only the stored variants'
+cargo until it finds a usable hold, including a cargo module on an otherwise empty ship.
+
+Selecting a ship with deferred choices or restoring it in a draft starts
+`GET /api/v1/trade-routes/choices/ships/{shipId}`. This reads one complete ship from the current
+member's visible hangar under the same role and feature gates. An absent, hidden, foreign or
+ineligible ship answers 404. Removing the ship discards its detail and any late response. A
+failed read offers retry for that ship. Until details arrive, a stored choice keeps its id and
+the form neither marks it missing nor substitutes the active drive or its objective restrictions.
+Active and factory choices stay usable throughout.
+
+Opening a saved route or a past flight holds back the previous draft's ship reads. They run
+only if opening fails. A late detail refreshes the ship's name and preserves focused input.
+When the drive forces a different objective or removes a limit, the planner keeps the corrected
+draft and flags a difference from the result's request (REQ-TRADE-062).
+
+`RouteChoicesControllerTest` checks membership, ownership, visibility and the feature switch
+on the detail read.
+
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
 `StoredQuantumDriveCatalogueTest`, `QuantumDriveReuseIntegrationTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
 `:frontend:testRouteResultJs`
@@ -2109,6 +2131,12 @@ label is in both message bundles. Phone means up to 768 px.
 
 - [x] The layout switches at 1025 px and the collapsed summary names the request.
 - [x] Opening sends one request per list. A failed read offers a fresh attempt.
+- [x] An empty planner opens without the result editor, flight controls or map renderer. A saved
+  route, a resumed job or a manual build loads its controls when needed. A map loads on first
+  visibility. Errors allow another attempt without mounting the form or sending an action twice.
+- [x] If a drive restriction changes the objective or its limits while the first search or manual
+  build waits for the editor, cancel that action and tell the member to review the request and retry.
+  Opening or continuing a flight remains independent of the draft.
 - [x] Eleven ships with factory outfits and no saved variants take two outfit reads.
 
 **Enforced by:** `TradeRoutesE2eTest`, `route-planner.test.mjs`, `route-form.test.mjs`,
@@ -4346,8 +4374,8 @@ and mission routes:
 **Acceptance**
 
 - [x] After a tick with another quantity and price, a saved, a unit and a mission route take the
-  planned quantities and today's prices; a unit route holds neither the hangar ship nor the starting
-  capital.
+  planned quantities and today's prices. The stored unit route omits the hangar ship, starting
+  capital and actual purchase price, even when a terminal name includes the digits of the capital.
   *`FlightWriteBackTest`, `MissionFlightsTest`.*
 - [x] Stops without any cargo, or a stop that is gone, replace no stored route and leave the flight;
   the same write works once the data allows it.

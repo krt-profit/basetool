@@ -27,10 +27,29 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Pins the request {@link RouteJobBackendClient} sends for the drives of a ship type. */
+/** Pins the ship and drive requests of {@link RouteJobBackendClient}. */
 class RouteJobBackendClientTest {
 
   private static final UUID SHIP_TYPE = UUID.fromString("57a70000-0000-4000-8000-000000000001");
+
+  @Test
+  void onlyTheSummaryDefersLoadoutsAndDetailNamesTheSelectedShip() {
+    try (BackendClientHarness backend = BackendClientHarness.start()) {
+      UUID ship = UUID.randomUUID();
+      RouteJobBackendClient jobs = new RouteJobBackendClient(backend.backendApiClient());
+      String path = "/api/v1/trade-routes/choices/ships";
+      backend.answerJson("{\"own\":[],\"types\":[]}");
+      assertThat(jobs.ships(false).own()).isEmpty();
+      backend.expect("GET", path);
+      backend.answerJson(
+          "{\"own\":[{\"loadouts\":[],\"loadoutSummary\":{\"hasRoom\":true}}],\"types\":[]}");
+      assertThat(jobs.ships(true).own().getFirst().loadoutSummary().hasRoom()).isTrue();
+      backend.expect("GET", path + "?summary=true");
+      backend.answerJson("{\"id\":\"" + ship + "\",\"loadouts\":[]}");
+      assertThat(jobs.ship(ship).id()).isEqualTo(ship);
+      backend.expect("GET", path + "/" + ship);
+    }
+  }
 
   @Test
   void theDrivesNameTheShipTypeInTheQueryString() {

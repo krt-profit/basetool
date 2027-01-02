@@ -50,7 +50,7 @@ const {
     stateOf,
     storeWork,
     workOf,
-} = load(['route-choices', 'route-planner'], names);
+} = load(['route-choices', 'route-planner', 'route-restore'], names);
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const over = (ids) => route(ids.map((id) => stop(id, [])));

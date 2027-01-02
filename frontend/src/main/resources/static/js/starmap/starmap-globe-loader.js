@@ -19,7 +19,7 @@
 
 /**
  * Loads the 3D drawing and with it three.js when a member chooses the view *3D* (REQ-MAP-028,
- * ADR-0484). This is the one place where a script may be loaded with `import()` (REQ-FE-035).
+ * ADR-0484, REQ-FE-035).
  */
 
 /** @returns {boolean} whether the browser has WebGL 2 */

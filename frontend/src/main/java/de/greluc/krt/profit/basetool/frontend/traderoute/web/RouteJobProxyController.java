@@ -46,6 +46,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Relays the route requests of the planner and their jobs (REQ-TRADE-039). The backend checks. */
@@ -72,12 +73,25 @@ public class RouteJobProxyController {
   /**
    * Reads the ships the member can plan with.
    *
+   * @param summary whether to defer stored loadouts
    * @return the ships, or the backend's failure
    */
   @GetMapping("/choices/ships")
   @NotNull
-  public ResponseEntity<Object> ships() {
-    return read("Reading the ships of a route", jobs::ships);
+  public ResponseEntity<Object> ships(@RequestParam(defaultValue = "false") boolean summary) {
+    return read("Reading the ships of a route", () -> jobs.ships(summary));
+  }
+
+  /**
+   * Reads the selected ship with all its loadouts.
+   *
+   * @param shipId the member's hangar ship
+   * @return the ship, or the backend's failure
+   */
+  @GetMapping("/choices/ships/{shipId}")
+  @NotNull
+  public ResponseEntity<Object> ship(@PathVariable @NotNull UUID shipId) {
+    return read("Reading the outfits of a route ship", () -> jobs.ship(shipId));
   }
 
   /**

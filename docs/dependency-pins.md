@@ -20,6 +20,7 @@ Use the final MapStruct 1.7.0 release in preference to its Beta1, Beta2 and RC1 
 
 | Entry | Reason | Revisit when |
 | --- | --- | --- |
+| Alloy 1.22.1 | The 1.23.0 RPM crashes on compressed journal fields on EL10 ([upstream issue](https://github.com/grafana/alloy/issues/8046)). | A stable release includes the [journal fix](https://github.com/grafana/alloy/pull/8129) or equivalent and passes the [RPM check](../monitoring/README.md#alloy-rpm-check) and REQ-OPS-032 rollout checks. |
 | `resteasy` | Keep the stable Keycloak-compatible line. Both 8.0.0.Alpha1 and 8.0.0.Alpha2 are previews. | A stable release is compatible with the Keycloak runtime. |
 | `postgres:` image major (`docker-compose.yml`, `docker-compose.sandbox.yml`, `TestImages.POSTGRES`, the backend's Testcontainers URL) | The backend uses 19. Keycloak remains on 18 until its support matrix includes 19. Each major upgrade needs a dedicated dump-and-restore release. Digest refreshes continue. [Upgrade procedure](postgres-major-upgrade.md) | Keycloak lists PostgreSQL 19. |
 | Pinned JWKS and userinfo HTTP clients | Spring Security's JWKS builder and `DefaultOAuth2UserService` accept only `RestOperations` for the custom TLS client. The frontend's ID-token JWKS and userinfo clients and the ingest's JWKS decoder use `RestTemplate` despite its removal warning (REQ-SEC-024/-087; #3564, #3565). The backend, whose `compileJava` fails on any warning (ADR-0444), fetches its JWK set through `RestClientJwkSetSource` behind Nimbus's cache instead. | Spring Security ships a `RestClient` successor ([spring-security#19027](https://github.com/spring-projects/spring-security/issues/19027)); the backend then moves back to Spring Security's builder and drops `RestClientJwkSetSource`. |
@@ -98,7 +99,7 @@ the [Ansible 15.1.0 wheel on PyPI](https://pypi.org/project/ansible/15.1.0/#file
 as a source archive. Only the locked collections' runtime files, manifests and licenses
 enter the image. Its other collections and Python dependencies are excluded. The separate
 [`ansible-lint.txt` lock](../.github/requirements/ansible-lint.txt) supplies the Python
-dependencies. The supported Linux/amd64 controller uses Python 3.14, ansible-core 2.22.1
+dependencies. The supported Linux/amd64 controller uses Python 3.15, ansible-core 2.22.1
 and ansible-lint 26.11.1. Update this combination with the lock and the pinned base.
 
 1. In a review branch, select an independently verified wheel and record its SHA-256 and
@@ -121,7 +122,7 @@ and ansible-lint 26.11.1. Update this combination with the lock and the pinned b
 **Python.** Change the reviewed direct pin in the relevant [input](../.github/requirements/)
 and rerun the exact `uv pip compile` command from its lock header. Review the resolved versions
 and wheel hashes together. Run the [installer](../.github/actions/setup-python-tools/install.py)
-with CPython 3.14, a profile (`pyyaml`, `zizmor` or `edge`) and a new destination. Run
+with CPython 3.15, a profile (`pyyaml`, `zizmor` or `edge`) and a new destination. Run
 `.github/scripts/test_ci_tools.py` with that environment's Python for the `pyyaml` profile.
 The edge test uses an unprivileged user in its pinned [Python image](../scripts/check-edge-firewall.sh)
 and combines the PyYAML and Jinja2 locks. Move the image index digest, the setup action's

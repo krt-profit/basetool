@@ -21,11 +21,40 @@ const IMPORT_BOUNDARY_MESSAGE =
     'A module imports only /js/<its domain>/<file>.js, /js/kernel/<file>.js or, outside the kernel, /js/vendor/<file>.js, by that absolute path: the import map keys the content-hashed URLs by it (REQ-FE-035).';
 
 const IMPORT_EXPRESSION_MESSAGE =
-    'Use a static import; import() is reserved for the 3D drawing of the starmap (REQ-FE-035, ADR-0484).';
+    'Use a static import outside the approved loaders in REQ-FE-035.';
 
-const ON_DEMAND_FILE = `${SCRIPT_ROOT}/starmap/starmap-globe-loader.js`;
+const ON_DEMAND_MODULES = [
+    ['starmap/starmap-globe-loader.js', '/js/starmap/starmap-globe.js'],
+    ['starmap/planner-map-loader.js', '/js/starmap/starmap-small-map.js'],
+    ['traderoute/planner-results-loader.js', '/js/traderoute/planner-results.js'],
+    ['traderoute/planner-flight-loader.js', '/js/traderoute/planner-flight.js'],
+];
 
-const ON_DEMAND_MODULE = '/js/starmap/starmap-globe.js';
+/** Requires one literal import expression that the page's import map can resolve. */
+const ON_DEMAND_IMPORT = {
+    meta: {
+        schema: [{ type: 'string' }],
+        messages: {
+            target: "The loader must contain exactly one import('{{target}}') (REQ-FE-035).",
+        },
+    },
+    create(context) {
+        const [target] = context.options;
+        const report = (node) => context.report({ node, messageId: 'target', data: { target } });
+        let seen = false;
+        return {
+            ImportExpression(node) {
+                if (seen || node.source.type !== 'Literal' || node.source.value !== target || node.options) {
+                    report(node);
+                }
+                seen = true;
+            },
+            'Program:exit'(node) {
+                if (!seen) report(node);
+            },
+        };
+    },
+};
 
 const TRANSPORT_FILES = [
     'src/main/resources/static/js/kernel/krt-fetch.js',
@@ -205,7 +234,10 @@ export default [
     })),
     {
         files: ['src/main/resources/static/js/**/*.js'],
-        plugins: { 'no-unsanitized': nounsanitized },
+        plugins: {
+            'no-unsanitized': nounsanitized,
+            basetool: { rules: { 'on-demand-import': ON_DEMAND_IMPORT } },
+        },
         rules: {
             'no-unsanitized/method': [
                 'error',
@@ -223,20 +255,13 @@ export default [
             'no-restricted-syntax': ['error', ...ALWAYS_BANNED_SINKS, IMPORT_EXPRESSION],
         },
     },
-    {
-        files: [ON_DEMAND_FILE],
+    ...ON_DEMAND_MODULES.map(([loader, target]) => ({
+        files: [`${SCRIPT_ROOT}/${loader}`],
         rules: {
-            'no-restricted-syntax': [
-                'error',
-                ...TRUSTED_TYPES_SINKS,
-                ...ALWAYS_BANNED_SINKS,
-                {
-                    ...IMPORT_EXPRESSION,
-                    selector: `ImportExpression:not([source.value='${ON_DEMAND_MODULE}'])`,
-                },
-            ],
+            'no-restricted-syntax': ['error', ...TRUSTED_TYPES_SINKS, ...ALWAYS_BANNED_SINKS],
+            'basetool/on-demand-import': ['error', target],
         },
-    },
+    })),
     {
         files: TRANSPORT_FILES,
         rules: {

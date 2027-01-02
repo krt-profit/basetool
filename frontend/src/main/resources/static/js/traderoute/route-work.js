@@ -20,9 +20,9 @@
 /** Keeps the working state of the browser tab and the form's last values (REQ-TRADE-027, REQ-TRADE-048). */
 
 import { keep, readKept } from '/js/traderoute/kept-value.js';
-import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 
+/** @import { RouteHistory } from '/js/traderoute/route-history.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
@@ -215,29 +215,26 @@ export function isStored(work) {
 }
 
 /**
- * Reads the working state of the tab.
+ * Reads the tab without constructing the editor's undo history.
  *
  * @param {() => Pick<Storage, 'getItem'>} storage opens the tab's storage
- * @param {number} steps the most edit steps of a route
- * @returns {RouteWork | null} the state, or null when the tab has none
+ * @returns {{ work: RouteWork, edits: Record<string, unknown> } | null} the work and its saved steps
  */
-export function readWork(storage, steps) {
+export function readTab(storage) {
     const work = readKept(storage, WORK_KEY);
     if (!work?.draft) return null;
     return {
-        draft: draftOf(work.draft, { form: !work.job && !work.asked && !work.built }),
-        job: work.job?.id ? work.job : null,
-        asked: work.asked ? draftOf(work.asked) : null,
-        shown: Number.isInteger(work.shown) ? work.shown : 0,
-        edits: Object.fromEntries(
-            Object.entries(work.edits ?? {}).map(([tab, kept]) => [
-                tab,
-                RouteHistory.from(kept, steps),
-            ]),
-        ),
-        built: work.built ? draftOf(work.built) : null,
-        source: work.source?.kind ? work.source : null,
-        saved: Array.isArray(work.saved) ? work.saved : [],
+        edits: work.edits ?? {},
+        work: {
+            draft: draftOf(work.draft, { form: !work.job && !work.asked && !work.built }),
+            job: work.job?.id ? work.job : null,
+            asked: work.asked ? draftOf(work.asked) : null,
+            shown: Number.isInteger(work.shown) ? work.shown : 0,
+            edits: {},
+            built: work.built ? draftOf(work.built) : null,
+            source: work.source?.kind ? work.source : null,
+            saved: Array.isArray(work.saved) ? work.saved : [],
+        },
     };
 }
 

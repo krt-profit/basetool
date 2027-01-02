@@ -129,6 +129,28 @@ class ModuleImportMapTest {
   }
 
   @Test
+  void thePlannerMapsEveryDeferredTargetAndItsTransitiveImports() {
+    String json = map.json("traderoute/planner");
+    Set<String> targets =
+        Set.of(
+            "/js/traderoute/planner-results.js",
+            "/js/traderoute/planner-flight.js",
+            "/js/starmap/starmap-small-map.js");
+    Set<String> dependencies = map.importClosure(targets);
+
+    assertThat(dependencies)
+        .contains(
+            "/js/traderoute/route-editor.js",
+            "/js/traderoute/flight-view.js",
+            "/js/starmap/starmap-scene.js");
+    for (Set<String> modules : List.of(targets, dependencies)) {
+      for (String module : modules) {
+        assertThat(json).contains("\"" + module + "\":\"" + HASHED.apply(module) + "\"");
+      }
+    }
+  }
+
+  @Test
   void theClosureFollowsTheMinifiedImportsOfTheVendoredLibrary() {
     assertThat(map.importClosure(Set.of("/js/vendor/three.js")))
         .containsExactly("/js/vendor/three-core.js");
