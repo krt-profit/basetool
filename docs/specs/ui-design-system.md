@@ -32,6 +32,7 @@
 > skill [`.claude/skills/das-kartell-design/README.md`](../../.claude/skills/das-kartell-design/README.md)
 > (+ [`colors_and_type.css`](../../.claude/skills/das-kartell-design/colors_and_type.css)),
 > read at the design system's latest `main` ([ADR-0259](../adr/0259-the-design-system-submodule-follows-its-main.md)).
+> The recorded submodule commit supplies the offline fallback.
 
 # UI & design system
 
@@ -65,6 +66,8 @@ components in `krt-components.css`.
 **Acceptance**
 
 - [ ] No hard-coded colour/font/spacing values that duplicate an existing token.
+- [x] The offline design reference covers the scrolling footer in low windows (REQ-UI-009)
+  and initial focus on Cancel in confirmation dialogs (REQ-UI-013).
 - [ ] New components reuse the skill's component CSS rather than re-styling from scratch.
 - [x] A token is referenced as `var(--token)`, never `var(--token, #hex)`: every token is defined
   on `:root` in `styles.css`, so a hex fallback never applies — it only hides a token that was
