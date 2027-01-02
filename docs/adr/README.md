@@ -410,7 +410,7 @@ either end.
 | [0341](0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) | The P4K catalogue leads a ship type's base data and ship types match by class name before name | Accepted |
 | [0342](0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) | Blueprint stat base values come from the P4K catalogue and the SC Wiki fills gaps | Accepted |
 | [0343](0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md) | A personal blueprint is keyed by its produced item's GUID | Accepted |
-| [0344](0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) | Game texts and game media never leave the Basetool to third parties | Accepted |
+| [0344](0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) | Game texts and game media never leave the Basetool to third parties | Accepted · internal storage scope amended by [ADR-0531](0531-private-starmap-media.md) |
 | [0345](0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) | The P4K starmap tree leads and UEX locations link to it | Accepted · partly superseded by [ADR-0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) |
 | [0346](0346-catalogue-admin-activity-is-audited-in-its-own-domain.md) | Catalogue admin activity is audited in its own domain | Accepted |
 | [0347](0347-p4k-shops-join-uex-terminals-by-place.md) | P4K shops join UEX terminals by place | Accepted |
@@ -590,3 +590,4 @@ either end.
 | [0528](0528-version-public-drive-data.md) | Key public drive data by committed catalogue changes | Accepted |
 | [0529](0529-trade-route-planner-loaders.md) | Load planner results, flight controls and small maps on demand | Accepted |
 | [0530](0530-release-1-31-1-checks.md) | Limit two operational exceptions to the 1.31.1 release | Accepted |
+| [0531](0531-private-starmap-media.md) | Restrict shared surface media to the private starmap | Accepted |
