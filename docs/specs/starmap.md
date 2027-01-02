@@ -289,7 +289,9 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
 | Refinery orders | in place | `refinery` |
 | Inventar | read again when the tab opens, when *Mein Bestand* is switched on and when the window returns to the front | none |
 
-- The hint appears only when a checksum differs, so a sync that changes prices alone raises none.
+- The map-object hint appears only when a catalogue checksum differs. Private material updates
+  have a separate comparison (REQ-MAP-039). Only an authorised 3D view checks the effective
+  revision and offers a refresh on change. A price-only sync raises neither hint.
 - Map objects that change while a click swaps the systems raise the hint again
   (`starmap-live.test.mjs`).
 - A visibility override, a place link, a shop link, a storage place or a surface type an admin
@@ -846,6 +848,36 @@ accepted this.
 - [x] The log of a read of a place, a shop, a commodity, an item or the drives of a ship type holds none
   of their ids (`StarmapControllerTest`, `MeasurementControllerTest`, `StarmapControllersMvcTest`), and
   the log of a call to the backend leaves the query string out (`WebClientLoggingFilterTest`).
+
+#### REQ-MAP-039 — Budget and publish surface revisions by system
+
+The binding [resource and lifecycle rules](../adr/0532-bind-surface-revisions-per-system.md)
+apply to every tier, including optional channels. An administrator selects one standalone file.
+The browser manages sequential transfers, total progress and recovery from a short interruption
+at the confirmed offset. Activation always requires a separate, current preview confirmation.
+
+- Limit intake to 512 MiB, at most 64 parts of 8 MiB each, 376 MiB of decoded PNGs and 1 GiB
+  of inflated scanlines. Enforce the ADR's field, count, time, concurrency and storage ceilings.
+  Reject the entire candidate on an invalid supplied channel. An omitted channel uses the
+  specified fallback. Omission never deletes an existing body.
+- Publish, roll back and remove complete selected sets atomically. Keep a single authorised
+  generation per system, independent of the cached catalogue. Never mix revisions across
+  colour, relief, masks and atmospheric profiles. A change to optics alone counts.
+- Start with generated graphics. Require a compact frame before an eligible native upgrade.
+  Apply the projection, hysteresis, deadline, memory and eviction rules of ADR-0532, deciding
+  optical effects independently. Keep the compact frame if an upgrade fails.
+- Keep the provider disabled until separate acceptance. The base map remains usable when
+  disabled, on unsupported hardware, on a Build change or after withdrawal.
+
+**Acceptance**
+
+- [x] A reproducible multi-system workload above 400 MB decimal fits the input, image and
+  framing budgets. Independently inflate the PNG rows and verify checksums
+  (`SurfaceWorkloadTest`, `WorkloadPngTest`).
+- [ ] Verify the same workload through the real intake with cancellation, bounds, isolation
+  and resource accounting. Exercise activation, rollback, restore and disablement.
+- [ ] Measure cold and warm first frames, interaction, tier transitions and resource disposal
+  against both reference classes in ADR-0532. Verify private visual acceptance separately.
 
 #### REQ-MAP-036 — The map is measured and watched
 

@@ -343,6 +343,8 @@ Specified in [`docs/specs/starmap.md`](../specs/starmap.md); a ticked acceptance
 | **Kartenebene (map layer)** | Something drawn over the map objects that a member can switch on, such as stock, a route or a measurement. |
 | **Routenansicht (route view)** | The map layer of one trade route or flight. |
 | **Kleine Karte (small map)** | The top view of a route without controls, inside a route or flight page. |
+| **Surface pack** | A private, independent collection of visual channels for catalogue bodies, tied to a LIVE Build. |
+| **Effective surface revision** | The authorised generation of one system's material bindings for the current catalogue snapshot, or generated graphics. See [ADR-0532](../adr/0532-bind-surface-revisions-per-system.md). |
 | **Messung (measurement)** | A chain of measuring points on the starmap with the distance and, for a chosen ship, the flight time between them. |
 | **Messpunkt (measuring point)** | A place, Lagrange point or celestial body in a measurement. |
 | **Abschnitt (section)** | The way between two consecutive measuring points. Not a leg, which joins two stops of a trade route. |

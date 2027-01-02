@@ -1341,6 +1341,10 @@ the shared range. Mission flight ticks, including prices, and flight completion 
 | See ships of other members on the map | — | — | — |
 | Set the visibility, links, storage places and surface types (`/admin/starmap`) | — | — | ✅ ² |
 
+For private surface delivery, the [planned boundary](docs/adr/0532-bind-surface-revisions-per-system.md)
+binds a candidate to its initiating administrator and session. A second administrator cannot
+take over the upload or preview. Current object visibility is checked per channel read.
+
 ¹ In the active unit, or without one in the caller's whole reach (REQ-ORG-032), as the unit's own pages
 show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 

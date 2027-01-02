@@ -40,6 +40,10 @@ because a quality goal nobody measures is a preference, and a gate that cannot f
 | Q17 | A replacement host is offered a release with a missing image, an unexpected signer, incomplete revision evidence or changed scripts. | The [rebuild rehearsal](../supply-chain-rehearsal.md) checks refusal and recovery with services stopped (REQ-OPS-089). |
 | Q18 | A route looks safer when it simply leaves more of the hold empty. | [Offline market comparison and flight protocol](../research/trade-route-comparison.md) track covered cargo and missed opportunities alongside shortfalls (REQ-TRADE-045). |
 
+The pending [private surface design](../adr/0532-bind-surface-revisions-per-system.md)
+sets intake, staging, rollback and rendering budgets. Its synthetic pack measures encoding and
+transport sizes. Worker and device acceptance must measure the implemented path separately.
+
 ## 10.3 What operationalises them
 
 - **306 alert rules** in six rule files — `apps`, `business`, `containers-runtime`,

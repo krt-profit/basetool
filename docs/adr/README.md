@@ -591,3 +591,4 @@ either end.
 | [0529](0529-trade-route-planner-loaders.md) | Load planner results, flight controls and small maps on demand | Accepted |
 | [0530](0530-release-1-31-1-checks.md) | Limit two operational exceptions to the 1.31.1 release | Accepted |
 | [0531](0531-private-starmap-media.md) | Restrict shared surface media to the private starmap | Accepted |
+| [0532](0532-bind-surface-revisions-per-system.md) | Bind independently validated surface revisions per star system | Accepted |

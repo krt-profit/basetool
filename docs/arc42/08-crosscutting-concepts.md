@@ -282,6 +282,10 @@ query fragment ([REQ-HANGAR-035, -036 and -044](../specs/hangar-loaners.md),
 
 ## 8.5 API conventions
 
+The [surface transfer design](../adr/0532-bind-surface-revisions-per-system.md) reserves
+binary bodies for bounded upload parts and individual PNG attachments. Structured messages
+continue to follow [REQ-API-011](../specs/api-conventions.md).
+
 Bank statement and management PDFs separate repeatable-read query snapshots from rendering and
 stream request-owned file resources. Chunked tables and viewport-bounded charts keep their data
 working sets independent of ledger length; the response lifecycle owns cleanup
