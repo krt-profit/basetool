@@ -4125,20 +4125,23 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 - **The third-party runtime images are scanned too.** The same workflow, also on pull requests that
   touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
   monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
-  exporters, lego) and runs Trivy over each digest. Each `Scan image (<repository>)` job writes the
+  exporters, lego) and runs Trivy over each digest. Each `Scan image (<target>)` job writes the
   number of `HIGH,CRITICAL` findings with and without a fix to the run summary. On protected
   `main` it uploads the fixed ones as SARIF under `trivy-image-<repository>`, the image's repository name
   without tag or digest, so a bump uploads into the same code-scanning configuration and a finding
-  the new version fixes closes (ADR-0460). Two pins of one repository fail the listing. The image
-  scan is advisory: a finding never fails it, because a digest moves only with the upstream
-  rebuild, while a job that cannot scan counts as a failed scheduled scan. The project's own images
-  are gated at promotion instead (REQ-OPS-024).
+  the new version fixes closes (ADR-0460). The only exception to one pin per repository is the
+  pair of distinct `docker.io/postgres` pins in `db-keycloak.container` and `db-backend.container`.
+  Keycloak keeps `trivy-image-postgres` and the backend uses `trivy-image-postgres-backend`.
+  A shared pin gets one scan under `trivy-image-postgres`. All target collisions fail the listing.
+  Findings are advisory because a digest moves only with the upstream rebuild. A job that cannot
+  scan counts as a failed scheduled scan. The project's own images are gated at promotion (REQ-OPS-024).
 - **A category no unit pins any more is retired.** A configuration that gets no more uploads keeps
   its alerts open. `workflow_dispatch` on protected `main` with `retire_categories` (space-separated `trivy-image-*`
   names) adds a `Retire category (<name>)` leg per name to the same job, which uploads a Trivy
   SARIF with no results under that category and so closes its alerts as fixed. It refuses any other
   name and the category of a pinned image. A change that drops an image repository from the units
-  is followed by this dispatch.
+  is followed by this dispatch. Retire `trivy-image-postgres-backend` the same way after the
+  two clusters return to one pin and its scan succeeds on protected `main`.
 - **Grafana's bundled data sources meet their minimum versions.** `scripts/check-monitoring-configs.sh`
   starts the pinned Grafana image and refuses one whose bundled data source plugins fall below
   `monitoring/grafana/plugin-minimums.json` (the Prometheus data source at least `13.2.6`, which fixes
@@ -4161,10 +4164,11 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 - [x] `check_dependency_review.py` checks separate groups for three successive main commits,
   dispatch and merge group isolation, supersession within one PR and the exact comparison SHAs.
 - [ ] *Dependency review* and `Scan the dependencies (read-only)` pass on the pull request.
-- [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
+- [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<target>)` job whose
   summary counts fixed and unfixed `HIGH,CRITICAL` findings.
-- [ ] A runtime image's SARIF category is `trivy-image-<repository>`; two pins of one repository
-  fail `List the runtime images`.
+- [ ] Only the two PostgreSQL cluster pins may use separate targets for one repository.
+  Both active categories reject retirement. A third pin, an unrelated duplicate or a target
+  collision fails `List the runtime images`.
 - [ ] A dispatch on protected `main` with `retire_categories` uploads an empty Trivy SARIF from
   `scan-runtime-image` for each listed category and refuses a name outside `trivy-image-*` or one
   a unit still pins. Other refs refuse retirement.
