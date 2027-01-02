@@ -215,20 +215,47 @@ await test('a module imports only its own domain and the kernel, by absolute pat
     );
 });
 
-await test('only the loader of the 3D drawing uses import(), and only for that module', async () => {
-    const globe = "import('/js/starmap/starmap-globe.js');";
-    assert.deepEqual(await rulesFor(globe, 'starmap/starmap-globe-loader.js'), []);
-    for (const [code, file] of [
-        [globe, 'starmap/starmap.js'],
-        [globe, 'bank/planted.js'],
-        ["import('/js/starmap/starmap-list.js');", 'starmap/starmap-globe-loader.js'],
-        ['import(window.name);', 'starmap/starmap-globe-loader.js'],
-        [globe, 'kernel/krt-html.js'],
-    ]) {
-        const rules = await rulesFor(code, file);
-        assert.ok(rules.includes('no-restricted-syntax'), `${code} passes in ${file}`);
-    }
-});
+const loaders = [
+    ['starmap/starmap-globe-loader.js', '/js/starmap/starmap-globe.js'],
+    ['starmap/planner-map-loader.js', '/js/starmap/starmap-small-map.js'],
+    ['traderoute/planner-results-loader.js', '/js/traderoute/planner-results.js'],
+    ['traderoute/planner-flight-loader.js', '/js/traderoute/planner-flight.js'],
+];
+
+for (const [loader, target] of loaders) {
+    await test(`${loader} loads exactly its versioned target once`, async () => {
+        const call = `import('${target}');`;
+        assert.deepEqual(await rulesFor(call, loader), []);
+        for (const code of [
+            '',
+            `${call}\n${call}`,
+            'import(window.name);',
+            `import('${target}?v=1');`,
+            `import('${target}', {});`,
+            "import('/js/starmap/starmap-list.js');",
+            ...loaders
+                .filter(([, path]) => path !== target)
+                .map(([, path]) => `import('${path}');`),
+        ]) {
+            const rules = await rulesFor(code, loader);
+            assert.ok(rules.includes('basetool/on-demand-import'), `${code} passes in ${loader}`);
+        }
+        for (const file of [
+            'starmap/starmap.js',
+            'traderoute/planted.js',
+            'bank/planted.js',
+            'kernel/krt-html.js',
+            'kernel/krt-client-error.js',
+        ]) {
+            assert.ok((await rulesFor(call, file)).includes('no-restricted-syntax'), file);
+        }
+        for (const code of ["document.body.innerHTML = '';", "document.createElement('script');"]) {
+            assert.ok(
+                (await rulesFor(`${call}\n${code}`, loader)).includes('no-restricted-syntax'),
+            );
+        }
+    });
+}
 
 await test('a dynamic import is rejected, a classic script cannot import at all', async () => {
     assert.ok(

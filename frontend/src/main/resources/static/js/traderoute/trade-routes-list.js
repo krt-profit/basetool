@@ -19,6 +19,7 @@
 
 /** The page "Routen" with the saved, the unit and the shared routes and the ended flights (REQ-TRADE-107). */
 
+import { openCodeDialog } from '/js/traderoute/route-code.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
@@ -27,7 +28,6 @@ import { age, time } from '/js/traderoute/route-format.js';
 import {
     copy,
     deleteRoute,
-    openCodeDialog,
     openRenameDialog,
     openSaveFlownDialog,
     openShareDialog,

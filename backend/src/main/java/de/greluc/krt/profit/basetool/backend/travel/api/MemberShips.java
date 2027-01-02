@@ -40,6 +40,16 @@ public interface MemberShips {
   List<MemberShip> shipsOf(@NotNull UUID memberId);
 
   /**
+   * Finds a single entry of {@link #shipsOf}.
+   *
+   * @param shipId the stored ship
+   * @param memberId the member
+   * @return the ship, empty for an absent, hidden or foreign ship
+   */
+  @NotNull
+  Optional<MemberShip> findShown(@NotNull UUID shipId, @NotNull UUID memberId);
+
+  /**
    * Finds a ship of a member.
    *
    * @param shipId the stored ship

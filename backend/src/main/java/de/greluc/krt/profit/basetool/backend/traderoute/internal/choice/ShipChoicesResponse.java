@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.choice;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
 import java.util.List;
 import java.util.UUID;
@@ -52,7 +53,8 @@ public record ShipChoicesResponse(
    * @param typeNameDe the German name of its type, or {@code null}
    * @param outfit what it flies with as its active loadout says
    * @param defaultOutfit what it flies with as its type's default loadout says
-   * @param loadouts its stored loadouts, oldest first
+   * @param loadouts its stored loadouts, oldest first, empty when deferred
+   * @param loadoutSummary eligibility when stored loadouts are deferred, otherwise {@code null}
    */
   public record OwnShipChoice(
       @NotNull UUID id,
@@ -62,13 +64,21 @@ public record ShipChoicesResponse(
       @Nullable String typeNameDe,
       @NotNull ShipOutfitChoice outfit,
       @NotNull ShipOutfitChoice defaultOutfit,
-      @NotNull @Unmodifiable List<@NotNull ShipLoadoutChoice> loadouts) {
+      @NotNull @Unmodifiable List<@NotNull ShipLoadoutChoice> loadouts,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable RouteLoadoutSummary loadoutSummary) {
 
     /** Copies the loadouts. */
     public OwnShipChoice {
       loadouts = List.copyOf(loadouts);
     }
   }
+
+  /**
+   * The picker decision before loading the stored outfits.
+   *
+   * @param hasRoom whether any of the active, factory or stored outfits can carry cargo
+   */
+  public record RouteLoadoutSummary(boolean hasRoom) {}
 
   /**
    * A stored loadout of a hangar ship.

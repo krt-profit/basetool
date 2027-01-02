@@ -269,28 +269,29 @@ class StaticResourceHandlerMappingTest {
   }
 
   /**
-   * Every entry of a page's import map is the content-hashed URL the resource chain produces for
-   * its key, and that URL is served (REQ-FE-035).
+   * Checks that each import uses the resource chain's served, content-hashed URL (REQ-FE-035).
    *
+   * @param view page with static or on-demand imports
    * @throws Exception if a request cannot be performed
    */
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"bank/bank-dashboard", "traderoute/planner"})
   @WithAnonymousUser
-  void everyImportMapEntryIsTheContentHashedUrlAndIsServed() throws Exception {
+  void everyImportMapEntryIsTheContentHashedUrlAndIsServed(String view) throws Exception {
     Matcher entry =
-        Pattern.compile("\"(/js/[^\"]+)\":\"(/js/[^\"]+)\"")
-            .matcher(moduleImportMap.json("bank/bank-dashboard"));
-    int entries = 0;
+        Pattern.compile("\"(/js/[^\"]+)\":\"(/js/[^\"]+)\"").matcher(moduleImportMap.json(view));
+    Set<String> entries = new TreeSet<>();
     while (entry.find()) {
-      entries++;
       String key = entry.group(1);
+      entries.add(key);
       String hashed = entry.group(2);
       assertEquals(resourceUrlProvider.getForLookupPath(key), hashed);
       assertTrue(CONTENT_HASHED.matcher(hashed).matches(), () -> key + " maps to " + hashed);
       mockMvc.perform(get(hashed)).andExpect(status().isOk());
     }
-    int found = entries;
-    assertTrue(found >= 10, () -> "selection floor: import map entries, got " + found);
+    assertEquals(moduleImportMap.importClosure(moduleImportMap.entryModules(view)), entries);
+    assertTrue(
+        entries.size() >= 10, () -> "selection floor: import map entries, got " + entries.size());
   }
 
   /**

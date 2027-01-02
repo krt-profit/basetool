@@ -593,6 +593,8 @@ Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
 
 1. **The gate.** The planner's request passes the member gate and the tool switch; while the switch
    is off it answers `404 TRADE_ROUTES_DISABLED` (REQ-TRADE-165, REQ-TRADE-168).
+   The ship picker requests a summary. Selecting or restoring a ship with saved loadouts
+   resolves its outfits after checking the gates, ownership and visibility again (REQ-TRADE-017).
 2. **The job.** The backend answers `202` with a route job held in Redis, or the result of a matching
    finished job at once (REQ-TRADE-039, REQ-TRADE-040). A worker of the search lane runs it on its
    replica's snapshot; a full lane answers `503` and counts the refusal (REQ-TRADE-042,

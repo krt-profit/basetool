@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code ShipChoicesResponse}: the ships a member can plan a route
@@ -44,7 +46,8 @@ public record ShipChoicesResponse(List<OwnShipChoice> own, List<ShipTypeChoice> 
    * @param typeNameDe the German name of its type, or {@code null}
    * @param outfit what it flies with as its active loadout says
    * @param defaultOutfit what it flies with as its type's default loadout says
-   * @param loadouts its stored loadouts, oldest first
+   * @param loadouts its stored loadouts, oldest first, empty when deferred
+   * @param loadoutSummary eligibility when stored loadouts are deferred, otherwise {@code null}
    */
   public record OwnShipChoice(
       UUID id,
@@ -54,7 +57,15 @@ public record ShipChoicesResponse(List<OwnShipChoice> own, List<ShipTypeChoice> 
       String typeNameDe,
       ShipOutfitChoice outfit,
       ShipOutfitChoice defaultOutfit,
-      List<ShipLoadoutChoice> loadouts) {}
+      List<ShipLoadoutChoice> loadouts,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable RouteLoadoutSummary loadoutSummary) {}
+
+  /**
+   * The picker decision before loading the stored outfits.
+   *
+   * @param hasRoom whether any of the active, factory or stored outfits can carry cargo
+   */
+  public record RouteLoadoutSummary(boolean hasRoom) {}
 
   /**
    * A stored loadout of a hangar ship.

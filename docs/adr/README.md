@@ -316,7 +316,7 @@ either end.
 | [0247](0247-a-release-carries-the-hashes-of-the-host-scripts-and-the-host-checks-them.md) | A release carries the hashes of the host scripts, and the host checks them | Accepted · amended by [ADR-0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) |
 | [0248](0248-the-shared-build-conventions-are-precompiled-plugins-of-an-included-build.md) | The shared build conventions are precompiled plugins of an included build | Accepted |
 | [0249](0249-an-applications-library-modules-are-named-app-name-and-the-build-reads-the-name.md) | An application's library modules are named `<app>-<name>`, and the build reads the name | Accepted |
-| [0250](0250-scripts-are-es-modules-behind-a-per-page-import-map.md) | Scripts are ES modules behind a per-page import map | Accepted |
+| [0250](0250-scripts-are-es-modules-behind-a-per-page-import-map.md) | Scripts are ES modules behind a per-page import map | Accepted · amended by [ADR-0484](0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md) and [ADR-0529](0529-trade-route-planner-loaders.md) |
 | [0251](0251-four-eyes-for-every-bank-booking-request-admin-excepted.md) | Four-eyes for every bank booking request, admin excepted | Accepted |
 | [0252](0252-stockcommands-gains-the-pool-and-donation-commands.md) | `StockCommands` gains the pool and donation commands | Accepted |
 | [0253](0253-material-supply-and-purchasing-are-two-modules.md) | Material supply and purchasing are two modules | Accepted |
@@ -550,7 +550,7 @@ either end.
 | [0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) | Travel geometry and the starmap are two modules, and stock reaches the map through an SPI | Accepted |
 | [0482](0482-the-starmap-draws-three-views-from-one-scene.md) | The starmap draws three views from one scene | Accepted |
 | [0483](0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md) | The starmap draws stock, route and measurement as layers that supply data only | Accepted |
-| [0484](0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md) | three.js is the frontend's first third-party library, minified by us and loaded for 3D only | Accepted |
+| [0484](0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md) | three.js is the frontend's first third-party library, minified by us and loaded for 3D only | Accepted · amended by [ADR-0529](0529-trade-route-planner-loaders.md) |
 | [0490](0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md) | The loadout module owns the loadouts of hangar ships | Accepted |
 | [0491](0491-a-loadout-stores-only-what-the-member-set.md) | A loadout stores only what the member set | Accepted |
 | [0492](0492-erkul-is-linked-and-never-read.md) | Erkul is linked and never read | Accepted |
@@ -588,3 +588,4 @@ either end.
 | [0526](0526-check-packing-after-route-selection.md) | Check packing after route selection | Accepted |
 | [0527](0527-native-readiness-probe.md) | Use one native readiness probe for the three applications | Accepted |
 | [0528](0528-version-public-drive-data.md) | Key public drive data by committed catalogue changes | Accepted |
+| [0529](0529-trade-route-planner-loaders.md) | Load planner results, flight controls and small maps on demand | Accepted |

@@ -33,7 +33,7 @@ const {
     updateSource,
     workOf,
 } = load(
-    ['route-source'],
+    ['route-source', 'route-restore'],
     [
         'RouteHistory',
         'draftOf',

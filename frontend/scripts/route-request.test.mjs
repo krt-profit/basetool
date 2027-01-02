@@ -50,7 +50,7 @@ const {
     storeWork,
     workOf,
 } = load(
-    ['route-choices', 'route-summary', 'route-work'],
+    ['route-choices', 'route-summary', 'route-work', 'route-restore'],
     [
         'RouteChoices',
         'RouteHistory',

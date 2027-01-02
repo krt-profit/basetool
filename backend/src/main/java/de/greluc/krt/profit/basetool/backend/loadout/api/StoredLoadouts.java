@@ -52,12 +52,13 @@ public interface StoredLoadouts {
   Set<UUID> withActiveLoadout(@NotNull Set<UUID> shipIds, @NotNull UUID ownerId);
 
   /**
-   * Lists the loadouts of every ship of a member.
+   * Lists the loadouts of the requested ships a member owns.
    *
+   * @param shipIds the ships
    * @param ownerId the member
    * @return the loadouts, the oldest of a ship first
    */
   @NotNull
   @Unmodifiable
-  List<StoredLoadout> ofOwner(@NotNull UUID ownerId);
+  List<StoredLoadout> ofShips(@NotNull Set<UUID> shipIds, @NotNull UUID ownerId);
 }

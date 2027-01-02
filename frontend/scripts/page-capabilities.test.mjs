@@ -87,7 +87,7 @@ function contentsOf(view, readSource = sourceOf) {
                 ...Array.from(
                     source
                         .replace(DOC_COMMENT, '')
-                        .matchAll(/(?:from\s*|import\s*)['"](\/js\/[^'"]+)['"]/g),
+                        .matchAll(/(?:from|import(?:\s*\()?)\s*['"](\/js\/[^'"]+)['"]/g),
                     (match) => match[1],
                 ),
             );
@@ -122,7 +122,9 @@ const testViewSources = new Map([
     ['joborder/fragments/nested', '<select data-krt-combobox></select>'],
     ['joborder/fragments/unrelated', '<input data-number-input>'],
     ['/js/joborder/example.js', "import '/js/joborder/orders-contribution-history.js';"],
-    ['/js/joborder/orders-contribution-history.js', ''],
+    ['/js/joborder/orders-contribution-history.js', "import('/js/joborder/optional.js');"],
+    ['/js/joborder/optional.js', "import '/js/joborder/optional-view.js';"],
+    ['/js/joborder/optional-view.js', 'data-overflow-menu'],
     ['joborder/fragments/contribution-history', '<input data-focus-id>'],
 ]);
 const testContents = contentsOf('joborder/example', (item) => {
@@ -131,7 +133,10 @@ const testContents = contentsOf('joborder/example', (item) => {
 });
 assert.ok(capabilities.pagePickers.test(testContents));
 assert.ok(capabilities.pageFocus.test(testContents));
-const typeImport = "/** @import { Choice } from '/js/joborder/choice.js' */\n";
+assert.ok(capabilities.pageOverflow.test(testContents));
+const typeImport =
+    "/** @import { Choice } from '/js/joborder/choice.js' */\n" +
+    "/** @typedef {import('/js/joborder/types.js').Row} Row */\n";
 assert.equal(
     contentsOf('/js/joborder/typed.js', (item) => {
         assert.equal(item, '/js/joborder/typed.js', 'a type import loads nothing');

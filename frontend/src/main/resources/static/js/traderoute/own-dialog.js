@@ -120,3 +120,28 @@ export function openedFor({ isShown, close }, about, holds) {
     };
     return { current, settle };
 }
+
+/**
+ * Finds an element the page's template provides.
+ *
+ * @template {HTMLElement} [T=HTMLElement]
+ * @param {string} id its id
+ * @returns {T} the element
+ */
+export function element(id) {
+    return /** @type {T} */ (document.getElementById(id));
+}
+
+/**
+ * Hears a form once per opening of its dialog.
+ *
+ * @param {string} id the form's id
+ * @param {(submitter: HTMLButtonElement) => Promise<void>} submit what it does
+ */
+export function onSubmit(id, submit) {
+    const form = /** @type {HTMLFormElement} */ (element(id));
+    form.onsubmit = (event) => {
+        event.preventDefault();
+        submit(/** @type {HTMLButtonElement} */ (event.submitter));
+    };
+}

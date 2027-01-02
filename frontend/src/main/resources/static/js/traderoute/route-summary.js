@@ -30,6 +30,7 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
+/** @typedef {ApiDto<'OwnShipChoice'>} SelectedShip */
 
 /** The groups of the request, in the order of the form. */
 export const GROUPS = /** @type {const} */ ([
@@ -64,13 +65,14 @@ function line(parts, otherwise) {
  *
  * @param {RouteDraft} draft the draft
  * @param {RouteChoices} choices the choices
+ * @param {SelectedShip} [selected] the latest detail of the single selected ship
  * @returns {string} the ship's name, or how many ships fly as a convoy
  */
-function ships(draft, choices) {
+function ships(draft, choices, selected) {
     const count = shipCount(draft);
     if (count === 0) return routeText('summary.ships.none');
     if (count > 1) return routeText('convoy', count);
-    return choices.shipName(draft.ships[0]) ?? routeText('ship.unknown');
+    return choices.shipName(draft.ships[0], selected) ?? routeText('ship.unknown');
 }
 
 /**
@@ -116,7 +118,7 @@ function margin({ safetyMarginPercent }) {
     return safetyMarginPercent !== FRESH_MARGIN && routeText('summary.margin', safetyMarginPercent);
 }
 
-/** @type {Record<RouteGroup, (draft: RouteDraft, choices: RouteChoices) => string>} */
+/** @type {Record<RouteGroup, (draft: RouteDraft, choices: RouteChoices, selected?: SelectedShip) => string>} */
 const LINES = {
     ships,
     route: ({ maxStops, roundTrip, startTerminalId, endTerminalId }, choices) =>
@@ -210,10 +212,11 @@ const LINES = {
  * @param {RouteGroup} group the group
  * @param {RouteDraft} draft the draft
  * @param {RouteChoices} choices the choices
+ * @param {SelectedShip} [selected] the latest detail of the single selected ship
  * @returns {string} its values in one line
  */
-export function groupSummary(group, draft, choices) {
-    return LINES[group](draft, choices);
+export function groupSummary(group, draft, choices, selected) {
+    return LINES[group](draft, choices, selected);
 }
 
 /**
@@ -221,12 +224,13 @@ export function groupSummary(group, draft, choices) {
  *
  * @param {RouteDraft} draft the draft
  * @param {RouteChoices} choices the choices
+ * @param {SelectedShip} [selected] the latest detail of the single selected ship
  * @returns {string} ships, stops, objective and an unusual safety margin in one line
  */
-export function requestSummary(draft, choices) {
+export function requestSummary(draft, choices, selected) {
     return line(
         [
-            LINES.ships(draft, choices),
+            LINES.ships(draft, choices, selected),
             LINES.route(draft, choices),
             LINES.objective(draft, choices),
             margin(draft),

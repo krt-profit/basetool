@@ -100,10 +100,12 @@ export function isAwaited(wish) {
  * Takes the waiting wish back.
  *
  * @param {(wish: Wish) => boolean} [isMeant] whether that is the one; every one when left out
+ * @returns {boolean} whether a pending wish was taken back
  */
 export function dropWish(isMeant = () => true) {
-    if (!waiting || !isMeant(waiting)) return;
+    if (!waiting || !isMeant(waiting)) return false;
     const { onDropped } = waiting;
     waiting = null;
     onDropped?.();
+    return true;
 }

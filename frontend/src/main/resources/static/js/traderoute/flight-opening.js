@@ -28,7 +28,7 @@ import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
-import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
+import { forgetFlight } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { BuildOn } from '/js/traderoute/flight-end.js' */
@@ -43,13 +43,6 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {BuildOn} buildOn starts a route where the flight ended
  * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
  */
-
-/** Takes the flight out of the address, so a reload does not open it again. */
-function forgetFlight() {
-    const { hash, pathname, search } = window.location;
-    if (hash !== FLIGHT_HASH) return;
-    window.history.replaceState(window.history.state, '', pathname + search);
-}
 
 /**
  * Gets what the page opens the flight with, for a limited time.

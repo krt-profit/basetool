@@ -47,6 +47,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
@@ -73,17 +75,19 @@ class QuantumDriveReuseIntegrationTest {
   @Autowired private CacheManager caches;
   @Autowired private MasterDataCacheEvictionService evictions;
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
   @WithMockUser(roles = Roles.KRT_MEMBER)
-  void controllerKeepsTheSameJsonUntilAPortCorrectionInvalidatesTheProjection() throws Exception {
+  void controllerKeepsTheSameJsonUntilAPortCorrectionInvalidatesTheProjection(boolean summary)
+      throws Exception {
     UUID type = hauler();
     drivePort(type);
     UUID fallback = hauler();
     ShipType seeded = shipTypes.findById(type).orElseThrow();
     UUID member = UUID.randomUUID();
-    var first = measured(() -> choices.readRouteShipChoices(member));
+    var first = measured(() -> choices.readRouteShipChoices(member, summary));
     evictions.evictUexPricedMasterData();
-    var next = measured(() -> choices.readRouteShipChoices(UUID.randomUUID()));
+    var next = measured(() -> choices.readRouteShipChoices(UUID.randomUUID(), summary));
     assertThat(first.result().own()).isEmpty();
     assertThat(first.result().types())
         .contains(new ShipTypeChoice(type, seeded.getName(), null, 100, DriveKnowledge.UNKNOWN));
@@ -94,7 +98,7 @@ class QuantumDriveReuseIntegrationTest {
     assertThat(first.statements()).isEqualTo(next.statements() + 4);
 
     assertThat(replaceWithCooler(type)).isOne();
-    var changed = measured(() -> choices.readRouteShipChoices(member));
+    var changed = measured(() -> choices.readRouteShipChoices(member, summary));
     assertThat(changed.statements()).isEqualTo(first.statements());
     assertThat(changed.result().types())
         .extracting(ShipTypeChoice::id)

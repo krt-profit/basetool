@@ -38,11 +38,18 @@ import org.springframework.transaction.annotation.Transactional;
 class HangarMemberShips implements MemberShips {
 
   private final ShipRepository ships;
+  private final ShownMemberShipRepository shown;
 
   @NotNull
   @Override
   public List<MemberShip> shipsOf(@NotNull UUID memberId) {
-    return List.copyOf(ships.findShownMemberShips(memberId));
+    return List.copyOf(shown.findByOwner(memberId));
+  }
+
+  @NotNull
+  @Override
+  public Optional<MemberShip> findShown(@NotNull UUID shipId, @NotNull UUID memberId) {
+    return shown.findByShipAndOwner(shipId, memberId);
   }
 
   @NotNull

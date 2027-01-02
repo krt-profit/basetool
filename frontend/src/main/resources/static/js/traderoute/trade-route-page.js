@@ -19,13 +19,13 @@
 
 /** The page of a unit route or of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
 
+import { bindCodeForm } from '/js/traderoute/route-code.js';
 import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { dropWish } from '/js/kernel/last-wish.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import {
-    bindCodeForm,
     openSaveDialog,
     openShareDialog,
     openUnitDialog,

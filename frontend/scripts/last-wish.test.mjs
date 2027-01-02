@@ -45,7 +45,7 @@ function heard(what) {
 
 test('a wish hears at once that it was taken back or that another took its place', async () => {
     for (const end of [
-        ({ dropWish }) => dropWish(),
+        ({ dropWish }) => assert.equal(dropWish(), true),
         ({ askLast }) => void askLast({ what: 'other' }, async () => 'other'),
     ]) {
         const page = load();
@@ -67,10 +67,13 @@ test('a repeated wish and one that is not meant leave the waiting one alone', as
     const again = heard('flight');
     const asked = page.askLast(wish, () => read.promise);
     assert.equal(await page.askLast(again, () => assert.fail('it waits already')), null);
-    page.dropWish(({ what }) => what === 'other');
+    assert.equal(
+        page.dropWish(({ what }) => what === 'other'),
+        false,
+    );
     read.resolve('found');
     assert.equal(await asked, 'found');
-    page.dropWish();
+    assert.equal(page.dropWish(), false);
     assert.deepEqual([wish.dropped, again.dropped], [0, 0]);
 });
 

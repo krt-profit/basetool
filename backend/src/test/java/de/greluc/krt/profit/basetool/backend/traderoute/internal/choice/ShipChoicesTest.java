@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.choice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,6 +32,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
@@ -43,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.OwnShipChoice;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.RouteLoadoutSummary;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipLoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipOutfitChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipTypeChoice;
@@ -59,6 +63,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -66,6 +71,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -127,8 +134,9 @@ class ShipChoicesTest {
                 .toList());
   }
 
-  @Test
-  void aTypeIsOfferedWithItsHoldAndHowWellItsDriveIsKnown() {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aTypeIsOfferedWithItsHoldAndHowWellItsDriveIsKnown(boolean summary) {
     ShipType hull = type("Hull A", "64.9");
     ShipType drake = type("caterpillar", "576");
     ShipType gladius = type("Gladius", "0");
@@ -139,7 +147,7 @@ class ShipChoicesTest {
     factory.put(drake.getId(), ESTIMATED);
     factory.put(hull.getId(), new ShipDrive.Unknown());
 
-    assertThat(choices.list(MEMBER).types())
+    assertThat(choices.list(MEMBER, summary).types())
         .containsExactly(
             new ShipTypeChoice(drake.getId(), "caterpillar", null, 576, DriveKnowledge.ESTIMATED),
             new ShipTypeChoice(hull.getId(), "Hull A", null, 64, DriveKnowledge.UNKNOWN));
@@ -168,13 +176,13 @@ class ShipChoicesTest {
     flownWith
         .get(withModules)
         .put(new LoadoutChoice.Default(), outfit(new OutfitCargo.Unknown(), ESTIMATED));
-    when(storedLoadouts.ofOwner(MEMBER))
+    when(storedLoadouts.ofShips(flownWith.keySet(), MEMBER))
         .thenReturn(
             List.of(
                 new StoredLoadout(bombs, withModules, "Bombs"),
                 new StoredLoadout(modules, withModules, "Modules")));
 
-    List<OwnShipChoice> own = choices.list(MEMBER).own();
+    List<OwnShipChoice> own = choices.list(MEMBER, false).own();
 
     assertThat(own)
         .extracting(OwnShipChoice::name)
@@ -199,7 +207,8 @@ class ShipChoicesTest {
                     new ShipLoadoutChoice(
                         modules,
                         "Modules",
-                        new ShipOutfitChoice(74, false, null, DriveKnowledge.KNOWN)))));
+                        new ShipOutfitChoice(74, false, null, DriveKnowledge.KNOWN))),
+                null));
     assertThat(own.get(1).loadouts()).isEmpty();
     assertThat(own.get(1).outfit().scu()).isEqualTo(64);
     assertThat(own.get(1).outfit().scuEstimated()).isTrue();
@@ -209,6 +218,101 @@ class ShipChoicesTest {
     assertThat(own.get(3).outfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO);
     assertThat(own.get(3).outfit().drive()).isEqualTo(DriveKnowledge.ESTIMATED);
     verify(outfits, times(3)).read(any());
+  }
+
+  @Test
+  void openingFortyShipsSkipsEightyStoredOutfitsAndSelectionReadsOnlyTheRequestedShip() {
+    ShipType hull = type("Hull A", "64");
+    List<StoredLoadout> stored = new ArrayList<>();
+    for (int index = 0; index < 40; index++) {
+      UUID id = ship(hull, "Ship " + index, new OutfitCargo.AsType(), KNOWN);
+      for (String name : List.of("Trade", "Combat")) {
+        StoredLoadout loadout = new StoredLoadout(UUID.randomUUID(), id, name);
+        stored.add(loadout);
+        flownWith
+            .get(id)
+            .put(
+                new LoadoutChoice.Stored(loadout.id()),
+                outfit(new OutfitCargo.AsType(), ESTIMATED));
+      }
+    }
+    when(storedLoadouts.ofShips(flownWith.keySet(), MEMBER)).thenReturn(stored);
+
+    List<OwnShipChoice> complete = choices.list(MEMBER, false).own();
+    assertThat(complete).hasSize(40).allSatisfy(ship -> assertThat(ship.loadouts()).hasSize(2));
+    verify(outfits, times(12)).read(any());
+    clearInvocations(outfits);
+
+    assertThat(choices.list(MEMBER, true).own())
+        .hasSize(40)
+        .allSatisfy(ship -> {
+          assertThat(ship.loadoutSummary()).isEqualTo(new RouteLoadoutSummary(true));
+          assertThat(ship.loadouts()).isEmpty();
+          assertThat(ship.outfit()).isEqualTo(ship.defaultOutfit());
+          assertThat(ship.outfit().scu()).isEqualTo(64);
+        });
+    verify(outfits, times(4)).read(any());
+    verify(outfits, never()).cargoOf(any());
+
+    MemberShip selected = hangar.getFirst();
+    when(memberShips.findShown(selected.id(), MEMBER)).thenReturn(Optional.of(selected));
+    when(shipTypes.findById(hull.getId())).thenReturn(Optional.of(hull));
+    when(quantumDrives.supportOf(hull)).thenReturn(QuantumDriveSupport.KNOWN_PORT);
+    when(storedLoadouts.ofShips(Set.of(selected.id()), MEMBER)).thenReturn(stored.subList(0, 2));
+    OwnShipChoice detail = choices.detail(MEMBER, selected.id());
+    assertThat(detail).isEqualTo(complete.getFirst());
+    assertThat(detail.loadoutSummary()).isNull();
+    assertThat(detail.loadouts())
+        .extracting(ShipLoadoutChoice::name)
+        .containsExactly("Trade", "Combat");
+    assertThat(detail.loadouts())
+        .allSatisfy(
+            loadout -> assertThat(loadout.outfit().drive()).isEqualTo(DriveKnowledge.ESTIMATED));
+    verify(outfits, times(3))
+        .read(argThat(asked -> asked != null && asked.keySet().equals(Set.of(selected.id()))));
+    verify(outfits, times(7)).read(any());
+  }
+
+  @Test
+  void summaryKeepsActiveAndFactoryAndChecksAlternativesOnlyUntilOneHasRoom() {
+    ShipType type = type("Retaliator", "0");
+    UUID active = UUID.randomUUID();
+    UUID selected =
+        ship(
+            type,
+            "A",
+            new ShipOutfit(active, false, KNOWN, new OutfitCargo.Amount(0, List.of()), List.of()));
+    flownWith
+        .get(selected)
+        .put(new LoadoutChoice.Default(), outfit(new OutfitCargo.AsType(), ESTIMATED));
+    UUID empty = ship(type, "B", new OutfitCargo.AsType(), KNOWN);
+    StoredLoadout modules = new StoredLoadout(UUID.randomUUID(), selected, "Cargo");
+    StoredLoadout bombs = new StoredLoadout(UUID.randomUUID(), empty, "Bombs");
+    when(storedLoadouts.ofShips(Set.of(selected, empty), MEMBER))
+        .thenReturn(
+            List.of(
+                new StoredLoadout(active, selected, "Active"), modules,
+                new StoredLoadout(UUID.randomUUID(), selected, "Unused"), bombs));
+    Map<UUID, LoadoutChoice> alternatives =
+        Map.of(
+            selected, new LoadoutChoice.Stored(modules.id()),
+            empty, new LoadoutChoice.Stored(bombs.id()));
+    when(outfits.cargoOf(alternatives))
+        .thenReturn(
+            Map.of(
+                selected,
+                new OutfitCargo.Amount(74, List.of(1.0)),
+                empty,
+                new OutfitCargo.AsType()));
+
+    List<OwnShipChoice> own = choices.list(MEMBER, true).own();
+    assertThat(own.getFirst().loadoutSummary()).isEqualTo(new RouteLoadoutSummary(true));
+    assertThat(own.getFirst().outfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO_IN_LOADOUT);
+    assertThat(own.getFirst().defaultOutfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO);
+    assertThat(own.getFirst().defaultOutfit().drive()).isEqualTo(DriveKnowledge.ESTIMATED);
+    assertThat(own.getLast().loadoutSummary()).isEqualTo(new RouteLoadoutSummary(false));
+    verify(outfits, times(2)).read(any());
+    verify(outfits).cargoOf(any());
   }
 
   @Test
@@ -228,19 +332,21 @@ class ShipChoicesTest {
         .put(
             new LoadoutChoice.Active(),
             new ShipOutfit(null, false, KNOWN, new OutfitCargo.AsType(), List.of(part)));
-    return choices.list(MEMBER).own().getFirst().outfit().scuEstimated();
+    return choices.list(MEMBER, false).own().getFirst().outfit().scuEstimated();
   }
 
-  @Test
-  void aLargeHangarIsReadInPartsAndAShipWithoutQuantumDriveIsLeftOut() {
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aLargeHangarIsReadInPartsAndAShipWithoutQuantumDriveIsLeftOut(boolean summary) {
     ShipType hull = type("Hull A", "64");
     for (int index = 0; index < 11; index++) {
       ship(hull, "ship " + index, new OutfitCargo.AsType(), KNOWN);
     }
     hangar.add(new MemberShip(UUID.randomUUID(), UUID.randomUUID(), "no quantum drive"));
 
-    assertThat(choices.list(MEMBER).own())
+    assertThat(choices.list(MEMBER, summary).own())
         .hasSize(11)
+        .allSatisfy(ship -> assertThat(ship.loadoutSummary()).isNull())
         .allSatisfy(ship -> assertThat(ship.defaultOutfit()).isEqualTo(ship.outfit()));
 
     verify(outfits, times(2)).read(any());

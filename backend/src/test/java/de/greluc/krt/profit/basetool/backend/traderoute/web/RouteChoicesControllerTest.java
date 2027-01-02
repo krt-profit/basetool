@@ -26,8 +26,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -52,6 +57,7 @@ class RouteChoicesControllerTest {
   @Autowired private WebApplicationContext context;
   @Autowired private UserRepository users;
   @Autowired private SystemSettings settings;
+  @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -83,8 +89,56 @@ class RouteChoicesControllerTest {
         .andExpect(jsonPath("$.types").isArray());
   }
 
+  @Test
+  void detailsRecheckOwnershipVisibilityAndTheFeatureSwitch() throws Exception {
+    HangarFixtures hangar = HangarFixtures.of(context).withTag("Ship choices " + UUID.randomUUID());
+    ShipType type =
+        hangar.shipType(
+            "Hauler",
+            true,
+            candidate -> {
+              candidate.setVehicleKind(ShipVehicleKind.SPACESHIP);
+              candidate.setScu(BigDecimal.TEN);
+              candidate.setIsQuantumCapable(true);
+            });
+    UUID own =
+        hangar.ship(users.findById(member).orElseThrow(), type, HangarFixtures.LOANER).getId();
+    UUID foreign = hangar.ship(hangar.user("other"), type).getId();
+    String path = PATH + "/ships/" + own;
+    mockMvc
+        .perform(get(PATH + "/ships?summary=true").with(as("ROLE_KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.own[0].id").value(own.toString()));
+    mockMvc
+        .perform(get(path).with(as("ROLE_KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.outfit.scu").value(10))
+        .andExpect(jsonPath("$.loadoutSummary").doesNotExist());
+    mockMvc
+        .perform(get(PATH + "/ships/" + foreign).with(as("ROLE_ADMIN")))
+        .andExpect(status().isNotFound());
+    settings.putSettingValue("traderoutes.enabled", "false");
+    mockMvc.perform(get(path).with(as("ROLE_KRT_MEMBER"))).andExpect(status().isNotFound());
+    settings.putSettingValue("traderoutes.enabled", "true");
+    jdbc.update(
+        "INSERT INTO hangar_loaner_hidden (owner_id, ship_type_id, hidden_at) VALUES (?, ?, now())",
+        member,
+        type.getId());
+    mockMvc.perform(get(path).with(as("ROLE_KRT_MEMBER"))).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(PATH + "/ships?summary=true").with(as("ROLE_KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.own").isEmpty());
+  }
+
   @ParameterizedTest
-  @ValueSource(strings = {"", "/ships"})
+  @ValueSource(
+      strings = {
+        "",
+        "/ships",
+        "/ships?summary=true",
+        "/ships/57a70000-0000-4000-8000-000000000001"
+      })
   void onlyMembersReachTheEndpoints(String path) throws Exception {
     mockMvc.perform(get(PATH + path)).andExpect(status().isUnauthorized());
     mockMvc
