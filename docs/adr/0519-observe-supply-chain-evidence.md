@@ -1,6 +1,6 @@
 # ADR-0519 — Measure supply chain verification independently of publication
 
-- **Status:** Accepted
+- **Status:** Accepted · narrowed for 1.31.1 by [ADR-0530](0530-release-1-31-1-checks.md)
 - **Date:** 2026-12-29
 - **Deciders:** @greluc
 

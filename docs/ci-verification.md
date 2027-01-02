@@ -62,6 +62,26 @@ decision, reproduce the verification from trusted inputs and confirm a fresh com
 with all six subjects verified. For a live alert, confirm that operations received the
 resolution. Rehearse delivery with the isolated fixture before enabling a host timer.
 
+### Licence references in 1.31.1
+
+For 1.31.1 only, follow [ADR-0530](adr/0530-release-1-31-1-checks.md) for the owner's
+acceptance of the reviewed `origins` result. Replay each first-parent change over the
+protected run's full window and check the candidate again. Only the following references
+introduced in [#4671](https://github.com/krt-profit/basetool/pull/4671) in
+`scripts/healthcheck-notices.py` qualify, all over HTTPS.
+
+- `crates.io` and `spdx.org` supply links for the licence inventory.
+- `github.com/rust-lang/crates.io-index` is the required Cargo source identifier.
+
+Check that the generator runs offline. The monitor does not cover `healthcheck/Cargo.lock`.
+Compare the lock and package checksums separately against the reviewed candidate including
+[#4673](https://github.com/krt-profit/basetool/pull/4673). Require every other signal to pass,
+including the required checks and six images.
+Record the run, matching delta and decision privately. A failed result after the change
+leaves the 24-hour window at 2027-01-02 19:49:24 UTC cannot qualify. Keep monitoring
+and alert delivery enabled. Require a fully successful protected observation and the
+operations resolution email to close the finding.
+
 ### First installation in 1.31.0
 
 The December 2026 `origins` finding in [#4265](https://github.com/krt-profit/basetool/issues/4265)

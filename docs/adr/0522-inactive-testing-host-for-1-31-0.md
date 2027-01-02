@@ -1,6 +1,6 @@
 # ADR-0522 — Confirm the production role alone for 1.31.0 while testing is inactive
 
-- **Status:** Accepted
+- **Status:** Accepted · narrowed for 1.31.1 by [ADR-0530](0530-release-1-31-1-checks.md)
 - **Date:** 2026-12-29
 - **Deciders:** @greluc
 - **Narrows:** [ADR-0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) and

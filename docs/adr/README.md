@@ -484,7 +484,7 @@ either end.
 | [0415](0415-the-export-carries-the-members-own-acts-without-the-other-person.md) | The export carries the member's own acts, without the other person | Accepted |
 | [0416](0416-an-erasure-register-keeps-account-deletions-in-force.md) | An erasure register keeps account deletions in force | Accepted |
 | [0417](0417-the-json-columns-are-mapped-by-one-explicit-jackson-3-mapper.md) | The JSON columns are mapped by one explicit Jackson 3 mapper | Accepted |
-| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) |
+| [0418](0418-the-stable-promotion-stops-on-changed-host-scripts-until-confirmed.md) | The stable promotion stops on changed host scripts until the role run is confirmed | Accepted · narrowed by [ADR-0522](0522-inactive-testing-host-for-1-31-0.md) · narrowed by [ADR-0530](0530-release-1-31-1-checks.md) |
 | [0419](0419-the-rsi-loaner-article-is-the-only-loaner-source.md) | The RSI loaner article is the only loaner source | Accepted |
 | [0420](0420-a-concept-ship-may-be-held-but-never-flown.md) | A concept ship may be held but never flown | Accepted · p4kx non-flight-ready dataset pending |
 | [0421](0421-loaners-are-system-managed-ship-rows.md) | Loaners are system-managed ship rows | Accepted |
@@ -578,10 +578,10 @@ either end.
 | [0516](0516-runner-egress.md) | Review runner egress before enforcing destination limits | Accepted |
 | [0517](0517-reviewed-runtime-bases.md) | Review signed runtime bases as a pair | Accepted |
 | [0518](0518-repository-policy-monitor.md) | Observe GitHub protections with a separate read-only identity | Accepted |
-| [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted |
+| [0519](0519-observe-supply-chain-evidence.md) | Measure supply chain verification independently of publication | Accepted · narrowed by [ADR-0530](0530-release-1-31-1-checks.md) |
 | [0520](0520-immutable-release-evidence.md) | Retain signed evidence with the immutable release | Accepted |
 | [0521](0521-bounded-main-build.md) | Bound concurrency during the main cache build | Accepted |
-| [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted |
+| [0522](0522-inactive-testing-host-for-1-31-0.md) | Confirm production alone for 1.31.0 while testing is inactive | Accepted · narrowed by [ADR-0530](0530-release-1-31-1-checks.md) |
 | [0523](0523-limit-distinct-commodities-per-ship.md) | Limit distinct commodities per ship and leg | Accepted |
 | [0524](0524-trade-route-demand-evidence.md) | Distinguish forecast demand from destination inventory | Accepted |
 | [0525](0525-uex-market-observations.md) | Keep changes to public UEX quotes in receipt order | Accepted |
@@ -589,3 +589,4 @@ either end.
 | [0527](0527-native-readiness-probe.md) | Use one native readiness probe for the three applications | Accepted |
 | [0528](0528-version-public-drive-data.md) | Key public drive data by committed catalogue changes | Accepted |
 | [0529](0529-trade-route-planner-loaders.md) | Load planner results, flight controls and small maps on demand | Accepted |
+| [0530](0530-release-1-31-1-checks.md) | Limit two operational exceptions to the 1.31.1 release | Accepted |
