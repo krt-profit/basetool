@@ -1264,7 +1264,7 @@ krt-profit/basetool-android#67
 > removed with the app; it now speaks of every `string/uuid` property of the document. The rule,
 > its configuration and its test are unchanged; git keeps the text.
 
-Every `/api/**` response is available as **JSON** and, to a caller that asks for it, as **CBOR**
+Every structured `/api/**` response is available as **JSON** and, to a caller that asks for it, as **CBOR**
 (`application/cbor`, RFC 8949). Same object model, same DTOs, same field names, same Bean Validation,
 same RFC 7807 handling — only the bytes differ.
 
@@ -1288,18 +1288,24 @@ the atomic deploy — the SC extractor and the connected applications behind the
 ask for it. CBOR is an encoding of the same document, not a second API, and nothing may be reachable
 in one and not the other.
 
-Three consequences that are load-bearing rather than incidental:
+The following rules apply independently to the negotiated encodings and file transfers.
 
 - **RFC 7807 problems are always JSON.** `GlobalExceptionHandler` presets
   `application/problem+json` on the response, and Spring skips content negotiation entirely for a
   preset concrete content type. This is what keeps the stable machine-readable `code` readable by a
   client that asked for CBOR — REQ-API-004's guarantee does not become conditional on an `Accept`
   header.
-- **Request bodies stay JSON.** Only the response direction negotiates. Spring registers the JSON
+- **Structured request bodies stay JSON.** Only the response direction negotiates. Spring registers the JSON
   encoder ahead of the CBOR one, so a write goes out as JSON without being told to — pinned by a
   test, because it is a framework ordering rather than a decision in this repository, and a write
   path that silently turned binary would meet every `consumes = APPLICATION_JSON_VALUE` endpoint as
   a 415.
+- The owner approves two binary file transfers for private starmap surfaces only
+  ([ADR-0532](../adr/0532-bind-surface-revisions-per-system.md), REQ-MAP-039). An admin may send
+  one raw `application/octet-stream` part of up to 8 MiB at a time. An authorised lookup may
+  return one `image/png` attachment (REQ-API-025). Neither carries a second base64 envelope.
+  Keep commands JSON, structured responses negotiable and problem details JSON. This grants no
+  exception to any other endpoint, access check or size limit.
 - **`Vary` names `Accept`.** Two representations at one URL, on families an intermediary is
   permitted to store (`no-cache, must-revalidate`), means a cache keyed on the URL alone could hand
   a CBOR body to a JSON client. `ApiCacheControlFilter` emits `Vary: Accept, Accept-Encoding`.

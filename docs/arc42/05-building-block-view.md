@@ -62,6 +62,11 @@ container reaches exactly the containers it shares a network with. The units are
 
 ## 5.2 Level 2 — inside `backend`
 
+The [surface design](../adr/0532-bind-surface-revisions-per-system.md) assigns optional private
+materials to `starmap`. It obtains Build and object facts through `catalogue.api` and keeps
+upload staging, revision management and channel reads separate from the catalogue. The design
+remains disabled pending implementation and acceptance.
+
 Layered, with the direction enforced by ArchUnit rather than by convention:
 
 `controller` → `service` → `repository` → `model`
