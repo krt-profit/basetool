@@ -31,7 +31,7 @@
     "typescript": "^7.1.2"
   },
   "overrides": {
-    "glob": "^15.0.20",
+    "glob": "^15.0.21",
     "htmlparser2": "^12.0.0"
   }
 }

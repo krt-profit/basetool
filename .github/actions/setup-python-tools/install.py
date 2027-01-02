@@ -14,13 +14,13 @@ from pathlib import Path
 
 REQUIREMENTS = Path(__file__).resolve().parents[2] / "requirements"
 TOOL_SETS = {"pyyaml": ("pyyaml",), "zizmor": ("zizmor",), "edge": ("pyyaml", "jinja2")}
-PYTHON_MINOR = (3, 14)
+PYTHON_MINOR = (3, 15)
 
 
 def require_runtime() -> None:
     """Match the interpreter used to compile the tool locks."""
     if sys.implementation.name != "cpython" or sys.version_info[:2] != PYTHON_MINOR:
-        raise SystemExit("CI tool locks require CPython 3.14")
+        raise SystemExit("CI tool locks require CPython 3.15")
 
 
 def verify_environment(destination: Path, packages: tuple[str, ...]) -> None:
