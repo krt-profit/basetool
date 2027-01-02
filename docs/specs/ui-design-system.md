@@ -1452,9 +1452,13 @@ Binding details:
   as two words and has no trademark sentence.
 - **The band links the official site** (`.krt-fankit-official`) as its third element.
 - **No CIG artwork outside the Fan Kit ships.** Manufacturer logos, the Star Citizen logo or any
-  other CIG artwork appear only as unmodified Fan Kit files and only where a page uses them;
-  redrawn or unused copies are deleted. `FanKitComplianceMvcTest` fails on an SVG under
+  other CIG artwork distributed with the application appear only as unmodified Fan Kit files
+  and only where a page uses them.
+  Redrawn or unused copies are deleted. `FanKitComplianceMvcTest` fails on an SVG under
   `META-INF/resources/images/` other than the Basetool's own `pattern*.svg`.
+- Private runtime materials under REQ-MAP-037 stay outside shipped assets. The authenticated
+  preview and imported 3D detail identify the restriction to private use and link to the home
+  page notices. The band, its placement and its wording stay unchanged.
 - A mention in the Nutzungsbedingungen or Impressum is a welcome *addition* but never a
   **substitute** — a legal subpage is neither of the two sanctioned surfaces.
 

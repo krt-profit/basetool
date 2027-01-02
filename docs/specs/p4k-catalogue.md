@@ -3636,8 +3636,12 @@ A column is classified by its content, not its source, and has exactly one class
   game-data source ever fill one, it becomes `@GameText`.
 - A shop's names (`Shop.entityName`, `registryName`, `locationName`, `brand`) are names of
   containers and entities, which the contract marks as no game text; they stay unmarked.
-- **`@GameMedia`** is defined and sits on no column: the import stores no archive media, and the UEX
-  link and image columns stay unmarked UEX data.
+- The catalogue import stores no archive media. UEX link and image columns stay unmarked UEX
+  data. Only the separate starmap path (REQ-MAP-037,
+  [ADR-0531](../adr/0531-private-starmap-media.md)) may import the approved surface media.
+  Mark every column carrying such media, including staging bytes, optical profiles and derivatives,
+  **`@GameMedia`**. Keep the same protection for transient buffers and previews. Neither a source
+  claim nor an encryption flag grants publication rights.
 
 Both annotations live in the backend's `kernel` package (`GameText`, `GameMedia`).
 
@@ -3655,7 +3659,9 @@ nobody's).
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*
 - [x] Every catalogue description column carries `@GameText` unless it is one of the admin-authored
-  columns above; no column carries both annotations, and none carries `@GameMedia`.
+  columns above. No column carries both annotations. No catalogue import column carries `@GameMedia`.
+- [ ] Surface persistence classifies every media field and the exchange guards exclude those
+  fields, derived representations and references from every outward contract (REQ-XCH-050).
 
 **Enforced by:** `GameTextClassificationTest` · **ADR:** [ADR-0344](../adr/0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) · **Issues:** #2894,
 #2887
@@ -4466,7 +4472,7 @@ the space station that link to B; one that stays with A is without a storage pla
 
 ### REQ-P4K-118 — an admin sets the surface type of a celestial body
 
-`starmap_object.surface_type` holds how the starmap draws a planet or moon shown large
+`starmap_object.surface_type` selects the generated surface of a planet or moon shown large
 (REQ-MAP-029): rock, ice, desert, gas, city, temperate or volcanic. A body without one is drawn as
 rock; an object that is no planet or moon has none. An admin sets it on `/admin/starmap` with the
 object's version, or clears it. The import never writes it, so it survives every APPLY; only an object
@@ -6616,8 +6622,9 @@ The items are in memory when the table is written, so the import reads nothing t
 
 ## Out of scope
 
-- **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
-  from the game archive. Fan Kit manufacturer logos (REQ-P4K-022) are not archive media.
+- **Media in the catalogue** (3D models, icons, textures, UI renders, #2826). The catalogue
+  reader and its upload, schema and history exclude archive media. The separate surface importer
+  has its own lifecycle under REQ-MAP-037. Fan Kit manufacturer logos follow REQ-P4K-022.
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
 - **Further catalogue kinds without a consumer** (missions beyond the contracts of REQ-P4K-109,
   reputation, loot, mining

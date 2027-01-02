@@ -705,7 +705,7 @@ Three rules hold for every exchange route, and each new resource or capability i
 - **Game-text display** follows [REQ-P4K-023](../specs/p4k-catalogue.md#req-p4k-023--every-page-shows-english-catalogue-source-text)
   across server and client rendering.
 - **Game texts and game media stay with members.** A column holding a game text carries
-  `@GameText` (`@GameMedia` for archive media, on no column today), by content, whichever writer
+  `@GameText` (`@GameMedia` for archive media), by content, whichever writer
   fills it. Three guards keep them from third parties: an ArchUnit rule forbids the exchange to call
   such a field's getter, a ratchet (`ExchangeFieldRatchetTest`) gives every published schema
   property a green class and walks every exchange DTO along its schema, and the gateway answers a
@@ -714,6 +714,9 @@ Three rules hold for every exchange route, and each new resource or capability i
   exception: the English display names of contracts and reputation records reach the member
   catalogue through `CatalogueDisplayNameReaderService`, the only class the rule exempts
   (ADR-0468).
+- **Private surface media** have a separate admin import and member-only 3D display boundary
+  under [ADR-0531](../adr/0531-private-starmap-media.md). Its handling rules include native colour,
+  optical profiles, derivatives and restored backups. Neither catalogue variant may contain them.
 - **The catalogue leaves in two variants, decided per value.** A catalogue domain is built as a
   `member` and a `public` variant (ADR-0465). `public` takes a value only when the P4K import
   attested it `UNENCRYPTED` for the value the column holds now (REQ-P4K-085), so a UEX or SC Wiki

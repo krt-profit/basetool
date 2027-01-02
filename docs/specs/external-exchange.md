@@ -4095,8 +4095,9 @@ fills it (P4K import, SC Wiki, UEX, admin):
   `description_de`, `ShipType.description_en` / `description_de`, `Manufacturer.description` /
   `description_de`, `Material.description` — and `displayType` should it ever be persisted. The
   classification rule itself is in [`p4k-catalogue.md`](p4k-catalogue.md).
-- **`@GameMedia`** (red) exists and marks no column: no archive media is in scope. The UEX link and
-  image columns (`uex_screenshot`, `url_photo`, `url_video`, `url_store`, …) stay unmarked UEX data.
+- **`@GameMedia`** (red) covers archive media, including all private surface fields under
+  [REQ-P4K-033](p4k-catalogue.md). The UEX link and image columns (`uex_screenshot`, `url_photo`,
+  `url_video`, `url_store`, …) stay unmarked UEX data.
 
 Neither class ever reaches a third party. The rule covers every outflow to third parties; three
 guards hold it for the exchange, and every new outbound integration (the VerseKit sync, #2821)
