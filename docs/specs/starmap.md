@@ -860,6 +860,25 @@ accepted this.
 
 - [x] Every alert has a rule test; every panel queries an existing metric.
 
+### Standalone surface input
+
+#### REQ-MAP-038 — Both colour tiers share the v1 surface contract
+
+Use the [standalone contract](../starmap-surface-pack.md) for field presence, units,
+orientation, image layouts, material combinations and diagnostics. Honour the same private
+handling rules for all three provenance states (REQ-P4K-033). A pack with no verified LIVE
+identity cannot be activated. The reduced catalogue and its acceptance fixtures are independent.
+
+**Acceptance**
+
+- [x] Generate deterministic, invented compact, native, mixed, single-system, partial,
+  additive and legacy exports without an archive or exporter. Preserve identical shared fields
+  across colour tiers, nullable and omitted values and optical zeros.
+- [x] Verify sample layout, numeric reference values and the failure vectors independently
+  of the production reader (`SurfaceRastersTest`, `SurfacePacksTest`).
+- [ ] Enforce the contract and its bounds at intake, including optional channels on devices
+  that cannot draw them. No rejected or unverified input may change an effective revision.
+
 ### Measuring
 
 #### REQ-MAP-001 — A measurement is a chain of up to ten measuring points
