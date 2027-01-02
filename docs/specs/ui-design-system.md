@@ -202,6 +202,10 @@ the bar (`#14171C`), the manifest `background_color` the canvas (`#0D0F12`).
 ### REQ-UI-004 — Typography
 
 - **One typeface: Lato.** Body / UI default weight Light 300, Bold 700 for emphasis.
+  Use the [Lato 2.015 release](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lato)
+  for the bundled design and PDF fonts. Serve the same faces locally as WOFF2 in the app,
+  Keycloak and the maintenance page. Preserve the glyphs, metrics and names when compressing
+  the original TTF files and distribute the OFL with each copy.
 - **Headings** `h1`–`h6`, page titles and the titles of the dialog (`.krt-modal-head h2`), the
   confirm dialog (`.krt-confirm-title`) and the notification toast included: Lato **Bold 700** in
   Grau 1 `--color-gray-1`,
