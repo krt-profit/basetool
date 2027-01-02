@@ -2945,6 +2945,9 @@ that has no entry at all, before it is used.
   regenerate their verification metadata and record deferrals in the
   [dependency pins](../dependency-pins.md). Keep MapStruct annotations and the processor on the
   same version and verify that generated mappers still populate the intended DTO fields.
+- Keep the Google checks in `config/checkstyle/google_checks.xml` aligned with the pinned
+  Checkstyle release, including `BlockCommentEndPosition`. Preserve the project's explicit
+  naming rule for empty catch blocks and its size limits (REQ-OPS-048).
 - **Strict everywhere a product is built**: CI, the E2E and PIT workflows, the three image builds
   (`docker/app/Dockerfile` copies `gradle/`; verified strict on an empty cache in all three builds
   on 2026-09-23) and the release workflows run in the default strict mode.
