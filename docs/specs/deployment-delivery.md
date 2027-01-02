@@ -2732,14 +2732,16 @@ haproxy, glibc and the host-native `node_exporter` and `alloy` were fixed only w
   host first, and is merged once the host runs that version.
   Verify that the RPM is published and record `rpm -q alloy` on testing and production
   after the rollout.
-- **Alloy 1.23.0 only.** The owner may update production in parallel with the reviewed
-  Compose pin change while the testing host is offline pending a rebuild. This rollout
-  skips the testing host. Verify the published RPM and validate the configuration against
-  the pinned image before merge. After the update, record `rpm -q alloy` on production and
-  verify the running version against the pin. Keep the conformance check enabled throughout.
+- **Alloy journal compatibility.** Hold Alloy at 1.22.1 until a stable RPM fixes the
+  [EL10 journal crash](https://github.com/grafana/alloy/issues/8046). Before a rollout,
+  run [the journal check](../../scripts/check-alloy-journal.sh) with the candidate RPM
+  binary in an isolated EL10 environment. Require delivery of the full compressed field
+  without a crash. Keep version conformance and new release proposals enabled.
 
 **Acceptance**
 
+- [ ] `scripts/check-alloy-journal.sh` rejects a crash or a missing journal message and
+  passes with the approved Alloy RPM on EL10.
 - [ ] `check-conformance.py --only host-exporter-versions` passes against the host: the running
   `alloy_build_info` and `node_exporter_build_info` versions equal the compose pins.
 - [ ] `check-conformance.py --only security-updates-enabled` passes against the host: the timer is
