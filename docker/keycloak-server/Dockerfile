@@ -23,7 +23,7 @@ RUN set -eu; \
 FROM scratch AS runtime-base
 COPY --from=rootfs /mnt/rootfs/ /
 
-FROM ghcr.io/krt-profit/basetool-base-keycloak:build-52609958359-1@sha256:d22e14c9b79ed4f1c3d501166082b8b038ec989cd2c2edd0e26554f1dfd59c93 AS keycloak
+FROM ghcr.io/krt-profit/basetool-base-keycloak:build-53285042562-1@sha256:1c71d6e64ded11ba0df54c1ffcf0a8ddaaa3a7ae9b66e68dc15154e3a60605ce AS keycloak
 COPY --from=jre /opt/java/openjdk /opt/java/openjdk
 COPY --from=dist --chown=1000:0 /opt/keycloak /opt/keycloak
 ENV JAVA_HOME=/opt/java/openjdk \
