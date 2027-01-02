@@ -4374,8 +4374,8 @@ and mission routes:
 **Acceptance**
 
 - [x] After a tick with another quantity and price, a saved, a unit and a mission route take the
-  planned quantities and today's prices; a unit route holds neither the hangar ship nor the starting
-  capital.
+  planned quantities and today's prices. The stored unit route omits the hangar ship, starting
+  capital and actual purchase price, even when a terminal name includes the digits of the capital.
   *`FlightWriteBackTest`, `MissionFlightsTest`.*
 - [x] Stops without any cargo, or a stop that is gone, replace no stored route and leave the flight;
   the same write works once the data allows it.
