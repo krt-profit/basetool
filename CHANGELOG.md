@@ -2,6 +2,37 @@
 
 ## [Unreleased]
 
+## [v1.31.1](https://github.com/krt-profit/basetool/releases/tag/v1.31.1) - 2027-01-02
+
+### Added
+
+- **Routenplaner** – Du kannst festlegen, wie viele Warenarten jedes Schiff gleichzeitig transportiert. Voreingestellt sind drei. Mit 0 hebst du die Begrenzung auf.
+
+- **Routenplaner** – An den Stopps siehst du, bei welchen Schiffen du Kistengrößen, Platz im Frachtraum oder die Nutzung des Ladedocks prüfen solltest. Passt die geplante Menge nur teilweise in ganze Kisten, siehst du auch die passende Menge.
+
+### Changed
+
+- **Katalog** – Für den größeren Spielkatalog stehen der Datenbank 768 statt 512 MiB Pufferspeicher zur Verfügung.
+
+- The route planner shows how much cargo depends on unconfirmed demand and looks for an alternative route with reported quantities for every sale. Inventory at a destination no longer counts as its buying capacity.
+
+- **Routenplaner** – Die Auswahl von Schiffen, Terminals und Waren steht beim Öffnen schneller bereit.
+
+- Backend, frontend and ingest use a shared native Rust readiness check in production to reduce CPU bursts. Production Compose requires the separate CA-only truststore.
+
+- Failed native checks report a fixed failure phase. Backend GC and safepoint timings help operators identify JVM pauses during readiness checks.
+
+- **Routenplaner** – Die Abfragen für die Schiffsauswahl und die Marktdaten starten bereits beim Laden der übrigen Seitenfunktionen.
+
+- **Routenplaner.** Die Schiffsauswahl öffnet sich bei wiederholten Besuchen schneller, weil
+  der Planer die Daten zu Schiffstypen und Antrieben wiederverwendet.
+
+- **Routenplaner** – Die Auswahl öffnet sich ohne Wartezeit auf die Karte, die Flugansicht und den Routeneditor. Diese Teile lädt der Planer bei Bedarf.
+
+- **Handelsrouten.** Die Schiffsauswahl öffnet sich bei großen Hangars schneller. Gespeicherte Loadouts lädt der Planer erst für ausgewählte Schiffe. Bei einem Fehler kannst du das Laden direkt am Schiff erneut versuchen.
+
+- Lato 2.015 expands character coverage in the web interface, sign-in page and PDF exports.
+
 ## [v1.31.0](https://github.com/krt-profit/basetool/releases/tag/v1.31.0) - 2026-12-31
 
 ### Added
