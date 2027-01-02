@@ -1,6 +1,6 @@
 # PostgreSQL major upgrade — operator runbook
 
-> **Doc type:** Runbook — living, kept in sync with `main`. Last reviewed: 2026-11-30. The binding
+> **Doc type:** Runbook — living, kept in sync with `main`. The binding
 > requirements are [`REQ-OPS-063`](specs/deployment-delivery.md#req-ops-063--a-postgresql-major-moves-beside-the-untouched-old-cluster)
 > and the operator gate in front of it, [`REQ-OPS-006`](specs/deployment-delivery.md#req-ops-006--stateful-infra-changes-are-operator-gated);
 > the decision record is [ADR-0399](adr/0399-a-postgresql-major-moves-by-dump-and-restore-beside-the-old-cluster.md).
@@ -32,8 +32,8 @@ The method is **dump and restore into a fresh cluster beside the old data direct
 - per-table row counts, sequence values and constraint and index validity are compared between the
   two clusters, and the release is applied only when they agree.
 
-The two clusters can move in one window or in two. Move `db-keycloak` only once Keycloak lists the
-new major as supported; until then move `db-backend` alone (see *The repository change*).
+The 18 to 19 window covers **only `db-backend`**. Keep `db-keycloak`, its data directory
+and its image on 18. Keycloak needs a separate window once it supports 19.
 
 ## Before the window
 
@@ -42,9 +42,16 @@ new major as supported; until then move `db-backend` alone (see *The repository 
 All of these hold, or the upgrade waits:
 
 - [ ] The new major has its first minor release (`x.1`), unless a fix in `x.0` is needed.
+  The backend PR may be prepared and rehearsed on 19.0. Preparation does not authorize promotion.
 - [ ] The release notes' *Migration to Version N* section was read against this stack: the `Exec=`
   flags of `quadlet/systemd/db-*.container`, the roles and their settings, the extensions
   (`pg_trgm`, `btree_gist`, `pg_stat_statements`) and the SQL in the Flyway migrations.
+- [ ] For [PostgreSQL 19](https://www.postgresql.org/docs/19/release-19.html#RELEASE-19-MIGRATION),
+  confirm `SHOW standard_conforming_strings` returns `on` before using the 18 dump tools.
+  Check for `btree_gist` indexes on `inet` or `cidr` and review any matches before restore.
+  In a disposable, idle test cluster with the backend settings, verify
+  `SELECT count(pg_advisory_xact_lock(i)) FROM generate_series(1,38400) AS i` returns
+  38400 in one transaction (REQ-DATA-016).
 - [ ] [Keycloak's database page](https://www.keycloak.org/server/db) lists the major — for
   `db-keycloak` only.
 - [ ] Flyway, pgJDBC, Hibernate and `postgres_exporter` know of no incompatibility. Flyway logs
@@ -74,9 +81,8 @@ The ones that matter:
 `PGDATA` stays set explicitly in both `env.d` templates. The images of PostgreSQL 18 and later
 default to `/var/lib/postgresql/<major>/docker`, which this layout does not use.
 
-Moving `db-backend` alone gives the two compose anchors and the two units different tags, so
-`TestImages` needs a constant per cluster and `TestImagesTest` has to stop expecting two equal
-lines.
+`TestImages.POSTGRES` tracks the backend and sandbox seeder. `TestImages.KEYCLOAK_POSTGRES`
+tracks the identity database. `TestImagesTest` checks each against its own generated unit.
 
 ### 3. Rehearse
 
@@ -146,7 +152,7 @@ OLD_MAJOR=18
 NEW_MAJOR=19
 NEW_PG='docker.io/postgres:19-alpine@sha256:<digest>'
 W="/var/lib/basetool/backup/pg-major-${NEW_MAJOR}"
-CLUSTERS="db-backend db-keycloak"
+CLUSTERS="db-backend"
 sql() { ${UPOD} exec -i "$1" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -tA -F " " -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
 FINGERPRINT="
 SELECT 'rows ' || table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema') ORDER BY 1;
@@ -246,14 +252,12 @@ done
 only, and only the final server listens on TCP. The locale must match step 4.
 
 **8. Recreate the roles** the stock-taking found, before any data arrives — on this stack
-`monitoring`, whose password is `PG_EXPORTER_BACKEND_PASSWORD` / `PG_EXPORTER_KEYCLOAK_PASSWORD` in
+`monitoring`, whose backend password is `PG_EXPORTER_BACKEND_PASSWORD` in
 `/etc/basetool/basetool.env`. `\password` keeps it out of the shell history and the server log:
 
 ```bash
 ${UPOD} exec -it db-backend-upgrade sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 #   CREATE ROLE monitoring LOGIN;  GRANT pg_monitor TO monitoring;  \password monitoring
-${UPOD} exec -it db-keycloak-upgrade sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-#   the same, with PG_EXPORTER_KEYCLOAK_PASSWORD
 ```
 
 Re-apply any `setting` line from step 4 here with `ALTER ROLE … SET` / `ALTER DATABASE … SET`.
@@ -319,9 +323,11 @@ before reopening*.
 
 ```bash
 sql db-backend <<<"SELECT version();"
+sql db-keycloak <<<"SELECT version();"
 ${UPOD} logs --since 15m backend 2>&1 | grep -E 'Flyway|Successfully validated|ERROR' | tail -n 5
 ```
 
+- the backend database reports major 19 and the Keycloak database reports major 18;
 - the backend validated every migration and applied none;
 - signing in through the browser works, and a list page loads;
 - `pg_up` is `1` for both `postgres-*` jobs in Grafana — `0` with `role "monitoring" does not exist`
@@ -373,7 +379,7 @@ does not promise that this works, so try it on the testing host first.
 - **`${W}`** holds plaintext dumps with personal data: `rm -rf "${W}"` once the first backup on the
   new major has succeeded (step 13). The off-site backup keeps the encrypted copy.
 - **`pgdata-<old>`** stays until the Sunday restore drill on the new major has passed and a week has
-  gone by: `rm -rf /var/lib/basetool/db-backend/pgdata-<old> /var/lib/basetool/db-keycloak/pgdata-<old>`.
+  gone by. Only the retired backend directory is eligible for removal in this window.
 - The old image needs no removal by hand: the weekly cleanup prunes it once no container uses it and
   it is two weeks old (`BASETOOL_CLEANUP_IMAGE_UNTIL`).
 

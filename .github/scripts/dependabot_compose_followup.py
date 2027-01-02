@@ -342,7 +342,7 @@ def selftest() -> int:
         ),
         (
             "the real TestImages still holds the Redis and PostgreSQL literals",
-            {"redis:8-alpine", "postgres:18-alpine"} <= real_refs,
+            {"redis:8-alpine", "postgres:19-alpine", "postgres:18-alpine"} <= real_refs,
         ),
         (
             "the real docker-compose.yml pins every TestImages reference once",

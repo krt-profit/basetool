@@ -18,7 +18,7 @@ so a later reader does not mistake a constraint for a preference and "improve" i
 | Constraint | Detail |
 | --- | --- |
 | **Java 27, Spring Boot 4.2** | The current Java feature release, moved on within its support window until Java 29 (LTS) (ADR-0398); Boot 4 sets the servlet, security and observability idioms the modules follow. Only final language and library features: no `--enable-preview`, no incubator modules, no `import module` (ADR-0223). |
-| **PostgreSQL 18**, schema owned by **Flyway** | Hibernate runs `ddl-auto=validate` everywhere. Nothing but a migration changes the schema — including in tests. |
+| **PostgreSQL 19 for the backend and 18 for Keycloak**, backend schema owned by **Flyway** | Hibernate runs `ddl-auto=validate` everywhere. Nothing but a migration changes the schema — including in tests. |
 | **Keycloak 26** as the only identity provider | Keycloak authenticates the member. The backend derives authorities from `user_roles` and org-unit memberships. Admin authority also requires evidence of the second factor in the token (REQ-SEC-082, REQ-SEC-088). |
 | **Redis** as the session store | Sessions must survive a frontend restart and be shared across replicas. The frontend alone uses `redis-session` for Spring Session, order money drafts and opened confirmations. `redis-shared` carries cross-service data and live-sync pub/sub (ADR-0388). |
 | **Gradle 9, Kotlin DSL, version catalog** | Versions live in `gradle/libs.versions.toml` and nowhere else; repositories only in `settings.gradle.kts`. CI builds with the configuration cache, so the build scripts must stay compatible with it. There is no `versions.properties`; the refreshVersions plugin applies only under `-PrefreshVersions`. |

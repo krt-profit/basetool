@@ -4,7 +4,7 @@ server:
     key-store-password: test-keystore-password
 spring:
   datasource:
-    url: jdbc:tc:postgresql:18-alpine:///testdb?TC_DAEMON=true
+    url: jdbc:tc:postgresql:19-alpine:///testdb?TC_DAEMON=true
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
     username: test
     password: test

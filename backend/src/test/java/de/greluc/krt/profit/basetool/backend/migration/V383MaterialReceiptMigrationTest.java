@@ -380,7 +380,7 @@ class V383MaterialReceiptMigrationTest {
         assertThat(row.getBoolean(2)).isFalse();
         assertThat(row.getBoolean(3)).isFalse();
         assertThat(row.getBoolean(4)).isTrue();
-        assertThat(row.getInt(5)).isEqualTo(18);
+        assertThat(row.getInt(5)).isEqualTo(19);
       }
       try (ResultSet row =
           sql.executeQuery("SELECT extname FROM pg_extension WHERE extname = 'btree_gist'")) {

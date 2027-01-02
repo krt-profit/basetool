@@ -39,12 +39,11 @@ public final class TestImages {
   public static final String REDIS =
       "redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2";
 
-  /**
-   * The production PostgreSQL image: the {@code 18-alpine} tag pinned to its multi-arch index
-   * digest, as {@code docker-compose.yml} and the database Quadlet units declare it. The
-   * Testcontainers JDBC URL cannot carry a digest, so the backend's test-classpath image-name
-   * substitutor maps the URL's {@code postgres:18-alpine} onto this reference.
-   */
+  /** The backend database image substituted for the tag in the Testcontainers JDBC URL. */
   public static final String POSTGRES =
+      "postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8";
+
+  /** The Keycloak database image supported by the pinned server distribution. */
+  public static final String KEYCLOAK_POSTGRES =
       "postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5";
 }

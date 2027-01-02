@@ -1293,12 +1293,12 @@ line of the production unit `quadlet/systemd/db-backend.container`:
 `work_mem` stays at 8 MB — only **two** temp files have ever been written — and `max_connections`
 stays at 150 against a 100-connection Hikari ceiling.
 
-`max_locks_per_transaction` is **256** instead of the default 64. It sizes the shared lock table
+`max_locks_per_transaction` is **256**, twice the PostgreSQL 19 default. It sizes the shared lock table
 every transaction draws on, at least `max_locks_per_transaction × (max_connections +
 max_prepared_transactions)` locks, and a stock action holds one transaction-scoped advisory lock per
-stock lot it touches (ADR-0229): "Globales Lager leeren" touches every lot of the Lager. At 64 the
-table held about 9 600 locks, and a Lager of that many lots would make the action fail with
-`out of shared memory`; at 256 it holds 38 400, for 13.7 MiB more shared memory. The stock wipe of a
+stock lot it touches (ADR-0229). "Globales Lager leeren" touches every lot of the Lager. A single
+transaction must be able to hold 38 400 advisory locks in an otherwise idle test cluster.
+See the REQ-OPS-020 sizing ledger for the measured cost. The stock wipe of a
 patch change takes no lot lock: it holds the Profit hierarchy exclusively (ADR-0461, REQ-PATCH-065).
 `PostgresLockTableFilling` warns when held locks stay above half the table (REQ-OBS-026).
 

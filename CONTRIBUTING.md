@@ -534,10 +534,11 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
   `trivy-deps-<target>`. A failed scheduled scan opens the issue
   *Scheduled vulnerability scan failed*.
 - **The same workflow scans every digest-pinned image of the Quadlet units**,
-  advisory, under `trivy-image-<repository>`. A change that drops an image
-  repository from the units is followed by a run on protected `main` with
-  `retire_categories` naming its category, which closes the alerts it left
-  open (ADR-0460).
+  advisory, under `trivy-image-<repository>`. When the database units pin different
+  PostgreSQL images, Keycloak keeps `trivy-image-postgres` and the backend uses
+  `trivy-image-postgres-backend`. Retire a dropped category on protected `main`
+  with `retire_categories` to close its remaining alerts (ADR-0460). When the
+  clusters share a pin again, verify the shared scan before retiring the backend category.
 - **Dependabot alerts** report a new advisory against `main` between scans.
 
 If your change introduces a finding, expect to address it before merge.
@@ -1171,7 +1172,7 @@ because of real bugs that shipped. The short version:
 - A Testcontainers image a test starts must be the one production runs:
   Redis comes from `TestImages.REDIS` and PostgreSQL from `TestImages.POSTGRES`
   in `test-support`, which a guard test keeps equal to the compose file and the
-  Quadlet units. The backend's `jdbc:tc:postgresql:18-alpine` URL cannot carry
+  Quadlet units. The backend's `jdbc:tc:postgresql:19-alpine` URL cannot carry
   a digest, so the backend's test `PinnedPostgresImageSubstitutor` (activated
   in its test `testcontainers.properties`) swaps in the pinned reference. A Dependabot
   digest bump of either image updates the constant in the same PR.

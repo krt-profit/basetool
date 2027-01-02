@@ -30,8 +30,11 @@ same `HIGH,CRITICAL` findings: five `MEDIUM`/`LOW` alerts on the Keycloak image 
 
 1. **A runtime image's category is `trivy-image-<repository>`**: the last path segment of the
    image reference, without tag or digest (`trivy-image-grafana`, `trivy-image-postgres`). A tag
-   or digest bump uploads into the same configuration. Two pins of one repository would share a
-   category, so the listing job fails on them.
+   or digest bump uploads into the same configuration. The listing rejects duplicate targets.
+   Only the backend and Keycloak database units may pin different images of `docker.io/postgres`.
+   In that case `db-keycloak.container` keeps `trivy-image-postgres` and `db-backend.container`
+   uses `trivy-image-postgres-backend`. The cluster role keeps the two sets of findings separate
+   across version changes. A shared pin has a single scan under `trivy-image-postgres`.
 2. **A category no unit pins any more is retired by an empty upload.** `workflow_dispatch` of
    `vulnerability-scan.yml` takes `retire_categories`, a space-separated list, on protected `main`.
    Every other ref runs read-only scans and refuses retirement. Each listed category
@@ -48,6 +51,8 @@ same `HIGH,CRITICAL` findings: five `MEDIUM`/`LOW` alerts on the Keycloak image 
   them. A unit that drops an image repository needs the same dispatch, or its configuration keeps
   its alerts open and shows as stale on the tool status page.
 - An alert closed by retirement reads *fixed*; for a retired image that means it no longer runs.
+- When both database units share a pin again, verify the shared scan on protected `main` before
+  retiring `trivy-image-postgres-backend` through the same dispatch.
 - Release-image alerts below `HIGH` close on the next build of their image.
 - GitHub occasionally marks a SARIF that uploaded and processed as an analysis with
   `Unknown Error` (fourteen since 2026-09, in both workflows); the next upload of that category

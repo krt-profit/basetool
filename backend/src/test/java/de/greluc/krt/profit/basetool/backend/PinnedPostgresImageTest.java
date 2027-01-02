@@ -28,7 +28,7 @@ import org.testcontainers.utility.ImageNameSubstitutor;
 
 /**
  * Verifies that the backend's test classpath activates {@link PinnedPostgresImageSubstitutor}, so
- * the {@code jdbc:tc:postgresql:18-alpine} URL starts the production image by digest (TST-18).
+ * the {@code jdbc:tc:postgresql:19-alpine} URL starts the production image by digest (TST-18).
  */
 class PinnedPostgresImageTest {
 
@@ -37,7 +37,7 @@ class PinnedPostgresImageTest {
    */
   @Test
   void theJdbcUrlsImageIsSubstitutedWithThePinnedDigest() {
-    DockerImageName declared = DockerImageName.parse("postgres").withTag("18-alpine");
+    DockerImageName declared = DockerImageName.parse("postgres").withTag("19-alpine");
 
     assertThat(ImageNameSubstitutor.instance().apply(declared).asCanonicalNameString())
         .isEqualTo(TestImages.POSTGRES);
@@ -47,7 +47,7 @@ class PinnedPostgresImageTest {
   @Test
   void otherImagesPassThrough() {
     PinnedPostgresImageSubstitutor substitutor = new PinnedPostgresImageSubstitutor();
-    DockerImageName otherTag = DockerImageName.parse("postgres:17-alpine");
+    DockerImageName otherTag = DockerImageName.parse("postgres:18-alpine");
     DockerImageName redis = DockerImageName.parse(TestImages.REDIS);
 
     assertThat(substitutor.apply(otherTag)).isSameAs(otherTag);
@@ -57,6 +57,6 @@ class PinnedPostgresImageTest {
   /** The tagged reference is the constant without its digest. */
   @Test
   void theTaggedReferenceIsTheConstantWithoutItsDigest() {
-    assertThat(PinnedPostgresImageSubstitutor.TAGGED_POSTGRES).isEqualTo("postgres:18-alpine");
+    assertThat(PinnedPostgresImageSubstitutor.TAGGED_POSTGRES).isEqualTo("postgres:19-alpine");
   }
 }
