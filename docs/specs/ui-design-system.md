@@ -1673,6 +1673,8 @@ app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web p
   application images, and Keycloak, the Temurin 25 JRE and the UBI 10 Micro layer of the
   public `basetool-sandbox-keycloak` image. Include the `cargo/` entries in
   `healthcheck/oss-components.json` for the native probe in all three application images.
+  List each shipped crate version separately when direct and transitive dependencies
+  resolve to different versions of the same crate.
   The Docker build verifies this inventory against the frozen Cargo graph for both Linux
   targets, checks licence expressions and ships the upstream notices (ADR-0527).
   Every image the project publishes is covered, the
