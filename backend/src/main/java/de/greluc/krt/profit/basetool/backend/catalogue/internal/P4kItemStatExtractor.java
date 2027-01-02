@@ -81,12 +81,13 @@ final class P4kItemStatExtractor {
    * Reads the base values of an item. A property a correction reaches is stated by it, whatever the
    * catalogue cannot give beside it (REQ-P4K-092).
    *
-   * @param stats the item's corrected {@code stats}, may be {@code null}
+   * @param corrected the item's corrected {@code stats}, may be {@code null}
    * @param corrections the corrections the run laid over the item
    * @return the reading
    */
   @NotNull
-  static Reading read(@Nullable P4kItemStats stats, @NotNull P4kRecordCorrections corrections) {
+  static Reading read(@Nullable P4kItemStats corrected, @NotNull P4kRecordCorrections corrections) {
+    P4kItemStats stats = corrected == null ? null : settled(corrected, corrections);
     Map<BlueprintStatProperty, Double> values = extract(stats);
     Reading reading =
         new Reading(
@@ -192,14 +193,15 @@ final class P4kItemStatExtractor {
    * read, is stated completely or is corrected. Only a weapon's damage and fire rate have several.
    *
    * @param property the property a correction reaches
-   * @param stats the item's corrected stats
+   * @param corrected the item's corrected stats
    * @param corrections the corrections of the item
    * @return {@code false} when an unreadable source could change the value
    */
   static boolean isKnown(
       @NotNull BlueprintStatProperty property,
-      @NotNull P4kItemStats stats,
+      @NotNull P4kItemStats corrected,
       @NotNull P4kRecordCorrections corrections) {
+    P4kItemStats stats = settled(corrected, corrections);
     if (property == BlueprintStatProperty.WEAPON_DAMAGE) {
       return isProjectileDamageKnown(stats, corrections)
           && (BlueprintStatValues.isStored(projectileDamage(stats)) || isBeamKnown(stats));
@@ -207,6 +209,38 @@ final class P4kItemStatExtractor {
     return property != BlueprintStatProperty.WEAPON_FIRE_RATE
         || isReadable(stats, P4kStatSource.WEAPON_ACTIONS)
         || fireActions(stats.weapon()).findFirst().map(FireAction::fireRate).isPresent();
+  }
+
+  /**
+   * Completes each damage a correction replaces as a whole: a type it does not name is zero.
+   *
+   * @param stats the item's corrected stats
+   * @param corrections the corrections of the item
+   * @return the stats with the completed damages
+   */
+  @NotNull
+  private static P4kItemStats settled(
+      @NotNull P4kItemStats stats, @NotNull P4kRecordCorrections corrections) {
+    P4kItemStats.Weapon weapon = stats.weapon();
+    if (weapon == null) {
+      return stats;
+    }
+    if (weapon.ammo() != null && corrections.replace(P4kItemStatPlaces.PROJECTILE_DAMAGE)) {
+      weapon = weapon.withAmmo(new P4kItemStats.Ammo(completed(weapon.ammo().damage())));
+    }
+    if (weapon.fireActions() != null && corrections.replace(P4kItemStatPlaces.ACTION_DAMAGE)) {
+      weapon =
+          weapon.withFireActions(
+              fireActions(weapon)
+                  .map(action -> action.withDamagePerSecond(completed(action.damagePerSecond())))
+                  .toList());
+    }
+    return stats.withWeapon(weapon);
+  }
+
+  @Nullable
+  private static DamageByType completed(@Nullable DamageByType damage) {
+    return damage != null && damage.statesAny() ? damage.withZeros() : damage;
   }
 
   private static boolean isProjectileDamageKnown(
@@ -400,7 +434,7 @@ final class P4kItemStatExtractor {
   /**
    * Reads a weapon's damage: the damage of one projectile of a gun, else the power of a mining
    * laser's mining beam, each summed over the damage types. A weapon whose ammunition the stats
-   * lack has no beam fallback, since its projectile would take precedence.
+   * lack or state incompletely has no beam fallback, since its projectile would take precedence.
    *
    * @param stats the item's stats
    * @return the damage, or {@code null} when the stats state none
@@ -408,7 +442,9 @@ final class P4kItemStatExtractor {
   @Nullable
   private static Double weaponDamage(@NotNull P4kItemStats stats) {
     Double projectile = projectileDamage(stats);
-    if (BlueprintStatValues.isStored(projectile) || stats.lacks(P4kStatGap.WEAPON_AMMO)) {
+    if (BlueprintStatValues.isStored(projectile)
+        || stats.lacks(P4kStatGap.WEAPON_AMMO)
+        || (projectile == null && statesProjectileDamage(stats))) {
       return projectile;
     }
     return fireActions(stats.weapon())
@@ -423,23 +459,28 @@ final class P4kItemStatExtractor {
    * Reads the damage of one projectile of a weapon's ammunition, summed over the damage types.
    *
    * @param stats the item's stats
-   * @return the damage, or {@code null} when the stats link no ammunition or it states none
+   * @return the damage, or {@code null} when the stats link no ammunition or it leaves a damage
+   *     type unstated or states a negative one
    */
   @Nullable
   private static Double projectileDamage(@NotNull P4kItemStats stats) {
-    P4kItemStats.Weapon weapon = stats.weapon();
-    return weapon == null || weapon.ammo() == null ? null : total(weapon.ammo().damage());
+    return total(ammunitionDamage(stats));
   }
 
-  /**
-   * Sums the stated damage types.
-   *
-   * @param damage the damage, may be {@code null}
-   * @return the sum, or {@code null} when no type is stated
-   */
+  private static boolean statesProjectileDamage(@NotNull P4kItemStats stats) {
+    DamageByType damage = ammunitionDamage(stats);
+    return damage != null && damage.statesAny();
+  }
+
+  @Nullable
+  private static DamageByType ammunitionDamage(@NotNull P4kItemStats stats) {
+    P4kItemStats.Weapon weapon = stats.weapon();
+    return weapon == null || weapon.ammo() == null ? null : weapon.ammo().damage();
+  }
+
   @Nullable
   private static Double total(@Nullable DamageByType damage) {
-    return damage == null ? null : damage.sum();
+    return damage == null ? null : damage.total();
   }
 
   @NotNull

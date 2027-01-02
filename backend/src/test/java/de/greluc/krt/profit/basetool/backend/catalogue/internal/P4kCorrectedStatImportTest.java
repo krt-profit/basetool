@@ -67,6 +67,9 @@ class P4kCorrectedStatImportTest {
   /** The fixture's SMG: mode 0 fires rapidly at 800 rounds per minute, mode 1 is charged. */
   private static final UUID SMG = UUID.fromString("00335844-8889-4c40-b4c5-e4d8496838cf");
 
+  /** The LIVE fixture's mining laser, whose first fire action is its mining beam. */
+  private static final UUID MINING_LASER = UUID.fromString("b4da575a-64cc-45c5-8936-a8ca4f62f181");
+
   /** The shield generators, keyed by owner GUID. */
   private static final String SHIELDS = "configurations.shieldGenerators";
 
@@ -178,9 +181,23 @@ class P4kCorrectedStatImportTest {
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     correct(SMG, "stats.weapon.ammo.damage", "{\"physical\":2.0,\"energy\":20.0}");
 
-    runs.apply(P4kTestCatalogues.bytes(withUnreadableDamage("physical")), false);
+    for (ObjectNode root : List.of(withUnreadableDamage("physical"), P4kTestCatalogues.tree())) {
+      runs.apply(P4kTestCatalogues.bytes(root), false);
 
-    assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 22.0));
+      assertThat(stats(smg)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 22.0));
+    }
+  }
+
+  @Test
+  void aCorrectionOfAWholeBeamDamage_isStored_withZeroForTheTypesItDoesNotName() {
+    byte[] export = P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE);
+    GameItem laser = item(MINING_LASER, "Mining Laser");
+    runs.apply(export, false);
+    correct(MINING_LASER, "stats.weapon.fireActions[0].damagePerSecond", "{\"energy\":3000.0}");
+
+    runs.apply(export, false);
+
+    assertThat(stats(laser)).contains(entry(BlueprintStatProperty.WEAPON_DAMAGE, 3000.0));
   }
 
   @ParameterizedTest

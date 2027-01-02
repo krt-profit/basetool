@@ -21,12 +21,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -52,17 +52,52 @@ public record DamageByType(
     @Column(name = "damage_stun") @Nullable Double stun) {
 
   /**
-   * Sums the stated damage types.
+   * Sums the damage types.
    *
-   * @return the sum, or {@code null} when no type is stated
+   * @return the sum, or {@code null} when a type is unstated or negative, since the damage is not
+   *     known then
    */
   @Nullable
-  public Double sum() {
-    List<Double> amounts =
-        Stream.of(physical, energy, distortion, thermal, biochemical, stun)
-            .filter(Objects::nonNull)
-            .toList();
-    return amounts.isEmpty() ? null : amounts.stream().mapToDouble(Double::doubleValue).sum();
+  public Double total() {
+    List<Double> amounts = amounts();
+    return amounts.stream().allMatch(amount -> amount != null && amount >= 0)
+        ? Double.valueOf(amounts.stream().mapToDouble(Double::doubleValue).sum())
+        : null;
+  }
+
+  /**
+   * Tells whether a damage type is stated at all.
+   *
+   * @return {@code true} when at least one is
+   */
+  public boolean statesAny() {
+    return amounts().stream().anyMatch(Objects::nonNull);
+  }
+
+  /**
+   * Completes a damage that names only the types it deals.
+   *
+   * @return the damage with zero for every type that is not stated
+   */
+  @NotNull
+  public DamageByType withZeros() {
+    return new DamageByType(
+        orZero(physical),
+        orZero(energy),
+        orZero(distortion),
+        orZero(thermal),
+        orZero(biochemical),
+        orZero(stun));
+  }
+
+  @NotNull
+  private static Double orZero(@Nullable Double amount) {
+    return amount == null ? Double.valueOf(0) : amount;
+  }
+
+  @NotNull
+  private List<@Nullable Double> amounts() {
+    return Arrays.asList(physical, energy, distortion, thermal, biochemical, stun);
   }
 
   /**

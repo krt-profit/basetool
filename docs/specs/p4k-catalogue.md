@@ -2746,15 +2746,18 @@ column (`P4K`, `SCWIKI`):
   spread (five numbers, no single base value) and the two crafter properties map to none either,
   so 22 of the table's 29 class names map to a `BlueprintStatProperty`;
 - where the table names a list or a damage object, the value is one number: `GPP_Weapon_Damage`
-  is the sum of a gun's `weapon.ammo.damage` types, else of the mining beam's (`hitType`
-  `ElectricArc`) `damagePerSecond`, which never stands in for an unstated ammunition damage; `GPP_Weapon_FireRate` is the first fire mode that states a
-  `fireRate`; `GPP_Armor_DamageMitigation` reads `physical.multiplier`, as the SC Wiki does;
+  is the sum of a gun's six `weapon.ammo.damage` types, else of the mining beam's (`hitType`
+  `ElectricArc`) `damagePerSecond`, which never stands in for an unstated ammunition damage; an
+  unstated or negative damage type leaves the sum without a value, never with the sum of the
+  others; `GPP_Weapon_FireRate` is the first fire mode that states a `fireRate`;
+  `GPP_Armor_DamageMitigation` reads `physical.multiplier`, as the SC Wiki does;
 - a weapon's damage and fire rate are also stored per fire mode and ammunition in
   `game_item_weapon_mode` (ADR-0449), written by the P4K import only, from
   `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
   the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
-  projectile (its stated damage types times the launcher multiplier), the discharges per minute,
-  a beam's damage per second and the origin of the weapon's stats (REQ-P4K-085). A row of model `nominalBullet` or `burst`
+  projectile (the sum of its six damage types times the launcher multiplier, none when a type is
+  unstated or negative), the discharges per minute, a beam's damage per second and the origin of
+  the weapon's stats (REQ-P4K-085). A row of model `nominalBullet` or `burst`
   carries values; a burst's discharges per minute are the rate within the burst, and a burst of a
   projectile without damage states its rate only. A charged mode lists the shot its `charge` row
   links at full charge: the shot's damage times `maxChargeModifier.damageMultiplier`, with no
@@ -2824,6 +2827,8 @@ column (`P4K`, `SCWIKI`):
 - [x] A shotgun's mode lists each ammunition, the primary first, with its projectiles per discharge,
   damage per projectile and fire rate; a charged mode lists its shot at full charge without a
   fire rate, and a burst its rate within the burst.
+- [x] A projectile or a mining beam with an unstated or negative damage type states no damage, in
+  the fire modes and as `GPP_Weapon_Damage`; the mode keeps its other values.
 - [x] A beam mode lists the damage per second of the beam node it names, its summed channels or its
   parameters' total; a node that is not there, an absent payload and another payload or unit state
   none, never zero.
@@ -5211,7 +5216,8 @@ nothing:
 - **A stat** is stored even while its source holds a cell the catalogue cannot read, the corrected
   one included (REQ-P4K-003), as long as the corrections settle its value. A stat built from several
   values, as a weapon's damage from its damage types, is computed only when each one can be read or
-  is corrected; a correction of the whole object (`stats.weapon.ammo.damage`) settles all of them.
+  is corrected; a correction of the whole object (`stats.weapon.ammo.damage`) settles all of them, a
+  damage type it does not name being zero.
 - **A list the import writes** (REQ-P4K-003) takes a correction at its place in the catalogue's list,
   a repeated key included. An entry the correction removes goes whatever the mass guard says
   (REQ-P4K-012).
@@ -6418,7 +6424,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
   unreadable value keeps the stored one; an unknown kind is reported on the ship (field
   `powerPools.<path>`).
 - **Fire mode.** Beside its base values (REQ-P4K-030) a fire-mode entry states the damage of one
-  projectile per damage type, with the launcher's multiplier; of a burst the discharges and the
+  projectile per damage type, with the launcher's multiplier and only when all six types are
+  stated and none is negative; of a burst the discharges and the
   cooldown in seconds; of a charged mode the charge time and cooldown in seconds, whether a partial
   charge counts, whether it fires at full charge only and the damage multiplier. A charged entry's
   damage is the one at full charge. From the action that fires it states the heat of a discharge and
