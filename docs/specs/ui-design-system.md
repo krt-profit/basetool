@@ -32,6 +32,7 @@
 > skill [`.claude/skills/das-kartell-design/README.md`](../../.claude/skills/das-kartell-design/README.md)
 > (+ [`colors_and_type.css`](../../.claude/skills/das-kartell-design/colors_and_type.css)),
 > read at the design system's latest `main` ([ADR-0259](../adr/0259-the-design-system-submodule-follows-its-main.md)).
+> The recorded submodule commit supplies the offline fallback.
 
 # UI & design system
 
@@ -65,6 +66,8 @@ components in `krt-components.css`.
 **Acceptance**
 
 - [ ] No hard-coded colour/font/spacing values that duplicate an existing token.
+- [x] The offline design reference covers the scrolling footer in low windows (REQ-UI-009)
+  and initial focus on Cancel in confirmation dialogs (REQ-UI-013).
 - [ ] New components reuse the skill's component CSS rather than re-styling from scratch.
 - [x] A token is referenced as `var(--token)`, never `var(--token, #hex)`: every token is defined
   on `:root` in `styles.css`, so a hex fallback never applies — it only hides a token that was
@@ -1449,9 +1452,13 @@ Binding details:
   as two words and has no trademark sentence.
 - **The band links the official site** (`.krt-fankit-official`) as its third element.
 - **No CIG artwork outside the Fan Kit ships.** Manufacturer logos, the Star Citizen logo or any
-  other CIG artwork appear only as unmodified Fan Kit files and only where a page uses them;
-  redrawn or unused copies are deleted. `FanKitComplianceMvcTest` fails on an SVG under
+  other CIG artwork distributed with the application appear only as unmodified Fan Kit files
+  and only where a page uses them.
+  Redrawn or unused copies are deleted. `FanKitComplianceMvcTest` fails on an SVG under
   `META-INF/resources/images/` other than the Basetool's own `pattern*.svg`.
+- Private runtime materials under REQ-MAP-037 stay outside shipped assets. The authenticated
+  preview and imported 3D detail identify the restriction to private use and link to the home
+  page notices. The band, its placement and its wording stay unchanged.
 - A mention in the Nutzungsbedingungen or Impressum is a welcome *addition* but never a
   **substitute** — a legal subpage is neither of the two sanctioned surfaces.
 

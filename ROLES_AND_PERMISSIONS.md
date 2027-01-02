@@ -1319,6 +1319,11 @@ the shared range. Mission flight ticks, including prices, and flight completion 
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
+> **Approved scope, disabled pending acceptance** ([ADR-0531](docs/adr/0531-private-starmap-media.md),
+> REQ-MAP-037). Only admins may import, preview, activate, replace, roll back, remove or revoke
+> a surface pack. A signed-in member may view active 3D detail for visible bodies only. Unit
+> membership adds no rights. Connected applications and anonymous visitors have no access.
+
 > **Implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035):
 > opening `/starmap`, reading the map objects, details, trade, shops and stock
 > (`/starmap/overview`, `/starmap/shown`, `/starmap/systems/{id}`, `/starmap/objects`,
