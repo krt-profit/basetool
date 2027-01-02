@@ -324,7 +324,7 @@ To stop halfway and run a release again: [*Giving the restore up*](#giving-the-r
    highest migration that ran. Read it on the host:
 
    ```bash
-   ${PODMAN} run --rm -i --network none docker.io/library/postgres:18-alpine \
+   ${PODMAN} run --rm -i --network none docker.io/library/postgres:19-alpine \
      pg_restore -a -t flyway_schema_history -f - < "${R}/krt_basetool.dump" \
      | awk -F'\t' '$10 == "t" && $2 ~ /^[0-9]+$/ { print $2 }' | sort -n | tail -n 1
    ```

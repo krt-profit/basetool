@@ -518,7 +518,11 @@ recipe*, the line label) · **Runbook:** `docs/deployment.md` → *Stateful-infr
 
 ### REQ-OPS-063 — A PostgreSQL major moves beside the untouched old cluster
 
-A change of the `postgres:` image's **major** is applied by dumping each cluster and restoring the
+The backend runs PostgreSQL 19. Keycloak stays on PostgreSQL 18 until its support matrix
+includes 19. Keep the sandbox seeder and the backend test image on the backend digest.
+Verify both database pins independently against their generated units.
+
+A change of the `postgres:` image's **major** is applied by dumping each affected cluster and restoring the
 dump into a fresh cluster of the new major, initialised beside the old data directory in the same
 mount ([ADR-0399](../adr/0399-a-postgresql-major-moves-by-dump-and-restore-beside-the-old-cluster.md)).
 The old cluster is the way back: it is set aside, never deleted or written, until the new one has
@@ -1532,7 +1536,7 @@ both removed 2026-09-22. CPU quotas total 17.0 vCPU on 8 physical (overcommit is
 | db-backend  | `effective_cache_size`                      | 1024MB               | Host MemAvailable at least 7.69 GiB in the same seven days                                                        | 1.95× the database (planner estimate, no allocation)                                       |
 | db-backend  | `work_mem` / `maintenance_work_mem`         | 8MB / 64MB           | 0 temp files                                                                                                      | proven sufficient; unchanged                                                               |
 | db-backend  | `max_connections`                           | 150                  | peak 31 / average 4.7                                                                                             | covers the 100-slot Hikari pool + exporter, Flyway, admin                                  |
-| db-backend  | `max_locks_per_transaction`                 | 256                  | 2026-12-19: 962 stock rows in 648 lots; a Lager-wide stock action holds one advisory lock per lot | lock table at least 256 × 150 = 38 400 locks, 59× the lot count (9 600 at the default 64); 13.7 MiB more shared memory than 64, measured on `postgres:18-alpine`; `PostgresLockTableFilling` warns at 50 % |
+| db-backend  | `max_locks_per_transaction`                 | 256                  | 962 stock rows in 648 lots. A Lager-wide stock action holds one advisory lock per lot. | An isolated `postgres:19-alpine` transaction held 256 × 150 = 38 400 advisory locks, 59× the lot count. This uses 8.3 MiB more shared memory than the default 128. `PostgresLockTableFilling` warns at 50 %. |
 | db-keycloak | `memory`                                    | 512M                 | working-set peak 87 MB; database 39.4 MB                                                                          | 5.9× peak                                                                                  |
 | db-keycloak | `cpus`                                      | 1.0                  | 23 s throttled in 7 days, peak ratio 1.5 %, average 0.132 %                                                       | unchanged                                                                                  |
 | db-keycloak | `shared_buffers` / `effective_cache_size`   | 128MB / 384MB        | database 39.4 MB, cache hit 99.998 %                                                                              | 3.3× / ~10× the database                                                                   |

@@ -71,38 +71,38 @@ class TestImagesTest {
   }
 
   /**
-   * Both database anchors of the compose file name exactly the PostgreSQL constant's image
-   * reference.
+   * Compose pins each database separately and uses the backend image for sandbox seeding.
    *
    * @throws IOException if {@code docker-compose.yml} cannot be read
    */
   @Test
   void thePostgresConstantIsTheComposeFilesImage() throws IOException {
     assertThat(imageLines(repositoryRoot().resolve("docker-compose.yml"), "image: postgres:"))
-        .as("docker-compose.yml must pin exactly the PostgreSQL image TestImages.POSTGRES names")
-        .containsExactly("image: " + TestImages.POSTGRES, "image: " + TestImages.POSTGRES);
+        .containsExactly("image: " + TestImages.POSTGRES, "image: " + TestImages.KEYCLOAK_POSTGRES);
+    assertThat(
+            imageLines(repositoryRoot().resolve("docker-compose.sandbox.yml"), "image: postgres:"))
+        .containsExactly("image: " + TestImages.POSTGRES);
   }
 
   /**
-   * The generated backend-database Quadlet unit names the PostgreSQL constant's image reference,
-   * qualified with the registry the host pulls from.
+   * Each database unit uses its own registry-qualified image.
    *
    * @throws IOException if the Quadlet unit cannot be read
    */
   @Test
   void thePostgresConstantIsTheQuadletUnitsImage() throws IOException {
-    assertThat(
-            imageLines(
-                repositoryRoot().resolve("quadlet/systemd/db-backend.container"),
-                "Image=docker.io/postgres:"))
-        .as("quadlet/systemd/db-backend.container must pin exactly TestImages.POSTGRES")
+    Path units = repositoryRoot().resolve("quadlet/systemd");
+    assertThat(imageLines(units.resolve("db-backend.container"), "Image=docker.io/postgres:"))
         .containsExactly("Image=docker.io/" + TestImages.POSTGRES);
+    assertThat(imageLines(units.resolve("db-keycloak.container"), "Image=docker.io/postgres:"))
+        .containsExactly("Image=docker.io/" + TestImages.KEYCLOAK_POSTGRES);
   }
 
   /** The PostgreSQL constant is digest-pinned. */
   @Test
   void thePostgresConstantIsPinnedByDigest() {
-    assertThat(TestImages.POSTGRES).startsWith("postgres:18-alpine@sha256:").hasSize(90);
+    assertThat(TestImages.POSTGRES).matches("postgres:19-alpine@sha256:[0-9a-f]{64}");
+    assertThat(TestImages.KEYCLOAK_POSTGRES).matches("postgres:18-alpine@sha256:[0-9a-f]{64}");
   }
 
   /**

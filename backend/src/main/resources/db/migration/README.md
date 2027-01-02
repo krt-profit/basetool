@@ -556,8 +556,8 @@ The raw observations and import history stay intact
 ## Tests
 
 The test profile (`application-test.yml`) runs every `@SpringBootTest` against
-a real PostgreSQL 18 container started on demand by Testcontainers' JDBC-URL
-trick (`jdbc:tc:postgresql:18-alpine:///testdb`), with Flyway enabled
+a real PostgreSQL 19 container started on demand by Testcontainers' JDBC-URL
+trick (`jdbc:tc:postgresql:19-alpine:///testdb`), with Flyway enabled
 (`spring.flyway.enabled: true`) and `ddl-auto: validate`. The backend has no
 H2 dependency at all. That
 means the standard test suite **does** execute every migration in this

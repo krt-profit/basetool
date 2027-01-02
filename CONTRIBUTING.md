@@ -1171,7 +1171,7 @@ because of real bugs that shipped. The short version:
 - A Testcontainers image a test starts must be the one production runs:
   Redis comes from `TestImages.REDIS` and PostgreSQL from `TestImages.POSTGRES`
   in `test-support`, which a guard test keeps equal to the compose file and the
-  Quadlet units. The backend's `jdbc:tc:postgresql:18-alpine` URL cannot carry
+  Quadlet units. The backend's `jdbc:tc:postgresql:19-alpine` URL cannot carry
   a digest, so the backend's test `PinnedPostgresImageSubstitutor` (activated
   in its test `testcontainers.properties`) swaps in the pinned reference. A Dependabot
   digest bump of either image updates the constant in the same PR.
