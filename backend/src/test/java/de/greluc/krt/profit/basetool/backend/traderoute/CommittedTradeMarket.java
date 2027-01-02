@@ -92,7 +92,7 @@ public final class CommittedTradeMarket {
     price(b, gas, "50", null);
     price(c, gas, null, "80");
     price(d, gas, null, "70");
-    publish();
+    context.publishEvent(new TravelDataChangedEvent());
   }
 
   /**

@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -163,6 +164,7 @@ class ExchangeTradeFlightsTest {
     String planned = planned();
     assertThat(assertAnswers(world.read(JOBS + planned, PLAN), 200).at("/result/dataAt").asString())
         .isEqualTo(syncedAt);
+    context.publishEvent(new TravelDataChangedEvent());
     String flight = flight(world.send(FLIGHT, start(planned), FLY), 201).path("id").asString();
     assertThat(flight(world.read(FLIGHT, FLY), 200).path("dataAt").asString()).isEqualTo(syncedAt);
 
