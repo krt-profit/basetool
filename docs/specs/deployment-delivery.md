@@ -2732,6 +2732,11 @@ haproxy, glibc and the host-native `node_exporter` and `alloy` were fixed only w
   host first, and is merged once the host runs that version.
   Verify that the RPM is published and record `rpm -q alloy` on testing and production
   after the rollout.
+- **Alloy 1.23.0 only.** The owner may update production in parallel with the reviewed
+  Compose pin change while the testing host is offline pending a rebuild. This rollout
+  skips the testing host. Verify the published RPM and validate the configuration against
+  the pinned image before merge. After the update, record `rpm -q alloy` on production and
+  verify the running version against the pin. Keep the conformance check enabled throughout.
 
 **Acceptance**
 
