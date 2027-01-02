@@ -3641,6 +3641,12 @@ after the apps, and the promotion failed.
   checks the signed publication evidence under REQ-OPS-088. The testing tags
   can still advance. Prevent both automatic and manual deployment there until its scripts, key,
   backup and storage-place check are ready.
+- **One production comparison for 1.31.1** ([ADR-0530](../adr/0530-release-1-31-1-checks.md)).
+  Only on the upgrade from 1.31.0, with documented shutdown and manual and automatic deployment
+  blocked on testing even after reboot, compare production alone. Require identical complete
+  script and companion manifests for stable and the target, and a full production match.
+  Leave both host confirmations false. Any difference, including a removal, or missing evidence
+  stops this path. Keep testing blocked until the prerequisites above are met.
 - **Bootstrap.** A host whose `deploy.sh` lacks this check cannot guard itself; its first install comes
   through the role, and the mandatory step is the protection until then (ADR-0247).
 
@@ -5448,6 +5454,12 @@ six image indexes. A manual dispatch has the same scope. The workflow loads no P
   the full input review and a replay of the actual failure and recovery. No retrospective
   email is required for a signal the host never observed. Verify delivery separately under
   [REQ-OBS-032](observability.md#req-obs-032--distinguish-incomplete-evidence-from-failed-checks).
+- [ ] For 1.31.1 only, the owner accepts the three reviewed licence references in
+  `scripts/healthcheck-notices.py` from #4671 while the 24-hour window is open
+  ([ADR-0530](../adr/0530-release-1-31-1-checks.md)). Require a fresh protected observation,
+  complete evidence, all six subjects verified and every other verification successful.
+  Reproduce the exact input delta. Keep the failure visible and confirm recovery and receipt
+  of the resolution after the window. Any other failure or an unknown result stops the release.
 
 **Related** REQ-OPS-086, REQ-OBS-032 and ADR-0519.
 

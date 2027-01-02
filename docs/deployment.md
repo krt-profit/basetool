@@ -732,6 +732,16 @@ for any other version or without the production confirmation. `sync-testing` can
 tags. Keep testing blocked through the role run, which enables the deploy timer for the next boot,
 until the target scripts, pseudonym key, verified backup and storage-place check are ready.
 
+**1.31.0 to 1.31.1 only** ([ADR-0530](adr/0530-release-1-31-1-checks.md)). Record the owner's
+confirmation that testing remains off and both manual and automatic deployment are blocked
+even after reboot. Leave it untouched. Verify that stable is 1.31.0 and compare the entire
+host manifests of both signed releases byte for byte, including removed paths. Complete
+steps 1 to 4 on production. Stop on any difference, missing evidence or uncertainty about
+testing. Dispatch with `version=1.31.1` alone. Record the scope in the production approval.
+Testing tags may advance. The same prerequisites above apply before a testing deployment.
+Apply the [licence reference check](ci-verification.md#licence-references-in-1311) before
+publication and promotion.
+
 Once a host runs a `deploy.sh` that has the check, the host does this itself: every tick logs
 `host scripts: all N match the manifest of the deployed release` (or one `WARN` per file), writes
 `basetool_host_scripts_drift`, and refuses a release whose apply path differs (see

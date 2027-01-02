@@ -443,7 +443,9 @@ deployed release's, exports `basetool_host_scripts_drift`, and a release whose a
 (`REQ-OPS-045`, ADR-0247). `promote.yml` compares the manifests of `:stable` and the promoted version
 before the approval and stops on a changed host script until the operator confirms the role ran
 on both hosts. [ADR-0522](../adr/0522-inactive-testing-host-for-1-31-0.md)
-allows operators to exclude a demonstrably inactive testing host for 1.31.0 only.
+limits the production-only role confirmation to 1.31.0.
+[ADR-0530](../adr/0530-release-1-31-1-checks.md) covers the separate comparison
+for 1.31.1 with identical manifests and the reviewed licence references.
 Provider JARs are barred from the config bundle and get their own promotable,
 signed artifact (ADR-0055). The SPI's compile version and the Keycloak distribution it is loaded by
 are pinned in different files — the catalog's `keycloak` and the Keycloak server Dockerfile — and
