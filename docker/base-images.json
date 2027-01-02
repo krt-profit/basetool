@@ -1,5 +1,47 @@
 {
   "current": {
+    "revision": "2f0df243fde61eee5dbc5d4d694b32d7afa2ba0c",
+    "issued": 1798885916,
+    "run": "53285042562-1",
+    "inputs": "sha256:e3e51670e80352e4a8e74f7c2e500c6113cd345c8c66cb0306f67a086a08c231",
+    "images": {
+      "app": {
+        "digest": "sha256:9f54e18d1f6f7790324a3bd688c47cb418df049e9bd4cbf2838287b2dfa5809b",
+        "platforms": {
+          "amd64": {
+            "digest": "sha256:033f5bb2e3d333652ec49beb19fa06424d740d713d8b2a11cc95e4e9bac6bfd0",
+            "inventory": "sha256:7e2108f23202f70b8b084175e22d1b5be492d197edf67eaf3942a421f97967be",
+            "scan": "sha256:10c4da9bc7a842342447c78a835bc7cbbdce67ffae3dfdc6cef4896b4a7d0ccf",
+            "sbom": "sha256:a23f8fdfb1204b1add3cbb7e27d35d6002a37407cc885cf8a0d239a0449891d1"
+          },
+          "arm64": {
+            "digest": "sha256:37b3943e24a713fa5a42283456f6347b94f02a3283e8de5bf15b586ccdc4778e",
+            "inventory": "sha256:296ba186d69d6e4ff6c04410b293791a5ec67011bc3caf2f9c71daa019d6b011",
+            "scan": "sha256:4756e5b7ef953d77057c3c14f2a535f032b4e80eb1d2dd6fe01a8cd53502d266",
+            "sbom": "sha256:7b06d4f5305b69632f1732d40ea0bd3202e58437945662d28a00e98ef9f0ecb4"
+          }
+        }
+      },
+      "keycloak": {
+        "digest": "sha256:1c71d6e64ded11ba0df54c1ffcf0a8ddaaa3a7ae9b66e68dc15154e3a60605ce",
+        "platforms": {
+          "amd64": {
+            "digest": "sha256:d6d14cccea0899aae5a20c04daad74253970bef00d9c15d64b978fc70e817b0b",
+            "inventory": "sha256:66e89587f8289a534ffb5e258ca8eca9ae558036ed617916d4a0441aedaa09bd",
+            "scan": "sha256:7def74edb624a7b0032a987ff8554d532145766083d58e9698857b27b338a9ad",
+            "sbom": "sha256:eb6a760797d46962bedcd8e6985f65cd508b80b3d8d6e7a7d4aa3e891d2c45c0"
+          },
+          "arm64": {
+            "digest": "sha256:5d9cb4588784282529797b51761d8bd5ab572cca10d852df3522a05258c9201a",
+            "inventory": "sha256:41fb791b341a17d4e1392a3bf79504cc9f3c5635789d09bb52b1b3e08680c329",
+            "scan": "sha256:3812162f3d45a4c5367f96b1daf34b5feb81620ba87266952f9e56029b648b92",
+            "sbom": "sha256:7e6df0ca7baf050be3db22dee1ee3d60a28cb625063e43a8f3cb8b3c6d36241b"
+          }
+        }
+      }
+    }
+  },
+  "previous": {
     "revision": "cd31eb550a1f69db8d61b63bb3abb9c0d8ed6f3a",
     "issued": 1798577073,
     "run": "52609958359-1",
@@ -40,6 +82,5 @@
         }
       }
     }
-  },
-  "previous": null
+  }
 }
