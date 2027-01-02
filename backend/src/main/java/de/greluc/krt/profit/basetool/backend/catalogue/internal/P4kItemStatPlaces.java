@@ -37,6 +37,9 @@ final class P4kItemStatPlaces {
   /** The damage of one projectile per damage type. */
   static final String PROJECTILE_DAMAGE = "stats.weapon.ammo.damage";
 
+  /** The damage per second of a fire action per damage type. */
+  static final String ACTION_DAMAGE = "stats.weapon.fireActions.damagePerSecond";
+
   /** Non-instantiable holder of static helpers. */
   private P4kItemStatPlaces() {}
 
@@ -52,10 +55,7 @@ final class P4kItemStatPlaces {
     return switch (property) {
       case HEALTH_MAX_HEALTH -> Set.of("stats.health");
       case WEAPON_DAMAGE ->
-          Set.of(
-              PROJECTILE_DAMAGE,
-              "stats.weapon.fireActions.damagePerSecond",
-              "stats.weapon.fireActions.hitType");
+          Set.of(PROJECTILE_DAMAGE, ACTION_DAMAGE, "stats.weapon.fireActions.hitType");
       case WEAPON_FIRE_RATE -> Set.of("stats.weapon.fireActions.fireRate");
       case SHIELD_MAX_HEALTH -> Set.of("stats.shield.maxHealth");
       case POWER_GENERATION -> Set.of("stats.powerPlant.powerOutput");

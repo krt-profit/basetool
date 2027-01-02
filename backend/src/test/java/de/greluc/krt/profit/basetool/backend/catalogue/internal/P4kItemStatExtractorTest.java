@@ -34,6 +34,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -50,7 +51,8 @@ class P4kItemStatExtractorTest {
       """
       {"weapon":{"fireActions":[
         {"kind":"SWeaponActionFireBeamParams","hitType":"ElectricArc",
-         "damagePerSecond":{"physical":0.0,"energy":18.0}}],
+         "damagePerSecond":{"physical":0.0,"energy":18.0,"distortion":0.0,"thermal":0.0,
+               "biochemical":0.0,"stun":0.0}}],
        "ammo":null}}
       """;
 
@@ -85,9 +87,11 @@ class P4kItemStatExtractorTest {
             """
             {"weapon":{"fireActions":[
               {"kind":"SWeaponActionFireBeamParams","hitType":"ElectricArc",
-               "damagePerSecond":{"physical":0.0,"energy":2600.0}},
+               "damagePerSecond":{"physical":0.0,"energy":2600.0,"distortion":0.0,"thermal":0.0,
+               "biochemical":0.0,"stun":0.0}},
               {"kind":"SWeaponActionFireBeamParams","hitType":"Extraction",
-               "damagePerSecond":{"physical":0.0,"energy":1295.0}}],
+               "damagePerSecond":{"physical":0.0,"energy":1295.0,"distortion":0.0,"thermal":0.0,
+               "biochemical":0.0,"stun":0.0}}],
              "ammo":null},
              "health":3500.0}
             """);
@@ -150,13 +154,36 @@ class P4kItemStatExtractorTest {
     assertThat(P4kItemStatExtractor.unstated(stats)).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"energy\":13.0,\"distortion\":0.0,\"thermal\":0.0,\"biochemical\":0.0,\"stun\":0.0}",
+        "{\"physical\":-1.0,\"energy\":13.0,\"distortion\":0.0,\"thermal\":0.0,"
+            + "\"biochemical\":0.0,\"stun\":0.0}"
+      })
+  void anAmmunitionWithAnUnstatedOrNegativeChannel_statesNoDamage_andTakesNoBeam(String damage) {
+    P4kItemStats stats =
+        stats(ARC_GUN.replace("\"ammo\":null", "\"ammo\":{\"damage\":" + damage + "}"));
+
+    assertThat(P4kItemStatExtractor.extract(stats))
+        .doesNotContainKey(BlueprintStatProperty.WEAPON_DAMAGE);
+    assertThat(P4kItemStatExtractor.unstated(stats)).isEmpty();
+  }
+
+  @Test
+  void aMiningBeamWithAnUnstatedChannel_statesNoDamage() {
+    assertThat(extract(ARC_GUN.replace("\"physical\":0.0,", "")))
+        .doesNotContainKey(BlueprintStatProperty.WEAPON_DAMAGE);
+  }
+
   @Test
   void aGapWhosePropertyHasAValue_leavesNothingUnstated() {
     P4kItemStats stats =
         withGaps(
             stats(
                 """
-                {"weapon":{"fireActions":[],"ammo":{"damage":{"energy":13.0}}}}
+                {"weapon":{"fireActions":[],"ammo":{"damage":{"physical":0.0,"energy":13.0,
+                   "distortion":0.0,"thermal":0.0,"biochemical":0.0,"stun":0.0}}}}
                 """),
             P4kStatGap.WEAPON_AMMO);
 
@@ -183,7 +210,8 @@ class P4kItemStatExtractorTest {
         withOrigins(
             stats(
                 """
-                {"weapon":{"fireActions":[{"fireRate":800.0}],"ammo":{"damage":{"energy":13.0}}},
+                {"weapon":{"fireActions":[{"fireRate":800.0}],"ammo":{"damage":{"physical":0.0,"energy":13.0,
+                   "distortion":0.0,"thermal":0.0,"biochemical":0.0,"stun":0.0}}},
                  "shield":{"maxHealth":3168.0},"health":210.0,
                  "armor":{"damageResistance":{"physical":{"multiplier":0.7}}}}
                 """),

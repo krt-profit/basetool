@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequenceStep;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -50,6 +51,8 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -94,11 +97,7 @@ class P4kReducedWeaponModesTest {
     ObjectNode values = MAPPER.createObjectNode();
     values.put("fireRateRpm", fireRate).put("projectilesPerDischarge", pellets);
     values.putObject("launcherDamageMultiplier").put("type", "f32").put("finite", 1.0);
-    values
-        .putObject("damage")
-        .putObject("perProjectile")
-        .put("physical", 0.0)
-        .put("energy", energy);
+    values.putObject("damage").set("perProjectile", channels(energy, 0));
     return base(modeIndex, action, ammunition, "nominalBullet", values);
   }
 
@@ -447,12 +446,11 @@ class P4kReducedWeaponModesTest {
   }
 
   /**
-   * The six damage-type cells of a {@code channels} payload: energy and distortion as given, the
-   * other four zero.
+   * The six damage-type cells of a damage: energy and distortion as given, the other four zero.
    *
-   * @param energy the energy damage per second
-   * @param distortion the distortion damage per second
-   * @return the payload's value
+   * @param energy the energy damage
+   * @param distortion the distortion damage
+   * @return the cells by the name of their type
    */
   @NotNull
   private static ObjectNode channels(double energy, double distortion) {
@@ -713,15 +711,47 @@ class P4kReducedWeaponModesTest {
   }
 
   @Test
-  void damagePerPellet_isTheSumOfTheStatedChannelsTimesTheLauncherMultiplier() {
+  void damagePerPellet_isTheSumOfTheSixChannelsTimesTheLauncherMultiplier() {
     ObjectNode values = MAPPER.createObjectNode().put("projectilesPerDischarge", 1);
     values.putObject("launcherDamageMultiplier").put("type", "f32").put("finite", 2.0);
-    values.putObject("damage").putObject("perProjectile").put("physical", 2.5).put("energy", 10.0);
+    values.putObject("damage").set("perProjectile", channels(10, 2.5));
     modes.acceptBase(WEAPON, base(0, "10", 1L, "nominalBullet", values));
 
     assertThat(built(WEAPON, List.of(WeaponFireModeKind.SINGLE), Map.of()))
         .extracting(FireMode::damagePerPellet, FireMode::fireRate)
         .containsExactly(tuple(25.0, null));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"nominalBullet", "burst"})
+  void aProjectileWithAnUnstatedOrNegativeChannel_statesNoDamage_andKeepsItsOtherValues(
+      String model) {
+    ObjectNode lacking = channels(30, 0);
+    lacking.remove("stun");
+    ObjectNode absent = channels(30, 0);
+    absent.putObject("stun").put("state", "absent").put("containsEncryptedSource", false);
+    ObjectNode stored = channels(30, 0);
+    stored.putObject("stun").put("state", "null").put("containsEncryptedSource", false);
+    ObjectNode negative = channels(30, 0);
+    negative.putObject("thermal").put("type", "f32").put("finite", -10.0);
+    List<ObjectNode> damages = List.of(lacking, absent, stored, negative);
+    for (int mode = 0; mode < damages.size(); mode++) {
+      ObjectNode row = bullet(mode, "10", 1L, 2, 30, 600);
+      ((ObjectNode) row.get("model")).put("type", model);
+      ((ObjectNode) row.at("/model/values/damage")).set("perProjectile", damages.get(mode));
+      modes.acceptBase(WEAPON, row);
+    }
+
+    assertThat(
+            modes.build(
+                WEAPON, Collections.nCopies(damages.size(), WeaponFireModeKind.SINGLE), Map.of()))
+        .hasSize(damages.size())
+        .allSatisfy(mode -> {
+          assertThat(mode.damagePerPellet()).isNull();
+          assertThat(mode.pellets()).isEqualTo(2);
+          assertThat(mode.fireRate()).isEqualTo(600.0);
+          assertThat(mode.details()).isNull();
+        });
   }
 
   @Test
@@ -817,7 +847,7 @@ class P4kReducedWeaponModesTest {
         .extracting(FireMode::details)
         .containsExactly(
             new WeaponModeDetails(
-                new DamageByType(0.0, 80.0, null, null, null, null),
+                new DamageByType(0.0, 80.0, 0.0, 0.0, 0.0, 0.0),
                 new WeaponBurst(3, 0.0),
                 null,
                 null,
@@ -839,7 +869,7 @@ class P4kReducedWeaponModesTest {
         .extracting(FireMode::details)
         .containsExactly(
             new WeaponModeDetails(
-                new DamageByType(0.0, 45.0, null, null, null, null),
+                new DamageByType(0.0, 45.0, 0.0, 0.0, 0.0, 0.0),
                 null,
                 new WeaponCharge(2.0, 0.5, true, false, 1.5),
                 null,
@@ -897,7 +927,7 @@ class P4kReducedWeaponModesTest {
         .extracting(FireMode::details)
         .containsExactly(
             new WeaponModeDetails(
-                new DamageByType(0.0, 30.0, null, null, null, null),
+                new DamageByType(0.0, 30.0, 0.0, 0.0, 0.0, 0.0),
                 null,
                 null,
                 new WeaponHeat(0.0, 0.5, 1.5, false),
@@ -1094,17 +1124,14 @@ class P4kReducedWeaponModesTest {
   }
 
   /**
-   * Builds the combat base of a plain shot that states every damage type.
+   * Builds the combat base of a plain shot.
    *
    * @param action the source ordinal of its action
    * @return the row
    */
   @NotNull
   private static ObjectNode plain(@NotNull String action) {
-    ObjectNode row = bullet(0, action, 1L, 1, 40, 900).put("componentOrdinal", 7);
-    ObjectNode damage = (ObjectNode) row.at("/model/values/damage/perProjectile");
-    List.of("distortion", "thermal", "biochemical", "stun").forEach(type -> damage.put(type, 0.0));
-    return row;
+    return bullet(0, action, 1L, 1, 40, 900).put("componentOrdinal", 7);
   }
 
   /**

@@ -163,7 +163,7 @@ final class PartValueFixtures {
       @Nullable DamageByType damage,
       @Nullable Double fireRate,
       @Nullable WeaponBurst burst) {
-    Double total = damage == null ? null : damage.sum();
+    Double total = damage == null ? null : damage.total();
     GameItemWeaponMode mode = new GameItemWeaponMode();
     mode.setPosition(position);
     mode.setModeIndex(index);

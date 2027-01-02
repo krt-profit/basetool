@@ -132,7 +132,7 @@ final class P4kCellSpecimen {
   /** The field holding a record's GUID. */
   private static final String GUID = "guid";
 
-  /** The six damage channels of a beam. */
+  /** The six damage channels. */
   private static final List<String> CHANNELS =
       List.of("physical", "energy", "distortion", "thermal", "biochemical", "stun");
 
@@ -726,7 +726,19 @@ final class P4kCellSpecimen {
 
   @NotNull
   private static String projectile(int damage) {
-    return object("physical", number(1), "energy", number(damage));
+    return object(
+        "physical",
+        number(1),
+        "energy",
+        number(damage),
+        "distortion",
+        number(0),
+        "thermal",
+        number(0),
+        "biochemical",
+        number(0),
+        "stun",
+        number(0));
   }
 
   @NotNull

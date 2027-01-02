@@ -373,30 +373,12 @@ final class P4kReducedWeaponActions {
     JsonNode inputs = P4kReducedCells.value(damage.get(VALUE));
     Double total = null;
     if (CHANNELS_PAYLOAD.equals(payload)) {
-      total = channelSum(inputs);
+      DamageByType channels = damage(inputs);
+      total = channels == null ? null : channels.total();
     } else if (PARAMETERS_PAYLOAD.equals(payload)) {
       total = P4kReducedCells.number(inputs.get("damageTotal"));
     }
     return total == null || total <= 0 ? null : total;
-  }
-
-  /**
-   * Sums the six damage types of a {@code channels} payload.
-   *
-   * @param channels the payload's value
-   * @return the sum, or {@code null} when a type is unstated or negative
-   */
-  @Nullable
-  private static Double channelSum(@NotNull JsonNode channels) {
-    double sum = 0;
-    for (String channel : CHANNELS) {
-      Double amount = P4kReducedCells.number(channels.get(channel));
-      if (amount == null || amount < 0) {
-        return null;
-      }
-      sum += amount;
-    }
-    return sum;
   }
 
   /**

@@ -4,7 +4,8 @@
   Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges;
   Amendment 4 gives a tool beam's mode a kind and values of its own; Amendment 5 shows a mining
   laser's own values in the fire-mode list; Amendment 6 adds a projectile's flight distance, alpha
-  and damage per second; Amendment 7 stores the steps of a fire sequence
+  and damage per second; Amendment 7 stores the steps of a fire sequence;
+  Amendment 8 states no damage for an incomplete set of damage types
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
@@ -272,3 +273,22 @@ stored list merges the steps that fire one and the same shot into one entry.
    under a name of its own, since it belongs to none of them alone.
 6. **No migration.** Entries stored before hold no sequence until the next APPLY of an export of
    p4kx 0.5.7 or later.
+
+## Amendment 8 (2027-01-02) — an incomplete set of damage types states no damage
+
+Decision 2 summed the damage types a projectile states and skipped the others, so a gap in the
+catalogue would have shown as a damage that is too low. p4kx's contract says a complete total needs
+the declared channels (`docs/catalog-combat-quality.md`), and Amendment 2 already holds a beam to
+it. The LIVE export of p4kx 0.5.11 has no such gap in 852 projectile rows, 246 bullet definitions and
+106 beams, so no stored value changes.
+
+1. **All six or none.** A projectile's damage, its damage per type and `GPP_Weapon_Damage`, the
+   mining beam's included, have a value only when all six types are stated and none is negative.
+   `DamageByType.total` is the one rule for projectiles and beams.
+2. **The other values stay.** The mode keeps its projectiles, fire rate and flight distance; its
+   alpha and damage per second are then unknown.
+3. **No beam fallback.** A mining beam never stands in for an ammunition damage that is incomplete.
+4. **A correction names what it means.** A curator's correction of a whole damage object settles all
+   six types (REQ-P4K-092): one it does not name is zero.
+5. **Rejected:** keeping the stored damage, which could be outdated without a sign of it and would
+   hold every fire mode of the weapon; and keeping the partial sum.

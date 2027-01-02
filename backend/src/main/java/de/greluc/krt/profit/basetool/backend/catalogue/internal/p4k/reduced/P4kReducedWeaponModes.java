@@ -434,7 +434,7 @@ final class P4kReducedWeaponModes {
   @Nullable
   private static DamageByType statedDamage(@Nullable JsonNode node) {
     DamageByType damage = P4kReducedWeaponActions.damage(node);
-    return damage == null || damage.sum() == null ? null : damage;
+    return damage != null && damage.statesAny() ? damage : null;
   }
 
   /**
@@ -807,19 +807,19 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Reads the damage of one projectile: its stated damage types summed, times the launcher's damage
+   * Reads the damage of one projectile: its six damage types summed, times the launcher's damage
    * multiplier.
    *
    * @param values the model's {@code values}
-   * @return the damage, or {@code null} when no type or no multiplier is stated, or it is not
-   *     positive
+   * @return the damage, or {@code null} when a type is unstated or negative, no multiplier is
+   *     stated, or it is not positive
    */
   @Nullable
   private static Double damagePerPellet(@NotNull JsonNode values) {
     DamageByType damage = perProjectile(values);
     Double multiplier = launcherMultiplier(values);
-    Double sum = damage == null ? null : damage.sum();
-    return multiplier == null || sum == null ? null : positive(sum * multiplier);
+    Double total = damage == null ? null : damage.total();
+    return multiplier == null || total == null ? null : positive(total * multiplier);
   }
 
   /**
@@ -862,13 +862,14 @@ final class P4kReducedWeaponModes {
    * Reads the damage of one projectile per damage type, times the launcher's damage multiplier.
    *
    * @param values the model's {@code values}
-   * @return the damage, or {@code null} when no type or no multiplier is stated
+   * @return the damage, or {@code null} when a type is unstated or negative, or no multiplier is
+   *     stated
    */
   @Nullable
   private static DamageByType damageByType(@NotNull JsonNode values) {
     DamageByType damage = perProjectile(values);
     Double multiplier = launcherMultiplier(values);
-    return multiplier == null || damage == null || damage.sum() == null
+    return multiplier == null || damage == null || damage.total() == null
         ? null
         : damage.times(multiplier);
   }

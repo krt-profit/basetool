@@ -167,7 +167,7 @@ final class P4kReducedFields {
             number(types.then("thermal")),
             number(types.then("biochemical")),
             number(types.then("stun")));
-    return damage.sum() == null ? null : damage;
+    return damage.statesAny() ? damage : null;
   }
 
   /**

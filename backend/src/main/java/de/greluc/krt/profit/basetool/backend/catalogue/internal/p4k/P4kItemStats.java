@@ -34,6 +34,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -66,7 +67,7 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record P4kItemStats(
     @Nullable Double health,
-    @Valid @Nullable Weapon weapon,
+    @With @Valid @Nullable Weapon weapon,
     @Nullable Shield shield,
     @Nullable QuantumDrive quantumDrive,
     @Nullable PowerPlant powerPlant,
@@ -155,8 +156,8 @@ public record P4kItemStats(
    *     {@code null} when the catalogue holds no fire mode
    */
   public record Weapon(
-      @Nullable List<FireAction> fireActions,
-      @Nullable Ammo ammo,
+      @With @Nullable List<FireAction> fireActions,
+      @With @Nullable Ammo ammo,
       @Nullable List<@Valid FireMode> fireModes) {}
 
   /**
@@ -248,7 +249,7 @@ public record P4kItemStats(
   public record FireAction(
       @Nullable Double fireRate,
       @Nullable String hitType,
-      @Nullable DamageByType damagePerSecond) {}
+      @With @Nullable DamageByType damagePerSecond) {}
 
   /**
    * The ammunition of a weapon.
